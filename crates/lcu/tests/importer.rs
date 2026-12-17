@@ -252,3 +252,93 @@ async fn import_all_parts_are_independent() {
     }
     fake.stop().await;
 }
+
+#[tokio::test]
+async fn missing_owned_page_count_errors_without_deleting() {
+    let fake = FakeLcu::start().await;
+    {
+        let mut st = fake.state.lock().unwrap();
+        st.omit_owned_page_count = true;
+        st.pages = vec![page(1, "A", true)];
+    }
+    let lcu = LcuClient::new(&fake.creds);
+    let err = import_runes(&lcu, "HPL · Ahri Mid", &rune_page())
+        .await
+        .unwrap_err();
+    assert!(matches!(err, LcuError::Import(_)), "{err:?}");
+    assert_eq!(names(&fake), vec!["A"]);
+    fake.stop().await;
+}
+
+#[tokio::test]
+async fn non_deletable_current_page_is_not_replaced() {
+    let fake = FakeLcu::start().await;
+    {
+        let mut st = fake.state.lock().unwrap();
+        st.owned_page_count = 1;
+        let mut p = page(1, "A", true);
+        p["isDeletable"] = json!(false);
+        st.pages = vec![p];
+    }
+    let lcu = LcuClient::new(&fake.creds);
+    let err = import_runes(&lcu, "HPL · Ahri Mid", &rune_page())
+        .await
+        .unwrap_err();
+    assert!(matches!(err, LcuError::Import(_)), "{err:?}");
+    assert_eq!(names(&fake), vec!["A"]);
+    fake.stop().await;
+}
+
+#[tokio::test]
+async fn current_flag_wins_over_is_active() {
+    let fake = FakeLcu::start().await;
+    {
+        let mut st = fake.state.lock().unwrap();
+        st.owned_page_count = 2;
+        let mut a = page(1, "A", false);
+        a["isActive"] = json!(true);
+        let mut b = page(2, "B", false);
+        b["current"] = json!(true);
+        st.pages = vec![a, b];
+    }
+    let lcu = LcuClient::new(&fake.creds);
+    import_runes(&lcu, "HPL · Ahri Mid", &rune_page())
+        .await
+        .unwrap();
+    assert_eq!(names(&fake), vec!["A", "HPL · Ahri Mid"]);
+    fake.stop().await;
+}
+
+#[tokio::test]
+async fn user_page_named_hplfoo_survives() {
+    let fake = FakeLcu::start().await;
+    fake.state.lock().unwrap().pages =
+        vec![page(1, "HPLfoo", false), page(2, "HPL · Zed Mid", false)];
+    fake.state.lock().unwrap().item_sets = json!({"itemSets": [{"title": "HPLfoo", "blocks": []}]});
+    let lcu = LcuClient::new(&fake.creds);
+    import_runes(&lcu, "HPL · Ahri Mid", &rune_page())
+        .await
+        .unwrap();
+    import_item_set(&lcu, "HPL · Ahri Mid", &stats([4, 14]))
+        .await
+        .unwrap();
+    assert_eq!(names(&fake), vec!["HPLfoo", "HPL · Ahri Mid"]);
+    let doc = fake.state.lock().unwrap().item_sets.clone();
+    assert_eq!(doc["itemSets"][0]["title"], "HPLfoo");
+    fake.stop().await;
+}
+
+#[tokio::test]
+async fn empty_blocks_are_skipped() {
+    let fake = FakeLcu::start().await;
+    let lcu = LcuClient::new(&fake.creds);
+    let mut st = stats([4, 14]);
+    st.start_items.value.clear();
+    st.core_items.value.clear();
+    import_item_set(&lcu, "HPL · Ahri Mid", &st).await.unwrap();
+    let doc = fake.state.lock().unwrap().item_sets.clone();
+    let b = doc["itemSets"][0]["blocks"].as_array().unwrap().clone();
+    assert_eq!(b.len(), 1);
+    assert_eq!(b[0]["type"], "Bottes");
+    fake.stop().await;
+}

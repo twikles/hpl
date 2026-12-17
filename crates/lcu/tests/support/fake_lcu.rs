@@ -33,6 +33,8 @@ pub struct FakeState {
     pub session: Option<Value>,
     pub my_selection: Option<Value>,
     pub fail_post_pages: bool,
+    /// Test knob: serve an inventory without `ownedPageCount`.
+    pub omit_owned_page_count: bool,
     next_page_id: u64,
 }
 
@@ -254,7 +256,11 @@ async fn delete_page(State(s): State<Shared>, Path(id): Path<u64>) -> StatusCode
 }
 
 async fn inventory(State(s): State<Shared>) -> Json<Value> {
-    Json(json!({"ownedPageCount": lock(&s).owned_page_count}))
+    let st = lock(&s);
+    if st.omit_owned_page_count {
+        return Json(json!({}));
+    }
+    Json(json!({"ownedPageCount": st.owned_page_count}))
 }
 
 async fn current_summoner(State(s): State<Shared>) -> Json<Value> {

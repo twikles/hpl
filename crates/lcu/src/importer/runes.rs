@@ -37,19 +37,21 @@ pub async fn import_runes(lcu: &LcuClient, title: &str, page: &RunePage) -> Resu
     let owned = inv
         .get("ownedPageCount")
         .and_then(Value::as_u64)
-        .unwrap_or(0);
+        .ok_or_else(|| LcuError::Import("inventory has no valid ownedPageCount".into()))?;
     let editable = pages.iter().filter(|p| flag(p, "isEditable")).count() as u64;
     if editable >= owned {
         // The only page we may ever sacrifice: the current, editable one.
-        let current = pages
-            .iter()
-            .find(|p| (flag(p, "current") || flag(p, "isActive")) && flag(p, "isEditable"))
-            .and_then(id_of);
+        let editable_pages = || pages.iter().filter(|p| flag(p, "isEditable"));
+        let current = editable_pages()
+            .find(|p| flag(p, "current"))
+            .or_else(|| editable_pages().find(|p| flag(p, "isActive")));
+        let current = current.filter(|p| flag(p, "isDeletable")).and_then(id_of);
         match current {
             Some(id) => delete_page(lcu, id).await?,
             None => {
                 return Err(LcuError::Import(
-                    "no free rune page slot and the current page is not editable".into(),
+                    "no free rune page slot and the current page is not editable and deletable"
+                        .into(),
                 ))
             }
         }
