@@ -1,6 +1,6 @@
 [workspace]
 resolver = "2"
-members = ["crates/shared", "crates/server"]
+members = ["crates/shared", "crates/server", "crates/lcu"]
 
 [workspace.package]
 edition = "2021"
@@ -18,6 +18,11 @@ reqwest = { version = "0.12", default-features = false, features = ["rustls-tls"
 wiremock = "0.6"
 rusqlite = { version = "0.37", features = ["bundled"] }
 tokio-util = "0.7"
-axum = "0.8"
+axum = { version = "0.8", features = ["ws"] }
 tower = { version = "0.5", features = ["util"] }
 http-body-util = "0.1"
+tokio-tungstenite = { version = "0.27", default-features = false, features = ["connect", "rustls-tls-webpki-roots"] }
+futures-util = "0.3"
+base64 = "0.22"
+rcgen = "0.13"
+axum-server = { version = "0.7", features = ["tls-rustls"] }
