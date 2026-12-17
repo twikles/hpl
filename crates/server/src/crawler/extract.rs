@@ -1,0 +1,240 @@
+use std::collections::HashMap;
+
+use hpl_shared::{Role, Skill};
+use serde_json::Value;
+
+use crate::ddragon::{patch_of, ItemKind};
+use crate::types::BuildRow;
+
+const START_WINDOW_MS: u64 = 90_000;
+const SKILL_PATH_LEN: usize = 11;
+
+struct Purchase {
+    item: u32,
+    ts: u64,
+}
+
+fn ids(v: &Value, key: &str) -> Option<Vec<u32>> {
+    v.as_array()?
+        .iter()
+        .map(|s| s[key].as_u64().map(|n| n as u32))
+        .collect()
+}
+
+fn skill_of(slot: u64) -> Option<Skill> {
+    match slot {
+        1 => Some(Skill::Q),
+        2 => Some(Skill::W),
+        3 => Some(Skill::E),
+        4 => Some(Skill::R),
+        _ => None,
+    }
+}
+
+/// Purchases (undo applied) and normal skill-ups of one participant, in event order.
+fn timeline_for(timeline: &Value, pid: u64) -> (Vec<Purchase>, Vec<Skill>) {
+    let mut purchases: Vec<Purchase> = Vec::new();
+    let mut skills = Vec::new();
+    let frames = timeline["info"]["frames"].as_array().into_iter().flatten();
+    for ev in frames.flat_map(|f| f["events"].as_array().into_iter().flatten()) {
+        if ev["participantId"].as_u64() != Some(pid) {
+            continue;
+        }
+        match ev["type"].as_str() {
+            Some("ITEM_PURCHASED") => {
+                if let (Some(item), Some(ts)) = (ev["itemId"].as_u64(), ev["timestamp"].as_u64()) {
+                    purchases.push(Purchase {
+                        item: item as u32,
+                        ts,
+                    });
+                }
+            }
+            Some("ITEM_UNDO") => {
+                if let Some(before) = ev["beforeId"].as_u64() {
+                    if let Some(i) = purchases.iter().rposition(|p| u64::from(p.item) == before) {
+                        purchases.remove(i);
+                    }
+                }
+            }
+            Some("SKILL_LEVEL_UP") if ev["levelUpType"].as_str() == Some("NORMAL") => {
+                if let Some(s) = ev["skillSlot"].as_u64().and_then(skill_of) {
+                    skills.push(s);
+                }
+            }
+            _ => {}
+        }
+    }
+    (purchases, skills)
+}
+
+/// Q, W, E sorted by the index at which each reaches 5 points (unreached last, ties Q < W < E).
+fn max_order(skills: &[Skill]) -> [Skill; 3] {
+    let mut order = [Skill::Q, Skill::W, Skill::E];
+    let reach = |s: Skill| {
+        skills
+            .iter()
+            .enumerate()
+            .filter(|(_, x)| **x == s)
+            .nth(4)
+            .map_or(usize::MAX, |(i, _)| i)
+    };
+    order.sort_by_key(|s| reach(*s)); // stable: ties keep Q < W < E
+    order
+}
+
+fn extract_one(
+    p: &Value,
+    match_id: &str,
+    patch: &str,
+    timeline: &Value,
+    items: &HashMap<u32, ItemKind>,
+) -> Option<BuildRow> {
+    let role = Role::from_team_position(p["teamPosition"].as_str()?)?;
+    let pid = p["participantId"].as_u64()?;
+    let champion_id = p["championId"].as_u64()? as u32;
+
+    let styles = p["perks"]["styles"].as_array()?;
+    let (primary, sub) = (styles.first()?, styles.get(1)?);
+    let mut perk_ids = ids(&primary["selections"], "perk")?;
+    perk_ids.extend(ids(&sub["selections"], "perk")?);
+    let stats = &p["perks"]["statPerks"];
+    let shard_ids = ["offense", "flex", "defense"]
+        .iter()
+        .map(|k| stats[*k].as_u64().map(|n| n as u32))
+        .collect::<Option<Vec<_>>>()?;
+
+    let mut spells = [
+        p["summoner1Id"].as_u64()? as u32,
+        p["summoner2Id"].as_u64()? as u32,
+    ];
+    spells.sort_unstable();
+
+    let (purchases, skills) = timeline_for(timeline, pid);
+
+    let mut start_items: Vec<u32> = purchases
+        .iter()
+        .filter(|b| b.ts <= START_WINDOW_MS)
+        .map(|b| b.item)
+        .collect();
+    start_items.sort_unstable();
+
+    let mut core_items: Vec<u32> = Vec::new();
+    let mut core_times_min = Vec::new();
+    let mut boots = None;
+    for b in &purchases {
+        match items.get(&b.item) {
+            Some(ItemKind::Legendary) if core_items.len() < 3 && !core_items.contains(&b.item) => {
+                core_items.push(b.item);
+                core_times_min.push((b.ts as f64 / 60_000.0).round() as u32);
+            }
+            Some(ItemKind::Boots) if boots.is_none() => boots = Some(b.item),
+            _ => {}
+        }
+    }
+
+    Some(BuildRow {
+        match_id: match_id.to_string(),
+        patch: patch.to_string(),
+        champion_id,
+        role,
+        win: p["win"].as_bool()?,
+        primary_style_id: primary["style"].as_u64()? as u32,
+        sub_style_id: sub["style"].as_u64()? as u32,
+        perk_ids,
+        shard_ids,
+        spells,
+        start_items,
+        core_items,
+        core_times_min,
+        boots,
+        skill_max_order: max_order(&skills),
+        skill_path: skills.into_iter().take(SKILL_PATH_LEN).collect(),
+    })
+}
+
+/// One `BuildRow` per participant with a known role and complete runes/spells.
+/// Never panics: unusable participants are skipped.
+pub fn extract_builds(
+    m: &Value,
+    timeline: &Value,
+    items: &HashMap<u32, ItemKind>,
+) -> Vec<BuildRow> {
+    let Some(match_id) = m["metadata"]["matchId"].as_str() else {
+        return Vec::new();
+    };
+    let Some(version) = m["info"]["gameVersion"].as_str() else {
+        return Vec::new();
+    };
+    let patch = patch_of(version);
+    m["info"]["participants"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .filter_map(|p| extract_one(p, match_id, &patch, timeline, items))
+        .collect()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::ddragon::classify_items;
+    use hpl_shared::{Role, Skill::*};
+
+    fn load(name: &str) -> Value {
+        let p = format!("{}/tests/fixtures/{name}", env!("CARGO_MANIFEST_DIR"));
+        serde_json::from_str(&std::fs::read_to_string(p).unwrap()).unwrap()
+    }
+
+    fn items() -> HashMap<u32, ItemKind> {
+        classify_items(&load("items.json"))
+    }
+
+    #[test]
+    fn extracts_exactly_one_build_with_expected_fields() {
+        let rows = extract_builds(&load("match.json"), &load("timeline.json"), &items());
+        assert_eq!(rows.len(), 1);
+        let r = &rows[0];
+        assert_eq!(r.match_id, "EUW1_1001");
+        assert_eq!(r.patch, "26.10");
+        assert_eq!(r.champion_id, 103);
+        assert_eq!(r.role, Role::Mid);
+        assert!(r.win);
+        assert_eq!(r.primary_style_id, 8100);
+        assert_eq!(r.sub_style_id, 8200);
+        assert_eq!(r.perk_ids, vec![8112, 8139, 8138, 8135, 8226, 8210]);
+        assert_eq!(r.shard_ids, vec![5008, 5008, 5011]);
+        assert_eq!(r.spells, [4, 14]);
+        assert_eq!(r.start_items, vec![1056, 2003, 2003]);
+        assert_eq!(r.core_items, vec![6655, 4645, 3089]);
+        assert_eq!(r.core_times_min, vec![10, 13, 20]);
+        assert_eq!(r.boots, Some(3020));
+        assert_eq!(r.skill_path, vec![Q, W, E, Q, Q, R, Q, E, Q, E, R]);
+        assert_eq!(r.skill_max_order, [Q, E, W]);
+    }
+
+    #[test]
+    fn undone_item_is_absent() {
+        let rows = extract_builds(&load("match.json"), &load("timeline.json"), &items());
+        assert!(!rows[0].core_items.contains(&3157));
+    }
+
+    #[test]
+    fn missing_timeline_events_yield_empty_build_parts() {
+        let rows = extract_builds(&load("match.json"), &serde_json::json!({}), &items());
+        assert_eq!(rows.len(), 1);
+        let r = &rows[0];
+        assert!(r.start_items.is_empty() && r.core_items.is_empty() && r.skill_path.is_empty());
+        assert_eq!(r.boots, None);
+        assert_eq!(r.skill_max_order, [Q, W, E]);
+    }
+
+    #[test]
+    fn participant_missing_runes_is_skipped_without_panic() {
+        let mut m = load("match.json");
+        m["info"]["participants"][0]["perks"] = serde_json::json!({});
+        assert!(extract_builds(&m, &load("timeline.json"), &items()).is_empty());
+        assert!(
+            extract_builds(&serde_json::json!(null), &serde_json::json!(null), &items()).is_empty()
+        );
+    }
+}

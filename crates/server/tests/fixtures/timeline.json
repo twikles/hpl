@@ -1,0 +1,193 @@
+{
+ "metadata": {
+  "matchId": "EUW1_1001"
+ },
+ "info": {
+  "frames": [
+   {
+    "events": [
+     {
+      "type": "ITEM_PURCHASED",
+      "participantId": 1,
+      "itemId": 1056,
+      "timestamp": 5000
+     },
+     {
+      "type": "ITEM_PURCHASED",
+      "participantId": 1,
+      "itemId": 2003,
+      "timestamp": 6000
+     },
+     {
+      "type": "ITEM_PURCHASED",
+      "participantId": 1,
+      "itemId": 2003,
+      "timestamp": 7000
+     },
+     {
+      "type": "ITEM_PURCHASED",
+      "participantId": 2,
+      "itemId": 1056,
+      "timestamp": 8000
+     },
+     {
+      "type": "SKILL_LEVEL_UP",
+      "participantId": 1,
+      "skillSlot": 1,
+      "levelUpType": "NORMAL",
+      "timestamp": 60000
+     },
+     {
+      "type": "SKILL_LEVEL_UP",
+      "participantId": 2,
+      "skillSlot": 2,
+      "levelUpType": "NORMAL",
+      "timestamp": 61000
+     }
+    ]
+   },
+   {
+    "events": [
+     {
+      "type": "SKILL_LEVEL_UP",
+      "participantId": 1,
+      "skillSlot": 2,
+      "levelUpType": "NORMAL",
+      "timestamp": 100000
+     },
+     {
+      "type": "SKILL_LEVEL_UP",
+      "participantId": 1,
+      "skillSlot": 3,
+      "levelUpType": "NORMAL",
+      "timestamp": 150000
+     },
+     {
+      "type": "SKILL_LEVEL_UP",
+      "participantId": 1,
+      "skillSlot": 1,
+      "levelUpType": "NORMAL",
+      "timestamp": 200000
+     },
+     {
+      "type": "SKILL_LEVEL_UP",
+      "participantId": 1,
+      "skillSlot": 1,
+      "levelUpType": "NORMAL",
+      "timestamp": 250000
+     },
+     {
+      "type": "SKILL_LEVEL_UP",
+      "participantId": 1,
+      "skillSlot": 4,
+      "levelUpType": "NORMAL",
+      "timestamp": 300000
+     },
+     {
+      "type": "SKILL_LEVEL_UP",
+      "participantId": 1,
+      "skillSlot": 1,
+      "levelUpType": "EVOLVE",
+      "timestamp": 301000
+     },
+     {
+      "type": "ITEM_PURCHASED",
+      "participantId": 1,
+      "itemId": 3020,
+      "timestamp": 400000
+     },
+     {
+      "type": "ITEM_PURCHASED",
+      "participantId": 1,
+      "itemId": 1052,
+      "timestamp": 410000
+     }
+    ]
+   },
+   {
+    "events": [
+     {
+      "type": "SKILL_LEVEL_UP",
+      "participantId": 1,
+      "skillSlot": 1,
+      "levelUpType": "NORMAL",
+      "timestamp": 400000
+     },
+     {
+      "type": "SKILL_LEVEL_UP",
+      "participantId": 1,
+      "skillSlot": 3,
+      "levelUpType": "NORMAL",
+      "timestamp": 450000
+     },
+     {
+      "type": "SKILL_LEVEL_UP",
+      "participantId": 1,
+      "skillSlot": 1,
+      "levelUpType": "NORMAL",
+      "timestamp": 500000
+     },
+     {
+      "type": "SKILL_LEVEL_UP",
+      "participantId": 1,
+      "skillSlot": 3,
+      "levelUpType": "NORMAL",
+      "timestamp": 550000
+     },
+     {
+      "type": "SKILL_LEVEL_UP",
+      "participantId": 1,
+      "skillSlot": 4,
+      "levelUpType": "NORMAL",
+      "timestamp": 600000
+     },
+     {
+      "type": "ITEM_PURCHASED",
+      "participantId": 1,
+      "itemId": 6655,
+      "timestamp": 600000
+     },
+     {
+      "type": "ITEM_PURCHASED",
+      "participantId": 1,
+      "itemId": 4645,
+      "timestamp": 800000
+     },
+     {
+      "type": "ITEM_PURCHASED",
+      "participantId": 1,
+      "itemId": 3157,
+      "timestamp": 900000
+     },
+     {
+      "type": "ITEM_UNDO",
+      "participantId": 1,
+      "beforeId": 3157,
+      "afterId": 0,
+      "timestamp": 905000
+     },
+     {
+      "type": "SKILL_LEVEL_UP",
+      "participantId": 1,
+      "skillSlot": 3,
+      "levelUpType": "NORMAL",
+      "timestamp": 950000
+     },
+     {
+      "type": "SKILL_LEVEL_UP",
+      "participantId": 1,
+      "skillSlot": 3,
+      "levelUpType": "NORMAL",
+      "timestamp": 1000000
+     },
+     {
+      "type": "ITEM_PURCHASED",
+      "participantId": 1,
+      "itemId": 3089,
+      "timestamp": 1200000
+     }
+    ]
+   }
+  ]
+ }
+}
