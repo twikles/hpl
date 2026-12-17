@@ -64,8 +64,7 @@ fn random_password() -> String {
 impl FakeLcu {
     pub async fn start() -> FakeLcu {
         // rustls 0.23 needs a process-level provider (axum-server and reqwest pull different ones).
-        #[allow(deprecated)]
-        let _ = rustls::crypto::ring::default_provider().install_default();
+        hpl_lcu::ensure_crypto_provider();
 
         let cert = rcgen::generate_simple_self_signed(vec!["127.0.0.1".to_string()])
             .expect("self-signed cert");

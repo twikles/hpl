@@ -194,3 +194,29 @@ async fn websocket_requires_auth_and_delivers_pushed_events() {
     assert_eq!(v[2]["data"], json!({"x": 1}));
     fake.stop().await;
 }
+
+#[tokio::test]
+async fn hung_server_times_out_instead_of_hanging() {
+    // Accepts TCP connections and never answers.
+    let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let port = listener.local_addr().unwrap().port();
+    tokio::spawn(async move {
+        let mut held = Vec::new();
+        while let Ok((sock, _)) = listener.accept().await {
+            held.push(sock);
+        }
+    });
+    let creds = LcuCredentials {
+        port,
+        password: "x".into(),
+    };
+    let client = LcuClient::with_timeouts(
+        &creds,
+        std::time::Duration::from_millis(300),
+        std::time::Duration::from_millis(300),
+    );
+    let started = std::time::Instant::now();
+    let err = client.get::<Value>("/anything").await.unwrap_err();
+    assert!(matches!(err, LcuError::Net(_)), "{err:?}");
+    assert!(started.elapsed() < std::time::Duration::from_secs(3));
+}
