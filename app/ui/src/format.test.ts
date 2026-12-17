@@ -1,0 +1,34 @@
+import { describe, expect, it } from "vitest";
+import { completeSkillPath, count, nameOr, pct } from "./format";
+import type { Skill } from "./generated/Skill";
+
+describe("completeSkillPath", () => {
+  it("matches the Rust literal", () => {
+    const prefix = [..."QWEQQRQEQER"] as Skill[];
+    expect(completeSkillPath(prefix, ["Q", "E", "W"]).join("")).toBe("QWEQQRQEQEREEWWRWW");
+  });
+
+  it("fills an empty prefix with R at 6/11/16 and 5 points max", () => {
+    const p = completeSkillPath([], ["Q", "W", "E"]);
+    expect(p).toHaveLength(18);
+    expect([p[5], p[10], p[15]]).toEqual(["R", "R", "R"]);
+    expect(p.filter((s) => s === "Q")).toHaveLength(5);
+  });
+});
+
+describe("number formatting (fr-FR)", () => {
+  const norm = (s: string) => s.replace(/\s/g, " ");
+  it("formats percentages and counts", () => {
+    expect(norm(pct(0.524))).toBe("52,4 %");
+    expect(norm(pct(0.06))).toBe("6,0 %");
+    expect(norm(count(18402))).toBe("18 402");
+  });
+});
+
+describe("nameOr", () => {
+  it("falls back to #id", () => {
+    expect(nameOr({ 1: "Un" }, 1)).toBe("Un");
+    expect(nameOr({}, 8112)).toBe("#8112");
+    expect(nameOr(undefined, 7)).toBe("#7");
+  });
+});
