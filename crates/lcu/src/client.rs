@@ -17,6 +17,9 @@ pub enum LcuError {
     Net(#[from] reqwest::Error),
     #[error(transparent)]
     Json(#[from] serde_json::Error),
+    /// A precondition of an import failed (nothing was sent that could harm user data).
+    #[error("import: {0}")]
+    Import(String),
 }
 
 #[derive(Clone)]
