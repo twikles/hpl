@@ -1,1 +1,116 @@
-fn main() {}
+use std::sync::{Arc, RwLock};
+
+use hpl_server::config::Config;
+use hpl_server::crawler::crawler::Crawler;
+use hpl_server::db::Repo;
+use hpl_server::ddragon::DDragon;
+use hpl_server::http::{router, AppDeps, StatsService};
+use hpl_server::riot::client::RiotClient;
+use hpl_server::riot::rate_limiter::RateLimiter;
+use hpl_shared::CrawlerStatus;
+use tokio_util::sync::CancellationToken;
+
+/// Resolves on ctrl-c or (unix) SIGTERM.
+async fn shutdown_signal() {
+    let ctrl_c = async {
+        if tokio::signal::ctrl_c().await.is_err() {
+            std::future::pending::<()>().await;
+        }
+    };
+    #[cfg(unix)]
+    let term = async {
+        match tokio::signal::unix::signal(tokio::signal::unix::SignalKind::terminate()) {
+            Ok(mut s) => {
+                s.recv().await;
+            }
+            Err(_) => std::future::pending::<()>().await,
+        }
+    };
+    #[cfg(not(unix))]
+    let term = std::future::pending::<()>();
+    tokio::select! {
+        _ = ctrl_c => {},
+        _ = term => {},
+    }
+}
+
+#[tokio::main]
+async fn main() {
+    tracing_subscriber::fmt()
+        .with_env_filter(
+            tracing_subscriber::EnvFilter::try_from_default_env()
+                .unwrap_or_else(|_| tracing_subscriber::EnvFilter::new("info")),
+        )
+        .init();
+
+    let cfg = match Config::from_env() {
+        Ok(c) => c,
+        Err(e) => {
+            eprintln!("Configuration invalide : {e}");
+            std::process::exit(1);
+        }
+    };
+    tracing::info!("configuration : {cfg:?}");
+
+    let repo = match Repo::open(&cfg.db_path) {
+        Ok(r) => Arc::new(r),
+        Err(e) => {
+            eprintln!("Impossible d'ouvrir la base {} : {e}", cfg.db_path);
+            std::process::exit(1);
+        }
+    };
+    let ddragon = Arc::new(DDragon::new(None));
+    let stats = Arc::new(StatsService::new(
+        repo.clone(),
+        ddragon.clone(),
+        cfg.min_games,
+    ));
+
+    let cancel = CancellationToken::new();
+    let mut crawler_task = None;
+    let crawler_status = if cfg.crawler_enabled {
+        let limiter = Arc::new(RateLimiter::new(cfg.rate_limits.clone()));
+        let riot = RiotClient::new(&cfg, limiter);
+        let crawler = Crawler::new(riot, repo.clone(), ddragon.clone(), cfg.clone());
+        let status = crawler.status_handle();
+        crawler_task = Some(tokio::spawn(crawler.run(cancel.clone())));
+        status
+    } else {
+        tracing::info!("crawler désactivé (CRAWLER_ENABLED=false)");
+        Arc::new(RwLock::new(CrawlerStatus::Idle))
+    };
+
+    let port = cfg.port;
+    let app = router(AppDeps {
+        stats,
+        repo,
+        ddragon,
+        crawler_status,
+        cfg: Arc::new(cfg),
+    });
+    let listener = match tokio::net::TcpListener::bind(("0.0.0.0", port)).await {
+        Ok(l) => l,
+        Err(e) => {
+            eprintln!("Impossible d'écouter sur le port {port} : {e}");
+            std::process::exit(1);
+        }
+    };
+    tracing::info!("HPL serveur à l'écoute sur 0.0.0.0:{port}");
+
+    let token = cancel.clone();
+    let served = axum::serve(listener, app)
+        .with_graceful_shutdown(async move {
+            shutdown_signal().await;
+            tracing::info!("arrêt demandé");
+            token.cancel();
+        })
+        .await;
+    if let Err(e) = served {
+        tracing::error!("erreur serveur HTTP : {e}");
+    }
+    cancel.cancel();
+    if let Some(t) = crawler_task {
+        let _ = t.await;
+    }
+    tracing::info!("arrêt terminé");
+}
