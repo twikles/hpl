@@ -10,6 +10,7 @@ Prérequis : Docker et Docker Compose, plus une clé développeur Riot (https://
 cd crates/server
 cp ../../.env.example .env      # puis éditer .env
 # renseigner RIOT_API_KEY=RGAPI-... dans .env
+mkdir -p data && sudo chown 10001:10001 data   # le conteneur tourne en uid 10001
 docker compose up -d --build
 ```
 
@@ -35,6 +36,10 @@ Une clé développeur Riot expire au bout de 24 h. Quand elle expire, `/v1/meta`
 ## Où sont les données
 
 La base SQLite est dans `crates/server/data/hpl.db` (volume `./data` monté sur `/data` dans le conteneur). Pour sauvegarder, copier ce dossier ; pour repartir de zéro, arrêter le conteneur et le supprimer.
+
+## Dépannage
+
+- `unable to open database file` dans les logs, et le conteneur redémarre en boucle : le dossier `data` n'appartient pas à l'utilisateur du conteneur (uid 10001). Corriger avec `sudo chown 10001:10001 crates/server/data`, puis `docker compose up -d`.
 
 ## Lire les logs
 

@@ -55,7 +55,11 @@ async fn main() {
     let repo = match Repo::open(&cfg.db_path) {
         Ok(r) => Arc::new(r),
         Err(e) => {
-            eprintln!("Impossible d'ouvrir la base {} : {e}", cfg.db_path);
+            eprintln!(
+                "Impossible d'ouvrir la base {} : {e}. Vérifiez que le dossier de données existe et que \
+                 son propriétaire est l'utilisateur du conteneur (sudo chown 10001:10001 data).",
+                cfg.db_path
+            );
             std::process::exit(1);
         }
     };
