@@ -17,10 +17,13 @@ fn blocks(stats: &ChampionStats) -> Vec<Value> {
             None => start.push((id, 1)),
         }
     }
-    let mut out = vec![
-        json!({"type": "Départ", "items": start.iter().map(|&(i, c)| item(i, c)).collect::<Vec<_>>()}),
-        json!({"type": "Build principal", "items": stats.core_items.value.iter().map(|&i| item(i, 1)).collect::<Vec<_>>()}),
-    ];
+    let mut out = Vec::new();
+    if !start.is_empty() {
+        out.push(json!({"type": "Départ", "items": start.iter().map(|&(i, c)| item(i, c)).collect::<Vec<_>>()}));
+    }
+    if !stats.core_items.value.is_empty() {
+        out.push(json!({"type": "Build principal", "items": stats.core_items.value.iter().map(|&i| item(i, 1)).collect::<Vec<_>>()}));
+    }
     if let Some(b) = &stats.boots {
         out.push(json!({"type": "Bottes", "items": [item(b.value, 1)]}));
     }

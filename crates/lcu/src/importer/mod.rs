@@ -12,11 +12,11 @@ pub use runes::import_runes;
 pub use spells::import_spells;
 
 /// Prefix of every page / set HPL owns. HPL never touches anything else.
-pub(crate) const HPL_PREFIX: &str = "HPL";
+pub(crate) const HPL_PREFIX: &str = "HPL · ";
 
 /// `"HPL · Ahri Mid"`.
 pub fn page_title(champion_name: &str, role: Role) -> String {
-    format!("{HPL_PREFIX} · {champion_name} {}", role.label_fr())
+    format!("{HPL_PREFIX}{champion_name} {}", role.label_fr())
 }
 
 fn part<T, E: std::fmt::Display>(name: &str, r: Result<T, E>) -> PartResult {
