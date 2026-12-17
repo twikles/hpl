@@ -1,0 +1,108 @@
+import type { Role } from "./generated/Role";
+import type { Skill } from "./generated/Skill";
+import type { StatsErrorKind } from "./generated/StatsErrorKind";
+
+const pctFmt = new Intl.NumberFormat("fr-FR", {
+  style: "percent",
+  minimumFractionDigits: 1,
+  maximumFractionDigits: 1,
+});
+const intFmt = new Intl.NumberFormat("fr-FR");
+
+/** `0.524` → `52,4 %`. */
+export const pct = (ratio: number): string => pctFmt.format(ratio);
+/** `18402` → `18 402`. */
+export const count = (n: number): string => intFmt.format(n);
+
+/** Nom connu, sinon `#id` (les labels omettent les ids qu'ils ne savent pas nommer). */
+export function nameOr(names: Record<number, string> | undefined, id: number): string {
+  return names?.[id] ?? `#${id}`;
+}
+
+/**
+ * Port TS de `complete_skill_path` (crates/shared) : complète le parcours jusqu'au
+ * niveau 18. R aux niveaux 6/11/16 (tant qu'il a moins de 3 points), sinon la
+ * première compétence de `maxOrder` qui a moins de 5 points.
+ */
+export function completeSkillPath(prefix: readonly Skill[], maxOrder: readonly [Skill, Skill, Skill]): Skill[] {
+  const path = [...prefix];
+  const points = (s: Skill) => path.filter((x) => x === s).length;
+  while (path.length < 18) {
+    const level = path.length + 1;
+    let next: Skill;
+    if ((level === 6 || level === 11 || level === 16) && points("R") < 3) {
+      next = "R";
+    } else {
+      next = maxOrder.find((s) => points(s) < 5) ?? maxOrder[0];
+    }
+    path.push(next);
+  }
+  return path;
+}
+
+export const ROLE_BUTTONS: readonly { role: Role; short: string }[] = [
+  { role: "top", short: "TOP" },
+  { role: "jungle", short: "JGL" },
+  { role: "mid", short: "MID" },
+  { role: "adc", short: "ADC" },
+  { role: "support", short: "SUP" },
+];
+
+/** Même libellé que `Role::label_fr`. */
+export const ROLE_LABEL: Record<Role, string> = {
+  top: "Top",
+  jungle: "Jungle",
+  mid: "Mid",
+  adc: "ADC",
+  support: "Support",
+};
+
+export const STATS_ERROR_TEXT: Record<StatsErrorKind, string> = {
+  unreachable: "Serveur de stats injoignable. Vérifie l'adresse dans Réglages.",
+  no_data: "Pas encore assez de parties pour ce champion sur ce rôle.",
+  unauthorized: "Clé d'accès refusée par le serveur.",
+  server: "Le serveur de stats a rencontré une erreur.",
+};
+
+/**
+ * Noms des fragments (absents de runesReforged.json, donc souvent absents des labels).
+ */
+export const SHARD_NAMES: Record<number, string> = {
+  5001: "PV croissants",
+  5005: "Vitesse d'attaque",
+  5007: "Accélération de compétence",
+  5008: "Force adaptative",
+  5010: "Vitesse de déplacement",
+  5011: "PV",
+  5013: "Ténacité et résistance aux ralentissements",
+};
+
+/** Fiabilité de l'échantillon : barre sur une échelle log (100 000 parties = plein). */
+export function reliability(games: number, lowData: boolean): { ratio: number; label: string } {
+  const ratio = games <= 1 ? 0 : Math.min(1, Math.log10(games) / 5);
+  const label = lowData || games < 1000 ? "faible" : games < 5000 ? "moyenne" : "élevée";
+  return { ratio, label };
+}
+
+const SMALL_WORDS = new Set(["de", "du", "des", "la", "le", "les", "à", "au", "aux", "et"]);
+
+/** Abréviation d'un nom d'objet pour sa vignette : `Anneau de Doran` → `AD`. */
+export function initials(name: string): string {
+  if (name.startsWith("#")) return name.slice(1, 5);
+  const words = name
+    .split(/[\s'’-]+/)
+    .filter((w) => w && !SMALL_WORDS.has(w.toLowerCase()) && !/^[dl]$/i.test(w));
+  return words
+    .slice(0, 2)
+    .map((w) => w[0]!.toUpperCase())
+    .join("");
+}
+
+/** Âge d'un import, en français : `il y a 2 s`, `il y a 3 min`, `il y a 1 h`. */
+export function ago(atMs: number, nowMs: number): string {
+  const s = Math.max(0, Math.round((nowMs - atMs) / 1000));
+  if (s < 60) return `il y a ${s} s`;
+  const m = Math.floor(s / 60);
+  if (m < 60) return `il y a ${m} min`;
+  return `il y a ${Math.floor(m / 60)} h`;
+}
