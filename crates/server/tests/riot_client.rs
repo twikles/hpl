@@ -173,3 +173,26 @@ async fn unauthorized_is_not_retried() {
         }
     ));
 }
+
+#[tokio::test]
+async fn rate_limited_without_retry_after_pauses_ten_seconds() {
+    let server = MockServer::start().await;
+    Mock::given(method("GET"))
+        .respond_with(ResponseTemplate::new(429))
+        .expect(1)
+        .mount(&server)
+        .await;
+    let (c, limiter) = client(&server);
+    let err = c.get_match("EUW1_1").await.unwrap_err();
+    assert!(matches!(
+        err,
+        RiotError::Http {
+            status: 429,
+            retry_after: Some(d)
+        } if d == Duration::from_secs(10)
+    ));
+    tokio::time::pause();
+    let start = tokio::time::Instant::now();
+    limiter.acquire().await;
+    assert!(start.elapsed() >= Duration::from_millis(9900));
+}
