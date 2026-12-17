@@ -71,8 +71,13 @@ pub fn spawn_connection(
     rx
 }
 
-async fn emit(tx: &mpsc::Sender<LcuEvent>, ev: LcuEvent) -> bool {
-    tx.send(ev).await.is_ok()
+/// Sends an event, giving up on cancellation or when the receiver is gone.
+/// Returns `false` if the task must stop.
+async fn emit(tx: &mpsc::Sender<LcuEvent>, cancel: &CancellationToken, ev: LcuEvent) -> bool {
+    tokio::select! {
+        _ = cancel.cancelled() => false,
+        r = tx.send(ev) => r.is_ok(),
+    }
 }
 
 async fn run_connection(
@@ -102,8 +107,11 @@ async fn run_connection(
         return Exit::Lost;
     }
 
+    // Inherent race: an event pushed between the subscribe frame and the
+    // initial GET may be seen both ways (GET result, then the pushed event);
+    // consumers treat Session as idempotent state, so this is harmless.
     let client = LcuClient::new(creds);
-    if !emit(tx, LcuEvent::Connected(client.clone())).await {
+    if !emit(tx, cancel, LcuEvent::Connected(client.clone())).await {
         return Exit::Stop;
     }
 
@@ -120,7 +128,7 @@ async fn run_connection(
             None
         }
     };
-    if !emit(tx, LcuEvent::Session(initial)).await {
+    if !emit(tx, cancel, LcuEvent::Session(initial)).await {
         return Exit::Stop;
     }
 
@@ -133,7 +141,7 @@ async fn run_connection(
         match msg {
             Some(Ok(Message::Text(t))) => {
                 if let Some(session) = parse_event(t.as_str()) {
-                    if !emit(tx, LcuEvent::Session(session)).await {
+                    if !emit(tx, cancel, LcuEvent::Session(session)).await {
                         return Exit::Stop;
                     }
                 }
@@ -142,7 +150,7 @@ async fn run_connection(
             Some(Ok(_)) => {}
         }
     }
-    if emit(tx, LcuEvent::Disconnected).await {
+    if emit(tx, cancel, LcuEvent::Disconnected).await {
         Exit::Lost
     } else {
         Exit::Stop
@@ -159,7 +167,7 @@ fn parse_event(text: &str) -> Option<Option<Value>> {
     }
     let payload = arr.get(2)?;
     match payload.get("eventType")?.as_str()? {
-        "Create" | "Update" => Some(Some(payload.get("data").cloned().unwrap_or(Value::Null))),
+        "Create" | "Update" => Some(payload.get("data").filter(|d| !d.is_null()).cloned()),
         "Delete" => Some(None),
         _ => None,
     }
@@ -254,6 +262,10 @@ mod tests {
         assert_eq!(f("Update"), Some(Some(json!({"a":1}))));
         assert_eq!(f("Delete"), Some(None));
         assert_eq!(f("Other"), None);
+        assert_eq!(
+            parse_event(r#"[8,"t",{"eventType":"Update","uri":"/x"}]"#),
+            Some(None)
+        );
         assert_eq!(parse_event("[5,\"x\"]"), None);
         assert_eq!(parse_event("garbage"), None);
     }
