@@ -51,6 +51,10 @@ pub trait RiotApi: Send + Sync {
 
 /// Extra attempts after a 503.
 const MAX_RETRIES: u32 = 2;
+const REQUEST_TIMEOUT: Duration = Duration::from_secs(30);
+const CONNECT_TIMEOUT: Duration = Duration::from_secs(10);
+/// Pause applied on a 429 that carries no usable `Retry-After`.
+const DEFAULT_RATE_LIMIT_PAUSE: Duration = Duration::from_secs(10);
 
 pub struct RiotClient {
     http: reqwest::Client,
@@ -64,7 +68,13 @@ pub struct RiotClient {
 impl RiotClient {
     pub fn new(cfg: &Config, limiter: Arc<RateLimiter>) -> Self {
         RiotClient {
-            http: reqwest::Client::new(),
+            // Building only fails if the TLS backend cannot initialise; the plain
+            // client is a last-resort fallback so `new` stays infallible.
+            http: reqwest::Client::builder()
+                .timeout(REQUEST_TIMEOUT)
+                .connect_timeout(CONNECT_TIMEOUT)
+                .build()
+                .unwrap_or_default(),
             limiter,
             key: cfg.riot_api_key.clone(),
             platform_base: format!("https://{}.api.riotgames.com", cfg.platform),
@@ -105,16 +115,15 @@ impl RiotClient {
                 tokio::time::sleep(self.backoff * attempt).await;
                 continue;
             }
-            let retry_after = resp
+            let mut retry_after = resp
                 .headers()
                 .get(reqwest::header::RETRY_AFTER)
                 .and_then(|v| v.to_str().ok())
                 .and_then(|s| s.trim().parse::<u64>().ok())
                 .map(Duration::from_secs);
             if status == StatusCode::TOO_MANY_REQUESTS {
-                if let Some(d) = retry_after {
-                    self.limiter.pause_for(d);
-                }
+                let d = *retry_after.get_or_insert(DEFAULT_RATE_LIMIT_PAUSE);
+                self.limiter.pause_for(d);
             }
             return Err(RiotError::Http {
                 status: status.as_u16(),
