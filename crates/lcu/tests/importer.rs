@@ -342,3 +342,23 @@ async fn empty_blocks_are_skipped() {
     assert_eq!(b[0]["type"], "Bottes");
     fake.stop().await;
 }
+
+#[tokio::test]
+async fn unexpected_item_sets_payload_is_never_overwritten() {
+    for bad in [
+        Value::Null,
+        json!({"accountId": 1, "itemSets": "oops"}),
+        json!([1]),
+    ] {
+        let fake = FakeLcu::start().await;
+        fake.state.lock().unwrap().item_sets = bad.clone();
+        let lcu = LcuClient::new(&fake.creds);
+        let err = import_item_set(&lcu, "HPL · Ahri Mid", &stats([4, 14]))
+            .await
+            .unwrap_err();
+        assert!(matches!(err, LcuError::Import(_)), "{err:?}");
+        // No PUT happened: the stored document is untouched.
+        assert_eq!(fake.state.lock().unwrap().item_sets, bad);
+        fake.stop().await;
+    }
+}
