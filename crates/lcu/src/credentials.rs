@@ -49,7 +49,10 @@ pub fn parse_process_args(cmdline: &str) -> Option<LcuCredentials> {
 /// Finds the credentials of a running client. Windows only; `None` elsewhere.
 #[cfg(windows)]
 pub async fn discover_credentials() -> Option<LcuCredentials> {
+    // CREATE_NO_WINDOW: avoid flashing a console window from the GUI process.
+    const CREATE_NO_WINDOW: u32 = 0x0800_0000;
     let output = tokio::process::Command::new("powershell")
+        .creation_flags(CREATE_NO_WINDOW)
         .args([
             "-NoProfile",
             "-Command",

@@ -4,6 +4,10 @@ use crate::credentials::LcuCredentials;
 use reqwest::Method;
 use serde::de::DeserializeOwned;
 use serde_json::Value;
+use std::time::Duration;
+
+const REQUEST_TIMEOUT: Duration = Duration::from_secs(5);
+const CONNECT_TIMEOUT: Duration = Duration::from_secs(2);
 
 #[derive(thiserror::Error, Debug)]
 pub enum LcuError {
@@ -26,13 +30,29 @@ impl LcuClient {
     /// The client always talks to 127.0.0.1, whose certificate is self-signed
     /// by Riot, so certificate validation is disabled.
     pub fn new(creds: &LcuCredentials) -> Self {
-        // Building with static options cannot fail in practice; fall back to a
-        // default client rather than panicking.
+        Self::with_timeouts(creds, REQUEST_TIMEOUT, CONNECT_TIMEOUT)
+    }
+
+    #[doc(hidden)]
+    pub fn with_timeouts(
+        creds: &LcuCredentials,
+        timeout: Duration,
+        connect_timeout: Duration,
+    ) -> Self {
+        crate::tls::ensure_crypto_provider();
         let http = reqwest::Client::builder()
             .danger_accept_invalid_certs(true)
             .no_proxy()
+            .timeout(timeout)
+            .connect_timeout(connect_timeout)
             .build()
-            .unwrap_or_default();
+            .unwrap_or_else(|e| {
+                // Building with static options should not fail. If it does, fall
+                // back to a default client, which has NO timeouts and does not
+                // accept the client's self-signed certificate (requests will fail).
+                tracing::error!("failed to build LCU http client: {e}");
+                reqwest::Client::default()
+            });
         Self {
             http,
             base: format!("https://127.0.0.1:{}", creds.port),
