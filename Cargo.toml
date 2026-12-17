@@ -15,3 +15,4 @@ thiserror = "2"
 tracing = "0.1"
 reqwest = { version = "0.12", default-features = false, features = ["rustls-tls", "json"] }
 wiremock = "0.6"
+rusqlite = { version = "0.37", features = ["bundled"] }
