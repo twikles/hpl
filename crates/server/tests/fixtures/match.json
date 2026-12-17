@@ -1,0 +1,15 @@
+{"metadata":{"matchId":"EUW1_1001","participants":["a","b"]},
+"info":{"gameVersion":"26.10.512.3344","queueId":420,"participants":[
+{"participantId":1,"championId":103,"teamPosition":"MIDDLE","win":true,
+ "summoner1Id":14,"summoner2Id":4,
+ "perks":{"statPerks":{"offense":5008,"flex":5008,"defense":5011},
+  "styles":[
+   {"style":8100,"selections":[{"perk":8112},{"perk":8139},{"perk":8138},{"perk":8135}]},
+   {"style":8200,"selections":[{"perk":8226},{"perk":8210}]}]}},
+{"participantId":2,"championId":22,"teamPosition":"","win":false,
+ "summoner1Id":4,"summoner2Id":7,
+ "perks":{"statPerks":{"offense":5005,"flex":5008,"defense":5011},
+  "styles":[
+   {"style":8000,"selections":[{"perk":8008},{"perk":9111},{"perk":9104},{"perk":8014}]},
+   {"style":8100,"selections":[{"perk":8139},{"perk":8135}]}]}}
+]}}
