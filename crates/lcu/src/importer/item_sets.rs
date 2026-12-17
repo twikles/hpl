@@ -47,15 +47,19 @@ pub async fn import_item_set(
     let mut doc: Map<String, Value> = match doc {
         Value::Object(m) => m,
         _ => {
-            let mut m = Map::new();
-            m.insert("accountId".into(), json!(summoner_id));
-            m.insert("timestamp".into(), json!(0));
-            m
+            return Err(LcuError::Import(
+                "item sets document is not an object; refusing to overwrite".into(),
+            ))
         }
     };
     let mut sets: Vec<Value> = match doc.remove("itemSets") {
         Some(Value::Array(a)) => a,
-        _ => Vec::new(),
+        None => Vec::new(),
+        Some(_) => {
+            return Err(LcuError::Import(
+                "itemSets is not an array; refusing to overwrite".into(),
+            ))
+        }
     };
     sets.retain(|s| {
         !s.get("title")
