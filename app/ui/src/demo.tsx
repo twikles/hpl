@@ -27,6 +27,7 @@ const demo: Bridge = {
     cb(state);
     return () => listeners.delete(cb);
   },
+  getState: async () => state,
   importNow: () => new Promise((r) => setTimeout(r, 600)),
   setRole: async (role) => {
     state = { ...state, role };

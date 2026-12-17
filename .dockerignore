@@ -5,3 +5,6 @@ target
 data
 node_modules
 .superpowers
+**/node_modules
+app/ui/dist
+app/src-tauri/gen

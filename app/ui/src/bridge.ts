@@ -5,9 +5,11 @@ import type { AppState } from "./generated/AppState";
 import type { Role } from "./generated/Role";
 import type { Settings } from "./generated/Settings";
 
-/** Pont entre l'UI et le cœur Rust (implémenté côté Tauri par la tâche 15). */
+/** Pont entre l'UI et le cœur Rust (implémenté par `app/src-tauri`). */
 export interface Bridge {
   onState(cb: (s: AppState) => void): () => void;
+  /** État courant (pour une fenêtre qui vient de s'ouvrir). */
+  getState(): Promise<AppState>;
   importNow(): Promise<void>;
   setRole(r: Role): Promise<void>;
   getSettings(): Promise<Settings>;
@@ -30,6 +32,7 @@ export const bridge: Bridge = {
       unlisten?.();
     };
   },
+  getState: () => invoke<AppState>("get_state"),
   importNow: () => invoke<void>("import_now"),
   setRole: (role) => invoke<void>("set_role", { role }),
   getSettings: () => invoke<Settings>("get_settings"),
