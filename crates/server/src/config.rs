@@ -8,7 +8,7 @@ pub struct Limit {
     pub seconds: u64,
 }
 
-#[derive(Debug, Clone)]
+#[derive(Clone)]
 pub struct Config {
     pub riot_api_key: String,
     pub platform: String,
@@ -21,6 +21,27 @@ pub struct Config {
     pub crawler_enabled: bool,
     pub max_pages_per_division: u32,
     pub match_lookback_days: u64,
+}
+
+impl std::fmt::Debug for Config {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("Config")
+            .field("riot_api_key", &"***")
+            .field("platform", &self.platform)
+            .field("regional", &self.regional)
+            .field("db_path", &self.db_path)
+            .field("port", &self.port)
+            .field(
+                "access_keys",
+                &format_args!("[{} clé(s)]", self.access_keys.len()),
+            )
+            .field("min_games", &self.min_games)
+            .field("rate_limits", &self.rate_limits)
+            .field("crawler_enabled", &self.crawler_enabled)
+            .field("max_pages_per_division", &self.max_pages_per_division)
+            .field("match_lookback_days", &self.match_lookback_days)
+            .finish()
+    }
 }
 
 #[derive(thiserror::Error, Debug)]
@@ -181,6 +202,19 @@ mod tests {
         let e = Config::from_env_map(&env(&[("RIOT_API_KEY", "k"), ("CRAWLER_ENABLED", "maybe")]))
             .unwrap_err();
         assert!(matches!(e, ConfigError::Invalid("CRAWLER_ENABLED")));
+    }
+
+    #[test]
+    fn debug_output_hides_secrets() {
+        let c = Config::from_env_map(&env(&[
+            ("RIOT_API_KEY", "RGAPI-secret-123"),
+            ("ACCESS_KEYS", "accesskey-abc"),
+        ]))
+        .unwrap();
+        let out = format!("{c:?}");
+        assert!(!out.contains("RGAPI-secret-123"));
+        assert!(!out.contains("accesskey-abc"));
+        assert!(out.contains("***"));
     }
 
     #[test]

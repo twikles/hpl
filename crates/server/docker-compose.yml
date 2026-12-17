@@ -1,0 +1,11 @@
+services:
+  hpl-server:
+    build:
+      context: ../..
+      dockerfile: crates/server/Dockerfile
+    env_file: .env
+    volumes:
+      - ./data:/data
+    restart: unless-stopped
+    ports:
+      - "8787:8787"
