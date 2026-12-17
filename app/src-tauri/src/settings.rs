@@ -1,0 +1,78 @@
+//! Persistance des réglages : `settings.json` dans le dossier de config de l'app.
+
+use hpl_shared::Settings;
+use std::path::Path;
+
+const FILE: &str = "settings.json";
+
+#[derive(thiserror::Error, Debug)]
+pub enum SettingsError {
+    #[error("écriture des réglages impossible : {0}")]
+    Io(#[from] std::io::Error),
+    #[error("sérialisation des réglages impossible : {0}")]
+    Json(#[from] serde_json::Error),
+}
+
+/// Lit les réglages ; `Settings::default()` si le fichier manque ou est invalide.
+pub fn load(dir: &Path) -> Settings {
+    let path = dir.join(FILE);
+    let text = match std::fs::read_to_string(&path) {
+        Ok(t) => t,
+        Err(e) => {
+            if e.kind() != std::io::ErrorKind::NotFound {
+                tracing::warn!("lecture de {} impossible : {e}", path.display());
+            }
+            return Settings::default();
+        }
+    };
+    serde_json::from_str(&text).unwrap_or_else(|e| {
+        tracing::warn!("{} invalide, réglages par défaut : {e}", path.display());
+        Settings::default()
+    })
+}
+
+/// Écrit les réglages (crée le dossier au besoin).
+/// L'écriture passe par un fichier temporaire renommé, pour ne jamais laisser
+/// un `settings.json` tronqué.
+pub fn save(dir: &Path, settings: &Settings) -> Result<(), SettingsError> {
+    std::fs::create_dir_all(dir)?;
+    let json = serde_json::to_string_pretty(settings)?;
+    let tmp = dir.join(format!("{FILE}.tmp"));
+    std::fs::write(&tmp, json)?;
+    std::fs::rename(&tmp, dir.join(FILE))?;
+    Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use hpl_shared::FlashKey;
+
+    #[test]
+    fn round_trip() {
+        let tmp = tempfile::tempdir().unwrap();
+        let dir = tmp.path().join("nested");
+        let s = Settings {
+            server_url: "http://192.168.1.10:8787".into(),
+            access_key: "cle-de-test".into(),
+            auto_import: false,
+            flash_key: FlashKey::D,
+            launch_at_startup: false,
+        };
+        save(&dir, &s).unwrap();
+        assert_eq!(load(&dir), s);
+    }
+
+    #[test]
+    fn missing_file_gives_default() {
+        let tmp = tempfile::tempdir().unwrap();
+        assert_eq!(load(tmp.path()), Settings::default());
+    }
+
+    #[test]
+    fn invalid_file_gives_default() {
+        let tmp = tempfile::tempdir().unwrap();
+        std::fs::write(tmp.path().join(FILE), "{ pas du json").unwrap();
+        assert_eq!(load(tmp.path()), Settings::default());
+    }
+}

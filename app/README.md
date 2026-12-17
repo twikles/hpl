@@ -1,0 +1,63 @@
+# HPL — application Windows
+
+L'application HPL tourne dans la zone de notification de Windows. Dès que tu entres en sélection des champions, elle récupère la build du champion choisi sur ton serveur HPL et importe runes, sorts d'invocateur et set d'objets dans le client League of Legends. Les pages et sets créés par HPL ont un nom qui commence par `HPL · ` ; HPL ne touche pas aux autres.
+
+Elle n'utilise que l'API officielle du client (LCU) : pas de lecture mémoire, pas d'injection, pas d'overlay.
+
+## Télécharger l'installateur
+
+1. Sur GitHub, onglet **Actions**, ouvre la dernière exécution réussie du workflow **CI** (branche `main`, ou `hpl-phase1` avant la fusion).
+2. En bas de la page, section **Artifacts**, télécharge **HPL-windows-installer** (un zip).
+3. Dézippe-le : il contient `HPL_0.1.0_x64-setup.exe`.
+
+Le build peut aussi être relancé à la main : **Actions** → **CI** → **Run workflow**.
+
+## Premier lancement
+
+1. Lance `HPL_..._x64-setup.exe`. L'installateur n'est pas signé : Windows SmartScreen affiche « Windows a protégé votre ordinateur ». Clique **Informations complémentaires** puis **Exécuter quand même**.
+2. L'installation se fait pour ton utilisateur (pas besoin des droits administrateur). HPL démarre ensuite tout seul.
+3. La fenêtre HPL s'ouvre et une icône **H** apparaît dans la zone de notification. Fermer la fenêtre la cache seulement : clic gauche sur l'icône pour la rouvrir, clic droit → **Quitter** pour arrêter HPL.
+4. Par défaut HPL se lance au démarrage de Windows (fenêtre cachée). Ça se désactive dans **Réglages**.
+
+## Régler l'adresse du serveur
+
+Onglet **Réglages** :
+
+- **Adresse du serveur** : l'URL de ton serveur HPL, par exemple `http://192.168.1.20:8787` (le port par défaut est `8787`, voir `crates/server/README.md`). Valeur par défaut : `http://localhost:8787`.
+- **Clé d'accès** : à remplir seulement si le serveur est configuré avec `ACCESS_KEYS`. C'est une des clés de cette liste, envoyée dans l'en-tête `x-hpl-key`. Ce n'est **pas** la clé de l'API Riot, qui reste uniquement sur le serveur.
+- **Import automatique**, touche du **Flash** (D ou F), **Lancer au démarrage de Windows**.
+
+Clique **Enregistrer** : les réglages s'appliquent tout de suite. Ils sont stockés dans `%APPDATA%\fr.hpl.app\settings.json`.
+
+Si le serveur est injoignable, l'écran Sélection affiche « Serveur de stats injoignable. Vérifie l'adresse dans Réglages. »
+
+## Développement
+
+Le cœur (connexion au client, orchestrateur) est la bibliothèque `crates/lcu`, testée sous Linux. Ici, `app/src-tauri` n'est qu'une coque :
+
+```sh
+npm ci --prefix app/ui
+cargo check -p hpl-app          # sous Linux : paquets webkit2gtk-4.1, gtk3, ayatana-appindicator, rsvg
+cd app/src-tauri && npx @tauri-apps/cli@2.13.1 build   # sous Windows : produit l'installateur NSIS
+```
+
+L'installateur sort dans `target/release/bundle/nsis/` (à la racine du workspace).
+
+## Tests manuels sous Windows
+
+À dérouler avant chaque version. Résultat attendu en dessous de chaque cas.
+
+1. **App ouverte avant le client.** Lance HPL, puis le client League.
+   L'en-tête passe de « client non détecté » à « client connecté » en quelques secondes, sans rien toucher.
+2. **Redémarrage du client.** Client connecté, ferme complètement le client puis relance-le.
+   HPL repasse à « client non détecté », puis se reconnecte tout seul (environ 5 s après le démarrage du client).
+3. **Partie normale en blind pick (pas de rôle).** Choisis un champion.
+   La build affichée correspond au rôle le plus joué du champion ; les boutons de rôle permettent d'en choisir un autre ; l'import automatique crée la page `HPL · <Champion> <Rôle>`.
+4. **Classée avec rôle.** En sélection classée, verrouille un champion.
+   « rôle assigné : … » correspond à ton poste ; runes, sorts (Flash sur la touche réglée) et set d'objets `HPL · …` sont importés une seule fois.
+5. **Échange après verrouillage.** Échange ton champion avec un coéquipier après le verrouillage.
+   L'écran passe au nouveau champion et l'import se refait une fois pour lui.
+6. **Pages de runes pleines.** Remplis tous les emplacements de pages de runes avec tes propres pages, puis entre en sélection.
+   HPL remplace la page courante modifiable au lieu d'échouer, et ne supprime aucune autre page.
+7. **Serveur arrêté.** Arrête le serveur HPL (`docker compose stop`), puis entre en sélection.
+   Message « Serveur de stats injoignable. Vérifie l'adresse dans Réglages. », bouton d'import désactivé, aucune erreur ni plantage. Relance le serveur : la build réapparaît au prochain changement de champion ou de rôle.

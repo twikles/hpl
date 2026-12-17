@@ -10,7 +10,26 @@ export default function App() {
   const [state, setState] = useState<AppState | null>(null);
   const [tab, setTab] = useState<Tab>("selection");
 
-  useEffect(() => bridge.onState(setState), [bridge]);
+  useEffect(() => {
+    // Un évènement `hpl://state` est toujours plus récent que la réponse de
+    // `getState` : celle-ci n'est appliquée que si aucun évènement n'est arrivé.
+    let gotEvent = false;
+    let active = true;
+    const stop = bridge.onState((s) => {
+      gotEvent = true;
+      setState(s);
+    });
+    bridge
+      .getState()
+      .then((s) => {
+        if (active && !gotEvent) setState(s);
+      })
+      .catch((err: unknown) => console.error("get_state indisponible", err));
+    return () => {
+      active = false;
+      stop();
+    };
+  }, [bridge]);
 
   return (
     <div className="app">
