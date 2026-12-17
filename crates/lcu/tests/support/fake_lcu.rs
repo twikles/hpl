@@ -183,7 +183,9 @@ async fn ws_session(mut socket: WebSocket, mut rx: broadcast::Receiver<Value>) {
             ev = rx.recv() => match ev {
                 Ok(v) => {
                     let topic = v.get(1).and_then(Value::as_str).unwrap_or_default();
-                    if topics.iter().any(|t| t == topic)
+                    if topics
+                        .iter()
+                        .any(|t| t == topic || t.starts_with(&format!("{topic}_")))
                         && socket.send(Message::Text(v.to_string().into())).await.is_err()
                     {
                         break;
