@@ -26,6 +26,15 @@ pub struct LcuClient {
     creds: LcuCredentials,
 }
 
+impl std::fmt::Debug for LcuClient {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        // Never print the password.
+        f.debug_struct("LcuClient")
+            .field("port", &self.creds.port)
+            .finish()
+    }
+}
+
 impl LcuClient {
     /// The client always talks to 127.0.0.1, whose certificate is self-signed
     /// by Riot, so certificate validation is disabled.
