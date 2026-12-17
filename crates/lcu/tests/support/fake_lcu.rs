@@ -134,7 +134,7 @@ impl FakeLcu {
     pub fn push(&self, uri: &str, event_type: &str, data: Value) {
         let _ = self.events.send(json!([
             8,
-            WS_TOPIC,
+            format!("{WS_TOPIC}{}", uri.replace('/', "_")),
             {"data": data, "eventType": event_type, "uri": uri}
         ]));
     }
@@ -183,12 +183,22 @@ async fn ws_session(mut socket: WebSocket, mut rx: broadcast::Receiver<Value>) {
             ev = rx.recv() => match ev {
                 Ok(v) => {
                     let topic = v.get(1).and_then(Value::as_str).unwrap_or_default();
-                    if topics
-                        .iter()
-                        .any(|t| t == topic || t.starts_with(&format!("{topic}_")))
-                        && socket.send(Message::Text(v.to_string().into())).await.is_err()
-                    {
-                        break;
+                    // Like the real LCU: topic-specific subscribers get the
+                    // specific topic; generic "OnJsonApiEvent" subscribers get
+                    // every event under the generic topic.
+                    let out = if topics.iter().any(|t| t == topic) {
+                        Some(v.clone())
+                    } else if topics.iter().any(|t| t == WS_TOPIC) {
+                        let mut g = v.clone();
+                        g[1] = json!(WS_TOPIC);
+                        Some(g)
+                    } else {
+                        None
+                    };
+                    if let Some(out) = out {
+                        if socket.send(Message::Text(out.to_string().into())).await.is_err() {
+                            break;
+                        }
                     }
                 }
                 Err(broadcast::error::RecvError::Lagged(_)) => {}
