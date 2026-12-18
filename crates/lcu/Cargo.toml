@@ -18,6 +18,9 @@ base64 = { workspace = true }
 tokio-util = { workspace = true }
 uuid = { workspace = true }
 
+[target.'cfg(windows)'.dependencies]
+windows-sys = { version = "0.61", features = ["Win32_Foundation", "Win32_System_Diagnostics_ToolHelp"] }
+
 [dev-dependencies]
 tokio = { workspace = true, features = ["test-util"] }
 axum = { workspace = true }

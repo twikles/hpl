@@ -183,7 +183,8 @@ pub enum FlashKey {
     F,
 }
 
-#[derive(Serialize, Deserialize, Clone, Debug, PartialEq, TS)]
+// Debug is written by hand (below): the access key never reaches logs.
+#[derive(Serialize, Deserialize, Clone, PartialEq, TS)]
 #[serde(rename_all = "camelCase")]
 #[ts(export, export_to = "../../../app/ui/src/generated/")]
 pub struct Settings {
@@ -192,6 +193,23 @@ pub struct Settings {
     pub auto_import: bool,
     pub flash_key: FlashKey,
     pub launch_at_startup: bool,
+}
+
+impl std::fmt::Debug for Settings {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        let key = if self.access_key.is_empty() {
+            ""
+        } else {
+            "***"
+        };
+        f.debug_struct("Settings")
+            .field("server_url", &self.server_url)
+            .field("access_key", &key)
+            .field("auto_import", &self.auto_import)
+            .field("flash_key", &self.flash_key)
+            .field("launch_at_startup", &self.launch_at_startup)
+            .finish()
+    }
 }
 
 impl Default for Settings {
@@ -349,6 +367,17 @@ mod tests {
         assert!(j.contains("\"skillMaxOrder\":[\"Q\",\"E\",\"W\"]"));
         let back: ChampionStats = serde_json::from_str(&j).unwrap();
         assert_eq!(back, s);
+    }
+
+    #[test]
+    fn settings_debug_never_shows_access_key() {
+        let s = Settings {
+            access_key: "tres-secret".into(),
+            ..Settings::default()
+        };
+        let dbg = format!("{s:?}");
+        assert!(!dbg.contains("tres-secret"), "{dbg}");
+        assert!(dbg.contains("server_url"), "{dbg}");
     }
 
     #[test]

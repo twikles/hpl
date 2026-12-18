@@ -242,7 +242,50 @@ fn setup_tray(app: &tauri::App) -> tauri::Result<()> {
     Ok(())
 }
 
+/// Nombre de fichiers de journal quotidiens conservés.
+const LOG_FILES_KEPT: usize = 7;
+
+/// Fichier de journal tournant chaque jour : `hpl.AAAA-MM-JJ.log`.
+fn log_file(
+    dir: &std::path::Path,
+) -> Result<tracing_appender::rolling::RollingFileAppender, tracing_appender::rolling::InitError> {
+    tracing_appender::rolling::Builder::new()
+        .rotation(tracing_appender::rolling::Rotation::DAILY)
+        .filename_prefix("hpl")
+        .filename_suffix("log")
+        .max_log_files(LOG_FILES_KEPT)
+        .build(dir)
+}
+
+/// Journaux : sortie standard (développement) et, comme une build release n'a
+/// pas de console, un fichier par jour `hpl.AAAA-MM-JJ.log` dans `log_dir`
+/// (les 7 derniers sont gardés). Si le dossier est inutilisable, seule la
+/// sortie standard reste.
+fn init_logging(log_dir: Option<PathBuf>) {
+    use tracing_subscriber::layer::SubscriberExt;
+    use tracing_subscriber::util::SubscriberInitExt;
+    let filter = tracing_subscriber::EnvFilter::try_from_default_env()
+        .unwrap_or_else(|_| tracing_subscriber::EnvFilter::new("info"));
+    let file = log_dir.and_then(|dir| {
+        log_file(&dir)
+            .map_err(|e| eprintln!("journal dans {} impossible : {e}", dir.display()))
+            .ok()
+    });
+    let file_layer = file.map(|w| {
+        tracing_subscriber::fmt::layer()
+            .with_ansi(false)
+            .with_writer(w)
+    });
+    let _ = tracing_subscriber::registry()
+        .with(filter)
+        .with(tracing_subscriber::fmt::layer())
+        .with(file_layer)
+        .try_init();
+}
+
 fn setup(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>> {
+    init_logging(app.path().app_log_dir().ok());
+    tracing::info!("HPL {} démarre", env!("CARGO_PKG_VERSION"));
     let config_dir = app.path().app_config_dir()?;
     let loaded = settings::load(&config_dir);
     apply_autostart(app.handle(), loaded.launch_at_startup);
@@ -271,13 +314,7 @@ fn setup(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>> {
 }
 
 fn main() {
-    tracing_subscriber::fmt()
-        .with_env_filter(
-            tracing_subscriber::EnvFilter::try_from_default_env()
-                .unwrap_or_else(|_| tracing_subscriber::EnvFilter::new("info")),
-        )
-        .init();
-
+    // Les journaux démarrent dans `setup`, qui connaît le dossier de l'app.
     tauri::Builder::default()
         // Doit être enregistré en premier : une seconde instance réveille la première.
         .plugin(tauri_plugin_single_instance::init(|app, _args, _cwd| {
@@ -304,4 +341,25 @@ fn main() {
         ])
         .run(tauri::generate_context!())
         .expect("erreur au lancement de HPL");
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::io::Write;
+
+    #[test]
+    fn log_file_is_created_in_the_log_dir() {
+        let tmp = tempfile::tempdir().unwrap();
+        let dir = tmp.path().join("logs");
+        let mut w = log_file(&dir).unwrap();
+        w.write_all(b"bonjour\n").unwrap();
+        w.flush().unwrap();
+        let names: Vec<String> = std::fs::read_dir(&dir)
+            .unwrap()
+            .map(|e| e.unwrap().file_name().to_string_lossy().into_owned())
+            .collect();
+        assert_eq!(names.len(), 1, "{names:?}");
+        assert!(names[0].starts_with("hpl.") && names[0].ends_with(".log"));
+    }
 }
