@@ -84,6 +84,52 @@ pub enum CrawlerStatus {
 pub struct CrawlerInfo {
     pub status: CrawlerStatus,
     pub last_match_at: Option<String>,
+    /// Parties dont le début date de moins de 24 h et qui sont stockées.
+    /// Absent chez un serveur d'avant la mesure du débit.
+    #[serde(default)]
+    #[ts(type = "number")]
+    pub matches_stored_24h: u64,
+    /// Appels Riot de la dernière heure, par usage. Absent chez un ancien serveur.
+    #[serde(default)]
+    pub calls_last_hour: CallsPerUsage,
+    /// Joueurs jamais explorés, par rang. Absent chez un ancien serveur.
+    #[serde(default)]
+    pub pending_players: Vec<PendingPlayers>,
+    /// Joueurs explorés depuis le démarrage du serveur.
+    #[serde(default)]
+    #[ts(type = "number")]
+    pub players_crawled: u64,
+    /// Parties stockées depuis le démarrage du serveur.
+    #[serde(default)]
+    #[ts(type = "number")]
+    pub matches_stored: u64,
+    /// Parties vues puis écartées (autre file, autre patch) depuis le démarrage.
+    #[serde(default)]
+    #[ts(type = "number")]
+    pub matches_skipped: u64,
+}
+
+/// Appels Riot d'une heure glissante, par usage de la clé.
+#[derive(Serialize, Deserialize, Clone, Copy, Debug, Default, PartialEq, Eq, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export, export_to = "../../../app/ui/src/generated/")]
+pub struct CallsPerUsage {
+    /// Exploration de fond (crawler, rafraîchissement des LP).
+    #[ts(type = "number")]
+    pub crawler: u64,
+    /// Requêtes déclenchées par un joueur.
+    #[ts(type = "number")]
+    pub players: u64,
+}
+
+/// Joueurs d'un rang qui n'ont encore jamais été explorés.
+#[derive(Serialize, Deserialize, Clone, Copy, Debug, PartialEq, Eq, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export, export_to = "../../../app/ui/src/generated/")]
+pub struct PendingPlayers {
+    pub tier: Tier,
+    #[ts(type = "number")]
+    pub count: u64,
 }
 
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq, TS)]
@@ -179,6 +225,15 @@ mod tests {
             bracket: Bracket::Gold,
             bracket_max: None,
         }
+    }
+
+    #[test]
+    fn crawler_info_from_an_older_server_reads_with_defaults() {
+        let old = r#"{"status":"ok","lastMatchAt":null}"#;
+        let info: CrawlerInfo = serde_json::from_str(old).unwrap();
+        assert_eq!(info.matches_stored_24h, 0);
+        assert_eq!(info.calls_last_hour, CallsPerUsage::default());
+        assert!(info.pending_players.is_empty());
     }
 
     #[test]
