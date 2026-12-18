@@ -43,6 +43,7 @@ fn stats(spells: [u32; 2]) -> ChampionStats {
         skill_path: rated(vec![Skill::Q, Skill::W, Skill::E]),
         skill_max_order: [Skill::Q, Skill::W, Skill::E],
         bracket: hpl_shared::Bracket::Diamond,
+        bracket_max: None,
     }
 }
 

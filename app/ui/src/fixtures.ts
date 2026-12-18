@@ -40,6 +40,7 @@ export const sampleStats = (): ChampionStats => ({
   },
   skillMaxOrder: ["Q", "E", "W"],
   bracket: "DIAMOND",
+  bracketMax: null,
 });
 
 export const sampleLabels = (): Labels => ({
@@ -100,6 +101,7 @@ export const sampleState = (over: Partial<AppState> = {}): AppState => ({
   labels: sampleLabels(),
   patch: "26.24",
   bracket: "DIAMOND",
+  bracketMax: null,
   ...over,
 });
 

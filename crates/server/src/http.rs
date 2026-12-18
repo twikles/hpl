@@ -9,8 +9,8 @@ use axum::response::{IntoResponse, Response};
 use axum::routing::get;
 use axum::{Json, Router};
 use hpl_shared::{
-    Bracket, ChampionStats, CrawlerInfo, CrawlerStatus, MetaResponse, Role, Tier, API_KEY_HEADER,
-    BRACKETS,
+    Bracket, ChampionStats, CrawlerInfo, CrawlerStatus, MetaResponse, Role, Tier, TierRange,
+    API_KEY_HEADER, BRACKETS,
 };
 use serde_json::json;
 
@@ -63,7 +63,7 @@ fn previous_patch(current: &str, known: &[String]) -> Option<String> {
         .cloned()
 }
 
-type CacheKey = (String, u32, Role, Bracket);
+type CacheKey = (String, u32, Role, TierRange);
 
 pub struct StatsService {
     repo: Arc<Repo>,
@@ -94,7 +94,7 @@ impl StatsService {
         &self,
         champion_id: u32,
         role: Option<Role>,
-        bracket: Bracket,
+        bracket: TierRange,
     ) -> Result<Option<ChampionStats>, ApiError> {
         let current = self
             .ddragon
@@ -220,10 +220,19 @@ async fn stats(
     };
     // Minimum rank bracket; absent = DIAMOND, what every server served before
     // the brackets existed (apps installed earlier send no `tier`).
-    let bracket = match q.get("tier") {
+    let min = match q.get("tier") {
         None => Bracket::Diamond,
         Some(t) => Bracket::parse(t).ok_or_else(|| ApiError::BadRequest.into_response())?,
     };
+    // Optional highest tier included (`max=GOLD`); absent = no upper bound.
+    let max = match q.get("max") {
+        None => None,
+        Some(t) => match Tier::from_riot(t) {
+            Some(t) if t >= min.min_tier() => Some(t),
+            _ => return Err(ApiError::BadRequest.into_response()),
+        },
+    };
+    let bracket = TierRange { min, max };
     match deps.stats.get(champion_id, role, bracket).await {
         Ok(Some(s)) => Ok(Json(s)),
         Ok(None) => {
