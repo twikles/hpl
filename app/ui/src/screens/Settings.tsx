@@ -162,6 +162,25 @@ export default function Settings({ state }: { state?: AppState | null }) {
             />
           </div>
           <div className="field">
+            <span className="field-name" id="import-parts-label">
+              {t("importparts.label")}
+            </span>
+            <div role="group" aria-labelledby="import-parts-label">
+              {(
+                [
+                  ["importRunes", "importparts.runes"],
+                  ["importSpells", "importparts.spells"],
+                  ["importItems", "importparts.items"],
+                ] as const
+              ).map(([key, label]) => (
+                <label key={key} className="check">
+                  <input type="checkbox" checked={form[key]} onChange={(e) => set(key, e.target.checked)} />
+                  {t(label)}
+                </label>
+              ))}
+            </div>
+          </div>
+          <div className="field">
             <span className="field-name" id="flash-label">
               {t("settings.flash")}
             </span>

@@ -198,4 +198,8 @@ export const fr = {
   "update.install": "Installer et redémarrer",
   "update.downloading": "Téléchargement…",
   "update.failed": "La mise à jour a échoué.",
+  "importparts.label": "Éléments importés",
+  "importparts.runes": "Runes",
+  "importparts.spells": "Sorts d'invocateur",
+  "importparts.items": "Objets",
 } as const;

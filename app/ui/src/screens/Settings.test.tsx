@@ -48,7 +48,21 @@ describe("Réglages", () => {
       launchAtStartup: false,
       statsBracket: null,
       myRiotId: "",
+      importRunes: true,
+      importSpells: true,
+      importItems: true,
     });
+  });
+
+  it("lets runes, spells and items be unchecked separately", async () => {
+    const bridge = renderSettings();
+    const group = await screen.findByRole("group", { name: "Éléments importés" });
+    expect(within(group).getByLabelText("Runes")).toBeChecked();
+    await userEvent.click(within(group).getByLabelText("Objets"));
+    await userEvent.click(screen.getByRole("button", { name: "Enregistrer" }));
+    expect(bridge.setSettings).toHaveBeenCalledWith(
+      expect.objectContaining({ importRunes: true, importSpells: true, importItems: false }),
+    );
   });
 
   it("« Rang des stats » defaults to Auto and saves the chosen bracket", async () => {
