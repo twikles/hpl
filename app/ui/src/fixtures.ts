@@ -5,6 +5,9 @@ import type { ChampionStats } from "./generated/ChampionStats";
 import type { Labels } from "./generated/Labels";
 import type { Settings } from "./generated/Settings";
 
+const DDRAGON = "https://ddragon.leagueoflegends.com";
+const VERSION = "26.24.1";
+
 export const sampleStats = (): ChampionStats => ({
   championId: 103,
   role: "mid",
@@ -40,7 +43,8 @@ export const sampleStats = (): ChampionStats => ({
 
 export const sampleLabels = (): Labels => ({
   championName: "Ahri",
-  championImage: "",
+  championImage: `${DDRAGON}/cdn/${VERSION}/img/champion/Ahri.png`,
+  championSplash: `${DDRAGON}/cdn/img/champion/splash/Ahri_0.jpg`,
   runeNames: {
     8100: "Domination",
     8200: "Sorcellerie",
@@ -63,6 +67,25 @@ export const sampleLabels = (): Labels => ({
     3020: "Chaussures du sorcier",
   },
   spellNames: { 4: "Saut éclair", 14: "Embrasement" },
+  runeIcons: Object.fromEntries(
+    Object.entries({
+      8100: "Styles/7200_Domination.png",
+      8200: "Styles/7202_Sorcery.png",
+      8112: "Styles/Domination/Electrocute/Electrocute.png",
+      8139: "Styles/Domination/TasteOfBlood/GreenTerror_TasteOfBlood.png",
+      8138: "Styles/Domination/EyeballCollection/EyeballCollection.png",
+      8106: "Styles/Domination/UltimateHunter/UltimateHunter.png",
+      8210: "Styles/Sorcery/Transcendence/Transcendence.png",
+      8237: "Styles/Sorcery/Scorch/Scorch.png",
+    }).map(([id, path]) => [id, `${DDRAGON}/cdn/img/perk-images/${path}`]),
+  ),
+  itemIcons: Object.fromEntries(
+    [1056, 2003, 6655, 4645, 3089, 3020].map((id) => [id, `${DDRAGON}/cdn/${VERSION}/img/item/${id}.png`]),
+  ),
+  spellIcons: {
+    4: `${DDRAGON}/cdn/${VERSION}/img/spell/SummonerFlash.png`,
+    14: `${DDRAGON}/cdn/${VERSION}/img/spell/SummonerDot.png`,
+  },
 });
 
 export const sampleState = (over: Partial<AppState> = {}): AppState => ({

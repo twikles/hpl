@@ -1,6 +1,8 @@
 import { useEffect, useState } from "react";
 import { useBridge } from "./bridge";
+import Backdrop from "./components/Backdrop";
 import Header, { type Tab } from "./components/Header";
+import { splashUrl } from "./format";
 import type { AppState } from "./generated/AppState";
 import Selection from "./screens/Selection";
 import Settings from "./screens/Settings";
@@ -31,10 +33,12 @@ export default function App() {
     };
   }, [bridge]);
 
+  const inSelect = tab === "selection" && state?.lcu === "champ_select" && state.selection !== null;
   return (
     <div className="app">
+      <Backdrop url={inSelect ? splashUrl(state?.labels) : null} />
       <Header state={state} tab={tab} onTab={setTab} />
-      {tab === "selection" ? <Selection state={state} /> : <Settings />}
+      {tab === "selection" ? <Selection key="selection" state={state} /> : <Settings key="settings" />}
     </div>
   );
 }

@@ -1,3 +1,4 @@
+import type { CSSProperties } from "react";
 import { completeSkillPath } from "../format";
 import type { Skill } from "../generated/Skill";
 
@@ -21,7 +22,11 @@ export default function SkillGrid({ prefix, maxOrder }: Props) {
           <div className="skill-row" key={k}>
             <span>{k}</span>
             {path.map((s, i) => (
-              <div key={i} className={s === k ? (k === "R" ? "cell on r" : "cell on") : "cell"} />
+              <div
+                key={i}
+                className={s === k ? (k === "R" ? "cell on r" : "cell on") : "cell"}
+                style={s === k ? ({ "--i": i } as CSSProperties) : undefined}
+              />
             ))}
           </div>
         ))}

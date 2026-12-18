@@ -2,8 +2,26 @@
   "type": "summoner",
   "version": "26.10.1",
   "data": {
-    "SummonerFlash": {"id": "SummonerFlash", "key": "4", "name": "Saut éclair"},
-    "SummonerDot": {"id": "SummonerDot", "key": "14", "name": "Embrasement"},
-    "SummonerTeleport": {"id": "SummonerTeleport", "key": "12", "name": "Téléportation"}
+    "SummonerFlash": {
+      "id": "SummonerFlash",
+      "key": "4",
+      "name": "Saut éclair",
+      "image": {
+        "full": "SummonerFlash.png"
+      }
+    },
+    "SummonerDot": {
+      "id": "SummonerDot",
+      "key": "14",
+      "name": "Embrasement",
+      "image": {
+        "full": "SummonerDot.png"
+      }
+    },
+    "SummonerTeleport": {
+      "id": "SummonerTeleport",
+      "key": "12",
+      "name": "Téléportation"
+    }
   }
 }
