@@ -5,7 +5,7 @@
 
 use rusqlite::{params, Connection, OptionalExtension};
 
-use super::Result;
+use super::{DbError, Result};
 
 type Migration = fn(&Connection) -> Result<()>;
 
@@ -13,12 +13,18 @@ type Migration = fn(&Connection) -> Result<()>;
 const MIGRATIONS: &[Migration] = &[v1_base_schema, v2_indexes];
 
 /// Latest schema version.
-#[cfg(test)]
 pub(super) const LATEST: i64 = MIGRATIONS.len() as i64;
 
 /// Applies every migration newer than the database's `user_version`.
 pub(super) fn run(conn: &mut Connection) -> Result<()> {
     let current: i64 = conn.query_row("PRAGMA user_version", [], |r| r.get(0))?;
+    // Downgrade to an older binary: refuse, touching nothing.
+    if current > LATEST {
+        return Err(DbError::SchemaTooNew {
+            found: current,
+            max: LATEST,
+        });
+    }
     for (i, migration) in MIGRATIONS.iter().enumerate() {
         let version = i as i64 + 1;
         if version <= current {
