@@ -19,6 +19,41 @@ use tokio_util::sync::CancellationToken;
 const SESSION_PATH: &str = "/lol-champ-select/v1/session";
 const SUBSCRIBE_TOPIC: &str = "OnJsonApiEvent_lol-champ-select_v1_session";
 const CONNECT_TIMEOUT: Duration = Duration::from_secs(5);
+/// A WebSocket that closes sooner than this after opening counts as flapping.
+const STABLE_AFTER: Duration = Duration::from_secs(5);
+/// Upper bound of the reconnection delay while the client flaps.
+const MAX_BACKOFF: Duration = Duration::from_secs(30);
+
+/// Reconnection delay: `base` normally, doubling (capped at `MAX_BACKOFF`)
+/// for each consecutive WebSocket that dropped shortly after opening.
+struct Backoff {
+    base: Duration,
+    max: Duration,
+    streak: u32,
+}
+
+impl Backoff {
+    fn new(base: Duration, max: Duration) -> Self {
+        Self {
+            base,
+            max: max.max(base),
+            streak: 0,
+        }
+    }
+
+    /// Records how a connection attempt ended and returns the delay to wait.
+    /// `lived`: how long the WebSocket stayed open (`None`: never opened).
+    fn next_delay(&mut self, lived: Option<Duration>) -> Duration {
+        match lived {
+            Some(l) if l < STABLE_AFTER => self.streak = self.streak.saturating_add(1),
+            _ => self.streak = 0,
+        }
+        let shift = self.streak.saturating_sub(1).min(16);
+        self.base
+            .checked_mul(1u32 << shift)
+            .map_or(self.max, |d| d.min(self.max))
+    }
+}
 
 #[derive(Debug, Clone)]
 pub enum LcuEvent {
@@ -36,8 +71,9 @@ pub type Discover = Arc<dyn Fn() -> BoxFuture<'static, Option<LcuCredentials>> +
 enum Exit {
     /// Cancelled or receiver dropped: stop the task.
     Stop,
-    /// Connection lost (or never established): go back to polling.
-    Lost,
+    /// Connection lost (or never established): go back to polling. Carries
+    /// how long the WebSocket stayed open, `None` if it never opened.
+    Lost(Option<Duration>),
 }
 
 /// Spawns the connection task. It polls `discover` every `poll` until the
@@ -50,21 +86,25 @@ pub fn spawn_connection(
 ) -> mpsc::Receiver<LcuEvent> {
     let (tx, rx) = mpsc::channel(32);
     tokio::spawn(async move {
+        let mut backoff = Backoff::new(poll, MAX_BACKOFF);
         loop {
             let creds = tokio::select! {
                 _ = cancel.cancelled() => return,
                 _ = tx.closed() => return,
                 c = discover() => c,
             };
-            if let Some(creds) = creds {
-                if let Exit::Stop = run_connection(&creds, &tx, &cancel).await {
-                    return;
-                }
-            }
+            let lived = match creds {
+                Some(creds) => match run_connection(&creds, &tx, &cancel).await {
+                    Exit::Stop => return,
+                    Exit::Lost(lived) => lived,
+                },
+                None => None,
+            };
+            let delay = backoff.next_delay(lived);
             tokio::select! {
                 _ = cancel.cancelled() => return,
                 _ = tx.closed() => return,
-                _ = tokio::time::sleep(poll) => {}
+                _ = tokio::time::sleep(delay) => {}
             }
         }
     });
@@ -92,11 +132,11 @@ async fn run_connection(
             Ok(Ok(ws)) => ws,
             Ok(Err(e)) => {
                 tracing::debug!("lcu websocket connect failed: {e}");
-                return Exit::Lost;
+                return Exit::Lost(None);
             }
             Err(_) => {
                 tracing::debug!("lcu websocket connect timed out");
-                return Exit::Lost;
+                return Exit::Lost(None);
             }
         },
     };
@@ -104,8 +144,9 @@ async fn run_connection(
     let subscribe = json!([5, SUBSCRIBE_TOPIC]).to_string();
     if let Err(e) = ws.send(Message::Text(subscribe.into())).await {
         tracing::debug!("lcu websocket subscribe failed: {e}");
-        return Exit::Lost;
+        return Exit::Lost(None);
     }
+    let opened = tokio::time::Instant::now();
 
     // Inherent race: an event pushed between the subscribe frame and the
     // initial GET may be seen both ways (GET result, then the pushed event);
@@ -151,7 +192,7 @@ async fn run_connection(
         }
     }
     if emit(tx, cancel, LcuEvent::Disconnected).await {
-        Exit::Lost
+        Exit::Lost(Some(opened.elapsed()))
     } else {
         Exit::Stop
     }
@@ -260,6 +301,47 @@ impl ServerCertVerifier for AcceptAnyCert {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    const S: fn(u64) -> Duration = Duration::from_secs;
+
+    #[test]
+    fn backoff_grows_on_flapping_and_caps() {
+        let mut b = Backoff::new(S(3), S(30));
+        let short = Some(Duration::from_millis(200));
+        let got: Vec<_> = (0..7).map(|_| b.next_delay(short)).collect();
+        assert_eq!(got, [S(3), S(6), S(12), S(24), S(30), S(30), S(30)]);
+    }
+
+    #[test]
+    fn backoff_resets_after_a_stable_connection_or_failed_connect() {
+        let mut b = Backoff::new(S(3), S(30));
+        for _ in 0..4 {
+            b.next_delay(Some(S(1)));
+        }
+        assert_eq!(b.next_delay(Some(STABLE_AFTER)), S(3));
+        b.next_delay(Some(S(1)));
+        assert_eq!(b.next_delay(Some(S(1))), S(6));
+        assert_eq!(b.next_delay(None), S(3));
+    }
+
+    #[test]
+    fn backoff_never_below_base_nor_overflowing() {
+        let mut b = Backoff::new(S(60), S(30));
+        for _ in 0..100 {
+            assert_eq!(b.next_delay(Some(S(1))), S(60));
+        }
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn lifetime_is_measured_on_the_tokio_clock() {
+        let opened = tokio::time::Instant::now();
+        tokio::time::sleep(S(4)).await;
+        let mut b = Backoff::new(S(3), S(30));
+        b.next_delay(Some(opened.elapsed()));
+        assert_eq!(b.next_delay(Some(opened.elapsed())), S(6));
+        tokio::time::sleep(S(2)).await;
+        assert_eq!(b.next_delay(Some(opened.elapsed())), S(3));
+    }
 
     #[test]
     fn parses_event_types() {
