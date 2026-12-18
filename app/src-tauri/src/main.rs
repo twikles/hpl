@@ -7,6 +7,7 @@
 
 mod commands;
 mod settings;
+mod tray;
 mod updater;
 
 use futures_util::future::BoxFuture;
@@ -21,8 +22,6 @@ use settings::SettingsError;
 use std::path::PathBuf;
 use std::sync::{Arc, RwLock};
 use std::time::Duration;
-use tauri::menu::{Menu, MenuItem};
-use tauri::tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent};
 use tauri::{AppHandle, Emitter, Manager, WindowEvent};
 use tauri_plugin_autostart::{MacosLauncher, ManagerExt};
 use tokio::sync::{mpsc, watch};
@@ -189,36 +188,6 @@ async fn run_core(
     }
 }
 
-fn setup_tray(app: &tauri::App) -> tauri::Result<()> {
-    let open = MenuItem::with_id(app, "open", "Ouvrir HPL", true, None::<&str>)?;
-    let quit = MenuItem::with_id(app, "quit", "Quitter", true, None::<&str>)?;
-    let menu = Menu::with_items(app, &[&open, &quit])?;
-    let mut tray = TrayIconBuilder::with_id("main")
-        .tooltip("HPL")
-        .menu(&menu)
-        .show_menu_on_left_click(false)
-        .on_menu_event(|app, event| match event.id().as_ref() {
-            "open" => show_main(app),
-            "quit" => app.exit(0),
-            _ => {}
-        })
-        .on_tray_icon_event(|tray, event| {
-            if let TrayIconEvent::Click {
-                button: MouseButton::Left,
-                button_state: MouseButtonState::Up,
-                ..
-            } = event
-            {
-                show_main(tray.app_handle());
-            }
-        });
-    if let Some(icon) = app.default_window_icon() {
-        tray = tray.icon(icon.clone());
-    }
-    tray.build(app)?;
-    Ok(())
-}
-
 /// Nombre de fichiers de journal quotidiens conservés.
 const LOG_FILES_KEPT: usize = 7;
 
@@ -293,7 +262,7 @@ fn setup(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>> {
 
     tauri::async_runtime::spawn(updater::run_periodic(app.handle().clone()));
 
-    setup_tray(app)?;
+    tray::setup(app)?;
     if updater::show_on_startup(std::env::args(), AUTOSTART_ARG, after_update) {
         show_main(app.handle());
     }
