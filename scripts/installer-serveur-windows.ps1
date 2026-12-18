@@ -1,10 +1,10 @@
 # Installe et lance le serveur de stats HPL sur ce PC Windows (Docker Desktop).
 # Usage, dans PowerShell :
-#   irm https://raw.githubusercontent.com/twikles/hpl/hpl-phase1/scripts/installer-serveur-windows.ps1 | iex
+#   irm https://raw.githubusercontent.com/twikles/hpl/main/scripts/installer-serveur-windows.ps1 | iex
 # Relancer la même commande met le serveur à jour (la clé et les données sont conservées).
 
 $ErrorActionPreference = 'Stop'
-$Branche = 'hpl-phase1'
+$Branche = 'main'
 $Dossier = Join-Path $HOME 'hpl'
 $Serveur = Join-Path $Dossier 'crates\server'
 
@@ -95,10 +95,14 @@ try {
 
 # 5. Vérification
 Etape 'Vérification'
+# Si une clé d'accès est configurée (ACCESS_KEYS), le serveur l'exige : on envoie la première.
+$cleAcces = ([regex]::Match((Get-Content -Raw $envFile), '(?m)^ACCESS_KEYS=(.*)$')).Groups[1].Value.Split(',')[0].Trim()
+$entetes = @{}
+if ($cleAcces) { $entetes['x-hpl-key'] = $cleAcces }
 $ok = $false
 for ($i = 0; $i -lt 30; $i++) {
     Start-Sleep -Seconds 2
-    try { $meta = Invoke-RestMethod -UseBasicParsing 'http://localhost:8787/v1/meta'; $ok = $true; break } catch {}
+    try { $meta = Invoke-RestMethod -UseBasicParsing -Headers $entetes 'http://localhost:8787/v1/meta'; $ok = $true; break } catch {}
 }
 if (-not $ok) {
     Push-Location $Serveur; docker compose logs --tail 30; Pop-Location
@@ -108,5 +112,6 @@ if (-not $ok) {
 Write-Host "`nLe serveur HPL tourne sur http://localhost:8787" -ForegroundColor Green
 Write-Host ("Patch : {0} · parties analysées : {1} · crawler : {2}" -f $meta.patch, $meta.totalMatches, $meta.crawler.status)
 Write-Host "Dans l'appli HPL, onglet Réglages, l'adresse du serveur est http://localhost:8787."
+if ($cleAcces) { Write-Host "Une clé d'accès est active : mets-la aussi dans Réglages > Clé d'accès (ligne ACCESS_KEYS du fichier .env)." }
 Write-Host "Laisse Docker Desktop ouvert : le serveur collecte des parties en continu."
 Read-Host "`nAppuie sur Entrée pour fermer"
