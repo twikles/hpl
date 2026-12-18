@@ -155,9 +155,9 @@ export function csPerMin(cs: number, durationS: number): string {
   return oneFmt.format(durationS > 0 ? (cs * 60) / durationS : 0);
 }
 
-/** `14 320` → `14,3 k`. */
+/** `14 320` → `14,3 k` (insécable). */
 export function thousands(n: number): string {
-  return n >= 1000 ? `${oneFmt.format(n / 1000)} k` : String(n);
+  return n >= 1000 ? `${oneFmt.format(n / 1000)}\u00a0k` : String(n);
 }
 
 export const PROFILE_ERROR_TEXT: Record<ProfileErrorKind, string> = {

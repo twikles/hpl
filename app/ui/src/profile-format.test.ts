@@ -57,7 +57,7 @@ describe("profil : mise en forme", () => {
     expect(kdaRatio(4, 0, 2)).toBe("Parfait");
     expect(kdaAverage(62, 28, 71, 8)).toBe("7,8 / 3,5 / 8,9");
     expect(csPerMin(165, 1835)).toBe("5,4");
-    expect(thousands(14320)).toBe("14,3 k");
+    expect(thousands(14320)).toBe("14,3\u00a0k");
     expect(thousands(950)).toBe("950");
   });
 
