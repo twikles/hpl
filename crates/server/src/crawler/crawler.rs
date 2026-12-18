@@ -480,7 +480,14 @@ mod tests {
             )
             .mount(&server)
             .await;
-        let dd = Arc::new(DDragon::new(Some(server.uri())));
+        // No HTTP timeouts: paused virtual time would fire them while waiting
+        // on the mock server.
+        let dd = Arc::new(DDragon::with_config(
+            Some(server.uri()),
+            DDragon::CACHE_TTL,
+            None,
+            None,
+        ));
         // Warm the cache so paused virtual time never races real network I/O.
         let _ = dd.current_patch().await;
         let _ = dd.items().await;
