@@ -10,7 +10,7 @@ use super::{DbError, Result};
 type Migration = fn(&Connection) -> Result<()>;
 
 /// Applied in order; `MIGRATIONS[n - 1]` brings the database to version `n`.
-const MIGRATIONS: &[Migration] = &[v1_base_schema, v2_indexes];
+const MIGRATIONS: &[Migration] = &[v1_base_schema, v2_indexes, v3_seen_at_and_lookup_indexes];
 
 /// Latest schema version.
 pub(super) const LATEST: i64 = MIGRATIONS.len() as i64;
@@ -62,6 +62,25 @@ fn v1_base_schema(conn: &Connection) -> Result<()> {
 /// `idx_builds_tier` extends the former `idx_builds_lookup` (same prefix).
 fn v2_indexes(conn: &Connection) -> Result<()> {
     conn.execute_batch(INDEXES)?;
+    Ok(())
+}
+
+/// Version 3: `matches.seen_at` (when a match was only seen, so unfilled
+/// entries can be purged after the lookback window) and the index for the ban
+/// count (`bans.champion_id`). Self-joins on `builds(match_id, role)` are already
+/// served by the `match_id` prefix of the primary key.
+/// Entries already seen-only are stamped with the migration time, so they
+/// expire one lookback window after the upgrade.
+fn v3_seen_at_and_lookup_indexes(conn: &Connection) -> Result<()> {
+    if !has_column(conn, "matches", "seen_at")? {
+        conn.execute_batch("ALTER TABLE matches ADD COLUMN seen_at INTEGER NULL")?;
+    }
+    conn.execute_batch(
+        "UPDATE matches SET seen_at = CAST(strftime('%s', 'now') AS INTEGER) * 1000
+           WHERE patch IS NULL AND seen_at IS NULL;
+         CREATE INDEX IF NOT EXISTS idx_bans_champion ON bans(champion_id);
+         CREATE INDEX IF NOT EXISTS idx_matches_seen ON matches(seen_at);",
+    )?;
     Ok(())
 }
 
@@ -168,4 +187,48 @@ fn drop_crawler_summaries(conn: &Connection) -> Result<()> {
         conn.execute_batch("DROP TABLE match_summaries")?;
     }
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn v3_adds_seen_at_and_indexes_to_a_v2_database() {
+        let mut conn = Connection::open_in_memory().unwrap();
+        v1_base_schema(&conn).unwrap();
+        v2_indexes(&conn).unwrap();
+        conn.execute_batch(
+            "PRAGMA user_version = 2;
+             INSERT INTO matches(match_id) VALUES('seen');
+             INSERT INTO matches(match_id, patch, game_creation) VALUES('full', '26.9', 5);",
+        )
+        .unwrap();
+        run(&mut conn).unwrap();
+        let version: i64 = conn
+            .query_row("PRAGMA user_version", [], |r| r.get(0))
+            .unwrap();
+        assert_eq!(version, LATEST);
+        assert!(has_column(&conn, "matches", "seen_at").unwrap());
+        let stamp = |id: &str| -> Option<i64> {
+            conn.query_row(
+                "SELECT seen_at FROM matches WHERE match_id = ?1",
+                [id],
+                |r| r.get(0),
+            )
+            .unwrap()
+        };
+        assert!(stamp("seen").is_some_and(|t| t > 1_700_000_000_000));
+        assert_eq!(stamp("full"), None);
+        for name in ["idx_bans_champion", "idx_matches_seen"] {
+            let found: bool = conn
+                .query_row(
+                    "SELECT EXISTS(SELECT 1 FROM sqlite_master WHERE type = 'index' AND name = ?1)",
+                    [name],
+                    |r| r.get(0),
+                )
+                .unwrap();
+            assert!(found, "{name}");
+        }
+    }
 }
