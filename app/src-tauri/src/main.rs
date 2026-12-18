@@ -5,19 +5,17 @@
 //! orchestrateur) à l'interface React, avec icône de zone de notification,
 //! lancement au démarrage et instance unique.
 
+mod commands;
 mod settings;
 mod updater;
 
 use futures_util::future::BoxFuture;
 use hpl_lcu::{
-    discover_credentials, ensure_crypto_provider, fetch_current_riot_id, resolve_my_riot_id,
-    spawn_connection, spawn_orchestrator, Command, Discover, ImporterFactory, LcuClient,
-    LcuCredentials, LcuImporter, LcuRank, ProfileClient, StaticData, StatsClient,
+    discover_credentials, ensure_crypto_provider, spawn_connection, spawn_orchestrator, Command,
+    Discover, ImporterFactory, LcuCredentials, LcuImporter, LcuRank, ProfileClient, StaticData,
+    StatsClient,
 };
-use hpl_shared::{
-    AppState, Catalog, HistoryPage, LcuState, LpHistory, MyRiotId, PlayerProfile, ProfileErrorKind,
-    RiotId, Role, Settings, TierRange, HISTORY_PAGE_DEFAULT, HISTORY_PAGE_MAX,
-};
+use hpl_shared::{AppState, LcuState, Settings, TierRange};
 use serde::Serialize;
 use settings::SettingsError;
 use std::path::PathBuf;
@@ -25,12 +23,12 @@ use std::sync::{Arc, RwLock};
 use std::time::Duration;
 use tauri::menu::{Menu, MenuItem};
 use tauri::tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent};
-use tauri::{AppHandle, Emitter, Manager, State, WindowEvent};
+use tauri::{AppHandle, Emitter, Manager, WindowEvent};
 use tauri_plugin_autostart::{MacosLauncher, ManagerExt};
 use tokio::sync::{mpsc, watch};
 use tokio_util::sync::CancellationToken;
 
-/// Évènement porteur de l'[`AppState`] (écouté par `app/ui/src/bridge.ts`).
+/// Évènement porteur de l'[`AppState`] (écouté par `app/ui/src/bridge/core.ts`).
 const STATE_EVENT: &str = "hpl://state";
 const MAIN_WINDOW: &str = "main";
 /// Argument passé par le lancement automatique : la fenêtre reste cachée.
@@ -41,18 +39,18 @@ const DISCOVER_POLL: Duration = Duration::from_secs(3);
 const STATIC_DATA_TIMEOUT: Duration = Duration::from_secs(20);
 
 /// État partagé par les commandes.
-struct Core {
-    settings: Arc<RwLock<Settings>>,
-    config_dir: PathBuf,
-    commands: mpsc::Sender<Command>,
-    state: watch::Receiver<AppState>,
+pub struct Core {
+    pub(crate) settings: Arc<RwLock<Settings>>,
+    pub(crate) config_dir: PathBuf,
+    pub(crate) commands: mpsc::Sender<Command>,
+    pub(crate) state: watch::Receiver<AppState>,
     /// Data Dragon, rempli en tâche de fond (vide en attendant).
-    static_data: watch::Receiver<Arc<StaticData>>,
-    profiles: ProfileClient,
+    pub(crate) static_data: watch::Receiver<Arc<StaticData>>,
+    pub(crate) profiles: ProfileClient,
 }
 
 #[derive(thiserror::Error, Debug)]
-enum CommandError {
+pub enum CommandError {
     #[error("le cœur HPL est arrêté")]
     CoreStopped,
     #[error(transparent)]
@@ -65,118 +63,7 @@ impl Serialize for CommandError {
     }
 }
 
-#[tauri::command]
-fn get_state(core: State<'_, Core>) -> AppState {
-    core.state.borrow().clone()
-}
-
-#[tauri::command]
-async fn import_now(core: State<'_, Core>) -> Result<(), CommandError> {
-    send(&core, Command::ImportNow).await
-}
-
-#[tauri::command]
-async fn set_role(core: State<'_, Core>, role: Role) -> Result<(), CommandError> {
-    send(&core, Command::SetRole(role)).await
-}
-
-#[tauri::command]
-fn get_settings(core: State<'_, Core>) -> Settings {
-    core.settings
-        .read()
-        .unwrap_or_else(|e| e.into_inner())
-        .clone()
-}
-
-/// Les stats affichées doivent être redemandées : l'adresse, la clé (une
-/// erreur due à une mauvaise adresse ou clé disparaît sans attendre) ou le
-/// rang des stats a changé.
-fn needs_refresh(old: &Settings, new: &Settings) -> bool {
-    old.server_url != new.server_url
-        || old.access_key != new.access_key
-        || old.stats_bracket != new.stats_bracket
-}
-
-/// Normalise l'adresse du serveur, enregistre sur disque, puis applique tout
-/// de suite (client de stats et orchestrateur lisent le même `Arc`),
-/// relance-au-démarrage compris, et redemande les stats si besoin
-/// ([`needs_refresh`]). Si l'écriture échoue, rien ne change et l'erreur
-/// remonte à l'UI.
-#[tauri::command]
-async fn set_settings(
-    app: AppHandle,
-    core: State<'_, Core>,
-    settings: Settings,
-) -> Result<(), CommandError> {
-    let settings = settings::normalize(settings);
-    settings::save(&core.config_dir, &settings)?;
-    let launch = settings.launch_at_startup;
-    let refresh = {
-        let mut current = core.settings.write().unwrap_or_else(|e| e.into_inner());
-        let refresh = needs_refresh(&current, &settings);
-        *current = settings;
-        refresh
-    };
-    apply_autostart(&app, launch);
-    if refresh {
-        send(&core, Command::Refresh).await?;
-    }
-    Ok(())
-}
-
-/// Riot ID du joueur : celui du client League s'il est ouvert, sinon le
-/// réglage « Mon Riot ID ». `None` si aucun des deux n'est connu.
-#[tauri::command]
-async fn get_my_riot_id(core: State<'_, Core>) -> Result<Option<MyRiotId>, ()> {
-    let from_client = match discover_credentials().await {
-        Some(creds) => fetch_current_riot_id(&LcuClient::new(&creds)).await,
-        None => None,
-    };
-    let setting = core
-        .settings
-        .read()
-        .unwrap_or_else(|e| e.into_inner())
-        .my_riot_id
-        .clone();
-    Ok(resolve_my_riot_id(from_client, &setting))
-}
-
-/// Noms et images de tout le jeu (vide tant que Data Dragon n'est pas chargé).
-#[tauri::command]
-fn get_catalog(core: State<'_, Core>) -> Catalog {
-    core.static_data.borrow().catalog()
-}
-
-#[tauri::command]
-async fn get_profile(
-    core: State<'_, Core>,
-    game_name: String,
-    tag_line: String,
-) -> Result<PlayerProfile, ProfileErrorKind> {
-    let id =
-        RiotId::parse(&format!("{game_name}#{tag_line}")).ok_or(ProfileErrorKind::InvalidRiotId)?;
-    core.profiles.profile(&id).await
-}
-
-#[tauri::command]
-async fn get_history(
-    core: State<'_, Core>,
-    puuid: String,
-    start: u32,
-    count: Option<u32>,
-) -> Result<HistoryPage, ProfileErrorKind> {
-    let count = count
-        .unwrap_or(HISTORY_PAGE_DEFAULT)
-        .clamp(1, HISTORY_PAGE_MAX);
-    core.profiles.history(&puuid, start, count).await
-}
-
-#[tauri::command]
-async fn get_lp(core: State<'_, Core>, puuid: String) -> Result<LpHistory, ProfileErrorKind> {
-    core.profiles.lp(&puuid).await
-}
-
-async fn send(core: &Core, command: Command) -> Result<(), CommandError> {
+pub(crate) async fn send(core: &Core, command: Command) -> Result<(), CommandError> {
     core.commands
         .send(command)
         .await
@@ -209,7 +96,7 @@ fn show_main(app: &AppHandle) {
 
 /// Aligne l'inscription au démarrage de Windows sur le réglage. Ignoré en
 /// build de debug pour ne pas inscrire un binaire de développement.
-fn apply_autostart(app: &AppHandle, enabled: bool) {
+pub(crate) fn apply_autostart(app: &AppHandle, enabled: bool) {
     if cfg!(debug_assertions) {
         return;
     }
@@ -432,16 +319,16 @@ fn main() {
             }
         })
         .invoke_handler(tauri::generate_handler![
-            get_state,
-            import_now,
-            set_role,
-            get_settings,
-            set_settings,
-            get_my_riot_id,
-            get_catalog,
-            get_profile,
-            get_history,
-            get_lp,
+            commands::selection::get_state,
+            commands::selection::import_now,
+            commands::selection::set_role,
+            commands::settings::get_settings,
+            commands::settings::set_settings,
+            commands::player::get_my_riot_id,
+            commands::player::get_catalog,
+            commands::player::get_profile,
+            commands::player::get_history,
+            commands::player::get_lp,
             updater::check_update,
             updater::install_update
         ])
@@ -453,27 +340,6 @@ fn main() {
 mod tests {
     use super::*;
     use std::io::Write;
-
-    #[test]
-    fn refresh_when_server_key_or_bracket_changes() {
-        let old = Settings::default();
-        assert!(!needs_refresh(&old, &old.clone()));
-        let other = |f: fn(&mut Settings)| {
-            let mut s = old.clone();
-            f(&mut s);
-            s
-        };
-        assert!(needs_refresh(
-            &old,
-            &other(|s| s.server_url = "http://nas".into())
-        ));
-        assert!(needs_refresh(&old, &other(|s| s.access_key = "k".into())));
-        assert!(needs_refresh(
-            &old,
-            &other(|s| s.stats_bracket = Some(hpl_shared::Bracket::Gold))
-        ));
-        assert!(!needs_refresh(&old, &other(|s| s.auto_import = false)));
-    }
 
     #[test]
     fn log_file_is_created_in_the_log_dir() {
