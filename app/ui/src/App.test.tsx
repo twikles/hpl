@@ -19,7 +19,7 @@ describe("état initial", () => {
     const bridge = fakeBridge(sampleState(), undefined, { replay: false });
     renderWith(bridge);
     expect(bridge.getState).toHaveBeenCalledTimes(1);
-    expect(await screen.findByText("client connecté")).toBeInTheDocument();
+    expect(await screen.findByRole("img", { name: "Client League connecté" })).toBeInTheDocument();
     expect(screen.getByRole("heading", { name: "Ahri" })).toBeInTheDocument();
   });
 
@@ -30,6 +30,28 @@ describe("état initial", () => {
     renderWith(bridge);
     act(() => bridge.emit(sampleState({ lcu: "connected", selection: null, stats: null })));
     await act(async () => resolve(sampleState({ lcu: "disconnected", selection: null, stats: null })));
-    expect(screen.getByText("client connecté")).toBeInTheDocument();
+    expect(screen.getByRole("img", { name: "Client League connecté" })).toBeInTheDocument();
+  });
+});
+
+describe("pastille du client (P0-12)", () => {
+  it("shows a dot with a tooltip and no patch/bracket banner", async () => {
+    renderWith(fakeBridge(sampleState({ lcu: "connected", selection: null, stats: null })));
+    const dot = await screen.findByRole("img", { name: "Client League connecté" });
+    expect(dot).toHaveAttribute("title", "Client League connecté");
+    expect(dot.querySelector(".dot.on")).not.toBeNull();
+    expect(screen.queryByText(/^patch /)).toBeNull();
+    expect(screen.queryByText(/EUW ·/)).toBeNull();
+  });
+
+  it("is grey and says so when the client is not detected", async () => {
+    renderWith(fakeBridge(sampleState({ lcu: "disconnected", selection: null, stats: null })));
+    const dot = await screen.findByRole("img", { name: "Client League non détecté" });
+    expect(dot.querySelector(".dot.on")).toBeNull();
+  });
+
+  it("before any state, the client counts as not detected", () => {
+    renderWith(fakeBridge(null, undefined, { replay: false }));
+    expect(screen.getByRole("img", { name: "Client League non détecté" })).toHaveAttribute("title");
   });
 });

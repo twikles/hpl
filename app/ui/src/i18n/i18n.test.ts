@@ -74,6 +74,6 @@ describe("t()", () => {
 
   it("remplace les paramètres {nom} et laisse les inconnus tels quels", () => {
     expect(t("time.agoMinutes", { n: 5 })).toBe("il y a 5 min");
-    expect(t("header.patch", { autre: 1 })).toBe("patch {patch}");
+    expect(t("settings.currentValue", { patch: "26.24" })).toBe("patch 26.24 · EUW · {bracket}");
   });
 });

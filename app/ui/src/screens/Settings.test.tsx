@@ -2,7 +2,7 @@ import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it } from "vitest";
 import { BridgeContext } from "../bridge";
-import { sampleSettings } from "../fixtures";
+import { sampleSettings, sampleState } from "../fixtures";
 import { fakeBridge } from "../testing";
 import Settings from "./Settings";
 
@@ -115,5 +115,24 @@ describe("Réglages", () => {
     await userEvent.type(field, "#EUW");
     await userEvent.click(screen.getByRole("button", { name: "Enregistrer" }));
     expect(bridge.setSettings).toHaveBeenCalledWith(sampleSettings({ myRiotId: "Lavande#EUW" }));
+  });
+});
+
+describe("Réglages : stats en cours (P0-12)", () => {
+  it("shows the patch and the bracket moved out of the header", async () => {
+    const st = sampleState();
+    render(
+      <BridgeContext.Provider value={fakeBridge(null, sampleSettings())}>
+        <Settings state={st} />
+      </BridgeContext.Provider>,
+    );
+    expect(await screen.findByText("Stats en cours")).toBeInTheDocument();
+    const patch = st.patch ?? st.stats?.patch ?? "";
+    expect(screen.getByText(new RegExp(`^patch ${patch.replace(".", "\\.")} · EUW · `))).toBeInTheDocument();
+  });
+
+  it("shows dashes without a state", async () => {
+    renderSettings();
+    expect(await screen.findByText("patch — · EUW · —")).toBeInTheDocument();
   });
 });
