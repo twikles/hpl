@@ -1,8 +1,15 @@
 // Données d'exemple réalistes, partagées par les tests et la page de démo (`demo.html`).
 // Non importé par `main.tsx` : absent du build de production.
 import type { AppState } from "./generated/AppState";
+import type { Catalog } from "./generated/Catalog";
 import type { ChampionStats } from "./generated/ChampionStats";
+import type { HistoryPage } from "./generated/HistoryPage";
 import type { Labels } from "./generated/Labels";
+import type { LpHistory } from "./generated/LpHistory";
+import type { MatchParticipant } from "./generated/MatchParticipant";
+import type { MatchSummary } from "./generated/MatchSummary";
+import type { PlayerProfile } from "./generated/PlayerProfile";
+import type { Role } from "./generated/Role";
 import type { Settings } from "./generated/Settings";
 
 const DDRAGON = "https://ddragon.leagueoflegends.com";
@@ -110,5 +117,243 @@ export const sampleSettings = (over: Partial<Settings> = {}): Settings => ({
   flashKey: "F",
   launchAtStartup: true,
   statsBracket: null,
+  myRiotId: "",
   ...over,
 });
+
+// ---- Profil et historique ----
+
+const CHAMPIONS: [number, string, string][] = [
+  [103, "Ahri", "Ahri"],
+  [222, "Jinx", "Jinx"],
+  [412, "Thresh", "Thresh"],
+  [64, "LeeSin", "Lee Sin"],
+  [266, "Aatrox", "Aatrox"],
+  [62, "MonkeyKing", "Wukong"],
+  [157, "Yasuo", "Yasuo"],
+  [122, "Darius", "Darius"],
+  [51, "Caitlyn", "Caitlyn"],
+  [89, "Leona", "Leona"],
+  [69, "Cassiopeia", "Cassiopeia"],
+  [61, "Orianna", "Orianna"],
+];
+const ITEMS: [number, string][] = [
+  [6655, "Compagnon de Luden"],
+  [4645, "Fléau d'ombre"],
+  [3089, "Coiffe de Rabadon"],
+  [3020, "Chaussures du sorcier"],
+  [3157, "Sablier de Zhonya"],
+  [3135, "Bâton du vide"],
+  [3340, "Totem invisible"],
+  [3364, "Lentille de l'oracle"],
+  [1058, "Baguette trop grosse"],
+];
+
+export const sampleCatalog = (): Catalog => ({
+  version: VERSION,
+  championNames: Object.fromEntries(CHAMPIONS.map(([id, , n]) => [id, n])),
+  championImages: Object.fromEntries(
+    CHAMPIONS.map(([id, key]) => [id, `${DDRAGON}/cdn/${VERSION}/img/champion/${key}.png`]),
+  ),
+  itemNames: Object.fromEntries(ITEMS),
+  itemIcons: Object.fromEntries(ITEMS.map(([id]) => [id, `${DDRAGON}/cdn/${VERSION}/img/item/${id}.png`])),
+  spellNames: {
+    4: "Saut éclair",
+    14: "Embrasement",
+    12: "Téléportation",
+    11: "Châtiment",
+  },
+  spellIcons: {
+    4: `${DDRAGON}/cdn/${VERSION}/img/spell/SummonerFlash.png`,
+    14: `${DDRAGON}/cdn/${VERSION}/img/spell/SummonerDot.png`,
+    12: `${DDRAGON}/cdn/${VERSION}/img/spell/SummonerTeleport.png`,
+    11: `${DDRAGON}/cdn/${VERSION}/img/spell/SummonerSmite.png`,
+  },
+  runeNames: {
+    ...sampleLabels().runeNames,
+    8000: "Précision",
+    8005: "Attaque soutenue",
+  },
+  runeIcons: sampleLabels().runeIcons,
+});
+
+export const ME_PUUID = "puuid-me";
+
+export const sampleProfile = (over: Partial<PlayerProfile> = {}): PlayerProfile => ({
+  puuid: ME_PUUID,
+  gameName: "Lavande",
+  tagLine: "EUW",
+  summonerLevel: 312,
+  profileIconId: 5367,
+  solo: {
+    queue: "solo",
+    tier: "EMERALD",
+    division: "II",
+    lp: 64,
+    wins: 58,
+    losses: 49,
+  },
+  flex: {
+    queue: "flex",
+    tier: "PLATINUM",
+    division: "I",
+    lp: 12,
+    wins: 9,
+    losses: 11,
+  },
+  topChampions: [
+    {
+      championId: 103,
+      championName: "Ahri",
+      games: 8,
+      wins: 5,
+      kills: 62,
+      deaths: 28,
+      assists: 71,
+    },
+    {
+      championId: 61,
+      championName: "Orianna",
+      games: 5,
+      wins: 3,
+      kills: 31,
+      deaths: 19,
+      assists: 45,
+    },
+    {
+      championId: 69,
+      championName: "Cassiopeia",
+      games: 4,
+      wins: 1,
+      kills: 22,
+      deaths: 24,
+      assists: 18,
+    },
+    {
+      championId: 157,
+      championName: "Yasuo",
+      games: 2,
+      wins: 2,
+      kills: 19,
+      deaths: 9,
+      assists: 8,
+    },
+    {
+      championId: 62,
+      championName: "MonkeyKing",
+      games: 1,
+      wins: 0,
+      kills: 3,
+      deaths: 7,
+      assists: 4,
+    },
+  ],
+  recent: { games: 20, wins: 11 },
+  ...over,
+});
+
+const ROLES: Role[] = ["top", "jungle", "mid", "adc", "support"];
+const QUEUES = [420, 420, 420, 440, 450, 420, 400];
+
+function participant(i: number, n: number, team: number, win: boolean, me: boolean, mePuuid: string): MatchParticipant {
+  const [championId, championName] = me
+    ? CHAMPIONS[[0, 11, 10, 0, 6][n % 5]!]!
+    : CHAMPIONS[(i + n * 3) % CHAMPIONS.length]!;
+  const seed = (i * 7 + n * 13) % 11;
+  return {
+    puuid: me ? mePuuid : `p-${n}-${i}`,
+    gameName: me
+      ? "Lavande"
+      : ["Kestrel", "Mira", "Tobi", "Sable", "Orage", "Nox", "Pivoine", "Ruse", "Vega"][(i + n) % 9]!,
+    tagLine: me ? "EUW" : ["EUW", "0042", "FR1", "LAV"][(i + n) % 4]!,
+    championId,
+    championName,
+    championLevel: 12 + (seed % 6),
+    teamId: team,
+    role: ROLES[i % 5]!,
+    win,
+    kills: me ? [9, 3, 12, 6, 2][n % 5]! : seed,
+    deaths: me ? [3, 7, 4, 5, 9][n % 5]! : 2 + (seed % 7),
+    assists: me ? [8, 11, 6, 14, 4][n % 5]! : 3 + ((seed * 3) % 12),
+    cs: i % 5 === 4 ? 30 + seed : 150 + seed * 9 + (me ? 40 : 0),
+    gold: 9000 + seed * 650,
+    damage: 9000 + seed * 2700 + (me ? 6000 : 0),
+    items: [6655, 3020, 4645, seed % 2 ? 3089 : 0, seed % 3 ? 3157 : 1058, 0, i % 5 === 4 ? 3364 : 3340],
+    spells: i % 5 === 1 ? [4, 11] : [4, me ? 14 : 12],
+    keystone: 8112,
+    secondaryStyle: 8200,
+  };
+}
+
+/** Partie n° `n` (0 = la plus récente) ; une partie sur 3 perdue, la 7e annulée. */
+export function sampleMatch(n: number, now = Date.now(), puuid = ME_PUUID): MatchSummary {
+  const win = n % 3 !== 1;
+  const remake = n === 6;
+  const durationS = remake ? 214 : 1500 + ((n * 137) % 900);
+  const participants = Array.from({ length: 10 }, (_, i) => {
+    const team = i < 5 ? 100 : 200;
+    const me = i === 2;
+    return participant(i, n, team, (team === 100) === win && !remake, me, puuid);
+  });
+  return {
+    matchId: `EUW1_${7400000 - n}`,
+    queueId: QUEUES[n % QUEUES.length]!,
+    gameCreation: now - (n * 5 + 2) * 3600_000 + n * 600_000,
+    durationS,
+    remake,
+    participants,
+  };
+}
+
+/** 28 parties au total : la page 2 en a 8. */
+export function sampleHistory(start = 0, puuid = ME_PUUID, now = Date.now()): HistoryPage {
+  const total = 28;
+  const end = Math.min(total, start + 20);
+  return {
+    puuid,
+    start,
+    matches: Array.from({ length: Math.max(0, end - start) }, (_, k) => sampleMatch(start + k, now, puuid)),
+    hasMore: end < total,
+  };
+}
+
+export function sampleLp(puuid = ME_PUUID, now = Date.now()): LpHistory {
+  // Platine I → Émeraude IV → Émeraude III → Émeraude II, avec des creux.
+  const steps: [string, string, number][] = [
+    ["PLATINUM", "I", 62],
+    ["PLATINUM", "I", 81],
+    ["PLATINUM", "I", 66],
+    ["PLATINUM", "I", 92],
+    ["EMERALD", "IV", 0],
+    ["EMERALD", "IV", 21],
+    ["EMERALD", "IV", 4],
+    ["EMERALD", "IV", 27],
+    ["EMERALD", "IV", 48],
+    ["EMERALD", "IV", 69],
+    ["EMERALD", "IV", 52],
+    ["EMERALD", "IV", 77],
+    ["EMERALD", "IV", 98],
+    ["EMERALD", "III", 19],
+    ["EMERALD", "III", 41],
+    ["EMERALD", "III", 22],
+    ["EMERALD", "III", 45],
+    ["EMERALD", "III", 68],
+    ["EMERALD", "III", 90],
+    ["EMERALD", "II", 11],
+    ["EMERALD", "II", 34],
+    ["EMERALD", "II", 17],
+    ["EMERALD", "II", 41],
+    ["EMERALD", "II", 64],
+  ];
+  return {
+    puuid,
+    points: steps.map(([tier, division, lp], i) => ({
+      at: now - (steps.length - 1 - i) * 9 * 3600_000,
+      tier,
+      division,
+      lp,
+      wins: 40 + i,
+      losses: 38 + Math.floor(i / 2),
+    })),
+  };
+}

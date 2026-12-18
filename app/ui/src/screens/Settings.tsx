@@ -2,6 +2,7 @@ import { useEffect, useState, type FormEvent } from "react";
 import type { UpdateInfo } from "../bridge";
 import { useBridge } from "../bridge";
 import { BRACKET_OPTIONS } from "../format";
+import { parseRiotId } from "../profile-format";
 import type { Bracket } from "../generated/Bracket";
 import type { FlashKey } from "../generated/FlashKey";
 import type { Settings as SettingsT } from "../generated/Settings";
@@ -74,8 +75,11 @@ export default function Settings() {
     setStatus("idle");
   };
 
+  const riotIdInvalid = form.myRiotId.trim() !== "" && parseRiotId(form.myRiotId) === null;
+
   const onSubmit = (e: FormEvent) => {
     e.preventDefault();
+    if (riotIdInvalid) return;
     setStatus("saving");
     bridge
       .setSettings(form)
@@ -113,6 +117,28 @@ export default function Settings() {
               value={form.accessKey}
               onChange={(e) => set("accessKey", e.target.value)}
             />
+          </div>
+          <div className="field">
+            <label htmlFor="my-riot-id">Mon Riot ID</label>
+            <div className="field-stack">
+              <input
+                id="my-riot-id"
+                className="text-input"
+                type="text"
+                placeholder="Nom#TAG"
+                spellCheck={false}
+                autoComplete="off"
+                value={form.myRiotId}
+                aria-invalid={riotIdInvalid}
+                aria-describedby="my-riot-id-hint"
+                onChange={(e) => set("myRiotId", e.target.value)}
+              />
+              <span id="my-riot-id-hint" className="hint">
+                {riotIdInvalid
+                  ? "Format attendu : Nom#TAG"
+                  : "Utilisé par Profil et Historique quand le client League est fermé."}
+              </span>
+            </div>
           </div>
           <div className="field">
             <label htmlFor="auto-import">Import automatique</label>
@@ -169,7 +195,7 @@ export default function Settings() {
           </div>
         </div>
         <div className="save-row">
-          <button type="submit" className="save" disabled={status === "saving"}>
+          <button type="submit" className="save" disabled={status === "saving" || riotIdInvalid}>
             Enregistrer
           </button>
           <span className="reason" role="status">

@@ -47,6 +47,7 @@ describe("Réglages", () => {
       flashKey: "F",
       launchAtStartup: false,
       statsBracket: null,
+      myRiotId: "",
     });
   });
 
@@ -102,5 +103,17 @@ describe("Réglages", () => {
     bridge.checkUpdate.mockRejectedValueOnce("Impossible de joindre le serveur de mises à jour.");
     await userEvent.click(btn);
     expect(await screen.findByText("Impossible de joindre le serveur de mises à jour.")).toBeInTheDocument();
+  });
+
+  it("« Mon Riot ID » is saved, and a malformed one blocks saving", async () => {
+    const bridge = renderSettings();
+    const field = await screen.findByLabelText("Mon Riot ID");
+    expect(field).toHaveAttribute("placeholder", "Nom#TAG");
+    await userEvent.type(field, "Lavande");
+    expect(screen.getByText("Format attendu : Nom#TAG")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Enregistrer" })).toBeDisabled();
+    await userEvent.type(field, "#EUW");
+    await userEvent.click(screen.getByRole("button", { name: "Enregistrer" }));
+    expect(bridge.setSettings).toHaveBeenCalledWith(sampleSettings({ myRiotId: "Lavande#EUW" }));
   });
 });

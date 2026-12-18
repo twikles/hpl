@@ -1,16 +1,32 @@
 // Harnais de démo (dev uniquement, servi par `npm run dev` sur /demo.html) :
 // l'UI avec un faux Bridge et des données réalistes.
 // Scénarios : ?scenario=selection|loading|nodata|disconnected|waiting.
+// Onglet de départ : ?tab=selection|profile|history|settings (profil :
+// ?profile=ok|loading|error|noid ; ?open=1 ouvre la première partie).
 // Touche « c » : change de champion (fondu de la splash art).
 import "./main-styles";
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import App from "./App";
 import { BridgeContext, type Bridge } from "./bridge";
-import { sampleLabels, sampleSettings, sampleState, sampleStats } from "./fixtures";
+import type { Tab } from "./components/Header";
+import {
+  sampleCatalog,
+  sampleHistory,
+  sampleLabels,
+  sampleLp,
+  sampleProfile,
+  sampleSettings,
+  sampleState,
+  sampleStats,
+} from "./fixtures";
 import type { AppState } from "./generated/AppState";
 
-const scenario = new URLSearchParams(location.search).get("scenario") ?? "selection";
+const params = new URLSearchParams(location.search);
+const scenario = params.get("scenario") ?? "selection";
+const tab = (params.get("tab") ?? "selection") as Tab;
+const profileMode = params.get("profile") ?? "ok";
+const wait = <T,>(ms: number, v: T) => new Promise<T>((r) => setTimeout(() => r(v), ms));
 const states: Record<string, AppState> = {
   selection: sampleState({
     lastImport: { atMs: Date.now() - 2000, result: { runes: "ok", spells: "ok", items: "ok" } },
@@ -57,6 +73,17 @@ const demo: Bridge = {
   setSettings: async (s) => {
     settings = s;
   },
+  getMyRiotId: async () =>
+    profileMode === "noid" ? null : { riotId: { gameName: "Lavande", tagLine: "EUW" }, source: "client" as const },
+  getCatalog: async () => sampleCatalog(),
+  getProfile: (gameName, tagLine) => {
+    if (profileMode === "loading") return new Promise(() => {});
+    if (profileMode === "error") return wait(400, null).then(() => Promise.reject("not_found"));
+    const friend = { gameName, tagLine, puuid: `puuid-${gameName}`, solo: null };
+    return wait(500, sampleProfile(gameName === "Lavande" ? {} : friend));
+  },
+  getHistory: (puuid, start) => wait(start ? 800 : 400, sampleHistory(start, puuid)),
+  getLp: (puuid) => wait(300, puuid === "puuid-me" ? sampleLp(puuid) : { puuid, points: [] }),
 };
 
 const CHAMPS = [
@@ -84,7 +111,18 @@ addEventListener("keydown", (e) => {
 createRoot(document.getElementById("root")!).render(
   <StrictMode>
     <BridgeContext.Provider value={demo}>
-      <App />
+      <App initialTab={tab} />
     </BridgeContext.Provider>
   </StrictMode>,
 );
+
+// Capture du détail : ouvre la première partie dès que la liste est là.
+if (params.get("open")) {
+  const t = setInterval(() => {
+    const first = document.querySelector<HTMLButtonElement>(".match-sum");
+    if (first) {
+      clearInterval(t);
+      first.click();
+    }
+  }, 100);
+}

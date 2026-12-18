@@ -2,7 +2,7 @@ import UpdateBanner from "./UpdateBanner";
 import { bracketTag } from "../format";
 import type { AppState } from "../generated/AppState";
 
-export type Tab = "selection" | "settings";
+export type Tab = "selection" | "profile" | "history" | "settings";
 
 interface Props {
   state: AppState | null;
@@ -25,10 +25,10 @@ export default function Header({ state, tab, onTab }: Props) {
         <button type="button" className="tab" aria-current={current("selection")} onClick={() => onTab("selection")}>
           Sélection
         </button>
-        <button type="button" className="tab" disabled title="Bientôt">
+        <button type="button" className="tab" aria-current={current("profile")} onClick={() => onTab("profile")}>
           Profil
         </button>
-        <button type="button" className="tab" disabled title="Bientôt">
+        <button type="button" className="tab" aria-current={current("history")} onClick={() => onTab("history")}>
           Historique
         </button>
         <button type="button" className="tab" aria-current={current("settings")} onClick={() => onTab("settings")}>
