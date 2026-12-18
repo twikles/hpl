@@ -1,0 +1,207 @@
+//! Statistiques de champion servies par le serveur HPL.
+
+use serde::{Deserialize, Serialize};
+use ts_rs::TS;
+
+use crate::{Bracket, Role, Tier};
+
+#[derive(Serialize, Deserialize, Clone, Copy, Debug, PartialEq, Eq, TS)]
+#[ts(export, export_to = "../../../app/ui/src/generated/")]
+pub enum Skill {
+    Q,
+    W,
+    E,
+    R,
+}
+
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export, export_to = "../../../app/ui/src/generated/")]
+pub struct RunePage {
+    pub primary_style_id: u32,
+    pub sub_style_id: u32,
+    /// 6 runes.
+    pub perk_ids: Vec<u32>,
+    /// 3 fragments.
+    pub shard_ids: Vec<u32>,
+}
+
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export, export_to = "../../../app/ui/src/generated/")]
+pub struct Rated<T> {
+    pub value: T,
+    pub games: u32,
+    pub win_rate: f64,
+}
+
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export, export_to = "../../../app/ui/src/generated/")]
+pub struct ChampionStats {
+    pub champion_id: u32,
+    pub role: Role,
+    pub patch: String,
+    pub from_previous_patch: bool,
+    pub low_data: bool,
+    pub games: u32,
+    pub win_rate: f64,
+    pub pick_rate: f64,
+    pub ban_rate: f64,
+    pub runes: Rated<RunePage>,
+    pub spells: Rated<[u32; 2]>,
+    pub start_items: Rated<Vec<u32>>,
+    pub core_items: Rated<Vec<u32>>,
+    pub core_timings_min: Vec<u32>,
+    pub boots: Option<Rated<u32>>,
+    /// 11 premiers niveaux.
+    pub skill_path: Rated<Vec<Skill>>,
+    pub skill_max_order: [Skill; 3],
+    /// Tranche de rang des parties agrégées. Absent chez un serveur d'avant
+    /// les tranches, dont les stats sont Diamant+.
+    #[serde(default)]
+    pub bracket: Bracket,
+    /// Palier maximum inclus de la tranche (Auto), `null` sans borne. Absent
+    /// chez un serveur qui ne connaît pas les bornes : sa tranche est alors
+    /// bien « `bracket` et au-dessus ».
+    #[serde(default)]
+    pub bracket_max: Option<Tier>,
+}
+
+#[derive(Serialize, Deserialize, Clone, Copy, Debug, PartialEq, Eq, TS)]
+#[serde(rename_all = "snake_case")]
+#[ts(export, export_to = "../../../app/ui/src/generated/")]
+pub enum CrawlerStatus {
+    Ok,
+    AuthError,
+    RateLimited,
+    Idle,
+}
+
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export, export_to = "../../../app/ui/src/generated/")]
+pub struct CrawlerInfo {
+    pub status: CrawlerStatus,
+    pub last_match_at: Option<String>,
+}
+
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export, export_to = "../../../app/ui/src/generated/")]
+pub struct MetaResponse {
+    pub patch: String,
+    pub region: String,
+    /// Parties du patch, tous rangs confondus.
+    #[ts(type = "number")]
+    pub total_matches: u64,
+    pub crawler: CrawlerInfo,
+    /// Parties du patch par tranche (chaque tranche inclut les rangs au-dessus).
+    #[serde(default)]
+    #[ts(as = "std::collections::BTreeMap<Bracket, u32>")]
+    pub bracket_matches: std::collections::BTreeMap<Bracket, u64>,
+}
+
+/// Complète un début de parcours de compétences jusqu'au niveau 18.
+///
+/// R aux niveaux 6/11/16 (tant qu'il a moins de 3 points), sinon la première
+/// compétence de `max_order` qui a moins de 5 points.
+pub fn complete_skill_path(prefix: &[Skill], max_order: [Skill; 3]) -> Vec<Skill> {
+    let mut path: Vec<Skill> = prefix.to_vec();
+    let count = |path: &[Skill], s: Skill| path.iter().filter(|x| **x == s).count();
+    while path.len() < 18 {
+        let level = path.len() + 1;
+        let next = if matches!(level, 6 | 11 | 16) && count(&path, Skill::R) < 3 {
+            Skill::R
+        } else {
+            max_order
+                .iter()
+                .copied()
+                .find(|s| count(&path, *s) < 5)
+                .unwrap_or(max_order[0])
+        };
+        path.push(next);
+    }
+    path
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn skill_path_completion() {
+        use Skill::*;
+        let p = complete_skill_path(&[Q, W, E, Q, Q, R, Q, E, Q, E, R], [Q, E, W]);
+        assert_eq!(
+            p.iter().map(|s| format!("{s:?}")).collect::<String>(),
+            "QWEQQRQEQEREEWWRWW"
+        );
+        let p = complete_skill_path(&[], [Q, W, E]);
+        assert_eq!(p.len(), 18);
+        for i in [5, 10, 15] {
+            assert_eq!(p[i], R);
+        }
+        assert_eq!(p.iter().filter(|s| **s == Q).count(), 5);
+    }
+
+    fn sample_stats() -> ChampionStats {
+        fn rated<T>(value: T) -> Rated<T> {
+            Rated {
+                value,
+                games: 10,
+                win_rate: 0.5,
+            }
+        }
+        ChampionStats {
+            champion_id: 103,
+            role: Role::Mid,
+            patch: "14.1".into(),
+            from_previous_patch: false,
+            low_data: false,
+            games: 100,
+            win_rate: 0.52,
+            pick_rate: 0.1,
+            ban_rate: 0.05,
+            runes: rated(RunePage {
+                primary_style_id: 8100,
+                sub_style_id: 8200,
+                perk_ids: vec![1, 2, 3, 4, 5, 6],
+                shard_ids: vec![7, 8, 9],
+            }),
+            spells: rated([4, 14]),
+            start_items: rated(vec![1056]),
+            core_items: rated(vec![6655]),
+            core_timings_min: vec![10],
+            boots: None,
+            skill_path: rated(vec![Skill::Q]),
+            skill_max_order: [Skill::Q, Skill::E, Skill::W],
+            bracket: Bracket::Gold,
+            bracket_max: None,
+        }
+    }
+
+    #[test]
+    fn wire_format() {
+        assert_eq!(serde_json::to_string(&Role::Adc).unwrap(), "\"adc\"");
+        let s = sample_stats();
+        let j = serde_json::to_string(&s).unwrap();
+        assert!(j.contains("\"bracket\":\"GOLD\""), "{j}");
+        assert!(j.contains("\"championId\":103"));
+        assert!(j.contains("\"fromPreviousPatch\":false"));
+        assert!(j.contains("\"skillMaxOrder\":[\"Q\",\"E\",\"W\"]"));
+        let back: ChampionStats = serde_json::from_str(&j).unwrap();
+        assert_eq!(back, s);
+    }
+
+    #[test]
+    fn champion_stats_bracket_defaults_to_diamond() {
+        // Servers older than the brackets send no `bracket`: their data is Diamant+.
+        let mut v = serde_json::to_value(sample_stats()).unwrap();
+        v.as_object_mut().unwrap().remove("bracket");
+        v.as_object_mut().unwrap().remove("bracketMax");
+        let back: ChampionStats = serde_json::from_value(v).unwrap();
+        assert_eq!(back.bracket, Bracket::Diamond);
+        assert_eq!(back.bracket_max, None);
+    }
+}
