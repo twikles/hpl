@@ -11,9 +11,11 @@ const IMAGE_BASE: &str = "https://ddragon.leagueoflegends.com";
 const LOCALE: &str = "fr_FR";
 const REQUEST_TIMEOUT: Duration = Duration::from_secs(15);
 
-/// Stat shards are not listed in `runesReforged.json`.
+/// Stat shards are not listed in `runesReforged.json`. Single source of the
+/// shard names shown by the UI (it only falls back to `#id`); always labelled,
+/// even before Data Dragon has loaded. 5002/5003 only appear in old builds.
 const SHARDS_FR: [(u32, &str); 9] = [
-    (5001, "PV évolutifs"),
+    (5001, "PV croissants"),
     (5002, "Armure"),
     (5003, "Résistance magique"),
     (5005, "Vitesse d'attaque"),
@@ -186,6 +188,12 @@ impl StaticData {
             ids.filter_map(|id| map.get(&id).map(|n| (id, n.clone())))
                 .collect::<HashMap<_, _>>()
         };
+        let shard = |id: u32| {
+            SHARDS_FR
+                .iter()
+                .find(|(s, _)| *s == id)
+                .map(|(_, n)| (id, (*n).to_string()))
+        };
         let (rune_names, item_names, spell_names) = match stats {
             None => Default::default(),
             Some(s) => {
@@ -201,8 +209,14 @@ impl StaticData {
                     .chain(s.core_items.value.iter())
                     .copied()
                     .chain(s.boots.as_ref().map(|b| b.value));
+                let mut runes = pick(&self.runes, &mut rune_ids);
+                for id in &r.shard_ids {
+                    if !runes.contains_key(id) {
+                        runes.extend(shard(*id));
+                    }
+                }
                 (
-                    pick(&self.runes, &mut rune_ids),
+                    runes,
                     pick(&self.items, &mut item_ids),
                     pick(&self.spells, &mut s.spells.value.into_iter()),
                 )

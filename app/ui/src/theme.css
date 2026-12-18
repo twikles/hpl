@@ -191,6 +191,13 @@ h1, h2, p { margin: 0; }
   font-size: 14px;
   color: var(--text2);
 }
+.notice-row {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.notice-row > button { align-self: flex-start; padding: 0 14px; }
+
 
 .actions { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; }
 .import {

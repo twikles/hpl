@@ -56,6 +56,19 @@ describe("Sélection", () => {
     expect(importButton()).toBeDisabled();
   });
 
+  it("a stats error offers Réessayer, which asks the core to refetch", async () => {
+    const bridge = renderApp(sampleState({ stats: null, statsError: "unreachable" }));
+    await userEvent.click(screen.getByRole("button", { name: "Réessayer" }));
+    expect(bridge.importNow).toHaveBeenCalledTimes(1);
+  });
+
+  it("no Réessayer button without an error", () => {
+    renderApp(sampleState());
+    expect(screen.queryByRole("button", { name: "Réessayer" })).not.toBeInTheDocument();
+    renderApp(sampleState({ stats: null, loading: true }));
+    expect(screen.queryByRole("button", { name: "Réessayer" })).not.toBeInTheDocument();
+  });
+
   it("clicking JGL asks for the jungle role", async () => {
     const bridge = renderApp(sampleState());
     const roles = screen.getByRole("group", { name: "Rôle" });
@@ -79,6 +92,15 @@ describe("Sélection", () => {
     renderApp(sampleState({ labels }));
     expect(screen.getByText("#8112")).toBeInTheDocument();
     expect(screen.getByText("#6655")).toBeInTheDocument();
+  });
+
+  it("shows shard names from the core's labels, #id otherwise", () => {
+    const labels = sampleLabels();
+    delete labels.runeNames[5001];
+    renderApp(sampleState({ labels }));
+    expect(screen.getByText("Vitesse d'attaque")).toBeInTheDocument();
+    expect(screen.getByText("Force adaptative")).toBeInTheDocument();
+    expect(screen.getByText("#5001")).toBeInTheDocument();
   });
 
   it("flags previous-patch and low-data stats", () => {

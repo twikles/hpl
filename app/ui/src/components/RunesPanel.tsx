@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import type { AppState } from "../generated/AppState";
 import type { LastImport } from "../generated/LastImport";
 import type { PartResult } from "../generated/PartResult";
-import { ago, nameOr, pct, SHARD_NAMES, STATS_ERROR_TEXT } from "../format";
+import { ago, nameOr, pct, STATS_ERROR_TEXT } from "../format";
 
 interface Props {
   state: AppState;
@@ -44,7 +44,8 @@ function LastImportLine({ last }: { last: LastImport }) {
 export default function RunesPanel({ state, autoImport, onAutoImport, importing, importFailed, onImport }: Props) {
   const { stats, labels } = state;
   const rune = (id: number) => nameOr(labels?.runeNames, id);
-  const shard = (id: number) => labels?.runeNames[id] ?? SHARD_NAMES[id] ?? `#${id}`;
+  // Shard names come from the core (static_data.rs), like every other name.
+  const shard = (id: number) => nameOr(labels?.runeNames, id);
 
   let blocked: string | null = null;
   if (!stats) {
@@ -107,9 +108,16 @@ export default function RunesPanel({ state, autoImport, onAutoImport, importing,
           </div>
         </>
       ) : (
-        <p className="notice" id="import-blocked" role={state.statsError ? "alert" : "status"}>
-          {blocked}
-        </p>
+        <div className="notice-row">
+          <p className="notice" id="import-blocked" role={state.statsError ? "alert" : "status"}>
+            {blocked}
+          </p>
+          {state.statsError && (
+            <button type="button" className="seg" onClick={onImport}>
+              Réessayer
+            </button>
+          )}
+        </div>
       )}
 
       <div className="spacer" />

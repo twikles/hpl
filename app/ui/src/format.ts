@@ -64,19 +64,6 @@ export const STATS_ERROR_TEXT: Record<StatsErrorKind, string> = {
   server: "Le serveur de stats a rencontré une erreur.",
 };
 
-/**
- * Noms des fragments (absents de runesReforged.json, donc souvent absents des labels).
- */
-export const SHARD_NAMES: Record<number, string> = {
-  5001: "PV croissants",
-  5005: "Vitesse d'attaque",
-  5007: "Accélération de compétence",
-  5008: "Force adaptative",
-  5010: "Vitesse de déplacement",
-  5011: "PV",
-  5013: "Ténacité et résistance aux ralentissements",
-};
-
 /** Fiabilité de l'échantillon : barre sur une échelle log (100 000 parties = plein). */
 export function reliability(games: number, lowData: boolean): { ratio: number; label: string } {
   const ratio = games <= 1 ? 0 : Math.min(1, Math.log10(games) / 5);

@@ -50,6 +50,9 @@ export const sampleLabels = (): Labels => ({
     8106: "Chasseur ultime",
     8210: "Transcendance",
     8237: "Brûlure",
+    5005: "Vitesse d'attaque",
+    5008: "Force adaptative",
+    5001: "PV croissants",
   },
   itemNames: {
     1056: "Anneau de Doran",

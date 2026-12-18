@@ -106,7 +106,7 @@ async fn labels_for_stats_are_french_and_limited_to_the_build() {
     assert_eq!(l.rune_names[&8112], "Électrocution");
     assert_eq!(l.rune_names[&8210], "Transcendance");
     assert_eq!(l.rune_names[&5008], "Force adaptative");
-    assert_eq!(l.rune_names[&5001], "PV évolutifs");
+    assert_eq!(l.rune_names[&5001], "PV croissants");
     assert!(!l.rune_names.contains_key(&8214), "not in the build");
     assert_eq!(l.item_names[&1056], "Anneau de Doran");
     assert_eq!(l.item_names[&6655], "Tempête de Luden");
@@ -116,6 +116,35 @@ async fn labels_for_stats_are_french_and_limited_to_the_build() {
     assert_eq!(l.spell_names[&4], "Saut éclair");
     assert_eq!(l.spell_names[&14], "Embrasement");
     assert_eq!(l.spell_names.len(), 2);
+}
+
+#[tokio::test]
+async fn shard_names_are_labelled_even_before_data_dragon_loads() {
+    // The Rust side is the single source of shard names (the UI only falls
+    // back to `#id`), so they must be there with empty static data too.
+    let data = StaticData::default();
+    let mut s = stats();
+    s.runes.value.shard_ids = vec![5001, 5002, 5003, 5005, 5007, 5008, 5010, 5011, 5013];
+    let l = data.labels_for(103, Some(&s));
+    let expected = [
+        (5001, "PV croissants"),
+        (5002, "Armure"),
+        (5003, "Résistance magique"),
+        (5005, "Vitesse d'attaque"),
+        (5007, "Accélération de compétence"),
+        (5008, "Force adaptative"),
+        (5010, "Vitesse de déplacement"),
+        (5011, "PV"),
+        (5013, "Ténacité et résistance aux ralentissements"),
+    ];
+    for (id, name) in expected {
+        assert_eq!(
+            l.rune_names.get(&id).map(String::as_str),
+            Some(name),
+            "{id}"
+        );
+    }
+    assert_eq!(l.rune_names.len(), expected.len(), "only shards known");
 }
 
 #[tokio::test]
