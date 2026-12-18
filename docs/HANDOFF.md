@@ -36,7 +36,7 @@ Docs utiles : `docs/ROADMAP.md`, `docs/BACKLOG.md`, `docs/RELEASE.md`, `crates/s
 - Releases : automatiques. Monter `version` dans `app/src-tauri/tauri.conf.json` ET `Cargo.toml`
   sur `main` ; la CI Windows compile et publie la Release GitHub + `latest.json` signé.
   Dernière : v0.3.0. Les applis installées proposent la mise à jour.
-- Serveur actuellement sur le PC Windows de l'utilisateur (Docker Desktop, dossier
+- Depuis le 18/12 le serveur tourne dans un conteneur Hyperlite `hpl` (Tailscale, mise à jour auto depuis `main` toutes les 5 min). Ancien emplacement : PC Windows de l'utilisateur (Docker Desktop, dossier
   `C:\Users\<lui>\hpl`), installé par `scripts/installer-serveur-windows.ps1`, qui crée
   aussi une tâche planifiée de mise à jour de nuit. À migrer vers une VM Linux (voir plus bas).
 

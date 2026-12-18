@@ -24,7 +24,6 @@ Ajoute tes idées ou les bugs rencontrés en jouant en haut de « À faire » po
 - [ ] **Tests manquants côté orchestrateur** — `crates/lcu/src/orchestrator.rs` : `Refresh` reçu pendant un fetch en cours (l'ancien résultat est ignoré), échange de champion pendant un import en cours (`[103, 61]`, jamais deux imports en parallèle), repli `isActive` seul pour la page courante.
 - [ ] **Tests UI plus stricts** — `app/ui` : vérifier les espaces insécables exacts (`"52,4\u00a0%"`, `"18\u202f402"`), et tester le mapping du bridge Tauri (noms de commandes, forme des arguments, `hpl://state`) avec `@tauri-apps/api` mocké.
 - [ ] **Marges temporelles des tests de connexion** — `crates/lcu/tests/connection.rs` : rendre le test de reconnexion robuste à une CI chargée (marge plus large ou attente basée sur un événement) sans perdre ce qu'il prouve.
-- [ ] **Mises à jour de l'appli** — étudier `tauri-plugin-updater` avec les releases GitHub pour que l'appli se mette à jour toute seule (proposer le design dans la PR avant d'implémenter si c'est trop gros).
 
 ## Fait
 
@@ -41,3 +40,5 @@ Ajoute tes idées ou les bugs rencontrés en jouant en haut de « À faire » po
 - [x] **Stats par rang** — le serveur explore tous les rangs (Fer à Challenger, paliers explorés à tour de rôle avec des poids : Diamant et au-dessus = 50 % des joueurs explorés, voir `TIER_WEIGHTS`), garde le rang de chaque partie (base existante migrée : Diamant) et filtre `GET /v1/stats/{id}?tier=` (`ALL`, `SILVER` … `MASTER`, « ce rang et au-dessus », `DIAMOND` par défaut). Réglages > « Rang des stats » : Auto (rang solo/duo lu sur `/lol-ranked/v1/current-ranked-stats` ; tranche bornée au palier du joueur et à celui juste au-dessus, `&max=`, ex. Argent–Or ; Diamant+ et Maître+ en haut) ou une tranche fixe (« X et au-dessus ») ; l'en-tête affiche la tranche utilisée. (branche `improve/elo-brackets`)
 
 - [x] **Corps du PUT de page de runes** — `crates/lcu/src/importer/runes.rs` : quand il n'y a plus de slot libre, la page courante est remplacée par `PUT /lol-perks/v1/pages/{id}` avec un corps partiel. Envoyer l'objet page complet (repartir de la page GET et remplacer `name`, `primaryStyleId`, `subStyleId`, `selectedPerkIds`, `current`) pour coller à ce que le vrai client attend. Garder le comportement « en cas d'échec la page reste intacte ». (PR #2)
+
+- [x] **Mises à jour de l'appli** — `tauri-plugin-updater` + Releases GitHub : vérification 20 s après le lancement puis toutes les 6 h, bannière, installation signée (`latest.json` publié par la CI). Vérifié dans `app/src-tauri/src/updater.rs` et `tauri.conf.json`. (v0.3.0)
