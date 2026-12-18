@@ -22,6 +22,17 @@ fn perks_of(styles: Option<&Vec<Value>>) -> Vec<u32> {
         .collect()
 }
 
+/// Offense, flex, defense; empty when the body has no `statPerks`.
+fn stat_shards_of(stat_perks: &Value) -> Vec<u32> {
+    if !stat_perks.is_object() {
+        return Vec::new();
+    }
+    ["offense", "flex", "defense"]
+        .iter()
+        .map(|k| u32_of(&stat_perks[k]))
+        .collect()
+}
+
 fn participant(p: &Value) -> Option<MatchParticipant> {
     let puuid = p["puuid"].as_str()?.to_string();
     let styles = p["perks"]["styles"].as_array();
@@ -62,7 +73,7 @@ fn participant(p: &Value) -> Option<MatchParticipant> {
         damage_mitigated: u32_of(&p["damageSelfMitigated"]),
         healing: u32_of(&p["totalHeal"]),
         heals_on_allies: u32_of(&p["totalHealsOnTeammates"])
-            + u32_of(&p["totalDamageShieldedOnTeammates"]),
+            .saturating_add(u32_of(&p["totalDamageShieldedOnTeammates"])),
         objective_damage: u32_of(&p["damageDealtToObjectives"]),
         turret_damage: u32_of(&p["damageDealtToTurrets"]),
         turrets_destroyed: u32_of(&p["turretKills"]),
@@ -79,10 +90,7 @@ fn participant(p: &Value) -> Option<MatchParticipant> {
         first_tower: p["firstTowerKill"].as_bool().unwrap_or(false),
         primary_style: style(0).map_or(0, |s| u32_of(&s["style"])),
         perks: perks_of(styles),
-        stat_shards: ["offense", "flex", "defense"]
-            .iter()
-            .map(|k| u32_of(&p["perks"]["statPerks"][k]))
-            .collect(),
+        stat_shards: stat_shards_of(&p["perks"]["statPerks"]),
     })
 }
 
@@ -231,6 +239,19 @@ mod tests {
         assert_eq!((p.vision_score, p.damage_taken, p.dragons), (0, 0, 0));
         assert!(!p.first_blood);
         assert_eq!(p.stat_shards, [5008, 5008, 5011]);
+    }
+
+    #[test]
+    fn missing_stat_perks_give_no_shards_and_heals_saturate() {
+        let mut m = full();
+        let p = &mut m["info"]["participants"][5];
+        p["perks"] = json!({});
+        p["totalHealsOnTeammates"] = json!(u32::MAX);
+        p["totalDamageShieldedOnTeammates"] = json!(5);
+        let s = parse_match(&m).unwrap();
+        let p = s.participant("puuid-5").unwrap();
+        assert!(p.stat_shards.is_empty());
+        assert_eq!(p.heals_on_allies, u32::MAX);
     }
 
     #[test]
