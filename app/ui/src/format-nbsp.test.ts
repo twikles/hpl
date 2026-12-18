@@ -1,0 +1,21 @@
+import { describe, expect, it } from "vitest";
+import { count, pct } from "./format";
+
+// Espaces exacts (pas de normalisation) : fine insécable U+202F entre les
+// milliers, insécable U+00A0 avant « % » (ICU récent, Node 22).
+describe("espaces insécables", () => {
+  it("sépare les milliers par une fine insécable U+202F", () => {
+    expect(count(18402)).toBe("18\u202f402");
+    expect(count(1234567)).toBe("1\u202f234\u202f567");
+    expect(count(999)).toBe("999");
+  });
+
+  it("place une insécable U+00A0 avant le pourcentage", () => {
+    expect(pct(0.524)).toBe("52,4\u00a0%");
+    expect(pct(0.06)).toBe("6,0\u00a0%");
+  });
+
+  it("n'emploie jamais d'espace ordinaire dans un nombre", () => {
+    for (const s of [count(18402), count(1234567), pct(0.524)]) expect(s).not.toContain(" ");
+  });
+});
