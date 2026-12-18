@@ -59,6 +59,8 @@ jobs:
   windows:
     if: >-
       github.event_name == 'workflow_dispatch' ||
+      (github.event_name == 'pull_request' &&
+        startsWith(github.head_ref, 'improve/')) ||
       (github.event_name == 'push' &&
         (github.ref == 'refs/heads/main' ||
          github.ref == 'refs/heads/hpl-phase1' ||
