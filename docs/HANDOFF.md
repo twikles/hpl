@@ -16,7 +16,7 @@ soi-même, sinon donner UNE commande à coller.
 - `crates/lcu` : client League local (API officielle uniquement : lockfile, WAMP, runes,
   item sets) + orchestrateur de sélection de champion.
 - `app/src-tauri` : appli Tauri 2 Windows (tray, autostart, instance unique, updater).
-- `app/ui` : React + Vite + TS (palette « Lavande », Inter Tight / JetBrains Mono, défaites
+- `app/ui` : React + Vite + TS (palette « Lavande », police Manrope (P0-11), défaites
   jamais en rouge).
 Docs utiles : `docs/ROADMAP.md`, `docs/BACKLOG.md`, `docs/RELEASE.md`, `crates/server/README.md`.
 
@@ -36,9 +36,14 @@ Docs utiles : `docs/ROADMAP.md`, `docs/BACKLOG.md`, `docs/RELEASE.md`, `crates/s
 - Releases : automatiques. Monter `version` dans `app/src-tauri/tauri.conf.json` ET `Cargo.toml`
   sur `main` ; la CI Windows compile et publie la Release GitHub + `latest.json` signé.
   Dernière : v0.3.0. Les applis installées proposent la mise à jour.
-- Depuis le 18/12 le serveur tourne dans un conteneur Hyperlite `hpl` (Tailscale, mise à jour auto depuis `main` toutes les 5 min). Ancien emplacement : PC Windows de l'utilisateur (Docker Desktop, dossier
-  `C:\Users\<lui>\hpl`), installé par `scripts/installer-serveur-windows.ps1`, qui crée
-  aussi une tâche planifiée de mise à jour de nuit. À migrer vers une VM Linux (voir plus bas).
+- **Hébergement (18/12)** : le serveur tourne dans un conteneur Hyperlite `hpl` (Debian 12, 3 Go, IP
+  Tailscale 100.84.101.115, port 8787, service `hpl.service`). Mise à jour automatique : minuteur
+  `hpl-update.timer` (5 min) → si `main` a changé, build `cargo build --release -p hpl-server` puis
+  remplacement du binaire, retour arrière si `/health` échoue (`journalctl -u hpl-update`).
+  Base copiée depuis le PC Windows ; clé Riot et `ACCESS_KEYS` dans `/etc/hpl/env` du conteneur.
+  **Reste à faire par l'utilisateur** : sur son PC Windows, désactiver la tâche planifiée
+  « HPL - mise à jour du serveur » et arrêter le serveur Docker local (sinon deux crawlers
+  se partagent la même clé Riot).
 
 ## Roadmap (docs/ROADMAP.md)
 Phase 3 partie en cours (sans overlay), phase 4 tier list/page champion, phase 5 ARAM/Arena,
@@ -51,21 +56,6 @@ revérifiées, puis fusion dans `main` (l'utilisateur autorise de tout pousser s
 Gates : `cargo fmt --all --check`, `cargo clippy --workspace --all-targets -- -D warnings`,
 `cargo test --workspace`, dans `app/ui` : `npm test`, `npm run build`, TS générés à jour.
 Ne pas copier dpm.lol/op.gg. Pas d'API non officielle, pas de lecture mémoire, pas d'overlay.
-
-## Migration vers la VM Linux (ce que la nouvelle session doit faire)
-1. VM Debian 12 / Ubuntu 24.04 serveur : 2 vCPU, 4 Go RAM, 32 Go disque, IP fixe.
-2. Installer Docker, cloner `twikles/hpl`, créer `crates/server/.env` à partir de
-   `.env.example` (l'utilisateur saisit lui-même `RIOT_API_KEY` et `ACCESS_KEYS`),
-   `docker compose up -d --build` dans `crates/server`.
-3. Mise à jour de nuit (cron ou timer systemd) : si `main` a changé, construire la nouvelle
-   image AVANT d'arrêter l'ancienne (un échec ne doit pas laisser le serveur arrêté).
-4. Récupérer la base existante : dossier `crates/server/data` du PC Windows (`hpl.db`) à
-   copier dans la VM avant le premier démarrage (arrêter le serveur Windows avant).
-5. Tailscale sur la VM pour les amis (partage de machine) ; le port 8787 n'est pas exposé
-   sur Internet.
-6. Dans l'appli : Réglages > adresse du serveur = `http://<IP VM ou Tailscale>:8787` + clé d'accès.
-7. Ensuite désactiver la tâche planifiée « HPL - mise à jour du serveur » et arrêter le serveur
-   Docker du PC Windows.
 
 ## Pièges connus
 - Cloudflare DNS/WARP sur le PC de l'utilisateur cassait la résolution DNS dans Docker :
