@@ -28,4 +28,105 @@ keystone: number,
 /**
  * Style de runes secondaire (0 si inconnu).
  */
-secondaryStyle: number, };
+secondaryStyle: number, 
+/**
+ * Score de vision.
+ */
+visionScore: number, 
+/**
+ * Balises de vision posées.
+ */
+wardsPlaced: number, 
+/**
+ * Balises adverses détruites.
+ */
+wardsKilled: number, 
+/**
+ * Balises de contrôle posées.
+ */
+controlWardsPlaced: number, 
+/**
+ * Dégâts subis.
+ */
+damageTaken: number, 
+/**
+ * Dégâts auto-atténués (boucliers, résistances).
+ */
+damageMitigated: number, 
+/**
+ * Soins totaux.
+ */
+healing: number, 
+/**
+ * Soins et boucliers prodigués aux alliés.
+ */
+healsOnAllies: number, 
+/**
+ * Dégâts infligés aux objectifs.
+ */
+objectiveDamage: number, 
+/**
+ * Dégâts infligés aux tourelles.
+ */
+turretDamage: number, 
+/**
+ * Tourelles détruites (coup fatal).
+ */
+turretsDestroyed: number, 
+/**
+ * Inhibiteurs détruits (coup fatal).
+ */
+inhibitorsDestroyed: number, 
+/**
+ * Dragons tués.
+ */
+dragons: number, 
+/**
+ * Nashors tués.
+ */
+barons: number, 
+/**
+ * Doubles éliminations.
+ */
+doubleKills: number, 
+/**
+ * Triples éliminations.
+ */
+tripleKills: number, 
+/**
+ * Quadruples éliminations.
+ */
+quadraKills: number, 
+/**
+ * Pentakills.
+ */
+pentaKills: number, 
+/**
+ * Plus longue série d'éliminations rapprochées.
+ */
+largestMultiKill: number, 
+/**
+ * A pris le premier sang.
+ */
+firstBlood: boolean, 
+/**
+ * A assisté le premier sang.
+ */
+firstBloodAssist: boolean, 
+/**
+ * A détruit la première tourelle.
+ */
+firstTower: boolean, 
+/**
+ * Style de runes principal (0 si inconnu).
+ */
+primaryStyle: number, 
+/**
+ * Les 6 runes de la page : 4 du style principal puis 2 du secondaire
+ * (vide si inconnues).
+ */
+perks: Array<number>, 
+/**
+ * Les 3 fragments de la page : attaque, adaptation, défense (vide si inconnus).
+ */
+statShards: Array<number>, };
