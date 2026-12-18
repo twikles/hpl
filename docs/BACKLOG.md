@@ -17,13 +17,13 @@ Ajoute tes idées ou les bugs rencontrés en jouant en haut de « À faire » po
 
 - [ ] **Index SQL et `patches()`** — `crates/server/src/db.rs` : ajouter les index manquants (`matches(patch)`, `bans(champion_id)` ou équivalents selon le schéma), mettre en cache la liste des patchs connus au lieu du scan UNION à chaque requête, purger les matchs « vus » sans patch au-delà de `MATCH_LOOKBACK_DAYS`. Test de non-régression + mesure avant/après dans la PR.
 - [ ] **rusqlite hors du runtime async** — `crates/server/src/http.rs` : exécuter les requêtes SQLite des handlers dans `spawn_blocking` ; purger le cache de stats des patchs qui ne sont plus courants/précédents.
-- [ ] **Échec de suppression d'une ancienne page HPL** — `crates/lcu/src/importer/runes.rs` : un DELETE raté d'une ancienne page `HPL · ` ne doit pas annuler tout l'import des runes ; logguer et continuer. Test avec le faux LCU.
+- [x] **Échec de suppression d'une ancienne page HPL** — `crates/lcu/src/importer/runes.rs` : un DELETE raté d'une ancienne page `HPL · ` ne doit pas annuler tout l'import des runes ; logguer et continuer. Test avec le faux LCU.
 - [ ] **Import auto en ARAM / partie à l'aveugle** — `crates/lcu/src/champselect.rs` : sans action de pick, `locked` n'est jamais vrai. Considérer « champion assigné et aucune action pick pour le joueur » comme verrouillé (après un court délai) pour déclencher l'import auto. Tests sur des sessions réalistes.
-- [ ] **Backoff si la connexion au client clignote** — `crates/lcu/src/connection.rs` : si la WebSocket se ferme juste après l'ouverture plusieurs fois de suite, espacer les tentatives (backoff plafonné) au lieu d'un cycle Connected/Disconnected toutes les 3 s.
+- [x] **Backoff si la connexion au client clignote** — `crates/lcu/src/connection.rs` : si la WebSocket se ferme juste après l'ouverture plusieurs fois de suite, espacer les tentatives (backoff plafonné) au lieu d'un cycle Connected/Disconnected toutes les 3 s.
 - [ ] **Comparaison de la clé d'accès en temps constant** — `crates/server/src/http.rs` (`require_key`) : à faire avant toute exposition du serveur hors du réseau local.
-- [ ] **Tests manquants côté orchestrateur** — `crates/lcu/src/orchestrator.rs` : `Refresh` reçu pendant un fetch en cours (l'ancien résultat est ignoré), échange de champion pendant un import en cours (`[103, 61]`, jamais deux imports en parallèle), repli `isActive` seul pour la page courante.
+- [x] **Tests manquants côté orchestrateur** — `crates/lcu/src/orchestrator.rs` : `Refresh` reçu pendant un fetch en cours (l'ancien résultat est ignoré), échange de champion pendant un import en cours (`[103, 61]`, jamais deux imports en parallèle), repli `isActive` seul pour la page courante.
 - [ ] **Tests UI plus stricts** — `app/ui` : vérifier les espaces insécables exacts (`"52,4\u00a0%"`, `"18\u202f402"`), et tester le mapping du bridge Tauri (noms de commandes, forme des arguments, `hpl://state`) avec `@tauri-apps/api` mocké.
-- [ ] **Marges temporelles des tests de connexion** — `crates/lcu/tests/connection.rs` : rendre le test de reconnexion robuste à une CI chargée (marge plus large ou attente basée sur un événement) sans perdre ce qu'il prouve.
+- [x] **Marges temporelles des tests de connexion** — `crates/lcu/tests/connection.rs` : rendre le test de reconnexion robuste à une CI chargée (marge plus large ou attente basée sur un événement) sans perdre ce qu'il prouve.
 
 ## Fait
 
