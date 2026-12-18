@@ -209,4 +209,12 @@ export const fr = {
   "status.select": "Sélection",
   "status.inGame": "En partie",
   "status.endOfGame": "Fin de partie",
+  "nav.label": "Navigation",
+  "nav.section.me": "Moi",
+  "nav.section.meta": "Méta",
+  "nav.section.game": "Partie",
+  "nav.section.circle": "Cercle",
+  "nav.section.app": "Application",
+  "nav.collapse": "Replier le menu",
+  "nav.expand": "Déplier le menu",
 } as const;
