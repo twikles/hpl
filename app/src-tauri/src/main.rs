@@ -16,7 +16,7 @@ use hpl_lcu::{
 };
 use hpl_shared::{
     AppState, Bracket, Catalog, HistoryPage, LcuState, LpHistory, MyRiotId, PlayerProfile,
-    ProfileErrorKind, RiotId, Role, Settings, HISTORY_PAGE_MAX,
+    ProfileErrorKind, RiotId, Role, Settings, HISTORY_PAGE_DEFAULT, HISTORY_PAGE_MAX,
 };
 use serde::Serialize;
 use settings::SettingsError;
@@ -165,7 +165,9 @@ async fn get_history(
     start: u32,
     count: Option<u32>,
 ) -> Result<HistoryPage, ProfileErrorKind> {
-    let count = count.unwrap_or(HISTORY_PAGE_MAX).clamp(1, HISTORY_PAGE_MAX);
+    let count = count
+        .unwrap_or(HISTORY_PAGE_DEFAULT)
+        .clamp(1, HISTORY_PAGE_MAX);
     core.profiles.history(&puuid, start, count).await
 }
 

@@ -103,3 +103,36 @@ async fn not_found_and_unreachable() {
     let c = client("", "");
     assert_eq!(c.lp("p1").await, Err(ProfileErrorKind::Unreachable));
 }
+
+#[tokio::test]
+async fn slow_server_is_a_timeout_not_unreachable() {
+    let server = MockServer::start().await;
+    Mock::given(method("GET"))
+        .respond_with(ResponseTemplate::new(200).set_delay(std::time::Duration::from_secs(2)))
+        .mount(&server)
+        .await;
+    let c = ProfileClient::with_timeout(
+        Arc::new(RwLock::new(Settings {
+            server_url: server.uri(),
+            ..Settings::default()
+        })),
+        std::time::Duration::from_millis(200),
+    );
+    assert_eq!(c.lp("p1").await, Err(ProfileErrorKind::Timeout));
+}
+
+#[tokio::test]
+async fn riot_outage_is_its_own_kind() {
+    let server = MockServer::start().await;
+    Mock::given(method("GET"))
+        .respond_with(
+            ResponseTemplate::new(502)
+                .set_body_json(serde_json::json!({"error": "riot_unavailable", "message": "x"})),
+        )
+        .mount(&server)
+        .await;
+    assert_eq!(
+        client(&server.uri(), "").lp("p1").await,
+        Err(ProfileErrorKind::RiotUnavailable)
+    );
+}

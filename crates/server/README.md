@@ -7,10 +7,10 @@ Chaque partie garde le rang du joueur exploré dont elle vient (approximation : 
 ### Profils et historique
 
 - `GET /v1/profile/{nom}/{tag}` : compte (account-v1), niveau et icône (summoner-v4), rangs solo/duo et flexible (league-v4), champions les plus joués et winrate sur les 20 dernières parties. Riot ID inconnu : 404 `{"error":"not_found","message":"Joueur introuvable : Nom#TAG"}`.
-- `GET /v1/history/{puuid}?start=0&count=20` : parties récentes, toutes files, avec les dix joueurs (`count` 20 max). Les parties déjà lues (par l'historique ou par le crawler) sont gardées en base sous forme compacte, 60 jours.
+- `GET /v1/history/{puuid}?start=0&count=10` : parties récentes, toutes files, avec les dix joueurs (10 par défaut, `count` 20 max). Seules les parties lues pour un profil ou un historique sont gardées en base sous forme compacte (le crawler n'en stocke aucune), 30 jours, purgées par lots.
 - `GET /v1/lp/{puuid}` : courbe de LP solo/duo. Un relevé est pris à chaque profil consulté (sauf s'il est identique au précédent de moins de 10 min) et toutes les 30 min pour les joueurs consultés dans les 7 derniers jours (seulement s'il a changé).
 
-Profil et historique restent 2 min en cache. Quota Riot atteint : 503 `{"error":"rate_limited"}`. Les requêtes des joueurs passent avant le crawler : il laisse 10 % de chaque fenêtre de `RATE_LIMITS` libres et attend tant qu'une requête d'un joueur patiente.
+Profil et historique restent 2 min en cache. Quota Riot atteint : 503 `{"error":"rate_limited"}`. Les requêtes des joueurs passent avant le crawler : le crawler s'étale régulièrement sur chaque fenêtre de `RATE_LIMITS` (70 % au plus, soit ~70 appels sur 100 par 2 min) et attend tant qu'une requête d'un joueur patiente ; les 30 % restants sont réservés aux joueurs. Un profil coûte au plus 3 appels + 10 corps de match.
 
 ## Installation sur le serveur maison
 
