@@ -1,3 +1,4 @@
+import UpdateBanner from "./UpdateBanner";
 import type { AppState } from "../generated/AppState";
 
 export type Tab = "selection" | "settings";
@@ -32,6 +33,7 @@ export default function Header({ state, tab, onTab }: Props) {
         </button>
       </nav>
       <div className="spacer" />
+      <UpdateBanner />
       <div className="status">
         <span className="status-conn">
           <span className={connected ? "dot on" : "dot"} aria-hidden="true" />

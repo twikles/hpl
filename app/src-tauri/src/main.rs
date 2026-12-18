@@ -6,6 +6,7 @@
 //! lancement au démarrage et instance unique.
 
 mod settings;
+mod updater;
 
 use futures_util::future::BoxFuture;
 use hpl_lcu::{
@@ -316,6 +317,8 @@ fn setup(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>> {
         state_tx,
     ));
 
+    tauri::async_runtime::spawn(updater::run_periodic(app.handle().clone()));
+
     setup_tray(app)?;
     if !std::env::args().any(|a| a == AUTOSTART_ARG) {
         show_main(app.handle());
@@ -334,6 +337,7 @@ fn main() {
             MacosLauncher::LaunchAgent,
             Some(vec![AUTOSTART_ARG]),
         ))
+        .plugin(tauri_plugin_updater::Builder::new().build())
         .setup(setup)
         .on_window_event(|window, event| {
             // Fermer la fenêtre la cache : HPL reste dans la zone de notification.
@@ -347,7 +351,9 @@ fn main() {
             import_now,
             set_role,
             get_settings,
-            set_settings
+            set_settings,
+            updater::check_update,
+            updater::install_update
         ])
         .run(tauri::generate_context!())
         .expect("erreur au lancement de HPL");
