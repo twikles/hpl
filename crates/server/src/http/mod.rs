@@ -132,5 +132,8 @@ mod tests {
         assert!(!constant_time_eq(b"secret", b"secre"));
         assert!(!constant_time_eq(b"", b"x"));
         assert!(constant_time_eq(b"", b""));
+        // Same bytes once zero-padded: only the length check tells them apart.
+        assert!(!constant_time_eq(b"x", b"x\0"));
+        assert!(!constant_time_eq(b"x\0", b"x"));
     }
 }
