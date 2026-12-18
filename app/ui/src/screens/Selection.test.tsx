@@ -37,6 +37,21 @@ describe("Sélection", () => {
     expect(bridge.importNow).toHaveBeenCalledTimes(1);
   });
 
+  it("header shows the rank bracket actually used", () => {
+    const stats = { ...sampleState().stats!, bracket: "GOLD" as const };
+    const { unmount } = render(
+      <BridgeContext.Provider value={fakeBridge(sampleState({ stats, bracket: "PLATINUM" }))}>
+        <App />
+      </BridgeContext.Provider>,
+    );
+    // Stats shown: their bracket (the server's answer).
+    expect(screen.getByText("EUW · or+")).toBeInTheDocument();
+    unmount();
+    // No stats yet: the bracket that will be requested.
+    renderApp(sampleState({ stats: null, loading: true, bracket: "ALL" }));
+    expect(screen.getByText("EUW · tous")).toBeInTheDocument();
+  });
+
   it("shows no-data message and disables import", () => {
     renderApp(sampleState({ stats: null, statsError: "no_data" }));
     expect(

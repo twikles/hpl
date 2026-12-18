@@ -1,4 +1,5 @@
 import UpdateBanner from "./UpdateBanner";
+import { bracketTag } from "../format";
 import type { AppState } from "../generated/AppState";
 
 export type Tab = "selection" | "settings";
@@ -12,6 +13,8 @@ interface Props {
 export default function Header({ state, tab, onTab }: Props) {
   const connected = state !== null && state.lcu !== "disconnected";
   const patch = state?.patch ?? state?.stats?.patch ?? "—";
+  // Tranche des stats affichées, sinon celle qui sera demandée.
+  const bracket = state?.stats?.bracket ?? state?.bracket;
   const current = (t: Tab) => (tab === t ? ("page" as const) : undefined);
   return (
     <header className="header">
@@ -40,7 +43,7 @@ export default function Header({ state, tab, onTab }: Props) {
           {connected ? "client connecté" : "client non détecté"}
         </span>
         <span>patch {patch}</span>
-        <span>EUW · diamant+</span>
+        <span>EUW · {bracket ? bracketTag(bracket) : "—"}</span>
       </div>
     </header>
   );

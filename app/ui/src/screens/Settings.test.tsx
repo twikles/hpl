@@ -1,4 +1,4 @@
-import { render, screen } from "@testing-library/react";
+import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it } from "vitest";
 import { BridgeContext } from "../bridge";
@@ -46,7 +46,32 @@ describe("Réglages", () => {
       autoImport: false,
       flashKey: "F",
       launchAtStartup: false,
+      statsBracket: null,
     });
+  });
+
+  it("« Rang des stats » defaults to Auto and saves the chosen bracket", async () => {
+    const bridge = renderSettings();
+    const select = await screen.findByLabelText("Rang des stats");
+    expect(select).toHaveValue("AUTO");
+    const options = within(select).getAllByRole("option").map((o) => o.textContent);
+    expect(options).toEqual(["Auto", "Tous", "Argent+", "Or+", "Platine+", "Émeraude+", "Diamant+", "Maître+"]);
+    await userEvent.selectOptions(select, "Or+");
+    await userEvent.click(screen.getByRole("button", { name: "Enregistrer" }));
+    expect(bridge.setSettings).toHaveBeenLastCalledWith(sampleSettings({ statsBracket: "GOLD" }));
+    await userEvent.selectOptions(select, "Auto");
+    await userEvent.click(screen.getByRole("button", { name: "Enregistrer" }));
+    expect(bridge.setSettings).toHaveBeenLastCalledWith(sampleSettings({ statsBracket: null }));
+  });
+
+  it("shows a saved bracket", async () => {
+    const bridge = fakeBridge(null, sampleSettings({ statsBracket: "MASTER" }));
+    render(
+      <BridgeContext.Provider value={bridge}>
+        <Settings />
+      </BridgeContext.Provider>,
+    );
+    expect(await screen.findByLabelText("Rang des stats")).toHaveValue("MASTER");
   });
 
   it("accepts an address without http:// (plain text field)", async () => {

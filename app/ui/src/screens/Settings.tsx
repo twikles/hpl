@@ -1,10 +1,15 @@
 import { useEffect, useState, type FormEvent } from "react";
 import type { UpdateInfo } from "../bridge";
 import { useBridge } from "../bridge";
+import { BRACKET_OPTIONS } from "../format";
+import type { Bracket } from "../generated/Bracket";
 import type { FlashKey } from "../generated/FlashKey";
 import type { Settings as SettingsT } from "../generated/Settings";
 
 type Status = "idle" | "saving" | "saved" | "error";
+
+/** Valeur du menu pour `statsBracket: null` (Auto : le rang solo/duo du joueur). */
+const AUTO = "AUTO";
 
 export default function Settings() {
   const bridge = useBridge();
@@ -135,6 +140,23 @@ export default function Settings() {
                 </button>
               ))}
             </div>
+          </div>
+          <div className="field">
+            <label htmlFor="stats-bracket">Rang des stats</label>
+            <select
+              id="stats-bracket"
+              className="text-input"
+              title="Auto : ton rang en solo/duo et au-dessus (Tous si non classé)"
+              value={form.statsBracket ?? AUTO}
+              onChange={(e) => set("statsBracket", e.target.value === AUTO ? null : (e.target.value as Bracket))}
+            >
+              <option value={AUTO}>Auto</option>
+              {BRACKET_OPTIONS.map((o) => (
+                <option key={o.value} value={o.value}>
+                  {o.label}
+                </option>
+              ))}
+            </select>
           </div>
           <div className="field">
             <label htmlFor="startup">Lancer au démarrage de Windows</label>

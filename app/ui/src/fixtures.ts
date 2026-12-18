@@ -39,6 +39,7 @@ export const sampleStats = (): ChampionStats => ({
     winRate: 0.529,
   },
   skillMaxOrder: ["Q", "E", "W"],
+  bracket: "DIAMOND",
 });
 
 export const sampleLabels = (): Labels => ({
@@ -98,6 +99,7 @@ export const sampleState = (over: Partial<AppState> = {}): AppState => ({
   lastImport: null,
   labels: sampleLabels(),
   patch: "26.24",
+  bracket: "DIAMOND",
   ...over,
 });
 
@@ -107,5 +109,6 @@ export const sampleSettings = (over: Partial<Settings> = {}): Settings => ({
   autoImport: true,
   flashKey: "F",
   launchAtStartup: true,
+  statsBracket: null,
   ...over,
 });
