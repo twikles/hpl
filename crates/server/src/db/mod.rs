@@ -69,7 +69,27 @@ fn rank_bounds(r: impl Into<TierRange>) -> (u8, u8) {
     (r.min.min_tier().rank(), r.max_rank())
 }
 
+/// `auto_vacuum` can only change through a `VACUUM`, which cannot run in a
+/// migration transaction: done once here (instant on a new database), so that
+/// purged pages can later be given back with `incremental_vacuum`.
+fn ensure_incremental_vacuum(conn: &Connection) -> Result<()> {
+    const INCREMENTAL: i64 = 2;
+    let mode: i64 = conn.query_row("PRAGMA auto_vacuum", [], |r| r.get(0))?;
+    if mode != INCREMENTAL {
+        conn.execute_batch("PRAGMA auto_vacuum = INCREMENTAL; VACUUM;")?;
+    }
+    Ok(())
+}
+
 impl Repo {
+    /// Gives at most `pages` free pages back to the file (no-op on a database
+    /// that is not in incremental mode).
+    pub fn incremental_vacuum(&self, pages: u32) -> Result<()> {
+        self.lock()
+            .execute_batch(&format!("PRAGMA incremental_vacuum({pages})"))?;
+        Ok(())
+    }
+
     pub fn open(path: &str) -> Result<Repo> {
         Repo::from_connection(Connection::open(path)?)
     }
@@ -77,6 +97,7 @@ impl Repo {
     /// Creates the schema, or migrates an existing database in place.
     pub fn from_connection(mut conn: Connection) -> Result<Repo> {
         migrations::run(&mut conn)?;
+        ensure_incremental_vacuum(&conn)?;
         Ok(Repo {
             conn: Mutex::new(conn),
             patches_cache: Mutex::new(None),
@@ -171,6 +192,17 @@ mod tests {
         put(&r, "a", "26.9", 1, Role::Top, &[]);
         put(&r, "b", "26.10", 1, Role::Top, &[]);
         assert_eq!(r.patches().unwrap(), vec!["26.10", "26.9"]);
+    }
+
+    #[test]
+    fn database_is_in_incremental_vacuum_mode() {
+        let r = Repo::open(":memory:").unwrap();
+        let mode: i64 = r
+            .lock()
+            .query_row("PRAGMA auto_vacuum", [], |row| row.get(0))
+            .unwrap();
+        assert_eq!(mode, 2);
+        r.incremental_vacuum(100).unwrap();
     }
 
     #[test]
