@@ -24,13 +24,17 @@ Le build peut aussi être relancé à la main : **Actions** → **CI** → **Run
 
 Onglet **Réglages** :
 
-- **Adresse du serveur** : l'URL de ton serveur HPL, par exemple `http://192.168.1.20:8787` (le port par défaut est `8787`, voir `crates/server/README.md`). Valeur par défaut : `http://localhost:8787`.
+- **Adresse du serveur** : l'URL de ton serveur HPL, par exemple `http://192.168.1.20:8787` (le port par défaut est `8787`, voir `crates/server/README.md`). Valeur par défaut : `http://localhost:8787`. Si tu tapes seulement `192.168.1.20:8787`, HPL ajoute `http://` tout seul (et retire un `/` final).
 - **Clé d'accès** : à remplir seulement si le serveur est configuré avec `ACCESS_KEYS`. C'est une des clés de cette liste, envoyée dans l'en-tête `x-hpl-key`. Ce n'est **pas** la clé de l'API Riot, qui reste uniquement sur le serveur.
 - **Import automatique**, touche du **Flash** (D ou F), **Lancer au démarrage de Windows**.
 
-Clique **Enregistrer** : les réglages s'appliquent tout de suite. Ils sont stockés dans `%APPDATA%\fr.hpl.app\settings.json`.
+Clique **Enregistrer** : les réglages s'appliquent tout de suite et la build en cours est redemandée au serveur. Ils sont stockés dans `%APPDATA%\fr.hpl.app\settings.json`.
 
-Si le serveur est injoignable, l'écran Sélection affiche « Serveur de stats injoignable. Vérifie l'adresse dans Réglages. »
+Si le serveur est injoignable, l'écran Sélection affiche « Serveur de stats injoignable. Vérifie l'adresse dans Réglages. » HPL réessaie tout seul (après 5 s, 15 s, 30 s, puis toutes les minutes) tant que le champion ne change pas ; le bouton **Réessayer** relance la demande tout de suite.
+
+## Journaux
+
+HPL écrit un journal par jour dans `%LOCALAPPDATA%\fr.hpl.app\logs\` (fichiers `hpl.AAAA-MM-JJ.log`, les 7 derniers sont gardés). C'est le premier endroit où regarder si quelque chose ne marche pas. La clé d'accès n'y apparaît jamais.
 
 ## Développement
 
@@ -59,6 +63,11 @@ L'installateur sort dans `target/release/bundle/nsis/` (à la racine du workspac
 5. **Échange après verrouillage.** Échange ton champion avec un coéquipier après le verrouillage.
    L'écran passe au nouveau champion et l'import se refait une fois pour lui.
 6. **Pages de runes pleines.** Remplis tous les emplacements de pages de runes avec tes propres pages, puis entre en sélection.
-   HPL remplace la page courante modifiable au lieu d'échouer, et ne supprime aucune autre page.
+   HPL réécrit la page courante modifiable (elle prend le nom `HPL · …`) au lieu d'échouer, et ne touche à aucune autre page. Si l'écriture échoue, la page courante reste telle quelle.
 7. **Serveur arrêté.** Arrête le serveur HPL (`docker compose stop`), puis entre en sélection.
-   Message « Serveur de stats injoignable. Vérifie l'adresse dans Réglages. », bouton d'import désactivé, aucune erreur ni plantage. Relance le serveur : la build réapparaît au prochain changement de champion ou de rôle.
+   Message « Serveur de stats injoignable. Vérifie l'adresse dans Réglages. », aucune erreur ni plantage. Relance le serveur : la build réapparaît toute seule en moins d'une minute (ou tout de suite avec le bouton **Réessayer**), sans changer de champion.
+8. **Mauvaise adresse corrigée.** En sélection, mets une mauvaise adresse dans Réglages, puis corrige-la et enregistre.
+   La build réapparaît dans la foulée, sans changer de champion.
+9. **Nom de page long.** Joue un champion au nom long dans un rôle long (ex. `HPL · Nunu et Willump Support`).
+   La page de runes et le set d'objets sont créés ; vérifie que le nom affiché dans le client n'est pas refusé (sinon noter la longueur maximale acceptée).
+10. **ARAM / modes sans action de choix.** En ARAM (ou un mode où le champion est attribué sans action de choix), l'import automatique ne se déclenche pas : c'est attendu. Le bouton **Importer runes, sorts et objets** fonctionne, lui.
