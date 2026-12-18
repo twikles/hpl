@@ -23,7 +23,7 @@ Ajoute tes idées ou les bugs rencontrés en jouant en haut de « À faire » po
 - [x] **Backoff si la connexion au client clignote** — `crates/lcu/src/connection.rs` : si la WebSocket se ferme juste après l'ouverture plusieurs fois de suite, espacer les tentatives (backoff plafonné) au lieu d'un cycle Connected/Disconnected toutes les 3 s.
 - [x] **Comparaison de la clé d'accès en temps constant** — `crates/server/src/http.rs` (`require_key`) : à faire avant toute exposition du serveur hors du réseau local.
 - [x] **Tests manquants côté orchestrateur** — `crates/lcu/src/orchestrator.rs` : `Refresh` reçu pendant un fetch en cours (l'ancien résultat est ignoré), échange de champion pendant un import en cours (`[103, 61]`, jamais deux imports en parallèle), repli `isActive` seul pour la page courante.
-- [ ] **Tests UI plus stricts** — `app/ui` : vérifier les espaces insécables exacts (`"52,4\u00a0%"`, `"18\u202f402"`), et tester le mapping du bridge Tauri (noms de commandes, forme des arguments, `hpl://state`) avec `@tauri-apps/api` mocké.
+- [x] **Tests UI plus stricts** — `app/ui` : vérifier les espaces insécables exacts (`"52,4\u00a0%"`, `"18\u202f402"`), et tester le mapping du bridge Tauri (noms de commandes, forme des arguments, `hpl://state`) avec `@tauri-apps/api` mocké.
 - [x] **Marges temporelles des tests de connexion** — `crates/lcu/tests/connection.rs` : rendre le test de reconnexion robuste à une CI chargée (marge plus large ou attente basée sur un événement) sans perdre ce qu'il prouve.
 
 ## Fait
