@@ -3,6 +3,7 @@ import type { AppState } from "../generated/AppState";
 import type { Role } from "../generated/Role";
 import type { Selection } from "../generated/Selection";
 import { count, pct, reliability, ROLE_BUTTONS, ROLE_LABEL, winrateOffset } from "../format";
+import { t } from "../i18n";
 import AnimatedNumber from "./AnimatedNumber";
 import Skel from "./Skeleton";
 
@@ -52,37 +53,37 @@ function MiniBar({ bar }: { bar: NonNullable<Row["bar"]> }) {
 
 export default function ChampionPanel({ state, selection, onRole }: Props) {
   const { stats, labels } = state;
-  const name = labels?.championName || `Champion ${selection.championId}`;
+  const name = labels?.championName || t("champion.fallbackName", { id: selection.championId });
   const role = state.role ?? selection.role ?? stats?.role ?? null;
   const rate = (r: number) => Math.min(1, r / 0.3);
   const rows: Row[] = [
     {
-      key: "Winrate",
+      key: t("champion.winrate"),
       value: stats?.winRate ?? null,
       format: pct,
       bar: stats ? { kind: "diverging", offset: winrateOffset(stats.winRate) } : undefined,
     },
-    { key: "Taux de pick", value: stats?.pickRate ?? null, format: pct, bar: stats ? { kind: "fill", ratio: rate(stats.pickRate) } : undefined },
-    { key: "Taux de ban", value: stats?.banRate ?? null, format: pct, bar: stats ? { kind: "fill", ratio: rate(stats.banRate) } : undefined },
-    { key: "Parties analysées", value: stats?.games ?? null, format: (n) => count(Math.round(n)) },
+    { key: t("champion.pickRate"), value: stats?.pickRate ?? null, format: pct, bar: stats ? { kind: "fill", ratio: rate(stats.pickRate) } : undefined },
+    { key: t("champion.banRate"), value: stats?.banRate ?? null, format: pct, bar: stats ? { kind: "fill", ratio: rate(stats.banRate) } : undefined },
+    { key: t("champion.games"), value: stats?.games ?? null, format: (n) => count(Math.round(n)) },
   ];
   const rel = stats ? reliability(stats.games, stats.lowData) : null;
   const skeleton = !stats && state.loading;
   const viewKey = `${selection.championId}-${role ?? "-"}-${stats ? "s" : skeleton ? "l" : "n"}`;
 
   return (
-    <section className="col champ-col" aria-label="Champion">
-      <div className="label">Champion · {selection.locked ? "verrouillé" : "en sélection"}</div>
+    <section className="col champ-col" aria-label={t("champion.aria")}>
+      <div className="label">{t("champion.label", { state: selection.locked ? t("champion.locked") : t("champion.picking") })}</div>
       <div className="champ swap" key={selection.championId}>
         <Portrait src={labels?.championImage ?? ""} name={name} />
         <div>
           <h1 className="champ-name">{name}</h1>
           <div className="champ-sub">
-            {selection.role ? `rôle assigné : ${ROLE_LABEL[selection.role]}` : "aucun rôle assigné"}
+            {selection.role ? t("champion.assigned", { role: ROLE_LABEL[selection.role] }) : t("champion.noRole")}
           </div>
         </div>
       </div>
-      <div className="roles" role="group" aria-label="Rôle">
+      <div className="roles" role="group" aria-label={t("champion.role")}>
         {ROLE_BUTTONS.map((b) => (
           <button
             key={b.role}
@@ -117,13 +118,13 @@ export default function ChampionPanel({ state, selection, onRole }: Props) {
         {rel && (
           <div className="rel">
             <div className="rel-head">
-              <span>Fiabilité de l'échantillon</span>
+              <span>{t("champion.reliability")}</span>
               <span className="mono">{rel.label}</span>
             </div>
             <div
               className="bar"
               role="meter"
-              aria-label="Fiabilité de l'échantillon"
+              aria-label={t("champion.reliability")}
               aria-valuemin={0}
               aria-valuemax={100}
               aria-valuenow={Math.round(rel.ratio * 100)}

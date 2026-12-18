@@ -3,6 +3,7 @@ import { useBridge } from "../bridge";
 import MatchRow from "../components/profile/MatchRow";
 import PlayerSearch from "../components/profile/PlayerSearch";
 import Skel from "../components/Skeleton";
+import { t } from "../i18n";
 import type { Catalog } from "../generated/Catalog";
 import type { MatchSummary } from "../generated/MatchSummary";
 import type { RiotId } from "../generated/RiotId";
@@ -93,9 +94,9 @@ export default function History({ player, catalog, onSearch, onBack, onSettings 
       <div className="empty">
         <div className="empty-inner">
           <span className="pulse" aria-hidden="true" />
-          <p>Lance League of Legends, ou renseigne « Mon Riot ID » dans Réglages, pour voir tes parties.</p>
+          <p>{t("history.noId")}</p>
           <button type="button" className="seg wide" onClick={onSettings}>
-            Ouvrir les Réglages
+            {t("common.openSettings")}
           </button>
         </div>
       </div>
@@ -106,7 +107,7 @@ export default function History({ player, catalog, onSearch, onBack, onSettings 
         <div className="empty-inner notice-row">
           <p role="alert">{player.error}</p>
           <button type="button" className="seg wide" onClick={player.reload}>
-            Réessayer
+            {t("common.retry")}
           </button>
         </div>
       </div>
@@ -115,7 +116,7 @@ export default function History({ player, catalog, onSearch, onBack, onSettings 
     body = (
       <>
         <span className="loading-line" role="status">
-          Chargement des parties…
+          {t("history.loading")}
         </span>
         <RowsSkeleton n={6} />
       </>
@@ -126,13 +127,13 @@ export default function History({ player, catalog, onSearch, onBack, onSettings 
         <div className="empty-inner notice-row">
           <p role="alert">{current.error}</p>
           <button type="button" className="seg wide" onClick={() => load(current.puuid, 0)}>
-            Réessayer
+            {t("common.retry")}
           </button>
         </div>
       </div>
     );
   } else if (current.matches.length === 0) {
-    body = <p className="empty">Aucune partie récente.</p>;
+    body = <p className="empty">{t("history.empty")}</p>;
   } else {
     body = (
       <>
@@ -154,7 +155,7 @@ export default function History({ player, catalog, onSearch, onBack, onSettings 
               disabled={current.loading}
               onClick={() => load(current.puuid, current.matches.length)}
             >
-              {current.loading ? "Chargement…" : "Charger plus"}
+              {current.loading ? t("history.loadingMore") : t("history.more")}
             </button>
           )}
         </div>
@@ -168,7 +169,7 @@ export default function History({ player, catalog, onSearch, onBack, onSettings 
         {search}
         {profile && player.status === "ready" && (
           <span className="history-who">
-            <span className="label">Historique</span>
+            <span className="label">{t("history.title")}</span>
             <span className="mono">
               {profile.gameName}#{profile.tagLine}
             </span>

@@ -3,6 +3,7 @@ import type { AppState } from "../generated/AppState";
 import type { LastImport } from "../generated/LastImport";
 import type { PartResult } from "../generated/PartResult";
 import { ago, nameOr, pct, STATS_ERROR_TEXT } from "../format";
+import { t } from "../i18n";
 import GameIcon from "./GameIcon";
 import Skel from "./Skeleton";
 
@@ -31,19 +32,19 @@ const mark = (r: PartResult) => (r === "ok" ? "✓" : "✗");
 function LastImportLine({ last }: { last: LastImport }) {
   const [now, setNow] = useState(() => Date.now());
   useEffect(() => {
-    const t = setInterval(() => setNow(Date.now()), 1000);
-    return () => clearInterval(t);
+    const timer = setInterval(() => setNow(Date.now()), 1000);
+    return () => clearInterval(timer);
   }, []);
   const r = last.result;
   const parts: [string, PartResult][] = [
-    ["runes", r.runes],
-    ["sorts", r.spells],
-    ["objets", r.items],
+    [t("runes.partRunes"), r.runes],
+    [t("runes.partSpells"), r.spells],
+    [t("runes.partItems"), r.items],
   ];
   return (
     <div className="last" role="status">
-      <span>⟳ dernier import {ago(last.atMs, now)}</span>
-      <span className="sr-only">{`runes ${mark(r.runes)} · sorts ${mark(r.spells)} · objets ${mark(r.items)}`}</span>
+      <span>{t("runes.lastImport", { ago: ago(last.atMs, now) })}</span>
+      <span className="sr-only">{t("runes.importSummary", { runes: mark(r.runes), spells: mark(r.spells), items: mark(r.items) })}</span>
       {/* Rejoué à chaque nouvel import (clé = horodatage). */}
       <span className="parts" aria-hidden="true" key={last.atMs}>
         {parts.map(([name, res], i) => (
@@ -105,18 +106,18 @@ export default function RunesPanel({ state, autoImport, onAutoImport, importing,
     blocked = state.statsError
       ? STATS_ERROR_TEXT[state.statsError]
       : state.loading
-        ? "Chargement des stats…"
-        : "Pas de stats pour ce champion pour l'instant.";
+        ? t("runes.loading")
+        : t("runes.noStats");
   }
 
   return (
-    <section className="col" aria-label="Runes">
+    <section className="col" aria-label={t("runes.aria")}>
       <div className="swap runes-body" key={`${state.selection?.championId ?? "x"}-${state.role ?? "x"}-${stats ? "s" : skeleton ? "l" : "n"}`}>
       <div className="runes-head">
-        <h2>Page de runes recommandée</h2>
+        <h2>{t("runes.title")}</h2>
         {stats && (
           <span className="runes-meta">
-            {pct(stats.runes.winRate)} WR · jouée {shareFmt.format(stats.games ? stats.runes.games / stats.games : 0)} du temps
+            {t("runes.meta", { wr: pct(stats.runes.winRate), share: shareFmt.format(stats.games ? stats.runes.games / stats.games : 0) })}
           </span>
         )}
       </div>
@@ -125,10 +126,10 @@ export default function RunesPanel({ state, autoImport, onAutoImport, importing,
         <div className="flags">
           {stats.fromPreviousPatch && (
             <div className="banner" role="note">
-              Stats du patch précédent <span className="mono muted">· {stats.patch}</span>
+              {t("runes.previousPatch")} <span className="mono muted">· {stats.patch}</span>
             </div>
           )}
-          {stats.lowData && <span className="badge">Peu de données</span>}
+          {stats.lowData && <span className="badge">{t("runes.lowData")}</span>}
         </div>
       )}
 
@@ -140,17 +141,17 @@ export default function RunesPanel({ state, autoImport, onAutoImport, importing,
                 [stats.runes.value.primaryStyleId, stats.runes.value.perkIds.slice(0, 4)],
                 [stats.runes.value.subStyleId, stats.runes.value.perkIds.slice(4)],
               ] as const
-            ).map(([style, perks], t) => (
-              <div className={t === 0 ? "tree primary" : "tree"} key={style}>
+            ).map(([style, perks], ti) => (
+              <div className={ti === 0 ? "tree primary" : "tree"} key={style}>
                 <div className="label tree-label">
                   <GameIcon src={runeIcon(style)} fallback={null} className="style-icon" />
                   {rune(style)}
                 </div>
                 {perks.map((id, i) => (
                   <div
-                    className={t === 0 && i === 0 ? "rune key" : "rune"}
+                    className={ti === 0 && i === 0 ? "rune key" : "rune"}
                     key={id}
-                    style={{ "--i": t * 4 + i } as CSSProperties}
+                    style={{ "--i": ti * 4 + i } as CSSProperties}
                   >
                     <GameIcon src={runeIcon(id)} fallback={<RuneIcon />} />
                     <span>{rune(id)}</span>
@@ -160,7 +161,7 @@ export default function RunesPanel({ state, autoImport, onAutoImport, importing,
             ))}
           </div>
           <div className="shards">
-            <span className="label">Fragments</span>
+            <span className="label">{t("runes.shards")}</span>
             {stats.runes.value.shardIds.map((id, i) => (
               <span className="chip" key={i}>
                 {shard(id)}
@@ -188,7 +189,7 @@ export default function RunesPanel({ state, autoImport, onAutoImport, importing,
           </p>
           {state.statsError && (
             <button type="button" className="seg" onClick={onImport}>
-              Réessayer
+              {t("common.retry")}
             </button>
           )}
         </div>
@@ -206,7 +207,7 @@ export default function RunesPanel({ state, autoImport, onAutoImport, importing,
           aria-describedby={blocked ? "import-blocked" : undefined}
           onClick={onImport}
         >
-          Importer runes, sorts et objets
+          {t("runes.import")}
           {importing && <span className="import-progress" aria-hidden="true" />}
         </button>
         <label className="check">
@@ -216,20 +217,20 @@ export default function RunesPanel({ state, autoImport, onAutoImport, importing,
             disabled={autoImport === null}
             onChange={(e) => onAutoImport(e.target.checked)}
           />
-          Import auto au verrouillage
+          {t("runes.autoImport")}
         </label>
         {/* Ligne d'état à hauteur fixe : pas de saut de mise en page pendant l'import. */}
         {blocked ? (
           <div className="last">
-            <span className="reason">import indisponible sans stats</span>
+            <span className="reason">{t("runes.importUnavailable")}</span>
           </div>
         ) : importing ? (
           <div className="last">
-            <span className="reason">import en cours…</span>
+            <span className="reason">{t("runes.importing")}</span>
           </div>
         ) : importFailed ? (
           <div className="last">
-            <span className="reason">L'import a échoué.</span>
+            <span className="reason">{t("runes.importFailed")}</span>
           </div>
         ) : state.lastImport ? (
           <LastImportLine last={state.lastImport} />

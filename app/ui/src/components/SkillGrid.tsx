@@ -1,5 +1,6 @@
 import type { CSSProperties } from "react";
 import { completeSkillPath } from "../format";
+import { t } from "../i18n";
 import type { Skill } from "../generated/Skill";
 
 interface Props {
@@ -14,10 +15,10 @@ export default function SkillGrid({ prefix, maxOrder }: Props) {
   return (
     <div>
       <div className="skills-head">
-        <span className="label">Compétences</span>
+        <span className="label">{t("build.skills")}</span>
         <span className="skills-order">{maxOrder.join(" › ")}</span>
       </div>
-      <div className="skills" role="img" aria-label={`Ordre des compétences, niveaux 1 à 18 : ${path.join(" ")}`}>
+      <div className="skills" role="img" aria-label={t("skills.aria", { path: path.join(" ") })}>
         {KEYS.map((k) => (
           <div className="skill-row" key={k}>
             <span>{k}</span>

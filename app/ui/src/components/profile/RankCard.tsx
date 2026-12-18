@@ -1,4 +1,5 @@
 import type { CSSProperties } from "react";
+import { t } from "../../i18n";
 import { pct } from "../../format";
 import type { RankedEntry } from "../../generated/RankedEntry";
 import { entryGames, rankLabel, tierFr, tierKey, winRate } from "../../profile-format";
@@ -40,13 +41,13 @@ export default function RankCard({ label, entry, index = 0 }: Props) {
   const style = { "--i": index } as CSSProperties;
   if (!entry) {
     return (
-      <section className="rank-card unranked" style={style} aria-label={`${label} : non classé`}>
+      <section className="rank-card unranked" style={style} aria-label={t("rank.unrankedAria", { label })}>
         <span className="label">{label}</span>
         <div className="rank-main">
           <TierGem tier={null} />
           <div>
-            <div className="rank-name">Non classé</div>
-            <div className="rank-sub">Aucune partie de placement terminée</div>
+            <div className="rank-name">{t("rank.unranked")}</div>
+            <div className="rank-sub">{t("rank.noPlacement")}</div>
           </div>
         </div>
       </section>
@@ -68,7 +69,7 @@ export default function RankCard({ label, entry, index = 0 }: Props) {
       </div>
       <div className="rank-foot mono">
         <span>
-          {entry.wins} V · <span className="loss">{entry.losses} D</span>
+          {t("rank.wins", { n: entry.wins })} · <span className="loss">{t("rank.losses", { n: entry.losses })}</span>
         </span>
         <span className="rank-wr">
           <AnimatedNumber value={wr} format={pct} />

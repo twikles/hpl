@@ -1,3 +1,4 @@
+import { t } from "../i18n";
 import UpdateBanner from "./UpdateBanner";
 import { bracketTag } from "../format";
 import type { AppState } from "../generated/AppState";
@@ -26,7 +27,7 @@ export default function Header({ state, tab, onTab }: Props) {
       <div className="wordmark" aria-label="HPL">
         HPL<span>_</span>
       </div>
-      <nav className="tabs" aria-label="Écrans">
+      <nav className="tabs" aria-label={t("header.screens")}>
         {TABS.map((def) => (
           <button
             key={def.id}
@@ -44,9 +45,9 @@ export default function Header({ state, tab, onTab }: Props) {
       <div className="status">
         <span className="status-conn">
           <span className={connected ? "dot on" : "dot"} aria-hidden="true" />
-          {connected ? "client connecté" : "client non détecté"}
+          {connected ? t("header.connected") : t("header.disconnected")}
         </span>
-        <span>patch {patch}</span>
+        <span>{t("header.patch", { patch })}</span>
         <span>EUW · {bracket ? bracketTag(bracket, bracketMax) : "—"}</span>
       </div>
     </header>
