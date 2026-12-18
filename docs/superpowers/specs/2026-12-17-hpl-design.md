@@ -96,7 +96,7 @@ Maquettes : https://claude.ai/artifact/PaPM3Jj9Sd1WznpUfRY3PF, direction **A · 
   - À droite : sorts, objets de départ, build dans l'ordre avec le timing, grille des compétences sur 18 niveaux.
 - **Profil :** à gauche l'identité, le rang (LP + courbe sur 30 jours + stats) et les champions les plus joués ;
   à droite l'historique (filtres Toutes, Solo/Duo, Flex) et un bouton « Charger plus ».
-- **Polices :** Inter Tight pour l'interface, JetBrains Mono pour les chiffres et les libellés en capitales.
+- **Police :** Manrope (embarquée via `@fontsource/manrope`, aucune police réseau) pour l'interface, les chiffres (`tabular-nums`, chasse fixe) et les libellés en capitales ; pas de police monospace (P0-11).
 - **Couleurs (Lavande) :**
   - fond `#121117` ; panneaux `#17161E` et `#1F1D28` ;
   - lignes `#282632` et `#34313F` ; cases vides `#1B1A23` ;
