@@ -176,9 +176,19 @@ fn parse_event(text: &str) -> Option<Option<Value>> {
 type Ws =
     tokio_tungstenite::WebSocketStream<tokio_tungstenite::MaybeTlsStream<tokio::net::TcpStream>>;
 
-async fn connect_ws(
-    creds: &LcuCredentials,
-) -> Result<Ws, Box<dyn std::error::Error + Send + Sync>> {
+/// Why the WebSocket could not be opened. Messages never contain the
+/// password (header values are not echoed).
+#[derive(thiserror::Error, Debug)]
+enum WsConnectError {
+    #[error("websocket: {0}")]
+    WebSocket(#[from] tokio_tungstenite::tungstenite::Error),
+    #[error("invalid authorization header")]
+    Header(#[from] tokio_tungstenite::tungstenite::http::header::InvalidHeaderValue),
+    #[error("tls: {0}")]
+    Tls(#[from] rustls::Error),
+}
+
+async fn connect_ws(creds: &LcuCredentials) -> Result<Ws, WsConnectError> {
     crate::tls::ensure_crypto_provider();
     let mut req = format!("wss://127.0.0.1:{}/", creds.port).into_client_request()?;
     let auth = base64::engine::general_purpose::STANDARD.encode(format!("riot:{}", creds.password));

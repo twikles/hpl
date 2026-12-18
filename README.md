@@ -22,4 +22,4 @@ La clé de l'API Riot ne vit que sur le serveur (variable `RIOT_API_KEY`) ; l'ap
 
 ## Intégration continue
 
-`.github/workflows/ci.yml` : sous Linux, formatage, clippy, tests Rust, tests et build de l'UI, image Docker du serveur ; sous Windows (branche `main`, tags `v*`, branche `hpl-phase1` ou lancement manuel), build de l'installateur NSIS publié comme artefact `HPL-windows-installer`.
+`.github/workflows/ci.yml` : sous Linux, formatage, clippy, tests Rust, vérification que les types TypeScript générés sont commités, tests et build de l'UI, image Docker du serveur ; sous Windows (branche `main`, tags `v*`, branche `hpl-phase1` ou lancement manuel), clippy de `hpl-lcu` et `hpl-app` puis build de l'installateur NSIS publié comme artefact `HPL-windows-installer`.
