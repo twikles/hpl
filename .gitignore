@@ -5,3 +5,4 @@ dist
 data/
 *.db
 *.tsbuildinfo
+.claude/worktrees/
