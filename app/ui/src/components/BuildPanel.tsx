@@ -2,6 +2,7 @@ import type { CSSProperties } from "react";
 import type { ChampionStats } from "../generated/ChampionStats";
 import type { Labels } from "../generated/Labels";
 import { initials, nameOr } from "../format";
+import { t } from "../i18n";
 import GameIcon from "./GameIcon";
 import Skel from "./Skeleton";
 import SkillGrid from "./SkillGrid";
@@ -25,20 +26,20 @@ function grouped(ids: number[]): [number, number][] {
   return out;
 }
 
-const SECTIONS = ["Sorts", "Départ", "Build principal", "Compétences"];
+const SECTIONS = [t("build.spells"), t("build.start"), t("build.core"), t("build.skills")];
 
 function BuildSkeleton() {
   return (
     <>
       <div>
-        <div className="label section-label">Sorts</div>
+        <div className="label section-label">{t("build.spells")}</div>
         <div className="spells">
           <Skel h={42} r={8} style={{ flex: 1 }} />
           <Skel h={42} r={8} style={{ flex: 1 }} />
         </div>
       </div>
       <div>
-        <div className="label section-label">Départ</div>
+        <div className="label section-label">{t("build.start")}</div>
         <div className="start">
           <Skel w={44} h={44} r={8} />
           <Skel w={44} h={44} r={8} />
@@ -46,7 +47,7 @@ function BuildSkeleton() {
         </div>
       </div>
       <div>
-        <div className="label section-label">Build principal</div>
+        <div className="label section-label">{t("build.core")}</div>
         <div className="core">
           {[0, 1, 2, 3].map((i) => (
             <Skel key={i} h={48} r={8} />
@@ -54,7 +55,7 @@ function BuildSkeleton() {
         </div>
       </div>
       <div>
-        <div className="label section-label">Compétences</div>
+        <div className="label section-label">{t("build.skills")}</div>
         <Skel w="100%" h={60} r={4} />
       </div>
     </>
@@ -64,7 +65,7 @@ function BuildSkeleton() {
 export default function BuildPanel({ stats, labels, loading = false, viewKey }: Props) {
   if (!stats) {
     return (
-      <section className="col build" aria-label="Build">
+      <section className="col build" aria-label={t("build.aria")}>
         <div className="swap build-body" key={`${viewKey}-${loading ? "l" : "n"}`}>
           {loading ? (
             <BuildSkeleton />
@@ -86,15 +87,15 @@ export default function BuildPanel({ stats, labels, loading = false, viewKey }: 
   const core: { id: number; badge: string; note?: string }[] = stats.coreItems.value.map((id, i) => ({
     id,
     badge: String(i + 1),
-    note: stats.coreTimingsMin[i] !== undefined ? `${stats.coreTimingsMin[i]} min` : undefined,
+    note: stats.coreTimingsMin[i] !== undefined ? t("build.minutes", { n: stats.coreTimingsMin[i] ?? 0 }) : undefined,
   }));
-  if (stats.boots) core.push({ id: stats.boots.value, badge: "B", note: "bottes" });
+  if (stats.boots) core.push({ id: stats.boots.value, badge: "B", note: t("build.boots") });
 
   return (
-    <section className="col build" aria-label="Build">
+    <section className="col build" aria-label={t("build.aria")}>
       <div className="swap build-body" key={`${viewKey}-s`}>
         <div>
-          <div className="label section-label">Sorts</div>
+          <div className="label section-label">{t("build.spells")}</div>
           <div className="spells">
             {stats.spells.value.map((id, i) => (
               <div className="spell" key={i}>
@@ -105,7 +106,7 @@ export default function BuildPanel({ stats, labels, loading = false, viewKey }: 
           </div>
         </div>
         <div>
-          <div className="label section-label">Départ</div>
+          <div className="label section-label">{t("build.start")}</div>
           <div className="start">
             {start.map(([id, n]) => (
               <div className="icon" key={id} title={item(id)} aria-hidden="true">
@@ -119,7 +120,7 @@ export default function BuildPanel({ stats, labels, loading = false, viewKey }: 
           </div>
         </div>
         <div>
-          <div className="label section-label">Build principal</div>
+          <div className="label section-label">{t("build.core")}</div>
           <ol className="core">
             {core.map((c, i) => (
               <li key={`${c.id}-${i}`} style={{ "--i": i } as CSSProperties}>

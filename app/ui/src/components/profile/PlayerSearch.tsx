@@ -1,5 +1,6 @@
 import { useState, type FormEvent } from "react";
 import type { RiotId } from "../../generated/RiotId";
+import { t } from "../../i18n";
 import { parseRiotId } from "../../profile-format";
 
 interface Props {
@@ -29,17 +30,17 @@ export default function PlayerSearch({ friend, onSearch, onBack, canGoBack }: Pr
     <form className="player-search" role="search" onSubmit={onSubmit}>
       {friend && canGoBack && (
         <button type="button" className="seg back" onClick={onBack}>
-          ← Mon profil
+          {t("search.back")}
         </button>
       )}
       <label htmlFor="friend-id" className="sr-only">
-        Riot ID d'un ami
+        {t("search.label")}
       </label>
       <input
         id="friend-id"
         className="text-input"
         type="text"
-        placeholder="Riot ID d'un ami · Nom#TAG"
+        placeholder={t("search.placeholder")}
         spellCheck={false}
         autoComplete="off"
         value={text}
@@ -51,11 +52,11 @@ export default function PlayerSearch({ friend, onSearch, onBack, canGoBack }: Pr
         }}
       />
       <button type="submit" className="save">
-        Voir le profil
+        {t("search.submit")}
       </button>
       {invalid && (
         <span id="friend-id-error" className="reason" role="alert">
-          Format attendu : Nom#TAG
+          {t("search.invalid")}
         </span>
       )}
     </form>

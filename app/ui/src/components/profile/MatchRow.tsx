@@ -13,14 +13,15 @@ import {
   since,
   thousands,
 } from "../../profile-format";
+import { t } from "../../i18n";
 import GameIcon from "../GameIcon";
 
 type Outcome = "win" | "loss" | "remake";
 
 const OUTCOME_TEXT: Record<Outcome, string> = {
-  win: "Victoire",
-  loss: "Défaite",
-  remake: "Annulée",
+  win: t("match.win"),
+  loss: t("match.loss"),
+  remake: t("match.remake"),
 };
 
 function outcome(m: MatchSummary, p: MatchParticipant): Outcome {
@@ -77,22 +78,22 @@ function Team({
 }) {
   const players = match.participants.filter((p) => p.teamId === team);
   const won = players[0]?.win ?? false;
-  const res = match.remake ? "Annulée" : won ? "Victoire" : "Défaite";
+  const res = match.remake ? OUTCOME_TEXT.remake : won ? OUTCOME_TEXT.win : OUTCOME_TEXT.loss;
   return (
     <div className={`team ${match.remake ? "remake" : won ? "win" : "loss"}`}>
       <div className="team-head label">
-        <span>{team === 100 ? "Équipe bleue" : "Équipe rouge"}</span>
+        <span>{team === 100 ? t("match.blueTeam") : t("match.redTeam")}</span>
         <span className="team-res">{res}</span>
       </div>
       <table>
         <thead className="sr-only">
           <tr>
-            <th>Joueur</th>
+            <th>{t("match.player")}</th>
             <th>KDA</th>
-            <th>Objets</th>
-            <th>Dégâts</th>
-            <th>Or</th>
-            <th>Sbires</th>
+            <th>{t("match.items")}</th>
+            <th>{t("match.damage")}</th>
+            <th>{t("match.gold")}</th>
+            <th>{t("match.cs")}</th>
           </tr>
         </thead>
         <tbody>
@@ -154,8 +155,8 @@ export default function MatchRow({ match, puuid, catalog, index }: Props) {
   const [open, setOpen] = useState(false);
   const [now, setNow] = useState(() => Date.now());
   useEffect(() => {
-    const t = setInterval(() => setNow(Date.now()), 60_000);
-    return () => clearInterval(t);
+    const timer = setInterval(() => setNow(Date.now()), 60_000);
+    return () => clearInterval(timer);
   }, []);
   const p = match.participants.find((x) => x.puuid === puuid);
   if (!p) return null;

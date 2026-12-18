@@ -4,6 +4,7 @@ import type { Role } from "./generated/Role";
 import type { Skill } from "./generated/Skill";
 import type { StatsErrorKind } from "./generated/StatsErrorKind";
 import type { Tier } from "./generated/Tier";
+import { t } from "./i18n";
 
 const pctFmt = new Intl.NumberFormat("fr-FR", {
   style: "percent",
@@ -53,24 +54,24 @@ export const ROLE_BUTTONS: readonly { role: Role; short: string }[] = [
 
 /** Même libellé que `Role::label_fr`. */
 export const ROLE_LABEL: Record<Role, string> = {
-  top: "Top",
-  jungle: "Jungle",
-  mid: "Mid",
-  adc: "ADC",
-  support: "Support",
+  top: t("role.top"),
+  jungle: t("role.jungle"),
+  mid: t("role.mid"),
+  adc: t("role.adc"),
+  support: t("role.support"),
 };
 
 export const STATS_ERROR_TEXT: Record<StatsErrorKind, string> = {
-  unreachable: "Serveur de stats injoignable. Vérifie l'adresse dans Réglages.",
-  no_data: "Pas encore assez de parties pour ce champion sur ce rôle.",
-  unauthorized: "Clé d'accès refusée par le serveur.",
-  server: "Le serveur de stats a rencontré une erreur.",
+  unreachable: t("stats.error.unreachable"),
+  no_data: t("stats.error.noData"),
+  unauthorized: t("error.unauthorized"),
+  server: t("stats.error.server"),
 };
 
 /** Fiabilité de l'échantillon : barre sur une échelle log (100 000 parties = plein). */
 export function reliability(games: number, lowData: boolean): { ratio: number; label: string } {
   const ratio = games <= 1 ? 0 : Math.min(1, Math.log10(games) / 5);
-  const label = lowData || games < 1000 ? "faible" : games < 5000 ? "moyenne" : "élevée";
+  const label = lowData || games < 1000 ? t("reliability.low") : games < 5000 ? t("reliability.medium") : t("reliability.high");
   return { ratio, label };
 }
 
@@ -91,10 +92,10 @@ export function initials(name: string): string {
 /** Âge d'un import, en français : `il y a 2 s`, `il y a 3 min`, `il y a 1 h`. */
 export function ago(atMs: number, nowMs: number): string {
   const s = Math.max(0, Math.round((nowMs - atMs) / 1000));
-  if (s < 60) return `il y a ${s} s`;
+  if (s < 60) return t("time.agoSeconds", { n: s });
   const m = Math.floor(s / 60);
-  if (m < 60) return `il y a ${m} min`;
-  return `il y a ${Math.floor(m / 60)} h`;
+  if (m < 60) return t("time.agoMinutes", { n: m });
+  return t("time.agoHours", { n: Math.floor(m / 60) });
 }
 
 /**
@@ -115,26 +116,26 @@ export const winrateOffset = (wr: number): number => Math.max(-1, Math.min(1, (w
 
 /** Tranches de rang des stats, de la plus large à la plus haute (« ce rang et au-dessus »). */
 export const BRACKET_OPTIONS: readonly { value: Bracket; label: string }[] = [
-  { value: "ALL", label: "Tous" },
-  { value: "SILVER", label: "Argent+" },
-  { value: "GOLD", label: "Or+" },
-  { value: "PLATINUM", label: "Platine+" },
-  { value: "EMERALD", label: "Émeraude+" },
-  { value: "DIAMOND", label: "Diamant+" },
-  { value: "MASTER", label: "Maître+" },
+  { value: "ALL", label: t("bracket.all") },
+  { value: "SILVER", label: t("bracket.silver") },
+  { value: "GOLD", label: t("bracket.gold") },
+  { value: "PLATINUM", label: t("bracket.platinum") },
+  { value: "EMERALD", label: t("bracket.emerald") },
+  { value: "DIAMOND", label: t("bracket.diamond") },
+  { value: "MASTER", label: t("bracket.master") },
 ];
 
 export const TIER_LABELS: Record<Tier, string> = {
-  IRON: "Fer",
-  BRONZE: "Bronze",
-  SILVER: "Argent",
-  GOLD: "Or",
-  PLATINUM: "Platine",
-  EMERALD: "Émeraude",
-  DIAMOND: "Diamant",
-  MASTER: "Maître",
-  GRANDMASTER: "Grand maître",
-  CHALLENGER: "Challenger",
+  IRON: t("tier.iron"),
+  BRONZE: t("tier.bronze"),
+  SILVER: t("tier.silver"),
+  GOLD: t("tier.gold"),
+  PLATINUM: t("tier.platinum"),
+  EMERALD: t("tier.emerald"),
+  DIAMOND: t("tier.diamond"),
+  MASTER: t("tier.master"),
+  GRANDMASTER: t("tier.grandmaster"),
+  CHALLENGER: t("tier.challenger"),
 };
 
 /** Plus bas palier d'une tranche (`ALL` commence au fer). */

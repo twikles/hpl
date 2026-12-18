@@ -1,4 +1,5 @@
 import type { LpPoint } from "../../generated/LpPoint";
+import { t } from "../../i18n";
 import { ladder, ladderLabel, rankLabel } from "../../profile-format";
 
 const W = 760;
@@ -19,8 +20,8 @@ export default function LpChart({ points }: Props) {
     return (
       <p className="lp-empty">
         {points.length === 0
-          ? "Aucun relevé de LP en solo/duo pour l'instant."
-          : "Un seul relevé pour l'instant : la courbe se dessine au fil des visites et des parties."}
+          ? t("lp.none")
+          : t("lp.single")}
       </p>
     );
   }
@@ -37,10 +38,13 @@ export default function LpChart({ points }: Props) {
   const first = points[0]!;
   const last = points[points.length - 1]!;
   const delta = values[values.length - 1]! - values[0]!;
-  const summary = `Courbe de LP : de ${rankLabel(first.tier, first.division)} ${first.lp} LP à ${rankLabel(
-    last.tier,
-    last.division,
-  )} ${last.lp} LP, ${points.length} relevés.`;
+  const summary = t("lp.summary", {
+    from: rankLabel(first.tier, first.division),
+    fromLp: first.lp,
+    to: rankLabel(last.tier, last.division),
+    toLp: last.lp,
+    count: points.length,
+  });
   return (
     <figure className="lp-chart">
       <div className="lp-head">

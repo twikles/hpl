@@ -3,6 +3,7 @@ import { initials, pct, winrateOffset } from "../../format";
 import type { Catalog } from "../../generated/Catalog";
 import type { ChampionSummary } from "../../generated/ChampionSummary";
 import { championImage, championName, kdaAverage, kdaRatio, winRate } from "../../profile-format";
+import { t } from "../../i18n";
 import GameIcon from "../GameIcon";
 
 interface Props {
@@ -12,7 +13,7 @@ interface Props {
 
 export default function TopChampions({ champions, catalog }: Props) {
   if (champions.length === 0) {
-    return <p className="lp-empty">Aucune partie récente.</p>;
+    return <p className="lp-empty">{t("history.empty")}</p>;
   }
   return (
     <ul className="top-champs">
@@ -28,7 +29,7 @@ export default function TopChampions({ champions, catalog }: Props) {
             <span className="tc-name">
               <span className="tc-title">{name}</span>
               <span className="tc-sub mono">
-                {c.games} {c.games > 1 ? "parties" : "partie"}
+                {c.games} {c.games > 1 ? t("games.many") : t("games.one")}
               </span>
             </span>
             <span className="tc-kda mono">

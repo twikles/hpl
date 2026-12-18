@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { t } from "../i18n";
 import { useBridge, type UpdateInfo } from "../bridge";
 
 type Phase = "idle" | "installing" | "error";
@@ -18,17 +19,17 @@ export default function UpdateBanner() {
     setPhase("installing");
     bridge.installUpdate().catch((err: unknown) => {
       console.error("install_update", err);
-      setError(typeof err === "string" && err ? err : "La mise à jour a échoué.");
+      setError(typeof err === "string" && err ? err : t("update.failed"));
       setPhase("error");
     });
   };
 
   return (
     <div className="update-pill" role="status">
-      <span>Mise à jour {update.version} disponible</span>
+      <span>{t("update.available", { version: update.version })}</span>
       {phase === "error" && <span className="update-error">{error}</span>}
       <button type="button" className="update-btn" disabled={phase === "installing"} onClick={install}>
-        {phase === "installing" ? "Téléchargement…" : "Installer et redémarrer"}
+        {phase === "installing" ? t("update.downloading") : t("update.install")}
       </button>
     </div>
   );
