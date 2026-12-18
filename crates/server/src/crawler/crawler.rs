@@ -103,6 +103,8 @@ const SEED_DIVISIONS_PER_STEP: usize = 2;
 /// Failures (other than 429 and auth) after which a division is left for the
 /// next seed round.
 const SEED_MAX_FAILURES: u32 = 3;
+/// Rows removed per statement when purging seen-only matches.
+const SEEN_PURGE_BATCH: usize = 500;
 const PRUNE_INTERVAL: Duration = Duration::from_secs(24 * 3600);
 const AUTH_PAUSE: Duration = Duration::from_secs(10 * 60);
 const DDRAGON_RETRY: Duration = Duration::from_secs(60);
@@ -158,6 +160,12 @@ fn allowed_patches(current: &str, known: &[String]) -> Vec<String> {
     let mut v = vec![current.to_string()];
     v.extend(previous);
     v
+}
+
+/// Drops seen-only matches older than `before_ms`, `batch` rows at a time.
+fn purge_seen(repo: &Repo, before_ms: i64, batch: usize) -> Result<(), DbError> {
+    while repo.purge_seen_matches(before_ms, batch)? == batch {}
+    Ok(())
 }
 
 fn now_secs() -> i64 {
@@ -467,7 +475,12 @@ impl<R: RiotApi> Crawler<R> {
             }
         };
         if Schedule::due(sched.last_prune, PRUNE_INTERVAL) {
-            match self.repo.delete_patches_except(&allowed) {
+            let before_ms = (now_secs() - self.cfg.match_lookback_days as i64 * 86_400) * 1000;
+            let pruned = self
+                .repo
+                .delete_patches_except(&allowed)
+                .and_then(|()| purge_seen(&self.repo, before_ms, SEEN_PURGE_BATCH));
+            match pruned {
                 Ok(()) => sched.last_prune = Some(Instant::now()),
                 Err(e) => {
                     tracing::error!("purge : {e}");
@@ -887,6 +900,21 @@ mod tests {
         assert_eq!(repo.patches().unwrap(), ["20.1"]);
         cancel.cancel();
         task.await.unwrap();
+    }
+
+    #[test]
+    fn purge_seen_removes_old_seen_matches_in_batches() {
+        let repo = Repo::open(":memory:").unwrap();
+        for i in 0..5 {
+            repo.mark_match_seen(&format!("EUW1_{i}")).unwrap();
+        }
+        repo.insert_match("full", "26.10", Tier::Diamond, 1, &[], &[])
+            .unwrap();
+        purge_seen(&repo, 0, 2).unwrap(); // nothing older than the epoch
+        assert!(repo.has_match("EUW1_0").unwrap());
+        purge_seen(&repo, i64::MAX, 2).unwrap();
+        assert!(!repo.has_match("EUW1_4").unwrap());
+        assert!(repo.has_match("full").unwrap());
     }
 
     #[tokio::test(start_paused = true)]

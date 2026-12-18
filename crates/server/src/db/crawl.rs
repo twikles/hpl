@@ -6,6 +6,12 @@ use rusqlite::{params, OptionalExtension, Row};
 use super::{from_json, json, parse_role, patch_key, rank_bounds, role_str, Repo, Result};
 use crate::types::BuildRow;
 
+fn now_ms() -> i64 {
+    std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map_or(0, |d| d.as_millis() as i64)
+}
+
 impl Repo {
     pub fn upsert_players(&self, p: &[(String, String)]) -> Result<()> {
         let mut conn = self.lock();
@@ -71,9 +77,24 @@ impl Repo {
     }
 
     pub fn mark_match_seen(&self, id: &str) -> Result<()> {
-        self.lock()
-            .execute("INSERT OR IGNORE INTO matches(match_id) VALUES(?1)", [id])?;
+        self.lock().execute(
+            "INSERT OR IGNORE INTO matches(match_id, seen_at) VALUES(?1, ?2)",
+            params![id, now_ms()],
+        )?;
         Ok(())
+    }
+
+    /// Drops at most `limit` matches that were only seen (`seen_at` is set
+    /// until `insert_match` fills them in) before `before_ms`, oldest first,
+    /// through the date index.
+    /// Call until it returns less than `limit`; the lock is released between calls.
+    pub fn purge_seen_matches(&self, before_ms: i64, limit: usize) -> Result<usize> {
+        Ok(self.lock().execute(
+            "DELETE FROM matches WHERE match_id IN (
+               SELECT match_id FROM matches
+               WHERE seen_at < ?1 ORDER BY seen_at LIMIT ?2)",
+            params![before_ms, limit as i64],
+        )?)
     }
 
     pub fn insert_match(
@@ -91,7 +112,7 @@ impl Repo {
             "INSERT INTO matches(match_id, patch, game_creation, tier_rank) VALUES(?1, ?2, ?3, ?4)
              ON CONFLICT(match_id) DO UPDATE SET
                patch = excluded.patch, game_creation = excluded.game_creation,
-               tier_rank = excluded.tier_rank",
+               tier_rank = excluded.tier_rank, seen_at = NULL",
             params![match_id, patch, game_creation, tier.rank()],
         )?;
         tx.execute("DELETE FROM bans WHERE match_id = ?1", [match_id])?;
@@ -129,7 +150,20 @@ impl Repo {
             }
         }
         tx.commit()?;
+        drop(conn);
+        // A patch the cache does not know yet: the list must be read again.
+        let mut cache = self.patches_cache();
+        if cache
+            .as_ref()
+            .is_some_and(|c| !c.iter().any(|p| p == patch))
+        {
+            *cache = None;
+        }
         Ok(())
+    }
+
+    fn patches_cache(&self) -> std::sync::MutexGuard<'_, Option<Vec<String>>> {
+        self.patches_cache.lock().unwrap_or_else(|e| e.into_inner())
     }
 
     pub fn builds_for(
@@ -229,7 +263,12 @@ impl Repo {
     }
 
     /// Patches that have matches or builds, newest first (numeric major.minor).
+    /// Cached; the cache is dropped when a match of an unknown patch is stored
+    /// and when patches are deleted.
     pub fn patches(&self) -> Result<Vec<String>> {
+        if let Some(hit) = self.patches_cache().as_ref() {
+            return Ok(hit.clone());
+        }
         let conn = self.lock();
         let mut st = conn.prepare(
             "SELECT patch FROM matches WHERE patch IS NOT NULL
@@ -239,6 +278,10 @@ impl Repo {
             .query_map([], |r| r.get::<_, String>(0))?
             .collect::<rusqlite::Result<Vec<_>>>()?;
         v.sort_by_key(|p| std::cmp::Reverse(patch_key(p)));
+        drop(st);
+        // Stored while the connection is still locked: a concurrent insert
+        // (which drops the cache after committing) cannot be overwritten.
+        *self.patches_cache() = Some(v.clone());
         Ok(v)
     }
 
@@ -266,6 +309,8 @@ impl Repo {
             tx.execute("DELETE FROM matches WHERE patch = ?1", [p])?;
         }
         tx.commit()?;
+        drop(conn);
+        *self.patches_cache() = None;
         Ok(())
     }
 
@@ -332,4 +377,83 @@ fn decode(r: Raw) -> Result<BuildRow> {
         sub_style_id: r.sub_style_id,
         boots: r.boots,
     })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn plan(r: &Repo, sql: &str) -> String {
+        let conn = r.lock();
+        let mut st = conn.prepare(&format!("EXPLAIN QUERY PLAN {sql}")).unwrap();
+        st.query_map([], |row| row.get::<_, String>(3))
+            .unwrap()
+            .map(|x| x.unwrap())
+            .collect::<Vec<_>>()
+            .join(" | ")
+    }
+
+    #[test]
+    fn lookups_use_the_new_indexes() {
+        let r = Repo::open(":memory:").unwrap();
+        let ban = plan(&r, "SELECT COUNT(*) FROM bans WHERE champion_id = 7");
+        assert!(ban.contains("idx_bans_champion"), "{ban}");
+        let seen = plan(
+            &r,
+            "SELECT match_id FROM matches WHERE seen_at < 5 ORDER BY seen_at LIMIT 8",
+        );
+        assert!(seen.contains("idx_matches_seen"), "{seen}");
+    }
+
+    #[test]
+    fn patches_are_cached_and_refreshed_on_a_new_patch_or_a_purge() {
+        let r = Repo::open(":memory:").unwrap();
+        let put = |id: &str, patch: &str| {
+            r.insert_match(id, patch, Tier::Gold, 1, &[], &[]).unwrap();
+        };
+        put("a", "26.9");
+        assert_eq!(r.patches().unwrap(), ["26.9"]);
+        // Served from the cache: a write behind the repo's back is not seen.
+        r.lock()
+            .execute("UPDATE matches SET patch = '1.1' WHERE match_id = 'a'", [])
+            .unwrap();
+        assert_eq!(r.patches().unwrap(), ["26.9"]);
+        // A match of an already known patch keeps the cache...
+        put("b", "26.9");
+        assert_eq!(r.patches().unwrap(), ["26.9"]);
+        // ...a new patch drops it.
+        put("c", "26.10");
+        assert_eq!(r.patches().unwrap(), ["26.10", "26.9", "1.1"]);
+        r.delete_patches_except(&["26.10".to_string()]).unwrap();
+        assert_eq!(r.patches().unwrap(), ["26.10"]);
+    }
+
+    #[test]
+    fn seen_matches_without_patch_are_purged_in_batches() {
+        let r = Repo::open(":memory:").unwrap();
+        for i in 0..5 {
+            r.mark_match_seen(&format!("old{i}")).unwrap();
+        }
+        r.lock()
+            .execute("UPDATE matches SET seen_at = 10", [])
+            .unwrap();
+        r.mark_match_seen("fresh").unwrap();
+        r.insert_match("full", "26.9", Tier::Gold, 1, &[], &[])
+            .unwrap();
+        assert_eq!(r.purge_seen_matches(1000, 3).unwrap(), 3);
+        assert_eq!(r.purge_seen_matches(1000, 3).unwrap(), 2);
+        assert_eq!(r.purge_seen_matches(1000, 3).unwrap(), 0);
+        assert!(r.has_match("fresh").unwrap());
+        assert!(r.has_match("full").unwrap());
+        assert!(!r.has_match("old0").unwrap());
+        // Seen, then filled in: no longer a seen-only entry, never purged.
+        r.mark_match_seen("x").unwrap();
+        r.lock()
+            .execute("UPDATE matches SET seen_at = 10 WHERE match_id = 'x'", [])
+            .unwrap();
+        r.insert_match("x", "26.9", Tier::Gold, 1, &[], &[])
+            .unwrap();
+        assert_eq!(r.purge_seen_matches(1000, 3).unwrap(), 0);
+        assert!(r.has_match("x").unwrap());
+    }
 }
