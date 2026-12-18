@@ -8,6 +8,7 @@ use rusqlite::Connection;
 use serde::de::DeserializeOwned;
 
 mod crawl;
+mod crawl_stats;
 mod lp;
 mod migrations;
 mod summaries;

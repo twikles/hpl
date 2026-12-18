@@ -10,7 +10,8 @@ use axum::response::{IntoResponse, Response};
 use axum::routing::get;
 use axum::{Json, Router};
 use hpl_shared::{
-    Bracket, ChampionStats, CrawlerInfo, MetaResponse, Role, Tier, TierRange, BRACKETS,
+    Bracket, CallsPerUsage, ChampionStats, CrawlerInfo, MetaResponse, PendingPlayers, Role, Tier,
+    TierRange, BRACKETS,
 };
 use serde_json::json;
 
@@ -255,6 +256,8 @@ async fn meta(State(deps): State<AppDeps>) -> Result<Json<MetaResponse>, ApiErro
         .read()
         .unwrap_or_else(|e| e.into_inner());
     let region = deps.cfg.platform.clone();
+    let usage = deps.limiter.usage_last_hour();
+    let (players_crawled, matches_stored, matches_skipped) = deps.crawl_counters.snapshot();
     let repo = deps.repo.clone();
     // SQLite is synchronous: run the queries off the async workers.
     tokio::task::spawn_blocking(move || {
@@ -288,10 +291,31 @@ async fn meta(State(deps): State<AppDeps>) -> Result<Json<MetaResponse>, ApiErro
             crawler: CrawlerInfo {
                 status,
                 last_match_at: repo.last_match_at()?.map(rfc3339_from_millis),
+                matches_stored_24h: repo.matches_stored_since(now_ms() - DAY_MS)?,
+                calls_last_hour: CallsPerUsage {
+                    crawler: usage.background,
+                    players: usage.interactive,
+                },
+                pending_players: repo
+                    .pending_players_by_tier()?
+                    .into_iter()
+                    .map(|(tier, count)| PendingPlayers { tier, count })
+                    .collect(),
+                players_crawled,
+                matches_stored,
+                matches_skipped,
             },
         }))
     })
     .await?
+}
+
+const DAY_MS: i64 = 24 * 3600 * 1000;
+
+fn now_ms() -> i64 {
+    std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map_or(0, |d| i64::try_from(d.as_millis()).unwrap_or(i64::MAX))
 }
 
 /// UTC "YYYY-MM-DDTHH:MM:SSZ" from epoch milliseconds.

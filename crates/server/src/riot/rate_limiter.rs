@@ -23,6 +23,28 @@ struct State {
     interactive_waiting: usize,
     /// When the last background request was let through (for pacing).
     last_background: Option<Instant>,
+    /// Instants of the requests let through in the last hour, per priority.
+    background_calls: VecDeque<Instant>,
+    interactive_calls: VecDeque<Instant>,
+}
+
+/// Window of the per-priority request counters.
+const USAGE_WINDOW: Duration = Duration::from_secs(3600);
+
+/// Requests let through in the last hour, per priority.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct Usage {
+    pub background: u64,
+    pub interactive: u64,
+}
+
+fn drop_older(calls: &mut VecDeque<Instant>, now: Instant) {
+    while calls
+        .front()
+        .is_some_and(|t| now.duration_since(*t) >= USAGE_WINDOW)
+    {
+        calls.pop_front();
+    }
 }
 
 /// Share of every window that background requests may use (70 %). The other
@@ -64,6 +86,8 @@ impl RateLimiter {
                 paused_until: None,
                 interactive_waiting: 0,
                 last_background: None,
+                background_calls: VecDeque::new(),
+                interactive_calls: VecDeque::new(),
             }),
         }
     }
@@ -133,12 +157,31 @@ impl RateLimiter {
                         for (_, times) in st.limits.iter_mut() {
                             times.push_back(now);
                         }
+                        let calls = if interactive {
+                            &mut st.interactive_calls
+                        } else {
+                            &mut st.background_calls
+                        };
+                        drop_older(calls, now);
+                        calls.push_back(now);
                         return;
                     }
                     Some(t) => t,
                 }
             };
             sleep_until(wait_until).await;
+        }
+    }
+
+    /// Requests let through during the last hour, per priority.
+    pub fn usage_last_hour(&self) -> Usage {
+        let mut st = self.lock();
+        let now = Instant::now();
+        drop_older(&mut st.background_calls, now);
+        drop_older(&mut st.interactive_calls, now);
+        Usage {
+            background: st.background_calls.len() as u64,
+            interactive: st.interactive_calls.len() as u64,
         }
     }
 
@@ -168,6 +211,36 @@ mod tests {
         assert!(t0.elapsed() < Duration::from_millis(10));
         rl.acquire_as(Priority::Interactive).await;
         assert!(t0.elapsed() >= Duration::from_secs(1));
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn usage_is_counted_per_priority_over_the_last_hour() {
+        let rl = RateLimiter::new(vec![Limit {
+            count: 100,
+            seconds: 1,
+        }]);
+        rl.acquire_as(Priority::Interactive).await;
+        rl.acquire_as(Priority::Interactive).await;
+        rl.acquire().await;
+        assert_eq!(
+            rl.usage_last_hour(),
+            Usage {
+                background: 1,
+                interactive: 2
+            }
+        );
+        tokio::time::advance(Duration::from_secs(1800)).await;
+        rl.acquire_as(Priority::Interactive).await;
+        assert_eq!(rl.usage_last_hour().interactive, 3);
+        // The first three calls leave the window, the fourth stays.
+        tokio::time::advance(Duration::from_secs(1801)).await;
+        assert_eq!(
+            rl.usage_last_hour(),
+            Usage {
+                background: 0,
+                interactive: 1
+            }
+        );
     }
 
     #[tokio::test(start_paused = true)]

@@ -16,9 +16,11 @@ use hpl_shared::{CrawlerStatus, API_KEY_HEADER};
 use serde_json::json;
 
 use crate::config::Config;
+use crate::crawler::crawler::CrawlCounters;
 use crate::db::{DbError, Repo};
 use crate::ddragon::DDragon;
 use crate::player::service::PlayerQueries;
+use crate::riot::rate_limiter::RateLimiter;
 
 pub use stats::StatsService;
 
@@ -61,6 +63,9 @@ pub struct AppDeps {
     pub repo: Arc<Repo>,
     pub ddragon: Arc<DDragon>,
     pub crawler_status: Arc<RwLock<CrawlerStatus>>,
+    /// Counters of the crawler (since startup) and of the shared Riot limiter.
+    pub crawl_counters: Arc<CrawlCounters>,
+    pub limiter: Arc<RateLimiter>,
     pub cfg: Arc<Config>,
     pub players: Arc<dyn PlayerQueries>,
 }
