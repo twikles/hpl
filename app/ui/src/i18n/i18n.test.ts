@@ -30,7 +30,7 @@ export function literalTexts(source: string): string[] {
     .filter((line) => !/^\s*\/\//.test(line) && !/console\./.test(line) && !/^\s*(import|export)\b.*\bfrom\b/.test(line))
     .join("\n");
   const found: { text: string; at: number }[] = [];
-  for (const m of code.matchAll(/"([^"\\\n]*)"|'([^'\\\n]*)'|`([^`\\]*)`/g))
+  for (const m of code.matchAll(/"((?:[^"\\\n]|\\.)*)"|'((?:[^'\\\n]|\\.)*)'|`((?:[^`\\]|\\.)*)`/g))
     found.push({ text: m[1] ?? m[2] ?? m[3] ?? "", at: m.index });
   for (const m of code.matchAll(/(?<!=)>([^<>{}\n]+)</g)) found.push({ text: m[1] ?? "", at: m.index });
   for (const m of code.matchAll(/^\s*(?!return\b|else\b|case\b|default\b|throw\b)([A-Za-zÀ-ÿ«][^<>{}=;()`"]*)$/gm)) found.push({ text: m[1] ?? "", at: m.index });
