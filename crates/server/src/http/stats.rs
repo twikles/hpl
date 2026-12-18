@@ -49,6 +49,8 @@ pub struct StatsService {
     ddragon: Arc<DDragon>,
     min_games: u32,
     cache: Arc<Cache>,
+    /// Current patch the cache was last purged for.
+    purged_for: Arc<Mutex<String>>,
 }
 
 impl StatsService {
@@ -58,6 +60,7 @@ impl StatsService {
             ddragon,
             min_games,
             cache: Arc::new(Mutex::new(HashMap::new())),
+            purged_for: Arc::new(Mutex::new(String::new())),
         }
     }
 
@@ -78,11 +81,13 @@ impl StatsService {
         // SQLite is synchronous: run the queries off the async workers.
         let repo = self.repo.clone();
         let cache = self.cache.clone();
+        let purged_for = self.purged_for.clone();
         let min_games = self.min_games;
         tokio::task::spawn_blocking(move || {
             compute(
                 &repo,
                 &cache,
+                &purged_for,
                 min_games,
                 current,
                 champion_id,
@@ -102,9 +107,39 @@ fn cached(cache: &Cache, key: &CacheKey) -> Option<ChampionStats> {
         .map(|(_, s)| s.clone())
 }
 
+/// Drops the entries of patches that are neither current nor previous.
+fn purge_cache<V>(
+    cache: &Mutex<HashMap<CacheKey, (Instant, V)>>,
+    current: &str,
+    previous: Option<&str>,
+) {
+    cache
+        .lock()
+        .unwrap_or_else(|e| e.into_inner())
+        .retain(|(patch, ..), _| patch == current || Some(patch.as_str()) == previous);
+}
+
+/// Purges the cache once per new current patch; true when it ran.
+fn purge_if_patch_changed<V>(
+    cache: &Mutex<HashMap<CacheKey, (Instant, V)>>,
+    purged_for: &Mutex<String>,
+    current: &str,
+    previous: Option<&str>,
+) -> bool {
+    let mut last = purged_for.lock().unwrap_or_else(|e| e.into_inner());
+    if *last == current {
+        return false;
+    }
+    purge_cache(cache, current, previous);
+    *last = current.to_string();
+    true
+}
+
+#[allow(clippy::too_many_arguments)]
 fn compute(
     repo: &Repo,
     cache: &Cache,
+    purged_for: &Mutex<String>,
     min_games: u32,
     current: String,
     champion_id: u32,
@@ -112,6 +147,10 @@ fn compute(
     bracket: TierRange,
 ) -> Result<Option<ChampionStats>, ApiError> {
     let previous = previous_patch(&current, &repo.patches()?);
+    // Only when the current patch changes, not on every request.
+    if purge_if_patch_changed(cache, purged_for, &current, previous.as_deref()) {
+        tracing::debug!("cache des stats purgé pour le patch {current}");
+    }
 
     let role = match role {
         Some(r) => r,
@@ -296,5 +335,53 @@ mod tests {
         let known: Vec<String> = ["26.10", "26.9", "26.2", "25.24"].map(String::from).into();
         assert_eq!(previous_patch("26.10", &known).as_deref(), Some("26.9"));
         assert_eq!(previous_patch("25.24", &known), None);
+    }
+
+    #[test]
+    fn cache_keeps_only_current_and_previous_patches() {
+        let cache: Mutex<HashMap<CacheKey, (Instant, ())>> = Mutex::new(HashMap::new());
+        let bracket = TierRange::from(Bracket::Diamond);
+        for patch in ["26.8", "26.9", "26.10"] {
+            cache
+                .lock()
+                .unwrap()
+                .insert((patch.into(), 1, Role::Mid, bracket), (Instant::now(), ()));
+        }
+        purge_cache(&cache, "26.10", Some("26.9"));
+        let mut kept: Vec<_> = cache.lock().unwrap().keys().map(|k| k.0.clone()).collect();
+        kept.sort();
+        assert_eq!(kept, ["26.10", "26.9"]);
+        purge_cache(&cache, "26.10", None);
+        assert_eq!(cache.lock().unwrap().len(), 1);
+    }
+
+    #[test]
+    fn purge_runs_only_when_the_current_patch_changes() {
+        let cache: Mutex<HashMap<CacheKey, (Instant, ())>> = Mutex::new(HashMap::new());
+        let seen = Mutex::new(String::new());
+        let bracket = TierRange::from(Bracket::Diamond);
+        let put = |patch: &str| {
+            cache
+                .lock()
+                .unwrap()
+                .insert((patch.into(), 1, Role::Mid, bracket), (Instant::now(), ()));
+        };
+        put("26.8");
+        assert!(purge_if_patch_changed(&cache, &seen, "26.10", Some("26.9")));
+        assert!(cache.lock().unwrap().is_empty());
+        put("26.8");
+        assert!(!purge_if_patch_changed(
+            &cache,
+            &seen,
+            "26.10",
+            Some("26.9")
+        ));
+        assert_eq!(cache.lock().unwrap().len(), 1);
+        assert!(purge_if_patch_changed(
+            &cache,
+            &seen,
+            "26.11",
+            Some("26.10")
+        ));
     }
 }
