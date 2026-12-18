@@ -4,6 +4,7 @@ use axum::body::Body;
 use axum::http::{Request, StatusCode};
 use axum::Router;
 use hpl_server::config::Config;
+use hpl_server::crawler::crawler::CrawlCounters;
 use hpl_server::db::Repo;
 use hpl_server::ddragon::DDragon;
 use hpl_server::http::{router, AppDeps, StatsService};
@@ -107,7 +108,7 @@ async fn app_on(
     env.insert("MIN_GAMES".to_string(), min_games.to_string());
     let cfg = Arc::new(Config::from_env_map(&env).unwrap());
     let limiter = Arc::new(RateLimiter::new(cfg.rate_limits.clone()));
-    let riot = RiotClient::new(&cfg, limiter)
+    let riot = RiotClient::new(&cfg, limiter.clone())
         .with_bases(server.uri(), server.uri())
         .with_priority(Priority::Interactive);
     router(AppDeps {
@@ -116,6 +117,8 @@ async fn app_on(
         repo,
         ddragon,
         crawler_status: Arc::new(RwLock::new(CrawlerStatus::Ok)),
+        crawl_counters: Arc::new(CrawlCounters::default()),
+        limiter,
         cfg,
     })
 }
@@ -253,6 +256,12 @@ async fn meta_reports_patch_matches_and_crawler() {
     assert_eq!(v["totalMatches"], 4);
     assert_eq!(v["crawler"]["status"], "ok");
     assert_eq!(v["crawler"]["lastMatchAt"], "2023-11-14T22:13:20Z");
+    // Measured throughput: seeded games are years old, nothing was called yet.
+    assert_eq!(v["crawler"]["matchesStored24h"], 0);
+    assert_eq!(v["crawler"]["callsLastHour"]["crawler"], 0);
+    assert_eq!(v["crawler"]["callsLastHour"]["players"], 0);
+    assert_eq!(v["crawler"]["pendingPlayers"], json!([]));
+    assert_eq!(v["crawler"]["playersCrawled"], 0);
 }
 
 #[tokio::test]

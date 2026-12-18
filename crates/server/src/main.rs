@@ -1,7 +1,7 @@
 use std::sync::{Arc, RwLock};
 
 use hpl_server::config::Config;
-use hpl_server::crawler::crawler::Crawler;
+use hpl_server::crawler::crawler::{CrawlCounters, Crawler};
 use hpl_server::db::Repo;
 use hpl_server::ddragon::DDragon;
 use hpl_server::http::{router, AppDeps, StatsService};
@@ -85,10 +85,12 @@ async fn main() {
         cancel.clone(),
     ));
     let mut crawler_task = None;
+    let mut crawl_counters = Arc::new(CrawlCounters::default());
     let crawler_status = if cfg.crawler_enabled {
         let riot = RiotClient::new(&cfg, limiter.clone());
         let crawler = Crawler::new(riot, repo.clone(), ddragon.clone(), cfg.clone());
         let status = crawler.status_handle();
+        crawl_counters = crawler.counters_handle();
         crawler_task = Some(tokio::spawn(crawler.run(cancel.clone())));
         status
     } else {
@@ -102,6 +104,8 @@ async fn main() {
         repo,
         ddragon,
         crawler_status,
+        crawl_counters,
+        limiter,
         cfg: Arc::new(cfg),
         players,
     });
