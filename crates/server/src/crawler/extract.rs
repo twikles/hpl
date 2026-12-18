@@ -4,7 +4,7 @@ use hpl_shared::{Role, Skill};
 use serde_json::Value;
 
 use crate::ddragon::{patch_of, ItemKind};
-use crate::types::BuildRow;
+use crate::types::{BuildExtra, BuildRow};
 
 const START_WINDOW_MS: u64 = 90_000;
 const SKILL_PATH_LEN: usize = 11;
@@ -19,6 +19,16 @@ fn ids(v: &Value, key: &str) -> Option<Vec<u32>> {
         .iter()
         .map(|s| s[key].as_u64().map(|n| n as u32))
         .collect()
+}
+
+fn num(v: &Value) -> Option<u32> {
+    v.as_u64().and_then(|n| u32::try_from(n).ok())
+}
+
+/// `EUW1_123` -> `euw1`.
+fn platform_of(match_id: &str) -> Option<String> {
+    let (p, _) = match_id.split_once('_')?;
+    (!p.is_empty()).then(|| p.to_lowercase())
 }
 
 fn skill_of(slot: u64) -> Option<Skill> {
@@ -86,6 +96,7 @@ fn extract_one(
     p: &Value,
     match_id: &str,
     patch: &str,
+    game: &Value,
     timeline: &Value,
     items: &HashMap<u32, ItemKind>,
 ) -> Option<BuildRow> {
@@ -149,6 +160,26 @@ fn extract_one(
         boots,
         skill_max_order: max_order(&skills),
         skill_path: skills.into_iter().take(SKILL_PATH_LEN).collect(),
+        extra: BuildExtra {
+            team_id: num(&p["teamId"]),
+            duration_s: num(&game["gameDuration"]),
+            queue_id: num(&game["queueId"]),
+            platform: platform_of(match_id),
+            kills: num(&p["kills"]),
+            deaths: num(&p["deaths"]),
+            assists: num(&p["assists"]),
+            cs: match (
+                num(&p["totalMinionsKilled"]),
+                num(&p["neutralMinionsKilled"]),
+            ) {
+                (None, None) => None,
+                (a, b) => Some(a.unwrap_or(0) + b.unwrap_or(0)),
+            },
+            gold: num(&p["goldEarned"]),
+            damage: num(&p["totalDamageDealtToChampions"]),
+            vision_score: num(&p["visionScore"]),
+            damage_taken: num(&p["totalDamageTaken"]),
+        },
     })
 }
 
@@ -170,7 +201,7 @@ pub fn extract_builds(
         .as_array()
         .into_iter()
         .flatten()
-        .filter_map(|p| extract_one(p, match_id, &patch, timeline, items))
+        .filter_map(|p| extract_one(p, match_id, &patch, &m["info"], timeline, items))
         .collect()
 }
 
@@ -210,6 +241,43 @@ mod tests {
         assert_eq!(r.boots, Some(3020));
         assert_eq!(r.skill_path, vec![Q, W, E, Q, Q, R, Q, E, Q, E, R]);
         assert_eq!(r.skill_max_order, [Q, E, W]);
+    }
+
+    #[test]
+    fn extracts_match_context_and_end_of_game_figures() {
+        let rows = extract_builds(&load("match.json"), &load("timeline.json"), &items());
+        assert_eq!(
+            rows[0].extra,
+            BuildExtra {
+                team_id: Some(200),
+                duration_s: Some(1834),
+                queue_id: Some(420),
+                platform: Some("euw1".into()),
+                kills: Some(7),
+                deaths: Some(2),
+                assists: Some(9),
+                cs: Some(215),
+                gold: Some(13250),
+                damage: Some(24100),
+                vision_score: Some(21),
+                damage_taken: Some(15800),
+            }
+        );
+    }
+
+    #[test]
+    fn missing_figures_stay_none_without_dropping_the_row() {
+        let mut m = load("match.json");
+        let p = m["info"]["participants"][0].as_object_mut().unwrap();
+        for k in ["kills", "teamId", "visionScore", "totalMinionsKilled"] {
+            p.remove(k);
+        }
+        m["info"].as_object_mut().unwrap().remove("gameDuration");
+        let rows = extract_builds(&m, &load("timeline.json"), &items());
+        let e = &rows[0].extra;
+        assert_eq!((e.kills, e.team_id, e.vision_score), (None, None, None));
+        assert_eq!((e.duration_s, e.cs), (None, Some(14)));
+        assert_eq!(e.deaths, Some(2));
     }
 
     #[test]

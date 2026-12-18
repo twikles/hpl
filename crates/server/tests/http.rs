@@ -48,6 +48,7 @@ fn build(patch: &str, champ: u32, role: Role, n: usize) -> BuildRow {
             Skill::R,
         ],
         skill_max_order: [Skill::Q, Skill::W, Skill::E],
+        extra: Default::default(),
     }
 }
 

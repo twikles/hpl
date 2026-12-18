@@ -1,6 +1,8 @@
 {"metadata":{"matchId":"EUW1_1001","participants":["a","b"]},
-"info":{"gameVersion":"26.10.512.3344","queueId":420,"participants":[
-{"participantId":1,"championId":103,"teamPosition":"MIDDLE","win":true,
+"info":{"gameVersion":"26.10.512.3344","queueId":420,"gameDuration":1834,"participants":[
+{"participantId":1,"championId":103,"teamPosition":"MIDDLE","win":true,"teamId":200,
+ "kills":7,"deaths":2,"assists":9,"totalMinionsKilled":201,"neutralMinionsKilled":14,
+ "goldEarned":13250,"totalDamageDealtToChampions":24100,"visionScore":21,"totalDamageTaken":15800,
  "summoner1Id":14,"summoner2Id":4,
  "perks":{"statPerks":{"offense":5008,"flex":5008,"defense":5011},
   "styles":[

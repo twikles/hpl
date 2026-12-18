@@ -4,7 +4,7 @@ use hpl_shared::{Role, Skill, Tier, TierRange};
 use rusqlite::{params, OptionalExtension, Row};
 
 use super::{from_json, json, parse_role, patch_key, rank_bounds, role_str, Repo, Result};
-use crate::types::BuildRow;
+use crate::types::{BuildExtra, BuildRow};
 
 fn now_ms() -> i64 {
     std::time::SystemTime::now()
@@ -124,8 +124,11 @@ impl Repo {
             let mut st = tx.prepare(
                 "INSERT OR REPLACE INTO builds(match_id, patch, champion_id, role, win,
                    primary_style_id, sub_style_id, perk_ids, shard_ids, spells, start_items,
-                   core_items, core_times_min, boots, skill_path, skill_max_order, tier_rank)
-                 VALUES(?1,?2,?3,?4,?5,?6,?7,?8,?9,?10,?11,?12,?13,?14,?15,?16,?17)",
+                   core_items, core_times_min, boots, skill_path, skill_max_order, tier_rank,
+                   team_id, duration_s, queue_id, platform, kills, deaths, assists, cs, gold,
+                   damage, vision_score, damage_taken)
+                 VALUES(?1,?2,?3,?4,?5,?6,?7,?8,?9,?10,?11,?12,?13,?14,?15,?16,?17,
+                   ?18,?19,?20,?21,?22,?23,?24,?25,?26,?27,?28,?29)",
             )?;
             for b in builds {
                 st.execute(params![
@@ -146,6 +149,18 @@ impl Repo {
                     json(&b.skill_path)?,
                     json(&b.skill_max_order)?,
                     tier.rank(),
+                    b.extra.team_id,
+                    b.extra.duration_s,
+                    b.extra.queue_id,
+                    b.extra.platform,
+                    b.extra.kills,
+                    b.extra.deaths,
+                    b.extra.assists,
+                    b.extra.cs,
+                    b.extra.gold,
+                    b.extra.damage,
+                    b.extra.vision_score,
+                    b.extra.damage_taken,
                 ])?;
             }
         }
@@ -178,7 +193,9 @@ impl Repo {
         let mut sql = String::from(
             "SELECT match_id, patch, champion_id, role, win, primary_style_id, sub_style_id,
                perk_ids, shard_ids, spells, start_items, core_items, core_times_min, boots,
-               skill_path, skill_max_order
+               skill_path, skill_max_order,
+               team_id, duration_s, queue_id, platform, kills, deaths, assists, cs, gold,
+               damage, vision_score, damage_taken
              FROM builds WHERE patch = ?1 AND champion_id = ?2 AND tier_rank BETWEEN ?3 AND ?4",
         );
         let mut args: Vec<Box<dyn rusqlite::ToSql>> = vec![
@@ -332,6 +349,7 @@ struct Raw {
     json: [String; 7],
     boots: Option<u32>,
     skill_max_order: String,
+    extra: BuildExtra,
 }
 
 fn read_raw(r: &Row) -> rusqlite::Result<Raw> {
@@ -354,6 +372,20 @@ fn read_raw(r: &Row) -> rusqlite::Result<Raw> {
         ],
         boots: r.get(13)?,
         skill_max_order: r.get(15)?,
+        extra: BuildExtra {
+            team_id: r.get(16)?,
+            duration_s: r.get(17)?,
+            queue_id: r.get(18)?,
+            platform: r.get(19)?,
+            kills: r.get(20)?,
+            deaths: r.get(21)?,
+            assists: r.get(22)?,
+            cs: r.get(23)?,
+            gold: r.get(24)?,
+            damage: r.get(25)?,
+            vision_score: r.get(26)?,
+            damage_taken: r.get(27)?,
+        },
     })
 }
 
@@ -376,6 +408,7 @@ fn decode(r: Raw) -> Result<BuildRow> {
         primary_style_id: r.primary_style_id,
         sub_style_id: r.sub_style_id,
         boots: r.boots,
+        extra: r.extra,
     })
 }
 
@@ -391,6 +424,56 @@ mod tests {
             .map(|x| x.unwrap())
             .collect::<Vec<_>>()
             .join(" | ")
+    }
+
+    #[test]
+    fn build_extra_columns_round_trip() {
+        let r = Repo::open(":memory:").unwrap();
+        let mut b = BuildRow {
+            match_id: "EUW1_9".into(),
+            patch: "26.10".into(),
+            champion_id: 103,
+            role: Role::Mid,
+            win: true,
+            primary_style_id: 8100,
+            sub_style_id: 8200,
+            perk_ids: vec![1],
+            shard_ids: vec![2],
+            spells: [4, 14],
+            start_items: vec![],
+            core_items: vec![],
+            core_times_min: vec![],
+            boots: None,
+            skill_path: vec![],
+            skill_max_order: [Skill::Q, Skill::W, Skill::E],
+            extra: BuildExtra {
+                team_id: Some(100),
+                duration_s: Some(1800),
+                queue_id: Some(420),
+                platform: Some("euw1".into()),
+                kills: Some(1),
+                deaths: Some(2),
+                assists: Some(3),
+                cs: Some(4),
+                gold: Some(5),
+                damage: Some(6),
+                vision_score: Some(7),
+                damage_taken: Some(8),
+            },
+        };
+        r.insert_match("EUW1_9", "26.10", Tier::Diamond, 1, &[b.clone()], &[])
+            .unwrap();
+        let got = r
+            .builds_for("26.10", 103, Some(Role::Mid), hpl_shared::Bracket::Diamond)
+            .unwrap();
+        assert_eq!(got, [b.clone()]);
+        b.extra = BuildExtra::default();
+        r.insert_match("EUW1_9", "26.10", Tier::Diamond, 1, &[b.clone()], &[])
+            .unwrap();
+        let got = r
+            .builds_for("26.10", 103, Some(Role::Mid), hpl_shared::Bracket::Diamond)
+            .unwrap();
+        assert_eq!(got, [b]);
     }
 
     #[test]
