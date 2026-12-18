@@ -99,6 +99,8 @@ export const sampleLabels = (): Labels => ({
 
 export const sampleState = (over: Partial<AppState> = {}): AppState => ({
   lcu: "champ_select",
+  phase: "champSelect",
+  queueId: 420,
   selection: { gameId: 7001, championId: 103, role: "mid", locked: true },
   role: "mid",
   stats: sampleStats(),

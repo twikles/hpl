@@ -3,8 +3,10 @@
 
 use crate::client::{LcuClient, LcuError};
 use crate::credentials::LcuCredentials;
+use crate::gameflow;
 use base64::Engine;
 use futures_util::{future::BoxFuture, SinkExt, StreamExt};
+use hpl_shared::GameflowPhase;
 use rustls::client::danger::{HandshakeSignatureValid, ServerCertVerified, ServerCertVerifier};
 use rustls::pki_types::{CertificateDer, ServerName, UnixTime};
 use rustls::{ClientConfig, DigitallySignedStruct, SignatureScheme};
@@ -67,6 +69,12 @@ pub enum LcuEvent {
     Disconnected,
     /// Current champ-select session (`None`: no session / deleted).
     Session(Option<Value>),
+    /// Client gameflow phase changed (also emitted once after connecting).
+    /// `queue_id` comes from `/lol-gameflow/v1/session`, `None` when unknown.
+    Gameflow {
+        phase: GameflowPhase,
+        queue_id: Option<u32>,
+    },
 }
 
 pub type Discover = Arc<dyn Fn() -> BoxFuture<'static, Option<LcuCredentials>> + Send + Sync>;
@@ -195,10 +203,12 @@ async fn run_connection(
         },
     };
 
-    let subscribe = json!([5, SUBSCRIBE_TOPIC]).to_string();
-    if let Err(e) = ws.send(Message::Text(subscribe.into())).await {
-        tracing::debug!("lcu websocket subscribe failed: {e}");
-        return Exit::Lost(None);
+    for topic in [SUBSCRIBE_TOPIC, gameflow::PHASE_TOPIC] {
+        let subscribe = json!([5, topic]).to_string();
+        if let Err(e) = ws.send(Message::Text(subscribe.into())).await {
+            tracing::debug!("lcu websocket subscribe failed: {e}");
+            return Exit::Lost(None);
+        }
     }
     let opened = tokio::time::Instant::now();
 
@@ -227,6 +237,23 @@ async fn run_connection(
         return Exit::Stop;
     }
 
+    let phase = tokio::select! {
+        _ = cancel.cancelled() => return Exit::Stop,
+        r = client.get::<Value>(gameflow::PHASE_PATH) => r,
+    };
+    match phase.ok().as_ref().and_then(gameflow::parse_phase) {
+        Some(phase) => {
+            let queue_id = tokio::select! {
+                _ = cancel.cancelled() => return Exit::Stop,
+                q = queue_id_for(&client, &phase) => q,
+            };
+            if !emit(tx, cancel, LcuEvent::Gameflow { phase, queue_id }).await {
+                return Exit::Stop;
+            }
+        }
+        None => tracing::debug!("initial gameflow phase unavailable"),
+    }
+
     loop {
         let msg = tokio::select! {
             _ = cancel.cancelled() => return Exit::Stop,
@@ -235,8 +262,19 @@ async fn run_connection(
         };
         match msg {
             Some(Ok(Message::Text(t))) => {
-                if let Some(session) = parse_event(t.as_str()) {
-                    if !emit(tx, cancel, LcuEvent::Session(session)).await {
+                let ev = match parse_event(t.as_str()) {
+                    Some(Frame::Session(session)) => Some(LcuEvent::Session(session)),
+                    Some(Frame::Phase(phase)) => {
+                        let queue_id = tokio::select! {
+                            _ = cancel.cancelled() => return Exit::Stop,
+                            q = queue_id_for(&client, &phase) => q,
+                        };
+                        Some(LcuEvent::Gameflow { phase, queue_id })
+                    }
+                    None => None,
+                };
+                if let Some(ev) = ev {
+                    if !emit(tx, cancel, ev).await {
                         return Exit::Stop;
                     }
                 }
@@ -252,18 +290,58 @@ async fn run_connection(
     }
 }
 
-/// Parses a WAMP `[8, topic, {data, eventType}]` frame. Outer `None`: not an
-/// event we care about; inner `None`: the session was deleted.
-fn parse_event(text: &str) -> Option<Option<Value>> {
+/// A WAMP event we act on.
+#[derive(Debug, PartialEq)]
+enum Frame {
+    /// Champ-select session (`None`: deleted).
+    Session(Option<Value>),
+    /// New gameflow phase.
+    Phase(GameflowPhase),
+}
+
+/// Queue of the game for `phase`: none while idle, otherwise read from the
+/// gameflow session (best effort, a failure just leaves it unknown).
+async fn queue_id_for(client: &LcuClient, phase: &GameflowPhase) -> Option<u32> {
+    if *phase == GameflowPhase::Idle {
+        return None;
+    }
+    match client.get::<Value>(gameflow::SESSION_PATH).await {
+        Ok(s) => gameflow::queue_id_of(&s),
+        Err(e) => {
+            tracing::debug!("gameflow session fetch failed: {e}");
+            None
+        }
+    }
+}
+
+/// Parses a WAMP `[8, topic, {data, eventType, uri}]` frame, routed by the
+/// payload `uri` (falling back to the topic). `None`: not an event we care about.
+fn parse_event(text: &str) -> Option<Frame> {
     let frame: Value = serde_json::from_str(text).ok()?;
     let arr = frame.as_array()?;
     if arr.first()?.as_u64()? != 8 {
         return None;
     }
     let payload = arr.get(2)?;
-    match payload.get("eventType")?.as_str()? {
-        "Create" | "Update" => Some(payload.get("data").filter(|d| !d.is_null()).cloned()),
-        "Delete" => Some(None),
+    let event_type = payload.get("eventType")?.as_str()?;
+    let uri = payload.get("uri").and_then(Value::as_str);
+    let topic = arr.get(1).and_then(Value::as_str);
+    let is_phase = uri == Some(gameflow::PHASE_PATH)
+        || (uri.is_none() && topic == Some(gameflow::PHASE_TOPIC));
+    let data = payload.get("data").filter(|d| !d.is_null());
+    if is_phase {
+        return match event_type {
+            "Create" | "Update" => gameflow::parse_phase(data?).map(Frame::Phase),
+            "Delete" => Some(Frame::Phase(GameflowPhase::Idle)),
+            _ => None,
+        };
+    }
+    if uri.is_some_and(|u| u != SESSION_PATH) {
+        return None;
+    }
+    match event_type {
+        "Create" | "Update" => Some(Frame::Session(data.cloned())),
+        "Delete" => Some(Frame::Session(None)),
         _ => None,
     }
 }
@@ -478,18 +556,50 @@ mod tests {
     fn parses_event_types() {
         let f = |t: &str| {
             parse_event(&format!(
-                r#"[8,"OnJsonApiEvent",{{"data":{{"a":1}},"eventType":"{t}","uri":"/x"}}]"#
+                r#"[8,"OnJsonApiEvent",{{"data":{{"a":1}},"eventType":"{t}","uri":"/lol-champ-select/v1/session"}}]"#
             ))
         };
-        assert_eq!(f("Create"), Some(Some(json!({"a":1}))));
-        assert_eq!(f("Update"), Some(Some(json!({"a":1}))));
-        assert_eq!(f("Delete"), Some(None));
+        assert_eq!(f("Create"), Some(Frame::Session(Some(json!({"a":1})))));
+        assert_eq!(f("Update"), Some(Frame::Session(Some(json!({"a":1})))));
+        assert_eq!(f("Delete"), Some(Frame::Session(None)));
         assert_eq!(f("Other"), None);
         assert_eq!(
-            parse_event(r#"[8,"t",{"eventType":"Update","uri":"/x"}]"#),
-            Some(None)
+            parse_event(r#"[8,"t",{"eventType":"Update","uri":"/lol-champ-select/v1/session"}]"#),
+            Some(Frame::Session(None))
         );
         assert_eq!(parse_event("[5,\"x\"]"), None);
         assert_eq!(parse_event("garbage"), None);
+    }
+
+    #[test]
+    fn routes_gameflow_phase_events_and_ignores_other_uris() {
+        let phase = |t: &str, data: &str| {
+            parse_event(&format!(
+                r#"[8,"OnJsonApiEvent_lol-gameflow_v1_gameflow-phase",{{"data":{data},"eventType":"{t}","uri":"/lol-gameflow/v1/gameflow-phase"}}]"#
+            ))
+        };
+        assert_eq!(
+            phase("Update", "\"ReadyCheck\""),
+            Some(Frame::Phase(GameflowPhase::ReadyCheck))
+        );
+        assert_eq!(
+            phase("Update", "\"Weird\""),
+            Some(Frame::Phase(GameflowPhase::Other("Weird".into())))
+        );
+        assert_eq!(
+            phase("Delete", "null"),
+            Some(Frame::Phase(GameflowPhase::Idle))
+        );
+        assert_eq!(phase("Update", "null"), None);
+        assert_eq!(phase("Update", "42"), None);
+        // A phase event must never be mistaken for a champ-select session.
+        assert_ne!(
+            phase("Update", "\"ChampSelect\""),
+            Some(Frame::Session(Some(json!("ChampSelect"))))
+        );
+        assert_eq!(
+            parse_event(r#"[8,"x",{"data":{},"eventType":"Update","uri":"/lol-other/v1/x"}]"#),
+            None
+        );
     }
 }
