@@ -115,6 +115,15 @@ Sources vérifiées : liens officiels / payload capturé (ou « aucune nécessai
 Points ouverts / risques : ...
 ```
 
+## 5 bis. Relecture croisée entre agents (obligatoire)
+
+Chaque branche `task/Pn-mm-*` est relue par **un autre agent Sonnet** (jamais son auteur),
+dont le rôle est de la contester : chercher le bug, le test qui ne prouve rien, le fichier
+touché hors de la liste, un secret, un `unwrap`, un dépassement de quota, un écart avec les
+critères « OK si ». Il relance lui-même les gates et rend : verdict (OK / à corriger), liste
+numérotée des défauts avec fichier:ligne. L'auteur corrige, puis l'architecte (Opus) tranche
+et fusionne. Aucune fusion sans la relecture croisée **et** la relecture de l'architecte.
+
 ## 6. Checklist de relecture (architecte)
 
 Pour chaque branche, avant fusion dans `main` :
