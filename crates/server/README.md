@@ -2,7 +2,7 @@
 
 Le serveur explore les parties classées solo/duo (file 420) EUW de tous les rangs (Fer à Challenger), agrège les builds par champion et par rôle, et les expose en JSON à l'application HPL.
 
-Chaque partie garde le rang du joueur exploré dont elle vient (approximation : le matchmaking réunit des joueurs de niveau proche). `GET /v1/stats/{championId}?role=mid&tier=GOLD` ne garde que les parties de ce rang et au-dessus ; valeurs de `tier` : `ALL` (tout, fer et bronze compris), `SILVER`, `GOLD`, `PLATINUM`, `EMERALD`, `DIAMOND`, `MASTER`. Sans `tier`, c'est `DIAMOND` (comportement d'avant les tranches) ; une autre valeur répond 400. Une base existante est migrée au démarrage : ses parties comptent comme Diamant.
+Chaque partie garde le rang du joueur exploré dont elle vient (approximation : le matchmaking réunit des joueurs de niveau proche). `GET /v1/stats/{championId}?role=mid&tier=GOLD` ne garde que les parties de ce rang et au-dessus ; valeurs de `tier` : `ALL` (tout, fer et bronze compris), `SILVER`, `GOLD`, `PLATINUM`, `EMERALD`, `DIAMOND`, `MASTER`. Sans `tier`, c'est `DIAMOND` (comportement d'avant les tranches) ; une autre valeur répond 400. `max` (facultatif) borne la tranche par le haut, palier inclus : `tier=SILVER&max=GOLD` = argent et or seulement ; valeurs : `IRON` … `CHALLENGER`, au moins le palier de `tier`, sinon 400. Sans `max`, pas de borne (rétrocompatible). La réponse le renvoie dans `bracketMax` (`null` sans borne). Une base existante est migrée au démarrage : ses parties comptent comme Diamant.
 
 ### Profils et historique
 

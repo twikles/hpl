@@ -2,13 +2,13 @@
 //! auto-imports, and publishes an [`AppState`] for the UI.
 
 use crate::champselect::derive_selection;
-use crate::client::LcuClient;
+use crate::client::{LcuClient, LcuError};
 use crate::connection::LcuEvent;
 use crate::static_data::StaticData;
 use crate::stats_client::{StatsError, StatsSource};
 use hpl_shared::{
-    AppState, Bracket, ChampionStats, FlashKey, ImportResult, LastImport, LcuState, Role,
-    Selection, Settings, StatsErrorKind, Tier,
+    AppState, ChampionStats, FlashKey, ImportResult, LastImport, LcuState, Role, Selection,
+    Settings, StatsErrorKind, Tier, TierRange,
 };
 use std::collections::HashSet;
 use std::future::Future;
@@ -19,6 +19,10 @@ use tokio::time::Instant;
 
 /// Delay between a selection change and the stats request.
 const DEBOUNCE: Duration = Duration::from_millis(300);
+/// In Auto, while the own tier was never read and a read is in flight, the
+/// first fetch waits for it up to this long (after the debounce): fetching
+/// with « every rank » and refetching a moment later would auto-import twice.
+const RANK_WAIT: Duration = Duration::from_millis(1_500);
 
 /// Delays before refetching after an `Unreachable` / `Server` error, while the
 /// target is unchanged; the last one repeats.
@@ -54,15 +58,19 @@ impl Importer for LcuImporter {
 }
 
 /// Reads the player's own solo/duo tier (the real LCU, or a fake in tests).
+/// `Ok(None)` = unranked; an error leaves the known tier unchanged.
 pub trait RankSource: Send + Sync {
-    fn solo_tier(&self, client: LcuClient) -> impl Future<Output = Option<Tier>> + Send;
+    fn solo_tier(
+        &self,
+        client: LcuClient,
+    ) -> impl Future<Output = Result<Option<Tier>, LcuError>> + Send;
 }
 
 /// The production rank source: `GET /lol-ranked/v1/current-ranked-stats`.
 pub struct LcuRank;
 
 impl RankSource for LcuRank {
-    async fn solo_tier(&self, client: LcuClient) -> Option<Tier> {
+    async fn solo_tier(&self, client: LcuClient) -> Result<Option<Tier>, LcuError> {
         crate::ranked::fetch_solo_tier(&client).await
     }
 }
@@ -103,7 +111,7 @@ where
     let current = data.borrow_and_update().clone();
     let bracket = {
         let s = settings.read().unwrap_or_else(|e| e.into_inner());
-        Bracket::resolve(s.stats_bracket, None)
+        TierRange::resolve(s.stats_bracket, None)
     };
     let (tx, rx) = watch::channel(initial_state(bracket));
     let (fetch_tx, fetch_rx) = mpsc::unbounded_channel();
@@ -112,6 +120,9 @@ where
     let orch = Orchestrator {
         app: initial_state(bracket),
         own_tier: None,
+        own_tier_known: false,
+        rank_reads: 0,
+        rank_wait_until: None,
         fetched_bracket: None,
         rank,
         rank_tx,
@@ -135,7 +146,7 @@ where
     rx
 }
 
-fn initial_state(bracket: Bracket) -> AppState {
+fn initial_state(bracket: TierRange) -> AppState {
     AppState {
         lcu: LcuState::Disconnected,
         selection: None,
@@ -146,7 +157,8 @@ fn initial_state(bracket: Bracket) -> AppState {
         last_import: None,
         labels: None,
         patch: None,
-        bracket,
+        bracket: bracket.min,
+        bracket_max: bracket.max,
     }
 }
 
@@ -161,10 +173,18 @@ struct Orchestrator<S, I, R> {
     /// Player's solo/duo tier (last read from the client); `None` = unranked
     /// or unknown.
     own_tier: Option<Tier>,
+    /// A read of the own tier has succeeded since start.
+    own_tier_known: bool,
+    /// Own-tier reads in flight.
+    rank_reads: usize,
+    /// Deadline of the wait for the own tier before the first fetch (see
+    /// [`RANK_WAIT`]).
+    rank_wait_until: Option<Instant>,
     /// Bracket of the last fetch started for `target` (`None` before it).
-    fetched_bracket: Option<Bracket>,
+    fetched_bracket: Option<TierRange>,
     rank: Arc<R>,
-    rank_tx: mpsc::UnboundedSender<Option<Tier>>,
+    /// Answers of own-tier reads; `None` = the read failed.
+    rank_tx: mpsc::UnboundedSender<Option<Option<Tier>>>,
     client: Option<LcuClient>,
     /// `SetRole` override, valid while the champion stays the same.
     manual_role: Option<(u32, Role)>,
@@ -212,7 +232,7 @@ where
         mut data: watch::Receiver<Arc<StaticData>>,
         mut fetch_rx: mpsc::UnboundedReceiver<Fetched>,
         mut import_rx: mpsc::UnboundedReceiver<ImportResult>,
-        mut rank_rx: mpsc::UnboundedReceiver<Option<Tier>>,
+        mut rank_rx: mpsc::UnboundedReceiver<Option<Option<Tier>>>,
     ) {
         let mut commands_open = true;
         let mut data_open = true;
@@ -237,7 +257,9 @@ where
                 Some(tier) = rank_rx.recv() => self.on_own_tier(tier),
             }
             // The settings may have changed since the last event.
-            self.app.bracket = self.bracket();
+            let bracket = self.bracket();
+            self.app.bracket = bracket.min;
+            self.app.bracket_max = bracket.max;
             tx.send_if_modified(|current| {
                 if *current == self.app {
                     false
@@ -257,26 +279,37 @@ where
     }
 
     /// Bracket to request: the setting, or (Auto) the player's own tier.
-    fn bracket(&self) -> Bracket {
-        Bracket::resolve(self.settings().stats_bracket, self.own_tier)
+    fn bracket(&self) -> TierRange {
+        TierRange::resolve(self.settings().stats_bracket, self.own_tier)
     }
 
     /// Reads the player's solo/duo tier in the background (`on_own_tier`).
-    fn read_own_tier(&self) {
+    fn read_own_tier(&mut self) {
         let Some(client) = self.client.clone() else {
             return;
         };
+        self.rank_reads += 1;
         let rank = self.rank.clone();
         let tx = self.rank_tx.clone();
         tokio::spawn(async move {
-            let _ = tx.send(rank.solo_tier(client).await);
+            let _ = tx.send(rank.solo_tier(client).await.ok());
         });
     }
 
-    /// New own tier: if the Auto bracket changes the stats already
-    /// requested, they are fetched again for the new bracket.
-    fn on_own_tier(&mut self, tier: Option<Tier>) {
-        self.own_tier = tier;
+    /// Answer of an own-tier read (`None` = failed: the known tier stays, a
+    /// timeout is not « unranked »). If the Auto bracket changes the stats
+    /// already requested, they are fetched again for the new bracket.
+    fn on_own_tier(&mut self, read: Option<Option<Tier>>) {
+        self.rank_reads = self.rank_reads.saturating_sub(1);
+        if let Some(tier) = read {
+            self.own_tier = tier;
+            self.own_tier_known = true;
+        }
+        // A first fetch waiting for this answer goes now.
+        if self.rank_wait_until.is_some() && !self.waits_for_rank() {
+            self.rank_wait_until = None;
+            self.next_fetch = Some(Instant::now());
+        }
         let bracket = self.bracket();
         if self.fetched_bracket.is_some_and(|b| b != bracket) {
             self.refetch();
@@ -367,6 +400,7 @@ where
         }
         self.target = target;
         self.fetched_bracket = None;
+        self.rank_wait_until = None;
         self.generation += 1;
         self.retries = 0;
         self.app.stats = None;
@@ -415,11 +449,25 @@ where
         self.next_fetch = Some(Instant::now());
     }
 
+    /// Auto, own tier never read and a read in flight: see [`RANK_WAIT`].
+    fn waits_for_rank(&self) -> bool {
+        self.rank_reads > 0 && !self.own_tier_known && self.settings().stats_bracket.is_none()
+    }
+
     fn start_fetch(&mut self) {
         self.next_fetch = None;
         let Some((champion, role)) = self.target else {
             return;
         };
+        if self.waits_for_rank() {
+            let now = Instant::now();
+            let until = *self.rank_wait_until.get_or_insert(now + RANK_WAIT);
+            if now < until {
+                self.next_fetch = Some(until);
+                return;
+            }
+        }
+        self.rank_wait_until = None;
         let generation = self.generation;
         let bracket = self.bracket();
         self.fetched_bracket = Some(bracket);
@@ -526,8 +574,8 @@ where
 /// late, setting changed) are imported again, once.
 fn import_key(sel: &Selection, stats: &ChampionStats) -> String {
     format!(
-        "{}:{}:{:?}:{:?}",
-        sel.game_id, stats.champion_id, stats.role, stats.bracket
+        "{}:{}:{:?}:{:?}:{:?}",
+        sel.game_id, stats.champion_id, stats.role, stats.bracket, stats.bracket_max
     )
 }
 
@@ -542,7 +590,7 @@ fn now_ms() -> u64 {
 mod tests {
     use super::*;
     use crate::credentials::LcuCredentials;
-    use hpl_shared::{PartResult, Rated, RunePage, Skill, Tier};
+    use hpl_shared::{Bracket, PartResult, Rated, RunePage, Skill, Tier};
     use serde_json::{json, Value};
     use std::collections::HashMap;
     use std::sync::atomic::{AtomicUsize, Ordering};
@@ -581,13 +629,14 @@ mod tests {
             skill_path: rated(vec![Skill::Q]),
             skill_max_order: [Skill::Q, Skill::W, Skill::E],
             bracket: Bracket::Diamond,
+            bracket_max: None,
         }
     }
 
     #[derive(Default)]
     struct FakeStats {
         calls: Mutex<Vec<Target>>,
-        brackets: Mutex<Vec<Bracket>>,
+        brackets: Mutex<Vec<TierRange>>,
         delays: Mutex<HashMap<u32, Duration>>,
         errors: Mutex<HashMap<u32, StatsErrorKind>>,
     }
@@ -596,25 +645,42 @@ mod tests {
         fn calls(&self) -> Vec<Target> {
             self.calls.lock().unwrap().clone()
         }
-        fn brackets(&self) -> Vec<Bracket> {
+        fn brackets(&self) -> Vec<TierRange> {
             self.brackets.lock().unwrap().clone()
         }
     }
 
-    /// Own solo/duo tier served to the orchestrator, after `delay_ms`.
+    /// Own solo/duo tier served to the orchestrator, after `delay_ms`;
+    /// with `fail`, the read errors instead (client not ready, timeout).
     #[derive(Default)]
     struct FakeRank {
         tier: Mutex<Option<Tier>>,
+        fail: std::sync::atomic::AtomicBool,
         delay_ms: AtomicUsize,
         calls: AtomicUsize,
     }
 
     impl RankSource for FakeRank {
-        async fn solo_tier(&self, _client: LcuClient) -> Option<Tier> {
+        async fn solo_tier(&self, _client: LcuClient) -> Result<Option<Tier>, LcuError> {
             self.calls.fetch_add(1, Ordering::SeqCst);
             let delay = self.delay_ms.load(Ordering::SeqCst) as u64;
             tokio::time::sleep(Duration::from_millis(delay.max(5))).await;
-            *self.tier.lock().unwrap()
+            if self.fail.load(Ordering::SeqCst) {
+                return Err(LcuError::Http(500));
+            }
+            Ok(*self.tier.lock().unwrap())
+        }
+    }
+
+    /// Unbounded bracket (« X et au-dessus »).
+    fn up(b: Bracket) -> TierRange {
+        b.into()
+    }
+
+    fn range(min: Bracket, max: Tier) -> TierRange {
+        TierRange {
+            min,
+            max: Some(max),
         }
     }
 
@@ -623,7 +689,7 @@ mod tests {
             &self,
             champion_id: u32,
             role: Option<Role>,
-            bracket: Bracket,
+            bracket: TierRange,
         ) -> Result<ChampionStats, StatsError> {
             self.calls.lock().unwrap().push((champion_id, role));
             self.brackets.lock().unwrap().push(bracket);
@@ -633,7 +699,8 @@ mod tests {
             match error {
                 Some(kind) => Err(StatsError(kind)),
                 None => Ok(ChampionStats {
-                    bracket,
+                    bracket: bracket.min,
+                    bracket_max: bracket.max,
                     ..stats_for(champion_id, role.unwrap_or(Role::Mid))
                 }),
             }
@@ -1310,26 +1377,32 @@ mod tests {
         h.connect().await;
         h.session(103, true).await;
         settle().await;
-        assert_eq!(h.stats.brackets(), vec![Bracket::Gold]);
+        let gold_plat = range(Bracket::Gold, Tier::Platinum);
+        assert_eq!(h.stats.brackets(), vec![gold_plat]);
         let s = h.now();
         assert_eq!(s.bracket, Bracket::Gold);
-        assert_eq!(s.stats.unwrap().bracket, Bracket::Gold);
+        assert_eq!(s.bracket_max, Some(Tier::Platinum));
+        let stats = s.stats.unwrap();
+        assert_eq!(stats.bracket, Bracket::Gold);
+        assert_eq!(stats.bracket_max, Some(Tier::Platinum));
         assert!(h.rank.calls.load(Ordering::SeqCst) >= 1);
     }
 
     #[tokio::test(start_paused = true)]
     async fn auto_bracket_clamps_and_falls_back_to_all() {
         for (own, want) in [
-            (Some(Tier::Bronze), Bracket::All),
-            (Some(Tier::Challenger), Bracket::Master),
-            (None, Bracket::All),
+            (Some(Tier::Bronze), range(Bracket::All, Tier::Silver)),
+            (Some(Tier::Diamond), up(Bracket::Diamond)),
+            (Some(Tier::Challenger), up(Bracket::Master)),
+            (None, up(Bracket::All)),
         ] {
             let h = H::ranked(None, own);
             h.connect().await;
             h.session(103, false).await;
             settle().await;
             assert_eq!(h.stats.brackets(), vec![want], "{own:?}");
-            assert_eq!(h.now().bracket, want, "{own:?}");
+            assert_eq!(h.now().bracket, want.min, "{own:?}");
+            assert_eq!(h.now().bracket_max, want.max, "{own:?}");
         }
     }
 
@@ -1343,23 +1416,58 @@ mod tests {
             Bracket::Emerald,
             "known before champ select"
         );
+        assert_eq!(h.now().bracket_max, None, "explicit choice: X and above");
         h.session(103, false).await;
         settle().await;
-        assert_eq!(h.stats.brackets(), vec![Bracket::Emerald]);
+        assert_eq!(h.stats.brackets(), vec![up(Bracket::Emerald)]);
     }
 
     #[tokio::test(start_paused = true)]
-    async fn late_own_tier_refetches_with_its_bracket() {
+    async fn first_fetch_waits_for_a_slow_own_tier_read_and_imports_once() {
         let h = H::ranked(None, Some(Tier::Platinum));
         h.rank.delay_ms.store(1_000, Ordering::SeqCst);
         h.connect().await;
         h.session(103, true).await;
         sleep_ms(600).await;
-        assert_eq!(h.stats.brackets(), vec![Bracket::All], "tier not known yet");
+        assert!(h.stats.brackets().is_empty(), "waiting for the own tier");
         settle().await;
+        let plat = range(Bracket::Platinum, Tier::Emerald);
         assert_eq!(
             h.stats.brackets(),
-            vec![Bracket::All, Bracket::Platinum],
+            vec![plat],
+            "fetched once, right bracket"
+        );
+        assert_eq!(h.rec.imports().len(), 1, "imported once");
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn fixed_bracket_does_not_wait_for_the_own_tier() {
+        let h = H::ranked(Some(Bracket::Gold), Some(Tier::Platinum));
+        h.rank.delay_ms.store(5_000, Ordering::SeqCst);
+        h.connect().await;
+        h.session(103, true).await;
+        sleep_ms(600).await;
+        assert_eq!(h.stats.brackets(), vec![up(Bracket::Gold)]);
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn late_own_tier_refetches_with_its_bracket() {
+        let h = H::ranked(None, Some(Tier::Platinum));
+        // Slower than the wait (RANK_WAIT): fetched for every rank first.
+        h.rank.delay_ms.store(3_000, Ordering::SeqCst);
+        h.connect().await;
+        h.session(103, true).await;
+        sleep_ms(2_200).await;
+        assert_eq!(
+            h.stats.brackets(),
+            vec![up(Bracket::All)],
+            "tier not known yet"
+        );
+        settle().await;
+        let plat = range(Bracket::Platinum, Tier::Emerald);
+        assert_eq!(
+            h.stats.brackets(),
+            vec![up(Bracket::All), plat],
             "refetched once the tier is known"
         );
         let s = h.now();
@@ -1370,7 +1478,41 @@ mod tests {
         h.send(LcuEvent::Session(None)).await;
         h.session(103, false).await;
         settle().await;
-        assert_eq!(h.stats.brackets().last(), Some(&Bracket::Platinum));
+        settle().await;
+        assert_eq!(h.stats.brackets().last(), Some(&plat));
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn failed_own_tier_read_keeps_the_known_tier() {
+        let h = H::ranked(None, Some(Tier::Gold));
+        h.connect().await;
+        h.session(103, true).await;
+        settle().await;
+        let gold = range(Bracket::Gold, Tier::Platinum);
+        assert_eq!(h.stats.brackets(), vec![gold]);
+        // Next champ select: the rank read times out.
+        h.rank.fail.store(true, Ordering::SeqCst);
+        h.send(LcuEvent::Session(None)).await;
+        h.session(103, true).await;
+        settle().await;
+        assert_eq!(h.now().bracket, Bracket::Gold, "not reset to every rank");
+        assert_eq!(h.now().bracket_max, Some(Tier::Platinum));
+        assert!(
+            h.stats.brackets().iter().all(|b| *b == gold),
+            "{:?}",
+            h.stats.brackets()
+        );
+        assert_eq!(h.rec.imports().len(), 2, "once per champ select");
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn failed_first_own_tier_read_falls_back_to_every_rank() {
+        let h = H::ranked(None, Some(Tier::Gold));
+        h.rank.fail.store(true, Ordering::SeqCst);
+        h.connect().await;
+        h.session(103, true).await;
+        settle().await;
+        assert_eq!(h.stats.brackets(), vec![up(Bracket::All)]);
     }
 
     #[tokio::test(start_paused = true)]
@@ -1382,7 +1524,10 @@ mod tests {
         h.settings.write().unwrap().stats_bracket = Some(Bracket::All);
         h.command(Command::Refresh).await;
         settle().await;
-        assert_eq!(h.stats.brackets(), vec![Bracket::Diamond, Bracket::All]);
+        assert_eq!(
+            h.stats.brackets(),
+            vec![up(Bracket::Diamond), up(Bracket::All)]
+        );
         assert_eq!(h.now().bracket, Bracket::All);
     }
 }

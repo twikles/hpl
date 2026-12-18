@@ -59,5 +59,12 @@ describe("tranches de rang", () => {
     expect(bracketTag("GOLD")).toBe("or+");
     expect(bracketTag("EMERALD")).toBe("émeraude+");
     expect(bracketTag("ALL")).toBe("tous");
+    expect(bracketTag("DIAMOND", null)).toBe("diamant+");
+  });
+
+  it("bracketTag shows a bounded range (Auto) as min–max", () => {
+    expect(bracketTag("SILVER", "GOLD")).toBe("argent–or");
+    expect(bracketTag("ALL", "SILVER")).toBe("fer–argent");
+    expect(bracketTag("EMERALD", "DIAMOND")).toBe("émeraude–diamant");
   });
 });

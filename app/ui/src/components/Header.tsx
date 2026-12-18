@@ -14,7 +14,11 @@ export default function Header({ state, tab, onTab }: Props) {
   const connected = state !== null && state.lcu !== "disconnected";
   const patch = state?.patch ?? state?.stats?.patch ?? "—";
   // Tranche des stats affichées, sinon celle qui sera demandée.
-  const bracket = state?.stats?.bracket ?? state?.bracket;
+  // Le palier maximum suit la même source que le minimum (stats affichées,
+  // sinon tranche demandée). `null` = sans borne (choix explicite, ou
+  // serveur qui ne connaît pas les bornes).
+  const bracket = state?.stats ? state.stats.bracket : state?.bracket;
+  const bracketMax = state?.stats ? state.stats.bracketMax : state?.bracketMax;
   const current = (t: Tab) => (tab === t ? ("page" as const) : undefined);
   return (
     <header className="header">
@@ -43,7 +47,7 @@ export default function Header({ state, tab, onTab }: Props) {
           {connected ? "client connecté" : "client non détecté"}
         </span>
         <span>patch {patch}</span>
-        <span>EUW · {bracket ? bracketTag(bracket) : "—"}</span>
+        <span>EUW · {bracket ? bracketTag(bracket, bracketMax) : "—"}</span>
       </div>
     </header>
   );
