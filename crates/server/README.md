@@ -1,0 +1,79 @@
+# HPL — serveur de statistiques
+
+Le serveur explore les parties classées solo/duo (file 420) EUW des joueurs Diamant+, agrège les builds par champion et par rôle, et les expose en JSON à l'application HPL.
+
+## Installation sur le serveur maison
+
+Prérequis : Docker et Docker Compose, plus une clé développeur Riot (https://developer.riotgames.com).
+
+```sh
+cd crates/server
+cp ../../.env.example .env      # puis éditer .env
+# renseigner RIOT_API_KEY=RGAPI-... dans .env
+mkdir -p data && sudo chown 10001:10001 data   # le conteneur tourne en uid 10001
+docker compose up -d --build
+```
+
+Vérification :
+
+```sh
+curl -s localhost:8787/health      # {"ok":true}
+curl -s localhost:8787/v1/meta     # patch courant, nombre de parties, état du crawler
+```
+
+`.env` n'est jamais commité (il est ignoré par git). La clé Riot ne doit se trouver que dans ce fichier.
+
+Valeurs possibles de `crawler.status` dans `/v1/meta` : `"ok"`, `"auth_error"` (clé Riot refusée ou expirée), `"rate_limited"` (limite de requêtes Riot atteinte, le crawler attend), `"idle"` (au démarrage, ou plus aucun joueur à explorer pour l'instant).
+
+Les variables (`PLATFORM`, `REGIONAL`, `MIN_GAMES`, `RATE_LIMITS`, `ACCESS_KEYS`, `CRAWLER_ENABLED`, …) sont documentées dans `.env.example`. Si `ACCESS_KEYS` n'est pas vide, les requêtes doivent envoyer l'en-tête `x-hpl-key`.
+
+## Sur Windows (Docker Desktop)
+
+Pour faire tourner le serveur sur ton PC Windows (par exemple le même que celui où tu joues). Prérequis : [Docker Desktop](https://www.docker.com/products/docker-desktop/) installé et démarré (moteur WSL 2, le choix par défaut), et Git pour Windows. Dans PowerShell :
+
+```powershell
+git clone https://github.com/twikles/hpl.git
+cd hpl
+git checkout hpl-phase1
+cd crates\server
+copy ..\..\.env.example .env
+notepad .env                     # renseigner RIOT_API_KEY=RGAPI-..., enregistrer, fermer
+mkdir data
+docker compose up -d --build     # le premier build prend plusieurs minutes
+curl.exe http://localhost:8787/v1/meta
+```
+
+- Pas de `chown` sous Docker Desktop : les dossiers Windows partagés avec un conteneur ne gardent pas les propriétaires Unix, le conteneur (uid 10001) peut écrire dans `data`. Voir le dépannage si ce n'est pas le cas.
+- Utilise bien `curl.exe` : dans Windows PowerShell 5, `curl` tout court est un alias d'`Invoke-WebRequest`.
+- Dans l'application HPL, onglet **Réglages**, mets l'adresse `http://localhost:8787` (valeur par défaut). Depuis un autre PC du réseau, utilise l'adresse IP de ce PC (`ipconfig`), par exemple `http://192.168.1.20:8787` ; le pare-feu Windows peut demander d'autoriser Docker.
+- Le serveur redémarre avec Docker Desktop (`restart: unless-stopped`) ; Docker Desktop doit donc être lancé au démarrage de Windows (réglage **Start Docker Desktop when you sign in**).
+- Mises à jour : `git pull` puis `docker compose up -d --build` dans `crates\server`.
+
+## Renouveler la clé de développement (valable 24 h)
+
+Une clé développeur Riot expire au bout de 24 h. Quand elle expire, `/v1/meta` indique `crawler.status = "auth_error"` et le crawler se met en pause (nouvel essai toutes les 10 minutes). Pour la renouveler :
+
+1. Générer une nouvelle clé sur le portail développeur Riot.
+2. La remplacer dans `crates/server/.env`.
+3. Redémarrer : `docker compose up -d` (le conteneur est recréé avec le nouvel environnement).
+
+## Où sont les données
+
+La base SQLite est dans `crates/server/data/hpl.db` (volume `./data` monté sur `/data` dans le conteneur). Pour sauvegarder, copier ce dossier ; pour repartir de zéro, arrêter le conteneur et le supprimer.
+
+## Dépannage
+
+- `unable to open database file` dans les logs, et le conteneur redémarre en boucle : le dossier `data` n'appartient pas à l'utilisateur du conteneur (uid 10001). Corriger avec `sudo chown 10001:10001 crates/server/data`, puis `docker compose up -d`.
+- Même erreur sous Windows (Docker Desktop) : en principe le partage de fichiers de Docker Desktop ignore les propriétaires et laisse écrire le conteneur, mais ça n'a pas été vérifié sur toutes les configurations. Vérifie que le dossier `crates\server\data` existe et que le dépôt n'est pas dans un dossier synchronisé (OneDrive). En dernier recours, remplace dans `docker-compose.yml` la ligne `- ./data:/data` par `- hpl-data:/data` et ajoute à la fin du fichier `volumes:` puis, en dessous, `  hpl-data:` (volume géré par Docker ; la base n'est alors plus visible dans `data`, sauvegarde avec `docker compose cp hpl-server:/data/hpl.db .`).
+
+## Lire les logs
+
+```sh
+docker compose logs -f hpl-server
+```
+
+Le niveau de log se règle avec la variable `RUST_LOG` (par défaut `info`, par exemple `RUST_LOG=debug`). La clé Riot n'apparaît jamais dans les logs.
+
+## Arrêt
+
+`docker compose down` envoie SIGTERM : le crawler s'arrête proprement et le serveur termine les requêtes en cours.

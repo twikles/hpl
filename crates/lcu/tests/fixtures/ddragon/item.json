@@ -1,0 +1,13 @@
+{
+  "type": "item",
+  "version": "26.10.1",
+  "data": {
+    "1056": {"name": "Anneau de Doran"},
+    "2003": {"name": "Potion de soin"},
+    "3020": {"name": "Chaussures du sorcier"},
+    "3089": {"name": "Coiffe de Rabadon"},
+    "4645": {"name": "Flamme-ombre"},
+    "6655": {"name": "Tempête de Luden"},
+    "1001": {"name": "Bottes"}
+  }
+}

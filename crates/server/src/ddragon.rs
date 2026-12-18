@@ -1,0 +1,232 @@
+use std::collections::HashMap;
+use std::future::Future;
+use std::sync::{Arc, Mutex, MutexGuard};
+use std::time::{Duration, Instant};
+
+use serde_json::Value;
+
+const DEFAULT_BASE: &str = "https://ddragon.leagueoflegends.com";
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum ItemKind {
+    Legendary,
+    Boots,
+    Other,
+}
+
+fn has_tag(item: &Value, tag: &str) -> bool {
+    item["tags"]
+        .as_array()
+        .is_some_and(|t| t.iter().any(|v| v.as_str() == Some(tag)))
+}
+
+fn classify_one(item: &Value) -> ItemKind {
+    let total = item["gold"]["total"].as_u64().unwrap_or(0);
+    if has_tag(item, "Boots") && total >= 900 {
+        return ItemKind::Boots;
+    }
+    let no_upgrade = item["into"].as_array().is_none_or(|a| a.is_empty());
+    if no_upgrade
+        && total >= 2000
+        && !has_tag(item, "Boots")
+        && !has_tag(item, "Consumable")
+        && item["maps"]["11"].as_bool() == Some(true)
+    {
+        return ItemKind::Legendary;
+    }
+    ItemKind::Other
+}
+
+/// Classifies every entry of Data Dragon's `item.json`.
+pub fn classify_items(item_json: &Value) -> HashMap<u32, ItemKind> {
+    let Some(data) = item_json["data"].as_object() else {
+        return HashMap::new();
+    };
+    data.iter()
+        .filter_map(|(id, item)| Some((id.parse().ok()?, classify_one(item))))
+        .collect()
+}
+
+/// "26.10.1" | "26.10.512.3344" -> "26.10".
+pub fn patch_of(version: &str) -> String {
+    version.split('.').take(2).collect::<Vec<_>>().join(".")
+}
+
+struct Cached<T> {
+    fetched_at: Instant,
+    value: T,
+}
+
+#[derive(Default)]
+struct Cache {
+    version: Option<Cached<String>>,
+    items: Option<Cached<Arc<HashMap<u32, ItemKind>>>>,
+}
+
+/// Data Dragon client with a 6 h in-memory cache. Requests time out, the
+/// cache lock is never held across a request, and once an entry expires a
+/// failed refresh serves the stale value instead of an error.
+pub struct DDragon {
+    base: String,
+    http: reqwest::Client,
+    ttl: Duration,
+    cache: Mutex<Cache>,
+}
+
+impl DDragon {
+    pub const CACHE_TTL: Duration = Duration::from_secs(6 * 3600);
+    pub const REQUEST_TIMEOUT: Duration = Duration::from_secs(10);
+    pub const CONNECT_TIMEOUT: Duration = Duration::from_secs(5);
+
+    pub fn new(base: Option<String>) -> Self {
+        Self::with_config(
+            base,
+            Self::CACHE_TTL,
+            Some(Self::REQUEST_TIMEOUT),
+            Some(Self::CONNECT_TIMEOUT),
+        )
+    }
+
+    /// Test knob. `None` timeouts are only for tests running on paused tokio
+    /// time, where a pending timeout would fire while waiting on real I/O.
+    #[doc(hidden)]
+    pub fn with_config(
+        base: Option<String>,
+        ttl: Duration,
+        timeout: Option<Duration>,
+        connect_timeout: Option<Duration>,
+    ) -> Self {
+        let base = base.unwrap_or_else(|| DEFAULT_BASE.to_string());
+        let mut builder = reqwest::Client::builder();
+        if let Some(t) = timeout {
+            builder = builder.timeout(t);
+        }
+        if let Some(t) = connect_timeout {
+            builder = builder.connect_timeout(t);
+        }
+        let http = builder.build().unwrap_or_else(|e| {
+            // Static options: should not fail. Fall back rather than panic.
+            tracing::error!("failed to build ddragon http client: {e}");
+            reqwest::Client::default()
+        });
+        Self {
+            base: base.trim_end_matches('/').to_string(),
+            http,
+            ttl,
+            cache: Mutex::new(Cache::default()),
+        }
+    }
+
+    fn cache(&self) -> MutexGuard<'_, Cache> {
+        self.cache.lock().unwrap_or_else(|e| e.into_inner())
+    }
+
+    async fn get_json(&self, path: &str) -> Result<Value, reqwest::Error> {
+        self.http
+            .get(format!("{}{path}", self.base))
+            .send()
+            .await?
+            .error_for_status()?
+            .json()
+            .await
+    }
+
+    /// Returns the cached value while fresh; otherwise runs `fetch` (without
+    /// holding the lock) and stores the result. If `fetch` fails and an
+    /// expired value exists, that stale value is returned.
+    async fn cached<T, F, Fut>(
+        &self,
+        what: &str,
+        slot: fn(&mut Cache) -> &mut Option<Cached<T>>,
+        fetch: F,
+    ) -> Result<T, reqwest::Error>
+    where
+        T: Clone,
+        F: FnOnce() -> Fut,
+        Fut: Future<Output = Result<T, reqwest::Error>>,
+    {
+        let stale = {
+            let mut cache = self.cache();
+            match slot(&mut cache) {
+                Some(c) if c.fetched_at.elapsed() < self.ttl => return Ok(c.value.clone()),
+                Some(c) => Some(c.value.clone()),
+                None => None,
+            }
+        };
+        match fetch().await {
+            Ok(value) => {
+                *slot(&mut self.cache()) = Some(Cached {
+                    fetched_at: Instant::now(),
+                    value: value.clone(),
+                });
+                Ok(value)
+            }
+            Err(e) => match stale {
+                Some(value) => {
+                    tracing::warn!("ddragon {what} refresh failed, serving stale value: {e}");
+                    Ok(value)
+                }
+                None => Err(e),
+            },
+        }
+    }
+
+    async fn latest_version(&self) -> Result<String, reqwest::Error> {
+        self.cached(
+            "versions",
+            |c| &mut c.version,
+            || async {
+                let versions = self.get_json("/api/versions.json").await?;
+                Ok(versions[0].as_str().unwrap_or_default().to_string())
+            },
+        )
+        .await
+    }
+
+    pub async fn current_patch(&self) -> Result<String, reqwest::Error> {
+        Ok(patch_of(&self.latest_version().await?))
+    }
+
+    pub async fn items(&self) -> Result<Arc<HashMap<u32, ItemKind>>, reqwest::Error> {
+        self.cached(
+            "items",
+            |c| &mut c.items,
+            || async {
+                let version = self.latest_version().await?;
+                let json = self
+                    .get_json(&format!("/cdn/{version}/data/fr_FR/item.json"))
+                    .await?;
+                Ok(Arc::new(classify_items(&json)))
+            },
+        )
+        .await
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use serde_json::json;
+
+    #[test]
+    fn patch_of_cases() {
+        assert_eq!(patch_of("26.10.1"), "26.10");
+        assert_eq!(patch_of("26.10.512.3344"), "26.10");
+        assert_eq!(patch_of("26.10"), "26.10");
+    }
+
+    #[test]
+    fn classify_items_kinds() {
+        let j: Value = serde_json::from_str(include_str!("../tests/fixtures/items.json")).unwrap();
+        let k = classify_items(&j);
+        assert_eq!(k[&3020], ItemKind::Boots);
+        assert_eq!(k[&1001], ItemKind::Other); // base boots < 900g
+        for id in [6655, 4645, 3089, 3157] {
+            assert_eq!(k[&id], ItemKind::Legendary, "{id}");
+        }
+        for id in [1056, 2003, 1052, 2140, 9999] {
+            assert_eq!(k[&id], ItemKind::Other, "{id}");
+        }
+        assert!(classify_items(&json!(null)).is_empty());
+    }
+}
