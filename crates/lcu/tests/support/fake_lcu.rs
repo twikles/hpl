@@ -41,6 +41,8 @@ pub struct FakeState {
     pub put_page_bodies: Vec<Value>,
     /// Test knob: serve an inventory without `ownedPageCount`.
     pub omit_owned_page_count: bool,
+    /// Body of `GET /lol-ranked/v1/current-ranked-stats`; `None` answers 404.
+    pub ranked_stats: Option<Value>,
     next_page_id: u64,
 }
 
@@ -116,6 +118,7 @@ impl FakeLcu {
             )
             .route("/lol-perks/v1/inventory", get(inventory))
             .route("/lol-summoner/v1/current-summoner", get(current_summoner))
+            .route("/lol-ranked/v1/current-ranked-stats", get(ranked_stats))
             .route(
                 "/lol-item-sets/v1/item-sets/{id}/sets",
                 get(get_item_sets).put(put_item_sets),
@@ -302,6 +305,13 @@ async fn inventory(State(s): State<Shared>) -> Json<Value> {
         return Json(json!({}));
     }
     Json(json!({"ownedPageCount": st.owned_page_count}))
+}
+
+async fn ranked_stats(State(s): State<Shared>) -> Response {
+    match lock(&s).ranked_stats.clone() {
+        Some(v) => Json(v).into_response(),
+        None => StatusCode::NOT_FOUND.into_response(),
+    }
 }
 
 async fn current_summoner(State(s): State<Shared>) -> Json<Value> {

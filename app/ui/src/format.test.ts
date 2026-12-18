@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { completeSkillPath, count, nameOr, pct } from "./format";
+import { BRACKET_OPTIONS, bracketTag, completeSkillPath, count, nameOr, pct } from "./format";
 import type { Skill } from "./generated/Skill";
 
 describe("completeSkillPath", () => {
@@ -30,5 +30,34 @@ describe("nameOr", () => {
     expect(nameOr({ 1: "Un" }, 1)).toBe("Un");
     expect(nameOr({}, 8112)).toBe("#8112");
     expect(nameOr(undefined, 7)).toBe("#7");
+  });
+});
+
+describe("tranches de rang", () => {
+  it("lists the 7 brackets with French labels, widest first", () => {
+    expect(BRACKET_OPTIONS.map((o) => o.label)).toEqual([
+      "Tous",
+      "Argent+",
+      "Or+",
+      "Platine+",
+      "Émeraude+",
+      "Diamant+",
+      "Maître+",
+    ]);
+    expect(BRACKET_OPTIONS.map((o) => o.value)).toEqual([
+      "ALL",
+      "SILVER",
+      "GOLD",
+      "PLATINUM",
+      "EMERALD",
+      "DIAMOND",
+      "MASTER",
+    ]);
+  });
+
+  it("header tag is lowercase", () => {
+    expect(bracketTag("GOLD")).toBe("or+");
+    expect(bracketTag("EMERALD")).toBe("émeraude+");
+    expect(bracketTag("ALL")).toBe("tous");
   });
 });

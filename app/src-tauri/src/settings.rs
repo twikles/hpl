@@ -53,7 +53,7 @@ pub fn save(dir: &Path, settings: &Settings) -> Result<(), SettingsError> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use hpl_shared::FlashKey;
+    use hpl_shared::{Bracket, FlashKey};
 
     #[test]
     fn round_trip() {
@@ -65,9 +65,26 @@ mod tests {
             auto_import: false,
             flash_key: FlashKey::D,
             launch_at_startup: false,
+            stats_bracket: Some(Bracket::Gold),
         };
         save(&dir, &s).unwrap();
         assert_eq!(load(&dir), s);
+    }
+
+    #[test]
+    fn file_written_before_stats_bracket_keeps_its_values_and_is_auto() {
+        let tmp = tempfile::tempdir().unwrap();
+        std::fs::write(
+            tmp.path().join(FILE),
+            r#"{"serverUrl":"http://nas:8787","accessKey":"k","autoImport":false,
+               "flashKey":"D","launchAtStartup":false}"#,
+        )
+        .unwrap();
+        let s = load(tmp.path());
+        assert_eq!(s.server_url, "http://nas:8787");
+        assert_eq!(s.flash_key, FlashKey::D);
+        assert!(!s.auto_import);
+        assert_eq!(s.stats_bracket, None, "Auto");
     }
 
     #[test]

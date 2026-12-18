@@ -1,6 +1,6 @@
-//! HTTP client for the user's hpl-server (`GET /v1/stats/{championId}?role=`).
+//! HTTP client for the user's hpl-server (`GET /v1/stats/{championId}?role=&tier=`).
 
-use hpl_shared::{ChampionStats, Role, Settings, StatsErrorKind, API_KEY_HEADER};
+use hpl_shared::{Bracket, ChampionStats, Role, Settings, StatsErrorKind, API_KEY_HEADER};
 use std::future::Future;
 use std::sync::{Arc, RwLock};
 use std::time::Duration;
@@ -18,6 +18,7 @@ pub trait StatsSource: Send + Sync {
         &self,
         champion_id: u32,
         role: Option<Role>,
+        bracket: Bracket,
     ) -> impl Future<Output = Result<ChampionStats, StatsError>> + Send;
 }
 
@@ -95,12 +96,14 @@ impl StatsSource for StatsClient {
         &self,
         champion_id: u32,
         role: Option<Role>,
+        bracket: Bracket,
     ) -> Result<ChampionStats, StatsError> {
         let (base, key) = self.snapshot();
         let mut req = self.http.get(format!("{base}/v1/stats/{champion_id}"));
         if let Some(role) = role {
             req = req.query(&[("role", role)]);
         }
+        req = req.query(&[("tier", bracket.as_param())]);
         if !key.is_empty() {
             req = req.header(API_KEY_HEADER, key);
         }
