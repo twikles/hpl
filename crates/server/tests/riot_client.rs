@@ -2,7 +2,7 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use hpl_server::config::{Config, Limit};
-use hpl_server::riot::client::{RiotApi, RiotClient, RiotError};
+use hpl_server::riot::client::{PlayerApi, RiotApi, RiotClient, RiotError};
 use hpl_server::riot::rate_limiter::RateLimiter;
 use wiremock::matchers::{header, method, path, query_param};
 use wiremock::{Mock, MockServer, ResponseTemplate};
@@ -195,4 +195,85 @@ async fn rate_limited_without_retry_after_pauses_ten_seconds() {
     let start = tokio::time::Instant::now();
     limiter.acquire().await;
     assert!(start.elapsed() >= Duration::from_millis(9900));
+}
+
+#[tokio::test]
+async fn account_by_riot_id_encodes_the_name() {
+    let server = MockServer::start().await;
+    Mock::given(method("GET"))
+        .and(path(
+            "/riot/account/v1/accounts/by-riot-id/Le%20H%C3%A9ros/EUW",
+        ))
+        .and(header("X-Riot-Token", "k"))
+        .respond_with(ResponseTemplate::new(200).set_body_json(serde_json::json!({
+            "puuid": "p1", "gameName": "Le Héros", "tagLine": "EUW"
+        })))
+        .expect(1)
+        .mount(&server)
+        .await;
+    let (c, _) = client(&server);
+    let a = c.account_by_riot_id("Le Héros", "EUW").await.unwrap();
+    assert_eq!(a.puuid, "p1");
+    assert_eq!(a.game_name.as_deref(), Some("Le Héros"));
+    assert_eq!(a.tag_line.as_deref(), Some("EUW"));
+}
+
+#[tokio::test]
+async fn unknown_account_is_http_404() {
+    let server = MockServer::start().await;
+    Mock::given(method("GET"))
+        .respond_with(ResponseTemplate::new(404))
+        .mount(&server)
+        .await;
+    let (c, _) = client(&server);
+    let err = c.account_by_riot_id("Inconnu", "EUW").await.unwrap_err();
+    assert!(matches!(err, RiotError::Http { status: 404, .. }));
+}
+
+#[tokio::test]
+async fn summoner_ranked_and_recent_ids() {
+    let server = MockServer::start().await;
+    Mock::given(method("GET"))
+        .and(path("/lol/summoner/v4/summoners/by-puuid/p1"))
+        .respond_with(ResponseTemplate::new(200).set_body_json(serde_json::json!({
+            "puuid": "p1", "profileIconId": 29, "summonerLevel": 412, "revisionDate": 1
+        })))
+        .expect(1)
+        .mount(&server)
+        .await;
+    Mock::given(method("GET"))
+        .and(path("/lol/league/v4/entries/by-puuid/p1"))
+        .respond_with(
+            ResponseTemplate::new(200).set_body_json(serde_json::json!([{
+                "queueType": "RANKED_SOLO_5x5", "tier": "GOLD", "rank": "II",
+                "leaguePoints": 47, "wins": 30, "losses": 25, "puuid": "p1"
+            }])),
+        )
+        .expect(1)
+        .mount(&server)
+        .await;
+    Mock::given(method("GET"))
+        .and(path("/lol/match/v5/matches/by-puuid/p1/ids"))
+        .and(query_param("start", "20"))
+        .and(query_param("count", "20"))
+        .respond_with(ResponseTemplate::new(200).set_body_json(["EUW1_5"]))
+        .expect(1)
+        .mount(&server)
+        .await;
+    Mock::given(method("GET"))
+        .and(path("/lol/match/v5/matches/EUW1_5"))
+        .respond_with(ResponseTemplate::new(200).set_body_json(serde_json::json!({"m": 5})))
+        .expect(1)
+        .mount(&server)
+        .await;
+    let (c, _) = client(&server);
+    let s = c.summoner_by_puuid("p1").await.unwrap();
+    assert_eq!((s.profile_icon_id, s.summoner_level), (29, 412));
+    let r = c.ranked_by_puuid("p1").await.unwrap();
+    assert_eq!(r.len(), 1);
+    assert_eq!(r[0].queue_type, "RANKED_SOLO_5x5");
+    assert_eq!((r[0].tier.as_str(), r[0].rank.as_str()), ("GOLD", "II"));
+    assert_eq!((r[0].league_points, r[0].wins, r[0].losses), (47, 30, 25));
+    assert_eq!(c.recent_match_ids("p1", 20, 20).await.unwrap(), ["EUW1_5"]);
+    assert_eq!(c.match_by_id("EUW1_5").await.unwrap()["m"], 5);
 }
