@@ -200,3 +200,36 @@ async fn http_error_is_an_error() {
         .await;
     assert!(StaticData::load(Some(server.uri())).await.is_err());
 }
+
+#[tokio::test]
+async fn catalog_lists_the_whole_game_with_image_urls() {
+    let server = ddragon().await;
+    let data = StaticData::load(Some(server.uri())).await.unwrap();
+    let c = data.catalog();
+    let img = "https://ddragon.leagueoflegends.com/cdn";
+    assert_eq!(c.version, "26.10.1");
+    assert_eq!(c.champion_names[&62], "Wukong");
+    assert_eq!(
+        c.champion_images[&62],
+        format!("{img}/26.10.1/img/champion/MonkeyKing.png")
+    );
+    assert_eq!(
+        c.item_icons[&6655],
+        format!("{img}/26.10.1/img/item/6655.png")
+    );
+    assert_eq!(c.item_icons.len(), c.item_names.len());
+    assert_eq!(
+        c.spell_icons[&4],
+        format!("{img}/26.10.1/img/spell/SummonerFlash.png")
+    );
+    assert_eq!(c.rune_names[&8200], "Sorcellerie");
+    assert_eq!(
+        c.rune_icons[&8100],
+        format!("{img}/img/perk-images/Styles/7200_Domination.png")
+    );
+    // Before Data Dragon loads, the catalog is empty.
+    assert_eq!(
+        StaticData::default().catalog(),
+        hpl_shared::Catalog::default()
+    );
+}

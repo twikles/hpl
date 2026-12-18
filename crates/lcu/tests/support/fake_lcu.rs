@@ -315,7 +315,9 @@ async fn ranked_stats(State(s): State<Shared>) -> Response {
 }
 
 async fn current_summoner(State(s): State<Shared>) -> Json<Value> {
-    Json(json!({"summonerId": lock(&s).summoner_id, "displayName": "Fake"}))
+    Json(
+        json!({"summonerId": lock(&s).summoner_id, "displayName": "Fake", "gameName": "Fake", "tagLine": "EUW"}),
+    )
 }
 
 async fn get_item_sets(State(s): State<Shared>, Path(_id): Path<u64>) -> Json<Value> {

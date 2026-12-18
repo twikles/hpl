@@ -1,0 +1,153 @@
+//! HTTP client for the hpl-server's player routes: `GET /v1/profile/{nom}/{tag}`,
+//! `/v1/history/{puuid}` and `/v1/lp/{puuid}`. Same address and access key as
+//! the stats ([`StatsClient`](crate::StatsClient)), read on every request.
+
+use hpl_shared::{
+    HistoryPage, LpHistory, PlayerProfile, ProfileErrorKind, RiotId, Settings, API_KEY_HEADER,
+};
+use serde::de::DeserializeOwned;
+use std::sync::{Arc, RwLock};
+use std::time::Duration;
+
+use crate::stats_client::normalize_server_url;
+
+/// A first profile may need ~25 Riot calls paced by the server's rate limiter.
+const REQUEST_TIMEOUT: Duration = Duration::from_secs(45);
+const CONNECT_TIMEOUT: Duration = Duration::from_secs(3);
+
+pub struct ProfileClient {
+    http: reqwest::Client,
+    settings: Arc<RwLock<Settings>>,
+}
+
+#[derive(serde::Deserialize)]
+struct ErrorBody {
+    error: String,
+}
+
+/// Error kind for a non-success answer.
+pub fn kind_for(status: u16, body: &str) -> ProfileErrorKind {
+    let code = serde_json::from_str::<ErrorBody>(body)
+        .map(|b| b.error)
+        .unwrap_or_default();
+    match (status, code.as_str()) {
+        (401, _) => ProfileErrorKind::Unauthorized,
+        (404, "not_found") => ProfileErrorKind::NotFound,
+        (400, "bad_request") => ProfileErrorKind::InvalidRiotId,
+        (503, "rate_limited") => ProfileErrorKind::RateLimited,
+        // A bare 404 is a server older than the player routes.
+        _ => ProfileErrorKind::Server,
+    }
+}
+
+impl ProfileClient {
+    pub fn new(settings: Arc<RwLock<Settings>>) -> Self {
+        let http = reqwest::Client::builder()
+            .timeout(REQUEST_TIMEOUT)
+            .connect_timeout(CONNECT_TIMEOUT)
+            .build()
+            .unwrap_or_else(|e| {
+                tracing::error!("failed to build profile http client: {e}");
+                reqwest::Client::default()
+            });
+        Self { http, settings }
+    }
+
+    /// `base` + path segments (percent-encoded) + query.
+    fn url(&self, segments: &[&str], query: &str) -> Option<(reqwest::Url, String)> {
+        let (base, key) = {
+            let s = self.settings.read().unwrap_or_else(|e| e.into_inner());
+            (normalize_server_url(&s.server_url), s.access_key.clone())
+        };
+        let mut url = reqwest::Url::parse(&base).ok()?;
+        url.path_segments_mut()
+            .ok()?
+            .pop_if_empty()
+            .extend(segments);
+        if !query.is_empty() {
+            url.set_query(Some(query));
+        }
+        Some((url, key))
+    }
+
+    async fn get<T: DeserializeOwned>(
+        &self,
+        segments: &[&str],
+        query: &str,
+    ) -> Result<T, ProfileErrorKind> {
+        let (url, key) = self
+            .url(segments, query)
+            .ok_or(ProfileErrorKind::Unreachable)?;
+        let mut req = self.http.get(url);
+        if !key.is_empty() {
+            req = req.header(API_KEY_HEADER, key);
+        }
+        let resp = req.send().await.map_err(|e| {
+            tracing::debug!("profile request failed: {e}");
+            ProfileErrorKind::Unreachable
+        })?;
+        let status = resp.status();
+        if !status.is_success() {
+            let body = resp.text().await.unwrap_or_default();
+            return Err(kind_for(status.as_u16(), &body));
+        }
+        resp.json::<T>().await.map_err(|e| {
+            tracing::warn!("profile body could not be read: {e}");
+            if e.is_timeout() {
+                ProfileErrorKind::Unreachable
+            } else {
+                ProfileErrorKind::Server
+            }
+        })
+    }
+
+    pub async fn profile(&self, id: &RiotId) -> Result<PlayerProfile, ProfileErrorKind> {
+        self.get(&["v1", "profile", &id.game_name, &id.tag_line], "")
+            .await
+    }
+
+    pub async fn history(
+        &self,
+        puuid: &str,
+        start: u32,
+        count: u32,
+    ) -> Result<HistoryPage, ProfileErrorKind> {
+        self.get(
+            &["v1", "history", puuid],
+            &format!("start={start}&count={count}"),
+        )
+        .await
+    }
+
+    pub async fn lp(&self, puuid: &str) -> Result<LpHistory, ProfileErrorKind> {
+        self.get(&["v1", "lp", puuid], "").await
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn error_kinds_from_status_and_code() {
+        assert_eq!(kind_for(401, ""), ProfileErrorKind::Unauthorized);
+        assert_eq!(
+            kind_for(404, r#"{"error":"not_found","message":"x"}"#),
+            ProfileErrorKind::NotFound
+        );
+        assert_eq!(kind_for(404, ""), ProfileErrorKind::Server);
+        assert_eq!(
+            kind_for(400, r#"{"error":"bad_request"}"#),
+            ProfileErrorKind::InvalidRiotId
+        );
+        assert_eq!(
+            kind_for(503, r#"{"error":"rate_limited"}"#),
+            ProfileErrorKind::RateLimited
+        );
+        assert_eq!(
+            kind_for(503, r#"{"error":"unavailable"}"#),
+            ProfileErrorKind::Server
+        );
+        assert_eq!(kind_for(502, ""), ProfileErrorKind::Server);
+    }
+}

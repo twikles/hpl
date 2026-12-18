@@ -4,6 +4,7 @@
 //! `GET /v1/lp/{puuid}` du serveur HPL, relayés tels quels à l'UI.
 
 use serde::{Deserialize, Serialize};
+use std::collections::HashMap;
 use ts_rs::TS;
 
 use crate::Role;
@@ -244,6 +245,34 @@ pub enum RiotIdSource {
 pub struct MyRiotId {
     pub riot_id: RiotId,
     pub source: RiotIdSource,
+}
+
+/// Noms et images Data Dragon (fr_FR) de tout le jeu, pour le profil et
+/// l'historique, qui montrent n'importe quel champion, objet ou rune.
+/// Vide tant que Data Dragon n'est pas chargé (l'UI retombe sur des initiales).
+#[derive(Serialize, Deserialize, Clone, Debug, Default, PartialEq, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export, export_to = "../../../app/ui/src/generated/")]
+pub struct Catalog {
+    /// Version Data Dragon (`26.10.1`), vide si inconnue.
+    pub version: String,
+    #[ts(type = "Record<number, string>")]
+    pub champion_names: HashMap<u32, String>,
+    #[ts(type = "Record<number, string>")]
+    pub champion_images: HashMap<u32, String>,
+    #[ts(type = "Record<number, string>")]
+    pub item_names: HashMap<u32, String>,
+    #[ts(type = "Record<number, string>")]
+    pub item_icons: HashMap<u32, String>,
+    #[ts(type = "Record<number, string>")]
+    pub spell_names: HashMap<u32, String>,
+    #[ts(type = "Record<number, string>")]
+    pub spell_icons: HashMap<u32, String>,
+    /// Runes et styles de runes.
+    #[ts(type = "Record<number, string>")]
+    pub rune_names: HashMap<u32, String>,
+    #[ts(type = "Record<number, string>")]
+    pub rune_icons: HashMap<u32, String>,
 }
 
 #[cfg(test)]
