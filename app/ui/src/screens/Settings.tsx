@@ -1,4 +1,5 @@
 import { useEffect, useState, type FormEvent } from "react";
+import type { UpdateInfo } from "../bridge";
 import { useBridge } from "../bridge";
 import type { FlashKey } from "../generated/FlashKey";
 import type { Settings as SettingsT } from "../generated/Settings";
@@ -10,6 +11,36 @@ export default function Settings() {
   const [form, setForm] = useState<SettingsT | null>(null);
   const [loadFailed, setLoadFailed] = useState(false);
   const [status, setStatus] = useState<Status>("idle");
+  const [version, setVersion] = useState("");
+  const [check, setCheck] = useState<"idle" | "checking" | "uptodate" | "found" | "error">("idle");
+  const [found, setFound] = useState<UpdateInfo | null>(null);
+  const [checkError, setCheckError] = useState("");
+
+  useEffect(() => {
+    let alive = true;
+    bridge
+      .getVersion()
+      .then((v) => alive && setVersion(v))
+      .catch((err: unknown) => console.error("get_version", err));
+    return () => {
+      alive = false;
+    };
+  }, [bridge]);
+
+  const onCheck = () => {
+    setCheck("checking");
+    bridge
+      .checkUpdate()
+      .then((u) => {
+        setFound(u);
+        setCheck(u ? "found" : "uptodate");
+      })
+      .catch((err: unknown) => {
+        console.error("check_update", err);
+        setCheckError(typeof err === "string" && err ? err : "Recherche impossible.");
+        setCheck("error");
+      });
+  };
 
   useEffect(() => {
     let alive = true;
@@ -125,6 +156,18 @@ export default function Settings() {
           </span>
         </div>
       </form>
+      <section className="about" aria-label="Mises à jour">
+        <span className="field-name">Version {version || "…"}</span>
+        <button type="button" className="seg" disabled={check === "checking"} onClick={onCheck}>
+          Rechercher une mise à jour
+        </button>
+        <span className="reason" role="status">
+          {check === "checking" && "Recherche…"}
+          {check === "uptodate" && "HPL est à jour"}
+          {check === "found" && found && `Mise à jour ${found.version} disponible`}
+          {check === "error" && checkError}
+        </span>
+      </section>
     </main>
   );
 }

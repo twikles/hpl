@@ -49,6 +49,10 @@ const demo: Bridge = {
     push({ role, stats: null, loading: true });
     setTimeout(() => push({ stats: stats ?? sampleStats(), loading: false }), 700);
   },
+  onUpdate: () => () => {},
+  getVersion: async () => "0.1.0",
+  checkUpdate: async () => null,
+  installUpdate: async () => {},
   getSettings: async () => settings,
   setSettings: async (s) => {
     settings = s;
