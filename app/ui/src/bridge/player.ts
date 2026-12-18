@@ -1,0 +1,26 @@
+import { invoke } from "@tauri-apps/api/core";
+import type { Catalog } from "../generated/Catalog";
+import type { HistoryPage } from "../generated/HistoryPage";
+import type { LpHistory } from "../generated/LpHistory";
+import type { MyRiotId } from "../generated/MyRiotId";
+import type { PlayerProfile } from "../generated/PlayerProfile";
+
+/** Profil joueur : Riot ID, catalogue, profil, historique, LP. */
+export interface PlayerBridge {
+  /** Riot ID du joueur (client League, sinon réglage « Mon Riot ID ») ; `null` si inconnu. */
+  getMyRiotId(): Promise<MyRiotId | null>;
+  /** Noms et images de tout le jeu (vide tant que Data Dragon n'est pas chargé). */
+  getCatalog(): Promise<Catalog>;
+  /** Les trois suivants rejettent avec un `ProfileErrorKind` (`"not_found"`…). */
+  getProfile(gameName: string, tagLine: string): Promise<PlayerProfile>;
+  getHistory(puuid: string, start: number): Promise<HistoryPage>;
+  getLp(puuid: string): Promise<LpHistory>;
+}
+
+export const playerBridge: PlayerBridge = {
+  getMyRiotId: () => invoke<MyRiotId | null>("get_my_riot_id"),
+  getCatalog: () => invoke<Catalog>("get_catalog"),
+  getProfile: (gameName, tagLine) => invoke<PlayerProfile>("get_profile", { gameName, tagLine }),
+  getHistory: (puuid, start) => invoke<HistoryPage>("get_history", { puuid, start }),
+  getLp: (puuid) => invoke<LpHistory>("get_lp", { puuid }),
+};
