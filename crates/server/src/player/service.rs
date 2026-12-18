@@ -1,0 +1,706 @@
+//! Profile, history and LP curve of any player, from the Riot API through
+//! this server (the app never holds the Riot key).
+//!
+//! Every Riot call goes through the shared rate limiter; the client given to
+//! [`PlayerService`] should use [`Priority::Interactive`](crate::riot::rate_limiter::Priority)
+//! so a player's request goes ahead of the crawler. Short TTL caches protect
+//! the quota when the app asks for the same player again.
+
+use std::collections::HashMap;
+use std::sync::{Arc, Mutex};
+use std::time::{Duration, SystemTime, UNIX_EPOCH};
+
+use futures_util::future::{join_all, BoxFuture};
+use hpl_shared::{
+    ChampionSummary, HistoryPage, LpHistory, LpPoint, MatchSummary, PlayerProfile, RankedEntry,
+    RankedQueue, RecentForm, HISTORY_PAGE_MAX,
+};
+use tokio::time::Instant;
+use tokio_util::sync::CancellationToken;
+
+use super::parse::parse_match;
+use crate::db::{DbError, Repo};
+use crate::riot::client::{PlayerApi, RankedEntryDto, RiotError};
+
+pub const PROFILE_TTL: Duration = Duration::from_secs(2 * 60);
+pub const HISTORY_TTL: Duration = Duration::from_secs(2 * 60);
+/// An unchanged LP snapshot is not stored twice within this window.
+pub const LP_DEDUPE_MS: i64 = 10 * 60_000;
+/// Background LP refresh period, and how long a viewed player stays in it.
+pub const LP_REFRESH_EVERY: Duration = Duration::from_secs(30 * 60);
+pub const LP_TRACK_FOR_MS: i64 = 7 * 86_400_000;
+/// Stored match summaries older than this are pruned.
+pub const SUMMARY_KEEP_MS: i64 = 60 * 86_400_000;
+/// Champions listed on the profile.
+const TOP_CHAMPIONS: usize = 5;
+
+#[derive(Debug, thiserror::Error)]
+pub enum PlayerError {
+    #[error("joueur introuvable")]
+    NotFound,
+    #[error("quota Riot atteint")]
+    RateLimited,
+    #[error("riot: {0}")]
+    Riot(RiotError),
+    #[error(transparent)]
+    Db(#[from] DbError),
+}
+
+impl From<RiotError> for PlayerError {
+    fn from(e: RiotError) -> Self {
+        match e {
+            RiotError::Http { status: 429, .. } => PlayerError::RateLimited,
+            e => PlayerError::Riot(e),
+        }
+    }
+}
+
+pub fn now_ms() -> i64 {
+    SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .map_or(0, |d| d.as_millis() as i64)
+}
+
+struct Ttl<K, V> {
+    ttl: Duration,
+    map: Mutex<HashMap<K, (Instant, V)>>,
+}
+
+impl<K: std::hash::Hash + Eq, V: Clone> Ttl<K, V> {
+    fn new(ttl: Duration) -> Self {
+        Self {
+            ttl,
+            map: Mutex::new(HashMap::new()),
+        }
+    }
+    fn get(&self, k: &K) -> Option<V> {
+        let map = self.map.lock().unwrap_or_else(|e| e.into_inner());
+        map.get(k)
+            .filter(|(at, _)| at.elapsed() < self.ttl)
+            .map(|(_, v)| v.clone())
+    }
+    fn put(&self, k: K, v: V) {
+        let mut map = self.map.lock().unwrap_or_else(|e| e.into_inner());
+        map.retain(|_, (at, _)| at.elapsed() < self.ttl);
+        map.insert(k, (Instant::now(), v));
+    }
+}
+
+fn entry(dto: &RankedEntryDto) -> Option<RankedEntry> {
+    Some(RankedEntry {
+        queue: RankedQueue::from_riot(&dto.queue_type)?,
+        tier: dto.tier.clone(),
+        division: dto.rank.clone(),
+        lp: dto.league_points,
+        wins: dto.wins,
+        losses: dto.losses,
+    })
+}
+
+fn find(entries: &[RankedEntryDto], queue: RankedQueue) -> Option<RankedEntry> {
+    entries.iter().filter_map(entry).find(|e| e.queue == queue)
+}
+
+fn lp_point(e: &RankedEntry, at: i64) -> LpPoint {
+    LpPoint {
+        at,
+        tier: e.tier.clone(),
+        division: e.division.clone(),
+        lp: e.lp,
+        wins: e.wins,
+        losses: e.losses,
+    }
+}
+
+/// Top champions (most games, then most wins) and form over `matches`,
+/// remakes left out.
+pub fn summarize(puuid: &str, matches: &[MatchSummary]) -> (Vec<ChampionSummary>, RecentForm) {
+    let mut form = RecentForm::default();
+    let mut champs: Vec<ChampionSummary> = Vec::new();
+    for m in matches.iter().filter(|m| !m.remake) {
+        let Some(p) = m.participant(puuid) else {
+            continue;
+        };
+        form.games += 1;
+        form.wins += u32::from(p.win);
+        let c = match champs.iter_mut().find(|c| c.champion_id == p.champion_id) {
+            Some(c) => c,
+            None => {
+                champs.push(ChampionSummary {
+                    champion_id: p.champion_id,
+                    champion_name: p.champion_name.clone(),
+                    games: 0,
+                    wins: 0,
+                    kills: 0,
+                    deaths: 0,
+                    assists: 0,
+                });
+                champs.last_mut().expect("just pushed")
+            }
+        };
+        c.games += 1;
+        c.wins += u32::from(p.win);
+        c.kills += p.kills;
+        c.deaths += p.deaths;
+        c.assists += p.assists;
+    }
+    // Stable: equal champions keep the order of their most recent game.
+    champs.sort_by(|a, b| b.games.cmp(&a.games).then(b.wins.cmp(&a.wins)));
+    champs.truncate(TOP_CHAMPIONS);
+    (champs, form)
+}
+
+/// The routes' view of the service (object-safe, so the router is not generic).
+pub trait PlayerQueries: Send + Sync {
+    fn profile<'a>(
+        &'a self,
+        game_name: &'a str,
+        tag_line: &'a str,
+    ) -> BoxFuture<'a, Result<PlayerProfile, PlayerError>>;
+    fn history<'a>(
+        &'a self,
+        puuid: &'a str,
+        start: u32,
+        count: u32,
+    ) -> BoxFuture<'a, Result<HistoryPage, PlayerError>>;
+    fn lp(&self, puuid: &str) -> Result<LpHistory, PlayerError>;
+}
+
+pub struct PlayerService<R> {
+    riot: R,
+    repo: Arc<Repo>,
+    profiles: Ttl<String, PlayerProfile>,
+    histories: Ttl<(String, u32, u32), HistoryPage>,
+}
+
+impl<R: PlayerApi> PlayerService<R> {
+    pub fn new(riot: R, repo: Arc<Repo>) -> Self {
+        Self {
+            riot,
+            repo,
+            profiles: Ttl::new(PROFILE_TTL),
+            histories: Ttl::new(HISTORY_TTL),
+        }
+    }
+
+    /// One match, from the store or from Riot (then stored). `None` when Riot
+    /// no longer has it or the body is unreadable.
+    async fn match_summary(&self, id: &str) -> Result<Option<MatchSummary>, PlayerError> {
+        if let Some(m) = self.repo.match_summary(id)? {
+            return Ok(Some(m));
+        }
+        let body = match self.riot.match_by_id(id).await {
+            Ok(b) => b,
+            Err(RiotError::Http { status: 404, .. }) => return Ok(None),
+            Err(e) => return Err(e.into()),
+        };
+        let Some(m) = parse_match(&body) else {
+            tracing::warn!("match {id} illisible");
+            return Ok(None);
+        };
+        self.repo.put_match_summary(&m)?;
+        Ok(Some(m))
+    }
+
+    /// `count` (at most [`HISTORY_PAGE_MAX`]) games from `start`, newest first.
+    pub async fn history(
+        &self,
+        puuid: &str,
+        start: u32,
+        count: u32,
+    ) -> Result<HistoryPage, PlayerError> {
+        let count = count.clamp(1, HISTORY_PAGE_MAX);
+        let key = (puuid.to_string(), start, count);
+        if let Some(hit) = self.histories.get(&key) {
+            return Ok(hit);
+        }
+        let ids = match self.riot.recent_match_ids(puuid, start, count).await {
+            Ok(ids) => ids,
+            Err(RiotError::Http {
+                status: 400 | 404, ..
+            }) => return Err(PlayerError::NotFound),
+            Err(e) => return Err(e.into()),
+        };
+        // Missing matches are fetched together; the rate limiter paces them.
+        let fetched = join_all(ids.iter().map(|id| self.match_summary(id))).await;
+        let mut matches = Vec::with_capacity(ids.len());
+        for m in fetched {
+            matches.extend(m?);
+        }
+        let page = HistoryPage {
+            puuid: puuid.to_string(),
+            start,
+            has_more: ids.len() as u32 == count,
+            matches,
+        };
+        self.histories.put(key, page.clone());
+        Ok(page)
+    }
+
+    pub async fn profile(
+        &self,
+        game_name: &str,
+        tag_line: &str,
+    ) -> Result<PlayerProfile, PlayerError> {
+        let key = format!("{}#{}", game_name.to_lowercase(), tag_line.to_lowercase());
+        if let Some(hit) = self.profiles.get(&key) {
+            return Ok(hit);
+        }
+        let account = match self.riot.account_by_riot_id(game_name, tag_line).await {
+            Ok(a) => a,
+            Err(RiotError::Http {
+                status: 400 | 404, ..
+            }) => return Err(PlayerError::NotFound),
+            Err(e) => return Err(e.into()),
+        };
+        let puuid = account.puuid.as_str();
+        let (summoner, ranked, page) = tokio::join!(
+            self.riot.summoner_by_puuid(puuid),
+            self.riot.ranked_by_puuid(puuid),
+            self.history(puuid, 0, HISTORY_PAGE_MAX),
+        );
+        let summoner = match summoner {
+            Ok(s) => s,
+            // An account that never played League has no summoner.
+            Err(RiotError::Http { status: 404, .. }) => return Err(PlayerError::NotFound),
+            Err(e) => return Err(e.into()),
+        };
+        let ranked = ranked?;
+        let page = page?;
+        let (top_champions, recent) = summarize(puuid, &page.matches);
+        let solo = find(&ranked, RankedQueue::Solo);
+        let now = now_ms();
+        if let Some(s) = &solo {
+            self.repo
+                .record_lp(puuid, &lp_point(s, now), LP_DEDUPE_MS)?;
+        }
+        self.repo.touch_tracked(puuid, now)?;
+        let profile = PlayerProfile {
+            puuid: account.puuid.clone(),
+            game_name: account.game_name.unwrap_or_else(|| game_name.to_string()),
+            tag_line: account.tag_line.unwrap_or_else(|| tag_line.to_string()),
+            summoner_level: summoner.summoner_level,
+            profile_icon_id: summoner.profile_icon_id,
+            solo,
+            flex: find(&ranked, RankedQueue::Flex),
+            top_champions,
+            recent,
+        };
+        self.profiles.put(key, profile.clone());
+        Ok(profile)
+    }
+
+    pub fn lp(&self, puuid: &str) -> Result<LpHistory, PlayerError> {
+        Ok(LpHistory {
+            puuid: puuid.to_string(),
+            points: self.repo.lp_history(puuid)?,
+        })
+    }
+}
+
+impl<R: PlayerApi + 'static> PlayerQueries for PlayerService<R> {
+    fn profile<'a>(
+        &'a self,
+        game_name: &'a str,
+        tag_line: &'a str,
+    ) -> BoxFuture<'a, Result<PlayerProfile, PlayerError>> {
+        Box::pin(PlayerService::profile(self, game_name, tag_line))
+    }
+    fn history<'a>(
+        &'a self,
+        puuid: &'a str,
+        start: u32,
+        count: u32,
+    ) -> BoxFuture<'a, Result<HistoryPage, PlayerError>> {
+        Box::pin(PlayerService::history(self, puuid, start, count))
+    }
+    fn lp(&self, puuid: &str) -> Result<LpHistory, PlayerError> {
+        PlayerService::lp(self, puuid)
+    }
+}
+
+/// One LP refresh pass over the players viewed in the last 7 days; returns
+/// the snapshots stored. Only changes are stored. Stops at the first rate
+/// limit or auth error (the next pass retries).
+pub async fn refresh_lp<R: PlayerApi>(
+    riot: &R,
+    repo: &Repo,
+    now: i64,
+) -> Result<usize, PlayerError> {
+    let mut stored = 0;
+    for puuid in repo.tracked_since(now - LP_TRACK_FOR_MS)? {
+        let entries = match riot.ranked_by_puuid(&puuid).await {
+            Ok(e) => e,
+            Err(
+                e @ RiotError::Http {
+                    status: 401 | 403 | 429,
+                    ..
+                },
+            ) => return Err(e.into()),
+            Err(e) => {
+                tracing::debug!("LP de {puuid} : {e}");
+                continue;
+            }
+        };
+        if let Some(solo) = find(&entries, RankedQueue::Solo) {
+            if repo.record_lp(&puuid, &lp_point(&solo, now), i64::MAX)? {
+                stored += 1;
+            }
+        }
+    }
+    Ok(stored)
+}
+
+/// Refreshes LP every 30 min and prunes old match summaries daily, until
+/// `cancel`. `riot` should use background priority.
+pub async fn run_lp_refresher<R: PlayerApi>(riot: R, repo: Arc<Repo>, cancel: CancellationToken) {
+    let mut last_prune: Option<Instant> = None;
+    loop {
+        tokio::select! {
+            _ = cancel.cancelled() => return,
+            _ = tokio::time::sleep(LP_REFRESH_EVERY) => {}
+        }
+        let now = now_ms();
+        if last_prune.is_none_or(|t| t.elapsed() >= Duration::from_secs(86_400)) {
+            match repo.prune_match_summaries(now - SUMMARY_KEEP_MS) {
+                Ok(n) if n > 0 => tracing::info!("{n} résumés de parties purgés"),
+                Ok(_) => {}
+                Err(e) => tracing::warn!("purge des résumés : {e}"),
+            }
+            last_prune = Some(Instant::now());
+        }
+        let pass = tokio::select! {
+            _ = cancel.cancelled() => return,
+            r = refresh_lp(&riot, &repo, now) => r,
+        };
+        match pass {
+            Ok(n) if n > 0 => tracing::info!("LP : {n} relevé(s) ajouté(s)"),
+            Ok(_) => {}
+            Err(e) => tracing::warn!("rafraîchissement des LP : {e}"),
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::riot::client::{Account, Summoner};
+    use serde_json::{json, Value};
+
+    #[derive(Default)]
+    struct Script {
+        accounts: HashMap<String, Account>,
+        ranked: Vec<RankedEntryDto>,
+        ranked_err: Option<u16>,
+        ids: Vec<String>,
+        matches: HashMap<String, Value>,
+        match_err: Option<u16>,
+        log: Vec<String>,
+    }
+
+    #[derive(Clone, Default)]
+    struct Fake(Arc<Mutex<Script>>);
+
+    impl Fake {
+        fn with<T>(&self, f: impl FnOnce(&mut Script) -> T) -> T {
+            f(&mut self.0.lock().unwrap())
+        }
+        fn count(&self, prefix: &str) -> usize {
+            self.with(|s| s.log.iter().filter(|c| c.starts_with(prefix)).count())
+        }
+    }
+
+    fn err(status: u16) -> RiotError {
+        RiotError::Http {
+            status,
+            retry_after: None,
+        }
+    }
+
+    impl PlayerApi for Fake {
+        async fn account_by_riot_id(&self, name: &str, tag: &str) -> Result<Account, RiotError> {
+            self.with(|s| {
+                s.log.push(format!("account {name}#{tag}"));
+                s.accounts
+                    .get(&format!("{name}#{tag}").to_lowercase())
+                    .cloned()
+                    .ok_or(err(404))
+            })
+        }
+        async fn summoner_by_puuid(&self, puuid: &str) -> Result<Summoner, RiotError> {
+            self.with(|s| s.log.push(format!("summoner {puuid}")));
+            Ok(Summoner {
+                profile_icon_id: 29,
+                summoner_level: 312,
+            })
+        }
+        async fn ranked_by_puuid(&self, puuid: &str) -> Result<Vec<RankedEntryDto>, RiotError> {
+            self.with(|s| {
+                s.log.push(format!("ranked {puuid}"));
+                match s.ranked_err {
+                    Some(c) => Err(err(c)),
+                    None => Ok(s.ranked.clone()),
+                }
+            })
+        }
+        async fn recent_match_ids(
+            &self,
+            puuid: &str,
+            start: u32,
+            count: u32,
+        ) -> Result<Vec<String>, RiotError> {
+            self.with(|s| {
+                s.log.push(format!("ids {puuid} {start} {count}"));
+                Ok(s.ids
+                    .iter()
+                    .skip(start as usize)
+                    .take(count as usize)
+                    .cloned()
+                    .collect())
+            })
+        }
+        async fn match_by_id(&self, id: &str) -> Result<Value, RiotError> {
+            self.with(|s| {
+                s.log.push(format!("match {id}"));
+                if let Some(c) = s.match_err {
+                    return Err(err(c));
+                }
+                s.matches.get(id).cloned().ok_or(err(404))
+            })
+        }
+    }
+
+    fn body(id: &str, champ: (u32, &str), win: bool) -> Value {
+        let mut m: Value =
+            serde_json::from_str(include_str!("../../tests/fixtures/match_full.json")).unwrap();
+        m["metadata"]["matchId"] = json!(id);
+        m["info"]["participants"][0]["championId"] = json!(champ.0);
+        m["info"]["participants"][0]["championName"] = json!(champ.1);
+        for i in 0..10 {
+            let team_won = (i < 5) == win;
+            m["info"]["participants"][i]["win"] = json!(team_won);
+        }
+        m
+    }
+
+    fn solo(lp: u32) -> RankedEntryDto {
+        RankedEntryDto {
+            queue_type: "RANKED_SOLO_5x5".into(),
+            tier: "GOLD".into(),
+            rank: "II".into(),
+            league_points: lp,
+            wins: 30,
+            losses: 25,
+        }
+    }
+
+    fn setup() -> (Fake, Arc<Repo>, PlayerService<Fake>) {
+        let fake = Fake::default();
+        fake.with(|s| {
+            s.accounts.insert(
+                "joueur 0#euw".into(),
+                Account {
+                    puuid: "puuid-0".into(),
+                    game_name: Some("Joueur 0".into()),
+                    tag_line: Some("EUW".into()),
+                },
+            );
+            s.ranked = vec![
+                solo(47),
+                RankedEntryDto {
+                    queue_type: "RANKED_FLEX_SR".into(),
+                    tier: "SILVER".into(),
+                    rank: "I".into(),
+                    league_points: 12,
+                    wins: 4,
+                    losses: 6,
+                },
+                RankedEntryDto {
+                    queue_type: "CHERRY".into(),
+                    tier: "".into(),
+                    rank: "".into(),
+                    league_points: 0,
+                    wins: 1,
+                    losses: 1,
+                },
+            ];
+            let games = [
+                ("M1", (103, "Ahri"), true),
+                ("M2", (103, "Ahri"), false),
+                ("M3", (64, "LeeSin"), true),
+                ("M4", (103, "Ahri"), true),
+            ];
+            for (id, champ, win) in games {
+                s.ids.push(id.into());
+                s.matches.insert(id.into(), body(id, champ, win));
+            }
+        });
+        let repo = Arc::new(Repo::open(":memory:").unwrap());
+        let svc = PlayerService::new(fake.clone(), repo.clone());
+        (fake, repo, svc)
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn profile_combines_account_rank_and_recent_games() {
+        let (fake, repo, svc) = setup();
+        let p = svc.profile("JOUEUR 0", "euw").await.unwrap();
+        assert_eq!(p.puuid, "puuid-0");
+        assert_eq!(
+            (p.game_name.as_str(), p.tag_line.as_str()),
+            ("Joueur 0", "EUW")
+        );
+        assert_eq!((p.summoner_level, p.profile_icon_id), (312, 29));
+        let solo = p.solo.unwrap();
+        assert_eq!(
+            (solo.tier.as_str(), solo.division.as_str(), solo.lp),
+            ("GOLD", "II", 47)
+        );
+        assert_eq!(p.flex.unwrap().tier, "SILVER");
+        assert_eq!(p.recent, RecentForm { games: 4, wins: 3 });
+        let top: Vec<_> = p
+            .top_champions
+            .iter()
+            .map(|c| (c.champion_name.as_str(), c.games, c.wins))
+            .collect();
+        assert_eq!(top, [("Ahri", 3, 2), ("LeeSin", 1, 1)]);
+        assert_eq!(p.top_champions[0].kills, 15);
+        // A solo/duo LP snapshot is stored and the player is tracked.
+        assert_eq!(repo.lp_history("puuid-0").unwrap().len(), 1);
+        assert_eq!(repo.tracked_since(0).unwrap(), ["puuid-0"]);
+        assert_eq!(fake.count("match "), 4);
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn profile_and_history_are_cached_for_two_minutes() {
+        let (fake, _, svc) = setup();
+        svc.profile("Joueur 0", "EUW").await.unwrap();
+        svc.profile("joueur 0", "euw").await.unwrap();
+        svc.history("puuid-0", 0, 20).await.unwrap();
+        assert_eq!(fake.count("account "), 1);
+        assert_eq!(
+            fake.count("ids "),
+            1,
+            "the profile's history page is reused"
+        );
+        tokio::time::advance(PROFILE_TTL + Duration::from_secs(1)).await;
+        svc.profile("Joueur 0", "EUW").await.unwrap();
+        assert_eq!(fake.count("account "), 2);
+        assert_eq!(fake.count("ids "), 2);
+        // Matches are stored: never fetched twice.
+        assert_eq!(fake.count("match "), 4);
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn unknown_riot_id_is_not_found() {
+        let (_, _, svc) = setup();
+        assert!(matches!(
+            svc.profile("Personne", "EUW").await,
+            Err(PlayerError::NotFound)
+        ));
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn history_pages_count_and_has_more() {
+        let (fake, _, svc) = setup();
+        let p = svc.history("puuid-0", 0, 99).await.unwrap();
+        assert_eq!(p.matches.len(), 4);
+        assert!(!p.has_more);
+        assert!(
+            fake.with(|s| s.log.contains(&"ids puuid-0 0 20".to_string())),
+            "count capped"
+        );
+        let p = svc.history("puuid-0", 1, 2).await.unwrap();
+        let ids: Vec<_> = p.matches.iter().map(|m| m.match_id.as_str()).collect();
+        assert_eq!(ids, ["M2", "M3"]);
+        assert!(p.has_more);
+        assert_eq!(p.start, 1);
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn stored_match_summaries_are_reused() {
+        let (fake, repo, svc) = setup();
+        let stored = parse_match(&body("M1", (1, "Annie"), true)).unwrap();
+        repo.put_match_summary(&stored).unwrap();
+        let p = svc.history("puuid-0", 0, 1).await.unwrap();
+        assert_eq!(p.matches[0].participants[0].champion_name, "Annie");
+        assert_eq!(fake.count("match "), 0);
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn rate_limited_history_is_an_error_and_not_cached() {
+        let (fake, _, svc) = setup();
+        fake.with(|s| s.match_err = Some(429));
+        assert!(matches!(
+            svc.history("puuid-0", 0, 20).await,
+            Err(PlayerError::RateLimited)
+        ));
+        fake.with(|s| s.match_err = None);
+        assert_eq!(
+            svc.history("puuid-0", 0, 20).await.unwrap().matches.len(),
+            4
+        );
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn vanished_match_is_skipped() {
+        let (fake, _, svc) = setup();
+        fake.with(|s| s.matches.remove("M2"));
+        let p = svc.history("puuid-0", 0, 20).await.unwrap();
+        assert_eq!(p.matches.len(), 3);
+    }
+
+    #[test]
+    fn summarize_skips_remakes_and_other_players() {
+        let mut a = parse_match(&body("A", (103, "Ahri"), true)).unwrap();
+        let b = parse_match(&body("B", (103, "Ahri"), false)).unwrap();
+        a.remake = true;
+        let (top, form) = summarize("puuid-0", &[a, b.clone()]);
+        assert_eq!(form, RecentForm { games: 1, wins: 0 });
+        assert_eq!(top.len(), 1);
+        let (top, form) = summarize("someone-else", &[b]);
+        assert!(top.is_empty());
+        assert_eq!(form.games, 0);
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn lp_refresh_stores_only_changes_of_recently_viewed_players() {
+        let (fake, repo, _) = setup();
+        let now = 100 * 86_400_000;
+        repo.touch_tracked("recent", now - 86_400_000).unwrap();
+        repo.touch_tracked("old", now - 8 * 86_400_000).unwrap();
+        assert_eq!(refresh_lp(&fake, &repo, now).await.unwrap(), 1);
+        assert_eq!(fake.count("ranked "), 1);
+        assert_eq!(fake.count("ranked recent"), 1);
+        // Unchanged 30 min later: nothing new, even past the 10-min window.
+        assert_eq!(refresh_lp(&fake, &repo, now + 1_800_000).await.unwrap(), 0);
+        fake.with(|s| s.ranked = vec![solo(68)]);
+        assert_eq!(refresh_lp(&fake, &repo, now + 3_600_000).await.unwrap(), 1);
+        let lps: Vec<u32> = repo
+            .lp_history("recent")
+            .unwrap()
+            .iter()
+            .map(|p| p.lp)
+            .collect();
+        assert_eq!(lps, [47, 68]);
+        fake.with(|s| s.ranked_err = Some(429));
+        assert!(matches!(
+            refresh_lp(&fake, &repo, now).await,
+            Err(PlayerError::RateLimited)
+        ));
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn profile_snapshot_dedupes_within_ten_minutes() {
+        let (fake, repo, svc) = setup();
+        svc.profile("Joueur 0", "EUW").await.unwrap();
+        tokio::time::advance(PROFILE_TTL + Duration::from_secs(1)).await;
+        // Same LP: the cache expired but the snapshot is not stored again
+        // (wall clock moved by less than 10 min).
+        svc.profile("Joueur 0", "EUW").await.unwrap();
+        assert_eq!(repo.lp_history("puuid-0").unwrap().len(), 1);
+        fake.with(|s| s.ranked = vec![solo(66)]);
+        tokio::time::advance(PROFILE_TTL + Duration::from_secs(1)).await;
+        svc.profile("Joueur 0", "EUW").await.unwrap();
+        assert_eq!(repo.lp_history("puuid-0").unwrap().len(), 2);
+    }
+}

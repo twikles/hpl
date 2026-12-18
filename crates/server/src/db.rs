@@ -1,6 +1,6 @@
 use std::sync::{Mutex, MutexGuard};
 
-use hpl_shared::{Bracket, Role, Skill, Tier};
+use hpl_shared::{Bracket, LpPoint, MatchSummary, Role, Skill, Tier};
 use rusqlite::{params, Connection, OptionalExtension, Row};
 use serde::de::DeserializeOwned;
 
@@ -58,7 +58,29 @@ CREATE TABLE IF NOT EXISTS builds(
   tier_rank INTEGER NOT NULL DEFAULT 6,
   PRIMARY KEY(match_id, champion_id)
 );
+CREATE TABLE IF NOT EXISTS match_summaries(
+  match_id TEXT PRIMARY KEY,
+  game_creation INTEGER NOT NULL,
+  body TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS lp_snapshots(
+  puuid TEXT NOT NULL,
+  at INTEGER NOT NULL,
+  tier TEXT NOT NULL,
+  division TEXT NOT NULL,
+  lp INTEGER NOT NULL,
+  wins INTEGER NOT NULL,
+  losses INTEGER NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_lp_puuid ON lp_snapshots(puuid, at);
+CREATE TABLE IF NOT EXISTS tracked_players(
+  puuid TEXT PRIMARY KEY,
+  last_viewed_at INTEGER NOT NULL
+);
 ";
+
+/// Most LP points returned for one player (the newest ones).
+const LP_POINTS_MAX: u32 = 500;
 
 /// Columns added after the first release: `(table, column, definition)`.
 /// Rows that predate them were all Diamond+ games, hence DEFAULT 6 (DIAMOND).
@@ -406,6 +428,109 @@ impl Repo {
             .lock()
             .query_row("SELECT MAX(game_creation) FROM matches", [], |r| r.get(0))?)
     }
+
+    /// Stores (or replaces) the compact form of a match-v5 body.
+    pub fn put_match_summary(&self, m: &MatchSummary) -> Result<()> {
+        self.lock().execute(
+            "INSERT OR REPLACE INTO match_summaries(match_id, game_creation, body) VALUES(?1, ?2, ?3)",
+            params![m.match_id, m.game_creation, json(m)?],
+        )?;
+        Ok(())
+    }
+
+    pub fn match_summary(&self, id: &str) -> Result<Option<MatchSummary>> {
+        let body: Option<String> = self
+            .lock()
+            .query_row(
+                "SELECT body FROM match_summaries WHERE match_id = ?1",
+                [id],
+                |r| r.get(0),
+            )
+            .optional()?;
+        body.map(|b| from_json(&b)).transpose()
+    }
+
+    /// Drops stored summaries of games started before `before_ms`.
+    pub fn prune_match_summaries(&self, before_ms: i64) -> Result<usize> {
+        Ok(self.lock().execute(
+            "DELETE FROM match_summaries WHERE game_creation < ?1",
+            [before_ms],
+        )?)
+    }
+
+    /// Records a solo/duo LP snapshot. Skipped (returns `false`) when it equals
+    /// the player's latest snapshot taken less than `dedupe_ms` earlier.
+    pub fn record_lp(&self, puuid: &str, p: &LpPoint, dedupe_ms: i64) -> Result<bool> {
+        let conn = self.lock();
+        let latest = conn
+            .query_row(
+                "SELECT at, tier, division, lp, wins, losses FROM lp_snapshots
+                 WHERE puuid = ?1 ORDER BY at DESC LIMIT 1",
+                [puuid],
+                read_lp,
+            )
+            .optional()?;
+        if let Some(l) = latest {
+            let same = (&l.tier, &l.division, l.lp, l.wins, l.losses)
+                == (&p.tier, &p.division, p.lp, p.wins, p.losses);
+            if same && p.at.saturating_sub(l.at) < dedupe_ms {
+                return Ok(false);
+            }
+        }
+        conn.execute(
+            "INSERT INTO lp_snapshots(puuid, at, tier, division, lp, wins, losses)
+             VALUES(?1, ?2, ?3, ?4, ?5, ?6, ?7)",
+            params![puuid, p.at, p.tier, p.division, p.lp, p.wins, p.losses],
+        )?;
+        Ok(true)
+    }
+
+    /// Solo/duo LP snapshots of `puuid`, oldest first (the newest 500).
+    pub fn lp_history(&self, puuid: &str) -> Result<Vec<LpPoint>> {
+        let conn = self.lock();
+        let mut st = conn.prepare(
+            "SELECT at, tier, division, lp, wins, losses FROM lp_snapshots
+             WHERE puuid = ?1 ORDER BY at DESC LIMIT ?2",
+        )?;
+        let mut v = st
+            .query_map(params![puuid, LP_POINTS_MAX], read_lp)?
+            .collect::<rusqlite::Result<Vec<_>>>()?;
+        v.reverse();
+        Ok(v)
+    }
+
+    /// Notes that someone looked at this player's profile (LP refresh list).
+    pub fn touch_tracked(&self, puuid: &str, at_ms: i64) -> Result<()> {
+        self.lock().execute(
+            "INSERT INTO tracked_players(puuid, last_viewed_at) VALUES(?1, ?2)
+             ON CONFLICT(puuid) DO UPDATE SET last_viewed_at = excluded.last_viewed_at",
+            params![puuid, at_ms],
+        )?;
+        Ok(())
+    }
+
+    /// Players whose profile was viewed at or after `since_ms`.
+    pub fn tracked_since(&self, since_ms: i64) -> Result<Vec<String>> {
+        let conn = self.lock();
+        let mut st = conn.prepare(
+            "SELECT puuid FROM tracked_players WHERE last_viewed_at >= ?1 ORDER BY puuid",
+        )?;
+        let v = st
+            .query_map([since_ms], |r| r.get(0))?
+            .collect::<rusqlite::Result<Vec<String>>>()?;
+        Ok(v)
+    }
+}
+
+fn read_lp(r: &Row) -> rusqlite::Result<LpPoint> {
+    Ok(LpPoint {
+        at: r.get(0)?,
+        tier: r.get(1)?,
+        division: r.get(2)?,
+        lp: r.get(3)?,
+        wins: r.get(4)?,
+        losses: r.get(5)?,
+    })
 }
 
 struct Raw {
@@ -747,5 +872,74 @@ mod tests {
         assert_eq!(r.next_player_in(Tier::Gold).unwrap().as_deref(), Some("g2"));
         r.mark_player_crawled("g2", 50).unwrap();
         assert_eq!(r.next_player_in(Tier::Gold).unwrap().as_deref(), Some("g2"));
+    }
+
+    fn lp(at: i64, lp: u32, wins: u32) -> LpPoint {
+        LpPoint {
+            at,
+            tier: "GOLD".into(),
+            division: "II".into(),
+            lp,
+            wins,
+            losses: 10,
+        }
+    }
+
+    #[test]
+    fn lp_snapshot_dedupe_within_ten_minutes() {
+        let r = Repo::open(":memory:").unwrap();
+        let ten_min = 10 * 60_000;
+        assert!(r.record_lp("p", &lp(0, 40, 20), ten_min).unwrap());
+        // Same values 5 min later: skipped.
+        assert!(!r.record_lp("p", &lp(300_000, 40, 20), ten_min).unwrap());
+        // Changed values: kept at once.
+        assert!(r.record_lp("p", &lp(360_000, 58, 21), ten_min).unwrap());
+        // Same values, but more than 10 min after the latest: kept.
+        assert!(r
+            .record_lp("p", &lp(360_000 + ten_min, 58, 21), ten_min)
+            .unwrap());
+        // Another player is independent.
+        assert!(r.record_lp("q", &lp(1, 40, 20), ten_min).unwrap());
+        let h = r.lp_history("p").unwrap();
+        assert_eq!(
+            h.iter().map(|p| (p.at, p.lp)).collect::<Vec<_>>(),
+            [(0, 40), (360_000, 58), (960_000, 58)]
+        );
+        assert!(r.lp_history("nobody").unwrap().is_empty());
+    }
+
+    #[test]
+    fn match_summary_round_trips_and_prunes_by_age() {
+        let r = Repo::open(":memory:").unwrap();
+        let m = MatchSummary {
+            match_id: "EUW1_1".into(),
+            queue_id: 420,
+            game_creation: 1_000,
+            duration_s: 1800,
+            remake: false,
+            participants: vec![],
+        };
+        assert_eq!(r.match_summary("EUW1_1").unwrap(), None);
+        r.put_match_summary(&m).unwrap();
+        assert_eq!(r.match_summary("EUW1_1").unwrap(), Some(m.clone()));
+        r.put_match_summary(&MatchSummary {
+            match_id: "EUW1_2".into(),
+            game_creation: 5_000,
+            ..m
+        })
+        .unwrap();
+        assert_eq!(r.prune_match_summaries(2_000).unwrap(), 1);
+        assert_eq!(r.match_summary("EUW1_1").unwrap(), None);
+        assert!(r.match_summary("EUW1_2").unwrap().is_some());
+    }
+
+    #[test]
+    fn tracked_players_by_last_view() {
+        let r = Repo::open(":memory:").unwrap();
+        r.touch_tracked("a", 100).unwrap();
+        r.touch_tracked("b", 50).unwrap();
+        r.touch_tracked("b", 200).unwrap();
+        assert_eq!(r.tracked_since(150).unwrap(), ["b"]);
+        assert_eq!(r.tracked_since(0).unwrap(), ["a", "b"]);
     }
 }

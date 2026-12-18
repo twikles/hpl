@@ -7,6 +7,9 @@ use hpl_server::config::Config;
 use hpl_server::db::Repo;
 use hpl_server::ddragon::DDragon;
 use hpl_server::http::{router, AppDeps, StatsService};
+use hpl_server::player::service::PlayerService;
+use hpl_server::riot::client::RiotClient;
+use hpl_server::riot::rate_limiter::{Priority, RateLimiter};
 use hpl_server::types::BuildRow;
 use hpl_shared::{CrawlerStatus, Role, Skill, Tier};
 use http_body_util::BodyExt;
@@ -76,23 +79,40 @@ async fn app_with(
     seed_fn: impl Fn(&Repo),
 ) -> Router {
     let server = MockServer::start().await;
+    let app = app_on(&server, version, access, min_games, seed_fn).await;
+    // The mock server must outlive the router.
+    Box::leak(Box::new(server));
+    app
+}
+
+/// Router whose Data Dragon and Riot API are both `server`.
+async fn app_on(
+    server: &MockServer,
+    version: &str,
+    access: &[&str],
+    min_games: u32,
+    seed_fn: impl Fn(&Repo),
+) -> Router {
     Mock::given(method("GET"))
         .and(path("/api/versions.json"))
         .respond_with(ResponseTemplate::new(200).set_body_json(json!([version])))
-        .mount(&server)
+        .mount(server)
         .await;
     let repo = Arc::new(Repo::open(":memory:").unwrap());
     seed_fn(&repo);
     let ddragon = Arc::new(DDragon::new(Some(server.uri())));
-    // The mock server must outlive the router.
-    Box::leak(Box::new(server));
     let mut env = std::collections::HashMap::new();
     env.insert("RIOT_API_KEY".to_string(), "k".to_string());
     env.insert("ACCESS_KEYS".to_string(), access.join(","));
     env.insert("MIN_GAMES".to_string(), min_games.to_string());
     let cfg = Arc::new(Config::from_env_map(&env).unwrap());
+    let limiter = Arc::new(RateLimiter::new(cfg.rate_limits.clone()));
+    let riot = RiotClient::new(&cfg, limiter)
+        .with_bases(server.uri(), server.uri())
+        .with_priority(Priority::Interactive);
     router(AppDeps {
         stats: Arc::new(StatsService::new(repo.clone(), ddragon.clone(), min_games)),
+        players: Arc::new(PlayerService::new(riot, repo.clone())),
         repo,
         ddragon,
         crawler_status: Arc::new(RwLock::new(CrawlerStatus::Ok)),
@@ -365,4 +385,126 @@ async fn meta_total_counts_every_tier_and_lists_brackets() {
         json!({"ALL": 15, "SILVER": 14, "GOLD": 12, "PLATINUM": 9,
                "EMERALD": 5, "DIAMOND": 5, "MASTER": 5})
     );
+}
+
+fn full_match(id: &str) -> Value {
+    let mut m: Value = serde_json::from_str(include_str!("fixtures/match_full.json")).unwrap();
+    m["metadata"]["matchId"] = json!(id);
+    m
+}
+
+async fn mount_player(server: &MockServer) {
+    Mock::given(method("GET"))
+        .and(path("/riot/account/v1/accounts/by-riot-id/Joueur%200/EUW"))
+        .respond_with(ResponseTemplate::new(200).set_body_json(json!({
+            "puuid": "puuid-0", "gameName": "Joueur 0", "tagLine": "EUW"
+        })))
+        .mount(server)
+        .await;
+    Mock::given(method("GET"))
+        .and(path("/lol/summoner/v4/summoners/by-puuid/puuid-0"))
+        .respond_with(
+            ResponseTemplate::new(200)
+                .set_body_json(json!({"profileIconId": 7, "summonerLevel": 250})),
+        )
+        .mount(server)
+        .await;
+    Mock::given(method("GET"))
+        .and(path("/lol/league/v4/entries/by-puuid/puuid-0"))
+        .respond_with(ResponseTemplate::new(200).set_body_json(json!([{
+            "queueType": "RANKED_SOLO_5x5", "tier": "EMERALD", "rank": "IV",
+            "leaguePoints": 12, "wins": 40, "losses": 38
+        }])))
+        .mount(server)
+        .await;
+    Mock::given(method("GET"))
+        .and(path("/lol/match/v5/matches/by-puuid/puuid-0/ids"))
+        .respond_with(ResponseTemplate::new(200).set_body_json(json!(["EUW1_1", "EUW1_2"])))
+        .mount(server)
+        .await;
+    for id in ["EUW1_1", "EUW1_2"] {
+        Mock::given(method("GET"))
+            .and(path(format!("/lol/match/v5/matches/{id}")))
+            .respond_with(ResponseTemplate::new(200).set_body_json(full_match(id)))
+            .expect(1)
+            .mount(server)
+            .await;
+    }
+}
+
+#[tokio::test]
+async fn profile_history_and_lp_routes() {
+    let server = MockServer::start().await;
+    mount_player(&server).await;
+    let app = app_on(&server, "26.10.1", &["s"], 10, |_| {}).await;
+    let (st, _) = get(&app, "/v1/profile/Joueur%200/EUW", None).await;
+    assert_eq!(st, StatusCode::UNAUTHORIZED);
+
+    let (st, v) = get(&app, "/v1/profile/Joueur%200/EUW", Some("s")).await;
+    assert_eq!(st, StatusCode::OK, "{v}");
+    assert_eq!(v["puuid"], "puuid-0");
+    assert_eq!(v["gameName"], "Joueur 0");
+    assert_eq!(v["summonerLevel"], 250);
+    assert_eq!(v["solo"]["tier"], "EMERALD");
+    assert_eq!(v["solo"]["queue"], "solo");
+    assert_eq!(v["flex"], Value::Null);
+    assert_eq!(v["recent"], json!({"games": 2, "wins": 2}));
+    assert_eq!(v["topChampions"][0]["championName"], "Ahri");
+
+    let (st, v) = get(&app, "/v1/history/puuid-0?start=0&count=50", Some("s")).await;
+    assert_eq!(st, StatusCode::OK, "{v}");
+    assert_eq!(v["matches"].as_array().unwrap().len(), 2);
+    assert_eq!(v["hasMore"], false);
+    let m = &v["matches"][0];
+    assert_eq!(m["matchId"], "EUW1_1");
+    assert_eq!(m["durationS"], 1835);
+    assert_eq!(m["participants"].as_array().unwrap().len(), 10);
+    assert_eq!(m["participants"][0]["items"].as_array().unwrap().len(), 7);
+
+    let (st, v) = get(&app, "/v1/lp/puuid-0", Some("s")).await;
+    assert_eq!(st, StatusCode::OK);
+    assert_eq!(v["points"].as_array().unwrap().len(), 1);
+    assert_eq!(v["points"][0]["lp"], 12);
+    assert!(v["points"][0]["at"].is_number());
+    // Each match body was fetched once (`expect(1)`, checked on drop).
+}
+
+#[tokio::test]
+async fn unknown_player_is_404_with_a_french_message() {
+    let server = MockServer::start().await;
+    let app = app_on(&server, "26.10.1", &[], 10, |_| {}).await;
+    let (st, v) = get(&app, "/v1/profile/Personne/EUW", None).await;
+    assert_eq!(st, StatusCode::NOT_FOUND);
+    assert_eq!(v["error"], "not_found");
+    assert_eq!(v["message"], "Joueur introuvable : Personne#EUW");
+}
+
+#[tokio::test]
+async fn malformed_profile_or_history_requests_are_400() {
+    let server = MockServer::start().await;
+    let app = app_on(&server, "26.10.1", &[], 10, |_| {}).await;
+    let (st, v) = get(&app, "/v1/profile/ab/EUW", None).await;
+    assert_eq!(st, StatusCode::BAD_REQUEST);
+    assert_eq!(v["error"], "bad_request");
+    let (st, _) = get(&app, "/v1/history/puuid-0?count=abc", None).await;
+    assert_eq!(st, StatusCode::BAD_REQUEST);
+    let (st, _) = get(&app, "/v1/history/bad%20puuid", None).await;
+    assert_eq!(st, StatusCode::BAD_REQUEST);
+    let (st, v) = get(&app, "/v1/lp/someone", None).await;
+    assert_eq!(st, StatusCode::OK);
+    assert_eq!(v["points"], json!([]));
+}
+
+#[tokio::test]
+async fn riot_rate_limit_is_503_rate_limited() {
+    let server = MockServer::start().await;
+    Mock::given(method("GET"))
+        .and(path("/riot/account/v1/accounts/by-riot-id/Joueur/EUW"))
+        .respond_with(ResponseTemplate::new(429).insert_header("Retry-After", "1"))
+        .mount(&server)
+        .await;
+    let app = app_on(&server, "26.10.1", &[], 10, |_| {}).await;
+    let (st, v) = get(&app, "/v1/profile/Joueur/EUW", None).await;
+    assert_eq!(st, StatusCode::SERVICE_UNAVAILABLE);
+    assert_eq!(v["error"], "rate_limited");
 }

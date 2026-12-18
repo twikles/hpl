@@ -5,8 +5,9 @@ use hpl_server::crawler::crawler::Crawler;
 use hpl_server::db::Repo;
 use hpl_server::ddragon::DDragon;
 use hpl_server::http::{router, AppDeps, StatsService};
+use hpl_server::player::service::{run_lp_refresher, PlayerService};
 use hpl_server::riot::client::RiotClient;
-use hpl_server::riot::rate_limiter::RateLimiter;
+use hpl_server::riot::rate_limiter::{Priority, RateLimiter};
 use hpl_shared::CrawlerStatus;
 use tokio_util::sync::CancellationToken;
 
@@ -71,10 +72,21 @@ async fn main() {
     ));
 
     let cancel = CancellationToken::new();
+    // One limiter for the whole Riot key: players' requests (interactive)
+    // go ahead of the crawler and of the LP refresh (background).
+    let limiter = Arc::new(RateLimiter::new(cfg.rate_limits.clone()));
+    let players = Arc::new(PlayerService::new(
+        RiotClient::new(&cfg, limiter.clone()).with_priority(Priority::Interactive),
+        repo.clone(),
+    ));
+    let lp_task = tokio::spawn(run_lp_refresher(
+        RiotClient::new(&cfg, limiter.clone()),
+        repo.clone(),
+        cancel.clone(),
+    ));
     let mut crawler_task = None;
     let crawler_status = if cfg.crawler_enabled {
-        let limiter = Arc::new(RateLimiter::new(cfg.rate_limits.clone()));
-        let riot = RiotClient::new(&cfg, limiter);
+        let riot = RiotClient::new(&cfg, limiter.clone());
         let crawler = Crawler::new(riot, repo.clone(), ddragon.clone(), cfg.clone());
         let status = crawler.status_handle();
         crawler_task = Some(tokio::spawn(crawler.run(cancel.clone())));
@@ -91,6 +103,7 @@ async fn main() {
         ddragon,
         crawler_status,
         cfg: Arc::new(cfg),
+        players,
     });
     let listener = match tokio::net::TcpListener::bind(("0.0.0.0", port)).await {
         Ok(l) => l,
@@ -116,5 +129,6 @@ async fn main() {
     if let Some(t) = crawler_task {
         let _ = t.await;
     }
+    let _ = lp_task.await;
     tracing::info!("arrêt terminé");
 }
