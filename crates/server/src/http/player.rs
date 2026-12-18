@@ -1,0 +1,111 @@
+//! Player routes: profile, match history, LP curve.
+
+use std::collections::HashMap;
+
+use axum::extract::{Path, Query, State};
+use axum::http::StatusCode;
+use axum::response::{IntoResponse, Response};
+use axum::routing::get;
+use axum::{Json, Router};
+use hpl_shared::{
+    HistoryPage, LpHistory, PlayerProfile, RiotId, HISTORY_PAGE_DEFAULT, HISTORY_PAGE_MAX,
+};
+
+use super::{bad_request, error_with_message, ApiError, AppDeps};
+use crate::player::service::PlayerError;
+
+pub fn routes() -> Router<AppDeps> {
+    Router::new()
+        .route("/profile/{game_name}/{tag_line}", get(profile))
+        .route("/history/{puuid}", get(history))
+        .route("/lp/{puuid}", get(lp))
+}
+
+fn player_error(e: PlayerError, riot_id: Option<&RiotId>) -> Response {
+    match e {
+        PlayerError::NotFound => error_with_message(
+            StatusCode::NOT_FOUND,
+            "not_found",
+            match riot_id {
+                Some(id) => format!("Joueur introuvable : {id}"),
+                None => "Joueur introuvable".to_string(),
+            },
+        ),
+        PlayerError::RateLimited => error_with_message(
+            StatusCode::SERVICE_UNAVAILABLE,
+            "rate_limited",
+            "Quota de l'API Riot atteint, réessayez dans un instant.".to_string(),
+        ),
+        PlayerError::Riot(e) => {
+            tracing::warn!("API Riot : {}", crate::error_chain(&e));
+            error_with_message(
+                StatusCode::BAD_GATEWAY,
+                "riot_unavailable",
+                "L'API Riot ne répond pas, réessayez plus tard.".to_string(),
+            )
+        }
+        PlayerError::Db(e) => ApiError::Db(e).into_response(),
+    }
+}
+
+/// A puuid as Riot issues them (78 characters of base64url).
+fn valid_puuid(p: &str) -> bool {
+    (1..=100).contains(&p.len())
+        && p.bytes()
+            .all(|b| b.is_ascii_alphanumeric() || b == b'-' || b == b'_')
+}
+
+async fn profile(
+    State(deps): State<AppDeps>,
+    Path((game_name, tag_line)): Path<(String, String)>,
+) -> Result<Json<PlayerProfile>, Response> {
+    let id = RiotId::parse(&format!("{game_name}#{tag_line}"))
+        .ok_or_else(|| bad_request("Riot ID invalide (attendu : Nom#TAG)."))?;
+    deps.players
+        .profile(&id.game_name, &id.tag_line)
+        .await
+        .map(Json)
+        .map_err(|e| player_error(e, Some(&id)))
+}
+
+async fn history(
+    State(deps): State<AppDeps>,
+    Path(puuid): Path<String>,
+    Query(q): Query<HashMap<String, String>>,
+) -> Result<Json<HistoryPage>, Response> {
+    if !valid_puuid(&puuid) {
+        return Err(bad_request("Identifiant de joueur invalide."));
+    }
+    let number = |key: &str, default: u32| match q.get(key) {
+        None => Ok(default),
+        Some(v) => v
+            .parse::<u32>()
+            .map_err(|_| bad_request("Paramètres start/count invalides.")),
+    };
+    let start = number("start", 0)?;
+    let count = number("count", HISTORY_PAGE_DEFAULT)?.clamp(1, HISTORY_PAGE_MAX);
+    if start > 1000 {
+        return Err(bad_request("Paramètres start/count invalides."));
+    }
+    deps.players
+        .history(&puuid, start, count)
+        .await
+        .map(Json)
+        .map_err(|e| player_error(e, None))
+}
+
+async fn lp(
+    State(deps): State<AppDeps>,
+    Path(puuid): Path<String>,
+) -> Result<Json<LpHistory>, Response> {
+    if !valid_puuid(&puuid) {
+        return Err(bad_request("Identifiant de joueur invalide."));
+    }
+    // SQLite is synchronous: keep it off the async workers.
+    let players = deps.players.clone();
+    tokio::task::spawn_blocking(move || players.lp(&puuid))
+        .await
+        .map_err(|e| ApiError::Task(e).into_response())?
+        .map(Json)
+        .map_err(|e| player_error(e, None))
+}
