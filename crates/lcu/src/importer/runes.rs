@@ -46,7 +46,7 @@ pub async fn import_runes(lcu: &LcuClient, title: &str, page: &RunePage) -> Resu
         .chain(page.shard_ids.iter())
         .copied()
         .collect();
-    let mut body = json!({
+    let body = json!({
         "name": title,
         "primaryStyleId": page.primary_style_id,
         "subStyleId": page.sub_style_id,
@@ -62,13 +62,23 @@ pub async fn import_runes(lcu: &LcuClient, title: &str, page: &RunePage) -> Resu
         let current = editable_pages()
             .find(|p| flag(p, "current"))
             .or_else(|| editable_pages().find(|p| flag(p, "isActive")));
-        let current = current.filter(|p| flag(p, "isDeletable")).and_then(id_of);
-        let Some(id) = current else {
+        let current = current.filter(|p| flag(p, "isDeletable"));
+        let Some((id, mut full)) = current.and_then(|p| Some((id_of(p)?, p.clone()))) else {
             return Err(LcuError::Import(
                 "no free rune page slot and the current page is not editable and deletable".into(),
             ));
         };
-        body["id"] = json!(id);
+        // Start from the full page object the client gave us; overwrite only
+        // the HPL fields and keep `id` and every other field verbatim.
+        let Some(obj) = full.as_object_mut() else {
+            return Err(LcuError::Import("rune page is not a JSON object".into()));
+        };
+        if let Some(src) = body.as_object() {
+            for (k, v) in src {
+                obj.insert(k.clone(), v.clone());
+            }
+        }
+        let body = full;
         lcu.send(
             Method::PUT,
             &format!("/lol-perks/v1/pages/{id}"),
