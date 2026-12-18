@@ -1757,6 +1757,7 @@ name = "hpl-server"
 version = "0.2.0"
 dependencies = [
  "axum",
+ "futures-util",
  "hpl-shared",
  "http-body-util",
  "reqwest 0.12.28",

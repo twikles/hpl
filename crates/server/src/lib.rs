@@ -4,6 +4,7 @@ pub mod crawler;
 pub mod db;
 pub mod ddragon;
 pub mod http;
+pub mod player;
 pub mod riot;
 pub mod types;
 

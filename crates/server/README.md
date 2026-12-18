@@ -4,6 +4,14 @@ Le serveur explore les parties classées solo/duo (file 420) EUW de tous les ran
 
 Chaque partie garde le rang du joueur exploré dont elle vient (approximation : le matchmaking réunit des joueurs de niveau proche). `GET /v1/stats/{championId}?role=mid&tier=GOLD` ne garde que les parties de ce rang et au-dessus ; valeurs de `tier` : `ALL` (tout, fer et bronze compris), `SILVER`, `GOLD`, `PLATINUM`, `EMERALD`, `DIAMOND`, `MASTER`. Sans `tier`, c'est `DIAMOND` (comportement d'avant les tranches) ; une autre valeur répond 400. Une base existante est migrée au démarrage : ses parties comptent comme Diamant.
 
+### Profils et historique
+
+- `GET /v1/profile/{nom}/{tag}` : compte (account-v1), niveau et icône (summoner-v4), rangs solo/duo et flexible (league-v4), champions les plus joués et winrate sur les 20 dernières parties. Riot ID inconnu : 404 `{"error":"not_found","message":"Joueur introuvable : Nom#TAG"}`.
+- `GET /v1/history/{puuid}?start=0&count=20` : parties récentes, toutes files, avec les dix joueurs (`count` 20 max). Les parties déjà lues (par l'historique ou par le crawler) sont gardées en base sous forme compacte, 60 jours.
+- `GET /v1/lp/{puuid}` : courbe de LP solo/duo. Un relevé est pris à chaque profil consulté (sauf s'il est identique au précédent de moins de 10 min) et toutes les 30 min pour les joueurs consultés dans les 7 derniers jours (seulement s'il a changé).
+
+Profil et historique restent 2 min en cache. Quota Riot atteint : 503 `{"error":"rate_limited"}`. Les requêtes des joueurs passent avant le crawler : il laisse 10 % de chaque fenêtre de `RATE_LIMITS` libres et attend tant qu'une requête d'un joueur patiente.
+
 ## Installation sur le serveur maison
 
 Prérequis : Docker et Docker Compose, plus une clé développeur Riot (https://developer.riotgames.com).
