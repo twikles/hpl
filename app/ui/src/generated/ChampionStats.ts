@@ -4,6 +4,7 @@ import type { Rated } from "./Rated";
 import type { Role } from "./Role";
 import type { RunePage } from "./RunePage";
 import type { Skill } from "./Skill";
+import type { Tier } from "./Tier";
 
 export type ChampionStats = { championId: number, role: Role, patch: string, fromPreviousPatch: boolean, lowData: boolean, games: number, winRate: number, pickRate: number, banRate: number, runes: Rated<RunePage>, spells: Rated<[number, number]>, startItems: Rated<Array<number>>, coreItems: Rated<Array<number>>, coreTimingsMin: Array<number>, boots: Rated<number> | null, 
 /**
@@ -14,4 +15,10 @@ skillPath: Rated<Array<Skill>>, skillMaxOrder: [Skill, Skill, Skill],
  * Tranche de rang des parties agrégées. Absent chez un serveur d'avant
  * les tranches, dont les stats sont Diamant+.
  */
-bracket: Bracket, };
+bracket: Bracket, 
+/**
+ * Palier maximum inclus de la tranche (Auto), `null` sans borne. Absent
+ * chez un serveur qui ne connaît pas les bornes : sa tranche est alors
+ * bien « `bracket` et au-dessus ».
+ */
+bracketMax: Tier | null, };

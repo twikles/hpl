@@ -13,7 +13,7 @@ use hpl_lcu::{
     discover_credentials, ensure_crypto_provider, spawn_connection, spawn_orchestrator, Command,
     Discover, ImporterFactory, LcuCredentials, LcuImporter, LcuRank, StaticData, StatsClient,
 };
-use hpl_shared::{AppState, Bracket, LcuState, Role, Settings};
+use hpl_shared::{AppState, LcuState, Role, Settings, TierRange};
 use serde::Serialize;
 use settings::SettingsError;
 use std::path::PathBuf;
@@ -124,7 +124,7 @@ async fn send(core: &Core, command: Command) -> Result<(), CommandError> {
         .map_err(|_| CommandError::CoreStopped)
 }
 
-fn initial_state(bracket: Bracket) -> AppState {
+fn initial_state(bracket: TierRange) -> AppState {
     AppState {
         lcu: LcuState::Disconnected,
         selection: None,
@@ -135,7 +135,8 @@ fn initial_state(bracket: Bracket) -> AppState {
         last_import: None,
         labels: None,
         patch: None,
-        bracket,
+        bracket: bracket.min,
+        bracket_max: bracket.max,
     }
 }
 
@@ -319,7 +320,7 @@ fn setup(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>> {
     let loaded = settings::load(&config_dir);
     apply_autostart(app.handle(), loaded.launch_at_startup);
     // Auto avant de connaître le rang du joueur : tous les rangs.
-    let bracket = Bracket::resolve(loaded.stats_bracket, None);
+    let bracket = TierRange::resolve(loaded.stats_bracket, None);
     let settings = Arc::new(RwLock::new(loaded));
 
     let (command_tx, command_rx) = mpsc::channel(16);
@@ -400,7 +401,7 @@ mod tests {
         assert!(needs_refresh(&old, &other(|s| s.access_key = "k".into())));
         assert!(needs_refresh(
             &old,
-            &other(|s| s.stats_bracket = Some(Bracket::Gold))
+            &other(|s| s.stats_bracket = Some(hpl_shared::Bracket::Gold))
         ));
         assert!(!needs_refresh(&old, &other(|s| s.auto_import = false)));
     }

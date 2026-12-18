@@ -146,7 +146,7 @@ export default function Settings() {
             <select
               id="stats-bracket"
               className="text-input"
-              title="Auto : ton rang en solo/duo et au-dessus (Tous si non classé)"
+              title="Auto : ton rang en solo/duo et le rang juste au-dessus (ex. Argent–Or ; Diamant+ et Maître+ en haut ; Tous si non classé)"
               value={form.statsBracket ?? AUTO}
               onChange={(e) => set("statsBracket", e.target.value === AUTO ? null : (e.target.value as Bracket))}
             >

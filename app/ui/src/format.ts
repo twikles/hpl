@@ -3,6 +3,7 @@ import type { Labels } from "./generated/Labels";
 import type { Role } from "./generated/Role";
 import type { Skill } from "./generated/Skill";
 import type { StatsErrorKind } from "./generated/StatsErrorKind";
+import type { Tier } from "./generated/Tier";
 
 const pctFmt = new Intl.NumberFormat("fr-FR", {
   style: "percent",
@@ -123,8 +124,37 @@ export const BRACKET_OPTIONS: readonly { value: Bracket; label: string }[] = [
   { value: "MASTER", label: "Maître+" },
 ];
 
-/** Libellé court de l'en-tête : « or+ », « tous »… */
-export function bracketTag(b: Bracket): string {
-  const label = BRACKET_OPTIONS.find((o) => o.value === b)?.label ?? b;
+export const TIER_LABELS: Record<Tier, string> = {
+  IRON: "Fer",
+  BRONZE: "Bronze",
+  SILVER: "Argent",
+  GOLD: "Or",
+  PLATINUM: "Platine",
+  EMERALD: "Émeraude",
+  DIAMOND: "Diamant",
+  MASTER: "Maître",
+  GRANDMASTER: "Grand maître",
+  CHALLENGER: "Challenger",
+};
+
+/** Plus bas palier d'une tranche (`ALL` commence au fer). */
+const BRACKET_MIN_TIER: Record<Bracket, Tier> = {
+  ALL: "IRON",
+  SILVER: "SILVER",
+  GOLD: "GOLD",
+  PLATINUM: "PLATINUM",
+  EMERALD: "EMERALD",
+  DIAMOND: "DIAMOND",
+  MASTER: "MASTER",
+};
+
+/**
+ * Libellé court de l'en-tête : « or+ », « tous »… ; avec un palier maximum
+ * (Auto), la tranche bornée : « argent–or », « fer–argent ».
+ */
+export function bracketTag(b: Bracket, max?: Tier | null): string {
+  const label = max
+    ? `${TIER_LABELS[BRACKET_MIN_TIER[b]]}–${TIER_LABELS[max]}`
+    : (BRACKET_OPTIONS.find((o) => o.value === b)?.label ?? b);
   return label.toLocaleLowerCase("fr-FR");
 }

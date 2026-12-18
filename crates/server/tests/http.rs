@@ -284,6 +284,42 @@ async fn tier_param_selects_the_bracket_and_above() {
 }
 
 #[tokio::test]
+async fn max_param_bounds_the_bracket() {
+    let app = app_with("26.10.1", &[], 1, ladder).await;
+    for (q, games, max) in [
+        ("tier=SILVER&max=GOLD", 5, json!("GOLD")),
+        ("tier=SILVER&max=gold", 5, json!("GOLD")),
+        ("tier=ALL&max=SILVER", 3, json!("SILVER")),
+        ("tier=GOLD&max=GOLD", 3, json!("GOLD")),
+        ("tier=EMERALD&max=DIAMOND", 0, json!("DIAMOND")),
+        ("tier=MASTER&max=CHALLENGER", 5, json!("CHALLENGER")),
+        // Backward compatible: no `max`, no upper bound.
+        ("tier=SILVER", 14, json!(null)),
+    ] {
+        let (st, v) = get(&app, &format!("/v1/stats/103?role=mid&{q}"), None).await;
+        if games == 0 {
+            assert_eq!(st, StatusCode::NOT_FOUND, "{q}");
+            continue;
+        }
+        assert_eq!(st, StatusCode::OK, "{q}");
+        assert_eq!(v["games"], games, "{q}");
+        assert_eq!(v["bracketMax"], max, "{q}");
+        assert_eq!(v["pickRate"], 1.0, "{q}");
+    }
+    // The cache keeps bounded and unbounded apart.
+    let (_, v) = get(&app, "/v1/stats/103?role=mid&tier=SILVER", None).await;
+    assert_eq!(v["games"], 14);
+    for uri in [
+        "/v1/stats/103?tier=GOLD&max=SILVER",
+        "/v1/stats/103?tier=GOLD&max=",
+        "/v1/stats/103?tier=GOLD&max=or",
+    ] {
+        let (st, _) = get(&app, uri, None).await;
+        assert_eq!(st, StatusCode::BAD_REQUEST, "{uri}");
+    }
+}
+
+#[tokio::test]
 async fn missing_tier_means_diamond() {
     let app = app_with("26.10.1", &[], 1, ladder).await;
     let (st, v) = get(&app, "/v1/stats/103?role=mid", None).await;

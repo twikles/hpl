@@ -7,9 +7,14 @@ import type { LcuState } from "./LcuState";
 import type { Role } from "./Role";
 import type { Selection } from "./Selection";
 import type { StatsErrorKind } from "./StatsErrorKind";
+import type { Tier } from "./Tier";
 
 export type AppState = { lcu: LcuState, selection: Selection | null, role: Role | null, stats: ChampionStats | null, statsError: StatsErrorKind | null, loading: boolean, lastImport: LastImport | null, labels: Labels | null, patch: string | null, 
 /**
  * Tranche de rang demandée au serveur (réglage, ou Auto résolu).
  */
-bracket: Bracket, };
+bracket: Bracket, 
+/**
+ * Palier maximum inclus de la tranche demandée (Auto), `null` sans borne.
+ */
+bracketMax: Tier | null, };
