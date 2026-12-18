@@ -37,6 +37,8 @@ pub struct FakeState {
     pub fail_put_pages: bool,
     /// Ids passed to `DELETE /lol-perks/v1/pages/{id}`, in order.
     pub deleted_page_ids: Vec<u64>,
+    /// Bodies received by `PUT /lol-perks/v1/pages/{id}`, in order.
+    pub put_page_bodies: Vec<Value>,
     /// Test knob: serve an inventory without `ownedPageCount`.
     pub omit_owned_page_count: bool,
     next_page_id: u64,
@@ -263,6 +265,7 @@ async fn put_page(
     if st.fail_put_pages {
         return StatusCode::INTERNAL_SERVER_ERROR;
     }
+    st.put_page_bodies.push(body.clone());
     let Some(page) = st
         .pages
         .iter_mut()
