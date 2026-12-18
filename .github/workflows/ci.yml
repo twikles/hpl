@@ -49,6 +49,9 @@ jobs:
       - run: cargo fmt --all --check
       - run: cargo clippy --workspace --all-targets -- -D warnings
       - run: cargo test --workspace
+      # Les tests régénèrent les types TypeScript (ts-rs) : ils doivent être commités.
+      - name: Types TypeScript générés à jour
+        run: git diff --exit-code app/ui/src/generated
 
       - name: Image Docker du serveur
         run: docker build -f crates/server/Dockerfile .
@@ -76,16 +79,18 @@ jobs:
           cache: npm
           cache-dependency-path: app/ui/package-lock.json
 
-      - name: Dépendances UI
+      # `dist` est nécessaire pour compiler hpl-app (generate_context!) dès clippy.
+      - name: Dépendances et build de l'UI
         working-directory: app/ui
-        run: npm ci
+        run: |
+          npm ci
+          npm run build
 
       # Le code `cfg(windows)` de hpl-lcu n'est compilé que sur ce job :
       # une erreur ici est plus lisible que dans le build Tauri.
       - name: Vérification Windows de hpl-lcu
         run: cargo check -p hpl-lcu --all-targets
-      - name: Clippy Windows (informatif)
-        continue-on-error: true
+      - name: Clippy Windows
         run: cargo clippy -p hpl-lcu -p hpl-app --all-targets -- -D warnings
 
       - name: CLI Tauri
