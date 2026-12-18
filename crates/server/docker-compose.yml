@@ -7,5 +7,10 @@ services:
     volumes:
       - ./data:/data
     restart: unless-stopped
+    # DNS explicites : sous Windows, Cloudflare WARP / 1.1.1.1 peut casser la
+    # résolution relayée par Docker Desktop (Data Dragon injoignable).
+    dns:
+      - 1.1.1.1
+      - 8.8.8.8
     ports:
       - "8787:8787"
