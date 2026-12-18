@@ -143,22 +143,31 @@ fn patch_key(p: &str) -> Option<(u32, u32)> {
     Some((a.parse().ok()?, b.parse().ok()?))
 }
 
-/// Patches kept: `current` plus the previous one. The previous patch is the
-/// newest known patch older than `current`; with none known it is computed as
-/// major.minor-1 (when minor is 1 the season boundary is unknown, so only
-/// `current` is kept).
-fn allowed_patches(current: &str, known: &[String]) -> Vec<String> {
+/// Patches kept: `current` plus the newest `keep - 1` known patches older
+/// than it. With `keep` = 2 and no older patch known, the previous one is
+/// computed as major.minor-1 (when minor is 1 the season boundary is unknown,
+/// so only `current` is kept).
+fn allowed_patches(current: &str, known: &[String], keep: usize) -> Vec<String> {
     let Some(cur) = patch_key(current) else {
         return vec![current.to_string()];
     };
-    let previous = known
+    let mut older: Vec<(u32, u32)> = known
         .iter()
-        .filter(|p| patch_key(p).is_some_and(|k| k < cur))
-        .max_by_key(|p| patch_key(p))
-        .cloned()
-        .or_else(|| (cur.1 > 1).then(|| format!("{}.{}", cur.0, cur.1 - 1)));
+        .filter_map(|p| patch_key(p))
+        .filter(|k| *k < cur)
+        .collect();
+    older.sort_unstable_by(|a, b| b.cmp(a));
+    older.dedup();
     let mut v = vec![current.to_string()];
-    v.extend(previous);
+    v.extend(
+        older
+            .iter()
+            .take(keep.saturating_sub(1))
+            .map(|(a, b)| format!("{a}.{b}")),
+    );
+    if keep == 2 && older.is_empty() && cur.1 > 1 {
+        v.push(format!("{}.{}", cur.0, cur.1 - 1));
+    }
     v
 }
 
@@ -293,7 +302,7 @@ impl<R: RiotApi> Crawler<R> {
                 return Err(CrawlError::DDragon);
             }
         };
-        let allowed = allowed_patches(&current, &self.repo.patches()?);
+        let allowed = allowed_patches(&current, &self.repo.patches()?, self.cfg.keep_patches);
         Ok((current, allowed))
     }
 
@@ -856,11 +865,17 @@ mod tests {
     #[tokio::test(start_paused = true)]
     async fn previous_patch_comes_from_known_patches_then_computed() {
         assert_eq!(
-            allowed_patches("26.10", &["26.10".into(), "26.8".into()]),
+            allowed_patches("26.10", &["26.10".into(), "26.8".into()], 2),
             ["26.10", "26.8"]
         );
-        assert_eq!(allowed_patches("26.10", &[]), ["26.10", "26.9"]);
-        assert_eq!(allowed_patches("26.1", &[]), ["26.1"]);
+        assert_eq!(allowed_patches("26.10", &[], 2), ["26.10", "26.9"]);
+        assert_eq!(allowed_patches("26.1", &[], 2), ["26.1"]);
+        let known: Vec<String> = ["26.10", "26.9", "26.8", "26.7"].map(String::from).into();
+        assert_eq!(allowed_patches("26.10", &known, 1), ["26.10"]);
+        assert_eq!(
+            allowed_patches("26.10", &known, 3),
+            ["26.10", "26.9", "26.8"]
+        );
     }
 
     #[tokio::test(start_paused = true)]

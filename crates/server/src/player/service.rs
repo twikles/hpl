@@ -29,8 +29,6 @@ pub const LP_DEDUPE_MS: i64 = 10 * 60_000;
 /// Background LP refresh period, and how long a viewed player stays in it.
 pub const LP_REFRESH_EVERY: Duration = Duration::from_secs(30 * 60);
 pub const LP_TRACK_FOR_MS: i64 = 7 * 86_400_000;
-/// Stored match summaries older than this are pruned.
-pub const SUMMARY_KEEP_MS: i64 = 30 * 86_400_000;
 /// Summaries deleted per statement by the purge (the DB lock is released
 /// between batches).
 pub const PRUNE_BATCH: usize = 200;
@@ -385,6 +383,9 @@ pub async fn prune_summaries(repo: &Arc<Repo>, before_ms: i64) -> Result<usize, 
         .await?;
         total += n;
         if n < PRUNE_BATCH {
+            if total > 0 {
+                blocking(repo, |r| r.incremental_vacuum(1000)).await?;
+            }
             return Ok(total);
         }
         tokio::time::sleep(Duration::from_millis(50)).await;
@@ -393,7 +394,13 @@ pub async fn prune_summaries(repo: &Arc<Repo>, before_ms: i64) -> Result<usize, 
 
 /// Refreshes LP every 30 min and prunes old match summaries daily, until
 /// `cancel`. `riot` should use background priority.
-pub async fn run_lp_refresher<R: PlayerApi>(riot: R, repo: Arc<Repo>, cancel: CancellationToken) {
+pub async fn run_lp_refresher<R: PlayerApi>(
+    riot: R,
+    repo: Arc<Repo>,
+    summary_keep_days: u32,
+    cancel: CancellationToken,
+) {
+    let keep_ms = i64::from(summary_keep_days) * 86_400_000;
     let mut last_prune: Option<Instant> = None;
     loop {
         tokio::select! {
@@ -402,7 +409,7 @@ pub async fn run_lp_refresher<R: PlayerApi>(riot: R, repo: Arc<Repo>, cancel: Ca
         }
         let now = now_ms();
         if last_prune.is_none_or(|t| t.elapsed() >= Duration::from_secs(86_400)) {
-            match prune_summaries(&repo, now - SUMMARY_KEEP_MS).await {
+            match prune_summaries(&repo, now - keep_ms).await {
                 Ok(n) if n > 0 => tracing::info!("{n} résumés de parties purgés"),
                 Ok(_) => {}
                 Err(e) => tracing::warn!("purge des résumés : {e}"),
@@ -745,6 +752,22 @@ mod tests {
             .match_summary(&format!("X{}", PRUNE_BATCH * 2))
             .unwrap()
             .is_some());
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn year_old_summaries_are_purged_and_recent_ones_kept() {
+        let repo = Arc::new(Repo::open(":memory:").unwrap());
+        let now = 1_000 * 86_400_000_i64;
+        let keep_ms = 365 * 86_400_000_i64;
+        for (id, age_days) in [("old", 366), ("edge", 364), ("new", 1)] {
+            let mut m = parse_match(&body(id, (1, "A"), true)).unwrap();
+            m.game_creation = now - age_days * 86_400_000;
+            repo.put_match_summary(&m).unwrap();
+        }
+        assert_eq!(prune_summaries(&repo, now - keep_ms).await.unwrap(), 1);
+        assert!(repo.match_summary("old").unwrap().is_none());
+        assert!(repo.match_summary("edge").unwrap().is_some());
+        assert!(repo.match_summary("new").unwrap().is_some());
     }
 
     #[tokio::test(start_paused = true)]
