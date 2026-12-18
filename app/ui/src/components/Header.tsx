@@ -1,8 +1,9 @@
 import UpdateBanner from "./UpdateBanner";
 import { bracketTag } from "../format";
 import type { AppState } from "../generated/AppState";
+import { TABS, tabLabel, type Tab } from "../tabs";
 
-export type Tab = "selection" | "profile" | "history" | "settings";
+export type { Tab };
 
 interface Props {
   state: AppState | null;
@@ -26,18 +27,17 @@ export default function Header({ state, tab, onTab }: Props) {
         HPL<span>_</span>
       </div>
       <nav className="tabs" aria-label="Écrans">
-        <button type="button" className="tab" aria-current={current("selection")} onClick={() => onTab("selection")}>
-          Sélection
-        </button>
-        <button type="button" className="tab" aria-current={current("profile")} onClick={() => onTab("profile")}>
-          Profil
-        </button>
-        <button type="button" className="tab" aria-current={current("history")} onClick={() => onTab("history")}>
-          Historique
-        </button>
-        <button type="button" className="tab" aria-current={current("settings")} onClick={() => onTab("settings")}>
-          Réglages
-        </button>
+        {TABS.map((def) => (
+          <button
+            key={def.id}
+            type="button"
+            className="tab"
+            aria-current={current(def.id)}
+            onClick={() => onTab(def.id)}
+          >
+            {tabLabel(def.labelKey)}
+          </button>
+        ))}
       </nav>
       <div className="spacer" />
       <UpdateBanner />
