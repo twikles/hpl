@@ -21,18 +21,25 @@ struct State {
     paused_until: Option<Instant>,
     /// Interactive requests currently waiting in [`RateLimiter::acquire_as`].
     interactive_waiting: usize,
+    /// When the last background request was let through (for pacing).
+    last_background: Option<Instant>,
 }
 
-/// Slots of a window that background requests leave free (10 %), so that a
-/// player's request starts at once even while the crawler runs flat out.
-fn reserve(count: u32) -> usize {
-    (count / 10) as usize
+/// Share of every window that background requests may use (70 %). The other
+/// 30 % (6/1 s, 30/120 s with the personal key) stays free for the player.
+const BACKGROUND_SHARE_PERCENT: u32 = 70;
+
+/// Slots of a window available to background requests.
+fn background_cap(count: u32) -> usize {
+    ((count * BACKGROUND_SHARE_PERCENT / 100) as usize).max(1)
 }
 
 /// Sliding-window limiter: one window per configured limit, plus a manual
 /// pause. Interactive requests take priority over background ones: a
-/// background request waits while any interactive one is queued, and never
-/// uses the last 10 % of a window.
+/// background request waits while any interactive one is queued, never uses
+/// the last 30 % of a window (counting everything in it), and is paced evenly:
+/// at least `window / cap` apart, so its slots leave the window steadily
+/// instead of in a burst that would stall a player's request for a minute.
 pub struct RateLimiter {
     state: Mutex<State>,
 }
@@ -56,6 +63,7 @@ impl RateLimiter {
                 limits,
                 paused_until: None,
                 interactive_waiting: 0,
+                last_background: None,
             }),
         }
     }
@@ -85,6 +93,7 @@ impl RateLimiter {
                 if !interactive && st.interactive_waiting > 0 {
                     wait = Some(wait.map_or(now + YIELD_POLL, |w| w.max(now + YIELD_POLL)));
                 }
+                let mut spacing = Duration::ZERO;
                 for (limit, times) in st.limits.iter_mut() {
                     let window = Duration::from_secs(limit.seconds);
                     while let Some(front) = times.front() {
@@ -97,7 +106,9 @@ impl RateLimiter {
                     let cap = if interactive {
                         limit.count as usize
                     } else {
-                        limit.count as usize - reserve(limit.count)
+                        let cap = background_cap(limit.count);
+                        spacing = spacing.max(window / cap as u32);
+                        cap
                     };
                     if times.len() >= cap {
                         // The entry that leaves the window first frees the next slot.
@@ -106,8 +117,19 @@ impl RateLimiter {
                         wait = Some(wait.map_or(free_at, |w| w.max(free_at)));
                     }
                 }
+                if !interactive {
+                    if let Some(last) = st.last_background {
+                        let next = last + spacing;
+                        if next > now {
+                            wait = Some(wait.map_or(next, |w| w.max(next)));
+                        }
+                    }
+                }
                 match wait {
                     None => {
+                        if !interactive {
+                            st.last_background = Some(now);
+                        }
                         for (_, times) in st.limits.iter_mut() {
                             times.push_back(now);
                         }
@@ -141,10 +163,10 @@ mod tests {
             seconds: 1,
         }]);
         let t0 = Instant::now();
-        rl.acquire().await;
-        rl.acquire().await;
+        rl.acquire_as(Priority::Interactive).await;
+        rl.acquire_as(Priority::Interactive).await;
         assert!(t0.elapsed() < Duration::from_millis(10));
-        rl.acquire().await;
+        rl.acquire_as(Priority::Interactive).await;
         assert!(t0.elapsed() >= Duration::from_secs(1));
     }
 
@@ -156,7 +178,7 @@ mod tests {
         }]);
         let t0 = Instant::now();
         rl.pause_for(Duration::from_secs(5));
-        rl.acquire().await;
+        rl.acquire_as(Priority::Interactive).await;
         assert!(t0.elapsed() >= Duration::from_secs(5));
     }
 
@@ -174,7 +196,7 @@ mod tests {
         ]);
         let t0 = Instant::now();
         for _ in 0..4 {
-            rl.acquire().await;
+            rl.acquire_as(Priority::Interactive).await;
         }
         assert!(t0.elapsed() >= Duration::from_secs(10));
     }
@@ -210,9 +232,8 @@ mod tests {
         assert!(bg >= Duration::from_secs(2), "background at {bg:?}");
     }
 
-    #[tokio::test(start_paused = true)]
-    async fn background_leaves_a_reserve_for_interactive_requests() {
-        let rl = RateLimiter::new(vec![
+    fn personal_key_limits() -> Vec<Limit> {
+        vec![
             Limit {
                 count: 20,
                 seconds: 1,
@@ -221,18 +242,84 @@ mod tests {
                 count: 100,
                 seconds: 120,
             },
-        ]);
+        ]
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn background_is_paced_evenly_not_in_a_burst() {
+        let rl = RateLimiter::new(personal_key_limits());
         let t0 = Instant::now();
-        for _ in 0..18 {
+        let mut at = Vec::new();
+        for _ in 0..10 {
             rl.acquire().await;
+            at.push(t0.elapsed());
         }
-        assert!(t0.elapsed() < Duration::from_millis(10));
-        // The last 2 slots of the second are kept for the player.
-        rl.acquire_as(Priority::Interactive).await;
-        rl.acquire_as(Priority::Interactive).await;
-        assert!(t0.elapsed() < Duration::from_millis(10));
-        rl.acquire().await;
-        assert!(t0.elapsed() >= Duration::from_secs(1));
+        // 70 slots over 120 s: one every ~1.7 s.
+        for w in at.windows(2) {
+            assert!(w[1] - w[0] >= Duration::from_millis(1700), "{at:?}");
+        }
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn background_never_exceeds_its_share_of_any_window() {
+        let rl = Arc::new(RateLimiter::new(personal_key_limits()));
+        let t0 = Instant::now();
+        let crawler = {
+            let rl = rl.clone();
+            tokio::spawn(async move {
+                let mut at = Vec::new();
+                loop {
+                    rl.acquire().await;
+                    at.push(t0.elapsed());
+                    if at.len() >= 400 {
+                        return at;
+                    }
+                }
+            })
+        };
+        let at = crawler.await.unwrap();
+        for (i, start) in at.iter().enumerate() {
+            let in_window = at[i..]
+                .iter()
+                .take_while(|t| **t < *start + Duration::from_secs(120))
+                .count();
+            assert!(in_window <= 70, "{in_window} calls from {start:?}");
+        }
+        for (i, start) in at.iter().enumerate() {
+            let in_second = at[i..]
+                .iter()
+                .take_while(|t| **t < *start + Duration::from_secs(1))
+                .count();
+            assert!(in_second <= 14, "{in_second} calls in 1 s from {start:?}");
+        }
+    }
+
+    /// A saturated crawler must not delay a profile (3 + 10 calls, or even a
+    /// 24-call-equivalent burst) anywhere near the app's 45 s timeout.
+    #[tokio::test(start_paused = true)]
+    async fn profile_beats_a_saturated_crawler() {
+        for offset_s in [0u64, 7, 33, 61, 119, 250] {
+            let rl = Arc::new(RateLimiter::new(personal_key_limits()));
+            let crawler = {
+                let rl = rl.clone();
+                tokio::spawn(async move {
+                    loop {
+                        rl.acquire().await;
+                        tokio::time::sleep(Duration::from_millis(150)).await;
+                    }
+                })
+            };
+            tokio::time::sleep(Duration::from_secs(offset_s)).await;
+            let t = Instant::now();
+            let calls = (0..24).map(|_| rl.acquire_as(Priority::Interactive));
+            futures_util::future::join_all(calls).await;
+            let took = t.elapsed();
+            crawler.abort();
+            assert!(
+                took < Duration::from_secs(10),
+                "24 calls took {took:?} at offset {offset_s} s"
+            );
+        }
     }
 
     #[tokio::test(start_paused = true)]
@@ -252,5 +339,27 @@ mod tests {
         let t0 = Instant::now();
         rl.acquire().await;
         assert!(t0.elapsed() < Duration::from_millis(1100));
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn background_leaves_the_last_30_percent_of_a_window_to_the_player() {
+        let rl = RateLimiter::new(vec![Limit {
+            count: 10,
+            seconds: 10,
+        }]);
+        // The player used 5 slots; the crawler may only fill up to 7 in all.
+        for _ in 0..5 {
+            rl.acquire_as(Priority::Interactive).await;
+        }
+        let t0 = Instant::now();
+        rl.acquire().await;
+        rl.acquire().await;
+        assert!(t0.elapsed() < Duration::from_secs(5));
+        rl.acquire().await;
+        assert!(t0.elapsed() >= Duration::from_secs(10) - Duration::from_secs(5));
+        // The player still has the other 3.
+        let t1 = Instant::now();
+        rl.acquire_as(Priority::Interactive).await;
+        assert!(t1.elapsed() < Duration::from_secs(5));
     }
 }
