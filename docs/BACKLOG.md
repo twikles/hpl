@@ -30,4 +30,4 @@ Ajoute tes idées ou les bugs rencontrés en jouant en haut de « À faire » po
 
 <!-- Les éléments cochés sont déplacés ici avec le numéro de PR. -->
 
-- [x] **Corps du PUT de page de runes** — `crates/lcu/src/importer/runes.rs` : quand il n'y a plus de slot libre, la page courante est remplacée par `PUT /lol-perks/v1/pages/{id}` avec un corps partiel. Envoyer l'objet page complet (repartir de la page GET et remplacer `name`, `primaryStyleId`, `subStyleId`, `selectedPerkIds`, `current`) pour coller à ce que le vrai client attend. Garder le comportement « en cas d'échec la page reste intacte ». (PR à venir)
+- [x] **Corps du PUT de page de runes** — `crates/lcu/src/importer/runes.rs` : quand il n'y a plus de slot libre, la page courante est remplacée par `PUT /lol-perks/v1/pages/{id}` avec un corps partiel. Envoyer l'objet page complet (repartir de la page GET et remplacer `name`, `primaryStyleId`, `subStyleId`, `selectedPerkIds`, `current`) pour coller à ce que le vrai client attend. Garder le comportement « en cas d'échec la page reste intacte ». (PR #2)
