@@ -9,9 +9,12 @@ use serde::de::DeserializeOwned;
 
 mod crawl;
 mod crawl_stats;
+mod forget;
 mod lp;
 mod migrations;
 mod summaries;
+
+pub use forget::ForgetReport;
 
 #[derive(Debug, thiserror::Error)]
 pub enum DbError {

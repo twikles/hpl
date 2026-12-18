@@ -1,5 +1,6 @@
 use std::sync::{Arc, RwLock};
 
+use hpl_server::admin;
 use hpl_server::config::Config;
 use hpl_server::crawler::crawler::{CrawlCounters, Crawler};
 use hpl_server::db::Repo;
@@ -35,6 +36,50 @@ async fn shutdown_signal() {
     }
 }
 
+/// Runs `forget` / `purge-all` against the database and returns the exit code.
+async fn run_admin(cmd: Result<admin::Command, String>, cfg: Config) -> i32 {
+    let cmd = match cmd {
+        Ok(c) => c,
+        Err(e) => {
+            eprintln!("{e}");
+            return 2;
+        }
+    };
+    let repo = match Repo::open(&cfg.db_path) {
+        Ok(r) => r,
+        Err(e) => {
+            eprintln!("Impossible d'ouvrir la base {} : {e}", cfg.db_path);
+            return 1;
+        }
+    };
+    let done = match cmd {
+        admin::Command::PurgeAll => repo
+            .purge_all()
+            .map(|()| println!("Toutes les données issues de Riot sont supprimées."))
+            .map_err(|e| e.to_string()),
+        admin::Command::Forget(target) => {
+            let riot = RiotClient::new(&cfg, Arc::new(RateLimiter::new(cfg.rate_limits.clone())))
+                .with_priority(Priority::Interactive);
+            match admin::resolve(&target, &riot).await {
+                Ok(puuid) => admin::forget(&repo, &puuid).map(|r| {
+                    println!(
+                        "Supprimé : {} partie(s) résumée(s), {} relevé(s) de LP, {} suivi(s), {} file du crawler.",
+                        r.summaries, r.lp_snapshots, r.tracked, r.crawl_queue
+                    )
+                }),
+                Err(e) => Err(e),
+            }
+        }
+    };
+    match done {
+        Ok(()) => 0,
+        Err(e) => {
+            eprintln!("{e}");
+            1
+        }
+    }
+}
+
 #[tokio::main]
 async fn main() {
     tracing_subscriber::fmt()
@@ -51,6 +96,9 @@ async fn main() {
             std::process::exit(1);
         }
     };
+    if let Some(cmd) = hpl_server::admin::parse(&std::env::args().skip(1).collect::<Vec<_>>()) {
+        std::process::exit(run_admin(cmd, cfg).await);
+    }
     tracing::info!("configuration : {cfg:?}");
 
     let repo = match Repo::open(&cfg.db_path) {
