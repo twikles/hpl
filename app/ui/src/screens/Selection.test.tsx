@@ -52,6 +52,22 @@ describe("Sélection", () => {
     expect(screen.getByText("EUW · tous")).toBeInTheDocument();
   });
 
+  it("header shows the Auto range (own tier and the one above)", () => {
+    const stats = { ...sampleState().stats!, bracket: "SILVER" as const, bracketMax: "GOLD" as const };
+    const { unmount } = render(
+      <BridgeContext.Provider value={fakeBridge(sampleState({ stats, bracket: "SILVER", bracketMax: "GOLD" }))}>
+        <App />
+      </BridgeContext.Provider>,
+    );
+    expect(screen.getByText("EUW · argent–or")).toBeInTheDocument();
+    unmount();
+    // A server without bounds answers « silver and above » (no bracketMax,
+    // read as null by the app core): shown as such.
+    const old = { ...stats, bracketMax: null };
+    renderApp(sampleState({ stats: old, bracket: "SILVER", bracketMax: "GOLD" }));
+    expect(screen.getByText("EUW · argent+")).toBeInTheDocument();
+  });
+
   it("shows no-data message and disables import", () => {
     renderApp(sampleState({ stats: null, statsError: "no_data" }));
     expect(

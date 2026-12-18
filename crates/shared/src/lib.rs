@@ -61,8 +61,11 @@ impl Role {
 }
 
 /// Palier classé Riot (`tier` des endpoints league / ranked), du plus bas au
-/// plus haut : l'ordre des variantes est l'ordre des rangs.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
+/// plus haut : l'ordre des variantes est l'ordre des rangs. En JSON, le nom
+/// Riot (`"GOLD"`, `"GRANDMASTER"`).
+#[derive(Serialize, Deserialize, Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, TS)]
+#[serde(rename_all = "SCREAMING_SNAKE_CASE")]
+#[ts(export, export_to = "../../../app/ui/src/generated/")]
 pub enum Tier {
     Iron,
     Bronze,
@@ -123,6 +126,21 @@ impl Tier {
 
     pub fn from_rank(rank: u8) -> Option<Tier> {
         TIERS.get(usize::from(rank)).copied()
+    }
+
+    pub fn label_fr(self) -> &'static str {
+        match self {
+            Tier::Iron => "Fer",
+            Tier::Bronze => "Bronze",
+            Tier::Silver => "Argent",
+            Tier::Gold => "Or",
+            Tier::Platinum => "Platine",
+            Tier::Emerald => "Émeraude",
+            Tier::Diamond => "Diamant",
+            Tier::Master => "Maître",
+            Tier::Grandmaster => "Grand maître",
+            Tier::Challenger => "Challenger",
+        }
     }
 }
 
@@ -210,7 +228,8 @@ impl Bracket {
     }
 
     /// Tranche à demander : le choix des réglages, ou (`None` = Auto) celle
-    /// du palier du joueur.
+    /// du palier du joueur. Ne donne que le palier minimum : voir
+    /// [`TierRange::resolve`] pour la tranche complète (Auto est bornée).
     pub fn resolve(setting: Option<Bracket>, own_tier: Option<Tier>) -> Bracket {
         setting.unwrap_or_else(|| Bracket::for_own_tier(own_tier))
     }
@@ -224,6 +243,69 @@ impl Bracket {
             Bracket::Emerald => "Émeraude+",
             Bracket::Diamond => "Diamant+",
             Bracket::Master => "Maître+",
+        }
+    }
+}
+
+/// Tranche réellement demandée : un palier minimum ([`Bracket`]) et,
+/// facultatif, un palier maximum inclus. Sans maximum : « ce palier et
+/// au-dessus » (les choix explicites des réglages). Auto borne la tranche au
+/// palier du joueur et au palier juste au-dessus, pour que les stats
+/// ressemblent à ses parties et pas à celles des rangs bien plus hauts.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
+pub struct TierRange {
+    pub min: Bracket,
+    pub max: Option<Tier>,
+}
+
+impl From<Bracket> for TierRange {
+    fn from(min: Bracket) -> Self {
+        TierRange { min, max: None }
+    }
+}
+
+impl TierRange {
+    /// Tranche Auto pour le palier du joueur : son palier et celui juste
+    /// au-dessus. Fer/bronze → fer–argent, argent → argent–or, …,
+    /// émeraude → émeraude–diamant ; diamant → Diamant+ et maître ou plus →
+    /// Maître+ (non bornés) ; non classé → tous.
+    pub fn for_own_tier(tier: Option<Tier>) -> TierRange {
+        let min = Bracket::for_own_tier(tier);
+        let max = match tier {
+            None => None,
+            Some(Tier::Iron | Tier::Bronze) => Some(Tier::Silver),
+            Some(Tier::Silver) => Some(Tier::Gold),
+            Some(Tier::Gold) => Some(Tier::Platinum),
+            Some(Tier::Platinum) => Some(Tier::Emerald),
+            Some(Tier::Emerald) => Some(Tier::Diamond),
+            Some(_) => None,
+        };
+        TierRange { min, max }
+    }
+
+    /// Le choix des réglages (« X et au-dessus »), ou (`None` = Auto) la
+    /// tranche bornée du palier du joueur.
+    pub fn resolve(setting: Option<Bracket>, own_tier: Option<Tier>) -> TierRange {
+        match setting {
+            Some(b) => b.into(),
+            None => TierRange::for_own_tier(own_tier),
+        }
+    }
+
+    /// Rang maximum inclus (9 = challenger sans borne).
+    pub fn max_rank(self) -> u8 {
+        self.max.unwrap_or(Tier::Challenger).rank()
+    }
+
+    pub fn contains(self, tier: Tier) -> bool {
+        self.min.contains(tier) && tier.rank() <= self.max_rank()
+    }
+
+    /// « Argent–Or », ou le libellé de la tranche sans borne (« Diamant+ »).
+    pub fn label_fr(self) -> String {
+        match self.max {
+            Some(max) => format!("{}–{}", self.min.min_tier().label_fr(), max.label_fr()),
+            None => self.min.label_fr().to_string(),
         }
     }
 }
@@ -284,6 +366,11 @@ pub struct ChampionStats {
     /// les tranches, dont les stats sont Diamant+.
     #[serde(default)]
     pub bracket: Bracket,
+    /// Palier maximum inclus de la tranche (Auto), `null` sans borne. Absent
+    /// chez un serveur qui ne connaît pas les bornes : sa tranche est alors
+    /// bien « `bracket` et au-dessus ».
+    #[serde(default)]
+    pub bracket_max: Option<Tier>,
 }
 
 #[derive(Serialize, Deserialize, Clone, Copy, Debug, PartialEq, Eq, TS)]
@@ -505,6 +592,9 @@ pub struct AppState {
     pub patch: Option<String>,
     /// Tranche de rang demandée au serveur (réglage, ou Auto résolu).
     pub bracket: Bracket,
+    /// Palier maximum inclus de la tranche demandée (Auto), `null` sans borne.
+    #[serde(default)]
+    pub bracket_max: Option<Tier>,
 }
 
 #[cfg(test)]
@@ -568,6 +658,7 @@ mod tests {
             skill_path: rated(vec![Skill::Q]),
             skill_max_order: [Skill::Q, Skill::E, Skill::W],
             bracket: Bracket::Gold,
+            bracket_max: None,
         }
     }
 
@@ -661,6 +752,57 @@ mod tests {
     }
 
     #[test]
+    fn tier_wire_format() {
+        assert_eq!(serde_json::to_string(&Tier::Gold).unwrap(), "\"GOLD\"");
+        assert_eq!(
+            serde_json::to_string(&Tier::Grandmaster).unwrap(),
+            "\"GRANDMASTER\""
+        );
+        for t in TIERS {
+            let json = serde_json::to_string(&t).unwrap();
+            assert_eq!(json, format!("\"{}\"", t.as_riot()));
+        }
+    }
+
+    #[test]
+    fn auto_range_is_own_tier_and_the_one_above() {
+        use Bracket as B;
+        let r = |min, max| TierRange { min, max };
+        let cases = [
+            (None, r(B::All, None)),
+            (Some(Tier::Iron), r(B::All, Some(Tier::Silver))),
+            (Some(Tier::Bronze), r(B::All, Some(Tier::Silver))),
+            (Some(Tier::Silver), r(B::Silver, Some(Tier::Gold))),
+            (Some(Tier::Gold), r(B::Gold, Some(Tier::Platinum))),
+            (Some(Tier::Platinum), r(B::Platinum, Some(Tier::Emerald))),
+            (Some(Tier::Emerald), r(B::Emerald, Some(Tier::Diamond))),
+            (Some(Tier::Diamond), r(B::Diamond, None)),
+            (Some(Tier::Master), r(B::Master, None)),
+            (Some(Tier::Grandmaster), r(B::Master, None)),
+            (Some(Tier::Challenger), r(B::Master, None)),
+        ];
+        for (tier, want) in cases {
+            assert_eq!(TierRange::resolve(None, tier), want, "{tier:?}");
+        }
+        // An explicit choice stays « X and above ».
+        assert_eq!(
+            TierRange::resolve(Some(B::Silver), Some(Tier::Silver)),
+            r(B::Silver, None)
+        );
+        let silver = TierRange::for_own_tier(Some(Tier::Silver));
+        assert!(silver.contains(Tier::Silver) && silver.contains(Tier::Gold));
+        assert!(!silver.contains(Tier::Platinum) && !silver.contains(Tier::Bronze));
+        assert_eq!(silver.max_rank(), Tier::Gold.rank());
+        assert_eq!(TierRange::from(B::Gold).max_rank(), Tier::Challenger.rank());
+        assert_eq!(silver.label_fr(), "Argent–Or");
+        assert_eq!(
+            TierRange::for_own_tier(Some(Tier::Iron)).label_fr(),
+            "Fer–Argent"
+        );
+        assert_eq!(TierRange::from(B::Diamond).label_fr(), "Diamant+");
+    }
+
+    #[test]
     fn bracket_labels_fr() {
         let labels: Vec<_> = BRACKETS.iter().map(|b| b.label_fr()).collect();
         assert_eq!(
@@ -700,8 +842,10 @@ mod tests {
         // Servers older than the brackets send no `bracket`: their data is Diamant+.
         let mut v = serde_json::to_value(sample_stats()).unwrap();
         v.as_object_mut().unwrap().remove("bracket");
+        v.as_object_mut().unwrap().remove("bracketMax");
         let back: ChampionStats = serde_json::from_value(v).unwrap();
         assert_eq!(back.bracket, Bracket::Diamond);
+        assert_eq!(back.bracket_max, None);
     }
 
     #[test]

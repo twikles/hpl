@@ -15,8 +15,8 @@ use hpl_lcu::{
     LcuCredentials, LcuImporter, LcuRank, ProfileClient, StaticData, StatsClient,
 };
 use hpl_shared::{
-    AppState, Bracket, Catalog, HistoryPage, LcuState, LpHistory, MyRiotId, PlayerProfile,
-    ProfileErrorKind, RiotId, Role, Settings, HISTORY_PAGE_DEFAULT, HISTORY_PAGE_MAX,
+    AppState, Catalog, HistoryPage, LcuState, LpHistory, MyRiotId, PlayerProfile, ProfileErrorKind,
+    RiotId, Role, Settings, TierRange, HISTORY_PAGE_DEFAULT, HISTORY_PAGE_MAX,
 };
 use serde::Serialize;
 use settings::SettingsError;
@@ -183,7 +183,7 @@ async fn send(core: &Core, command: Command) -> Result<(), CommandError> {
         .map_err(|_| CommandError::CoreStopped)
 }
 
-fn initial_state(bracket: Bracket) -> AppState {
+fn initial_state(bracket: TierRange) -> AppState {
     AppState {
         lcu: LcuState::Disconnected,
         selection: None,
@@ -194,7 +194,8 @@ fn initial_state(bracket: Bracket) -> AppState {
         last_import: None,
         labels: None,
         patch: None,
-        bracket,
+        bracket: bracket.min,
+        bracket_max: bracket.max,
     }
 }
 
@@ -372,12 +373,14 @@ fn init_logging(log_dir: Option<PathBuf>) {
 
 fn setup(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>> {
     init_logging(app.path().app_log_dir().ok());
-    tracing::info!("HPL {} démarre", env!("CARGO_PKG_VERSION"));
+    // Version de tauri.conf.json : celle que compare l'updater.
+    tracing::info!("HPL {} démarre", app.package_info().version);
     let config_dir = app.path().app_config_dir()?;
+    let after_update = updater::take_show_marker(&config_dir);
     let loaded = settings::load(&config_dir);
     apply_autostart(app.handle(), loaded.launch_at_startup);
     // Auto avant de connaître le rang du joueur : tous les rangs.
-    let bracket = Bracket::resolve(loaded.stats_bracket, None);
+    let bracket = TierRange::resolve(loaded.stats_bracket, None);
     let settings = Arc::new(RwLock::new(loaded));
 
     let (command_tx, command_rx) = mpsc::channel(16);
@@ -402,7 +405,7 @@ fn setup(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>> {
     tauri::async_runtime::spawn(updater::run_periodic(app.handle().clone()));
 
     setup_tray(app)?;
-    if !std::env::args().any(|a| a == AUTOSTART_ARG) {
+    if updater::show_on_startup(std::env::args(), AUTOSTART_ARG, after_update) {
         show_main(app.handle());
     }
     Ok(())
@@ -467,7 +470,7 @@ mod tests {
         assert!(needs_refresh(&old, &other(|s| s.access_key = "k".into())));
         assert!(needs_refresh(
             &old,
-            &other(|s| s.stats_bracket = Some(Bracket::Gold))
+            &other(|s| s.stats_bracket = Some(hpl_shared::Bracket::Gold))
         ));
         assert!(!needs_refresh(&old, &other(|s| s.auto_import = false)));
     }

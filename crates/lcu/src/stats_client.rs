@@ -1,6 +1,6 @@
-//! HTTP client for the user's hpl-server (`GET /v1/stats/{championId}?role=&tier=`).
+//! HTTP client for the user's hpl-server (`GET /v1/stats/{championId}?role=&tier=&max=`).
 
-use hpl_shared::{Bracket, ChampionStats, Role, Settings, StatsErrorKind, API_KEY_HEADER};
+use hpl_shared::{ChampionStats, Role, Settings, StatsErrorKind, TierRange, API_KEY_HEADER};
 use std::future::Future;
 use std::sync::{Arc, RwLock};
 use std::time::Duration;
@@ -18,7 +18,7 @@ pub trait StatsSource: Send + Sync {
         &self,
         champion_id: u32,
         role: Option<Role>,
-        bracket: Bracket,
+        bracket: TierRange,
     ) -> impl Future<Output = Result<ChampionStats, StatsError>> + Send;
 }
 
@@ -96,14 +96,19 @@ impl StatsSource for StatsClient {
         &self,
         champion_id: u32,
         role: Option<Role>,
-        bracket: Bracket,
+        bracket: TierRange,
     ) -> Result<ChampionStats, StatsError> {
         let (base, key) = self.snapshot();
         let mut req = self.http.get(format!("{base}/v1/stats/{champion_id}"));
         if let Some(role) = role {
             req = req.query(&[("role", role)]);
         }
-        req = req.query(&[("tier", bracket.as_param())]);
+        req = req.query(&[("tier", bracket.min.as_param())]);
+        // Upper bound (Auto); a server without bounds ignores it and answers
+        // `bracket` and above, which `bracketMax` (absent) then reflects.
+        if let Some(max) = bracket.max {
+            req = req.query(&[("max", max.as_riot())]);
+        }
         if !key.is_empty() {
             req = req.header(API_KEY_HEADER, key);
         }

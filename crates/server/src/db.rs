@@ -1,6 +1,6 @@
 use std::sync::{Mutex, MutexGuard};
 
-use hpl_shared::{Bracket, LpPoint, MatchSummary, Role, Skill, Tier};
+use hpl_shared::{LpPoint, MatchSummary, Role, Skill, Tier, TierRange};
 use rusqlite::{params, Connection, OptionalExtension, Row};
 use serde::de::DeserializeOwned;
 
@@ -145,9 +145,10 @@ fn has_column(conn: &Connection, table: &str, column: &str) -> Result<bool> {
         .is_some())
 }
 
-/// Lowest `tier_rank` included in `b`.
-fn min_rank(b: Bracket) -> u8 {
-    b.min_tier().rank()
+/// Lowest and highest `tier_rank` included in `r` (bounds of `BETWEEN`).
+fn rank_bounds(r: impl Into<TierRange>) -> (u8, u8) {
+    let r = r.into();
+    (r.min.min_tier().rank(), r.max_rank())
 }
 
 /// Before the date index existed, `match_summaries` was also filled by the
@@ -326,22 +327,24 @@ impl Repo {
         patch: &str,
         champion_id: u32,
         role: Option<Role>,
-        bracket: Bracket,
+        bracket: impl Into<TierRange>,
     ) -> Result<Vec<BuildRow>> {
+        let (lo, hi) = rank_bounds(bracket);
         let conn = self.lock();
         let mut sql = String::from(
             "SELECT match_id, patch, champion_id, role, win, primary_style_id, sub_style_id,
                perk_ids, shard_ids, spells, start_items, core_items, core_times_min, boots,
                skill_path, skill_max_order
-             FROM builds WHERE patch = ?1 AND champion_id = ?2 AND tier_rank >= ?3",
+             FROM builds WHERE patch = ?1 AND champion_id = ?2 AND tier_rank BETWEEN ?3 AND ?4",
         );
         let mut args: Vec<Box<dyn rusqlite::ToSql>> = vec![
             Box::new(patch.to_string()),
             Box::new(champion_id),
-            Box::new(min_rank(bracket)),
+            Box::new(lo),
+            Box::new(hi),
         ];
         if let Some(r) = role {
-            sql.push_str(" AND role = ?4");
+            sql.push_str(" AND role = ?5");
             args.push(Box::new(role_str(r)));
         }
         sql.push_str(" ORDER BY match_id");
@@ -353,10 +356,11 @@ impl Repo {
     }
 
     /// Matches of `patch` in `bracket`.
-    pub fn match_count(&self, patch: &str, bracket: Bracket) -> Result<u64> {
+    pub fn match_count(&self, patch: &str, bracket: impl Into<TierRange>) -> Result<u64> {
+        let (lo, hi) = rank_bounds(bracket);
         Ok(self.lock().query_row(
-            "SELECT COUNT(*) FROM matches WHERE patch = ?1 AND tier_rank >= ?2",
-            params![patch, min_rank(bracket)],
+            "SELECT COUNT(*) FROM matches WHERE patch = ?1 AND tier_rank BETWEEN ?2 AND ?3",
+            params![patch, lo, hi],
             |r| r.get(0),
         )?)
     }
@@ -379,11 +383,17 @@ impl Repo {
         Ok(out)
     }
 
-    pub fn ban_count(&self, patch: &str, champion_id: u32, bracket: Bracket) -> Result<u64> {
+    pub fn ban_count(
+        &self,
+        patch: &str,
+        champion_id: u32,
+        bracket: impl Into<TierRange>,
+    ) -> Result<u64> {
+        let (lo, hi) = rank_bounds(bracket);
         Ok(self.lock().query_row(
             "SELECT COUNT(*) FROM bans b JOIN matches m ON m.match_id = b.match_id
-             WHERE m.patch = ?1 AND b.champion_id = ?2 AND m.tier_rank >= ?3",
-            params![patch, champion_id, min_rank(bracket)],
+             WHERE m.patch = ?1 AND b.champion_id = ?2 AND m.tier_rank BETWEEN ?3 AND ?4",
+            params![patch, champion_id, lo, hi],
             |r| r.get(0),
         )?)
     }
@@ -392,14 +402,16 @@ impl Repo {
         &self,
         patch: &str,
         champion_id: u32,
-        bracket: Bracket,
+        bracket: impl Into<TierRange>,
     ) -> Result<Option<Role>> {
+        let (lo, hi) = rank_bounds(bracket);
         let s: Option<String> = self
             .lock()
             .query_row(
-                "SELECT role FROM builds WHERE patch = ?1 AND champion_id = ?2 AND tier_rank >= ?3
+                "SELECT role FROM builds
+                 WHERE patch = ?1 AND champion_id = ?2 AND tier_rank BETWEEN ?3 AND ?4
                  GROUP BY role ORDER BY COUNT(*) DESC, role ASC LIMIT 1",
-                params![patch, champion_id, min_rank(bracket)],
+                params![patch, champion_id, lo, hi],
                 |r| r.get(0),
             )
             .optional()?;
@@ -622,7 +634,7 @@ fn decode(r: Raw) -> Result<BuildRow> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use hpl_shared::{Bracket, Tier};
+    use hpl_shared::{Bracket, Tier, TierRange};
 
     fn row(m: &str, patch: &str, champ: u32, role: Role) -> BuildRow {
         BuildRow {
@@ -785,6 +797,32 @@ mod tests {
         assert_eq!(
             r.most_played_role("26.9", 1, Bracket::Gold).unwrap(),
             Some(Role::Top)
+        );
+        // Bounded range (Auto): or–platine, sans le challenger.
+        let gold_plat = TierRange {
+            min: Bracket::Gold,
+            max: Some(Tier::Platinum),
+        };
+        let ids_in = |b: TierRange| -> Vec<String> {
+            r.builds_for("26.9", 1, None, b)
+                .unwrap()
+                .into_iter()
+                .map(|x| x.match_id)
+                .collect()
+        };
+        assert_eq!(ids_in(gold_plat), ["gold", "plat"]);
+        assert_eq!(r.match_count("26.9", gold_plat).unwrap(), 2);
+        assert_eq!(r.ban_count("26.9", 9, gold_plat).unwrap(), 1);
+        assert_eq!(
+            r.builds_for("26.9", 1, Some(Role::Mid), gold_plat)
+                .unwrap()
+                .len(),
+            1
+        );
+        assert_eq!(
+            r.most_played_role("26.9", 1, gold_plat).unwrap(),
+            Some(Role::Mid),
+            "tie broken by name"
         );
         let by_tier = r.match_counts_by_tier("26.9").unwrap();
         assert_eq!(by_tier[usize::from(Tier::Iron.rank())], 1);

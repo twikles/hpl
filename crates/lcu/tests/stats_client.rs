@@ -2,7 +2,8 @@
 
 use hpl_lcu::stats_client::{normalize_server_url, StatsClient, StatsSource};
 use hpl_shared::{
-    Bracket, ChampionStats, Rated, Role, RunePage, Settings, Skill, StatsErrorKind, API_KEY_HEADER,
+    Bracket, ChampionStats, Rated, Role, RunePage, Settings, Skill, StatsErrorKind, Tier,
+    TierRange, API_KEY_HEADER,
 };
 use std::sync::{Arc, RwLock};
 use wiremock::matchers::{header, method, path, query_param};
@@ -41,6 +42,7 @@ fn stats(champion_id: u32, role: Role) -> ChampionStats {
         skill_path: rated(vec![Skill::Q, Skill::W, Skill::E]),
         skill_max_order: [Skill::Q, Skill::W, Skill::E],
         bracket: Bracket::Diamond,
+        bracket_max: None,
     }
 }
 
@@ -63,7 +65,7 @@ async fn fetches_stats_with_role_query() {
         .mount(&server)
         .await;
     let got = client(server.uri(), "")
-        .stats(103, Some(Role::Mid), Bracket::Diamond)
+        .stats(103, Some(Role::Mid), Bracket::Diamond.into())
         .await
         .unwrap();
     assert_eq!(got, stats(103, Role::Mid));
@@ -81,9 +83,29 @@ async fn sends_the_bracket_as_tier() {
         .mount(&server)
         .await;
     client(server.uri(), "")
-        .stats(103, Some(Role::Mid), Bracket::Gold)
+        .stats(103, Some(Role::Mid), Bracket::Gold.into())
         .await
         .unwrap();
+}
+
+#[tokio::test]
+async fn sends_the_upper_bound_as_max() {
+    let server = MockServer::start().await;
+    Mock::given(method("GET"))
+        .and(path("/v1/stats/103"))
+        .respond_with(ResponseTemplate::new(200).set_body_json(stats(103, Role::Mid)))
+        .mount(&server)
+        .await;
+    let range = TierRange {
+        min: Bracket::Silver,
+        max: Some(Tier::Gold),
+    };
+    client(server.uri(), "")
+        .stats(103, Some(Role::Mid), range)
+        .await
+        .unwrap();
+    let reqs = server.received_requests().await.unwrap();
+    assert_eq!(reqs[0].url.query(), Some("role=mid&tier=SILVER&max=GOLD"));
 }
 
 #[tokio::test]
@@ -95,7 +117,7 @@ async fn no_role_means_only_tier_and_trailing_slash_is_ok() {
         .mount(&server)
         .await;
     let got = client(format!("{}/", server.uri()), "")
-        .stats(61, None, Bracket::All)
+        .stats(61, None, Bracket::All.into())
         .await
         .unwrap();
     assert_eq!(got.champion_id, 61);
@@ -114,11 +136,11 @@ async fn access_key_header_only_when_set() {
         .await;
 
     client(server.uri(), "")
-        .stats(103, None, Bracket::Diamond)
+        .stats(103, None, Bracket::Diamond.into())
         .await
         .unwrap();
     client(server.uri(), "s3cret")
-        .stats(103, None, Bracket::Diamond)
+        .stats(103, None, Bracket::Diamond.into())
         .await
         .unwrap();
 
@@ -156,7 +178,7 @@ async fn settings_changes_are_picked_up_per_request() {
         s.server_url = server.uri();
         s.access_key = "new".into();
     }
-    c.stats(103, None, Bracket::Diamond).await.unwrap();
+    c.stats(103, None, Bracket::Diamond.into()).await.unwrap();
 }
 
 async fn error_for(status: u16, body: &str) -> StatsErrorKind {
@@ -166,7 +188,7 @@ async fn error_for(status: u16, body: &str) -> StatsErrorKind {
         .mount(&server)
         .await;
     client(server.uri(), "")
-        .stats(103, None, Bracket::Diamond)
+        .stats(103, None, Bracket::Diamond.into())
         .await
         .unwrap_err()
         .0
@@ -211,7 +233,7 @@ async fn closed_port_is_unreachable() {
         l.local_addr().unwrap().port()
     };
     let err = client(format!("http://127.0.0.1:{port}"), "")
-        .stats(103, None, Bracket::Diamond)
+        .stats(103, None, Bracket::Diamond.into())
         .await
         .unwrap_err();
     assert_eq!(err.0, StatsErrorKind::Unreachable);
@@ -220,7 +242,7 @@ async fn closed_port_is_unreachable() {
 #[tokio::test]
 async fn invalid_url_is_unreachable() {
     let err = client("not a url".into(), "")
-        .stats(103, None, Bracket::Diamond)
+        .stats(103, None, Bracket::Diamond.into())
         .await
         .unwrap_err();
     assert_eq!(err.0, StatsErrorKind::Unreachable);
@@ -247,7 +269,10 @@ async fn timeout_is_unreachable() {
         std::time::Duration::from_millis(200),
     );
     assert_eq!(
-        c.stats(103, None, Bracket::Diamond).await.unwrap_err().0,
+        c.stats(103, None, Bracket::Diamond.into())
+            .await
+            .unwrap_err()
+            .0,
         StatsErrorKind::Unreachable
     );
 }
@@ -285,7 +310,7 @@ async fn address_without_scheme_works() {
         .await;
     let bare = server.uri().trim_start_matches("http://").to_string();
     let got = client(bare, "")
-        .stats(103, None, Bracket::Diamond)
+        .stats(103, None, Bracket::Diamond.into())
         .await
         .unwrap();
     assert_eq!(got.champion_id, 103);

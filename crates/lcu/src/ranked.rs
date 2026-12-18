@@ -1,7 +1,7 @@
 //! The player's own solo/duo tier, from the official LCU endpoint
 //! `GET /lol-ranked/v1/current-ranked-stats`.
 
-use crate::client::LcuClient;
+use crate::client::{LcuClient, LcuError};
 use hpl_shared::Tier;
 use serde_json::Value;
 
@@ -23,16 +23,17 @@ pub fn solo_tier(body: &Value) -> Option<Tier> {
     Tier::from_riot(from_map.or_else(from_list)?)
 }
 
-/// Reads the player's solo/duo tier; `None` when unranked or when the client
-/// does not answer (the caller then falls back to every rank).
-pub async fn fetch_solo_tier(client: &LcuClient) -> Option<Tier> {
-    match client.get::<Value>(RANKED_STATS_PATH).await {
-        Ok(body) => solo_tier(&body),
-        Err(e) => {
+/// Reads the player's solo/duo tier; `Ok(None)` when unranked. An error
+/// (client not ready, timeout) is not « unranked »: the caller keeps the tier
+/// it already knows.
+pub async fn fetch_solo_tier(client: &LcuClient) -> Result<Option<Tier>, LcuError> {
+    let body = client
+        .get::<Value>(RANKED_STATS_PATH)
+        .await
+        .inspect_err(|e| {
             tracing::debug!("rang solo/duo indisponible : {e}");
-            None
-        }
-    }
+        })?;
+    Ok(solo_tier(&body))
 }
 
 #[cfg(test)]
