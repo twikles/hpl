@@ -1,6 +1,6 @@
 import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import App from "../App";
 import { BridgeContext } from "../bridge";
 import { sampleHistory, sampleState } from "../fixtures";
@@ -66,6 +66,20 @@ describe("Historique", () => {
     expect(await screen.findByRole("alert")).toHaveTextContent("Riot limite les demandes");
     await userEvent.click(screen.getByRole("button", { name: "Réessayer" }));
     expect(await screen.findAllByText("Victoire")).not.toHaveLength(0);
+  });
+
+  it("a game newer than the ones shown goes on top, not at the bottom", async () => {
+    const bridge = await openHistory();
+    await screen.findAllByText("Victoire");
+    const known = sampleHistory(0, "puuid-me");
+    const newer = { ...known.matches[0]!, matchId: "EUW1_NEW", gameCreation: known.matches[0]!.gameCreation + 60_000 };
+    bridge.getHistory.mockResolvedValueOnce({ puuid: "puuid-me", start: 20, matches: [newer], hasMore: false });
+    await userEvent.click(screen.getByRole("button", { name: "Charger plus" }));
+    await screen.findAllByRole("listitem");
+    await vi.waitFor(() => expect(rows()).toHaveLength(21));
+    expect(rows()[0]!.closest("li")).toHaveTextContent(/Victoire/);
+    expect(screen.getAllByRole("listitem")[0]).toBe(rows()[0]!.closest("li"));
+    expect(bridge.getHistory).toHaveBeenLastCalledWith("puuid-me", 20);
   });
 
   it("follows the friend searched in Profil", async () => {
