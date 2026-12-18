@@ -28,6 +28,8 @@ pub type Result<T> = std::result::Result<T, DbError>;
 
 pub struct Repo {
     conn: Mutex<Connection>,
+    /// Cached [`Repo::patches`]; see `crawl.rs` for when it is dropped.
+    patches_cache: Mutex<Option<Vec<String>>>,
 }
 
 fn role_str(r: Role) -> &'static str {
@@ -76,6 +78,7 @@ impl Repo {
         migrations::run(&mut conn)?;
         Ok(Repo {
             conn: Mutex::new(conn),
+            patches_cache: Mutex::new(None),
         })
     }
 
