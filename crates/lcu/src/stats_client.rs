@@ -54,16 +54,36 @@ impl StatsClient {
 
     fn snapshot(&self) -> (String, String) {
         let s = self.settings.read().unwrap_or_else(|e| e.into_inner());
-        (
-            s.server_url.trim_end_matches('/').to_string(),
-            s.access_key.clone(),
-        )
+        (normalize_server_url(&s.server_url), s.access_key.clone())
     }
 }
 
-fn kind_for_status(status: u16) -> StatsErrorKind {
+/// Cleans a server address typed by the user: trims spaces and trailing `/`,
+/// and prepends `http://` when no scheme is given (`192.168.1.20:8787`).
+/// An empty address stays empty.
+pub fn normalize_server_url(url: &str) -> String {
+    let url = url.trim().trim_end_matches('/');
+    if url.is_empty() || url.contains("://") {
+        url.to_string()
+    } else {
+        format!("http://{url}")
+    }
+}
+
+/// The hpl-server's answer for "no stats for this champion/role".
+#[derive(serde::Deserialize)]
+struct ErrorBody {
+    error: String,
+}
+
+fn kind_for_status(status: u16, body: &str) -> StatsErrorKind {
     match status {
-        404 => StatsErrorKind::NoData,
+        // Only the hpl-server's own `{"error":"no_data"}` means no data; any
+        // other 404 is a wrong address (another service answering).
+        404 => match serde_json::from_str::<ErrorBody>(body) {
+            Ok(b) if b.error == "no_data" => StatsErrorKind::NoData,
+            _ => StatsErrorKind::Server,
+        },
         401 => StatsErrorKind::Unauthorized,
         // 400, 503 (server unavailable), 5xx, anything unexpected.
         _ => StatsErrorKind::Server,
@@ -92,7 +112,9 @@ impl StatsSource for StatsClient {
         })?;
         let status = resp.status();
         if !status.is_success() {
-            return Err(StatsError(kind_for_status(status.as_u16())));
+            // A body that cannot be read is treated as empty (not no_data).
+            let body = resp.text().await.unwrap_or_default();
+            return Err(StatsError(kind_for_status(status.as_u16(), &body)));
         }
         resp.json::<ChampionStats>().await.map_err(|e| {
             tracing::warn!("stats body could not be read: {e}");

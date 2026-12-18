@@ -1,6 +1,6 @@
 //! StatsClient against a wiremock hpl-server (real I/O, real time).
 
-use hpl_lcu::stats_client::{StatsClient, StatsSource};
+use hpl_lcu::stats_client::{normalize_server_url, StatsClient, StatsSource};
 use hpl_shared::{
     ChampionStats, Rated, Role, RunePage, Settings, Skill, StatsErrorKind, API_KEY_HEADER,
 };
@@ -170,6 +170,14 @@ async fn http_errors_map_to_kinds() {
         StatsErrorKind::Server
     );
     assert_eq!(error_for(500, "").await, StatsErrorKind::Server);
+    // A 404 that is not the hpl-server's no_data answer: wrong address
+    // (another web service), so a server problem, not missing stats.
+    assert_eq!(error_for(404, "Not Found").await, StatsErrorKind::Server);
+    assert_eq!(error_for(404, "").await, StatsErrorKind::Server);
+    assert_eq!(
+        error_for(404, r#"{"error":"not_found"}"#).await,
+        StatsErrorKind::Server
+    );
     // 200 with a body that is not ChampionStats.
     assert_eq!(error_for(200, "{}").await, StatsErrorKind::Server);
 }
@@ -221,4 +229,40 @@ async fn timeout_is_unreachable() {
         c.stats(103, None).await.unwrap_err().0,
         StatsErrorKind::Unreachable
     );
+}
+
+#[test]
+fn server_url_normalization() {
+    assert_eq!(
+        normalize_server_url("192.168.1.20:8787"),
+        "http://192.168.1.20:8787"
+    );
+    assert_eq!(
+        normalize_server_url("  http://localhost:8787/ "),
+        "http://localhost:8787"
+    );
+    assert_eq!(
+        normalize_server_url("https://hpl.example//"),
+        "https://hpl.example"
+    );
+    assert_eq!(normalize_server_url("HTTP://Box:8787"), "HTTP://Box:8787");
+    assert_eq!(
+        normalize_server_url("localhost:8787/"),
+        "http://localhost:8787"
+    );
+    assert_eq!(normalize_server_url("   "), "");
+}
+
+#[tokio::test]
+async fn address_without_scheme_works() {
+    let server = MockServer::start().await;
+    Mock::given(method("GET"))
+        .and(path("/v1/stats/103"))
+        .respond_with(ResponseTemplate::new(200).set_body_json(stats(103, Role::Mid)))
+        .expect(1)
+        .mount(&server)
+        .await;
+    let bare = server.uri().trim_start_matches("http://").to_string();
+    let got = client(bare, "").stats(103, None).await.unwrap();
+    assert_eq!(got.champion_id, 103);
 }

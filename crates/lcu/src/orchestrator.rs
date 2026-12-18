@@ -8,7 +8,7 @@ use crate::static_data::StaticData;
 use crate::stats_client::{StatsError, StatsSource};
 use hpl_shared::{
     AppState, ChampionStats, FlashKey, ImportResult, LastImport, LcuState, Role, Selection,
-    Settings,
+    Settings, StatsErrorKind,
 };
 use std::collections::HashSet;
 use std::future::Future;
@@ -19,6 +19,15 @@ use tokio::time::Instant;
 
 /// Delay between a selection change and the stats request.
 const DEBOUNCE: Duration = Duration::from_millis(300);
+
+/// Delays before refetching after an `Unreachable` / `Server` error, while the
+/// target is unchanged; the last one repeats.
+const RETRY_BACKOFF: [Duration; 4] = [
+    Duration::from_secs(5),
+    Duration::from_secs(15),
+    Duration::from_secs(30),
+    Duration::from_secs(60),
+];
 
 /// Writes a build into the League client (the real LCU, or a fake in tests).
 pub trait Importer: Send + Sync {
@@ -49,9 +58,11 @@ impl Importer for LcuImporter {
 pub enum Command {
     /// Overrides the assigned role until the champion changes.
     SetRole(Role),
-    /// Imports the current stats now (ignores the auto-import key). No-op while
-    /// no stats are loaded.
+    /// Imports the current stats now (ignores the auto-import key). While the
+    /// stats are in error it refetches them instead; no-op while they load.
     ImportNow,
+    /// Refetches the current stats (e.g. after the server settings changed).
+    Refresh,
 }
 
 pub type ImporterFactory<I> = Arc<dyn Fn(LcuClient) -> I + Send + Sync>;
@@ -76,7 +87,8 @@ pub fn spawn_orchestrator<S: StatsSource + 'static, I: Importer + 'static>(
         client: None,
         manual_role: None,
         target: None,
-        debounce: None,
+        next_fetch: None,
+        retries: 0,
         generation: 0,
         importing: false,
         import_now_queued: false,
@@ -118,9 +130,12 @@ struct Orchestrator<S, I> {
     /// `SetRole` override, valid while the champion stays the same.
     manual_role: Option<(u32, Role)>,
     target: Option<Target>,
-    /// When the debounced fetch for `target` fires.
-    debounce: Option<Instant>,
-    /// Bumped on every target change: results of older fetches are dropped.
+    /// When the next fetch for `target` fires (debounce or error retry).
+    next_fetch: Option<Instant>,
+    /// Failed fetches in a row for `target` (indexes [`RETRY_BACKOFF`]).
+    retries: usize,
+    /// Bumped on every target change / refresh: results of older fetches are
+    /// dropped.
     generation: u64,
     importing: bool,
     /// An `ImportNow` arrived while an import was running.
@@ -170,7 +185,7 @@ impl<S: StatsSource + 'static, I: Importer + 'static> Orchestrator<S, I> {
                     Ok(()) => self.on_data(data.borrow_and_update().clone()),
                     Err(_) => data_open = false,
                 },
-                _ = sleep_until(self.debounce) => self.start_fetch(),
+                _ = sleep_until(self.next_fetch) => self.start_fetch(),
                 Some(fetched) = fetch_rx.recv() => self.on_fetched(fetched),
                 Some(result) = import_rx.recv() => self.on_imported(result),
             }
@@ -206,6 +221,9 @@ impl<S: StatsSource + 'static, I: Importer + 'static> Orchestrator<S, I> {
             }
             LcuEvent::Session(None) => {
                 self.app.lcu = LcuState::Connected;
+                // Champ select is over: the next one may reuse the same key
+                // (custom games always report gameId 0).
+                self.imported.clear();
                 self.set_selection(None);
             }
             LcuEvent::Session(Some(session)) => {
@@ -224,12 +242,15 @@ impl<S: StatsSource + 'static, I: Importer + 'static> Orchestrator<S, I> {
                 }
             }
             Command::ImportNow => {
-                if self.importing {
+                if self.app.stats_error.is_some() {
+                    self.refetch();
+                } else if self.importing {
                     self.import_now_queued = true;
                 } else {
                     self.import_now();
                 }
             }
+            Command::Refresh => self.refetch(),
         }
     }
 
@@ -238,7 +259,9 @@ impl<S: StatsSource + 'static, I: Importer + 'static> Orchestrator<S, I> {
         if self.manual_role.is_some_and(|(c, _)| Some(c) != champion) {
             self.manual_role = None;
         }
-        if selection.is_none() {
+        let previous = self.app.selection.as_ref().map(|s| s.champion_id);
+        if champion.is_none() || champion != previous {
+            // The shown import result belongs to the previous champion.
             self.app.last_import = None;
         }
         self.app.selection = selection;
@@ -263,17 +286,18 @@ impl<S: StatsSource + 'static, I: Importer + 'static> Orchestrator<S, I> {
         }
         self.target = target;
         self.generation += 1;
+        self.retries = 0;
         self.app.stats = None;
         self.app.stats_error = None;
         match target {
             None => {
-                self.debounce = None;
+                self.next_fetch = None;
                 self.app.loading = false;
                 self.app.labels = None;
                 self.app.patch = None;
             }
             Some((champion, _)) => {
-                self.debounce = Some(Instant::now() + DEBOUNCE);
+                self.next_fetch = Some(Instant::now() + DEBOUNCE);
                 self.app.loading = true;
                 self.app.labels = Some(self.data.labels_for(champion, None));
                 let patch = self.data.patch();
@@ -296,8 +320,21 @@ impl<S: StatsSource + 'static, I: Importer + 'static> Orchestrator<S, I> {
         }
     }
 
+    /// Fetches the current target again right away (settings changed, or the
+    /// user asked). Results of a fetch already in flight are dropped.
+    fn refetch(&mut self) {
+        if self.target.is_none() {
+            return;
+        }
+        self.generation += 1;
+        self.retries = 0;
+        self.app.stats_error = None;
+        self.app.loading = true;
+        self.next_fetch = Some(Instant::now());
+    }
+
     fn start_fetch(&mut self) {
-        self.debounce = None;
+        self.next_fetch = None;
         let Some((champion, role)) = self.target else {
             return;
         };
@@ -317,6 +354,7 @@ impl<S: StatsSource + 'static, I: Importer + 'static> Orchestrator<S, I> {
         self.app.loading = false;
         match result {
             Ok(stats) => {
+                self.retries = 0;
                 self.app.labels = Some(self.data.labels_for(stats.champion_id, Some(&stats)));
                 self.app.patch = Some(stats.patch.clone());
                 self.app.stats = Some(stats);
@@ -326,6 +364,11 @@ impl<S: StatsSource + 'static, I: Importer + 'static> Orchestrator<S, I> {
             Err(StatsError(kind)) => {
                 self.app.stats = None;
                 self.app.stats_error = Some(kind);
+                if matches!(kind, StatsErrorKind::Unreachable | StatsErrorKind::Server) {
+                    let delay = RETRY_BACKOFF[self.retries.min(RETRY_BACKOFF.len() - 1)];
+                    self.retries += 1;
+                    self.next_fetch = Some(Instant::now() + delay);
+                }
             }
         }
     }
@@ -410,7 +453,7 @@ fn now_ms() -> u64 {
 mod tests {
     use super::*;
     use crate::credentials::LcuCredentials;
-    use hpl_shared::{PartResult, Rated, RunePage, Skill, StatsErrorKind};
+    use hpl_shared::{PartResult, Rated, RunePage, Skill};
     use serde_json::{json, Value};
     use std::collections::HashMap;
     use std::sync::atomic::{AtomicUsize, Ordering};
@@ -602,8 +645,12 @@ mod tests {
     }
 
     fn session(champion: u32, locked: bool) -> Value {
+        session_in_game(77, champion, locked)
+    }
+
+    fn session_in_game(game_id: u64, champion: u32, locked: bool) -> Value {
         json!({
-            "gameId": 77,
+            "gameId": game_id,
             "localPlayerCellId": 0,
             "myTeam": [{
                 "cellId": 0,
@@ -934,5 +981,189 @@ mod tests {
         assert_eq!(s.labels.as_ref().unwrap().champion_name, "Ahri");
         assert_eq!(s.patch.as_deref(), Some("26.10"));
         assert_eq!(h.stats.calls().len(), 1, "no refetch on data change");
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn refresh_refetches_after_settings_fix() {
+        let h = H::new(true);
+        h.stats
+            .errors
+            .lock()
+            .unwrap()
+            .insert(103, StatsErrorKind::Unauthorized);
+        h.connect().await;
+        h.session(103, true).await;
+        settle().await;
+        assert_eq!(h.now().stats_error, Some(StatsErrorKind::Unauthorized));
+        sleep_ms(120_000).await;
+        assert_eq!(h.stats.calls().len(), 1, "unauthorized is not retried");
+
+        // The user fixes the key in Réglages: the app sends Refresh.
+        h.stats.errors.lock().unwrap().clear();
+        h.command(Command::Refresh).await;
+        sleep_ms(10).await;
+        let s = h.now();
+        assert!(s.loading, "refresh shows loading");
+        assert_eq!(s.stats_error, None);
+        settle().await;
+        let s = h.now();
+        assert_eq!(s.stats.unwrap().champion_id, 103);
+        assert_eq!(s.stats_error, None);
+        assert!(!s.loading);
+        assert_eq!(h.stats.calls().len(), 2);
+        assert_eq!(h.rec.imports(), vec![(103, Role::Mid, "Ahri".into())]);
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn refresh_without_selection_is_a_noop() {
+        let h = H::new(true);
+        h.connect().await;
+        h.command(Command::Refresh).await;
+        settle().await;
+        assert!(h.stats.calls().is_empty());
+        assert!(!h.now().loading);
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn unreachable_is_retried_until_server_recovers() {
+        let h = H::new(true);
+        h.stats
+            .errors
+            .lock()
+            .unwrap()
+            .insert(103, StatsErrorKind::Unreachable);
+        h.connect().await;
+        h.session(103, true).await;
+        settle().await;
+        assert_eq!(h.now().stats_error, Some(StatsErrorKind::Unreachable));
+        assert_eq!(h.stats.calls().len(), 1);
+
+        // Server comes back; no LCU event at all.
+        h.stats.errors.lock().unwrap().clear();
+        sleep_ms(5_000).await;
+        let s = h.now();
+        assert_eq!(s.stats.unwrap().champion_id, 103);
+        assert_eq!(s.stats_error, None);
+        assert_eq!(h.stats.calls().len(), 2);
+        assert_eq!(h.rec.imports(), vec![(103, Role::Mid, "Ahri".into())]);
+        sleep_ms(300_000).await;
+        assert_eq!(h.stats.calls().len(), 2, "no retry after success");
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn server_errors_retry_with_backoff() {
+        let h = H::new(false);
+        h.stats
+            .errors
+            .lock()
+            .unwrap()
+            .insert(103, StatsErrorKind::Server);
+        h.connect().await;
+        h.session(103, false).await;
+        // First fetch at 0.35 s (fails at 0.4 s); then each retry fires 5, 15,
+        // 30, 60, 60 s after the previous failure (each fetch takes 50 ms).
+        let checkpoints = [
+            (1_000, 1),
+            (5_000, 1),
+            (6_000, 2),
+            (20_000, 2),
+            (21_000, 3),
+            (50_000, 3),
+            (51_000, 4),
+            (110_000, 4),
+            (111_000, 5),
+            (170_000, 5),
+            (171_000, 6),
+        ];
+        let mut now = 0;
+        for (at, calls) in checkpoints {
+            sleep_ms(at - now).await;
+            now = at;
+            assert_eq!(h.stats.calls().len(), calls, "at {at} ms");
+        }
+        assert_eq!(h.now().stats_error, Some(StatsErrorKind::Server));
+
+        // Changing champion stops retrying the old target.
+        h.stats.errors.lock().unwrap().clear();
+        h.session(61, false).await;
+        settle().await;
+        assert_eq!(h.now().stats.unwrap().champion_id, 61);
+        let calls = h.stats.calls().len();
+        sleep_ms(300_000).await;
+        assert_eq!(h.stats.calls().len(), calls);
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn no_data_is_not_retried() {
+        let h = H::new(true);
+        h.stats
+            .errors
+            .lock()
+            .unwrap()
+            .insert(103, StatsErrorKind::NoData);
+        h.connect().await;
+        h.session(103, false).await;
+        sleep_ms(300_000).await;
+        assert_eq!(h.stats.calls().len(), 1);
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn import_now_in_error_state_refetches() {
+        let h = H::new(false);
+        h.stats
+            .errors
+            .lock()
+            .unwrap()
+            .insert(103, StatsErrorKind::Unauthorized);
+        h.connect().await;
+        h.session(103, true).await;
+        settle().await;
+        assert_eq!(h.now().stats_error, Some(StatsErrorKind::Unauthorized));
+        h.stats.errors.lock().unwrap().clear();
+        h.command(Command::ImportNow).await;
+        settle().await;
+        let s = h.now();
+        assert_eq!(s.stats.unwrap().champion_id, 103);
+        assert_eq!(h.stats.calls().len(), 2);
+        // The refetch only loads stats; importing stays a separate click.
+        assert!(h.rec.imports().is_empty());
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn last_import_cleared_when_champion_changes() {
+        let h = H::new(false);
+        h.connect().await;
+        h.session(103, true).await;
+        settle().await;
+        h.command(Command::ImportNow).await;
+        settle().await;
+        assert!(h.now().last_import.is_some());
+        h.session(103, true).await; // same champion: kept
+        sleep_ms(10).await;
+        assert!(h.now().last_import.is_some());
+
+        // Trade: now on Orianna, the Ahri import result must not be shown.
+        h.session(61, true).await;
+        sleep_ms(10).await;
+        assert!(h.now().last_import.is_none());
+        settle().await;
+        assert!(h.now().last_import.is_none());
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn imported_keys_reset_after_champ_select_ends() {
+        let h = H::new(true);
+        h.connect().await;
+        // Custom games report gameId 0 for every champ select.
+        h.send(LcuEvent::Session(Some(session_in_game(0, 103, true))))
+            .await;
+        settle().await;
+        assert_eq!(h.rec.imports().len(), 1);
+        h.send(LcuEvent::Session(None)).await;
+        sleep_ms(10).await;
+        h.send(LcuEvent::Session(Some(session_in_game(0, 103, true))))
+            .await;
+        settle().await;
+        assert_eq!(h.rec.imports().len(), 2, "next champ select imports again");
     }
 }
