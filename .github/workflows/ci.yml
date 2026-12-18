@@ -56,15 +56,11 @@ jobs:
       - name: Image Docker du serveur
         run: docker build -f crates/server/Dockerfile .
 
+  # Build Windows (lent) : seulement pour publier une version (tag v*) ou à la main.
   windows:
     if: >-
       github.event_name == 'workflow_dispatch' ||
-      (github.event_name == 'pull_request' &&
-        startsWith(github.head_ref, 'improve/')) ||
-      (github.event_name == 'push' &&
-        (github.ref == 'refs/heads/main' ||
-         github.ref == 'refs/heads/hpl-phase1' ||
-         startsWith(github.ref, 'refs/tags/v')))
+      startsWith(github.ref, 'refs/tags/v')
     runs-on: windows-latest
     permissions:
       contents: write # publier la Release sur les tags v*
