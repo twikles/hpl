@@ -7,8 +7,8 @@ use crate::connection::LcuEvent;
 use crate::static_data::StaticData;
 use crate::stats_client::{StatsError, StatsSource};
 use hpl_shared::{
-    AppState, ChampionStats, FlashKey, ImportResult, LastImport, LcuState, Role, Selection,
-    Settings, StatsErrorKind, Tier, TierRange,
+    AppState, ChampionStats, FlashKey, GameflowPhase, ImportResult, LastImport, LcuState, Role,
+    Selection, Settings, StatsErrorKind, Tier, TierRange,
 };
 use std::collections::HashSet;
 use std::future::Future;
@@ -149,6 +149,8 @@ where
 fn initial_state(bracket: TierRange) -> AppState {
     AppState {
         lcu: LcuState::Disconnected,
+        phase: GameflowPhase::Idle,
+        queue_id: None,
         selection: None,
         role: None,
         stats: None,
@@ -327,7 +329,13 @@ where
             LcuEvent::Disconnected => {
                 self.client = None;
                 self.app.lcu = LcuState::Disconnected;
+                self.app.phase = GameflowPhase::Idle;
+                self.app.queue_id = None;
                 self.set_selection(None);
+            }
+            LcuEvent::Gameflow { phase, queue_id } => {
+                self.app.phase = phase;
+                self.app.queue_id = queue_id;
             }
             LcuEvent::Session(None) => {
                 self.app.lcu = LcuState::Connected;
@@ -1109,6 +1117,43 @@ mod tests {
                 (103, Role::Top, "Ahri".into())
             ]
         );
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn gameflow_phase_and_queue_follow_events_in_order_and_reset_on_disconnect() {
+        let h = H::new(true);
+        h.connect().await;
+        sleep_ms(10).await;
+        assert_eq!(h.now().phase, GameflowPhase::Idle);
+        let phases = [
+            (GameflowPhase::Lobby, Some(450)),
+            (GameflowPhase::Matchmaking, Some(450)),
+            (GameflowPhase::ReadyCheck, Some(450)),
+            (GameflowPhase::ChampSelect, Some(450)),
+            (GameflowPhase::Other("GameStart".into()), Some(450)),
+            (GameflowPhase::InProgress, Some(450)),
+            (GameflowPhase::EndOfGame, Some(450)),
+            (GameflowPhase::Idle, None),
+        ];
+        for (phase, queue_id) in phases {
+            h.send(LcuEvent::Gameflow {
+                phase: phase.clone(),
+                queue_id,
+            })
+            .await;
+            sleep_ms(10).await;
+            let s = h.now();
+            assert_eq!((s.phase, s.queue_id), (phase, queue_id));
+        }
+        h.send(LcuEvent::Gameflow {
+            phase: GameflowPhase::Lobby,
+            queue_id: Some(420),
+        })
+        .await;
+        h.send(LcuEvent::Disconnected).await;
+        sleep_ms(10).await;
+        let s = h.now();
+        assert_eq!((s.phase, s.queue_id), (GameflowPhase::Idle, None));
     }
 
     #[tokio::test(start_paused = true)]
