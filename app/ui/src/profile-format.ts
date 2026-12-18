@@ -3,6 +3,7 @@ import type { Catalog } from "./generated/Catalog";
 import type { LpPoint } from "./generated/LpPoint";
 import type { ProfileErrorKind } from "./generated/ProfileErrorKind";
 import type { RankedEntry } from "./generated/RankedEntry";
+import { t } from "./i18n";
 
 export const DDRAGON = "https://ddragon.leagueoflegends.com";
 
@@ -20,16 +21,16 @@ const TIERS = [
 ] as const;
 
 const TIER_FR: Record<string, string> = {
-  IRON: "Fer",
-  BRONZE: "Bronze",
-  SILVER: "Argent",
-  GOLD: "Or",
-  PLATINUM: "Platine",
-  EMERALD: "Émeraude",
-  DIAMOND: "Diamant",
-  MASTER: "Maître",
-  GRANDMASTER: "Grand maître",
-  CHALLENGER: "Challenger",
+  IRON: t("tier.iron"),
+  BRONZE: t("tier.bronze"),
+  SILVER: t("tier.silver"),
+  GOLD: t("tier.gold"),
+  PLATINUM: t("tier.platinum"),
+  EMERALD: t("tier.emerald"),
+  DIAMOND: t("tier.diamond"),
+  MASTER: t("tier.master"),
+  GRANDMASTER: t("tier.grandmaster"),
+  CHALLENGER: t("tier.challenger"),
 };
 
 const DIVISIONS = ["IV", "III", "II", "I"];
@@ -67,11 +68,11 @@ export function ladder(p: Pick<LpPoint, "tier" | "division" | "lp">): number {
  * palier qui pourrait être faux.
  */
 export function ladderLabel(value: number): string {
-  if (value > APEX * 400) return `${tierFr("MASTER")} + ${value - APEX * 400} PL`;
+  if (value > APEX * 400) return t("ladder.masterPlus", { tier: tierFr("MASTER"), lp: value - APEX * 400 });
   if (value === APEX * 400) return tierFr("MASTER");
-  const t = Math.floor(value / 400);
+  const ti = Math.floor(value / 400);
   const d = Math.floor((value % 400) / 100);
-  return rankLabel(TIERS[t] ?? "IRON", DIVISIONS[d] ?? "IV");
+  return rankLabel(TIERS[ti] ?? "IRON", DIVISIONS[d] ?? "IV");
 }
 
 export function winRate(wins: number, games: number): number {
@@ -81,30 +82,30 @@ export function winRate(wins: number, games: number): number {
 export const entryGames = (e: RankedEntry): number => e.wins + e.losses;
 
 const QUEUES: Record<number, string> = {
-  0: "Personnalisée",
-  400: "Normale",
-  420: "Classée solo/duo",
-  430: "Normale",
-  440: "Classée flexible",
+  0: t("queue.custom"),
+  400: t("queue.normal"),
+  420: t("queue.soloDuo"),
+  430: t("queue.normal"),
+  440: t("queue.flex"),
   450: "ARAM",
-  490: "Partie rapide",
+  490: t("queue.quick"),
   700: "Clash",
   720: "Clash ARAM",
-  830: "Contre l'IA",
-  840: "Contre l'IA",
-  850: "Contre l'IA",
-  870: "Contre l'IA",
-  880: "Contre l'IA",
-  890: "Contre l'IA",
+  830: t("queue.coop"),
+  840: t("queue.coop"),
+  850: t("queue.coop"),
+  870: t("queue.coop"),
+  880: t("queue.coop"),
+  890: t("queue.coop"),
   900: "URF",
-  1020: "Un pour tous",
+  1020: t("queue.oneForAll"),
   1300: "Nexus Blitz",
   1700: "Arena",
   1710: "Arena",
   1900: "URF",
 };
 
-export const queueName = (id: number): string => QUEUES[id] ?? "Partie";
+export const queueName = (id: number): string => QUEUES[id] ?? t("queue.game");
 
 /** `1835` → `30:35`. */
 export function duration(s: number): string {
@@ -120,12 +121,12 @@ const dayFmt = new Intl.DateTimeFormat("fr-FR", {
 /** `il y a 5 min`, `il y a 2 h`, `il y a 3 j`, puis la date (`12 nov.`). */
 export function since(atMs: number, nowMs: number): string {
   const min = Math.floor(Math.max(0, nowMs - atMs) / 60_000);
-  if (min < 1) return "à l'instant";
-  if (min < 60) return `il y a ${min} min`;
+  if (min < 1) return t("time.now");
+  if (min < 60) return t("time.agoMinutes", { n: min });
   const h = Math.floor(min / 60);
-  if (h < 24) return `il y a ${h} h`;
+  if (h < 24) return t("time.agoHours", { n: h });
   const d = Math.floor(h / 24);
-  if (d < 30) return `il y a ${d} j`;
+  if (d < 30) return t("time.agoDays", { n: d });
   return dayFmt.format(new Date(atMs));
 }
 
@@ -140,7 +141,7 @@ const oneFmt = new Intl.NumberFormat("fr-FR", {
 
 /** Ratio (K + A) / D ; « Parfait » sans mort. */
 export function kdaRatio(k: number, d: number, a: number): string {
-  return d === 0 ? "Parfait" : ratioFmt.format((k + a) / d);
+  return d === 0 ? t("kda.perfect") : ratioFmt.format((k + a) / d);
 }
 
 /** Moyennes par partie : `7,8 / 3,5 / 8,9`. */
@@ -160,14 +161,14 @@ export function thousands(n: number): string {
 }
 
 export const PROFILE_ERROR_TEXT: Record<ProfileErrorKind, string> = {
-  unreachable: "Serveur HPL injoignable. Vérifie l'adresse dans Réglages.",
-  unauthorized: "Clé d'accès refusée par le serveur.",
-  not_found: "Aucun joueur avec ce Riot ID sur EUW.",
-  invalid_riot_id: "Riot ID invalide : écris-le sous la forme Nom#TAG.",
-  rate_limited: "Riot limite les demandes pour le moment. Réessaie dans un instant.",
-  timeout: "Riot met du temps à répondre, réessaie dans un instant.",
-  riot_unavailable: "L'API Riot ne répond pas pour le moment, réessaie plus tard.",
-  server: "Le serveur n'a pas pu répondre. Il est peut-être à mettre à jour.",
+  unreachable: t("profile.error.unreachable"),
+  unauthorized: t("error.unauthorized"),
+  not_found: t("profile.error.notFound"),
+  invalid_riot_id: t("profile.error.invalidRiotId"),
+  rate_limited: t("profile.error.rateLimited"),
+  timeout: t("profile.error.timeout"),
+  riot_unavailable: t("profile.error.riotUnavailable"),
+  server: t("profile.error.server"),
 };
 
 /** Message d'une erreur de `getProfile`/`getHistory`/`getLp`. */

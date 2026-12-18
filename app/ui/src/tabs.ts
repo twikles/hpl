@@ -1,5 +1,6 @@
 // Registre des onglets : un écran = un fichier + une ligne ici.
 import type { ComponentType } from "react";
+import { t, type TKey } from "./i18n";
 import type { Catalog } from "./generated/Catalog";
 import type { AppState } from "./generated/AppState";
 import type { RiotId } from "./generated/RiotId";
@@ -22,7 +23,7 @@ export interface TabProps {
 export interface TabDef {
   id: string;
   /** Clé du libellé affiché dans la barre d'onglets. */
-  labelKey: string;
+  labelKey: TKey;
   component: ComponentType<TabProps>;
   /** L'écran lit le joueur : ses requêtes ne partent qu'à la première visite. */
   usesPlayer?: boolean;
@@ -37,13 +38,6 @@ export const TABS = [
 
 export type Tab = (typeof TABS)[number]["id"];
 
-/** Libellés provisoires, remplacés par le dictionnaire i18n (P0-05). */
-const LABELS: Record<string, string> = {
-  "tab.selection": "Sélection",
-  "tab.profile": "Profil",
-  "tab.history": "Historique",
-  "tab.settings": "Réglages",
-};
-export const tabLabel = (key: string): string => LABELS[key] ?? key;
+export const tabLabel = (key: TKey): string => t(key);
 
 export const usesPlayer = (id: Tab): boolean => TABS.some((t) => t.id === id && "usesPlayer" in t);

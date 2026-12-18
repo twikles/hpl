@@ -8,6 +8,7 @@ import RankCard from "../components/profile/RankCard";
 import TopChampions from "../components/profile/TopChampions";
 import Skel from "../components/Skeleton";
 import { pct } from "../format";
+import { t } from "../i18n";
 import type { Catalog } from "../generated/Catalog";
 import type { LpPoint } from "../generated/LpPoint";
 import type { RiotId } from "../generated/RiotId";
@@ -95,9 +96,9 @@ export default function Profile({ player, catalog, onSearch, onBack, onSettings 
         <div className="empty">
           <div className="empty-inner">
             <span className="pulse" aria-hidden="true" />
-            <p>Lance League of Legends, ou renseigne « Mon Riot ID » dans Réglages, pour voir ton profil.</p>
+            <p>{t("profile.noId")}</p>
             <button type="button" className="seg wide" onClick={onSettings}>
-              Ouvrir les Réglages
+              {t("common.openSettings")}
             </button>
           </div>
         </div>
@@ -113,7 +114,7 @@ export default function Profile({ player, catalog, onSearch, onBack, onSettings 
           <div className="empty-inner notice-row">
             <p role="alert">{player.error}</p>
             <button type="button" className="seg wide" onClick={player.reload}>
-              Réessayer
+              {t("common.retry")}
             </button>
           </div>
         </div>
@@ -127,7 +128,7 @@ export default function Profile({ player, catalog, onSearch, onBack, onSettings 
         <div className="profile-bar">
           {search}
           <span className="loading-line" role="status">
-            Chargement du profil…
+            {t("profile.loading")}
           </span>
         </div>
         <ProfileSkeleton />
@@ -135,7 +136,7 @@ export default function Profile({ player, catalog, onSearch, onBack, onSettings 
     );
   }
 
-  const source = friend ? "Profil d'un ami" : me?.source === "client" ? "Client League" : "Mon Riot ID";
+  const source = friend ? t("profile.sourceFriend") : me?.source === "client" ? t("profile.sourceClient") : t("profile.sourceMine");
   const form = profile.recent;
   const wr = winRate(form.wins, form.games);
   return (
@@ -144,16 +145,16 @@ export default function Profile({ player, catalog, onSearch, onBack, onSettings 
         {search}
         {status === "loading" && (
           <span className="loading-line" role="status">
-            Actualisation…
+            {t("profile.refreshing")}
           </span>
         )}
       </div>
       <div className="profile-grid swap" key={profile.puuid}>
         <div className="pcol">
-          <section className="card id-card" aria-label="Joueur">
+          <section className="card id-card" aria-label={t("profile.player")}>
             <span className="avatar">
               <GameIcon src={profileIconUrl(catalog, profile.profileIconId)} fallback={profile.gameName.slice(0, 1)} />
-              <span className="level mono" title="Niveau d'invocateur">
+              <span className="level mono" title={t("profile.levelTitle")}>
                 {profile.summonerLevel}
               </span>
             </span>
@@ -163,31 +164,31 @@ export default function Profile({ player, catalog, onSearch, onBack, onSettings 
                 <span className="tag mono">#{profile.tagLine}</span>
               </h1>
               <span className="champ-sub">
-                Niveau {profile.summonerLevel} · {source}
+                {t("profile.level", { level: profile.summonerLevel, source })}
               </span>
             </div>
           </section>
-          <section className="card form-card" aria-label="Forme récente">
-            <span className="label">Forme · {form.games} dernières parties</span>
+          <section className="card form-card" aria-label={t("profile.formAria")}>
+            <span className="label">{t("profile.form", { games: form.games })}</span>
             <div className="form-row">
               <span className="form-wr mono">
                 <AnimatedNumber value={wr} format={pct} />
               </span>
               <span className="mono form-wl">
-                {form.wins} V · <span className="loss">{form.games - form.wins} D</span>
+                {t("rank.wins", { n: form.wins })} · <span className="loss">{t("rank.losses", { n: form.games - form.wins })}</span>
               </span>
             </div>
             <div className="bar" aria-hidden="true">
               <div style={{ "--v": wr } as CSSProperties} />
             </div>
           </section>
-          <RankCard label="Solo/duo" entry={profile.solo} index={0} />
-          <RankCard label="Flexible" entry={profile.flex} index={1} />
+          <RankCard label={t("profile.solo")} entry={profile.solo} index={0} />
+          <RankCard label={t("profile.flex")} entry={profile.flex} index={1} />
         </div>
         <div className="pcol">
-          <section className="card" aria-label="Courbe de LP">
+          <section className="card" aria-label={t("profile.lpAria")}>
             <div className="card-head">
-              <span className="label">LP en solo/duo</span>
+              <span className="label">{t("profile.lpTitle")}</span>
             </div>
             {lp === null ? (
               <Skel w="100%" h={200} r={8} />
@@ -197,9 +198,9 @@ export default function Profile({ player, catalog, onSearch, onBack, onSettings 
               <LpChart points={lp.points} />
             )}
           </section>
-          <section className="card" aria-label="Champions les plus joués">
+          <section className="card" aria-label={t("profile.topAria")}>
             <div className="card-head">
-              <span className="label">Champions les plus joués · parties récentes</span>
+              <span className="label">{t("profile.topTitle")}</span>
             </div>
             <TopChampions champions={profile.topChampions} catalog={catalog} />
           </section>

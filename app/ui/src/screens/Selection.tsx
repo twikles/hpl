@@ -3,6 +3,7 @@ import { useBridge } from "../bridge";
 import BuildPanel from "../components/BuildPanel";
 import ChampionPanel from "../components/ChampionPanel";
 import RunesPanel from "../components/RunesPanel";
+import { t } from "../i18n";
 import type { AppState } from "../generated/AppState";
 import type { Settings } from "../generated/Settings";
 
@@ -28,7 +29,7 @@ export default function Selection({ state }: { state: AppState | null }) {
       <main className="empty">
         <div className="empty-inner">
           <span className="pulse" aria-hidden="true" />
-          <p>Lance League of Legends : HPL se connecte tout seul.</p>
+          <p>{t("selection.launch")}</p>
         </div>
       </main>
     );
@@ -38,7 +39,7 @@ export default function Selection({ state }: { state: AppState | null }) {
       <main className="empty">
         <div className="empty-inner">
           <span className="pulse" aria-hidden="true" />
-          <p>En attente d'une sélection de champion…</p>
+          <p>{t("selection.waiting")}</p>
         </div>
       </main>
     );
