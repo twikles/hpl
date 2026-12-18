@@ -15,7 +15,6 @@ Ajoute tes idées ou les bugs rencontrés en jouant en haut de « À faire » po
 
 ## À faire
 
-- [ ] **Corps du PUT de page de runes** — `crates/lcu/src/importer/runes.rs` : quand il n'y a plus de slot libre, la page courante est remplacée par `PUT /lol-perks/v1/pages/{id}` avec un corps partiel. Envoyer l'objet page complet (repartir de la page GET et remplacer `name`, `primaryStyleId`, `subStyleId`, `selectedPerkIds`, `current`) pour coller à ce que le vrai client attend. Garder le comportement « en cas d'échec la page reste intacte ».
 - [ ] **Index SQL et `patches()`** — `crates/server/src/db.rs` : ajouter les index manquants (`matches(patch)`, `bans(champion_id)` ou équivalents selon le schéma), mettre en cache la liste des patchs connus au lieu du scan UNION à chaque requête, purger les matchs « vus » sans patch au-delà de `MATCH_LOOKBACK_DAYS`. Test de non-régression + mesure avant/après dans la PR.
 - [ ] **rusqlite hors du runtime async** — `crates/server/src/http.rs` : exécuter les requêtes SQLite des handlers dans `spawn_blocking` ; purger le cache de stats des patchs qui ne sont plus courants/précédents.
 - [ ] **Échec de suppression d'une ancienne page HPL** — `crates/lcu/src/importer/runes.rs` : un DELETE raté d'une ancienne page `HPL · ` ne doit pas annuler tout l'import des runes ; logguer et continuer. Test avec le faux LCU.
@@ -30,3 +29,5 @@ Ajoute tes idées ou les bugs rencontrés en jouant en haut de « À faire » po
 ## Fait
 
 <!-- Les éléments cochés sont déplacés ici avec le numéro de PR. -->
+
+- [x] **Corps du PUT de page de runes** — `crates/lcu/src/importer/runes.rs` : quand il n'y a plus de slot libre, la page courante est remplacée par `PUT /lol-perks/v1/pages/{id}` avec un corps partiel. Envoyer l'objet page complet (repartir de la page GET et remplacer `name`, `primaryStyleId`, `subStyleId`, `selectedPerkIds`, `current`) pour coller à ce que le vrai client attend. Garder le comportement « en cas d'échec la page reste intacte ». (PR #2)

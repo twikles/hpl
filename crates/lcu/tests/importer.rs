@@ -120,6 +120,44 @@ async fn replaces_current_page_when_no_slot_free() {
 }
 
 #[tokio::test]
+async fn replace_sends_full_page_object_keeping_other_fields() {
+    let fake = FakeLcu::start().await;
+    let mut original = page(2, "B", true);
+    original["isEditable"] = json!(true);
+    original["isDeletable"] = json!(true);
+    original["order"] = json!(3);
+    original["autoModifiedSelections"] = json!([1, 2]);
+    original["someUnknownField"] = json!({"x": 1});
+    original["current"] = json!(false);
+    {
+        let mut st = fake.state.lock().unwrap();
+        st.owned_page_count = 2;
+        st.pages = vec![page(1, "A", false), original.clone()];
+    }
+    let lcu = LcuClient::new(&fake.creds);
+    import_runes(&lcu, "HPL · Ahri Mid", &rune_page())
+        .await
+        .unwrap();
+    let bodies = fake.state.lock().unwrap().put_page_bodies.clone();
+    assert_eq!(bodies.len(), 1);
+    let body = &bodies[0];
+    assert_eq!(body["id"], 2);
+    assert_eq!(body["isEditable"], true);
+    assert_eq!(body["order"], 3);
+    assert_eq!(body["autoModifiedSelections"], json!([1, 2]));
+    assert_eq!(body["someUnknownField"], json!({"x": 1}));
+    assert_eq!(body["name"], "HPL · Ahri Mid");
+    assert_eq!(body["primaryStyleId"], 8100);
+    assert_eq!(body["subStyleId"], 8200);
+    assert_eq!(
+        body["selectedPerkIds"],
+        json!([8112, 8126, 8138, 8135, 8226, 8236, 5008, 5008, 5001])
+    );
+    assert_eq!(body["current"], true);
+    fake.stop().await;
+}
+
+#[tokio::test]
 async fn failed_replace_leaves_user_page_untouched() {
     let fake = FakeLcu::start().await;
     {
