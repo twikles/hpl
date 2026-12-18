@@ -1,0 +1,48 @@
+import { render, screen, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { describe, expect, it, vi } from "vitest";
+import { TABS } from "../../tabs";
+import Sidebar from "./Sidebar";
+
+describe("menu latéral", () => {
+  it("génère une entrée par ligne du registre, dans sa section", () => {
+    render(<Sidebar tab="selection" onTab={() => {}} />);
+    const items = screen.getAllByRole("button").filter((b) => b.classList.contains("nav-item"));
+    expect(items).toHaveLength(TABS.length);
+    const me = screen.getByRole("group", { name: "Moi" });
+    expect(within(me).getAllByRole("button").map((b) => b.getAttribute("aria-label"))).toEqual(["Profil", "Historique"]);
+    expect(within(screen.getByRole("group", { name: "Partie" })).getByRole("button", { name: "Sélection" })).toBeInTheDocument();
+  });
+
+  it("masque les sections sans écran livré", () => {
+    render(<Sidebar tab="selection" onTab={() => {}} />);
+    expect(screen.queryByRole("group", { name: "Méta" })).toBeNull();
+    expect(screen.queryByRole("group", { name: "Cercle" })).toBeNull();
+  });
+
+  it("marque l'écran actif", () => {
+    render(<Sidebar tab="history" onTab={() => {}} />);
+    expect(screen.getByRole("button", { name: "Historique" })).toHaveAttribute("aria-current", "page");
+    expect(screen.getByRole("button", { name: "Profil" })).not.toHaveAttribute("aria-current");
+  });
+
+  it("se parcourt aux flèches haut/bas et s'active avec Entrée", async () => {
+    const onTab = vi.fn();
+    render(<Sidebar tab="selection" onTab={onTab} />);
+    screen.getByRole("button", { name: "Profil" }).focus();
+    await userEvent.keyboard("{ArrowDown}");
+    expect(screen.getByRole("button", { name: "Historique" })).toHaveFocus();
+    await userEvent.keyboard("{ArrowDown}");
+    expect(screen.getByRole("button", { name: "Sélection" })).toHaveFocus();
+    await userEvent.keyboard("{Enter}");
+    expect(onTab).toHaveBeenCalledWith("selection");
+  });
+
+  it("se replie en icônes sans perdre les noms accessibles", async () => {
+    render(<Sidebar tab="selection" onTab={() => {}} />);
+    await userEvent.click(screen.getByRole("button", { name: "Replier le menu" }));
+    expect(screen.getByRole("navigation", { name: "Navigation" })).toHaveClass("collapsed");
+    expect(screen.getByRole("button", { name: "Profil" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Déplier le menu" })).toHaveAttribute("aria-expanded", "false");
+  });
+});
