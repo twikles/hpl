@@ -10,7 +10,12 @@ use super::{DbError, Result};
 type Migration = fn(&Connection) -> Result<()>;
 
 /// Applied in order; `MIGRATIONS[n - 1]` brings the database to version `n`.
-const MIGRATIONS: &[Migration] = &[v1_base_schema, v2_indexes, v3_seen_at_and_lookup_indexes];
+const MIGRATIONS: &[Migration] = &[
+    v1_base_schema,
+    v2_indexes,
+    v3_seen_at_and_lookup_indexes,
+    v4_build_columns,
+];
 
 /// Latest schema version.
 pub(super) const LATEST: i64 = MIGRATIONS.len() as i64;
@@ -80,6 +85,43 @@ fn v3_seen_at_and_lookup_indexes(conn: &Connection) -> Result<()> {
            WHERE patch IS NULL AND seen_at IS NULL;
          CREATE INDEX IF NOT EXISTS idx_bans_champion ON bans(champion_id);
          CREATE INDEX IF NOT EXISTS idx_matches_seen ON matches(seen_at);",
+    )?;
+    Ok(())
+}
+
+/// Columns added to `builds` by version 4 (name, SQL type).
+const BUILD_COLUMNS_V4: [(&str, &str); 12] = [
+    ("team_id", "INTEGER"),
+    ("duration_s", "INTEGER"),
+    ("queue_id", "INTEGER"),
+    ("platform", "TEXT"),
+    ("kills", "INTEGER"),
+    ("deaths", "INTEGER"),
+    ("assists", "INTEGER"),
+    ("cs", "INTEGER"),
+    ("gold", "INTEGER"),
+    ("damage", "INTEGER"),
+    ("vision_score", "INTEGER"),
+    ("damage_taken", "INTEGER"),
+];
+
+/// Version 4: match context and end-of-game figures on `builds` (all
+/// nullable, so no table rewrite). Older rows keep NULL, except `team_id`:
+/// the crawler never stored it, so it is deduced from `win` (winners 100,
+/// losers 200). Rows of one match are split into the right two teams; which
+/// side is blue is not known for them.
+///
+/// WARNING: for these legacy rows `team_id` is ARBITRARY (100/200 only
+/// labels the two teams). Use it as a real side (blue/red) only where
+/// `platform IS NOT NULL`, which marks rows written by the new extractor.
+fn v4_build_columns(conn: &Connection) -> Result<()> {
+    for (column, ty) in BUILD_COLUMNS_V4 {
+        if !has_column(conn, "builds", column)? {
+            conn.execute_batch(&format!("ALTER TABLE builds ADD COLUMN {column} {ty} NULL"))?;
+        }
+    }
+    conn.execute_batch(
+        "UPDATE builds SET team_id = CASE WHEN win THEN 100 ELSE 200 END WHERE team_id IS NULL",
     )?;
     Ok(())
 }
@@ -232,5 +274,41 @@ mod tests {
                 .unwrap();
             assert!(found, "{name}");
         }
+    }
+
+    #[test]
+    fn v4_adds_build_columns_and_deduces_team_id_from_win() {
+        let mut conn = Connection::open_in_memory().unwrap();
+        v1_base_schema(&conn).unwrap();
+        v2_indexes(&conn).unwrap();
+        v3_seen_at_and_lookup_indexes(&conn).unwrap();
+        conn.execute_batch(
+            "PRAGMA user_version = 3;
+             INSERT INTO builds VALUES('m','26.9',1,'mid',1,8100,8200,'[]','[]','[4,14]','[]','[]','[]',NULL,'[]','[]',6);
+             INSERT INTO builds VALUES('m','26.9',2,'top',0,8100,8200,'[]','[]','[4,14]','[]','[]','[]',NULL,'[]','[]',6);",
+        )
+        .unwrap();
+        run(&mut conn).unwrap();
+        let version: i64 = conn
+            .query_row("PRAGMA user_version", [], |r| r.get(0))
+            .unwrap();
+        assert_eq!(version, LATEST);
+        assert_eq!(LATEST, 4);
+        for (column, _) in BUILD_COLUMNS_V4 {
+            assert!(has_column(&conn, "builds", column).unwrap(), "{column}");
+        }
+        let row = |champ: i64| -> (Option<i64>, Option<i64>, Option<String>) {
+            conn.query_row(
+                "SELECT team_id, kills, platform FROM builds WHERE champion_id = ?1",
+                [champ],
+                |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)),
+            )
+            .unwrap()
+        };
+        assert_eq!(row(1), (Some(100), None, None));
+        assert_eq!(row(2), (Some(200), None, None));
+        // Running again changes nothing.
+        v4_build_columns(&conn).unwrap();
+        assert_eq!(row(1), (Some(100), None, None));
     }
 }
