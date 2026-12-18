@@ -25,6 +25,13 @@ fn num(v: &Value) -> Option<u32> {
     v.as_u64().and_then(|n| u32::try_from(n).ok())
 }
 
+/// Riot gives `gameDuration` in seconds, but in milliseconds for games
+/// before patch ~11.20: anything above 100 000 s (27 h) is milliseconds.
+fn duration_s(v: &Value) -> Option<u32> {
+    let n = num(v)?;
+    Some(if n > 100_000 { n / 1000 } else { n })
+}
+
 /// `EUW1_123` -> `euw1`.
 fn platform_of(match_id: &str) -> Option<String> {
     let (p, _) = match_id.split_once('_')?;
@@ -162,7 +169,7 @@ fn extract_one(
         skill_path: skills.into_iter().take(SKILL_PATH_LEN).collect(),
         extra: BuildExtra {
             team_id: num(&p["teamId"]),
-            duration_s: num(&game["gameDuration"]),
+            duration_s: duration_s(&game["gameDuration"]),
             queue_id: num(&game["queueId"]),
             platform: platform_of(match_id),
             kills: num(&p["kills"]),
@@ -173,7 +180,7 @@ fn extract_one(
                 num(&p["neutralMinionsKilled"]),
             ) {
                 (None, None) => None,
-                (a, b) => Some(a.unwrap_or(0) + b.unwrap_or(0)),
+                (a, b) => Some(a.unwrap_or(0).saturating_add(b.unwrap_or(0))),
             },
             gold: num(&p["goldEarned"]),
             damage: num(&p["totalDamageDealtToChampions"]),
@@ -263,6 +270,17 @@ mod tests {
                 damage_taken: Some(15800),
             }
         );
+    }
+
+    #[test]
+    fn duration_in_milliseconds_is_normalised_to_seconds() {
+        assert_eq!(duration_s(&serde_json::json!(1834)), Some(1834));
+        assert_eq!(duration_s(&serde_json::json!(1_834_567)), Some(1834));
+        assert_eq!(duration_s(&serde_json::json!(null)), None);
+        let mut m = load("match.json");
+        m["info"]["gameDuration"] = serde_json::json!(1_834_000);
+        let rows = extract_builds(&m, &load("timeline.json"), &items());
+        assert_eq!(rows[0].extra.duration_s, Some(1834));
     }
 
     #[test]
