@@ -63,6 +63,7 @@ CREATE TABLE IF NOT EXISTS match_summaries(
   game_creation INTEGER NOT NULL,
   body TEXT NOT NULL
 );
+CREATE INDEX IF NOT EXISTS idx_summaries_created ON match_summaries(game_creation);
 CREATE TABLE IF NOT EXISTS lp_snapshots(
   puuid TEXT NOT NULL,
   at INTEGER NOT NULL,
@@ -149,6 +150,28 @@ fn min_rank(b: Bracket) -> u8 {
     b.min_tier().rank()
 }
 
+/// Before the date index existed, `match_summaries` was also filled by the
+/// crawler (about 4 KB per crawled match). It is only a cache, so an old table
+/// (no index yet) is dropped: a metadata operation whose pages go back to the
+/// free list, without VACUUM or any long scan. The table is then recreated
+/// with its index and filled again by history requests only.
+fn drop_crawler_summaries(conn: &Connection) -> Result<()> {
+    let exists: bool = conn.query_row(
+        "SELECT EXISTS(SELECT 1 FROM sqlite_master WHERE type='table' AND name='match_summaries')",
+        [],
+        |r| r.get(0),
+    )?;
+    let indexed: bool = conn.query_row(
+        "SELECT EXISTS(SELECT 1 FROM sqlite_master WHERE type='index' AND name='idx_summaries_created')",
+        [],
+        |r| r.get(0),
+    )?;
+    if exists && !indexed {
+        conn.execute_batch("DROP TABLE match_summaries")?;
+    }
+    Ok(())
+}
+
 impl Repo {
     pub fn open(path: &str) -> Result<Repo> {
         Repo::from_connection(Connection::open(path)?)
@@ -156,6 +179,7 @@ impl Repo {
 
     /// Creates the schema, or migrates an existing database in place.
     pub fn from_connection(conn: Connection) -> Result<Repo> {
+        drop_crawler_summaries(&conn)?;
         conn.execute_batch(SCHEMA)?;
         for (table, column, def) in ADDED_COLUMNS {
             if !has_column(&conn, table, column)? {
@@ -450,11 +474,15 @@ impl Repo {
         body.map(|b| from_json(&b)).transpose()
     }
 
-    /// Drops stored summaries of games started before `before_ms`.
-    pub fn prune_match_summaries(&self, before_ms: i64) -> Result<usize> {
+    /// Drops at most `limit` stored summaries of games started before
+    /// `before_ms` (oldest first, through the date index). Call until it
+    /// returns less than `limit`; the lock is released between calls.
+    pub fn prune_match_summaries(&self, before_ms: i64, limit: usize) -> Result<usize> {
         Ok(self.lock().execute(
-            "DELETE FROM match_summaries WHERE game_creation < ?1",
-            [before_ms],
+            "DELETE FROM match_summaries WHERE match_id IN (
+               SELECT match_id FROM match_summaries
+               WHERE game_creation < ?1 ORDER BY game_creation LIMIT ?2)",
+            params![before_ms, limit as i64],
         )?)
     }
 
@@ -909,6 +937,62 @@ mod tests {
     }
 
     #[test]
+    fn prune_works_in_small_batches_through_the_date_index() {
+        let r = Repo::open(":memory:").unwrap();
+        for i in 0..25 {
+            r.put_match_summary(&MatchSummary {
+                match_id: format!("EUW1_{i}"),
+                queue_id: 420,
+                game_creation: i,
+                duration_s: 1,
+                remake: false,
+                participants: vec![],
+            })
+            .unwrap();
+        }
+        assert_eq!(r.prune_match_summaries(20, 8).unwrap(), 8);
+        assert_eq!(r.prune_match_summaries(20, 8).unwrap(), 8);
+        assert_eq!(r.prune_match_summaries(20, 8).unwrap(), 4);
+        assert_eq!(r.prune_match_summaries(20, 8).unwrap(), 0);
+        assert!(r.match_summary("EUW1_20").unwrap().is_some());
+        let conn = r.lock();
+        let plan: String = conn
+            .query_row(
+                "EXPLAIN QUERY PLAN SELECT match_id FROM match_summaries WHERE game_creation < 5 ORDER BY game_creation LIMIT 8",
+                [],
+                |row| row.get(3),
+            )
+            .unwrap();
+        assert!(plan.contains("idx_summaries_created"), "{plan}");
+    }
+
+    #[test]
+    fn migration_drops_summaries_stored_by_the_old_crawler() {
+        let conn = Connection::open_in_memory().unwrap();
+        // Phase-2 first version: table without the date index, rows from the crawler.
+        conn.execute_batch(
+            "CREATE TABLE match_summaries(match_id TEXT PRIMARY KEY, game_creation INTEGER NOT NULL, body TEXT NOT NULL);
+             INSERT INTO match_summaries VALUES('EUW1_1', 1, '{}');",
+        )
+        .unwrap();
+        let r = Repo::from_connection(conn).unwrap();
+        assert_eq!(r.match_summary("EUW1_1").unwrap(), None);
+        // The table is usable again, and a second open keeps new rows.
+        r.put_match_summary(&MatchSummary {
+            match_id: "EUW1_2".into(),
+            queue_id: 420,
+            game_creation: 2,
+            duration_s: 1,
+            remake: false,
+            participants: vec![],
+        })
+        .unwrap();
+        let conn = r.conn.into_inner().unwrap();
+        let r = Repo::from_connection(conn).unwrap();
+        assert!(r.match_summary("EUW1_2").unwrap().is_some());
+    }
+
+    #[test]
     fn match_summary_round_trips_and_prunes_by_age() {
         let r = Repo::open(":memory:").unwrap();
         let m = MatchSummary {
@@ -928,7 +1012,7 @@ mod tests {
             ..m
         })
         .unwrap();
-        assert_eq!(r.prune_match_summaries(2_000).unwrap(), 1);
+        assert_eq!(r.prune_match_summaries(2_000, 10).unwrap(), 1);
         assert_eq!(r.match_summary("EUW1_1").unwrap(), None);
         assert!(r.match_summary("EUW1_2").unwrap().is_some());
     }

@@ -12,7 +12,6 @@ use super::extract::extract_builds;
 use crate::config::Config;
 use crate::db::{DbError, Repo};
 use crate::ddragon::{patch_of, DDragon, ItemKind};
-use crate::player::parse::parse_match;
 use crate::riot::client::{RiotApi, RiotError};
 
 /// (tier, division) pairs seeded, highest first: league-exp-v4 serves the
@@ -312,10 +311,6 @@ impl<R: RiotApi> Crawler<R> {
         items: &HashMap<u32, ItemKind>,
     ) -> Result<bool, CrawlError> {
         let m = self.riot.get_match(id).await?;
-        // Kept for the players' history (cheap: the body is already here).
-        if let Some(summary) = parse_match(&m) {
-            self.repo.put_match_summary(&summary)?;
-        }
         let info = &m["info"];
         let patch = patch_of(info["gameVersion"].as_str().unwrap_or_default());
         if info["queueId"].as_u64() != Some(RANKED_SOLO_QUEUE) || !allowed.contains(&patch) {
@@ -864,7 +859,7 @@ mod tests {
     }
 
     #[tokio::test(start_paused = true)]
-    async fn crawled_match_summary_is_kept_for_the_history() {
+    async fn crawled_matches_leave_no_summary_behind() {
         let e = env().await;
         e.repo
             .upsert_players(&[("p1".into(), "DIAMOND".into())])
@@ -877,7 +872,6 @@ mod tests {
             s.matches.insert("EUW1_7".into(), Ok(full));
         });
         e.crawler.crawl_one_player().await.unwrap();
-        let m = e.repo.match_summary("EUW1_7").unwrap().unwrap();
-        assert_eq!(m.participants.len(), 10);
+        assert_eq!(e.repo.match_summary("EUW1_7").unwrap(), None);
     }
 }
