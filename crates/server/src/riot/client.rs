@@ -6,7 +6,7 @@ use reqwest::StatusCode;
 use serde::de::DeserializeOwned;
 use serde::Deserialize;
 
-use super::rate_limiter::RateLimiter;
+use super::rate_limiter::{Priority, RateLimiter};
 use crate::config::Config;
 
 #[derive(thiserror::Error, Debug)]
@@ -49,6 +49,63 @@ pub trait RiotApi: Send + Sync {
     ) -> impl Future<Output = Result<serde_json::Value, RiotError>> + Send;
 }
 
+/// account-v1 `AccountDto`.
+#[derive(Debug, Clone, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub struct Account {
+    pub puuid: String,
+    pub game_name: Option<String>,
+    pub tag_line: Option<String>,
+}
+
+/// summoner-v4 `SummonerDTO` (only what the profile shows).
+#[derive(Debug, Clone, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub struct Summoner {
+    pub profile_icon_id: u32,
+    pub summoner_level: u32,
+}
+
+/// league-v4 `LeagueEntryDTO` of one queue.
+#[derive(Debug, Clone, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub struct RankedEntryDto {
+    pub queue_type: String,
+    pub tier: String,
+    pub rank: String,
+    pub league_points: u32,
+    pub wins: u32,
+    pub losses: u32,
+}
+
+/// Riot endpoints behind the player profile and history.
+pub trait PlayerApi: Send + Sync {
+    fn account_by_riot_id(
+        &self,
+        game_name: &str,
+        tag_line: &str,
+    ) -> impl Future<Output = Result<Account, RiotError>> + Send;
+    fn summoner_by_puuid(
+        &self,
+        puuid: &str,
+    ) -> impl Future<Output = Result<Summoner, RiotError>> + Send;
+    fn ranked_by_puuid(
+        &self,
+        puuid: &str,
+    ) -> impl Future<Output = Result<Vec<RankedEntryDto>, RiotError>> + Send;
+    /// Most recent match ids of every queue, newest first.
+    fn recent_match_ids(
+        &self,
+        puuid: &str,
+        start: u32,
+        count: u32,
+    ) -> impl Future<Output = Result<Vec<String>, RiotError>> + Send;
+    fn match_by_id(
+        &self,
+        id: &str,
+    ) -> impl Future<Output = Result<serde_json::Value, RiotError>> + Send;
+}
+
 /// Extra attempts after a 503.
 const MAX_RETRIES: u32 = 2;
 const REQUEST_TIMEOUT: Duration = Duration::from_secs(30);
@@ -63,6 +120,7 @@ pub struct RiotClient {
     platform_base: String,
     regional_base: String,
     backoff: Duration,
+    priority: Priority,
 }
 
 impl RiotClient {
@@ -80,6 +138,28 @@ impl RiotClient {
             platform_base: format!("https://{}.api.riotgames.com", cfg.platform),
             regional_base: format!("https://{}.api.riotgames.com", cfg.regional),
             backoff: Duration::from_secs(1),
+            priority: Priority::Background,
+        }
+    }
+
+    /// Priority of this client's requests in the shared rate limiter
+    /// (background by default: the crawler).
+    pub fn with_priority(mut self, priority: Priority) -> Self {
+        self.priority = priority;
+        self
+    }
+
+    /// `base` followed by the given path segments, each percent-encoded
+    /// (a Riot ID may hold spaces and accents).
+    fn url(base: &str, segments: &[&str]) -> String {
+        match reqwest::Url::parse(base) {
+            Ok(mut u) => {
+                if let Ok(mut path) = u.path_segments_mut() {
+                    path.pop_if_empty().extend(segments);
+                }
+                u.to_string()
+            }
+            Err(_) => format!("{base}/{}", segments.join("/")),
         }
     }
 
@@ -99,7 +179,7 @@ impl RiotClient {
     async fn get<T: DeserializeOwned>(&self, url: &str) -> Result<T, RiotError> {
         let mut attempt = 0u32;
         loop {
-            self.limiter.acquire().await;
+            self.limiter.acquire_as(self.priority).await;
             let resp = self
                 .http
                 .get(url)
@@ -162,6 +242,63 @@ impl RiotApi for RiotClient {
 
     async fn timeline(&self, id: &str) -> Result<serde_json::Value, RiotError> {
         let url = format!("{}/lol/match/v5/matches/{id}/timeline", self.regional_base);
+        self.get(&url).await
+    }
+}
+
+impl PlayerApi for RiotClient {
+    async fn account_by_riot_id(
+        &self,
+        game_name: &str,
+        tag_line: &str,
+    ) -> Result<Account, RiotError> {
+        let url = Self::url(
+            &self.regional_base,
+            &[
+                "riot",
+                "account",
+                "v1",
+                "accounts",
+                "by-riot-id",
+                game_name,
+                tag_line,
+            ],
+        );
+        self.get(&url).await
+    }
+
+    async fn summoner_by_puuid(&self, puuid: &str) -> Result<Summoner, RiotError> {
+        let url = Self::url(
+            &self.platform_base,
+            &["lol", "summoner", "v4", "summoners", "by-puuid", puuid],
+        );
+        self.get(&url).await
+    }
+
+    async fn ranked_by_puuid(&self, puuid: &str) -> Result<Vec<RankedEntryDto>, RiotError> {
+        let url = Self::url(
+            &self.platform_base,
+            &["lol", "league", "v4", "entries", "by-puuid", puuid],
+        );
+        self.get(&url).await
+    }
+
+    async fn recent_match_ids(
+        &self,
+        puuid: &str,
+        start: u32,
+        count: u32,
+    ) -> Result<Vec<String>, RiotError> {
+        let url = Self::url(
+            &self.regional_base,
+            &["lol", "match", "v5", "matches", "by-puuid", puuid, "ids"],
+        );
+        self.get(&format!("{url}?start={start}&count={count}"))
+            .await
+    }
+
+    async fn match_by_id(&self, id: &str) -> Result<serde_json::Value, RiotError> {
+        let url = Self::url(&self.regional_base, &["lol", "match", "v5", "matches", id]);
         self.get(&url).await
     }
 }
