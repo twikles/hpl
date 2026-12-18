@@ -233,6 +233,89 @@ async fn failed_delete_of_old_hpl_page_does_not_abort_import() {
 }
 
 #[tokio::test]
+async fn is_active_alone_is_the_fallback_when_no_current_page() {
+    let fake = FakeLcu::start().await;
+    {
+        let mut st = fake.state.lock().unwrap();
+        st.owned_page_count = 2;
+        let mut b = page(2, "B", true);
+        b["current"] = json!(false);
+        st.pages = vec![page(1, "A", false), b];
+    }
+    let lcu = LcuClient::new(&fake.creds);
+    import_runes(&lcu, "HPL · Ahri Mid", &rune_page())
+        .await
+        .unwrap();
+    {
+        let st = fake.state.lock().unwrap();
+        // B overwritten in place: same id, no DELETE, no POST (still 2 pages).
+        assert_eq!(st.put_page_bodies.len(), 1);
+        assert_eq!(st.put_page_bodies[0]["id"], 2);
+        assert!(st.deleted_page_ids.is_empty());
+        let pages = st.clone_pages();
+        assert_eq!(pages.len(), 2);
+        assert_eq!(pages[0], page(1, "A", false));
+        assert_eq!(pages[1]["id"], 2);
+        assert_eq!(pages[1]["name"], "HPL · Ahri Mid");
+    }
+    fake.stop().await;
+}
+
+#[tokio::test]
+async fn errors_when_neither_current_nor_active_page() {
+    let fake = FakeLcu::start().await;
+    {
+        let mut st = fake.state.lock().unwrap();
+        st.owned_page_count = 2;
+        st.pages = vec![page(1, "A", false), page(2, "B", false)];
+    }
+    let lcu = LcuClient::new(&fake.creds);
+    let err = import_runes(&lcu, "HPL · Ahri Mid", &rune_page())
+        .await
+        .unwrap_err();
+    assert!(matches!(err, LcuError::Import(_)), "{err:?}");
+    {
+        let st = fake.state.lock().unwrap();
+        assert!(st.put_page_bodies.is_empty());
+        assert!(st.deleted_page_ids.is_empty());
+        assert_eq!(
+            st.clone_pages(),
+            vec![page(1, "A", false), page(2, "B", false)]
+        );
+    }
+    fake.stop().await;
+}
+
+#[tokio::test]
+async fn failed_delete_with_full_slots_overwrites_current_user_page() {
+    // Known limitation: the failed DELETE leaves no free slot, so the
+    // current user page "Ma page" is overwritten in place (PUT). To improve
+    // later: overwrite the remaining "HPL · " page instead.
+    let fake = FakeLcu::start().await;
+    {
+        let mut st = fake.state.lock().unwrap();
+        st.owned_page_count = 2;
+        st.fail_delete_pages = true;
+        st.pages = vec![page(1, "HPL · Zed", false), page(2, "Ma page", true)];
+    }
+    let lcu = LcuClient::new(&fake.creds);
+    import_runes(&lcu, "HPL · Ahri Mid", &rune_page())
+        .await
+        .unwrap();
+    {
+        let st = fake.state.lock().unwrap();
+        assert_eq!(st.deleted_page_ids, vec![1]);
+        assert_eq!(st.put_page_bodies.len(), 1);
+        assert_eq!(st.put_page_bodies[0]["id"], 2);
+        let pages = st.clone_pages();
+        assert_eq!(pages.len(), 2, "no POST");
+        assert_eq!(pages[0]["name"], "HPL · Zed");
+        assert_eq!(pages[1]["name"], "HPL · Ahri Mid");
+    }
+    fake.stop().await;
+}
+
+#[tokio::test]
 async fn non_deletable_hpl_page_is_not_deleted() {
     let fake = FakeLcu::start().await;
     {
