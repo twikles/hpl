@@ -60,9 +60,15 @@ export function ladder(p: Pick<LpPoint, "tier" | "division" | "lp">): number {
   return t * 400 + Math.max(0, DIVISIONS.indexOf(p.division)) * 100 + p.lp;
 }
 
-/** Inverse de `ladder` au début d'une division : libellé de la graduation. */
+/**
+ * Inverse de `ladder` au début d'une division : libellé de la graduation.
+ * Au sommet les LP sont partagés entre Maître, Grand Maître et Challenger
+ * (seuils mouvants) : la graduation indique donc `Maître + 400 PL`, jamais un
+ * palier qui pourrait être faux.
+ */
 export function ladderLabel(value: number): string {
-  if (value >= APEX * 400) return tierFr("MASTER");
+  if (value > APEX * 400) return `${tierFr("MASTER")} + ${value - APEX * 400} PL`;
+  if (value === APEX * 400) return tierFr("MASTER");
   const t = Math.floor(value / 400);
   const d = Math.floor((value % 400) / 100);
   return rankLabel(TIERS[t] ?? "IRON", DIVISIONS[d] ?? "IV");
@@ -159,6 +165,8 @@ export const PROFILE_ERROR_TEXT: Record<ProfileErrorKind, string> = {
   not_found: "Aucun joueur avec ce Riot ID sur EUW.",
   invalid_riot_id: "Riot ID invalide : écris-le sous la forme Nom#TAG.",
   rate_limited: "Riot limite les demandes pour le moment. Réessaie dans un instant.",
+  timeout: "Riot met du temps à répondre, réessaie dans un instant.",
+  riot_unavailable: "L'API Riot ne répond pas pour le moment, réessaie plus tard.",
   server: "Le serveur n'a pas pu répondre. Il est peut-être à mettre à jour.",
 };
 

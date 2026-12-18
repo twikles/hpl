@@ -59,9 +59,12 @@ export default function History({ player, catalog, onSearch, onBack, onSettings 
           if (!p || p.puuid !== who) return p;
           const seen = new Set(p.matches.map((m) => m.matchId));
           const fresh = page.matches.filter((m) => !seen.has(m.matchId));
+          // Newest first, whatever the page: a game played since the last load
+          // (page 0 fetched again) goes on top, not at the bottom.
+          const matches = [...p.matches, ...fresh].sort((a, b) => b.gameCreation - a.gameCreation);
           return {
             ...p,
-            matches: [...p.matches, ...fresh],
+            matches,
             hasMore: page.hasMore,
             loading: false,
           };

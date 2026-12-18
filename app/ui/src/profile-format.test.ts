@@ -33,6 +33,9 @@ describe("profil : mise en forme", () => {
     );
     expect(ladderLabel(g4 + 200)).toBe("Or II");
     expect(ladderLabel(ladder({ tier: "MASTER", division: "I", lp: 0 }))).toBe("Maître");
+    // Above Master the gridlines carry the LP, not a (wrong) tier name.
+    expect(ladderLabel(ladder({ tier: "CHALLENGER", division: "I", lp: 400 }))).toBe("Maître + 400 PL");
+    expect(ladderLabel(ladder({ tier: "GRANDMASTER", division: "I", lp: 200 }))).toBe("Maître + 200 PL");
   });
 
   it("queues, durations and elapsed time", () => {
@@ -70,5 +73,15 @@ describe("profil : mise en forme", () => {
     expect(profileErrorText("not_found")).toBe("Aucun joueur avec ce Riot ID sur EUW.");
     expect(profileErrorText(new Error("x"))).toMatch(/serveur/);
     expect(championName(null, 62, "MonkeyKing")).toBe("MonkeyKing");
+  });
+});
+
+describe("messages d'erreur", () => {
+  it("timeout and Riot outage have their own French messages", async () => {
+    const { profileErrorText } = await import("./profile-format");
+    expect(profileErrorText("timeout")).toBe("Riot met du temps à répondre, réessaie dans un instant.");
+    expect(profileErrorText("riot_unavailable")).toContain("API Riot");
+    expect(profileErrorText("riot_unavailable")).not.toContain("mettre à jour");
+    expect(profileErrorText("unreachable")).toContain("injoignable");
   });
 });

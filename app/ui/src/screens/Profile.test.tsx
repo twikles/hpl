@@ -46,6 +46,17 @@ describe("Profil", () => {
     expect(within(champs).getByText("8 parties")).toBeInTheDocument();
   });
 
+  it("coming back from Réglages asks for the profile once more, not twice", async () => {
+    const bridge = await openProfile();
+    await screen.findByRole("heading", { name: /Lavande/ });
+    expect(bridge.getProfile).toHaveBeenCalledTimes(1);
+    await userEvent.click(screen.getByRole("button", { name: "Réglages" }));
+    await userEvent.click(screen.getByRole("button", { name: "Profil" }));
+    await screen.findByRole("heading", { name: /Lavande/ });
+    await new Promise((r) => setTimeout(r, 50));
+    expect(bridge.getProfile).toHaveBeenCalledTimes(2);
+  });
+
   it("shows skeletons while loading", async () => {
     const bridge = fakeBridge(sampleState());
     bridge.getProfile.mockImplementation(() => new Promise(() => {}));

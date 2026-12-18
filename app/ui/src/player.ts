@@ -1,6 +1,6 @@
 // Joueur affiché par Profil et Historique : moi (client League ou réglage
 // « Mon Riot ID ») ou un ami cherché par Riot ID.
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { Bridge } from "./bridge";
 import type { Catalog } from "./generated/Catalog";
 import type { MyRiotId } from "./generated/MyRiotId";
@@ -51,14 +51,19 @@ export function usePlayer(bridge: Bridge, friend: RiotId | null, active: boolean
     };
   }, [bridge, active, nonce]);
 
-  const who: RiotId | null = friend ?? me?.riotId ?? null;
-  const whoKey = who ? `${who.gameName}#${who.tagLine}`.toLowerCase() : "";
+  const whoRaw: RiotId | null = friend ?? me?.riotId ?? null;
+  const whoKey = whoRaw ? `${whoRaw.gameName}#${whoRaw.tagLine}`.toLowerCase() : "";
+  // Stable while the Riot ID is the same: a fresh `me` object with the same ID
+  // (back from Réglages) must not start the profile twice.
+  const who = useMemo(() => whoRaw, [whoKey]);
+  const meKnown = me !== undefined;
+  const friendKey = friend ? `${friend.gameName}#${friend.tagLine}` : "";
 
   useEffect(() => {
     if (!active) return;
     if (!who) {
       setProfile(null);
-      setStatus(friend === null && me === undefined ? "resolving" : "no_id");
+      setStatus(friend === null && !meKnown ? "resolving" : "no_id");
       return;
     }
     let alive = true;
@@ -83,8 +88,8 @@ export function usePlayer(bridge: Bridge, friend: RiotId | null, active: boolean
     return () => {
       alive = false;
     };
-    // `who` est décrit par `whoKey` (plus `me` et `friend`).
-  }, [bridge, active, whoKey, me, friend, nonce]);
+    // `who` est décrit par `whoKey` ; `friend` n'intervient que par `friendKey`.
+  }, [bridge, active, who, meKnown, friendKey, nonce]);
 
   const reload = useCallback(() => setNonce((n) => n + 1), []);
   return { me, friend, status, profile, error, reload };
