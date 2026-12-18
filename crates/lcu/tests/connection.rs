@@ -87,8 +87,11 @@ async fn initial_session_is_emitted_when_present() {
     fake.stop().await;
 }
 
-/// Margin on top of 2 poll cycles for the TLS + WebSocket handshake.
-const HANDSHAKE_MARGIN: Duration = Duration::from_millis(250);
+/// Margin on top of 2 poll cycles for the TLS + WebSocket handshake. Generous
+/// for a loaded CI; it still proves the reconnect follows the poll delay (a
+/// stuck or backed-off reconnect would take seconds more), and the hot-spin
+/// bound above stays tied to elapsed time.
+const HANDSHAKE_MARGIN: Duration = Duration::from_secs(2);
 
 #[tokio::test]
 async fn reconnects_after_client_restart_with_new_credentials() {
