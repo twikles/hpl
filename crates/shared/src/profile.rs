@@ -120,6 +120,84 @@ pub struct MatchParticipant {
     pub keystone: u32,
     /// Style de runes secondaire (0 si inconnu).
     pub secondary_style: u32,
+    // Champs ajoutés après la première version : absents des anciens corps
+    // stockés et des serveurs plus anciens que l'appli, d'où `default`.
+    /// Score de vision.
+    #[serde(default)]
+    pub vision_score: u32,
+    /// Balises de vision posées.
+    #[serde(default)]
+    pub wards_placed: u32,
+    /// Balises adverses détruites.
+    #[serde(default)]
+    pub wards_killed: u32,
+    /// Balises de contrôle posées.
+    #[serde(default)]
+    pub control_wards_placed: u32,
+    /// Dégâts subis.
+    #[serde(default)]
+    pub damage_taken: u32,
+    /// Dégâts auto-atténués (boucliers, résistances).
+    #[serde(default)]
+    pub damage_mitigated: u32,
+    /// Soins totaux.
+    #[serde(default)]
+    pub healing: u32,
+    /// Soins et boucliers prodigués aux alliés.
+    #[serde(default)]
+    pub heals_on_allies: u32,
+    /// Dégâts infligés aux objectifs.
+    #[serde(default)]
+    pub objective_damage: u32,
+    /// Dégâts infligés aux tourelles.
+    #[serde(default)]
+    pub turret_damage: u32,
+    /// Tourelles détruites (coup fatal).
+    #[serde(default)]
+    pub turrets_destroyed: u32,
+    /// Inhibiteurs détruits (coup fatal).
+    #[serde(default)]
+    pub inhibitors_destroyed: u32,
+    /// Dragons tués.
+    #[serde(default)]
+    pub dragons: u32,
+    /// Nashors tués.
+    #[serde(default)]
+    pub barons: u32,
+    /// Doubles éliminations.
+    #[serde(default)]
+    pub double_kills: u32,
+    /// Triples éliminations.
+    #[serde(default)]
+    pub triple_kills: u32,
+    /// Quadruples éliminations.
+    #[serde(default)]
+    pub quadra_kills: u32,
+    /// Pentakills.
+    #[serde(default)]
+    pub penta_kills: u32,
+    /// Plus longue série d'éliminations rapprochées.
+    #[serde(default)]
+    pub largest_multi_kill: u32,
+    /// A pris le premier sang.
+    #[serde(default)]
+    pub first_blood: bool,
+    /// A assisté le premier sang.
+    #[serde(default)]
+    pub first_blood_assist: bool,
+    /// A détruit la première tourelle.
+    #[serde(default)]
+    pub first_tower: bool,
+    /// Style de runes principal (0 si inconnu).
+    #[serde(default)]
+    pub primary_style: u32,
+    /// Les 6 runes de la page : 4 du style principal puis 2 du secondaire
+    /// (vide si inconnues).
+    #[serde(default)]
+    pub perks: Vec<u32>,
+    /// Les 3 fragments de la page : attaque, adaptation, défense (vide si inconnus).
+    #[serde(default)]
+    pub stat_shards: Vec<u32>,
 }
 
 /// Une partie, avec ses dix joueurs.
@@ -285,6 +363,18 @@ pub struct Catalog {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn old_participant_body_reads_with_defaults() {
+        let old = r#"{"puuid":"p","gameName":"A","tagLine":"EUW","championId":1,
+            "championName":"Annie","championLevel":10,"teamId":100,"role":"mid","win":true,
+            "kills":1,"deaths":2,"assists":3,"cs":100,"gold":9000,"damage":15000,
+            "items":[0,0,0,0,0,0,0],"spells":[4,14],"keystone":8112,"secondaryStyle":8200}"#;
+        let p: MatchParticipant = serde_json::from_str(old).unwrap();
+        assert_eq!((p.vision_score, p.damage_taken, p.penta_kills), (0, 0, 0));
+        assert!(!p.first_blood);
+        assert!(p.perks.is_empty() && p.stat_shards.is_empty());
+    }
 
     #[test]
     fn riot_id_parses_name_and_tag() {
