@@ -28,7 +28,7 @@ Onglet **Réglages** :
 - **Clé d'accès** : à remplir seulement si le serveur est configuré avec `ACCESS_KEYS`. C'est une des clés de cette liste, envoyée dans l'en-tête `x-hpl-key`. Ce n'est **pas** la clé de l'API Riot, qui reste uniquement sur le serveur.
 - **Import automatique**, touche du **Flash** (D ou F), **Lancer au démarrage de Windows**.
 
-Clique **Enregistrer** : les réglages s'appliquent tout de suite et la build en cours est redemandée au serveur. Ils sont stockés dans `%APPDATA%\fr.hpl.app\settings.json`.
+Clique **Enregistrer** : les réglages s'appliquent tout de suite ; si l'adresse ou la clé a changé, la build en cours est redemandée au serveur. Ils sont stockés dans `%APPDATA%\fr.hpl.app\settings.json`.
 
 Si le serveur est injoignable, l'écran Sélection affiche « Serveur de stats injoignable. Vérifie l'adresse dans Réglages. » HPL réessaie tout seul (après 5 s, 15 s, 30 s, puis toutes les minutes) tant que le champion ne change pas ; le bouton **Réessayer** relance la demande tout de suite.
 

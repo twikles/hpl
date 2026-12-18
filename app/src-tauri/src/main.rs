@@ -82,8 +82,9 @@ fn get_settings(core: State<'_, Core>) -> Settings {
 
 /// Normalise l'adresse du serveur, enregistre sur disque, puis applique tout
 /// de suite (client de stats et orchestrateur lisent le même `Arc`),
-/// relance-au-démarrage compris, et redemande les stats affichées (une
-/// erreur due à une mauvaise adresse ou clé disparaît sans attendre). Si
+/// relance-au-démarrage compris. Si l'adresse ou la clé change, redemande
+/// les stats affichées (une erreur due à une mauvaise adresse ou clé
+/// disparaît sans attendre). Si
 /// l'écriture échoue, rien ne change et l'erreur remonte à l'UI.
 #[tauri::command]
 async fn set_settings(
@@ -94,9 +95,18 @@ async fn set_settings(
     let settings = settings::normalize(settings);
     settings::save(&core.config_dir, &settings)?;
     let launch = settings.launch_at_startup;
-    *core.settings.write().unwrap_or_else(|e| e.into_inner()) = settings;
+    let server_changed = {
+        let mut current = core.settings.write().unwrap_or_else(|e| e.into_inner());
+        let changed =
+            current.server_url != settings.server_url || current.access_key != settings.access_key;
+        *current = settings;
+        changed
+    };
     apply_autostart(&app, launch);
-    send(&core, Command::Refresh).await
+    if server_changed {
+        send(&core, Command::Refresh).await?;
+    }
+    Ok(())
 }
 
 async fn send(core: &Core, command: Command) -> Result<(), CommandError> {
