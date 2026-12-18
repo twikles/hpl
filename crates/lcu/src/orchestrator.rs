@@ -7,8 +7,8 @@ use crate::connection::LcuEvent;
 use crate::static_data::StaticData;
 use crate::stats_client::{StatsError, StatsSource};
 use hpl_shared::{
-    AppState, ChampionStats, FlashKey, GameflowPhase, ImportResult, LastImport, LcuState, Role,
-    Selection, Settings, StatsErrorKind, Tier, TierRange,
+    AppState, ChampionStats, FlashKey, GameflowPhase, ImportParts, ImportResult, LastImport,
+    LcuState, Role, Selection, Settings, StatsErrorKind, Tier, TierRange,
 };
 use serde_json::Value;
 use std::collections::HashSet;
@@ -41,6 +41,7 @@ pub trait Importer: Send + Sync {
         stats: &ChampionStats,
         champion_name: &str,
         flash: FlashKey,
+        parts: ImportParts,
     ) -> impl Future<Output = ImportResult> + Send;
 }
 
@@ -53,8 +54,9 @@ impl Importer for LcuImporter {
         stats: &ChampionStats,
         champion_name: &str,
         flash: FlashKey,
+        parts: ImportParts,
     ) -> ImportResult {
-        crate::importer::import_all(&self.0, stats, champion_name, flash).await
+        crate::importer::import_all(&self.0, stats, champion_name, flash, parts).await
     }
 }
 
@@ -609,12 +611,13 @@ where
         };
         self.imported.insert(key);
         let name = self.data.champion_name(stats.champion_id);
-        let flash = self.settings().flash_key;
+        let settings = self.settings();
+        let (flash, parts) = (settings.flash_key, settings.import_parts());
         let importer = (self.importer_for)(client);
         let tx = self.import_tx.clone();
         self.importing = true;
         tokio::spawn(async move {
-            let result = importer.import_all(&stats, &name, flash).await;
+            let result = importer.import_all(&stats, &name, flash, parts).await;
             let _ = tx.send(result);
         });
     }
@@ -776,6 +779,8 @@ mod tests {
         in_flight: AtomicUsize,
         max_in_flight: AtomicUsize,
         delay_ms: AtomicUsize,
+        /// `ImportParts` received by each import.
+        parts: Mutex<Vec<ImportParts>>,
     }
 
     impl Recorder {
@@ -792,8 +797,10 @@ mod tests {
             stats: &ChampionStats,
             champion_name: &str,
             _flash: FlashKey,
+            parts: ImportParts,
         ) -> ImportResult {
             let r = &self.0;
+            r.parts.lock().unwrap().push(parts);
             let now = r.in_flight.fetch_add(1, Ordering::SeqCst) + 1;
             r.max_in_flight.fetch_max(now, Ordering::SeqCst);
             r.imports.lock().unwrap().push((
@@ -1068,6 +1075,24 @@ mod tests {
         settle().await;
         assert_eq!(h.stats.calls(), vec![(61, Some(Role::Mid))]);
         assert_eq!(h.now().stats.unwrap().champion_id, 61);
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn import_parts_come_from_the_settings() {
+        let h = H::new(true);
+        h.settings.write().unwrap().import_items = false;
+        h.connect().await;
+        h.session(103, true).await;
+        settle().await;
+        let got = h.rec.parts.lock().unwrap().clone();
+        assert_eq!(
+            got,
+            vec![ImportParts {
+                runes: true,
+                spells: true,
+                items: false
+            }]
+        );
     }
 
     #[tokio::test(start_paused = true)]

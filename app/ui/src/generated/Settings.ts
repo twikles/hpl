@@ -12,4 +12,16 @@ statsBracket: Bracket | null,
  * « Mon Riot ID » (`Nom#TAG`), utilisé quand le client League est fermé.
  * Vide = non renseigné. Absent des réglages écrits avant cette option.
  */
-myRiotId: string, };
+myRiotId: string, 
+/**
+ * Import the rune page. Absent des réglages écrits avant cette option (= oui).
+ */
+importRunes: boolean, 
+/**
+ * Import the summoner spells. Absent des réglages anciens (= oui).
+ */
+importSpells: boolean, 
+/**
+ * Import the item set. Absent des réglages anciens (= oui).
+ */
+importItems: boolean, };
