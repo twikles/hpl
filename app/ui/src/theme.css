@@ -24,7 +24,6 @@
   --card: inset 0 1px 0 var(--hi), var(--shadow);
   --ease: cubic-bezier(0.22, 1, 0.36, 1);
   --ui: "Manrope", system-ui, sans-serif;
-  --mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace; /* réservé au code, jamais aux chiffres */
   color-scheme: dark;
 }
 
@@ -45,7 +44,6 @@ button:disabled { cursor: not-allowed; }
 h1, h2, p { margin: 0; }
 
 .mono { font-family: var(--ui); font-variant-numeric: tabular-nums; } /* chiffres : même famille, chasse fixe */
-.code { font-family: var(--ui); font-variant-numeric: tabular-nums; }
 .sr-only {
   position: absolute;
   width: 1px;
@@ -235,7 +233,7 @@ h1, h2, p { margin: 0; }
   border-bottom: 1px solid var(--panel2);
 }
 .row dt { font-size: 13px; color: var(--muted); }
-.row dd { margin: 0; font-family: var(--ui); font-variant-numeric: tabular-nums; font-size: 16px; font-weight: 500; font-variant-numeric: tabular-nums; min-height: 20px; }
+.row dd { margin: 0; font-family: var(--ui); font-variant-numeric: tabular-nums; font-size: 16px; font-weight: 500; min-height: 20px; }
 .mini { grid-column: 1 / -1; position: relative; height: 2px; border-radius: 1px; background: var(--panel2); overflow: hidden; }
 .mini-fill {
   position: absolute;
