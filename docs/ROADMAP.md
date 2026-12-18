@@ -10,11 +10,11 @@ utilisable, publiée en Release (`vX.Y.Z`) et proposée par la mise à jour auto
 - [ ] Stats par rang (en cours)
 - [ ] Mises à jour automatiques de l'appli (en cours)
 
-## Phase 2 — Profil et historique
-- Profil : rang, LP, winrate, champions les plus joués
-- Historique des parties + détail (KDA, build, runes, dégâts, or)
-- Courbe de LP dans le temps
-- Profils des amis (recherche par Riot ID)
+## Phase 2 — Profil et historique (livrée, branche `improve/phase2-profile`)
+- [x] Profil : rang, LP, winrate, champions les plus joués
+- [x] Historique des parties + détail (KDA, build, runes, dégâts, or)
+- [x] Courbe de LP dans le temps
+- [x] Profils des amis (recherche par Riot ID)
 
 ## Phase 3 — Partie en cours (dans l'appli, sans overlay)
 - Rang, winrate et champion favori de chaque joueur (sélection et partie)
