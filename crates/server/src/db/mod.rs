@@ -11,6 +11,7 @@ mod crawl;
 mod crawl_stats;
 mod lp;
 mod migrations;
+mod patch_stats;
 mod summaries;
 
 #[derive(Debug, thiserror::Error)]

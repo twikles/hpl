@@ -15,6 +15,7 @@ const MIGRATIONS: &[Migration] = &[
     v2_indexes,
     v3_seen_at_and_lookup_indexes,
     v4_build_columns,
+    v5_patch_stats,
 ];
 
 /// Latest schema version.
@@ -122,6 +123,34 @@ fn v4_build_columns(conn: &Connection) -> Result<()> {
     }
     conn.execute_batch(
         "UPDATE builds SET team_id = CASE WHEN win THEN 100 ELSE 200 END WHERE team_id IS NULL",
+    )?;
+    Ok(())
+}
+
+/// Version 5: per-patch aggregates kept forever (a few KB per patch), filled
+/// just before a patch leaves the crawl window (see `patch_stats.rs`).
+/// `patch_champion_stats`: one row per (patch, champion, role, tier) with
+/// games and wins from `builds`; bans carry no role, so they live on rows
+/// with `role = ''`. `patch_totals`: matches per (patch, tier), the
+/// denominator of pick and ban rates.
+fn v5_patch_stats(conn: &Connection) -> Result<()> {
+    conn.execute_batch(
+        "CREATE TABLE IF NOT EXISTS patch_champion_stats(
+           patch TEXT NOT NULL,
+           champion_id INTEGER NOT NULL,
+           role TEXT NOT NULL,
+           tier_rank INTEGER NOT NULL,
+           games INTEGER NOT NULL,
+           wins INTEGER NOT NULL,
+           bans INTEGER NOT NULL,
+           PRIMARY KEY(patch, champion_id, role, tier_rank)
+         );
+         CREATE TABLE IF NOT EXISTS patch_totals(
+           patch TEXT NOT NULL,
+           tier_rank INTEGER NOT NULL,
+           matches INTEGER NOT NULL,
+           PRIMARY KEY(patch, tier_rank)
+         );",
     )?;
     Ok(())
 }
@@ -293,7 +322,6 @@ mod tests {
             .query_row("PRAGMA user_version", [], |r| r.get(0))
             .unwrap();
         assert_eq!(version, LATEST);
-        assert_eq!(LATEST, 4);
         for (column, _) in BUILD_COLUMNS_V4 {
             assert!(has_column(&conn, "builds", column).unwrap(), "{column}");
         }
@@ -310,5 +338,36 @@ mod tests {
         // Running again changes nothing.
         v4_build_columns(&conn).unwrap();
         assert_eq!(row(1), (Some(100), None, None));
+    }
+
+    #[test]
+    fn v5_adds_patch_tables_to_a_v4_database() {
+        let mut conn = Connection::open_in_memory().unwrap();
+        v1_base_schema(&conn).unwrap();
+        v2_indexes(&conn).unwrap();
+        v3_seen_at_and_lookup_indexes(&conn).unwrap();
+        v4_build_columns(&conn).unwrap();
+        conn.execute_batch(
+            "PRAGMA user_version = 4;
+             INSERT INTO matches(match_id, patch, game_creation, tier_rank) VALUES('m','26.9',1,6);",
+        )
+        .unwrap();
+        run(&mut conn).unwrap();
+        let version: i64 = conn
+            .query_row("PRAGMA user_version", [], |r| r.get(0))
+            .unwrap();
+        assert_eq!(version, LATEST);
+        assert_eq!(LATEST, 5);
+        for t in ["patch_champion_stats", "patch_totals"] {
+            let n: i64 = conn
+                .query_row(&format!("SELECT COUNT(*) FROM {t}"), [], |r| r.get(0))
+                .unwrap();
+            assert_eq!(n, 0);
+        }
+        // Existing data is untouched.
+        let m: i64 = conn
+            .query_row("SELECT COUNT(*) FROM matches", [], |r| r.get(0))
+            .unwrap();
+        assert_eq!(m, 1);
     }
 }
