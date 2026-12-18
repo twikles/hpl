@@ -60,5 +60,8 @@ mod tests {
         repo.mark_match_seen("EUW1_3").unwrap();
         assert_eq!(repo.matches_stored_since(0).unwrap(), 2);
         assert_eq!(repo.matches_stored_since(6_000).unwrap(), 1);
+        // The bound is inclusive.
+        assert_eq!(repo.matches_stored_since(9_000).unwrap(), 1);
+        assert_eq!(repo.matches_stored_since(9_001).unwrap(), 0);
     }
 }
