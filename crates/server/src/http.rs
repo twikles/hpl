@@ -8,7 +8,10 @@ use axum::middleware::{self, Next};
 use axum::response::{IntoResponse, Response};
 use axum::routing::get;
 use axum::{Json, Router};
-use hpl_shared::{ChampionStats, CrawlerInfo, CrawlerStatus, MetaResponse, Role, API_KEY_HEADER};
+use hpl_shared::{
+    Bracket, ChampionStats, CrawlerInfo, CrawlerStatus, MetaResponse, Role, Tier, API_KEY_HEADER,
+    BRACKETS,
+};
 use serde_json::json;
 
 use crate::aggregate::{aggregate, AggContext};
@@ -60,7 +63,7 @@ fn previous_patch(current: &str, known: &[String]) -> Option<String> {
         .cloned()
 }
 
-type CacheKey = (String, u32, Role);
+type CacheKey = (String, u32, Role, Bracket);
 
 pub struct StatsService {
     repo: Arc<Repo>,
@@ -91,6 +94,7 @@ impl StatsService {
         &self,
         champion_id: u32,
         role: Option<Role>,
+        bracket: Bracket,
     ) -> Result<Option<ChampionStats>, ApiError> {
         let current = self
             .ddragon
@@ -105,10 +109,10 @@ impl StatsService {
         let role = match role {
             Some(r) => r,
             None => {
-                let mut found = self.repo.most_played_role(&current, champion_id)?;
+                let mut found = self.repo.most_played_role(&current, champion_id, bracket)?;
                 if found.is_none() {
                     if let Some(prev) = &previous {
-                        found = self.repo.most_played_role(prev, champion_id)?;
+                        found = self.repo.most_played_role(prev, champion_id, bracket)?;
                     }
                 }
                 match found {
@@ -118,17 +122,21 @@ impl StatsService {
             }
         };
 
-        let key = (current.clone(), champion_id, role);
+        let key = (current.clone(), champion_id, role, bracket);
         if let Some(hit) = self.cached(&key) {
             return Ok(Some(hit));
         }
 
         let mut patch = current;
         let mut from_previous = false;
-        let mut rows = self.repo.builds_for(&patch, champion_id, Some(role))?;
+        let mut rows = self
+            .repo
+            .builds_for(&patch, champion_id, Some(role), bracket)?;
         if rows.len() < self.min_games as usize {
             if let Some(prev) = previous {
-                let prev_rows = self.repo.builds_for(&prev, champion_id, Some(role))?;
+                let prev_rows = self
+                    .repo
+                    .builds_for(&prev, champion_id, Some(role), bracket)?;
                 if prev_rows.len() > rows.len() {
                     rows = prev_rows;
                     patch = prev;
@@ -140,9 +148,10 @@ impl StatsService {
             champion_id,
             role,
             from_previous_patch: from_previous,
+            bracket,
             min_games: self.min_games,
-            match_count: self.repo.match_count(&patch)?,
-            ban_count: self.repo.ban_count(&patch, champion_id)?,
+            match_count: self.repo.match_count(&patch, bracket)?,
+            ban_count: self.repo.ban_count(&patch, champion_id, bracket)?,
             patch,
         };
         let Some(stats) = aggregate(&rows, &ctx) else {
@@ -209,7 +218,13 @@ async fn stats(
                 .map_err(|_| ApiError::BadRequest.into_response())?,
         ),
     };
-    match deps.stats.get(champion_id, role).await {
+    // Minimum rank bracket; absent = DIAMOND, what every server served before
+    // the brackets existed (apps installed earlier send no `tier`).
+    let bracket = match q.get("tier") {
+        None => Bracket::Diamond,
+        Some(t) => Bracket::parse(t).ok_or_else(|| ApiError::BadRequest.into_response())?,
+    };
+    match deps.stats.get(champion_id, role, bracket).await {
         Ok(Some(s)) => Ok(Json(s)),
         Ok(None) => {
             Err((StatusCode::NOT_FOUND, Json(json!({ "error": "no_data" }))).into_response())
@@ -227,8 +242,27 @@ async fn meta(State(deps): State<AppDeps>) -> Result<Json<MetaResponse>, ApiErro
         .crawler_status
         .read()
         .unwrap_or_else(|e| e.into_inner());
+    let by_tier = deps.repo.match_counts_by_tier(&patch)?;
+    let bracket_matches = BRACKETS
+        .iter()
+        .map(|b| {
+            let n = by_tier
+                .iter()
+                .enumerate()
+                .filter(|(rank, _)| {
+                    u8::try_from(*rank)
+                        .ok()
+                        .and_then(Tier::from_rank)
+                        .is_some_and(|t| b.contains(t))
+                })
+                .map(|(_, n)| n)
+                .sum();
+            (*b, n)
+        })
+        .collect();
     Ok(Json(MetaResponse {
-        total_matches: deps.repo.match_count(&patch)?,
+        total_matches: deps.repo.match_count(&patch, Bracket::All)?,
+        bracket_matches,
         patch,
         region: deps.cfg.platform.clone(),
         crawler: CrawlerInfo {

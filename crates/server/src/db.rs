@@ -1,6 +1,6 @@
 use std::sync::{Mutex, MutexGuard};
 
-use hpl_shared::{Role, Skill};
+use hpl_shared::{Bracket, Role, Skill, Tier};
 use rusqlite::{params, Connection, OptionalExtension, Row};
 use serde::de::DeserializeOwned;
 
@@ -16,6 +16,12 @@ pub enum DbError {
 
 pub type Result<T> = std::result::Result<T, DbError>;
 
+/// Tables. `tier_rank` is the [`Tier::rank`] of the game (0 = IRON …
+/// 9 = CHALLENGER). A game's tier is the tier of the crawled player whose
+/// match list it came from — an approximation: matchmaking pairs players of
+/// similar MMR, so the ten players are mostly in or near that tier.
+/// `builds.tier_rank` duplicates `matches.tier_rank` so the stats lookup stays
+/// on one index.
 const SCHEMA: &str = "
 CREATE TABLE IF NOT EXISTS players(
   puuid TEXT PRIMARY KEY,
@@ -25,13 +31,13 @@ CREATE TABLE IF NOT EXISTS players(
 CREATE TABLE IF NOT EXISTS matches(
   match_id TEXT PRIMARY KEY,
   patch TEXT NULL,
-  game_creation INTEGER NULL
+  game_creation INTEGER NULL,
+  tier_rank INTEGER NOT NULL DEFAULT 6
 );
 CREATE TABLE IF NOT EXISTS bans(
   match_id TEXT NOT NULL,
   champion_id INTEGER NOT NULL
 );
-CREATE INDEX IF NOT EXISTS idx_bans_match ON bans(match_id);
 CREATE TABLE IF NOT EXISTS builds(
   match_id TEXT NOT NULL,
   patch TEXT NOT NULL,
@@ -49,9 +55,26 @@ CREATE TABLE IF NOT EXISTS builds(
   boots INTEGER NULL,
   skill_path TEXT NOT NULL,
   skill_max_order TEXT NOT NULL,
+  tier_rank INTEGER NOT NULL DEFAULT 6,
   PRIMARY KEY(match_id, champion_id)
 );
-CREATE INDEX IF NOT EXISTS idx_builds_lookup ON builds(patch, champion_id, role);
+";
+
+/// Columns added after the first release: `(table, column, definition)`.
+/// Rows that predate them were all Diamond+ games, hence DEFAULT 6 (DIAMOND).
+const ADDED_COLUMNS: [(&str, &str, &str); 2] = [
+    ("matches", "tier_rank", "INTEGER NOT NULL DEFAULT 6"),
+    ("builds", "tier_rank", "INTEGER NOT NULL DEFAULT 6"),
+];
+
+/// Created after the migration (they use the added columns).
+/// `idx_builds_tier` extends the former `idx_builds_lookup` (same prefix).
+const INDEXES: &str = "
+CREATE INDEX IF NOT EXISTS idx_bans_match ON bans(match_id);
+DROP INDEX IF EXISTS idx_builds_lookup;
+CREATE INDEX IF NOT EXISTS idx_builds_tier ON builds(patch, champion_id, role, tier_rank);
+CREATE INDEX IF NOT EXISTS idx_matches_tier ON matches(patch, tier_rank);
+CREATE INDEX IF NOT EXISTS idx_players_tier ON players(tier, last_crawled_at);
 ";
 
 pub struct Repo {
@@ -88,10 +111,36 @@ fn patch_key(p: &str) -> (u32, u32) {
     (it.next().unwrap_or(0), it.next().unwrap_or(0))
 }
 
+fn has_column(conn: &Connection, table: &str, column: &str) -> Result<bool> {
+    Ok(conn
+        .query_row(
+            "SELECT 1 FROM pragma_table_info(?1) WHERE name = ?2",
+            params![table, column],
+            |_| Ok(()),
+        )
+        .optional()?
+        .is_some())
+}
+
+/// Lowest `tier_rank` included in `b`.
+fn min_rank(b: Bracket) -> u8 {
+    b.min_tier().rank()
+}
+
 impl Repo {
     pub fn open(path: &str) -> Result<Repo> {
-        let conn = Connection::open(path)?;
+        Repo::from_connection(Connection::open(path)?)
+    }
+
+    /// Creates the schema, or migrates an existing database in place.
+    pub fn from_connection(conn: Connection) -> Result<Repo> {
         conn.execute_batch(SCHEMA)?;
+        for (table, column, def) in ADDED_COLUMNS {
+            if !has_column(&conn, table, column)? {
+                conn.execute_batch(&format!("ALTER TABLE {table} ADD COLUMN {column} {def}"))?;
+            }
+        }
+        conn.execute_batch(INDEXES)?;
         Ok(Repo {
             conn: Mutex::new(conn),
         })
@@ -130,6 +179,20 @@ impl Repo {
             .optional()?)
     }
 
+    /// Least recently crawled player of `tier` (never crawled first).
+    pub fn next_player_in(&self, tier: Tier) -> Result<Option<String>> {
+        let conn = self.lock();
+        Ok(conn
+            .query_row(
+                "SELECT puuid FROM players WHERE tier = ?1
+                 ORDER BY last_crawled_at IS NOT NULL, last_crawled_at ASC, puuid ASC
+                 LIMIT 1",
+                [tier.as_riot()],
+                |r| r.get(0),
+            )
+            .optional()?)
+    }
+
     pub fn mark_player_crawled(&self, puuid: &str, at: i64) -> Result<()> {
         self.lock().execute(
             "UPDATE players SET last_crawled_at = ?2 WHERE puuid = ?1",
@@ -160,6 +223,7 @@ impl Repo {
         &self,
         match_id: &str,
         patch: &str,
+        tier: Tier,
         game_creation: i64,
         builds: &[BuildRow],
         banned: &[u32],
@@ -167,10 +231,11 @@ impl Repo {
         let mut conn = self.lock();
         let tx = conn.transaction()?;
         tx.execute(
-            "INSERT INTO matches(match_id, patch, game_creation) VALUES(?1, ?2, ?3)
+            "INSERT INTO matches(match_id, patch, game_creation, tier_rank) VALUES(?1, ?2, ?3, ?4)
              ON CONFLICT(match_id) DO UPDATE SET
-               patch = excluded.patch, game_creation = excluded.game_creation",
-            params![match_id, patch, game_creation],
+               patch = excluded.patch, game_creation = excluded.game_creation,
+               tier_rank = excluded.tier_rank",
+            params![match_id, patch, game_creation, tier.rank()],
         )?;
         tx.execute("DELETE FROM bans WHERE match_id = ?1", [match_id])?;
         {
@@ -181,8 +246,8 @@ impl Repo {
             let mut st = tx.prepare(
                 "INSERT OR REPLACE INTO builds(match_id, patch, champion_id, role, win,
                    primary_style_id, sub_style_id, perk_ids, shard_ids, spells, start_items,
-                   core_items, core_times_min, boots, skill_path, skill_max_order)
-                 VALUES(?1,?2,?3,?4,?5,?6,?7,?8,?9,?10,?11,?12,?13,?14,?15,?16)",
+                   core_items, core_times_min, boots, skill_path, skill_max_order, tier_rank)
+                 VALUES(?1,?2,?3,?4,?5,?6,?7,?8,?9,?10,?11,?12,?13,?14,?15,?16,?17)",
             )?;
             for b in builds {
                 st.execute(params![
@@ -202,6 +267,7 @@ impl Repo {
                     b.boots,
                     json(&b.skill_path)?,
                     json(&b.skill_max_order)?,
+                    tier.rank(),
                 ])?;
             }
         }
@@ -214,18 +280,22 @@ impl Repo {
         patch: &str,
         champion_id: u32,
         role: Option<Role>,
+        bracket: Bracket,
     ) -> Result<Vec<BuildRow>> {
         let conn = self.lock();
         let mut sql = String::from(
             "SELECT match_id, patch, champion_id, role, win, primary_style_id, sub_style_id,
                perk_ids, shard_ids, spells, start_items, core_items, core_times_min, boots,
                skill_path, skill_max_order
-             FROM builds WHERE patch = ?1 AND champion_id = ?2",
+             FROM builds WHERE patch = ?1 AND champion_id = ?2 AND tier_rank >= ?3",
         );
-        let mut args: Vec<Box<dyn rusqlite::ToSql>> =
-            vec![Box::new(patch.to_string()), Box::new(champion_id)];
+        let mut args: Vec<Box<dyn rusqlite::ToSql>> = vec![
+            Box::new(patch.to_string()),
+            Box::new(champion_id),
+            Box::new(min_rank(bracket)),
+        ];
         if let Some(r) = role {
-            sql.push_str(" AND role = ?3");
+            sql.push_str(" AND role = ?4");
             args.push(Box::new(role_str(r)));
         }
         sql.push_str(" ORDER BY match_id");
@@ -236,30 +306,54 @@ impl Repo {
         raw.into_iter().map(decode).collect()
     }
 
-    pub fn match_count(&self, patch: &str) -> Result<u64> {
+    /// Matches of `patch` in `bracket`.
+    pub fn match_count(&self, patch: &str, bracket: Bracket) -> Result<u64> {
         Ok(self.lock().query_row(
-            "SELECT COUNT(*) FROM matches WHERE patch = ?1",
-            [patch],
+            "SELECT COUNT(*) FROM matches WHERE patch = ?1 AND tier_rank >= ?2",
+            params![patch, min_rank(bracket)],
             |r| r.get(0),
         )?)
     }
 
-    pub fn ban_count(&self, patch: &str, champion_id: u32) -> Result<u64> {
+    /// Matches of `patch` per tier, indexed by [`Tier::rank`].
+    pub fn match_counts_by_tier(&self, patch: &str) -> Result<[u64; 10]> {
+        let conn = self.lock();
+        let mut st = conn.prepare(
+            "SELECT tier_rank, COUNT(*) FROM matches WHERE patch = ?1 GROUP BY tier_rank",
+        )?;
+        let rows = st
+            .query_map([patch], |r| Ok((r.get::<_, i64>(0)?, r.get::<_, u64>(1)?)))?
+            .collect::<rusqlite::Result<Vec<_>>>()?;
+        let mut out = [0u64; 10];
+        for (rank, n) in rows {
+            if let Some(slot) = usize::try_from(rank).ok().and_then(|i| out.get_mut(i)) {
+                *slot += n;
+            }
+        }
+        Ok(out)
+    }
+
+    pub fn ban_count(&self, patch: &str, champion_id: u32, bracket: Bracket) -> Result<u64> {
         Ok(self.lock().query_row(
             "SELECT COUNT(*) FROM bans b JOIN matches m ON m.match_id = b.match_id
-             WHERE m.patch = ?1 AND b.champion_id = ?2",
-            params![patch, champion_id],
+             WHERE m.patch = ?1 AND b.champion_id = ?2 AND m.tier_rank >= ?3",
+            params![patch, champion_id, min_rank(bracket)],
             |r| r.get(0),
         )?)
     }
 
-    pub fn most_played_role(&self, patch: &str, champion_id: u32) -> Result<Option<Role>> {
+    pub fn most_played_role(
+        &self,
+        patch: &str,
+        champion_id: u32,
+        bracket: Bracket,
+    ) -> Result<Option<Role>> {
         let s: Option<String> = self
             .lock()
             .query_row(
-                "SELECT role FROM builds WHERE patch = ?1 AND champion_id = ?2
+                "SELECT role FROM builds WHERE patch = ?1 AND champion_id = ?2 AND tier_rank >= ?3
                  GROUP BY role ORDER BY COUNT(*) DESC, role ASC LIMIT 1",
-                params![patch, champion_id],
+                params![patch, champion_id, min_rank(bracket)],
                 |r| r.get(0),
             )
             .optional()?;
@@ -375,6 +469,7 @@ fn decode(r: Raw) -> Result<BuildRow> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use hpl_shared::{Bracket, Tier};
 
     fn row(m: &str, patch: &str, champ: u32, role: Role) -> BuildRow {
         BuildRow {
@@ -398,23 +493,37 @@ mod tests {
     }
 
     fn put(r: &Repo, m: &str, patch: &str, champ: u32, role: Role, bans: &[u32]) {
-        r.insert_match(m, patch, 1000, &[row(m, patch, champ, role)], bans)
+        put_in(r, m, patch, Tier::Diamond, champ, role, bans);
+    }
+
+    fn put_in(r: &Repo, m: &str, patch: &str, tier: Tier, champ: u32, role: Role, bans: &[u32]) {
+        r.insert_match(m, patch, tier, 1000, &[row(m, patch, champ, role)], bans)
             .unwrap();
     }
+
+    const D: Bracket = Bracket::Diamond;
+    const ALL: Bracket = Bracket::All;
 
     #[test]
     fn build_row_round_trips() {
         let r = Repo::open(":memory:").unwrap();
         let b = row("EUW1_1", "26.9", 103, Role::Mid);
-        r.insert_match("EUW1_1", "26.9", 5, std::slice::from_ref(&b), &[])
-            .unwrap();
+        r.insert_match(
+            "EUW1_1",
+            "26.9",
+            Tier::Diamond,
+            5,
+            std::slice::from_ref(&b),
+            &[],
+        )
+        .unwrap();
         assert_eq!(
-            r.builds_for("26.9", 103, Some(Role::Mid)).unwrap(),
+            r.builds_for("26.9", 103, Some(Role::Mid), D).unwrap(),
             vec![b.clone()]
         );
-        assert_eq!(r.builds_for("26.9", 103, None).unwrap(), vec![b]);
+        assert_eq!(r.builds_for("26.9", 103, None, D).unwrap(), vec![b]);
         assert!(r
-            .builds_for("26.9", 103, Some(Role::Top))
+            .builds_for("26.9", 103, Some(Role::Top), D)
             .unwrap()
             .is_empty());
     }
@@ -429,7 +538,7 @@ mod tests {
         assert!(r.has_match("b").unwrap());
         // seen-then-insert fills in the patch
         put(&r, "a", "26.9", 2, Role::Top, &[]);
-        assert_eq!(r.match_count("26.9").unwrap(), 2);
+        assert_eq!(r.match_count("26.9", D).unwrap(), 2);
     }
 
     #[test]
@@ -448,11 +557,11 @@ mod tests {
         r.mark_match_seen("seen").unwrap();
         r.delete_patches_except(&["26.10".to_string()]).unwrap();
         assert_eq!(r.patches().unwrap(), vec!["26.10"]);
-        assert!(r.builds_for("26.9", 1, None).unwrap().is_empty());
-        assert_eq!(r.ban_count("26.9", 7).unwrap(), 0);
+        assert!(r.builds_for("26.9", 1, None, D).unwrap().is_empty());
+        assert_eq!(r.ban_count("26.9", 7, D).unwrap(), 0);
         assert!(!r.has_match("a").unwrap());
-        assert_eq!(r.ban_count("26.10", 7).unwrap(), 1);
-        assert_eq!(r.builds_for("26.10", 1, None).unwrap().len(), 1);
+        assert_eq!(r.ban_count("26.10", 7, D).unwrap(), 1);
+        assert_eq!(r.builds_for("26.10", 1, None, D).unwrap().len(), 1);
         assert!(r.has_match("seen").unwrap());
         let n: u64 = r
             .lock()
@@ -483,13 +592,160 @@ mod tests {
     #[test]
     fn most_played_role_and_counts() {
         let r = Repo::open(":memory:").unwrap();
-        assert_eq!(r.most_played_role("26.9", 1).unwrap(), None);
+        assert_eq!(r.most_played_role("26.9", 1, D).unwrap(), None);
         put(&r, "a", "26.9", 1, Role::Mid, &[5, 5]);
         put(&r, "b", "26.9", 1, Role::Top, &[]);
         put(&r, "c", "26.9", 1, Role::Mid, &[]);
-        assert_eq!(r.most_played_role("26.9", 1).unwrap(), Some(Role::Mid));
-        assert_eq!(r.ban_count("26.9", 5).unwrap(), 2);
-        assert_eq!(r.match_count("26.9").unwrap(), 3);
+        assert_eq!(r.most_played_role("26.9", 1, D).unwrap(), Some(Role::Mid));
+        assert_eq!(r.ban_count("26.9", 5, D).unwrap(), 2);
+        assert_eq!(r.match_count("26.9", D).unwrap(), 3);
         assert_eq!(r.last_match_at().unwrap(), Some(1000));
+    }
+
+    #[test]
+    fn bracket_filters_by_minimum_tier() {
+        let r = Repo::open(":memory:").unwrap();
+        put_in(&r, "iron", "26.9", Tier::Iron, 1, Role::Mid, &[9]);
+        put_in(&r, "silver", "26.9", Tier::Silver, 1, Role::Mid, &[9]);
+        put_in(&r, "gold", "26.9", Tier::Gold, 1, Role::Mid, &[9]);
+        put_in(&r, "plat", "26.9", Tier::Platinum, 1, Role::Top, &[]);
+        put_in(&r, "chall", "26.9", Tier::Challenger, 1, Role::Top, &[9]);
+        let ids = |b: Bracket| -> Vec<String> {
+            r.builds_for("26.9", 1, None, b)
+                .unwrap()
+                .into_iter()
+                .map(|x| x.match_id)
+                .collect()
+        };
+        // GOLD = or et au-dessus : platine oui, argent non.
+        assert_eq!(ids(Bracket::Gold), ["chall", "gold", "plat"]);
+        assert_eq!(ids(ALL), ["chall", "gold", "iron", "plat", "silver"]);
+        assert_eq!(ids(Bracket::Master), ["chall"]);
+        assert!(ids(Bracket::Diamond) == ["chall"]);
+        assert_eq!(r.match_count("26.9", ALL).unwrap(), 5);
+        assert_eq!(r.match_count("26.9", Bracket::Gold).unwrap(), 3);
+        assert_eq!(r.match_count("26.9", Bracket::Emerald).unwrap(), 1);
+        assert_eq!(r.ban_count("26.9", 9, ALL).unwrap(), 4);
+        assert_eq!(r.ban_count("26.9", 9, Bracket::Gold).unwrap(), 2);
+        // Rôle le plus joué dans la tranche : mid au total, top en or+.
+        assert_eq!(r.most_played_role("26.9", 1, ALL).unwrap(), Some(Role::Mid));
+        assert_eq!(
+            r.most_played_role("26.9", 1, Bracket::Gold).unwrap(),
+            Some(Role::Top)
+        );
+        let by_tier = r.match_counts_by_tier("26.9").unwrap();
+        assert_eq!(by_tier[usize::from(Tier::Iron.rank())], 1);
+        assert_eq!(by_tier[usize::from(Tier::Challenger.rank())], 1);
+        assert_eq!(by_tier.iter().sum::<u64>(), 5);
+    }
+
+    /// Schema of a database written before the rank brackets.
+    const OLD_SCHEMA: &str = "
+        CREATE TABLE players(puuid TEXT PRIMARY KEY, tier TEXT NOT NULL,
+          last_crawled_at INTEGER NULL);
+        CREATE TABLE matches(match_id TEXT PRIMARY KEY, patch TEXT NULL,
+          game_creation INTEGER NULL);
+        CREATE TABLE bans(match_id TEXT NOT NULL, champion_id INTEGER NOT NULL);
+        CREATE INDEX idx_bans_match ON bans(match_id);
+        CREATE TABLE builds(match_id TEXT NOT NULL, patch TEXT NOT NULL,
+          champion_id INTEGER NOT NULL, role TEXT NOT NULL, win INTEGER NOT NULL,
+          primary_style_id INTEGER NOT NULL, sub_style_id INTEGER NOT NULL,
+          perk_ids TEXT NOT NULL, shard_ids TEXT NOT NULL, spells TEXT NOT NULL,
+          start_items TEXT NOT NULL, core_items TEXT NOT NULL,
+          core_times_min TEXT NOT NULL, boots INTEGER NULL, skill_path TEXT NOT NULL,
+          skill_max_order TEXT NOT NULL, PRIMARY KEY(match_id, champion_id));
+        CREATE INDEX idx_builds_lookup ON builds(patch, champion_id, role);
+        INSERT INTO players VALUES('p1', 'MASTER', NULL);
+        INSERT INTO matches VALUES('old', '26.9', 1000);
+        INSERT INTO matches VALUES('seen', NULL, NULL);
+        INSERT INTO bans VALUES('old', 7);
+        INSERT INTO builds VALUES('old', '26.9', 1, 'mid', 1, 8100, 8300,
+          '[8112]', '[5008]', '[4,14]', '[1055]', '[6655]', '[9]', 3020, '[\"Q\"]',
+          '[\"Q\",\"W\",\"E\"]');
+    ";
+
+    fn columns(r: &Repo, table: &str) -> Vec<String> {
+        let conn = r.lock();
+        let mut st = conn
+            .prepare(&format!("SELECT name FROM pragma_table_info('{table}')"))
+            .unwrap();
+        let v = st
+            .query_map([], |x| x.get(0))
+            .unwrap()
+            .collect::<rusqlite::Result<Vec<String>>>()
+            .unwrap();
+        v
+    }
+
+    #[test]
+    fn migrates_an_existing_database_in_place_as_diamond() {
+        let conn = Connection::open_in_memory().unwrap();
+        conn.execute_batch(OLD_SCHEMA).unwrap();
+        let r = Repo::from_connection(conn).unwrap();
+        assert!(columns(&r, "matches").contains(&"tier_rank".to_string()));
+        assert!(columns(&r, "builds").contains(&"tier_rank".to_string()));
+        // Old rows were all Diamond+: they count as DIAMOND.
+        assert_eq!(r.builds_for("26.9", 1, None, D).unwrap().len(), 1);
+        assert!(r
+            .builds_for("26.9", 1, None, Bracket::Master)
+            .unwrap()
+            .is_empty());
+        assert_eq!(r.match_count("26.9", D).unwrap(), 1);
+        assert_eq!(r.ban_count("26.9", 7, D).unwrap(), 1);
+        assert_eq!(r.match_count("26.9", Bracket::Master).unwrap(), 0);
+        assert!(r.has_match("seen").unwrap());
+        assert_eq!(r.next_player().unwrap().as_deref(), Some("p1"));
+        // Index for the bracket lookup.
+        let indexes: Vec<String> = {
+            let conn = r.lock();
+            let mut st = conn
+                .prepare("SELECT name FROM sqlite_master WHERE type = 'index'")
+                .unwrap();
+            let v = st
+                .query_map([], |x| x.get(0))
+                .unwrap()
+                .collect::<rusqlite::Result<Vec<String>>>()
+                .unwrap();
+            v
+        };
+        assert!(
+            indexes.contains(&"idx_builds_tier".to_string()),
+            "{indexes:?}"
+        );
+        assert!(
+            indexes.contains(&"idx_matches_tier".to_string()),
+            "{indexes:?}"
+        );
+        assert!(
+            indexes.contains(&"idx_players_tier".to_string()),
+            "{indexes:?}"
+        );
+        // Opening again is a no-op.
+        let conn = r.conn.into_inner().unwrap();
+        let r = Repo::from_connection(conn).unwrap();
+        assert_eq!(r.match_count("26.9", D).unwrap(), 1);
+        put_in(&r, "new", "26.9", Tier::Gold, 1, Role::Mid, &[]);
+        assert_eq!(r.match_count("26.9", ALL).unwrap(), 2);
+        assert_eq!(r.match_count("26.9", D).unwrap(), 1);
+    }
+
+    #[test]
+    fn next_player_in_tier_prefers_never_then_least_recently_crawled() {
+        let r = Repo::open(":memory:").unwrap();
+        r.upsert_players(&[
+            ("g1".into(), "GOLD".into()),
+            ("g2".into(), "GOLD".into()),
+            ("m1".into(), "MASTER".into()),
+        ])
+        .unwrap();
+        assert_eq!(r.next_player_in(Tier::Iron).unwrap(), None);
+        assert_eq!(
+            r.next_player_in(Tier::Master).unwrap().as_deref(),
+            Some("m1")
+        );
+        r.mark_player_crawled("g1", 100).unwrap();
+        assert_eq!(r.next_player_in(Tier::Gold).unwrap().as_deref(), Some("g2"));
+        r.mark_player_crawled("g2", 50).unwrap();
+        assert_eq!(r.next_player_in(Tier::Gold).unwrap().as_deref(), Some("g2"));
     }
 }
