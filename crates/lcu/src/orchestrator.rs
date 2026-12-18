@@ -1219,6 +1219,75 @@ mod tests {
     }
 
     #[tokio::test(start_paused = true)]
+    async fn refresh_during_fetch_ignores_the_old_result() {
+        let h = H::new(true);
+        // The first fetch is slow and will fail; it is still in flight when
+        // the Refresh arrives.
+        h.stats
+            .delays
+            .lock()
+            .unwrap()
+            .insert(103, Duration::from_secs(3));
+        h.stats
+            .errors
+            .lock()
+            .unwrap()
+            .insert(103, StatsErrorKind::Unauthorized);
+        h.connect().await;
+        h.session(103, true).await;
+        sleep_ms(1_000).await; // the first fetch is in flight
+        assert!(h.now().loading);
+        assert_eq!(h.stats.calls().len(), 1);
+
+        h.stats.delays.lock().unwrap().clear();
+        h.stats.errors.lock().unwrap().clear();
+        h.command(Command::Refresh).await;
+        sleep_ms(500).await; // the second fetch is done, the first is not
+        let s = h.now();
+        assert_eq!(h.stats.calls().len(), 2);
+        assert_eq!(s.stats.as_ref().map(|s| s.champion_id), Some(103));
+        assert!(!s.loading);
+        assert_eq!(h.rec.imports(), vec![(103, Role::Mid, "Ahri".into())]);
+
+        // The old fetch ends (with an error): it must change nothing.
+        sleep_ms(10_000).await;
+        let s = h.now();
+        assert_eq!(s.stats.as_ref().map(|s| s.champion_id), Some(103));
+        assert_eq!(s.stats_error, None);
+        assert!(!s.loading);
+        assert_eq!(h.stats.calls().len(), 2, "no retry from the stale error");
+        assert_eq!(h.rec.imports().len(), 1);
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn champion_swap_during_import_never_imports_in_parallel() {
+        let h = H::new(true);
+        h.rec.delay_ms.store(2_000, Ordering::SeqCst);
+        h.connect().await;
+        h.session(103, true).await;
+        sleep_ms(1_000).await; // 103's import is running
+        assert_eq!(h.rec.imports(), vec![(103, Role::Mid, "Ahri".into())]);
+
+        h.session(61, true).await;
+        sleep_ms(500).await; // 61's stats are loaded, the import still runs
+        let s = h.now();
+        assert_eq!(s.stats.as_ref().map(|s| s.champion_id), Some(61));
+        assert_eq!(h.rec.imports().len(), 1, "61 waits for the running import");
+        assert_eq!(h.rec.in_flight.load(Ordering::SeqCst), 1);
+
+        sleep_ms(10_000).await;
+        assert_eq!(
+            h.rec.imports(),
+            vec![
+                (103, Role::Mid, "Ahri".into()),
+                (61, Role::Mid, "Orianna".into())
+            ]
+        );
+        assert_eq!(h.rec.max_in_flight.load(Ordering::SeqCst), 1);
+        assert!(h.now().last_import.is_some());
+    }
+
+    #[tokio::test(start_paused = true)]
     async fn refresh_without_selection_is_a_noop() {
         let h = H::new(true);
         h.connect().await;
