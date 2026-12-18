@@ -57,15 +57,17 @@ pub enum Command {
 pub type ImporterFactory<I> = Arc<dyn Fn(LcuClient) -> I + Send + Sync>;
 
 /// Spawns the orchestrator task. It stops when `events` closes or when every
-/// state receiver is dropped.
+/// state receiver is dropped. `data` may start empty ([`StaticData::default`])
+/// and be filled later: labels are recomputed whenever it changes.
 pub fn spawn_orchestrator<S: StatsSource + 'static, I: Importer + 'static>(
     events: mpsc::Receiver<LcuEvent>,
     commands: mpsc::Receiver<Command>,
     stats: Arc<S>,
     importer_for: ImporterFactory<I>,
-    data: Arc<StaticData>,
+    mut data: watch::Receiver<Arc<StaticData>>,
     settings: Arc<RwLock<Settings>>,
 ) -> watch::Receiver<AppState> {
+    let current = data.borrow_and_update().clone();
     let (tx, rx) = watch::channel(initial_state());
     let (fetch_tx, fetch_rx) = mpsc::unbounded_channel();
     let (import_tx, import_rx) = mpsc::unbounded_channel();
@@ -81,12 +83,12 @@ pub fn spawn_orchestrator<S: StatsSource + 'static, I: Importer + 'static>(
         imported: HashSet::new(),
         stats,
         importer_for,
-        data,
+        data: current,
         settings,
         fetch_tx,
         import_tx,
     };
-    tokio::spawn(orch.run(tx, events, commands, fetch_rx, import_rx));
+    tokio::spawn(orch.run(tx, events, commands, data, fetch_rx, import_rx));
     rx
 }
 
@@ -127,6 +129,7 @@ struct Orchestrator<S, I> {
     imported: HashSet<String>,
     stats: Arc<S>,
     importer_for: ImporterFactory<I>,
+    /// Latest static data (see `on_data`).
     data: Arc<StaticData>,
     settings: Arc<RwLock<Settings>>,
     fetch_tx: mpsc::UnboundedSender<Fetched>,
@@ -146,10 +149,12 @@ impl<S: StatsSource + 'static, I: Importer + 'static> Orchestrator<S, I> {
         tx: watch::Sender<AppState>,
         mut events: mpsc::Receiver<LcuEvent>,
         mut commands: mpsc::Receiver<Command>,
+        mut data: watch::Receiver<Arc<StaticData>>,
         mut fetch_rx: mpsc::UnboundedReceiver<Fetched>,
         mut import_rx: mpsc::UnboundedReceiver<ImportResult>,
     ) {
         let mut commands_open = true;
+        let mut data_open = true;
         loop {
             tokio::select! {
                 _ = tx.closed() => return,
@@ -160,6 +165,10 @@ impl<S: StatsSource + 'static, I: Importer + 'static> Orchestrator<S, I> {
                 cmd = commands.recv(), if commands_open => match cmd {
                     Some(cmd) => self.on_command(cmd),
                     None => commands_open = false,
+                },
+                changed = data.changed(), if data_open => match changed {
+                    Ok(()) => self.on_data(data.borrow_and_update().clone()),
+                    Err(_) => data_open = false,
                 },
                 _ = sleep_until(self.debounce) => self.start_fetch(),
                 Some(fetched) = fetch_rx.recv() => self.on_fetched(fetched),
@@ -270,6 +279,20 @@ impl<S: StatsSource + 'static, I: Importer + 'static> Orchestrator<S, I> {
                 let patch = self.data.patch();
                 self.app.patch = (!patch.is_empty()).then_some(patch);
             }
+        }
+    }
+
+    /// New static data (Data Dragon loaded late): re-derives the names shown
+    /// for the current target, without refetching stats.
+    fn on_data(&mut self, data: Arc<StaticData>) {
+        self.data = data;
+        let Some((champion, _)) = self.target else {
+            return;
+        };
+        self.app.labels = Some(self.data.labels_for(champion, self.app.stats.as_ref()));
+        if self.app.stats.is_none() {
+            let patch = self.data.patch();
+            self.app.patch = (!patch.is_empty()).then_some(patch);
         }
     }
 
@@ -519,10 +542,15 @@ mod tests {
         state: watch::Receiver<AppState>,
         stats: Arc<FakeStats>,
         rec: Arc<Recorder>,
+        data: watch::Sender<Arc<StaticData>>,
     }
 
     impl H {
         fn new(auto_import: bool) -> H {
+            H::with_data(auto_import, static_data())
+        }
+
+        fn with_data(auto_import: bool, data: StaticData) -> H {
             let (ev, events) = mpsc::channel(32);
             let (cmd, commands) = mpsc::channel(32);
             let stats = Arc::new(FakeStats::default());
@@ -534,20 +562,16 @@ mod tests {
                 auto_import,
                 ..Settings::default()
             }));
-            let state = spawn_orchestrator(
-                events,
-                commands,
-                stats.clone(),
-                factory,
-                Arc::new(static_data()),
-                settings,
-            );
+            let (data, data_rx) = watch::channel(Arc::new(data));
+            let state =
+                spawn_orchestrator(events, commands, stats.clone(), factory, data_rx, settings);
             H {
                 ev,
                 cmd,
                 state,
                 stats,
                 rec,
+                data,
             }
         }
 
@@ -881,5 +905,34 @@ mod tests {
         settle().await;
         assert!(h.now().stats.is_some());
         assert!(h.rec.imports().is_empty());
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn late_static_data_updates_labels_without_lcu_event() {
+        let h = H::with_data(false, StaticData::default());
+        h.connect().await;
+        h.session(103, false).await;
+        sleep_ms(100).await;
+        let s = h.now();
+        assert_eq!(s.labels.as_ref().unwrap().champion_name, "Champion 103");
+        assert_eq!(s.patch, None);
+
+        // Data Dragon arrives while the stats are still loading.
+        let _ = h.data.send(Arc::new(static_data()));
+        sleep_ms(10).await;
+        let s = h.now();
+        assert_eq!(s.labels.as_ref().unwrap().champion_name, "Ahri");
+        assert_eq!(s.patch.as_deref(), Some("26.10"));
+
+        // Once stats are in, a data refresh keeps the stats' patch and labels
+        // still cover the build.
+        settle().await;
+        let _ = h.data.send(Arc::new(static_data()));
+        sleep_ms(10).await;
+        let s = h.now();
+        assert!(s.stats.is_some());
+        assert_eq!(s.labels.as_ref().unwrap().champion_name, "Ahri");
+        assert_eq!(s.patch.as_deref(), Some("26.10"));
+        assert_eq!(h.stats.calls().len(), 1, "no refetch on data change");
     }
 }

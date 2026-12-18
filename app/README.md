@@ -18,6 +18,7 @@ Le build peut aussi être relancé à la main : **Actions** → **CI** → **Run
 2. L'installation se fait pour ton utilisateur (pas besoin des droits administrateur). HPL démarre ensuite tout seul.
 3. La fenêtre HPL s'ouvre et une icône **H** apparaît dans la zone de notification. Fermer la fenêtre la cache seulement : clic gauche sur l'icône pour la rouvrir, clic droit → **Quitter** pour arrêter HPL.
 4. Par défaut HPL se lance au démarrage de Windows (fenêtre cachée). Ça se désactive dans **Réglages**.
+5. Les noms (champions, runes, objets) viennent de Data Dragon. Si Internet n'est pas encore disponible, HPL fonctionne quand même (« Champion 103 » au lieu du nom) et réessaie tout seul (après 5 s, 15 s, 1 min, puis toutes les 5 min) ; les noms apparaissent dès que le chargement réussit.
 
 ## Régler l'adresse du serveur
 
