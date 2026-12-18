@@ -2,7 +2,7 @@ mod support;
 
 use hpl_lcu::importer::{import_all, import_item_set, import_runes, import_spells, page_title};
 use hpl_lcu::{LcuClient, LcuError};
-use hpl_shared::{ChampionStats, FlashKey, PartResult, Rated, Role, RunePage, Skill};
+use hpl_shared::{ChampionStats, FlashKey, ImportParts, PartResult, Rated, Role, RunePage, Skill};
 use serde_json::{json, Value};
 use support::fake_lcu::FakeLcu;
 
@@ -417,13 +417,56 @@ async fn import_all_parts_are_independent() {
     let fake = FakeLcu::start().await;
     fake.state.lock().unwrap().fail_post_pages = true;
     let lcu = LcuClient::new(&fake.creds);
-    let r = import_all(&lcu, &stats([4, 14]), "Ahri", FlashKey::F).await;
+    let r = import_all(&lcu, &stats([4, 14]), "Ahri", FlashKey::F, ImportParts::ALL).await;
     assert_eq!(r.runes, PartResult::Error);
     assert_eq!(r.spells, PartResult::Ok);
     assert_eq!(r.items, PartResult::Ok);
     {
         let st = fake.state.lock().unwrap();
         assert!(st.my_selection.is_some());
+        assert_eq!(st.item_sets["itemSets"][0]["title"], "HPL · Ahri Mid");
+    }
+    fake.stop().await;
+}
+
+#[tokio::test]
+async fn unchecked_items_send_no_item_sets_put() {
+    let fake = FakeLcu::start().await;
+    let before = fake.state.lock().unwrap().item_sets.clone();
+    let lcu = LcuClient::new(&fake.creds);
+    let parts = ImportParts {
+        items: false,
+        ..ImportParts::ALL
+    };
+    let r = import_all(&lcu, &stats([4, 14]), "Ahri", FlashKey::F, parts).await;
+    assert_eq!(
+        (r.runes, r.spells, r.items),
+        (PartResult::Ok, PartResult::Ok, PartResult::Ok)
+    );
+    {
+        let st = fake.state.lock().unwrap();
+        assert_eq!(st.item_sets, before, "no PUT on item-sets");
+        assert_eq!(st.pages.len(), 1, "runes still imported");
+        assert!(st.my_selection.is_some(), "spells still imported");
+    }
+    fake.stop().await;
+}
+
+#[tokio::test]
+async fn unchecked_runes_and_spells_touch_nothing_else() {
+    let fake = FakeLcu::start().await;
+    let lcu = LcuClient::new(&fake.creds);
+    let parts = ImportParts {
+        runes: false,
+        spells: false,
+        items: true,
+    };
+    import_all(&lcu, &stats([4, 14]), "Ahri", FlashKey::F, parts).await;
+    {
+        let st = fake.state.lock().unwrap();
+        assert!(st.pages.is_empty() && st.put_page_bodies.is_empty());
+        assert!(st.deleted_page_ids.is_empty());
+        assert!(st.my_selection.is_none());
         assert_eq!(st.item_sets["itemSets"][0]["title"], "HPL · Ahri Mid");
     }
     fake.stop().await;

@@ -122,6 +122,9 @@ export const sampleSettings = (over: Partial<Settings> = {}): Settings => ({
   launchAtStartup: true,
   statsBracket: null,
   myRiotId: "",
+  importRunes: true,
+  importSpells: true,
+  importItems: true,
   ...over,
 });
 
