@@ -12,6 +12,16 @@ fn str_of(v: &Value) -> String {
     v.as_str().unwrap_or_default().to_string()
 }
 
+/// Every selected rune of both styles, primary first.
+fn perks_of(styles: Option<&Vec<Value>>) -> Vec<u32> {
+    styles
+        .into_iter()
+        .flatten()
+        .flat_map(|s| s["selections"].as_array().into_iter().flatten())
+        .map(|sel| u32_of(&sel["perk"]))
+        .collect()
+}
+
 fn participant(p: &Value) -> Option<MatchParticipant> {
     let puuid = p["puuid"].as_str()?.to_string();
     let styles = p["perks"]["styles"].as_array();
@@ -44,6 +54,35 @@ fn participant(p: &Value) -> Option<MatchParticipant> {
         spells: [u32_of(&p["summoner1Id"]), u32_of(&p["summoner2Id"])],
         keystone: style(0).map_or(0, |s| u32_of(&s["selections"][0]["perk"])),
         secondary_style: style(1).map_or(0, |s| u32_of(&s["style"])),
+        vision_score: u32_of(&p["visionScore"]),
+        wards_placed: u32_of(&p["wardsPlaced"]),
+        wards_killed: u32_of(&p["wardsKilled"]),
+        control_wards_placed: u32_of(&p["detectorWardsPlaced"]),
+        damage_taken: u32_of(&p["totalDamageTaken"]),
+        damage_mitigated: u32_of(&p["damageSelfMitigated"]),
+        healing: u32_of(&p["totalHeal"]),
+        heals_on_allies: u32_of(&p["totalHealsOnTeammates"])
+            + u32_of(&p["totalDamageShieldedOnTeammates"]),
+        objective_damage: u32_of(&p["damageDealtToObjectives"]),
+        turret_damage: u32_of(&p["damageDealtToTurrets"]),
+        turrets_destroyed: u32_of(&p["turretKills"]),
+        inhibitors_destroyed: u32_of(&p["inhibitorKills"]),
+        dragons: u32_of(&p["dragonKills"]),
+        barons: u32_of(&p["baronKills"]),
+        double_kills: u32_of(&p["doubleKills"]),
+        triple_kills: u32_of(&p["tripleKills"]),
+        quadra_kills: u32_of(&p["quadraKills"]),
+        penta_kills: u32_of(&p["pentaKills"]),
+        largest_multi_kill: u32_of(&p["largestMultiKill"]),
+        first_blood: p["firstBloodKill"].as_bool().unwrap_or(false),
+        first_blood_assist: p["firstBloodAssist"].as_bool().unwrap_or(false),
+        first_tower: p["firstTowerKill"].as_bool().unwrap_or(false),
+        primary_style: style(0).map_or(0, |s| u32_of(&s["style"])),
+        perks: perks_of(styles),
+        stat_shards: ["offense", "flex", "defense"]
+            .iter()
+            .map(|k| u32_of(&p["perks"]["statPerks"][k]))
+            .collect(),
     })
 }
 
@@ -116,6 +155,82 @@ mod tests {
         assert_eq!(p.items, [3089, 3020, 4645, 0, 1058, 0, 3364]);
         assert_eq!(p.spells, [4, 14]);
         assert_eq!((p.keystone, p.secondary_style), (8112, 8200));
+    }
+
+    #[test]
+    fn parses_the_extended_stats() {
+        let mut m = full();
+        let p = &mut m["info"]["participants"][5];
+        for (k, v) in [
+            ("visionScore", 31),
+            ("wardsPlaced", 12),
+            ("wardsKilled", 4),
+            ("detectorWardsPlaced", 3),
+            ("totalDamageTaken", 21_000),
+            ("damageSelfMitigated", 9_000),
+            ("totalHeal", 4_500),
+            ("totalHealsOnTeammates", 300),
+            ("totalDamageShieldedOnTeammates", 200),
+            ("damageDealtToObjectives", 7_000),
+            ("damageDealtToTurrets", 3_000),
+            ("turretKills", 2),
+            ("inhibitorKills", 1),
+            ("dragonKills", 1),
+            ("baronKills", 1),
+            ("doubleKills", 2),
+            ("tripleKills", 1),
+            ("quadraKills", 0),
+            ("pentaKills", 0),
+            ("largestMultiKill", 3),
+        ] {
+            p[k] = json!(v);
+        }
+        p["firstBloodKill"] = json!(true);
+        p["firstTowerKill"] = json!(true);
+        p["perks"] = json!({
+            "statPerks": {"offense": 5008, "flex": 5008, "defense": 5002},
+            "styles": [
+                {"style": 8100, "selections": [{"perk": 8112}, {"perk": 8126}, {"perk": 8138}, {"perk": 8135}]},
+                {"style": 8200, "selections": [{"perk": 8226}, {"perk": 8210}]}
+            ]
+        });
+        let s = parse_match(&m).unwrap();
+        let p = s.participant("puuid-5").unwrap();
+        assert_eq!(
+            (p.vision_score, p.wards_placed, p.wards_killed),
+            (31, 12, 4)
+        );
+        assert_eq!((p.control_wards_placed, p.damage_taken), (3, 21_000));
+        assert_eq!(
+            (p.damage_mitigated, p.healing, p.heals_on_allies),
+            (9_000, 4_500, 500)
+        );
+        assert_eq!((p.objective_damage, p.turret_damage), (7_000, 3_000));
+        assert_eq!((p.turrets_destroyed, p.inhibitors_destroyed), (2, 1));
+        assert_eq!((p.dragons, p.barons), (1, 1));
+        assert_eq!(
+            (
+                p.double_kills,
+                p.triple_kills,
+                p.quadra_kills,
+                p.penta_kills
+            ),
+            (2, 1, 0, 0)
+        );
+        assert_eq!(p.largest_multi_kill, 3);
+        assert!(p.first_blood && p.first_tower && !p.first_blood_assist);
+        assert_eq!(p.primary_style, 8100);
+        assert_eq!(p.perks, [8112, 8126, 8138, 8135, 8226, 8210]);
+        assert_eq!(p.stat_shards, [5008, 5008, 5002]);
+    }
+
+    #[test]
+    fn body_without_extended_fields_gives_zeros() {
+        let s = parse_match(&full()).unwrap();
+        let p = s.participant("puuid-5").unwrap();
+        assert_eq!((p.vision_score, p.damage_taken, p.dragons), (0, 0, 0));
+        assert!(!p.first_blood);
+        assert_eq!(p.stat_shards, [5008, 5008, 5011]);
     }
 
     #[test]
