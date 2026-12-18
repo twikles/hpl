@@ -11,6 +11,9 @@ use crate::Role;
 
 /// Nombre maximal de parties par page d'historique.
 pub const HISTORY_PAGE_MAX: u32 = 20;
+/// Parties par page d'historique par défaut (et utilisées par le profil) :
+/// chaque partie non connue coûte un appel Riot.
+pub const HISTORY_PAGE_DEFAULT: u32 = 10;
 
 /// File classée d'une entrée de rang.
 #[derive(Serialize, Deserialize, Clone, Copy, Debug, PartialEq, Eq, Hash, TS)]
@@ -192,6 +195,10 @@ pub enum ProfileErrorKind {
     InvalidRiotId,
     /// Quota Riot atteint : réessayer dans un instant.
     RateLimited,
+    /// Le serveur n'a pas eu de réponse à temps (Riot lent ou file d'attente).
+    Timeout,
+    /// L'API Riot est en panne ou refuse la clé du serveur (502).
+    RiotUnavailable,
     /// Serveur trop ancien (pas encore de profils) ou erreur serveur.
     Server,
 }

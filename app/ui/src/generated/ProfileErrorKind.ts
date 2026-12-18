@@ -3,4 +3,4 @@
 /**
  * Pourquoi le profil, l'historique ou la courbe n'a pas pu être chargé.
  */
-export type ProfileErrorKind = "unreachable" | "unauthorized" | "not_found" | "invalid_riot_id" | "rate_limited" | "server";
+export type ProfileErrorKind = "unreachable" | "unauthorized" | "not_found" | "invalid_riot_id" | "rate_limited" | "timeout" | "riot_unavailable" | "server";

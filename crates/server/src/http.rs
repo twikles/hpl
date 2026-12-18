@@ -10,7 +10,8 @@ use axum::routing::get;
 use axum::{Json, Router};
 use hpl_shared::{
     Bracket, ChampionStats, CrawlerInfo, CrawlerStatus, HistoryPage, LpHistory, MetaResponse,
-    PlayerProfile, RiotId, Role, Tier, API_KEY_HEADER, BRACKETS, HISTORY_PAGE_MAX,
+    PlayerProfile, RiotId, Role, Tier, API_KEY_HEADER, BRACKETS, HISTORY_PAGE_DEFAULT,
+    HISTORY_PAGE_MAX,
 };
 use serde_json::json;
 
@@ -309,7 +310,7 @@ async fn history(
             .map_err(|_| bad_request("Paramètres start/count invalides.")),
     };
     let start = number("start", 0)?;
-    let count = number("count", HISTORY_PAGE_MAX)?.clamp(1, HISTORY_PAGE_MAX);
+    let count = number("count", HISTORY_PAGE_DEFAULT)?.clamp(1, HISTORY_PAGE_MAX);
     if start > 1000 {
         return Err(bad_request("Paramètres start/count invalides."));
     }

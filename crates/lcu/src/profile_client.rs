@@ -11,7 +11,7 @@ use std::time::Duration;
 
 use crate::stats_client::normalize_server_url;
 
-/// A first profile may need ~25 Riot calls paced by the server's rate limiter.
+/// A first profile needs ~14 Riot calls paced by the server's rate limiter.
 const REQUEST_TIMEOUT: Duration = Duration::from_secs(45);
 const CONNECT_TIMEOUT: Duration = Duration::from_secs(3);
 
@@ -35,15 +35,31 @@ pub fn kind_for(status: u16, body: &str) -> ProfileErrorKind {
         (404, "not_found") => ProfileErrorKind::NotFound,
         (400, "bad_request") => ProfileErrorKind::InvalidRiotId,
         (503, "rate_limited") => ProfileErrorKind::RateLimited,
+        (502, "riot_unavailable") => ProfileErrorKind::RiotUnavailable,
         // A bare 404 is a server older than the player routes.
         _ => ProfileErrorKind::Server,
     }
 }
 
+/// A timeout after the connection was made means the server is up but Riot
+/// (or the rate limiter queue) is slow; only a failed connection is "unreachable".
+fn transport_kind(e: &reqwest::Error) -> ProfileErrorKind {
+    if e.is_timeout() && !e.is_connect() {
+        ProfileErrorKind::Timeout
+    } else {
+        ProfileErrorKind::Unreachable
+    }
+}
+
 impl ProfileClient {
     pub fn new(settings: Arc<RwLock<Settings>>) -> Self {
+        Self::with_timeout(settings, REQUEST_TIMEOUT)
+    }
+
+    /// Same, with a custom total timeout (tests).
+    pub fn with_timeout(settings: Arc<RwLock<Settings>>, timeout: Duration) -> Self {
         let http = reqwest::Client::builder()
-            .timeout(REQUEST_TIMEOUT)
+            .timeout(timeout)
             .connect_timeout(CONNECT_TIMEOUT)
             .build()
             .unwrap_or_else(|e| {
@@ -84,7 +100,7 @@ impl ProfileClient {
         }
         let resp = req.send().await.map_err(|e| {
             tracing::debug!("profile request failed: {e}");
-            ProfileErrorKind::Unreachable
+            transport_kind(&e)
         })?;
         let status = resp.status();
         if !status.is_success() {
@@ -94,7 +110,7 @@ impl ProfileClient {
         resp.json::<T>().await.map_err(|e| {
             tracing::warn!("profile body could not be read: {e}");
             if e.is_timeout() {
-                ProfileErrorKind::Unreachable
+                ProfileErrorKind::Timeout
             } else {
                 ProfileErrorKind::Server
             }
@@ -149,5 +165,9 @@ mod tests {
             ProfileErrorKind::Server
         );
         assert_eq!(kind_for(502, ""), ProfileErrorKind::Server);
+        assert_eq!(
+            kind_for(502, r#"{"error":"riot_unavailable"}"#),
+            ProfileErrorKind::RiotUnavailable
+        );
     }
 }

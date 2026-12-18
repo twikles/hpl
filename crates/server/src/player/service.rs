@@ -10,10 +10,10 @@ use std::collections::HashMap;
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
-use futures_util::future::{join_all, BoxFuture};
+use futures_util::future::{try_join_all, BoxFuture};
 use hpl_shared::{
     ChampionSummary, HistoryPage, LpHistory, LpPoint, MatchSummary, PlayerProfile, RankedEntry,
-    RankedQueue, RecentForm, HISTORY_PAGE_MAX,
+    RankedQueue, RecentForm, HISTORY_PAGE_DEFAULT, HISTORY_PAGE_MAX,
 };
 use tokio::time::Instant;
 use tokio_util::sync::CancellationToken;
@@ -30,7 +30,10 @@ pub const LP_DEDUPE_MS: i64 = 10 * 60_000;
 pub const LP_REFRESH_EVERY: Duration = Duration::from_secs(30 * 60);
 pub const LP_TRACK_FOR_MS: i64 = 7 * 86_400_000;
 /// Stored match summaries older than this are pruned.
-pub const SUMMARY_KEEP_MS: i64 = 60 * 86_400_000;
+pub const SUMMARY_KEEP_MS: i64 = 30 * 86_400_000;
+/// Summaries deleted per statement by the purge (the DB lock is released
+/// between batches).
+pub const PRUNE_BATCH: usize = 200;
 /// Champions listed on the profile.
 const TOP_CHAMPIONS: usize = 5;
 
@@ -222,11 +225,10 @@ impl<R: PlayerApi> PlayerService<R> {
             Err(e) => return Err(e.into()),
         };
         // Missing matches are fetched together; the rate limiter paces them.
-        let fetched = join_all(ids.iter().map(|id| self.match_summary(id))).await;
-        let mut matches = Vec::with_capacity(ids.len());
-        for m in fetched {
-            matches.extend(m?);
-        }
+        // The first error (e.g. a 429) ends the page at once instead of
+        // waiting for the other fetches, which the limiter's pause would block.
+        let fetched = try_join_all(ids.iter().map(|id| self.match_summary(id))).await?;
+        let matches: Vec<MatchSummary> = fetched.into_iter().flatten().collect();
         let page = HistoryPage {
             puuid: puuid.to_string(),
             start,
@@ -257,7 +259,7 @@ impl<R: PlayerApi> PlayerService<R> {
         let (summoner, ranked, page) = tokio::join!(
             self.riot.summoner_by_puuid(puuid),
             self.riot.ranked_by_puuid(puuid),
-            self.history(puuid, 0, HISTORY_PAGE_MAX),
+            self.history(puuid, 0, HISTORY_PAGE_DEFAULT),
         );
         let summoner = match summoner {
             Ok(s) => s,
@@ -351,6 +353,20 @@ pub async fn refresh_lp<R: PlayerApi>(
     Ok(stored)
 }
 
+/// Deletes summaries older than `before_ms` in small batches (through the
+/// date index), yielding between batches so `/v1/stats` is never blocked.
+pub async fn prune_summaries(repo: &Repo, before_ms: i64) -> Result<usize, DbError> {
+    let mut total = 0;
+    loop {
+        let n = repo.prune_match_summaries(before_ms, PRUNE_BATCH)?;
+        total += n;
+        if n < PRUNE_BATCH {
+            return Ok(total);
+        }
+        tokio::time::sleep(Duration::from_millis(50)).await;
+    }
+}
+
 /// Refreshes LP every 30 min and prunes old match summaries daily, until
 /// `cancel`. `riot` should use background priority.
 pub async fn run_lp_refresher<R: PlayerApi>(riot: R, repo: Arc<Repo>, cancel: CancellationToken) {
@@ -362,7 +378,7 @@ pub async fn run_lp_refresher<R: PlayerApi>(riot: R, repo: Arc<Repo>, cancel: Ca
         }
         let now = now_ms();
         if last_prune.is_none_or(|t| t.elapsed() >= Duration::from_secs(86_400)) {
-            match repo.prune_match_summaries(now - SUMMARY_KEEP_MS) {
+            match prune_summaries(&repo, now - SUMMARY_KEEP_MS).await {
                 Ok(n) if n > 0 => tracing::info!("{n} résumés de parties purgés"),
                 Ok(_) => {}
                 Err(e) => tracing::warn!("purge des résumés : {e}"),
@@ -395,6 +411,8 @@ mod tests {
         ids: Vec<String>,
         matches: HashMap<String, Value>,
         match_err: Option<u16>,
+        /// Matches whose body takes 1000 s (blocked behind a limiter pause).
+        slow: Vec<String>,
         log: Vec<String>,
     }
 
@@ -460,10 +478,15 @@ mod tests {
             })
         }
         async fn match_by_id(&self, id: &str) -> Result<Value, RiotError> {
+            if self.with(|s| s.slow.iter().any(|m| m == id)) {
+                tokio::time::sleep(Duration::from_secs(1000)).await;
+            }
             self.with(|s| {
                 s.log.push(format!("match {id}"));
                 if let Some(c) = s.match_err {
-                    return Err(err(c));
+                    if c != 429 || id == "M1" {
+                        return Err(err(c));
+                    }
                 }
                 s.matches.get(id).cloned().ok_or(err(404))
             })
@@ -575,7 +598,9 @@ mod tests {
         let (fake, _, svc) = setup();
         svc.profile("Joueur 0", "EUW").await.unwrap();
         svc.profile("joueur 0", "euw").await.unwrap();
-        svc.history("puuid-0", 0, 20).await.unwrap();
+        svc.history("puuid-0", 0, HISTORY_PAGE_DEFAULT)
+            .await
+            .unwrap();
         assert_eq!(fake.count("account "), 1);
         assert_eq!(
             fake.count("ids "),
@@ -639,6 +664,63 @@ mod tests {
             svc.history("puuid-0", 0, 20).await.unwrap().matches.len(),
             4
         );
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn one_429_fails_the_page_at_once_without_waiting_for_the_others() {
+        let (fake, _, svc) = setup();
+        fake.with(|s| {
+            s.match_err = Some(429);
+            s.slow = vec!["M2".into(), "M3".into(), "M4".into()];
+        });
+        let t = Instant::now();
+        assert!(matches!(
+            svc.history("puuid-0", 0, 10).await,
+            Err(PlayerError::RateLimited)
+        ));
+        assert!(t.elapsed() < Duration::from_secs(1), "{:?}", t.elapsed());
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn profile_reads_at_most_the_ten_most_recent_matches() {
+        let (fake, _, svc) = setup();
+        fake.with(|s| {
+            for i in 5..30 {
+                let id = format!("M{i}");
+                s.ids.push(id.clone());
+                s.matches.insert(id.clone(), body(&id, (103, "Ahri"), true));
+            }
+        });
+        let p = svc.profile("Joueur 0", "EUW").await.unwrap();
+        assert_eq!(p.recent.games, 10);
+        assert_eq!(fake.count("match "), 10);
+        assert_eq!(fake.count("ids puuid-0 0 10"), 1);
+        // 3 profile calls + ids + 10 bodies: well under the 24 of before.
+        assert_eq!(fake.with(|s| s.log.len()), 1 + 1 + 1 + 1 + 10);
+        // The history tab's first page is the same request: free.
+        svc.history("puuid-0", 0, HISTORY_PAGE_DEFAULT)
+            .await
+            .unwrap();
+        assert_eq!(fake.count("ids "), 1);
+        assert_eq!(fake.count("match "), 10);
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn prune_removes_old_summaries_in_batches() {
+        let repo = Repo::open(":memory:").unwrap();
+        for i in 0..(PRUNE_BATCH as i64 * 2 + 5) {
+            let mut m = parse_match(&body(&format!("X{i}"), (1, "A"), true)).unwrap();
+            m.game_creation = i;
+            repo.put_match_summary(&m).unwrap();
+        }
+        let n = prune_summaries(&repo, PRUNE_BATCH as i64 * 2)
+            .await
+            .unwrap();
+        assert_eq!(n, PRUNE_BATCH * 2);
+        assert!(repo
+            .match_summary(&format!("X{}", PRUNE_BATCH * 2))
+            .unwrap()
+            .is_some());
     }
 
     #[tokio::test(start_paused = true)]
