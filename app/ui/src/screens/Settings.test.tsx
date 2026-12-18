@@ -48,4 +48,15 @@ describe("Réglages", () => {
       launchAtStartup: false,
     });
   });
+
+  it("accepts an address without http:// (plain text field)", async () => {
+    const bridge = renderSettings();
+    const url = await screen.findByLabelText("Adresse du serveur");
+    expect(url).toHaveAttribute("type", "text");
+    expect(url).toHaveAttribute("placeholder", "http://192.168.1.20:8787");
+    await userEvent.clear(url);
+    await userEvent.type(url, "192.168.1.20:8787");
+    await userEvent.click(screen.getByRole("button", { name: "Enregistrer" }));
+    expect(bridge.setSettings).toHaveBeenCalledWith(sampleSettings({ serverUrl: "192.168.1.20:8787" }));
+  });
 });

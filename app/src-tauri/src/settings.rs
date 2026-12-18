@@ -13,6 +13,13 @@ pub enum SettingsError {
     Json(#[from] serde_json::Error),
 }
 
+/// Nettoie les réglages saisis : adresse du serveur sans espaces ni `/` final,
+/// `http://` ajouté si l'adresse n'a pas de schéma.
+pub fn normalize(mut settings: Settings) -> Settings {
+    settings.server_url = hpl_lcu::normalize_server_url(&settings.server_url);
+    settings
+}
+
 /// Lit les réglages ; `Settings::default()` si le fichier manque ou est invalide.
 pub fn load(dir: &Path) -> Settings {
     let path = dir.join(FILE);
@@ -61,6 +68,20 @@ mod tests {
         };
         save(&dir, &s).unwrap();
         assert_eq!(load(&dir), s);
+    }
+
+    #[test]
+    fn normalize_adds_scheme_and_trims() {
+        let s = normalize(Settings {
+            server_url: " 192.168.1.20:8787/ ".into(),
+            ..Settings::default()
+        });
+        assert_eq!(s.server_url, "http://192.168.1.20:8787");
+        let s = normalize(Settings {
+            server_url: "https://hpl.example/".into(),
+            ..Settings::default()
+        });
+        assert_eq!(s.server_url, "https://hpl.example");
     }
 
     #[test]

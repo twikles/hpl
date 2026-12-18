@@ -60,7 +60,8 @@ export default function Settings() {
             <input
               id="server-url"
               className="text-input"
-              type="url"
+              type="text"
+              placeholder="http://192.168.1.20:8787"
               spellCheck={false}
               value={form.serverUrl}
               onChange={(e) => set("serverUrl", e.target.value)}
