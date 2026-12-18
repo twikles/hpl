@@ -1,9 +1,9 @@
-use std::collections::HashMap;
+use std::collections::{HashMap, VecDeque};
 use std::sync::atomic::{AtomicUsize, Ordering};
-use std::sync::{Arc, RwLock};
+use std::sync::{Arc, Mutex, RwLock};
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
-use hpl_shared::{CrawlerStatus, Tier, TIERS};
+use hpl_shared::{CrawlerStatus, Tier};
 use serde_json::Value;
 use tokio::time::Instant;
 use tokio_util::sync::CancellationToken;
@@ -15,8 +15,8 @@ use crate::ddragon::{patch_of, DDragon, ItemKind};
 use crate::riot::client::{RiotApi, RiotError};
 
 /// (tier, division) pairs seeded, highest first: league-exp-v4 serves the
-/// apex tiers under division I. Top-down so that a seed cut short by an
-/// error (it retries from the start) still refreshes the highest tiers.
+/// apex tiers under division I. Top-down so that the highest tiers are
+/// refreshed first in each seed round.
 pub const DIVISIONS: [(&str, &str); 31] = [
     ("CHALLENGER", "I"),
     ("GRANDMASTER", "I"),
@@ -51,10 +51,58 @@ pub const DIVISIONS: [(&str, &str); 31] = [
     ("IRON", "IV"),
 ];
 
+/// Share of the crawl each tier gets, out of their sum (20). The owner plays
+/// high elo: Diamond, Master, Grandmaster and Challenger get 10/20 = 50 % of
+/// the players crawled combined (Diamond alone 4/20: it is the default
+/// bracket of older apps and the biggest of the four). The apex tiers share
+/// many games, so 2 each is enough. Every lower tier keeps a share so that
+/// the Auto ranges (own tier and the one above) all have data: 2 each, 1 for
+/// Iron and Bronze (Auto range Fer–Argent, Silver included).
+pub const TIER_WEIGHTS: [(Tier, usize); 10] = [
+    (Tier::Challenger, 2),
+    (Tier::Grandmaster, 2),
+    (Tier::Master, 2),
+    (Tier::Diamond, 4),
+    (Tier::Emerald, 2),
+    (Tier::Platinum, 2),
+    (Tier::Gold, 2),
+    (Tier::Silver, 2),
+    (Tier::Bronze, 1),
+    (Tier::Iron, 1),
+];
+
+/// One turn per unit of weight, spread out (smooth weighted round-robin:
+/// a heavy tier's turns are interleaved with the others, not bunched), highest
+/// tier first on ties.
+fn tier_schedule() -> Vec<Tier> {
+    let total: isize = TIER_WEIGHTS.iter().map(|(_, w)| *w as isize).sum();
+    let mut current = [0isize; TIER_WEIGHTS.len()];
+    let mut out = Vec::with_capacity(total as usize);
+    for _ in 0..total {
+        for (c, (_, w)) in current.iter_mut().zip(TIER_WEIGHTS) {
+            *c += w as isize;
+        }
+        let mut best = 0;
+        for i in 1..current.len() {
+            if current[i] > current[best] {
+                best = i;
+            }
+        }
+        current[best] -= total;
+        out.push(TIER_WEIGHTS[best].0);
+    }
+    out
+}
+
 const RANKED_SOLO_QUEUE: u64 = 420;
 const SEED_INTERVAL: Duration = Duration::from_secs(6 * 3600);
-/// Delay before retrying a seed that failed.
-const SEED_RETRY: Duration = Duration::from_secs(5 * 60);
+/// Divisions seeded per scheduling step: a seed round (31 divisions, up to
+/// `max_pages_per_division` requests each) is spread over many steps, with a
+/// player crawled after each one, instead of blocking the crawl for minutes.
+const SEED_DIVISIONS_PER_STEP: usize = 2;
+/// Failures (other than 429 and auth) after which a division is left for the
+/// next seed round.
+const SEED_MAX_FAILURES: u32 = 3;
 const PRUNE_INTERVAL: Duration = Duration::from_secs(24 * 3600);
 const AUTH_PAUSE: Duration = Duration::from_secs(10 * 60);
 const DDRAGON_RETRY: Duration = Duration::from_secs(60);
@@ -132,8 +180,17 @@ fn banned_champions(info: &Value) -> Vec<u32> {
 
 struct Schedule {
     last_seed: Option<Instant>,
-    next_seed_in: Duration,
     last_prune: Option<Instant>,
+}
+
+/// A division of the current seed round still to fetch.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+struct SeedTask {
+    /// Index in [`DIVISIONS`].
+    division: usize,
+    /// Next page to request (pages before it are stored).
+    page: u32,
+    failures: u32,
 }
 
 impl Schedule {
@@ -148,8 +205,12 @@ pub struct Crawler<R: RiotApi> {
     ddragon: Arc<DDragon>,
     cfg: Config,
     status: Arc<RwLock<CrawlerStatus>>,
-    /// Position in the tier rotation (see [`Crawler::next_player`]).
+    /// Tier turns (see [`TIER_WEIGHTS`]) and position in them (see
+    /// [`Crawler::next_player`]).
+    schedule: Vec<Tier>,
     tier_cursor: AtomicUsize,
+    /// Divisions left in the current seed round, in order.
+    seed_queue: Mutex<VecDeque<SeedTask>>,
 }
 
 impl<R: RiotApi> Crawler<R> {
@@ -160,7 +221,9 @@ impl<R: RiotApi> Crawler<R> {
             ddragon,
             cfg,
             status: Arc::new(RwLock::new(CrawlerStatus::Idle)),
+            schedule: tier_schedule(),
             tier_cursor: AtomicUsize::new(0),
+            seed_queue: Mutex::new(VecDeque::new()),
         }
     }
 
@@ -197,23 +260,91 @@ impl<R: RiotApi> Crawler<R> {
         Ok((current, allowed))
     }
 
-    /// Pages 1..=max_pages of every division; a division stops at its first empty page.
-    pub async fn seed(&self) -> Result<(), CrawlError> {
-        for (tier, division) in DIVISIONS {
-            for page in 1..=self.cfg.max_pages_per_division {
-                let entries = self
-                    .riot
-                    .league_entries(tier, division, page)
-                    .await
-                    .inspect_err(|e| self.note(e))?;
+    fn seed_queue(&self) -> std::sync::MutexGuard<'_, VecDeque<SeedTask>> {
+        self.seed_queue.lock().unwrap_or_else(|e| e.into_inner())
+    }
+
+    /// Starts a seed round: queues every division (top-down) not already
+    /// queued by an unfinished round.
+    fn start_seed_round(&self) {
+        let mut q = self.seed_queue();
+        for division in 0..DIVISIONS.len() {
+            if !q.iter().any(|t| t.division == division) {
+                q.push_back(SeedTask {
+                    division,
+                    page: 1,
+                    failures: 0,
+                });
+            }
+        }
+    }
+
+    fn seeding(&self) -> bool {
+        !self.seed_queue().is_empty()
+    }
+
+    /// Seeds up to `budget` queued divisions: pages from the task's next page
+    /// up to `max_pages_per_division`, stopping at the first empty page.
+    ///
+    /// A failing page never aborts the round: on a 429 the division goes
+    /// back to the front and the step ends (the client has already paused
+    /// the rate limiter for `Retry-After`, the next request waits for it);
+    /// on another Riot error the division moves to the back and is retried
+    /// later in the round (given up after [`SEED_MAX_FAILURES`]). Auth and
+    /// database errors put it back in front and are returned.
+    /// `Ok(true)` when the step stopped on a 429.
+    async fn seed_step(&self, budget: usize) -> Result<bool, CrawlError> {
+        for _ in 0..budget {
+            let Some(mut task) = self.seed_queue().pop_front() else {
+                return Ok(false);
+            };
+            let (tier, division) = DIVISIONS[task.division];
+            while task.page <= self.cfg.max_pages_per_division {
+                let entries = match self.riot.league_entries(tier, division, task.page).await {
+                    Ok(entries) => entries,
+                    Err(e) => {
+                        self.note(&e);
+                        if is_auth(&e) || is_rate_limited(&e) {
+                            self.seed_queue().push_front(task);
+                            return if is_auth(&e) { Err(e.into()) } else { Ok(true) };
+                        }
+                        task.failures += 1;
+                        tracing::warn!(
+                            "seed {tier} {division} page {} : {}",
+                            task.page,
+                            crate::error_chain(&e)
+                        );
+                        if task.failures < SEED_MAX_FAILURES {
+                            self.seed_queue().push_back(task);
+                        }
+                        break;
+                    }
+                };
                 if entries.is_empty() {
                     break;
                 }
                 let players: Vec<_> = entries.into_iter().map(|e| (e.puuid, e.tier)).collect();
-                self.repo.upsert_players(&players)?;
+                if let Err(e) = self.repo.upsert_players(&players) {
+                    self.seed_queue().push_front(task);
+                    return Err(e.into());
+                }
+                task.page += 1;
             }
         }
-        Ok(())
+        Ok(false)
+    }
+
+    /// A whole seed round at once (failed divisions retried as in
+    /// [`Crawler::seed_step`]). Returns at the first 429 (`Ok(false)`, the
+    /// round stays queued), auth or database error; `Ok(true)` when done.
+    pub async fn seed(&self) -> Result<bool, CrawlError> {
+        self.start_seed_round();
+        while self.seeding() {
+            if self.seed_step(1).await? {
+                return Ok(false);
+            }
+        }
+        Ok(true)
     }
 
     /// Crawls the least recently crawled player; returns the matches stored.
@@ -221,17 +352,18 @@ impl<R: RiotApi> Crawler<R> {
         Ok(self.crawl_next().await?.unwrap_or(0))
     }
 
-    /// Next player to crawl, with their tier. Tiers take turns (highest
-    /// first, then round-robin; tiers without players are skipped) and, inside
-    /// a tier, the least recently crawled player goes first. Without the
-    /// rotation, the never-crawled players that every seed brings in by the
-    /// thousand in the big low tiers would always come first, and the small
-    /// apex tiers would never be crawled again.
+    /// Next player to crawl, with their tier. Tiers take turns following
+    /// [`TIER_WEIGHTS`] (a tier without players passes its turn to the next
+    /// one) and, inside a tier, the least recently crawled player goes first.
+    /// Without the turns, the never-crawled players that every seed brings in
+    /// by the thousand in the big low tiers would always come first, and the
+    /// small apex tiers would never be crawled again.
     fn next_player(&self) -> Result<Option<(String, Tier)>, DbError> {
+        let n = self.schedule.len();
         let start = self.tier_cursor.load(Ordering::Relaxed);
-        for step in 0..TIERS.len() {
-            let turn = (start + step) % TIERS.len();
-            let tier = TIERS[TIERS.len() - 1 - turn];
+        for step in 0..n {
+            let turn = (start + step) % n;
+            let tier = self.schedule[turn];
             if let Some(puuid) = self.repo.next_player_in(tier)? {
                 self.tier_cursor.store(turn + 1, Ordering::Relaxed);
                 return Ok(Some((puuid, tier)));
@@ -343,12 +475,15 @@ impl<R: RiotApi> Crawler<R> {
                 }
             }
         }
-        if Schedule::due(sched.last_seed, sched.next_seed_in) {
+        if Schedule::due(sched.last_seed, SEED_INTERVAL) {
             sched.last_seed = Some(Instant::now());
-            sched.next_seed_in = SEED_INTERVAL;
-            if let Err(e) = self.seed().await {
+            self.start_seed_round();
+        }
+        // A few divisions per step, then a player: the crawl goes on while
+        // the round progresses.
+        if self.seeding() {
+            if let Err(e) = self.seed_step(SEED_DIVISIONS_PER_STEP).await {
                 tracing::warn!("seed : {}", crate::error_chain(&e));
-                sched.next_seed_in = SEED_RETRY;
                 if matches!(&e, CrawlError::Riot(r) if is_auth(r)) {
                     return AUTH_PAUSE;
                 }
@@ -359,7 +494,12 @@ impl<R: RiotApi> Crawler<R> {
             Ok(Some(_)) => PLAYER_PAUSE,
             Ok(None) => {
                 self.set_status(CrawlerStatus::Idle);
-                NO_PLAYER_PAUSE
+                // Mid-round, the next divisions may bring players: go on.
+                if self.seeding() {
+                    PLAYER_PAUSE
+                } else {
+                    NO_PLAYER_PAUSE
+                }
             }
             Err(CrawlError::Riot(e)) if is_auth(&e) => AUTH_PAUSE,
             Err(CrawlError::DDragon) => DDRAGON_RETRY,
@@ -375,7 +515,6 @@ impl<R: RiotApi> Crawler<R> {
     pub async fn run(self, cancel: CancellationToken) {
         let mut sched = Schedule {
             last_seed: None,
-            next_seed_in: SEED_INTERVAL,
             last_prune: None,
         };
         loop {
@@ -410,6 +549,8 @@ mod tests {
     struct Script {
         league: HashMap<String, Vec<LeagueEntry>>,
         league_err: Option<u16>,
+        /// Errors returned (in order) for a `tier/division/page` before it answers.
+        league_errs: HashMap<String, VecDeque<u16>>,
         ids: VecDeque<Result<Vec<String>, u16>>,
         matches: HashMap<String, Result<Value, u16>>,
         timeline_err: Option<u16>,
@@ -447,6 +588,9 @@ mod tests {
                 let key = format!("{tier}/{division}/{page}");
                 s.log.push((format!("league {key}"), Instant::now()));
                 if let Some(c) = s.league_err {
+                    return Err(http_err(c));
+                }
+                if let Some(c) = s.league_errs.get_mut(&key).and_then(|q| q.pop_front()) {
                     return Err(http_err(c));
                 }
                 Ok(s.league.get(&key).cloned().unwrap_or_default())
@@ -833,12 +977,28 @@ mod tests {
         assert_eq!(e.repo.ban_count("26.10", 11, Bracket::Platinum).unwrap(), 0);
     }
 
+    fn crawled(e: &Env) -> Vec<String> {
+        e.fake
+            .calls()
+            .into_iter()
+            .filter_map(|c| c.strip_prefix("ids ").map(String::from))
+            .collect()
+    }
+
+    fn league_calls(e: &Env) -> Vec<String> {
+        e.fake
+            .calls()
+            .into_iter()
+            .filter_map(|c| c.strip_prefix("league ").map(String::from))
+            .collect()
+    }
+
     #[tokio::test(start_paused = true)]
     async fn crawl_rotates_tiers_so_a_big_tier_never_starves_a_small_one() {
         let e = env().await;
         // Many never-crawled iron players, one master already crawled once:
         // least-recently-crawled alone would crawl every iron player first.
-        let iron: Vec<(String, String)> = (0..20)
+        let iron: Vec<(String, String)> = (0..40)
             .map(|i| (format!("iron{i:02}"), "IRON".to_string()))
             .collect();
         e.repo.upsert_players(&iron).unwrap();
@@ -849,12 +1009,140 @@ mod tests {
         for _ in 0..4 {
             e.crawler.crawl_one_player().await.unwrap();
         }
-        let crawled: Vec<String> = e
-            .fake
-            .calls()
-            .into_iter()
-            .filter_map(|c| c.strip_prefix("ids ").map(String::from))
+        let crawled = crawled(&e);
+        assert!(crawled.contains(&"m".to_string()), "{crawled:?}");
+        assert!(crawled.iter().any(|p| p.starts_with("iron")), "{crawled:?}");
+    }
+
+    #[test]
+    fn tier_weights_favour_diamond_and_above_and_cover_every_tier() {
+        let total: usize = TIER_WEIGHTS.iter().map(|(_, w)| w).sum();
+        let high: usize = TIER_WEIGHTS
+            .iter()
+            .filter(|(t, _)| *t >= Tier::Diamond)
+            .map(|(_, w)| w)
+            .sum();
+        assert!(high * 100 >= total * 40, "Diamond+ = {high}/{total}");
+        for t in hpl_shared::TIERS {
+            let w = TIER_WEIGHTS.iter().find(|(x, _)| *x == t).unwrap().1;
+            assert!(w >= 1, "{t:?}");
+        }
+        let schedule = tier_schedule();
+        assert_eq!(schedule.len(), total);
+        assert_eq!(schedule[0], Tier::Diamond, "heaviest tier first");
+        for (t, w) in TIER_WEIGHTS {
+            assert_eq!(schedule.iter().filter(|x| **x == t).count(), w, "{t:?}");
+        }
+        // Spread out: no tier twice in a row.
+        assert!(schedule.windows(2).all(|w| w[0] != w[1]), "{schedule:?}");
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn crawl_follows_the_tier_weights() {
+        let e = env().await;
+        let players: Vec<(String, String)> = hpl_shared::TIERS
+            .iter()
+            .map(|t| (t.as_riot().to_lowercase(), t.as_riot().to_string()))
             .collect();
-        assert_eq!(crawled, ["m", "iron00", "m", "iron01"]);
+        e.repo.upsert_players(&players).unwrap();
+        let total: usize = TIER_WEIGHTS.iter().map(|(_, w)| w).sum();
+        for _ in 0..total {
+            e.crawler.crawl_one_player().await.unwrap();
+        }
+        let crawled = crawled(&e);
+        for (t, w) in TIER_WEIGHTS {
+            let name = t.as_riot().to_lowercase();
+            let n = crawled.iter().filter(|p| **p == name).count();
+            assert_eq!(n, w, "{t:?}: {crawled:?}");
+        }
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn a_failing_division_does_not_abort_the_seed_and_is_retried_later() {
+        let e = env().await;
+        e.fake.with(|s| {
+            s.league.insert(
+                "GRANDMASTER/I/1".into(),
+                vec![entry_in("gm", "GRANDMASTER")],
+            );
+            s.league
+                .insert("IRON/IV/1".into(), vec![entry_in("i", "IRON")]);
+            s.league_errs
+                .insert("GRANDMASTER/I/1".into(), VecDeque::from([500]));
+            // Always failing: given up after SEED_MAX_FAILURES.
+            s.league_errs
+                .insert("GOLD/II/1".into(), VecDeque::from([504; 10]));
+        });
+        assert!(e.crawler.seed().await.unwrap(), "round completed");
+        let calls = league_calls(&e);
+        // Divisions after the failing one went on.
+        let first_retry = calls.iter().rposition(|c| c == "GRANDMASTER/I/1").unwrap();
+        assert!(calls[..first_retry].contains(&"IRON/IV/1".to_string()));
+        assert_eq!(calls.iter().filter(|c| *c == "GRANDMASTER/I/1").count(), 2);
+        assert_eq!(
+            calls.iter().filter(|c| *c == "GOLD/II/1").count(),
+            SEED_MAX_FAILURES as usize
+        );
+        assert_eq!(calls.iter().filter(|c| *c == "CHALLENGER/I/1").count(), 1);
+        assert_eq!(
+            e.repo.next_player_in(Tier::Grandmaster).unwrap().as_deref(),
+            Some("gm")
+        );
+        assert_eq!(
+            e.repo.next_player_in(Tier::Iron).unwrap().as_deref(),
+            Some("i")
+        );
+        assert!(!e.crawler.seeding());
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn rate_limited_seed_resumes_at_the_same_page_not_from_the_top() {
+        let e = env().await;
+        e.fake.with(|s| {
+            s.league
+                .insert("DIAMOND/I/1".into(), vec![entry_in("d1", "DIAMOND")]);
+            s.league
+                .insert("DIAMOND/I/2".into(), vec![entry_in("d2", "DIAMOND")]);
+            s.league_errs
+                .insert("DIAMOND/I/2".into(), VecDeque::from([429]));
+        });
+        assert!(!e.crawler.seed().await.unwrap(), "stopped on the 429");
+        assert!(e.crawler.seeding(), "round kept");
+        assert_eq!(
+            *e.crawler.status_handle().read().unwrap(),
+            CrawlerStatus::RateLimited
+        );
+        let before = league_calls(&e).len();
+        // The next steps of the same round (as `cycle` does).
+        assert!(!e.crawler.seed_step(usize::MAX).await.unwrap());
+        assert!(!e.crawler.seeding());
+        let after = league_calls(&e)[before..].to_vec();
+        assert_eq!(after[0], "DIAMOND/I/2", "resumes at the failed page");
+        assert!(!after.contains(&"CHALLENGER/I/1".to_string()), "{after:?}");
+        assert!(e.repo.next_player_in(Tier::Diamond).unwrap().is_some());
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn cycle_seeds_a_few_divisions_then_crawls() {
+        let e = env().await;
+        e.repo
+            .upsert_players(&[("d".into(), "DIAMOND".into())])
+            .unwrap();
+        let mut sched = Schedule {
+            last_seed: None,
+            last_prune: None,
+        };
+        e.crawler.cycle(&mut sched).await;
+        assert_eq!(league_calls(&e).len(), SEED_DIVISIONS_PER_STEP);
+        assert_eq!(crawled(&e), ["d"], "a player crawled in the same step");
+        assert!(e.crawler.seeding());
+        // The rest of the round over the next steps; not restarted while due.
+        let steps = DIVISIONS.len().div_ceil(SEED_DIVISIONS_PER_STEP);
+        for _ in 1..steps {
+            e.crawler.cycle(&mut sched).await;
+        }
+        assert!(!e.crawler.seeding());
+        assert_eq!(league_calls(&e).len(), DIVISIONS.len());
+        assert_eq!(crawled(&e).len(), steps);
     }
 }
