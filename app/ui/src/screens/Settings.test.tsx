@@ -59,4 +59,23 @@ describe("Réglages", () => {
     await userEvent.click(screen.getByRole("button", { name: "Enregistrer" }));
     expect(bridge.setSettings).toHaveBeenCalledWith(sampleSettings({ serverUrl: "192.168.1.20:8787" }));
   });
+
+  it("shows the app version and reports an up-to-date app", async () => {
+    const bridge = renderSettings();
+    expect(await screen.findByText("Version 0.1.0")).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "Rechercher une mise à jour" }));
+    expect(bridge.checkUpdate).toHaveBeenCalledTimes(1);
+    expect(await screen.findByText("HPL est à jour")).toBeInTheDocument();
+  });
+
+  it("reports a found update and a failed check", async () => {
+    const bridge = renderSettings();
+    bridge.checkUpdate.mockResolvedValueOnce({ version: "0.3.0", notes: null });
+    const btn = await screen.findByRole("button", { name: "Rechercher une mise à jour" });
+    await userEvent.click(btn);
+    expect(await screen.findByText("Mise à jour 0.3.0 disponible")).toBeInTheDocument();
+    bridge.checkUpdate.mockRejectedValueOnce("Impossible de joindre le serveur de mises à jour.");
+    await userEvent.click(btn);
+    expect(await screen.findByText("Impossible de joindre le serveur de mises à jour.")).toBeInTheDocument();
+  });
 });
