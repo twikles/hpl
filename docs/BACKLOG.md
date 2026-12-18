@@ -1,6 +1,6 @@
 # Backlog HPL — amélioration continue
 
-Une session automatique prend chaque nuit **le premier élément non coché** de la section « À faire » (dans l'ordre), l'implémente sur une branche `improve/<sujet>`, et ouvre une Pull Request. Rien n'est fusionné sans validation humaine.
+Une session automatique prend chaque nuit **le premier élément non coché** de la section « À faire » (dans l'ordre), l'implémente sur une branche `improve/<sujet>`, ouvre une Pull Request et la fusionne dans `main` si les portes (fmt, clippy, tests, build UI) et la relecture sont vertes (autorisé par le propriétaire).
 
 Ajoute tes idées ou les bugs rencontrés en jouant en haut de « À faire » pour qu'ils passent en premier. Format : `- [ ] **Titre court** — description, où ça se passe, ce qui est attendu.`
 
@@ -11,7 +11,7 @@ Ajoute tes idées ou les bugs rencontrés en jouant en haut de « À faire » po
 - TDD : test qui échoue → implémentation → test qui passe. Tous les tests (`cargo test --workspace`, `npm test` dans `app/ui`) restent verts.
 - Une relecture indépendante par un second agent avant d'ouvrir la PR.
 - Cocher l'élément dans ce fichier dans la même PR, avec le numéro de PR.
-- Ne jamais pousser sur `main`, ne jamais fusionner, ne jamais toucher aux secrets ni au serveur de l'utilisateur.
+- Fusion dans `main` uniquement via une PR dont toutes les portes et la relecture sont vertes (jamais de force-push). Ne jamais toucher aux secrets ni au serveur / PC de l'utilisateur, ne jamais créer de Release à la main (la CI publie quand la version monte).
 
 ## À faire
 
