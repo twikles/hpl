@@ -202,4 +202,11 @@ export const fr = {
   "importparts.runes": "Runes",
   "importparts.spells": "Sorts d'invocateur",
   "importparts.items": "Objets",
+  "status.closed": "Client fermé",
+  "status.home": "Accueil",
+  "status.queue": "En file",
+  "status.found": "Partie trouvée",
+  "status.select": "Sélection",
+  "status.inGame": "En partie",
+  "status.endOfGame": "Fin de partie",
 } as const;
