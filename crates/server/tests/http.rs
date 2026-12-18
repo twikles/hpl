@@ -544,3 +544,13 @@ async fn riot_rate_limit_is_503_rate_limited() {
     assert_eq!(st, StatusCode::SERVICE_UNAVAILABLE);
     assert_eq!(v["error"], "rate_limited");
 }
+
+#[tokio::test]
+async fn wrong_key_of_the_same_length_is_401() {
+    let app = app_with("26.10.1", &["secret"], 10, |_| {}).await;
+    let (st, v) = get(&app, "/v1/meta", Some("secreT")).await;
+    assert_eq!(st, StatusCode::UNAUTHORIZED);
+    assert_eq!(v, json!({"error": "unauthorized"}));
+    let (st, _) = get(&app, "/v1/meta", Some("secret")).await;
+    assert_eq!(st, StatusCode::OK);
+}
