@@ -6,3 +6,46 @@ pub mod ddragon;
 pub mod http;
 pub mod riot;
 pub mod types;
+
+/// `e` followed by each of its causes, joined by ` : `, so a log line shows the
+/// real reason (DNS, TLS, timeout…) instead of a bare "error sending request".
+pub fn error_chain(e: &(dyn std::error::Error + 'static)) -> String {
+    let mut out = e.to_string();
+    let mut cur = e.source();
+    while let Some(c) = cur {
+        let s = c.to_string();
+        if !out.ends_with(&s) {
+            out.push_str(" : ");
+            out.push_str(&s);
+        }
+        cur = c.source();
+    }
+    out
+}
+
+#[cfg(test)]
+mod tests {
+    use super::error_chain;
+
+    #[derive(Debug)]
+    struct Outer(std::io::Error);
+    impl std::fmt::Display for Outer {
+        fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+            f.write_str("error sending request")
+        }
+    }
+    impl std::error::Error for Outer {
+        fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
+            Some(&self.0)
+        }
+    }
+
+    #[test]
+    fn error_chain_includes_every_cause() {
+        let e = Outer(std::io::Error::other("dns error: no such host"));
+        assert_eq!(
+            error_chain(&e),
+            "error sending request : dns error: no such host"
+        );
+    }
+}

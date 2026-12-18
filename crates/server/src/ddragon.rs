@@ -163,7 +163,10 @@ impl DDragon {
             }
             Err(e) => match stale {
                 Some(value) => {
-                    tracing::warn!("ddragon {what} refresh failed, serving stale value: {e}");
+                    tracing::warn!(
+                        "ddragon {what} refresh failed, serving stale value: {}",
+                        crate::error_chain(&e)
+                    );
                     Ok(value)
                 }
                 None => Err(e),
