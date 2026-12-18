@@ -1,7 +1,7 @@
 //! Orchestrator: turns LCU champ-select events into stats fetches and
 //! auto-imports, and publishes an [`AppState`] for the UI.
 
-use crate::champselect::derive_selection;
+use crate::champselect::{assigned_champion, derive_selection, ASSIGNED_STABLE};
 use crate::client::{LcuClient, LcuError};
 use crate::connection::LcuEvent;
 use crate::static_data::StaticData;
@@ -10,6 +10,7 @@ use hpl_shared::{
     AppState, ChampionStats, FlashKey, GameflowPhase, ImportResult, LastImport, LcuState, Role,
     Selection, Settings, StatsErrorKind, Tier, TierRange,
 };
+use serde_json::Value;
 use std::collections::HashSet;
 use std::future::Future;
 use std::sync::{Arc, RwLock};
@@ -135,6 +136,9 @@ where
         importing: false,
         import_now_queued: false,
         imported: HashSet::new(),
+        session: None,
+        assigned: None,
+        assigned_deadline: None,
         stats,
         importer_for,
         data: current,
@@ -203,6 +207,12 @@ struct Orchestrator<S, I, R> {
     import_now_queued: bool,
     /// Auto-import keys (see [`import_key`]) already imported.
     imported: HashSet<String>,
+    /// Latest champ-select session (re-read when the assignment becomes stable).
+    session: Option<Value>,
+    /// Champion assigned without a pick turn (ARAM...) and since when.
+    assigned: Option<(u32, Instant)>,
+    /// When the assigned champion counts as locked.
+    assigned_deadline: Option<Instant>,
     stats: Arc<S>,
     importer_for: ImporterFactory<I>,
     /// Latest static data (see `on_data`).
@@ -254,6 +264,10 @@ where
                     Err(_) => data_open = false,
                 },
                 _ = sleep_until(self.next_fetch) => self.start_fetch(),
+                _ = sleep_until(self.assigned_deadline) => {
+                    self.assigned_deadline = None;
+                    self.apply_session();
+                }
                 Some(fetched) = fetch_rx.recv() => self.on_fetched(fetched),
                 Some(result) = import_rx.recv() => self.on_imported(result),
                 Some(tier) = rank_rx.recv() => self.on_own_tier(tier),
@@ -331,6 +345,7 @@ where
                 self.app.lcu = LcuState::Disconnected;
                 self.app.phase = GameflowPhase::Idle;
                 self.app.queue_id = None;
+                self.clear_session();
                 self.set_selection(None);
             }
             LcuEvent::Gameflow { phase, queue_id } => {
@@ -342,6 +357,7 @@ where
                 // Champ select is over: the next one may reuse the same key
                 // (custom games always report gameId 0).
                 self.imported.clear();
+                self.clear_session();
                 self.set_selection(None);
             }
             LcuEvent::Session(Some(session)) => {
@@ -350,9 +366,48 @@ where
                     self.read_own_tier();
                 }
                 self.app.lcu = LcuState::ChampSelect;
-                self.set_selection(derive_selection(&session));
+                self.session = Some(session);
+                self.apply_session();
             }
         }
+    }
+
+    fn clear_session(&mut self) {
+        self.session = None;
+        self.assigned = None;
+        self.assigned_deadline = None;
+    }
+
+    /// Derives the selection from the stored session. A champion assigned
+    /// without a pick turn (ARAM...) counts as locked once it stayed the same
+    /// for [`ASSIGNED_STABLE`]; a reroll or swap restarts the wait and allows
+    /// a new import of a champion seen before.
+    fn apply_session(&mut self) {
+        let Some(session) = &self.session else {
+            return;
+        };
+        let mut selection = derive_selection(session);
+        match assigned_champion(session) {
+            Some(champion) => {
+                if self.assigned.map(|(c, _)| c) != Some(champion) {
+                    self.assigned = Some((champion, Instant::now()));
+                    self.imported.clear();
+                }
+            }
+            None => self.assigned = None,
+        }
+        self.assigned_deadline = None;
+        if let (Some(sel), Some((champion, since))) = (selection.as_mut(), self.assigned) {
+            if sel.champion_id == champion {
+                let ready = since + ASSIGNED_STABLE;
+                if Instant::now() >= ready {
+                    sel.locked = true;
+                } else {
+                    self.assigned_deadline = Some(ready);
+                }
+            }
+        }
+        self.set_selection(selection);
     }
 
     fn on_command(&mut self, cmd: Command) {
@@ -881,6 +936,98 @@ mod tests {
     /// Long enough for debounce + fetch + import with default fakes.
     async fn settle() {
         sleep_ms(2_000).await;
+    }
+
+    fn aram_session(champion: u32) -> Value {
+        json!({
+            "gameId": 88,
+            "localPlayerCellId": 0,
+            "benchEnabled": true,
+            "allowRerolling": true,
+            "myTeam": [{"cellId": 0, "championId": champion, "championPickIntent": 0, "assignedPosition": ""}],
+            "actions": []
+        })
+    }
+
+    impl H {
+        async fn aram(&self, champion: u32) {
+            self.send(LcuEvent::Session(Some(aram_session(champion))))
+                .await;
+        }
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn aram_assignment_imports_once_after_two_stable_seconds() {
+        let h = H::new(true);
+        h.connect().await;
+        h.aram(103).await;
+        sleep_ms(1_900).await;
+        assert!(h.rec.imports().is_empty(), "not stable for 2 s yet");
+        // Counter-only session updates must not restart the wait.
+        h.aram(103).await;
+        sleep_ms(300).await;
+        assert_eq!(h.rec.imports().len(), 1);
+        for _ in 0..3 {
+            h.aram(103).await;
+        }
+        sleep_ms(3_500).await;
+        assert_eq!(h.rec.imports(), vec![(103, Role::Mid, "Ahri".into())]);
+        assert_eq!(h.stats.calls().len(), 1);
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn aram_reroll_restarts_the_wait_and_reimports_even_a_champion_seen_before() {
+        let h = H::new(true);
+        h.connect().await;
+        h.aram(103).await;
+        sleep_ms(3_500).await;
+        assert_eq!(h.rec.imports().len(), 1);
+        // Reroll to another champion: nothing before 2 s, then one import.
+        h.aram(61).await;
+        sleep_ms(1_500).await;
+        assert_eq!(h.rec.imports().len(), 1);
+        sleep_ms(3_500).await;
+        assert_eq!(h.rec.imports().len(), 2);
+        // Swap back to the first champion: imported again.
+        h.aram(103).await;
+        sleep_ms(3_500).await;
+        let names: Vec<_> = h.rec.imports().into_iter().map(|i| i.2).collect();
+        assert_eq!(names, ["Ahri", "Orianna", "Ahri"]);
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn aram_swap_inside_the_wait_never_imports_the_old_champion() {
+        let h = H::new(true);
+        h.connect().await;
+        h.aram(103).await;
+        sleep_ms(1_500).await;
+        h.aram(61).await;
+        sleep_ms(3_500).await;
+        assert_eq!(h.rec.imports(), vec![(61, Role::Mid, "Orianna".into())]);
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn draft_hover_never_imports_even_after_a_long_time() {
+        let h = H::new(true);
+        h.connect().await;
+        h.session(103, false).await;
+        sleep_ms(10_000).await;
+        assert!(h.rec.imports().is_empty());
+        assert_eq!(h.stats.calls().len(), 1);
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn aram_assignment_is_dropped_when_champ_select_ends() {
+        let h = H::new(true);
+        h.connect().await;
+        h.aram(103).await;
+        sleep_ms(1_000).await;
+        h.send(LcuEvent::Session(None)).await;
+        sleep_ms(3_000).await;
+        assert!(
+            h.rec.imports().is_empty(),
+            "pending lock timer was cancelled"
+        );
     }
 
     #[tokio::test(start_paused = true)]
