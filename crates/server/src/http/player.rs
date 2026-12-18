@@ -45,6 +45,7 @@ fn player_error(e: PlayerError, riot_id: Option<&RiotId>) -> Response {
             )
         }
         PlayerError::Db(e) => ApiError::Db(e).into_response(),
+        PlayerError::Join(e) => ApiError::Task(e).into_response(),
     }
 }
 

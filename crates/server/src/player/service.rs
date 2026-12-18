@@ -47,6 +47,18 @@ pub enum PlayerError {
     Riot(RiotError),
     #[error(transparent)]
     Db(#[from] DbError),
+    #[error("tache interrompue: {0}")]
+    Join(#[from] tokio::task::JoinError),
+}
+
+/// Runs a synchronous `Repo` access off the async workers.
+async fn blocking<T, F>(repo: &Arc<Repo>, f: F) -> Result<T, PlayerError>
+where
+    T: Send + 'static,
+    F: FnOnce(&Repo) -> Result<T, DbError> + Send + 'static,
+{
+    let repo = repo.clone();
+    Ok(tokio::task::spawn_blocking(move || f(&repo)).await??)
 }
 
 impl From<RiotError> for PlayerError {
@@ -189,7 +201,8 @@ impl<R: PlayerApi> PlayerService<R> {
     /// One match, from the store or from Riot (then stored). `None` when Riot
     /// no longer has it or the body is unreadable.
     async fn match_summary(&self, id: &str) -> Result<Option<MatchSummary>, PlayerError> {
-        if let Some(m) = self.repo.match_summary(id)? {
+        let key = id.to_string();
+        if let Some(m) = blocking(&self.repo, move |r| r.match_summary(&key)).await? {
             return Ok(Some(m));
         }
         let body = match self.riot.match_by_id(id).await {
@@ -201,7 +214,8 @@ impl<R: PlayerApi> PlayerService<R> {
             tracing::warn!("match {id} illisible");
             return Ok(None);
         };
-        self.repo.put_match_summary(&m)?;
+        let stored = m.clone();
+        blocking(&self.repo, move |r| r.put_match_summary(&stored)).await?;
         Ok(Some(m))
     }
 
@@ -272,11 +286,15 @@ impl<R: PlayerApi> PlayerService<R> {
         let (top_champions, recent) = summarize(puuid, &page.matches);
         let solo = find(&ranked, RankedQueue::Solo);
         let now = now_ms();
-        if let Some(s) = &solo {
-            self.repo
-                .record_lp(puuid, &lp_point(s, now), LP_DEDUPE_MS)?;
-        }
-        self.repo.touch_tracked(puuid, now)?;
+        let point = solo.as_ref().map(|s| lp_point(s, now));
+        let who = account.puuid.clone();
+        blocking(&self.repo, move |r| {
+            if let Some(p) = &point {
+                r.record_lp(&who, p, LP_DEDUPE_MS)?;
+            }
+            r.touch_tracked(&who, now)
+        })
+        .await?;
         let profile = PlayerProfile {
             puuid: account.puuid.clone(),
             game_name: account.game_name.unwrap_or_else(|| game_name.to_string()),
@@ -292,6 +310,7 @@ impl<R: PlayerApi> PlayerService<R> {
         Ok(profile)
     }
 
+    /// Synchronous: the route calls it inside `spawn_blocking`.
     pub fn lp(&self, puuid: &str) -> Result<LpHistory, PlayerError> {
         Ok(LpHistory {
             puuid: puuid.to_string(),
@@ -326,11 +345,12 @@ impl<R: PlayerApi + 'static> PlayerQueries for PlayerService<R> {
 /// limit or auth error (the next pass retries).
 pub async fn refresh_lp<R: PlayerApi>(
     riot: &R,
-    repo: &Repo,
+    repo: &Arc<Repo>,
     now: i64,
 ) -> Result<usize, PlayerError> {
     let mut stored = 0;
-    for puuid in repo.tracked_since(now - LP_TRACK_FOR_MS)? {
+    let tracked = blocking(repo, move |r| r.tracked_since(now - LP_TRACK_FOR_MS)).await?;
+    for puuid in tracked {
         let entries = match riot.ranked_by_puuid(&puuid).await {
             Ok(e) => e,
             Err(
@@ -345,7 +365,8 @@ pub async fn refresh_lp<R: PlayerApi>(
             }
         };
         if let Some(solo) = find(&entries, RankedQueue::Solo) {
-            if repo.record_lp(&puuid, &lp_point(&solo, now), i64::MAX)? {
+            let point = lp_point(&solo, now);
+            if blocking(repo, move |r| r.record_lp(&puuid, &point, i64::MAX)).await? {
                 stored += 1;
             }
         }
@@ -355,10 +376,13 @@ pub async fn refresh_lp<R: PlayerApi>(
 
 /// Deletes summaries older than `before_ms` in small batches (through the
 /// date index), yielding between batches so `/v1/stats` is never blocked.
-pub async fn prune_summaries(repo: &Repo, before_ms: i64) -> Result<usize, DbError> {
+pub async fn prune_summaries(repo: &Arc<Repo>, before_ms: i64) -> Result<usize, PlayerError> {
     let mut total = 0;
     loop {
-        let n = repo.prune_match_summaries(before_ms, PRUNE_BATCH)?;
+        let n = blocking(repo, move |r| {
+            r.prune_match_summaries(before_ms, PRUNE_BATCH)
+        })
+        .await?;
         total += n;
         if n < PRUNE_BATCH {
             return Ok(total);
@@ -707,7 +731,7 @@ mod tests {
 
     #[tokio::test(start_paused = true)]
     async fn prune_removes_old_summaries_in_batches() {
-        let repo = Repo::open(":memory:").unwrap();
+        let repo = Arc::new(Repo::open(":memory:").unwrap());
         for i in 0..(PRUNE_BATCH as i64 * 2 + 5) {
             let mut m = parse_match(&body(&format!("X{i}"), (1, "A"), true)).unwrap();
             m.game_creation = i;
