@@ -20,14 +20,30 @@ Sans ce secret, la CI reste verte mais ne produit ni signature ni
 
 ## À chaque mise à jour
 
-1. Créer une Release sur github.com avec un nouveau tag `vX.Y.Z`, strictement
-   plus élevé que le précédent (ex. `v0.2.0` après `v0.1.0`).
-2. La CI (job Windows) prend la version du tag (sans le `v`) comme version de
-   l'appli, construit l'installateur NSIS, le signe, puis attache à la Release :
-   l'installateur `.exe`, sa signature `.exe.sig` et `latest.json`.
-3. Les applis installées lisent
+Pour publier, monter la version dans `app/src-tauri/tauri.conf.json` (et
+`Cargo.toml`) sur main ; la CI publie la Release. C'est le seul chemin de
+publication.
+
+1. Dans un commit sur main, passer `version` de `app/src-tauri/tauri.conf.json`
+   (et `version` de `[workspace.package]` dans `Cargo.toml`) à une version
+   strictement plus élevée que la précédente (ex. `0.3.0` après `0.2.0`).
+2. La CI vérifie d'abord les tests (job `linux`). S'ils échouent, rien n'est
+   publié.
+3. Le job `version-check` voit que la Release `vX.Y.Z` n'existe pas encore
+   (ou qu'elle n'a pas de `latest.json`). Le job Windows construit alors
+   l'installateur NSIS et le signe. Il crée la Release `vX.Y.Z` avec
+   l'installateur `.exe` et sa signature `.exe.sig`, puis ajoute `latest.json`
+   en dernier.
+4. Les applis installées lisent
    `https://github.com/twikles/hpl/releases/latest/download/latest.json`
    et proposent la mise à jour si la version est plus récente.
 
-La Release doit être publiée (pas en brouillon ni « pre-release ») pour que
-l'adresse `latest` la désigne.
+Ne pas créer de Release ni de tag à la main sur github.com : un push de tag
+`v*` construit seulement l'installateur (artefact du run), sans rien publier.
+Deux publications de la même version ne peuvent pas se chevaucher (groupe de
+`concurrency` par version), et un run sur main n'est jamais annulé en cours de
+publication.
+
+La Release créée par la CI est publiée directement (ni brouillon ni
+« pre-release ») : l'adresse `latest` la désigne dès que `latest.json` est en
+ligne.
