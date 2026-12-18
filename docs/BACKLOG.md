@@ -30,6 +30,14 @@ Ajoute tes idées ou les bugs rencontrés en jouant en haut de « À faire » po
 
 <!-- Les éléments cochés sont déplacés ici avec le numéro de PR. -->
 
+- [x] **Priorité du joueur sur le crawler** — le limiteur Riot partagé garde 10 % de chaque fenêtre (20/1 s, 100/2 min) pour les requêtes interactives ; le crawler et le rafraîchissement des LP cèdent la place tant qu'une requête d'un joueur attend. (branche `improve/phase2-profile`)
+- [x] **Profil serveur** — `GET /v1/profile/{nom}/{tag}` : compte, niveau, icône, rangs solo/flex, champions les plus joués et forme sur les 20 dernières parties ; 404 français si inconnu ; cache 2 min. (branche `improve/phase2-profile`)
+- [x] **Historique serveur** — `GET /v1/history/{puuid}?start=&count=` (20 max), toutes files, dix joueurs par partie ; parties gardées en base sous forme compacte (aussi celles lues par le crawler), 60 jours ; cache 2 min. (branche `improve/phase2-profile`)
+- [x] **Courbe de LP** — relevé solo/duo à chaque profil consulté (sans doublon à moins de 10 min) et toutes les 30 min pour les joueurs vus ces 7 derniers jours ; `GET /v1/lp/{puuid}`. (branche `improve/phase2-profile`)
+- [x] **Mon Riot ID** — lu sur `/lol-summoner/v1/current-summoner` quand le client est ouvert, sinon réglage « Mon Riot ID » (Nom#TAG) dans Réglages. (branche `improve/phase2-profile`)
+- [x] **Écran Profil** — icône, Riot ID, niveau, cartes de rang solo/flex (blason dessiné), courbe de LP en SVG, champions les plus joués, recherche « Riot ID d'un ami » et retour à mon profil. (branche `improve/phase2-profile`)
+- [x] **Écran Historique** — 20 dernières parties (victoire / défaite atténuée / annulée, KDA, CS/min, objets, durée, « il y a 2 h »), détail des deux équipes au clic, « Charger plus ». (branche `improve/phase2-profile`)
+
 - [x] **Stats par rang** — le serveur explore tous les rangs (Fer à Challenger, paliers explorés à tour de rôle), garde le rang de chaque partie (base existante migrée : Diamant) et filtre `GET /v1/stats/{id}?tier=` (`ALL`, `SILVER` … `MASTER`, « ce rang et au-dessus », `DIAMOND` par défaut). Réglages > « Rang des stats » : Auto (rang solo/duo lu sur `/lol-ranked/v1/current-ranked-stats`) ou une tranche fixe ; l'en-tête affiche la tranche utilisée. (branche `improve/elo-brackets`)
 
 - [x] **Corps du PUT de page de runes** — `crates/lcu/src/importer/runes.rs` : quand il n'y a plus de slot libre, la page courante est remplacée par `PUT /lol-perks/v1/pages/{id}` avec un corps partiel. Envoyer l'objet page complet (repartir de la page GET et remplacer `name`, `primaryStyleId`, `subStyleId`, `selectedPerkIds`, `current`) pour coller à ce que le vrai client attend. Garder le comportement « en cas d'échec la page reste intacte ». (PR #2)
