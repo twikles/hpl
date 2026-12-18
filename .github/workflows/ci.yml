@@ -7,9 +7,12 @@ on:
   pull_request:
   workflow_dispatch:
 
+# Sur main, on n'annule jamais un run en cours : il peut être en train de
+# publier une Release (annuler au milieu laisserait une Release incomplète).
+# Les runs suivants attendent leur tour.
 concurrency:
   group: ci-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
 
 env:
   CARGO_TERM_COLOR: always
@@ -56,8 +59,9 @@ jobs:
       - name: Image Docker du serveur
         run: docker build -f crates/server/Dockerfile .
 
-  # Sur main : si la version de tauri.conf.json n'a pas encore de Release,
-  # on la publie automatiquement (il suffit de monter la version dans un commit).
+  # Seul chemin de publication : sur main, si la version de tauri.conf.json n'a
+  # pas encore de Release complète (avec latest.json), on la publie
+  # automatiquement (il suffit de monter la version dans un commit).
   version-check:
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-24.04
@@ -72,25 +76,34 @@ jobs:
         run: |
           TAG="v$(jq -r .version app/src-tauri/tauri.conf.json)"
           echo "tag=$TAG" >> "$GITHUB_OUTPUT"
-          if gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+          # Une Release sans latest.json (publication interrompue) est republiée.
+          if gh release view "$TAG" --repo "$GITHUB_REPOSITORY" --json assets \
+              --jq '.assets[].name' 2>/dev/null | grep -qx latest.json; then
             echo "release=false" >> "$GITHUB_OUTPUT"; echo "$TAG existe déjà."
           else
             echo "release=true" >> "$GITHUB_OUTPUT"; echo "$TAG à publier."
           fi
 
-  # Build Windows (lent) : seulement pour publier une version (tag v*) ou à la main.
+  # Build Windows (lent) : pour publier une version (version-check), sur un tag v*
+  # (installateur en artefact seulement, sans Release) ou à la main.
+  # Jamais si les tests (job linux) ont échoué ou si le run est annulé.
   windows:
-    needs: [version-check]
+    needs: [linux, version-check]
     if: >-
-      always() && (
+      !cancelled() && needs.linux.result == 'success' && (
       github.event_name == 'workflow_dispatch' ||
       startsWith(github.ref, 'refs/tags/v') ||
       needs.version-check.outputs.release == 'true')
+    # Deux publications de la même version ne peuvent pas se chevaucher.
+    concurrency:
+      group: release-${{ needs.version-check.outputs.tag || github.run_id }}
+      cancel-in-progress: false
     env:
-      RELEASE_TAG: ${{ startsWith(github.ref, 'refs/tags/v') && github.ref_name || needs.version-check.outputs.tag }}
+      # Seul version-check (push sur main) publie ; vide sinon (tag, à la main).
+      RELEASE_TAG: ${{ needs.version-check.outputs.release == 'true' && needs.version-check.outputs.tag || '' }}
     runs-on: windows-latest
     permissions:
-      contents: write # publier la Release sur les tags v*
+      contents: write # publier la Release (push sur main uniquement)
     steps:
       - uses: actions/checkout@v4
 
@@ -123,7 +136,7 @@ jobs:
       - name: CLI Tauri
         run: npm install -g @tauri-apps/cli@2.13.1
 
-      # Sur un tag v* : la version de l'app (donc celle comparée par l'updater)
+      # Sur un tag v* (artefact seulement, jamais publié) : la version de l'app
       # est celle du tag, sans le « v ».
       - name: Version de l'app depuis le tag
         if: startsWith(github.ref, 'refs/tags/v')
@@ -173,8 +186,10 @@ jobs:
           path: target/release/bundle/nsis/*.exe
           if-no-files-found: error
 
-      # Sur un tag v* : Release GitHub avec l'installateur, téléchargeable sans compte.
-      # Si la signature existe, on joint aussi le .sig et latest.json (updater).
+      # Publication (push sur main, nouvelle version) : Release GitHub avec
+      # l'installateur, téléchargeable sans compte. Si la signature existe, on
+      # joint aussi le .sig puis, en dernier, latest.json (updater) : les applis
+      # ne voient la mise à jour qu'une fois l'installateur et sa signature en ligne.
       - name: Release GitHub
         if: env.RELEASE_TAG != ''
         shell: bash
@@ -203,11 +218,11 @@ jobs:
               };
               fs.writeFileSync("latest.json", JSON.stringify(latest, null, 2));
             '
-            FILES+=("$EXE.sig" latest.json)
+            FILES+=("$EXE.sig")
           else
             echo "Pas de fichier .sig : latest.json non produit."
           fi
-          # Release créée à la main sur github.com : on y ajoute les fichiers.
+          # Reprise d'une publication interrompue : on remplace les fichiers.
           if gh release view "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
             gh release upload "$RELEASE_TAG" "${FILES[@]}" --repo "$GITHUB_REPOSITORY" --clobber
           else
@@ -216,4 +231,7 @@ jobs:
               --repo "$GITHUB_REPOSITORY" \
               --title "HPL $RELEASE_TAG" \
               --notes "Installateur Windows de HPL. Windows peut afficher « Windows a protégé votre ordinateur » (appli non signée) : Informations complémentaires → Exécuter quand même. Dans Réglages, renseigne l'adresse du serveur et la clé d'accès."
+          fi
+          if [ -f latest.json ]; then
+            gh release upload "$RELEASE_TAG" latest.json --repo "$GITHUB_REPOSITORY" --clobber
           fi
