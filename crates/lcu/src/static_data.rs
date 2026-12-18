@@ -1,4 +1,5 @@
-//! Data Dragon static data (fr_FR): champion, rune, item and summoner spell names.
+//! Data Dragon static data (fr_FR): champion, rune, item and summoner spell
+//! names and image URLs.
 
 use hpl_shared::{ChampionStats, Labels};
 use serde_json::Value;
@@ -43,6 +44,10 @@ pub struct StaticData {
     runes: HashMap<u32, String>,
     items: HashMap<u32, String>,
     spells: HashMap<u32, String>,
+    /// Rune / style id → icon path under `/cdn/img/` (`perk-images/…png`).
+    rune_icons: HashMap<u32, String>,
+    /// Spell key → image file name (`SummonerFlash.png`).
+    spell_images: HashMap<u32, String>,
 }
 
 impl StaticData {
@@ -121,12 +126,16 @@ impl StaticData {
             .iter()
             .map(|(id, n)| (*id, (*n).to_string()))
             .collect();
-        let id_name = |v: &Value| {
-            let id = v.get("id").and_then(Value::as_u64)?;
-            Some((u32::try_from(id).ok()?, name_of(v)?))
+        let mut rune_icons = HashMap::new();
+        let id_of = |v: &Value| u32::try_from(v.get("id").and_then(Value::as_u64)?).ok();
+        let id_name = |v: &Value| Some((id_of(v)?, name_of(v)?));
+        let id_icon = |v: &Value| {
+            let icon = v.get("icon").and_then(Value::as_str)?;
+            Some((id_of(v)?, icon.to_string()))
         };
         for style in runes_reforged.as_array().into_iter().flatten() {
             runes.extend(id_name(style));
+            rune_icons.extend(id_icon(style));
             let slot_runes = style
                 .get("slots")
                 .and_then(Value::as_array)
@@ -134,16 +143,27 @@ impl StaticData {
                 .flatten()
                 .filter_map(|slot| slot.get("runes").and_then(Value::as_array))
                 .flatten();
-            runes.extend(slot_runes.filter_map(id_name));
+            for rune in slot_runes {
+                runes.extend(id_name(rune));
+                rune_icons.extend(id_icon(rune));
+            }
         }
 
         let items = entries(item)
             .into_iter()
             .filter_map(|(id, v)| Some((id.parse().ok()?, name_of(&v)?)))
             .collect();
-        let spells = entries(summoner)
-            .into_iter()
-            .filter_map(|(_, v)| Some((key_num(&v)?, name_of(&v)?)))
+        let summoner = entries(summoner);
+        let spells = summoner
+            .iter()
+            .filter_map(|(_, v)| Some((key_num(v)?, name_of(v)?)))
+            .collect();
+        let spell_images = summoner
+            .iter()
+            .filter_map(|(_, v)| {
+                let full = v.pointer("/image/full").and_then(Value::as_str)?;
+                Some((key_num(v)?, full.to_string()))
+            })
             .collect();
 
         StaticData {
@@ -152,6 +172,8 @@ impl StaticData {
             runes,
             items,
             spells,
+            rune_icons,
+            spell_images,
         }
     }
 
@@ -171,18 +193,17 @@ impl StaticData {
             .unwrap_or_else(|| format!("Champion {id}"))
     }
 
-    /// Names for the champion and, when given, for every rune / item / spell of
-    /// the build (ids without a known name are left out).
+    /// Names and image URLs for the champion and, when given, for every rune /
+    /// item / spell of the build (ids without a known name or icon are left out).
     pub fn labels_for(&self, champion_id: u32, stats: Option<&ChampionStats>) -> Labels {
-        let champion_image = self
-            .champions
-            .get(&champion_id)
-            .map(|c| {
-                format!(
-                    "{IMAGE_BASE}/cdn/{}/img/champion/{}.png",
-                    self.version, c.key
-                )
-            })
+        let version = &self.version;
+        let champion = self.champions.get(&champion_id);
+        let champion_image = champion
+            .map(|c| format!("{IMAGE_BASE}/cdn/{version}/img/champion/{}.png", c.key))
+            .unwrap_or_default();
+        // Splash art is not versioned on Data Dragon.
+        let champion_splash = champion
+            .map(|c| format!("{IMAGE_BASE}/cdn/img/champion/splash/{}_0.jpg", c.key))
             .unwrap_or_default();
         let pick = |map: &HashMap<u32, String>, ids: &mut dyn Iterator<Item = u32>| {
             ids.filter_map(|id| map.get(&id).map(|n| (id, n.clone())))
@@ -195,7 +216,7 @@ impl StaticData {
                 .map(|(_, n)| (id, (*n).to_string()))
         };
         let (rune_names, item_names, spell_names) = match stats {
-            None => Default::default(),
+            None => (HashMap::new(), HashMap::new(), HashMap::new()),
             Some(s) => {
                 let r = &s.runes.value;
                 let mut rune_ids = [r.primary_style_id, r.sub_style_id]
@@ -222,12 +243,35 @@ impl StaticData {
                 )
             }
         };
+        let rune_icons = rune_names
+            .keys()
+            .filter_map(|id| {
+                let path = self.rune_icons.get(id)?;
+                Some((*id, format!("{IMAGE_BASE}/cdn/img/{path}")))
+            })
+            .collect();
+        // Item images are named after the id; only for items Data Dragon knows.
+        let item_icons = item_names
+            .keys()
+            .map(|id| (*id, format!("{IMAGE_BASE}/cdn/{version}/img/item/{id}.png")))
+            .collect();
+        let spell_icons = spell_names
+            .keys()
+            .filter_map(|id| {
+                let full = self.spell_images.get(id)?;
+                Some((*id, format!("{IMAGE_BASE}/cdn/{version}/img/spell/{full}")))
+            })
+            .collect();
         Labels {
             champion_name: self.champion_name(champion_id),
             champion_image,
+            champion_splash,
             rune_names,
             item_names,
             spell_names,
+            rune_icons,
+            item_icons,
+            spell_icons,
         }
     }
 }

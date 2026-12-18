@@ -1,3 +1,4 @@
+import type { Labels } from "./generated/Labels";
 import type { Role } from "./generated/Role";
 import type { Skill } from "./generated/Skill";
 import type { StatsErrorKind } from "./generated/StatsErrorKind";
@@ -93,3 +94,19 @@ export function ago(atMs: number, nowMs: number): string {
   if (m < 60) return `il y a ${m} min`;
   return `il y a ${Math.floor(m / 60)} h`;
 }
+
+/**
+ * Splash art du champion : celle des labels, sinon déduite du portrait Data
+ * Dragon (`…/img/champion/Ahri.png` → `…/cdn/img/champion/splash/Ahri_0.jpg`).
+ */
+export function splashUrl(labels: Pick<Labels, "championImage" | "championSplash"> | null | undefined): string | null {
+  if (!labels) return null;
+  if (labels.championSplash) return labels.championSplash;
+  const m = /^(https:\/\/ddragon\.leagueoflegends\.com)\/cdn\/[^/]+\/img\/champion\/([A-Za-z0-9]+)\.png$/.exec(
+    labels.championImage,
+  );
+  return m ? `${m[1]}/cdn/img/champion/splash/${m[2]}_0.jpg` : null;
+}
+
+/** Écart d'un winrate à 50 %, de −1 (40 % ou moins) à 1 (60 % ou plus). */
+export const winrateOffset = (wr: number): number => Math.max(-1, Math.min(1, (wr - 0.5) / 0.1));

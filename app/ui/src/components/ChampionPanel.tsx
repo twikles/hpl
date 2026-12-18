@@ -1,7 +1,10 @@
+import { useEffect, useState, type CSSProperties } from "react";
 import type { AppState } from "../generated/AppState";
 import type { Role } from "../generated/Role";
 import type { Selection } from "../generated/Selection";
-import { count, pct, reliability, ROLE_BUTTONS, ROLE_LABEL } from "../format";
+import { count, pct, reliability, ROLE_BUTTONS, ROLE_LABEL, winrateOffset } from "../format";
+import AnimatedNumber from "./AnimatedNumber";
+import Skel from "./Skeleton";
 
 interface Props {
   state: AppState;
@@ -9,25 +12,69 @@ interface Props {
   onRole(r: Role): void;
 }
 
+interface Row {
+  key: string;
+  value: number | null;
+  format(n: number): string;
+  /** Barre décorative sous la valeur. */
+  bar?: { kind: "diverging"; offset: number } | { kind: "fill"; ratio: number };
+}
+
+function Portrait({ src, name }: { src: string; name: string }) {
+  const [failed, setFailed] = useState(false);
+  useEffect(() => setFailed(false), [src]);
+  return (
+    <div className="portrait">
+      {src && !failed ? (
+        <img src={src} alt="" draggable={false} onError={() => setFailed(true)} />
+      ) : (
+        name.slice(0, 2).toUpperCase()
+      )}
+    </div>
+  );
+}
+
+function MiniBar({ bar }: { bar: NonNullable<Row["bar"]> }) {
+  if (bar.kind === "fill") {
+    return (
+      <div className="mini" aria-hidden="true">
+        <div className="mini-fill" style={{ "--v": bar.ratio } as CSSProperties} />
+      </div>
+    );
+  }
+  const o = bar.offset;
+  return (
+    <div className="mini diverging" aria-hidden="true">
+      <div className={o >= 0 ? "mini-fill up" : "mini-fill down"} style={{ "--v": Math.abs(o) / 2 } as CSSProperties} />
+    </div>
+  );
+}
+
 export default function ChampionPanel({ state, selection, onRole }: Props) {
   const { stats, labels } = state;
   const name = labels?.championName || `Champion ${selection.championId}`;
   const role = state.role ?? selection.role ?? stats?.role ?? null;
-  const rows: [string, string][] = [
-    ["Winrate", stats ? pct(stats.winRate) : "—"],
-    ["Taux de pick", stats ? pct(stats.pickRate) : "—"],
-    ["Taux de ban", stats ? pct(stats.banRate) : "—"],
-    ["Parties analysées", stats ? count(stats.games) : "—"],
+  const rate = (r: number) => Math.min(1, r / 0.3);
+  const rows: Row[] = [
+    {
+      key: "Winrate",
+      value: stats?.winRate ?? null,
+      format: pct,
+      bar: stats ? { kind: "diverging", offset: winrateOffset(stats.winRate) } : undefined,
+    },
+    { key: "Taux de pick", value: stats?.pickRate ?? null, format: pct, bar: stats ? { kind: "fill", ratio: rate(stats.pickRate) } : undefined },
+    { key: "Taux de ban", value: stats?.banRate ?? null, format: pct, bar: stats ? { kind: "fill", ratio: rate(stats.banRate) } : undefined },
+    { key: "Parties analysées", value: stats?.games ?? null, format: (n) => count(Math.round(n)) },
   ];
   const rel = stats ? reliability(stats.games, stats.lowData) : null;
+  const skeleton = !stats && state.loading;
+  const viewKey = `${selection.championId}-${role ?? "-"}-${stats ? "s" : skeleton ? "l" : "n"}`;
 
   return (
-    <section className="col" aria-label="Champion">
+    <section className="col champ-col" aria-label="Champion">
       <div className="label">Champion · {selection.locked ? "verrouillé" : "en sélection"}</div>
-      <div className="champ">
-        <div className="portrait">
-          {labels?.championImage ? <img src={labels.championImage} alt="" /> : name.slice(0, 2).toUpperCase()}
-        </div>
+      <div className="champ swap" key={selection.championId}>
+        <Portrait src={labels?.championImage ?? ""} name={name} />
         <div>
           <h1 className="champ-name">{name}</h1>
           <div className="champ-sub">
@@ -49,33 +96,52 @@ export default function ChampionPanel({ state, selection, onRole }: Props) {
           </button>
         ))}
       </div>
-      <dl className="rows" style={{ margin: 0 }}>
-        {rows.map(([k, v]) => (
-          <div className="row" key={k}>
-            <dt>{k}</dt>
-            <dd>{v}</dd>
+      <div className="swap stats-block" key={viewKey}>
+        <dl className="rows" style={{ margin: 0 }}>
+          {rows.map((r, i) => (
+            <div className="row" key={r.key}>
+              <dt>{r.key}</dt>
+              <dd>
+                {r.value !== null ? (
+                  <AnimatedNumber value={r.value} format={r.format} />
+                ) : skeleton ? (
+                  <Skel w={i === 3 ? 64 : 52} h={14} />
+                ) : (
+                  "—"
+                )}
+              </dd>
+              {r.bar ? <MiniBar bar={r.bar} /> : skeleton && i < 3 && <div className="mini" aria-hidden="true" />}
+            </div>
+          ))}
+        </dl>
+        {rel && (
+          <div className="rel">
+            <div className="rel-head">
+              <span>Fiabilité de l'échantillon</span>
+              <span className="mono">{rel.label}</span>
+            </div>
+            <div
+              className="bar"
+              role="meter"
+              aria-label="Fiabilité de l'échantillon"
+              aria-valuemin={0}
+              aria-valuemax={100}
+              aria-valuenow={Math.round(rel.ratio * 100)}
+              aria-valuetext={rel.label}
+            >
+              <div style={{ "--v": rel.ratio } as CSSProperties} />
+            </div>
           </div>
-        ))}
-      </dl>
-      {rel && (
-        <div>
-          <div className="rel-head">
-            <span>Fiabilité de l'échantillon</span>
-            <span className="mono">{rel.label}</span>
+        )}
+        {skeleton && (
+          <div className="rel" aria-hidden="true">
+            <div className="rel-head">
+              <Skel w={150} h={10} />
+            </div>
+            <Skel w="100%" h={4} />
           </div>
-          <div
-            className="bar"
-            role="meter"
-            aria-label="Fiabilité de l'échantillon"
-            aria-valuemin={0}
-            aria-valuemax={100}
-            aria-valuenow={Math.round(rel.ratio * 100)}
-            aria-valuetext={rel.label}
-          >
-            <div style={{ width: `${rel.ratio * 100}%` }} />
-          </div>
-        </div>
-      )}
+        )}
+      </div>
     </section>
   );
 }
