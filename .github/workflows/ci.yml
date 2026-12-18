@@ -56,11 +56,38 @@ jobs:
       - name: Image Docker du serveur
         run: docker build -f crates/server/Dockerfile .
 
+  # Sur main : si la version de tauri.conf.json n'a pas encore de Release,
+  # on la publie automatiquement (il suffit de monter la version dans un commit).
+  version-check:
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    outputs:
+      tag: ${{ steps.v.outputs.tag }}
+      release: ${{ steps.v.outputs.release }}
+    steps:
+      - uses: actions/checkout@v4
+      - id: v
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          TAG="v$(jq -r .version app/src-tauri/tauri.conf.json)"
+          echo "tag=$TAG" >> "$GITHUB_OUTPUT"
+          if gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            echo "release=false" >> "$GITHUB_OUTPUT"; echo "$TAG existe déjà."
+          else
+            echo "release=true" >> "$GITHUB_OUTPUT"; echo "$TAG à publier."
+          fi
+
   # Build Windows (lent) : seulement pour publier une version (tag v*) ou à la main.
   windows:
+    needs: [version-check]
     if: >-
+      always() && (
       github.event_name == 'workflow_dispatch' ||
-      startsWith(github.ref, 'refs/tags/v')
+      startsWith(github.ref, 'refs/tags/v') ||
+      needs.version-check.outputs.release == 'true')
+    env:
+      RELEASE_TAG: ${{ startsWith(github.ref, 'refs/tags/v') && github.ref_name || needs.version-check.outputs.tag }}
     runs-on: windows-latest
     permissions:
       contents: write # publier la Release sur les tags v*
@@ -149,7 +176,7 @@ jobs:
       # Sur un tag v* : Release GitHub avec l'installateur, téléchargeable sans compte.
       # Si la signature existe, on joint aussi le .sig et latest.json (updater).
       - name: Release GitHub
-        if: startsWith(github.ref, 'refs/tags/v')
+        if: env.RELEASE_TAG != ''
         shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
@@ -160,7 +187,7 @@ jobs:
           if [ -f "$EXE.sig" ]; then
             # GitHub remplace les espaces des noms d'assets par des points.
             ASSET="${EXE// /.}"
-            EXE="$EXE" ASSET="$ASSET" TAG="$GITHUB_REF_NAME" REPO="$GITHUB_REPOSITORY" node -e '
+            EXE="$EXE" ASSET="$ASSET" TAG="$RELEASE_TAG" REPO="$GITHUB_REPOSITORY" node -e '
               const fs = require("fs");
               const e = process.env;
               const latest = {
@@ -181,11 +208,12 @@ jobs:
             echo "Pas de fichier .sig : latest.json non produit."
           fi
           # Release créée à la main sur github.com : on y ajoute les fichiers.
-          if gh release view "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
-            gh release upload "$GITHUB_REF_NAME" "${FILES[@]}" --repo "$GITHUB_REPOSITORY" --clobber
+          if gh release view "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            gh release upload "$RELEASE_TAG" "${FILES[@]}" --repo "$GITHUB_REPOSITORY" --clobber
           else
-            gh release create "$GITHUB_REF_NAME" "${FILES[@]}" \
+            gh release create "$RELEASE_TAG" "${FILES[@]}" \
+              --target "$GITHUB_SHA" \
               --repo "$GITHUB_REPOSITORY" \
-              --title "HPL $GITHUB_REF_NAME" \
+              --title "HPL $RELEASE_TAG" \
               --notes "Installateur Windows de HPL. Windows peut afficher « Windows a protégé votre ordinateur » (appli non signée) : Informations complémentaires → Exécuter quand même. Dans Réglages, renseigne l'adresse du serveur et la clé d'accès."
           fi
