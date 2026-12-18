@@ -1,0 +1,117 @@
+// Joueur affiché par Profil et Historique : moi (client League ou réglage
+// « Mon Riot ID ») ou un ami cherché par Riot ID.
+import { useCallback, useEffect, useRef, useState } from "react";
+import type { Bridge } from "./bridge";
+import type { Catalog } from "./generated/Catalog";
+import type { MyRiotId } from "./generated/MyRiotId";
+import type { PlayerProfile } from "./generated/PlayerProfile";
+import type { RiotId } from "./generated/RiotId";
+import { profileErrorText } from "./profile-format";
+
+export type PlayerStatus = "resolving" | "no_id" | "loading" | "ready" | "error";
+
+export interface PlayerView {
+  /** Mon Riot ID ; `undefined` tant qu'il n'est pas connu. */
+  me: MyRiotId | null | undefined;
+  /** Ami affiché ; `null` = moi. */
+  friend: RiotId | null;
+  status: PlayerStatus;
+  profile: PlayerProfile | null;
+  error: string;
+  reload(): void;
+}
+
+const sameId = (a: RiotId | null, b: RiotId | null) =>
+  a?.gameName.toLowerCase() === b?.gameName.toLowerCase() && a?.tagLine.toLowerCase() === b?.tagLine.toLowerCase();
+
+/**
+ * Charge le profil de `friend` (ou le mien). Rien n'est demandé tant que
+ * `active` est faux : le profil coûte des requêtes Riot au serveur.
+ */
+export function usePlayer(bridge: Bridge, friend: RiotId | null, active: boolean): PlayerView {
+  const [me, setMe] = useState<MyRiotId | null | undefined>(undefined);
+  const [profile, setProfile] = useState<PlayerProfile | null>(null);
+  const [status, setStatus] = useState<PlayerStatus>("resolving");
+  const [error, setError] = useState("");
+  const [nonce, setNonce] = useState(0);
+  const shown = useRef<RiotId | null>(null);
+
+  useEffect(() => {
+    if (!active) return;
+    let alive = true;
+    bridge
+      .getMyRiotId()
+      .then((id) => alive && setMe(id))
+      .catch((err: unknown) => {
+        console.error("get_my_riot_id", err);
+        if (alive) setMe(null);
+      });
+    return () => {
+      alive = false;
+    };
+  }, [bridge, active, nonce]);
+
+  const who: RiotId | null = friend ?? me?.riotId ?? null;
+  const whoKey = who ? `${who.gameName}#${who.tagLine}`.toLowerCase() : "";
+
+  useEffect(() => {
+    if (!active) return;
+    if (!who) {
+      setProfile(null);
+      setStatus(friend === null && me === undefined ? "resolving" : "no_id");
+      return;
+    }
+    let alive = true;
+    // Le profil précédent reste visible si c'est le même joueur (rechargement).
+    if (!sameId(shown.current, who)) setProfile(null);
+    setStatus("loading");
+    setError("");
+    bridge
+      .getProfile(who.gameName, who.tagLine)
+      .then((p) => {
+        if (!alive) return;
+        shown.current = who;
+        setProfile(p);
+        setStatus("ready");
+      })
+      .catch((err: unknown) => {
+        console.error("get_profile", err);
+        if (!alive) return;
+        setError(profileErrorText(err));
+        setStatus("error");
+      });
+    return () => {
+      alive = false;
+    };
+    // `who` est décrit par `whoKey` (plus `me` et `friend`).
+  }, [bridge, active, whoKey, me, friend, nonce]);
+
+  const reload = useCallback(() => setNonce((n) => n + 1), []);
+  return { me, friend, status, profile, error, reload };
+}
+
+/** Catalogue Data Dragon ; redemandé toutes les 15 s tant qu'il est vide. */
+export function useCatalog(bridge: Bridge, active: boolean): Catalog | null {
+  const [catalog, setCatalog] = useState<Catalog | null>(null);
+  useEffect(() => {
+    if (!active) return;
+    let alive = true;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const load = () => {
+      bridge
+        .getCatalog()
+        .then((c) => {
+          if (!alive) return;
+          setCatalog(c);
+          if (!c.version) timer = setTimeout(load, 15_000);
+        })
+        .catch((err: unknown) => console.error("get_catalog", err));
+    };
+    load();
+    return () => {
+      alive = false;
+      clearTimeout(timer);
+    };
+  }, [bridge, active]);
+  return catalog;
+}

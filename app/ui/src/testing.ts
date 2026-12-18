@@ -2,8 +2,13 @@
 import { vi } from "vitest";
 import type { Bridge, UpdateInfo } from "./bridge";
 import type { AppState } from "./generated/AppState";
+import type { Catalog } from "./generated/Catalog";
+import type { HistoryPage } from "./generated/HistoryPage";
+import type { LpHistory } from "./generated/LpHistory";
+import type { MyRiotId } from "./generated/MyRiotId";
+import type { PlayerProfile } from "./generated/PlayerProfile";
 import type { Settings } from "./generated/Settings";
-import { sampleSettings } from "./fixtures";
+import { sampleCatalog, sampleHistory, sampleLp, sampleProfile, sampleSettings } from "./fixtures";
 
 export type FakeBridge = Bridge & {
   emit(s: AppState): void;
@@ -16,6 +21,11 @@ export type FakeBridge = Bridge & {
   setRole: ReturnType<typeof vi.fn<Bridge["setRole"]>>;
   getSettings: ReturnType<typeof vi.fn<() => Promise<Settings>>>;
   setSettings: ReturnType<typeof vi.fn<Bridge["setSettings"]>>;
+  getMyRiotId: ReturnType<typeof vi.fn<() => Promise<MyRiotId | null>>>;
+  getCatalog: ReturnType<typeof vi.fn<() => Promise<Catalog>>>;
+  getProfile: ReturnType<typeof vi.fn<(gameName: string, tagLine: string) => Promise<PlayerProfile>>>;
+  getHistory: ReturnType<typeof vi.fn<(puuid: string, start: number) => Promise<HistoryPage>>>;
+  getLp: ReturnType<typeof vi.fn<(puuid: string) => Promise<LpHistory>>>;
 };
 
 /** `replay: false` : `onState` n'émet pas l'état courant à l'abonnement (seul `getState` le donne). */
@@ -52,5 +62,15 @@ export function fakeBridge(
     setRole: vi.fn(() => Promise.resolve()),
     getSettings: vi.fn(() => Promise.resolve(settings)),
     setSettings: vi.fn(() => Promise.resolve()),
+    // Profil : moi = Lavande#EUW (client League), données d'exemple.
+    getMyRiotId: vi.fn(() =>
+      Promise.resolve<MyRiotId | null>({ riotId: { gameName: "Lavande", tagLine: "EUW" }, source: "client" }),
+    ),
+    getCatalog: vi.fn(() => Promise.resolve(sampleCatalog())),
+    getProfile: vi.fn((gameName: string, tagLine: string) =>
+      Promise.resolve(sampleProfile(gameName === "Lavande" ? {} : { gameName, tagLine, puuid: `puuid-${gameName}` })),
+    ),
+    getHistory: vi.fn((puuid: string, start: number) => Promise.resolve(sampleHistory(start, puuid))),
+    getLp: vi.fn((puuid: string) => Promise.resolve(sampleLp(puuid))),
   };
 }
