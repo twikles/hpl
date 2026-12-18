@@ -13,9 +13,8 @@ export const fr = {
   "tab.history": "Historique",
   "tab.settings": "Réglages",
   "header.screens": "Écrans",
-  "header.connected": "client connecté",
-  "header.disconnected": "client non détecté",
-  "header.patch": "patch {patch}",
+  "header.connected": "Client League connecté",
+  "header.disconnected": "Client League non détecté",
 
   // Rôles, paliers, tranches de rang
   "role.top": "Top",
@@ -181,6 +180,8 @@ export const fr = {
   "settings.flash": "Flash sur",
   "settings.bracket": "Rang des stats",
   "settings.bracketAuto": "Auto",
+  "settings.current": "Stats en cours",
+  "settings.currentValue": "patch {patch} · EUW · {bracket}",
   "settings.bracketTitle":
     "Auto : ton rang en solo/duo et le rang juste au-dessus (ex. Argent–Or ; Diamant+ et Maître+ en haut ; Tous si non classé)",
   "settings.startup": "Lancer au démarrage de Windows",

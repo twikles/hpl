@@ -1,9 +1,10 @@
 import { useEffect, useState, type FormEvent } from "react";
 import type { UpdateInfo } from "../bridge";
 import { useBridge } from "../bridge";
-import { BRACKET_OPTIONS } from "../format";
+import { BRACKET_OPTIONS, bracketTag } from "../format";
 import { t } from "../i18n";
 import { parseRiotId } from "../profile-format";
+import type { AppState } from "../generated/AppState";
 import type { Bracket } from "../generated/Bracket";
 import type { FlashKey } from "../generated/FlashKey";
 import type { Settings as SettingsT } from "../generated/Settings";
@@ -13,7 +14,17 @@ type Status = "idle" | "saving" | "saved" | "error";
 /** Valeur du menu pour `statsBracket: null` (Auto : le rang solo/duo du joueur). */
 const AUTO = "AUTO";
 
-export default function Settings() {
+/** Patch et tranche des stats en cours (anciennement dans l'en-tête). */
+function current(state: AppState | null | undefined): string {
+  const patch = state?.patch ?? state?.stats?.patch ?? "—";
+  // Tranche des stats affichées, sinon celle qui sera demandée ; même source
+  // pour le palier maximum (`null` = sans borne).
+  const bracket = state?.stats ? state.stats.bracket : state?.bracket;
+  const bracketMax = state?.stats ? state.stats.bracketMax : state?.bracketMax;
+  return t("settings.currentValue", { patch, bracket: bracket ? bracketTag(bracket, bracketMax) : "—" });
+}
+
+export default function Settings({ state }: { state?: AppState | null }) {
   const bridge = useBridge();
   const [form, setForm] = useState<SettingsT | null>(null);
   const [loadFailed, setLoadFailed] = useState(false);
@@ -184,6 +195,14 @@ export default function Settings() {
                 </option>
               ))}
             </select>
+          </div>
+          <div className="field">
+            <span className="field-name">
+              {t("settings.current")}
+            </span>
+            <span className="field-value">
+              {current(state)}
+            </span>
           </div>
           <div className="field">
             <label htmlFor="startup">{t("settings.startup")}</label>

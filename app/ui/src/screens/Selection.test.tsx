@@ -1,4 +1,4 @@
-import { act, render, screen, within } from "@testing-library/react";
+import { act, cleanup, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it } from "vitest";
 import App from "../App";
@@ -7,15 +7,18 @@ import { sampleLabels, sampleSettings, sampleState } from "../fixtures";
 import type { AppState } from "../generated/AppState";
 import { fakeBridge } from "../testing";
 
-function renderApp(state: AppState | null, settings = sampleSettings()) {
+function renderApp(state: AppState | null, settings = sampleSettings(), initialTab: "selection" | "settings" = "selection") {
   const bridge = fakeBridge(state, settings);
   render(
     <BridgeContext.Provider value={bridge}>
-      <App />
+      <App initialTab={initialTab} />
     </BridgeContext.Provider>,
   );
   return bridge;
 }
+
+/** Patch et tranche : affichés dans les Réglages depuis P0-12. */
+const current = (text: string) => screen.findByText((c) => c.endsWith(text) && c.startsWith("patch "));
 
 const importButton = () => screen.getByRole("button", { name: "Importer runes, sorts et objets" });
 
@@ -29,43 +32,33 @@ describe("Sélection", () => {
     expect(screen.getByText("Électrocution")).toBeInTheDocument();
     expect(screen.getByText("Compagnon de Luden")).toBeInTheDocument();
     expect(screen.getByText("11 min")).toBeInTheDocument();
-    expect(screen.getByText("client connecté")).toBeInTheDocument();
-    expect(screen.getByText("patch 26.24")).toBeInTheDocument();
-    expect(screen.getByText("EUW · diamant+")).toBeInTheDocument();
+    expect(screen.getByRole("img", { name: "Client League connecté" })).toBeInTheDocument();
     expect(importButton()).toBeEnabled();
     await userEvent.click(importButton());
     expect(bridge.importNow).toHaveBeenCalledTimes(1);
   });
 
-  it("header shows the rank bracket actually used", () => {
+  it("settings show the patch and the rank bracket actually used", async () => {
     const stats = { ...sampleState().stats!, bracket: "GOLD" as const };
-    const { unmount } = render(
-      <BridgeContext.Provider value={fakeBridge(sampleState({ stats, bracket: "PLATINUM" }))}>
-        <App />
-      </BridgeContext.Provider>,
-    );
+    renderApp(sampleState({ stats, bracket: "PLATINUM" }), sampleSettings(), "settings");
     // Stats shown: their bracket (the server's answer).
-    expect(screen.getByText("EUW · or+")).toBeInTheDocument();
-    unmount();
+    expect(await current("patch 26.24 · EUW · or+")).toBeInTheDocument();
+    cleanup();
     // No stats yet: the bracket that will be requested.
-    renderApp(sampleState({ stats: null, loading: true, bracket: "ALL" }));
-    expect(screen.getByText("EUW · tous")).toBeInTheDocument();
+    renderApp(sampleState({ stats: null, loading: true, bracket: "ALL" }), sampleSettings(), "settings");
+    expect(await current("· EUW · tous")).toBeInTheDocument();
   });
 
-  it("header shows the Auto range (own tier and the one above)", () => {
+  it("settings show the Auto range (own tier and the one above)", async () => {
     const stats = { ...sampleState().stats!, bracket: "SILVER" as const, bracketMax: "GOLD" as const };
-    const { unmount } = render(
-      <BridgeContext.Provider value={fakeBridge(sampleState({ stats, bracket: "SILVER", bracketMax: "GOLD" }))}>
-        <App />
-      </BridgeContext.Provider>,
-    );
-    expect(screen.getByText("EUW · argent–or")).toBeInTheDocument();
-    unmount();
+    renderApp(sampleState({ stats, bracket: "SILVER", bracketMax: "GOLD" }), sampleSettings(), "settings");
+    expect(await current("· EUW · argent–or")).toBeInTheDocument();
+    cleanup();
     // A server without bounds answers « silver and above » (no bracketMax,
     // read as null by the app core): shown as such.
     const old = { ...stats, bracketMax: null };
-    renderApp(sampleState({ stats: old, bracket: "SILVER", bracketMax: "GOLD" }));
-    expect(screen.getByText("EUW · argent+")).toBeInTheDocument();
+    renderApp(sampleState({ stats: old, bracket: "SILVER", bracketMax: "GOLD" }), sampleSettings(), "settings");
+    expect(await current("· EUW · argent+")).toBeInTheDocument();
   });
 
   it("shows no-data message and disables import", () => {
@@ -111,7 +104,7 @@ describe("Sélection", () => {
   it("shows the disconnected and waiting messages", () => {
     const bridge = renderApp(sampleState({ lcu: "disconnected", selection: null, stats: null }));
     expect(screen.getByText("Lance League of Legends : HPL se connecte tout seul.")).toBeInTheDocument();
-    expect(screen.getByText("client non détecté")).toBeInTheDocument();
+    expect(screen.getByRole("img", { name: "Client League non détecté" })).toBeInTheDocument();
     act(() => bridge.emit(sampleState({ lcu: "connected", selection: null, stats: null })));
     expect(screen.getByText("En attente d'une sélection de champion…")).toBeInTheDocument();
   });
