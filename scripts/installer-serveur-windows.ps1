@@ -7,6 +7,8 @@ $ErrorActionPreference = 'Stop'
 $Branche = 'main'
 $Dossier = Join-Path $HOME 'hpl'
 $Serveur = Join-Path $Dossier 'crates\server'
+# Ne pas rester dans le dossier qu'on va remplacer (Windows refuse de le supprimer).
+Set-Location $HOME
 
 function Etape($texte) { Write-Host "`n==> $texte" -ForegroundColor Magenta }
 function Stop-Avec($texte) { Write-Host "`n$texte" -ForegroundColor Yellow; Read-Host 'Appuie sur Entrée pour fermer'; return }
@@ -44,6 +46,12 @@ Invoke-WebRequest -UseBasicParsing "https://codeload.github.com/twikles/hpl/zip/
 Expand-Archive -Path $zip -DestinationPath $tmp
 $source = Join-Path $tmp "hpl-$Branche"
 
+# Arrêter l'ancien serveur : il garde ses fichiers ouverts pendant la mise à jour.
+if (Test-Path (Join-Path $Serveur 'docker-compose.yml')) {
+    Push-Location $Serveur
+    docker compose down *> $null
+    Pop-Location
+}
 # Conserver la clé et les données d'une installation précédente
 $envFile = Join-Path $Serveur '.env'
 $sauvegardeEnv = $null
