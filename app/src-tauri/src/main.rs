@@ -32,7 +32,7 @@ const MAIN_WINDOW: &str = "main";
 const AUTOSTART_ARG: &str = "--autostart";
 /// Intervalle de recherche du client League.
 const DISCOVER_POLL: Duration = Duration::from_secs(3);
-/// Au-delà, l'app démarre sans les noms Data Dragon (ids affichés).
+/// Durée max d'une tentative de chargement de Data Dragon.
 const STATIC_DATA_TIMEOUT: Duration = Duration::from_secs(20);
 
 /// État partagé par les commandes.
@@ -80,18 +80,19 @@ fn get_settings(core: State<'_, Core>) -> Settings {
         .clone()
 }
 
-/// Applique tout de suite (client de stats et orchestrateur lisent le même
-/// `Arc`), relance-au-démarrage compris, puis enregistre sur disque.
+/// Enregistre sur disque, puis applique tout de suite (client de stats et
+/// orchestrateur lisent le même `Arc`), relance-au-démarrage compris. Si
+/// l'écriture échoue, rien ne change et l'erreur remonte à l'UI.
 #[tauri::command]
 fn set_settings(
     app: AppHandle,
     core: State<'_, Core>,
     settings: Settings,
 ) -> Result<(), CommandError> {
-    let launch = settings.launch_at_startup;
-    *core.settings.write().unwrap_or_else(|e| e.into_inner()) = settings.clone();
-    apply_autostart(&app, launch);
     settings::save(&core.config_dir, &settings)?;
+    let launch = settings.launch_at_startup;
+    *core.settings.write().unwrap_or_else(|e| e.into_inner()) = settings;
+    apply_autostart(&app, launch);
     Ok(())
 }
 
@@ -141,18 +142,37 @@ fn apply_autostart(app: &AppHandle, enabled: bool) {
     }
 }
 
-/// Charge Data Dragon ; en cas d'échec l'app marche quand même (noms
-/// remplacés par les ids) et réessaie au prochain lancement.
-async fn load_static_data() -> StaticData {
-    match tokio::time::timeout(STATIC_DATA_TIMEOUT, StaticData::load(None)).await {
-        Ok(Ok(data)) => data,
-        Ok(Err(e)) => {
-            tracing::warn!("Data Dragon indisponible : {e}");
-            StaticData::default()
-        }
-        Err(_) => {
-            tracing::warn!("Data Dragon : délai dépassé");
-            StaticData::default()
+/// Délais entre deux tentatives de chargement de Data Dragon ; le dernier se
+/// répète jusqu'au succès.
+const STATIC_DATA_RETRY: [Duration; 4] = [
+    Duration::from_secs(5),
+    Duration::from_secs(15),
+    Duration::from_secs(60),
+    Duration::from_secs(300),
+];
+
+/// Charge Data Dragon en tâche de fond, avec réessais (au démarrage de
+/// Windows le réseau n'est souvent pas encore prêt). En attendant,
+/// l'orchestrateur tourne avec `StaticData::default()` (ids à la place des
+/// noms) et recalcule les noms dès que `data` reçoit les vraies données.
+async fn load_static_data(data: watch::Sender<Arc<StaticData>>) {
+    let mut attempt = 0;
+    loop {
+        let error = match tokio::time::timeout(STATIC_DATA_TIMEOUT, StaticData::load(None)).await {
+            Ok(Ok(loaded)) => {
+                tracing::info!("Data Dragon {} chargé", loaded.version);
+                let _ = data.send(Arc::new(loaded));
+                return;
+            }
+            Ok(Err(e)) => e.to_string(),
+            Err(_) => "délai dépassé".to_string(),
+        };
+        let delay = STATIC_DATA_RETRY[attempt.min(STATIC_DATA_RETRY.len() - 1)];
+        attempt += 1;
+        tracing::warn!("Data Dragon indisponible ({error}), nouvel essai dans {delay:?}");
+        tokio::select! {
+            _ = data.closed() => return,
+            _ = tokio::time::sleep(delay) => {}
         }
     }
 }
@@ -166,7 +186,9 @@ async fn run_core(
     state: watch::Sender<AppState>,
 ) {
     ensure_crypto_provider();
-    let data = Arc::new(load_static_data().await);
+    // La connexion au client démarre tout de suite ; Data Dragon arrive après.
+    let (data_tx, data) = watch::channel(Arc::new(StaticData::default()));
+    tokio::spawn(load_static_data(data_tx));
     let discover: Discover = Arc::new(|| -> BoxFuture<'static, Option<LcuCredentials>> {
         Box::pin(discover_credentials())
     });
