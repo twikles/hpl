@@ -1,0 +1,308 @@
+//! Profil, historique et courbe de LP d'un joueur (phase 2).
+//!
+//! Servis par `GET /v1/profile/{nom}/{tag}`, `GET /v1/history/{puuid}` et
+//! `GET /v1/lp/{puuid}` du serveur HPL, relayés tels quels à l'UI.
+
+use serde::{Deserialize, Serialize};
+use ts_rs::TS;
+
+use crate::Role;
+
+/// Nombre maximal de parties par page d'historique.
+pub const HISTORY_PAGE_MAX: u32 = 20;
+
+/// File classée d'une entrée de rang.
+#[derive(Serialize, Deserialize, Clone, Copy, Debug, PartialEq, Eq, Hash, TS)]
+#[serde(rename_all = "lowercase")]
+#[ts(export, export_to = "../../../app/ui/src/generated/")]
+pub enum RankedQueue {
+    /// Solo/duo (`RANKED_SOLO_5x5`).
+    Solo,
+    /// Flexible (`RANKED_FLEX_SR`).
+    Flex,
+}
+
+impl RankedQueue {
+    /// `queueType` de league-v4.
+    pub fn from_riot(s: &str) -> Option<RankedQueue> {
+        match s {
+            "RANKED_SOLO_5x5" => Some(RankedQueue::Solo),
+            "RANKED_FLEX_SR" => Some(RankedQueue::Flex),
+            _ => None,
+        }
+    }
+}
+
+/// Rang dans une file : palier Riot (`"GOLD"`), division (`"II"`), LP, bilan.
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Eq, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export, export_to = "../../../app/ui/src/generated/")]
+pub struct RankedEntry {
+    pub queue: RankedQueue,
+    pub tier: String,
+    pub division: String,
+    pub lp: u32,
+    pub wins: u32,
+    pub losses: u32,
+}
+
+/// Bilan d'un champion sur les parties récentes.
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export, export_to = "../../../app/ui/src/generated/")]
+pub struct ChampionSummary {
+    pub champion_id: u32,
+    /// Identifiant Data Dragon (`MonkeyKing`), pour les images.
+    pub champion_name: String,
+    pub games: u32,
+    pub wins: u32,
+    pub kills: u32,
+    pub deaths: u32,
+    pub assists: u32,
+}
+
+/// Forme récente : parties prises en compte (hors parties annulées) et victoires.
+#[derive(Serialize, Deserialize, Clone, Copy, Debug, Default, PartialEq, Eq, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export, export_to = "../../../app/ui/src/generated/")]
+pub struct RecentForm {
+    pub games: u32,
+    pub wins: u32,
+}
+
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export, export_to = "../../../app/ui/src/generated/")]
+pub struct PlayerProfile {
+    pub puuid: String,
+    pub game_name: String,
+    pub tag_line: String,
+    pub summoner_level: u32,
+    pub profile_icon_id: u32,
+    pub solo: Option<RankedEntry>,
+    pub flex: Option<RankedEntry>,
+    /// Champions des parties récentes, du plus joué au moins joué (5 max).
+    pub top_champions: Vec<ChampionSummary>,
+    pub recent: RecentForm,
+}
+
+/// Un des dix joueurs d'une partie.
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export, export_to = "../../../app/ui/src/generated/")]
+pub struct MatchParticipant {
+    pub puuid: String,
+    pub game_name: String,
+    pub tag_line: String,
+    pub champion_id: u32,
+    pub champion_name: String,
+    pub champion_level: u32,
+    /// 100 (bleu) ou 200 (rouge).
+    pub team_id: u32,
+    pub role: Option<Role>,
+    pub win: bool,
+    pub kills: u32,
+    pub deaths: u32,
+    pub assists: u32,
+    /// Sbires + monstres neutres.
+    pub cs: u32,
+    pub gold: u32,
+    /// Dégâts infligés aux champions.
+    pub damage: u32,
+    /// Emplacements 0 à 6 (0 = vide, 6 = balise).
+    pub items: Vec<u32>,
+    pub spells: [u32; 2],
+    /// Rune clé de voûte (0 si inconnue).
+    pub keystone: u32,
+    /// Style de runes secondaire (0 si inconnu).
+    pub secondary_style: u32,
+}
+
+/// Une partie, avec ses dix joueurs.
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export, export_to = "../../../app/ui/src/generated/")]
+pub struct MatchSummary {
+    pub match_id: String,
+    pub queue_id: u32,
+    /// Début de la partie, en millisecondes depuis l'époque Unix.
+    #[ts(type = "number")]
+    pub game_creation: i64,
+    pub duration_s: u32,
+    /// Partie annulée (reddition anticipée) : ni victoire ni défaite.
+    pub remake: bool,
+    pub participants: Vec<MatchParticipant>,
+}
+
+impl MatchSummary {
+    pub fn participant(&self, puuid: &str) -> Option<&MatchParticipant> {
+        self.participants.iter().find(|p| p.puuid == puuid)
+    }
+}
+
+/// Une page d'historique (les plus récentes d'abord).
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export, export_to = "../../../app/ui/src/generated/")]
+pub struct HistoryPage {
+    pub puuid: String,
+    pub start: u32,
+    pub matches: Vec<MatchSummary>,
+    /// D'autres parties existent après cette page.
+    pub has_more: bool,
+}
+
+/// Relevé de LP en solo/duo à un instant donné.
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Eq, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export, export_to = "../../../app/ui/src/generated/")]
+pub struct LpPoint {
+    /// Millisecondes depuis l'époque Unix.
+    #[ts(type = "number")]
+    pub at: i64,
+    pub tier: String,
+    pub division: String,
+    pub lp: u32,
+    pub wins: u32,
+    pub losses: u32,
+}
+
+/// Courbe de LP solo/duo, du plus ancien relevé au plus récent.
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export, export_to = "../../../app/ui/src/generated/")]
+pub struct LpHistory {
+    pub puuid: String,
+    pub points: Vec<LpPoint>,
+}
+
+/// Pourquoi le profil, l'historique ou la courbe n'a pas pu être chargé.
+#[derive(Serialize, Deserialize, Clone, Copy, Debug, PartialEq, Eq, TS)]
+#[serde(rename_all = "snake_case")]
+#[ts(export, export_to = "../../../app/ui/src/generated/")]
+pub enum ProfileErrorKind {
+    /// Serveur injoignable (adresse, réseau).
+    Unreachable,
+    /// Clé d'accès refusée.
+    Unauthorized,
+    /// Riot ID inconnu.
+    NotFound,
+    /// Riot ID mal écrit (attendu : Nom#TAG).
+    InvalidRiotId,
+    /// Quota Riot atteint : réessayer dans un instant.
+    RateLimited,
+    /// Serveur trop ancien (pas encore de profils) ou erreur serveur.
+    Server,
+}
+
+/// Riot ID découpé : `"Nom#TAG"` → (`"Nom"`, `"TAG"`).
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Eq, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export, export_to = "../../../app/ui/src/generated/")]
+pub struct RiotId {
+    pub game_name: String,
+    pub tag_line: String,
+}
+
+impl RiotId {
+    /// Lit `Nom#TAG` (espaces autour ignorés). Le nom fait 3 à 16 caractères,
+    /// le tag 3 à 5 ; `None` sinon.
+    pub fn parse(s: &str) -> Option<RiotId> {
+        let (name, tag) = s.trim().rsplit_once('#')?;
+        let (name, tag) = (name.trim(), tag.trim());
+        let len = |x: &str| x.chars().count();
+        if !(3..=16).contains(&len(name)) || !(3..=5).contains(&len(tag)) || tag.contains(' ') {
+            return None;
+        }
+        Some(RiotId {
+            game_name: name.to_string(),
+            tag_line: tag.to_string(),
+        })
+    }
+}
+
+impl std::fmt::Display for RiotId {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(f, "{}#{}", self.game_name, self.tag_line)
+    }
+}
+
+/// Riot ID du joueur local et sa provenance.
+#[derive(Serialize, Deserialize, Clone, Copy, Debug, PartialEq, Eq, TS)]
+#[serde(rename_all = "snake_case")]
+#[ts(export, export_to = "../../../app/ui/src/generated/")]
+pub enum RiotIdSource {
+    /// Client League ouvert.
+    Client,
+    /// Réglage « Mon Riot ID ».
+    Settings,
+}
+
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Eq, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export, export_to = "../../../app/ui/src/generated/")]
+pub struct MyRiotId {
+    pub riot_id: RiotId,
+    pub source: RiotIdSource,
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn riot_id_parses_name_and_tag() {
+        let id = RiotId::parse("  Le Héros#EUW ").unwrap();
+        assert_eq!(id.game_name, "Le Héros");
+        assert_eq!(id.tag_line, "EUW");
+        assert_eq!(id.to_string(), "Le Héros#EUW");
+        // The last # separates the tag.
+        assert_eq!(RiotId::parse("a#b#1234").unwrap().game_name, "a#b");
+    }
+
+    #[test]
+    fn riot_id_rejects_malformed_input() {
+        for s in [
+            "",
+            "Nom",
+            "Nom#",
+            "#EUW",
+            "ab#EUW",
+            "Nom#E",
+            "Nom#TOOLONG",
+            "Nom#E W",
+            "x".repeat(17).as_str(),
+        ] {
+            assert_eq!(RiotId::parse(s), None, "{s}");
+        }
+    }
+
+    #[test]
+    fn ranked_queue_from_riot() {
+        assert_eq!(
+            RankedQueue::from_riot("RANKED_SOLO_5x5"),
+            Some(RankedQueue::Solo)
+        );
+        assert_eq!(
+            RankedQueue::from_riot("RANKED_FLEX_SR"),
+            Some(RankedQueue::Flex)
+        );
+        assert_eq!(RankedQueue::from_riot("CHERRY"), None);
+    }
+
+    #[test]
+    fn history_page_shape_is_camel_case() {
+        let page = HistoryPage {
+            puuid: "p".into(),
+            start: 0,
+            matches: vec![],
+            has_more: true,
+        };
+        let v = serde_json::to_value(&page).unwrap();
+        assert_eq!(v["hasMore"], true);
+        assert_eq!(
+            serde_json::to_value(ProfileErrorKind::NotFound).unwrap(),
+            "not_found"
+        );
+    }
+}

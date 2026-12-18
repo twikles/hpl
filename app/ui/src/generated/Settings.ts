@@ -7,4 +7,9 @@ export type Settings = { serverUrl: string, accessKey: string, autoImport: boole
  * « Rang des stats » : `None` = Auto (palier solo/duo du joueur).
  * Absent des réglages écrits avant cette option.
  */
-statsBracket: Bracket | null, };
+statsBracket: Bracket | null, 
+/**
+ * « Mon Riot ID » (`Nom#TAG`), utilisé quand le client League est fermé.
+ * Vide = non renseigné. Absent des réglages écrits avant cette option.
+ */
+myRiotId: string, };

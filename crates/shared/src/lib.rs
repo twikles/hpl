@@ -6,6 +6,9 @@ use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
 use ts_rs::TS;
 
+mod profile;
+pub use profile::*;
+
 pub const API_KEY_HEADER: &str = "x-hpl-key";
 
 #[derive(Serialize, Deserialize, Clone, Copy, Debug, PartialEq, Eq, Hash, TS)]
@@ -374,6 +377,10 @@ pub struct Settings {
     /// Absent des réglages écrits avant cette option.
     #[serde(default)]
     pub stats_bracket: Option<Bracket>,
+    /// « Mon Riot ID » (`Nom#TAG`), utilisé quand le client League est fermé.
+    /// Vide = non renseigné. Absent des réglages écrits avant cette option.
+    #[serde(default)]
+    pub my_riot_id: String,
 }
 
 impl std::fmt::Debug for Settings {
@@ -390,6 +397,7 @@ impl std::fmt::Debug for Settings {
             .field("flash_key", &self.flash_key)
             .field("launch_at_startup", &self.launch_at_startup)
             .field("stats_bracket", &self.stats_bracket)
+            .field("my_riot_id", &self.my_riot_id)
             .finish()
     }
 }
@@ -403,6 +411,7 @@ impl Default for Settings {
             flash_key: FlashKey::F,
             launch_at_startup: true,
             stats_bracket: None,
+            my_riot_id: String::new(),
         }
     }
 }
@@ -675,6 +684,7 @@ mod tests {
             "flashKey":"D","launchAtStartup":false}"#;
         let s: Settings = serde_json::from_str(old).unwrap();
         assert_eq!(s.stats_bracket, None, "Auto by default");
+        assert_eq!(s.my_riot_id, "", "no Riot ID by default");
         assert_eq!(s.server_url, "http://nas:8787");
         assert!(!s.auto_import);
         let j = serde_json::to_string(&Settings {
