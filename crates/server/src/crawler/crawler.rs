@@ -159,7 +159,7 @@ impl<R: RiotApi> Crawler<R> {
             Ok(p) if !p.is_empty() => p,
             Ok(_) => return Err(CrawlError::DDragon),
             Err(e) => {
-                tracing::warn!("data dragon: {e}");
+                tracing::warn!("data dragon: {}", crate::error_chain(&e));
                 return Err(CrawlError::DDragon);
             }
         };
@@ -198,7 +198,7 @@ impl<R: RiotApi> Crawler<R> {
         };
         let (_, allowed) = self.patches().await?;
         let items = self.ddragon.items().await.map_err(|e| {
-            tracing::warn!("data dragon: {e}");
+            tracing::warn!("data dragon: {}", crate::error_chain(&e));
             CrawlError::DDragon
         })?;
         let start = now_secs() - self.cfg.match_lookback_days as i64 * 86_400;
@@ -232,7 +232,7 @@ impl<R: RiotApi> Crawler<R> {
                     rate_limited = true;
                 }
                 Err(CrawlError::Riot(e)) => {
-                    tracing::warn!("match {id} ignoré : {e}");
+                    tracing::warn!("match {id} ignoré : {}", crate::error_chain(&e));
                     self.repo.mark_match_seen(&id)?;
                 }
                 Err(e) => return Err(e),
@@ -291,7 +291,7 @@ impl<R: RiotApi> Crawler<R> {
             sched.last_seed = Some(Instant::now());
             sched.next_seed_in = SEED_INTERVAL;
             if let Err(e) = self.seed().await {
-                tracing::warn!("seed : {e}");
+                tracing::warn!("seed : {}", crate::error_chain(&e));
                 sched.next_seed_in = SEED_RETRY;
                 if matches!(&e, CrawlError::Riot(r) if is_auth(r)) {
                     return AUTH_PAUSE;
@@ -308,7 +308,7 @@ impl<R: RiotApi> Crawler<R> {
             Err(CrawlError::Riot(e)) if is_auth(&e) => AUTH_PAUSE,
             Err(CrawlError::DDragon) => DDRAGON_RETRY,
             Err(e) => {
-                tracing::warn!("crawl : {e}");
+                tracing::warn!("crawl : {}", crate::error_chain(&e));
                 ERROR_PAUSE
             }
         }
