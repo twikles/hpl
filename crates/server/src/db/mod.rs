@@ -18,6 +18,10 @@ pub enum DbError {
     Sqlite(#[from] rusqlite::Error),
     #[error("json: {0}")]
     Json(#[from] serde_json::Error),
+    #[error(
+        "base de donnees trop recente : version {found} trouvee, version maximale connue {max}"
+    )]
+    SchemaTooNew { found: i64, max: i64 },
 }
 
 pub type Result<T> = std::result::Result<T, DbError>;
@@ -611,5 +615,15 @@ mod tests {
     fn fresh_database_gets_the_latest_version() {
         let r = Repo::open(":memory:").unwrap();
         assert_eq!(user_version(&r), migrations::LATEST);
+    }
+
+    #[test]
+    fn database_newer_than_known_is_refused_untouched() {
+        let conn = Connection::open_in_memory().unwrap();
+        conn.execute_batch("CREATE TABLE marker(x); PRAGMA user_version = 99;")
+            .unwrap();
+        let err = Repo::from_connection(conn).err().expect("must refuse");
+        assert!(matches!(err, DbError::SchemaTooNew { found: 99, .. }));
+        assert!(err.to_string().contains("99"));
     }
 }
