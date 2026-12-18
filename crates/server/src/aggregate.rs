@@ -1,0 +1,461 @@
+use crate::types::BuildRow;
+use hpl_shared::{ChampionStats, Rated, Role, RunePage, Skill};
+use std::collections::BTreeMap;
+
+pub struct AggContext {
+    pub champion_id: u32,
+    pub role: Role,
+    pub patch: String,
+    pub from_previous_patch: bool,
+    pub min_games: u32,
+    pub match_count: u64,
+    pub ban_count: u64,
+}
+
+struct Group<T> {
+    key: String,
+    value: T,
+    games: u32,
+    wins: u32,
+}
+
+impl<T> Group<T> {
+    fn win_rate(&self) -> f64 {
+        rate(self.wins, self.games)
+    }
+}
+
+fn rate(wins: u32, games: u32) -> f64 {
+    if games == 0 {
+        0.0
+    } else {
+        f64::from(wins) / f64::from(games)
+    }
+}
+
+fn rated<T>(g: Group<T>) -> Rated<T> {
+    Rated {
+        win_rate: g.win_rate(),
+        games: g.games,
+        value: g.value,
+    }
+}
+
+/// Orders by games desc, then win rate desc, then key asc.
+fn better<T>(a: &Group<T>, b: &Group<T>) -> std::cmp::Ordering {
+    b.games
+        .cmp(&a.games)
+        .then(b.win_rate().total_cmp(&a.win_rate()))
+        .then(a.key.cmp(&b.key))
+}
+
+pub fn pick_best<T: Clone>(
+    rows: &[&BuildRow],
+    key_of: impl Fn(&BuildRow) -> Option<String>,
+    value_of: impl Fn(&BuildRow) -> T,
+) -> Option<Rated<T>> {
+    let overall_games = rows.len() as u32;
+    let overall_wins = rows.iter().filter(|r| r.win).count() as u32;
+    let overall = rate(overall_wins, overall_games);
+
+    let mut groups: BTreeMap<String, Group<T>> = BTreeMap::new();
+    let mut keyed = 0u32;
+    for row in rows {
+        let Some(key) = key_of(row) else { continue };
+        keyed += 1;
+        let g = groups.entry(key.clone()).or_insert_with(|| Group {
+            key,
+            value: value_of(row),
+            games: 0,
+            wins: 0,
+        });
+        g.games += 1;
+        g.wins += u32::from(row.win);
+    }
+
+    let threshold = f64::max(10.0, f64::from(keyed) * 0.05);
+    let (mut candidates, mut rest): (Vec<_>, Vec<_>) = groups
+        .into_values()
+        .partition(|g| f64::from(g.games) >= threshold);
+
+    if candidates.is_empty() {
+        rest.sort_by(better);
+        return rest.into_iter().next().map(rated);
+    }
+
+    candidates.sort_by(better);
+    if let Some(i) = candidates
+        .iter()
+        .position(|g| g.win_rate() >= overall - 0.01)
+    {
+        return Some(rated(candidates.swap_remove(i)));
+    }
+    candidates.sort_by(|a, b| {
+        b.win_rate()
+            .total_cmp(&a.win_rate())
+            .then(b.games.cmp(&a.games))
+            .then(a.key.cmp(&b.key))
+    });
+    candidates.into_iter().next().map(rated)
+}
+
+fn join<T: ToString>(items: &[T]) -> String {
+    items.iter().map(T::to_string).collect::<Vec<_>>().join(",")
+}
+
+fn skills_key(skills: &[Skill]) -> String {
+    skills.iter().map(|s| format!("{s:?}")).collect()
+}
+
+fn empty_rated<T: Default>() -> Rated<T> {
+    Rated {
+        value: T::default(),
+        games: 0,
+        win_rate: 0.0,
+    }
+}
+
+/// Lower-middle element of the sorted values.
+fn median(mut v: Vec<u32>) -> Option<u32> {
+    if v.is_empty() {
+        return None;
+    }
+    v.sort_unstable();
+    Some(v[(v.len() - 1) / 2])
+}
+
+fn most_common_max_order(rows: &[BuildRow]) -> [Skill; 3] {
+    let mut counts: BTreeMap<String, (u32, [Skill; 3])> = BTreeMap::new();
+    for r in rows {
+        let key = skills_key(&r.skill_max_order);
+        counts.entry(key).or_insert((0, r.skill_max_order)).0 += 1;
+    }
+    // BTreeMap iterates keys ascending; max_by_key keeps the last max, so reverse.
+    counts
+        .into_values()
+        .rev()
+        .max_by_key(|(n, _)| *n)
+        .map(|(_, order)| order)
+        .unwrap_or([Skill::Q, Skill::W, Skill::E])
+}
+
+pub fn aggregate(rows: &[BuildRow], ctx: &AggContext) -> Option<ChampionStats> {
+    if rows.is_empty() {
+        return None;
+    }
+    let refs: Vec<&BuildRow> = rows.iter().collect();
+
+    let runes = pick_best(
+        &refs,
+        |r| {
+            Some(format!(
+                "{}|{}|{}|{}",
+                r.primary_style_id,
+                r.sub_style_id,
+                join(&r.perk_ids),
+                join(&r.shard_ids)
+            ))
+        },
+        |r| RunePage {
+            primary_style_id: r.primary_style_id,
+            sub_style_id: r.sub_style_id,
+            perk_ids: r.perk_ids.clone(),
+            shard_ids: r.shard_ids.clone(),
+        },
+    )?;
+    let spells = pick_best(
+        &refs,
+        |r| Some(format!("{},{}", r.spells[0], r.spells[1])),
+        |r| r.spells,
+    )?;
+    let start_items = pick_best(
+        &refs,
+        |r| Some(join(&r.start_items)),
+        |r| r.start_items.clone(),
+    )
+    .unwrap_or_else(empty_rated);
+    let core_items = pick_best(
+        &refs,
+        |r| (r.core_items.len() == 3).then(|| join(&r.core_items)),
+        |r| r.core_items.clone(),
+    )
+    .unwrap_or_else(empty_rated);
+    let boots = pick_best(
+        &refs,
+        |r| r.boots.map(|b| b.to_string()),
+        |r| r.boots.unwrap_or(0),
+    );
+    let skill_path = pick_best(
+        &refs,
+        |r| (r.skill_path.len() == 11).then(|| skills_key(&r.skill_path)),
+        |r| r.skill_path.clone(),
+    )
+    .unwrap_or_else(empty_rated);
+
+    let core_timings_min = if core_items.value.is_empty() {
+        Vec::new()
+    } else {
+        (0..core_items.value.len())
+            .filter_map(|i| {
+                median(
+                    rows.iter()
+                        .filter(|r| r.core_items == core_items.value)
+                        .filter_map(|r| r.core_times_min.get(i).copied())
+                        .collect(),
+                )
+            })
+            .collect()
+    };
+
+    let games = rows.len() as u32;
+    let wins = rows.iter().filter(|r| r.win).count() as u32;
+    let per_match = |n: u64| {
+        if ctx.match_count == 0 {
+            0.0
+        } else {
+            n as f64 / ctx.match_count as f64
+        }
+    };
+
+    Some(ChampionStats {
+        champion_id: ctx.champion_id,
+        role: ctx.role,
+        patch: ctx.patch.clone(),
+        from_previous_patch: ctx.from_previous_patch,
+        low_data: games < ctx.min_games,
+        games,
+        win_rate: rate(wins, games),
+        pick_rate: per_match(u64::from(games)),
+        ban_rate: per_match(ctx.ban_count),
+        runes,
+        spells,
+        start_items,
+        core_items,
+        core_timings_min,
+        boots,
+        skill_path,
+        skill_max_order: most_common_max_order(rows),
+    })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use Skill::*;
+
+    fn row(win: bool) -> BuildRow {
+        BuildRow {
+            match_id: "m".into(),
+            patch: "14.1".into(),
+            champion_id: 103,
+            role: Role::Mid,
+            win,
+            primary_style_id: 8100,
+            sub_style_id: 8200,
+            perk_ids: vec![1, 2, 3, 4, 5, 6],
+            shard_ids: vec![7, 8, 9],
+            spells: [4, 14],
+            start_items: vec![1056],
+            core_items: vec![1, 2, 3],
+            core_times_min: vec![10, 15, 20],
+            boots: Some(3020),
+            skill_path: vec![Q, W, E, Q, Q, R, Q, W, Q, W, R],
+            skill_max_order: [Q, W, E],
+        }
+    }
+
+    /// `n` rows with `wins` wins, each marked with `tag` as boots id.
+    fn group(tag: u32, n: usize, wins: usize) -> Vec<BuildRow> {
+        (0..n)
+            .map(|i| {
+                let mut r = row(i < wins);
+                r.boots = Some(tag);
+                r
+            })
+            .collect()
+    }
+
+    fn pick_boots(rows: &[BuildRow]) -> Option<Rated<u32>> {
+        let refs: Vec<&BuildRow> = rows.iter().collect();
+        pick_best(
+            &refs,
+            |r| r.boots.map(|b| b.to_string()),
+            |r| r.boots.unwrap_or(0),
+        )
+    }
+
+    fn ctx(match_count: u64, ban_count: u64) -> AggContext {
+        AggContext {
+            champion_id: 103,
+            role: Role::Mid,
+            patch: "14.1".into(),
+            from_previous_patch: false,
+            min_games: 100,
+            match_count,
+            ban_count,
+        }
+    }
+
+    #[test]
+    fn solid_winrate_beats_popular_loser() {
+        // overall = 46/100 = 0.46; A 55% passes (>= 0.45), B 40% does not.
+        let mut rows = group(1, 40, 22);
+        rows.extend(group(2, 60, 24));
+        let best = pick_boots(&rows).unwrap();
+        assert_eq!(best.value, 1);
+        assert_eq!(best.games, 40);
+        assert!((best.win_rate - 0.55).abs() < 1e-9);
+    }
+
+    #[test]
+    fn tiny_sample_is_ignored() {
+        let mut rows = group(1, 3, 3);
+        rows.extend(group(2, 97, 50));
+        let best = pick_boots(&rows).unwrap();
+        assert_eq!(best.value, 2);
+    }
+
+    #[test]
+    fn falls_back_to_most_played_when_no_candidate() {
+        // 6 groups of 5 games: threshold is max(10, 5%) = 10, nobody qualifies.
+        let mut rows = group(1, 5, 5);
+        rows.extend(group(2, 6, 0));
+        rows.extend(group(3, 4, 4));
+        let best = pick_boots(&rows).unwrap();
+        assert_eq!(best.value, 2);
+        assert_eq!(best.games, 6);
+    }
+
+    #[test]
+    fn highest_winrate_candidate_when_none_near_average() {
+        // overall = (10+0)/... use two candidates both below overall-0.01 is impossible
+        // with only two groups, so add a big keyed-less filler via a third key.
+        let mut rows = group(1, 20, 6); // 0.30
+        rows.extend(group(2, 20, 8)); // 0.40
+        rows.extend(group(3, 60, 60)); // 1.00 but we exclude it via key_of
+        let refs: Vec<&BuildRow> = rows.iter().collect();
+        let best = pick_best(
+            &refs,
+            |r| match r.boots {
+                Some(3) => None,
+                Some(b) => Some(b.to_string()),
+                None => None,
+            },
+            |r| r.boots.unwrap_or(0),
+        )
+        .unwrap();
+        // overall over all rows = 74/100 -> neither 0.30 nor 0.40 qualifies -> highest win rate.
+        assert_eq!(best.value, 2);
+    }
+
+    #[test]
+    fn pick_best_empty_is_none() {
+        assert!(pick_boots(&[]).is_none());
+    }
+
+    #[test]
+    fn aggregates_volume_and_rates() {
+        let rows: Vec<BuildRow> = (0..120).map(|i| row(i % 2 == 0)).collect();
+        let s = aggregate(&rows, &ctx(1000, 50)).unwrap();
+        assert_eq!(s.games, 120);
+        assert!(!s.low_data);
+        assert!((s.pick_rate - 0.12).abs() < 1e-9);
+        assert!((s.ban_rate - 0.05).abs() < 1e-9);
+        assert!((s.win_rate - 0.5).abs() < 1e-9);
+        assert_eq!(s.spells.value, [4, 14]);
+        assert_eq!(s.runes.value.perk_ids, vec![1, 2, 3, 4, 5, 6]);
+        assert_eq!(s.core_items.value, vec![1, 2, 3]);
+        assert_eq!(s.skill_path.value.len(), 11);
+        assert_eq!(s.skill_max_order, [Q, W, E]);
+        assert_eq!(s.boots.unwrap().value, 3020);
+    }
+
+    #[test]
+    fn low_data_and_zero_match_count() {
+        let rows: Vec<BuildRow> = (0..5).map(|_| row(true)).collect();
+        let s = aggregate(&rows, &ctx(0, 10)).unwrap();
+        assert!(s.low_data);
+        assert_eq!(s.pick_rate, 0.0);
+        assert_eq!(s.ban_rate, 0.0);
+    }
+
+    #[test]
+    fn empty_rows_is_none() {
+        assert!(aggregate(&[], &ctx(10, 0)).is_none());
+    }
+
+    #[test]
+    fn core_timing_medians() {
+        let times = [[10, 12, 20], [11, 14, 22], [30, 13, 21], [12, 40, 90]];
+        let mut rows: Vec<BuildRow> = times
+            .iter()
+            .map(|t| {
+                let mut r = row(true);
+                r.core_times_min = t.to_vec();
+                r
+            })
+            .collect();
+        // Different core: must not influence timings.
+        let mut other = row(true);
+        other.core_items = vec![7, 8, 9];
+        other.core_times_min = vec![1, 1, 1];
+        rows.push(other);
+        let s = aggregate(&rows, &ctx(100, 0)).unwrap();
+        assert_eq!(s.core_items.value, vec![1, 2, 3]);
+        // sorted pos0: 10,11,12,30 -> lower-middle 11; pos1: 12,13,14,40 -> 13; pos2: 20,21,22,90 -> 21
+        assert_eq!(s.core_timings_min, vec![11, 13, 21]);
+    }
+
+    #[test]
+    fn boots_none_when_no_row_has_boots() {
+        let rows: Vec<BuildRow> = (0..20)
+            .map(|_| {
+                let mut r = row(true);
+                r.boots = None;
+                r
+            })
+            .collect();
+        let s = aggregate(&rows, &ctx(100, 0)).unwrap();
+        assert!(s.boots.is_none());
+    }
+
+    #[test]
+    fn empty_core_and_skill_path_when_nothing_qualifies() {
+        let rows: Vec<BuildRow> = (0..20)
+            .map(|_| {
+                let mut r = row(true);
+                r.core_items = vec![1, 2];
+                r.core_times_min = vec![5, 6];
+                r.skill_path = vec![Q, W];
+                r
+            })
+            .collect();
+        let s = aggregate(&rows, &ctx(100, 0)).unwrap();
+        assert_eq!(
+            s.core_items,
+            Rated {
+                value: vec![],
+                games: 0,
+                win_rate: 0.0
+            }
+        );
+        assert!(s.core_timings_min.is_empty());
+        assert_eq!(s.skill_path.games, 0);
+        assert!(s.skill_path.value.is_empty());
+    }
+
+    #[test]
+    fn rune_page_type_is_used() {
+        let rows = vec![row(true)];
+        let s = aggregate(&rows, &ctx(10, 0)).unwrap();
+        assert_eq!(
+            s.runes.value,
+            RunePage {
+                primary_style_id: 8100,
+                sub_style_id: 8200,
+                perk_ids: vec![1, 2, 3, 4, 5, 6],
+                shard_ids: vec![7, 8, 9],
+            }
+        );
+    }
+}

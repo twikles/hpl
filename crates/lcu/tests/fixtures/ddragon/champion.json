@@ -1,0 +1,10 @@
+{
+  "type": "champion",
+  "version": "26.10.1",
+  "data": {
+    "Ahri": {"id": "Ahri", "key": "103", "name": "Ahri", "title": "le renard à neuf queues"},
+    "Cassiopeia": {"id": "Cassiopeia", "key": "69", "name": "Cassiopeia", "title": "l'étreinte du serpent"},
+    "MonkeyKing": {"id": "MonkeyKing", "key": "62", "name": "Wukong", "title": "le roi des singes"},
+    "Orianna": {"id": "Orianna", "key": "61", "name": "Orianna", "title": "la demoiselle mécanique"}
+  }
+}

@@ -1,0 +1,13 @@
+[
+  {"id": 8100, "key": "Domination", "name": "Domination", "slots": [
+    {"runes": [{"id": 8112, "key": "Electrocute", "name": "Électrocution"}]},
+    {"runes": [{"id": 8139, "key": "TasteOfBlood", "name": "Goût du sang"}]},
+    {"runes": [{"id": 8138, "key": "EyeballCollection", "name": "Collection de globes oculaires"}]},
+    {"runes": [{"id": 8135, "key": "TreasureHunter", "name": "Chasseur de trésors"}]}
+  ]},
+  {"id": 8200, "key": "Sorcery", "name": "Sorcellerie", "slots": [
+    {"runes": [{"id": 8214, "key": "SummonAery", "name": "Invocation d'Aery"}]},
+    {"runes": [{"id": 8226, "key": "ManaflowBand", "name": "Bande de flux de mana"}]},
+    {"runes": [{"id": 8210, "key": "Transcendence", "name": "Transcendance"}]}
+  ]}
+]

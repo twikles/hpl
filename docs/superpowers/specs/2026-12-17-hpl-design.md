@@ -39,15 +39,21 @@ Le projet doit être propre et structuré : un dépôt Git, des tests, un README
 
 ## Architecture (choix du développeur)
 
+**Langage : tout en Rust** (choix délégué par le propriétaire). Ce choix rend l'app légère en tâche de fond pendant que LoL
+tourne (installateur d'environ 8 Mo, 40 à 80 Mo de RAM, contre environ 90 Mo et 150 à 300 Mo avec Electron) et le serveur
+minuscule. Un module Rust commun décrit les données échangées entre le serveur, le cœur de l'app et l'interface ; les types
+TypeScript de l'interface en sont générés automatiquement, pour qu'ils ne puissent pas se désynchroniser. L'installateur
+Windows est produit automatiquement par GitHub (sur une machine Windows).
+
 ```
-[Serveur maison]  collector (Node.js + TypeScript, Docker, SQLite)
+[Serveur maison]  hpl-server (Rust : axum + SQLite, image Docker)
    ├─ crawler  → API Riot (classement → liste de parties → parties + timelines)
    ├─ agrégation par patch × champion × rôle
    └─ API HTTP (réseau local) : /stats, /profile, /matches, /live
             ▲
             │ HTTP sur le réseau local (URL réglable dans l'app)
             │
-[PC Windows]  app (Electron + TypeScript + React)
+[PC Windows]  HPL (Tauri 2 : cœur Rust + interface React/TypeScript)
    ├─ connexion au client LoL (lockfile + websocket LCU)
    ├─ sélection des champions → import des runes, sorts et objets
    └─ écrans Profil / Historique / Détail / Partie en cours

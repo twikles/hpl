@@ -1,0 +1,32 @@
+# Backlog HPL — amélioration continue
+
+Une session automatique prend chaque nuit **le premier élément non coché** de la section « À faire » (dans l'ordre), l'implémente sur une branche `improve/<sujet>`, et ouvre une Pull Request. Rien n'est fusionné sans validation humaine.
+
+Ajoute tes idées ou les bugs rencontrés en jouant en haut de « À faire » pour qu'ils passent en premier. Format : `- [ ] **Titre court** — description, où ça se passe, ce qui est attendu.`
+
+## Règles pour les agents
+
+- Une seule PR d'amélioration ouverte à la fois : s'il en existe déjà une (branche `improve/…`), ne rien faire.
+- Respecter les contraintes globales du plan `docs/superpowers/plans/2026-12-17-hpl-phase1.md` (préfixe `HPL · `, clé Riot jamais dans le code/les logs/les tests, textes UI en français, palette Lavande, `cargo fmt`, `clippy -D warnings`, pas d'`unwrap`/`expect` hors tests et démarrage, erreurs `thiserror`, uniquement les endpoints LCU officiels).
+- TDD : test qui échoue → implémentation → test qui passe. Tous les tests (`cargo test --workspace`, `npm test` dans `app/ui`) restent verts.
+- Une relecture indépendante par un second agent avant d'ouvrir la PR.
+- Cocher l'élément dans ce fichier dans la même PR, avec le numéro de PR.
+- Ne jamais pousser sur `main`, ne jamais fusionner, ne jamais toucher aux secrets ni au serveur de l'utilisateur.
+
+## À faire
+
+- [ ] **Corps du PUT de page de runes** — `crates/lcu/src/importer/runes.rs` : quand il n'y a plus de slot libre, la page courante est remplacée par `PUT /lol-perks/v1/pages/{id}` avec un corps partiel. Envoyer l'objet page complet (repartir de la page GET et remplacer `name`, `primaryStyleId`, `subStyleId`, `selectedPerkIds`, `current`) pour coller à ce que le vrai client attend. Garder le comportement « en cas d'échec la page reste intacte ».
+- [ ] **Index SQL et `patches()`** — `crates/server/src/db.rs` : ajouter les index manquants (`matches(patch)`, `bans(champion_id)` ou équivalents selon le schéma), mettre en cache la liste des patchs connus au lieu du scan UNION à chaque requête, purger les matchs « vus » sans patch au-delà de `MATCH_LOOKBACK_DAYS`. Test de non-régression + mesure avant/après dans la PR.
+- [ ] **rusqlite hors du runtime async** — `crates/server/src/http.rs` : exécuter les requêtes SQLite des handlers dans `spawn_blocking` ; purger le cache de stats des patchs qui ne sont plus courants/précédents.
+- [ ] **Échec de suppression d'une ancienne page HPL** — `crates/lcu/src/importer/runes.rs` : un DELETE raté d'une ancienne page `HPL · ` ne doit pas annuler tout l'import des runes ; logguer et continuer. Test avec le faux LCU.
+- [ ] **Import auto en ARAM / partie à l'aveugle** — `crates/lcu/src/champselect.rs` : sans action de pick, `locked` n'est jamais vrai. Considérer « champion assigné et aucune action pick pour le joueur » comme verrouillé (après un court délai) pour déclencher l'import auto. Tests sur des sessions réalistes.
+- [ ] **Backoff si la connexion au client clignote** — `crates/lcu/src/connection.rs` : si la WebSocket se ferme juste après l'ouverture plusieurs fois de suite, espacer les tentatives (backoff plafonné) au lieu d'un cycle Connected/Disconnected toutes les 3 s.
+- [ ] **Comparaison de la clé d'accès en temps constant** — `crates/server/src/http.rs` (`require_key`) : à faire avant toute exposition du serveur hors du réseau local.
+- [ ] **Tests manquants côté orchestrateur** — `crates/lcu/src/orchestrator.rs` : `Refresh` reçu pendant un fetch en cours (l'ancien résultat est ignoré), échange de champion pendant un import en cours (`[103, 61]`, jamais deux imports en parallèle), repli `isActive` seul pour la page courante.
+- [ ] **Tests UI plus stricts** — `app/ui` : vérifier les espaces insécables exacts (`"52,4\u00a0%"`, `"18\u202f402"`), et tester le mapping du bridge Tauri (noms de commandes, forme des arguments, `hpl://state`) avec `@tauri-apps/api` mocké.
+- [ ] **Marges temporelles des tests de connexion** — `crates/lcu/tests/connection.rs` : rendre le test de reconnexion robuste à une CI chargée (marge plus large ou attente basée sur un événement) sans perdre ce qu'il prouve.
+- [ ] **Mises à jour de l'appli** — étudier `tauri-plugin-updater` avec les releases GitHub pour que l'appli se mette à jour toute seule (proposer le design dans la PR avant d'implémenter si c'est trop gros).
+
+## Fait
+
+<!-- Les éléments cochés sont déplacés ici avec le numéro de PR. -->

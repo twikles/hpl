@@ -1,0 +1,112 @@
+name: CI
+
+on:
+  push:
+    branches: [main, hpl-phase1]
+    tags: ["v*"]
+  pull_request:
+  workflow_dispatch:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  linux:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Dépendances système (Tauri)
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y build-essential pkg-config \
+            libwebkit2gtk-4.1-dev libgtk-3-dev libayatana-appindicator3-dev librsvg2-dev
+
+      - uses: dtolnay/rust-toolchain@master
+        with:
+          toolchain: "1.97"
+          components: rustfmt, clippy
+      - uses: Swatinem/rust-cache@v2
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: app/ui/package-lock.json
+
+      # L'UI d'abord : `app/ui/dist` existe ainsi pour la coque Tauri.
+      - name: UI (tests et build)
+        working-directory: app/ui
+        run: |
+          npm ci
+          npm test
+          npm run build
+
+      - run: cargo fmt --all --check
+      - run: cargo clippy --workspace --all-targets -- -D warnings
+      - run: cargo test --workspace
+      # Les tests régénèrent les types TypeScript (ts-rs) : ils doivent être commités.
+      - name: Types TypeScript générés à jour
+        run: git diff --exit-code app/ui/src/generated
+
+      - name: Image Docker du serveur
+        run: docker build -f crates/server/Dockerfile .
+
+  windows:
+    if: >-
+      github.event_name == 'workflow_dispatch' ||
+      (github.event_name == 'pull_request' &&
+        startsWith(github.head_ref, 'improve/')) ||
+      (github.event_name == 'push' &&
+        (github.ref == 'refs/heads/main' ||
+         github.ref == 'refs/heads/hpl-phase1' ||
+         startsWith(github.ref, 'refs/tags/v')))
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: dtolnay/rust-toolchain@master
+        with:
+          toolchain: "1.97"
+          components: clippy
+      - uses: Swatinem/rust-cache@v2
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: app/ui/package-lock.json
+
+      # `dist` est nécessaire pour compiler hpl-app (generate_context!) dès clippy.
+      - name: Dépendances et build de l'UI
+        working-directory: app/ui
+        run: |
+          npm ci
+          npm run build
+
+      # Le code `cfg(windows)` de hpl-lcu n'est compilé que sur ce job :
+      # une erreur ici est plus lisible que dans le build Tauri.
+      - name: Vérification Windows de hpl-lcu
+        run: cargo check -p hpl-lcu --all-targets
+      - name: Clippy Windows
+        run: cargo clippy -p hpl-lcu -p hpl-app --all-targets -- -D warnings
+
+      - name: CLI Tauri
+        run: npm install -g @tauri-apps/cli@2.13.1
+
+      - name: Build de l'installateur NSIS
+        uses: tauri-apps/tauri-action@v0
+        with:
+          projectPath: app/src-tauri
+          tauriScript: tauri
+
+      # Membre du workspace : le bundle sort dans le `target/` racine.
+      - uses: actions/upload-artifact@v4
+        with:
+          name: HPL-windows-installer
+          path: target/release/bundle/nsis/*.exe
+          if-no-files-found: error

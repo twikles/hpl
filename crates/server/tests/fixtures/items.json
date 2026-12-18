@@ -1,0 +1,13 @@
+{"type":"item","version":"26.10.1","data":{
+"1056":{"name":"Doran's Ring","tags":["SpellDamage"],"gold":{"total":400},"maps":{"11":true}},
+"2003":{"name":"Health Potion","tags":["Consumable","HealthRegen"],"gold":{"total":50},"maps":{"11":true}},
+"1001":{"name":"Boots","into":["3020"],"tags":["Boots"],"gold":{"total":300},"maps":{"11":true}},
+"3020":{"name":"Sorcerer's Shoes","from":["1001"],"tags":["Boots"],"gold":{"total":1100},"maps":{"11":true}},
+"1052":{"name":"Amplifying Tome","into":["6655"],"tags":["SpellDamage"],"gold":{"total":435},"maps":{"11":true}},
+"6655":{"name":"Luden's Companion","tags":["SpellDamage"],"gold":{"total":2900},"maps":{"11":true}},
+"4645":{"name":"Shadowflame","tags":["SpellDamage"],"gold":{"total":3000},"maps":{"11":true}},
+"3089":{"name":"Rabadon's Deathcap","tags":["SpellDamage"],"gold":{"total":3600},"maps":{"11":true}},
+"3157":{"name":"Zhonya's Hourglass","into":[],"tags":["SpellDamage"],"gold":{"total":3250},"maps":{"11":true}},
+"2140":{"name":"Elixir of Wrath","tags":["Consumable"],"gold":{"total":2500},"maps":{"11":true}},
+"9999":{"name":"Other-map item","tags":[],"gold":{"total":3000},"maps":{"11":false}}
+}}
