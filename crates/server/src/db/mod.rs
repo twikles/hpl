@@ -111,6 +111,7 @@ mod tests {
             boots: Some(3020),
             skill_path: vec![Skill::Q, Skill::W, Skill::E, Skill::Q],
             skill_max_order: [Skill::Q, Skill::W, Skill::E],
+            extra: Default::default(),
         }
     }
 
