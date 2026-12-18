@@ -66,6 +66,7 @@ mod tests {
             flash_key: FlashKey::D,
             launch_at_startup: false,
             stats_bracket: Some(Bracket::Gold),
+            my_riot_id: "Moi#EUW".into(),
         };
         save(&dir, &s).unwrap();
         assert_eq!(load(&dir), s);
