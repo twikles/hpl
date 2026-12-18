@@ -15,7 +15,7 @@ use hpl_lcu::{
     Discover, ImporterFactory, LcuCredentials, LcuImporter, LcuRank, ProfileClient, StaticData,
     StatsClient,
 };
-use hpl_shared::{AppState, LcuState, Settings, TierRange};
+use hpl_shared::{AppState, GameflowPhase, LcuState, Settings, TierRange};
 use serde::Serialize;
 use settings::SettingsError;
 use std::path::PathBuf;
@@ -73,6 +73,8 @@ pub(crate) async fn send(core: &Core, command: Command) -> Result<(), CommandErr
 fn initial_state(bracket: TierRange) -> AppState {
     AppState {
         lcu: LcuState::Disconnected,
+        phase: GameflowPhase::Idle,
+        queue_id: None,
         selection: None,
         role: None,
         stats: None,

@@ -4,6 +4,7 @@ pub mod champselect;
 pub mod client;
 pub mod connection;
 pub mod credentials;
+pub mod gameflow;
 pub mod importer;
 pub mod orchestrator;
 pub mod profile_client;

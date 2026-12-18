@@ -1,6 +1,7 @@
 mod support;
 
 use hpl_lcu::{spawn_connection, Discover, LcuCredentials, LcuEvent};
+use hpl_shared::GameflowPhase;
 use serde_json::{json, Value};
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};
@@ -41,6 +42,7 @@ async fn connects_and_forwards_pushed_update() {
     assert_eq!(client.credentials(), &fake.creds);
     // No session on the fake: initial GET is 404.
     assert!(matches!(next(&mut rx).await, LcuEvent::Session(None)));
+    assert!(matches!(next(&mut rx).await, LcuEvent::Gameflow { .. }));
 
     // Connected is emitted right after the subscribe frame is sent, so the fake
     // may not have registered it yet: retry the push (bounded) until it arrives.
@@ -219,5 +221,105 @@ async fn cancel_is_prompt_while_blocked_on_a_full_channel() {
 
     cancel.cancel();
     wait_task_ended(&slot).await;
+    fake.stop().await;
+}
+
+fn gameflow_session(queue_id: u32) -> Value {
+    json!({"phase": "ChampSelect", "gameData": {"queue": {"id": queue_id}}})
+}
+
+/// Pushes `event` until a `Gameflow` event with `phase` shows up (the push can
+/// race the subscribe frame, so retry, bounded).
+async fn push_phase_until_seen(
+    fake: &FakeLcu,
+    rx: &mut Receiver<LcuEvent>,
+    phase: &str,
+) -> LcuEvent {
+    for _ in 0..50 {
+        fake.push("/lol-gameflow/v1/gameflow-phase", "Update", json!(phase));
+        if let Ok(Some(ev)) = tokio::time::timeout(Duration::from_millis(100), rx.recv()).await {
+            return ev;
+        }
+    }
+    panic!("no event for phase {phase}");
+}
+
+#[tokio::test]
+async fn initial_gameflow_phase_and_queue_are_emitted() {
+    let fake = FakeLcu::start().await;
+    {
+        let mut st = fake.state.lock().unwrap();
+        st.gameflow_phase = Some("Lobby".into());
+        st.gameflow_session = Some(gameflow_session(450));
+    }
+    let slot: Slot = Arc::new(Mutex::new(Some(fake.creds.clone())));
+    let cancel = CancellationToken::new();
+    let mut rx = spawn_connection(discover_from(slot), POLL, cancel.clone());
+    assert!(matches!(next(&mut rx).await, LcuEvent::Connected(_)));
+    assert!(matches!(next(&mut rx).await, LcuEvent::Session(None)));
+    match next(&mut rx).await {
+        LcuEvent::Gameflow { phase, queue_id } => {
+            assert_eq!(phase, GameflowPhase::Lobby);
+            assert_eq!(queue_id, Some(450));
+        }
+        other => panic!("unexpected {other:?}"),
+    }
+    cancel.cancel();
+    fake.stop().await;
+}
+
+#[tokio::test]
+async fn pushed_phases_arrive_in_order_with_the_queue_and_unknown_ones_do_not_panic() {
+    let fake = FakeLcu::start().await;
+    let slot: Slot = Arc::new(Mutex::new(Some(fake.creds.clone())));
+    let cancel = CancellationToken::new();
+    let mut rx = spawn_connection(discover_from(slot), POLL, cancel.clone());
+    assert!(matches!(next(&mut rx).await, LcuEvent::Connected(_)));
+    assert!(matches!(next(&mut rx).await, LcuEvent::Session(None)));
+    // No gameflow session on the fake: initial phase is "None", queue unknown.
+    assert!(matches!(
+        next(&mut rx).await,
+        LcuEvent::Gameflow {
+            phase: GameflowPhase::Idle,
+            queue_id: None
+        }
+    ));
+
+    fake.state.lock().unwrap().gameflow_session = Some(gameflow_session(420));
+    match push_phase_until_seen(&fake, &mut rx, "ReadyCheck").await {
+        LcuEvent::Gameflow { phase, queue_id } => {
+            assert_eq!(phase, GameflowPhase::ReadyCheck);
+            assert_eq!(queue_id, Some(420));
+        }
+        other => panic!("unexpected {other:?}"),
+    }
+    fake.push(
+        "/lol-gameflow/v1/gameflow-phase",
+        "Update",
+        json!("GameStart"),
+    );
+    // Skip duplicates of the retried ReadyCheck push.
+    loop {
+        match next(&mut rx).await {
+            LcuEvent::Gameflow {
+                phase: GameflowPhase::ReadyCheck,
+                ..
+            } => {}
+            LcuEvent::Gameflow { phase, .. } => {
+                assert_eq!(phase, GameflowPhase::Other("GameStart".into()));
+                break;
+            }
+            other => panic!("unexpected {other:?}"),
+        }
+    }
+    fake.push("/lol-gameflow/v1/gameflow-phase", "Update", json!("None"));
+    match next(&mut rx).await {
+        LcuEvent::Gameflow { phase, queue_id } => {
+            assert_eq!(phase, GameflowPhase::Idle);
+            assert_eq!(queue_id, None);
+        }
+        other => panic!("unexpected {other:?}"),
+    }
+    cancel.cancel();
     fake.stop().await;
 }

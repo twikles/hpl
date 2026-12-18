@@ -32,6 +32,10 @@ pub struct FakeState {
     pub item_sets: Value,
     pub session: Option<Value>,
     pub my_selection: Option<Value>,
+    /// Body of `GET /lol-gameflow/v1/gameflow-phase`; `None` serves "None".
+    pub gameflow_phase: Option<String>,
+    /// Body of `GET /lol-gameflow/v1/session`; `None` answers 404.
+    pub gameflow_session: Option<Value>,
     pub fail_post_pages: bool,
     /// Test knob: `PUT /lol-perks/v1/pages/{id}` answers 500.
     pub fail_put_pages: bool,
@@ -126,6 +130,8 @@ impl FakeLcu {
                 get(get_item_sets).put(put_item_sets),
             )
             .route("/lol-champ-select/v1/session", get(get_session))
+            .route("/lol-gameflow/v1/gameflow-phase", get(get_gameflow_phase))
+            .route("/lol-gameflow/v1/session", get(get_gameflow_session))
             .route(
                 "/lol-champ-select/v1/session/my-selection",
                 patch(patch_selection),
@@ -348,4 +354,19 @@ async fn get_session(State(s): State<Shared>) -> Response {
 async fn patch_selection(State(s): State<Shared>, Json(body): Json<Value>) -> StatusCode {
     lock(&s).my_selection = Some(body);
     StatusCode::NO_CONTENT
+}
+
+async fn get_gameflow_phase(State(s): State<Shared>) -> Json<Value> {
+    let phase = lock(&s)
+        .gameflow_phase
+        .clone()
+        .unwrap_or_else(|| "None".to_string());
+    Json(json!(phase))
+}
+
+async fn get_gameflow_session(State(s): State<Shared>) -> Response {
+    match lock(&s).gameflow_session.clone() {
+        Some(v) => Json(v).into_response(),
+        None => StatusCode::NOT_FOUND.into_response(),
+    }
 }

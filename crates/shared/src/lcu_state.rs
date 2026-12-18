@@ -53,6 +53,41 @@ pub enum LcuState {
     ChampSelect,
 }
 
+/// Phase of the League client's gameflow (`/lol-gameflow/v1/gameflow-phase`).
+/// Phases HPL does not model (`GameStart`, `Reconnect`, future ones...) are
+/// kept verbatim in `Other` instead of being dropped.
+#[derive(Serialize, Deserialize, Clone, Debug, Default, PartialEq, Eq, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export, export_to = "../../../app/ui/src/generated/")]
+pub enum GameflowPhase {
+    /// LCU value `None`: nothing going on (also used while disconnected).
+    #[default]
+    Idle,
+    Lobby,
+    Matchmaking,
+    ReadyCheck,
+    ChampSelect,
+    InProgress,
+    EndOfGame,
+    Other(String),
+}
+
+impl GameflowPhase {
+    /// Maps the LCU phase string; unknown values never fail.
+    pub fn from_lcu(name: &str) -> Self {
+        match name {
+            "None" => Self::Idle,
+            "Lobby" => Self::Lobby,
+            "Matchmaking" => Self::Matchmaking,
+            "ReadyCheck" => Self::ReadyCheck,
+            "ChampSelect" => Self::ChampSelect,
+            "InProgress" => Self::InProgress,
+            "EndOfGame" => Self::EndOfGame,
+            other => Self::Other(other.to_string()),
+        }
+    }
+}
+
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq, TS)]
 #[serde(rename_all = "camelCase")]
 #[ts(export, export_to = "../../../app/ui/src/generated/")]
@@ -96,6 +131,12 @@ pub struct LastImport {
 #[ts(export, export_to = "../../../app/ui/src/generated/")]
 pub struct AppState {
     pub lcu: LcuState,
+    /// Gameflow phase reported by the client (`Idle` while disconnected).
+    #[serde(default)]
+    pub phase: GameflowPhase,
+    /// Queue of the current game (`/lol-gameflow/v1/session`), when known.
+    #[serde(default)]
+    pub queue_id: Option<u32>,
     pub selection: Option<Selection>,
     pub role: Option<Role>,
     pub stats: Option<ChampionStats>,
@@ -109,4 +150,42 @@ pub struct AppState {
     /// Palier maximum inclus de la tranche demandée (Auto), `null` sans borne.
     #[serde(default)]
     pub bracket_max: Option<Tier>,
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn gameflow_phase_maps_lcu_names_and_keeps_unknown_ones() {
+        assert_eq!(GameflowPhase::from_lcu("None"), GameflowPhase::Idle);
+        assert_eq!(
+            GameflowPhase::from_lcu("ReadyCheck"),
+            GameflowPhase::ReadyCheck
+        );
+        assert_eq!(
+            GameflowPhase::from_lcu("EndOfGame"),
+            GameflowPhase::EndOfGame
+        );
+        assert_eq!(
+            GameflowPhase::from_lcu("WaitingForStats"),
+            GameflowPhase::Other("WaitingForStats".into())
+        );
+        assert_eq!(
+            GameflowPhase::from_lcu(""),
+            GameflowPhase::Other(String::new())
+        );
+    }
+
+    #[test]
+    fn gameflow_phase_serializes_for_the_ui() {
+        assert_eq!(
+            serde_json::to_string(&GameflowPhase::ChampSelect).unwrap(),
+            "\"champSelect\""
+        );
+        assert_eq!(
+            serde_json::to_string(&GameflowPhase::Other("Reconnect".into())).unwrap(),
+            "{\"other\":\"Reconnect\"}"
+        );
+    }
 }
