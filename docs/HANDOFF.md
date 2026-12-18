@@ -72,3 +72,43 @@ Ne pas copier dpm.lol/op.gg. Pas d'API non officielle, pas de lecture mémoire, 
   le compose force `dns: [1.1.1.1, 8.8.8.8]`.
 - Le sandbox de la session cloud n'atteint pas ddragon.leagueoflegends.com ni les blobs
   d'artifacts GitHub ; les Releases GitHub ne peuvent pas être créées depuis cette session.
+
+## Mise à jour de la passation (fin de la session cloud « principale »)
+Cette session n'est plus utilisée : l'utilisateur continue dans une autre session.
+
+### À vérifier en premier
+- **Test réel de la mise à jour de l'appli** : v0.3.1 a été publiée (CI sur `main`) uniquement pour
+  ça. L'utilisateur est en 0.3.0 ; « Rechercher une mise à jour » dans Réglages a déjà répondu
+  « HPL est à jour » en 0.3.0 (la lecture de `latest.json` marche). Reste à confirmer que
+  « Installer et redémarrer » installe 0.3.1, relance l'appli avec la fenêtre visible et garde les
+  réglages. Vérifier aussi que la Release v0.3.1 contient `.exe`, `.exe.sig` et `latest.json`
+  (`gh api repos/twikles/hpl/releases/tags/v0.3.1`). Si la CI a échoué, regarder le run de `main`.
+- Le serveur de stats du PC Windows doit être en version ≥ 0.3.0 (Profil/Historique) ; l'installateur
+  `scripts/installer-serveur-windows.ps1` le met à jour et programme une tâche nocturne à 5 h.
+
+### Tâche de nuit (scheduled task `trig_01NUQ3ao21fDEcYF6XfCQaa2`, « HPL amélioration continue »)
+Tous les jours à 2 h 34 (Europe/Paris), session fraîche : prend UNE tâche libre de `docs/ROADMAP.md`
+(ordre conseillé, propriété des fichiers via `AGENTS.md`), TDD, relecture par un sous-agent sonnet,
+fusionne dans `main` si tout est vert, monte la version PATCH si le changement est visible. Elle évite
+les branches `task/*` / `improve/*` déjà ouvertes. L'utilisateur a autorisé la fusion directe dans `main`.
+Si deux sessions (celle-ci et la nuit) se marchent dessus, préférer la propriété des fichiers d'`AGENTS.md`.
+
+### Publication d'une version
+Monter `version` dans `app/src-tauri/tauri.conf.json` ET dans `Cargo.toml` (workspace) sur `main`
+(commit « release: HPL x.y.z »). La CI (job `version-check` puis `windows`, après le job `linux`)
+construit, signe (secret `TAURI_SIGNING_PRIVATE_KEY`), crée la Release GitHub et y met `.exe`, `.sig`
+et `latest.json`. Une session cloud Claude ne peut PAS créer de Release/tag via l'API (bloqué) ; la CI le fait.
+Le job Windows ne tourne que pour les publications (pas sur les PR), ce qui garde les PR rapides.
+
+### Préférences de l'utilisateur
+- Répondre en français, court, sans jargon ; « fais-le toi » plutôt que de lui faire faire des manips.
+- Pas de process lourd : pas d'attente de CI Windows pour fusionner, pas de long suspense.
+- Les agents travaillent en parallèle, se relisent et se challengent (relecteur indépendant, puis
+  vérification des corrections) avant fusion. Utiliser le modèle sonnet pour les sous-agents.
+- Ne jamais lui demander sa clé Riot dans le chat.
+
+### Idées en attente
+- Récolte d'une 2ᵉ région (Corée) avec la même clé (quotas par région), choix de région dans l'appli.
+- Pour la VM : l'utilisateur ouvrira une session Claude (remote control) sur la machine qui héberge
+  son hyperviseur ; suivre « Migration vers la VM Linux » ci-dessus. Pas de règles imposées par lui
+  pour cette session, mais rester prudent : ne créer/modifier que la nouvelle VM.
