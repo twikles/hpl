@@ -66,6 +66,21 @@ Invoke-WebRequest -UseBasicParsing "https://codeload.github.com/twikles/hpl/zip/
 Expand-Archive -Path $zip -DestinationPath $tmp
 $source = Join-Path $tmp "hpl-$Branche"
 
+# Construire la nouvelle image AVANT de toucher à l'ancien serveur : si la
+# construction échoue (réseau, code cassé), l'ancien serveur continue de tourner.
+Etape 'Construction de la nouvelle version (la première fois : 5 à 10 minutes)'
+$srcServeur = Join-Path $source 'crates\server'
+$ancienEnv = Join-Path $Serveur '.env'
+if (Test-Path $ancienEnv) { Copy-Item $ancienEnv (Join-Path $srcServeur '.env') }
+else { Copy-Item (Join-Path $source '.env.example') (Join-Path $srcServeur '.env') }
+Push-Location $srcServeur
+try { docker compose build; $construit = ($LASTEXITCODE -eq 0) } finally { Pop-Location }
+if (-not $construit) {
+    Remove-Item -Recurse -Force $tmp -ErrorAction SilentlyContinue
+    Stop-Avec "La construction a échoué : l'ancien serveur n'a pas été touché et continue de tourner."
+    return
+}
+
 # Arrêter l'ancien serveur : il garde ses fichiers ouverts pendant la mise à jour.
 if (Test-Path (Join-Path $Serveur 'docker-compose.yml')) {
     Push-Location $Serveur
@@ -117,7 +132,7 @@ if ($cleActuelle -eq '' -or $cleActuelle -like 'RGAPI-xxxx*') {
 }
 
 # 4. Construction et lancement
-Etape 'Construction et lancement du serveur (la première fois : 5 à 10 minutes)'
+Etape 'Lancement du serveur'
 Push-Location $Serveur
 try {
     docker compose up -d --build
