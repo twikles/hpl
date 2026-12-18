@@ -212,6 +212,27 @@ async fn errors_instead_of_deleting_when_current_page_not_editable() {
 }
 
 #[tokio::test]
+async fn failed_delete_of_old_hpl_page_does_not_abort_import() {
+    let fake = FakeLcu::start().await;
+    {
+        let mut st = fake.state.lock().unwrap();
+        st.owned_page_count = 5;
+        st.fail_delete_pages = true;
+        st.pages = vec![page(1, "HPL · Zed Mid", false), page(2, "Ma page", true)];
+    }
+    let lcu = LcuClient::new(&fake.creds);
+    import_runes(&lcu, "HPL · Ahri Mid", &rune_page())
+        .await
+        .unwrap();
+    assert_eq!(fake.state.lock().unwrap().deleted_page_ids, vec![1]);
+    assert_eq!(
+        names(&fake),
+        vec!["HPL · Zed Mid", "Ma page", "HPL · Ahri Mid"]
+    );
+    fake.stop().await;
+}
+
+#[tokio::test]
 async fn non_deletable_hpl_page_is_not_deleted() {
     let fake = FakeLcu::start().await;
     {
