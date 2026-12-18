@@ -10,10 +10,14 @@ mod updater;
 
 use futures_util::future::BoxFuture;
 use hpl_lcu::{
-    discover_credentials, ensure_crypto_provider, spawn_connection, spawn_orchestrator, Command,
-    Discover, ImporterFactory, LcuCredentials, LcuImporter, LcuRank, StaticData, StatsClient,
+    discover_credentials, ensure_crypto_provider, fetch_current_riot_id, resolve_my_riot_id,
+    spawn_connection, spawn_orchestrator, Command, Discover, ImporterFactory, LcuClient,
+    LcuCredentials, LcuImporter, LcuRank, ProfileClient, StaticData, StatsClient,
 };
-use hpl_shared::{AppState, Bracket, LcuState, Role, Settings};
+use hpl_shared::{
+    AppState, Bracket, Catalog, HistoryPage, LcuState, LpHistory, MyRiotId, PlayerProfile,
+    ProfileErrorKind, RiotId, Role, Settings, HISTORY_PAGE_MAX,
+};
 use serde::Serialize;
 use settings::SettingsError;
 use std::path::PathBuf;
@@ -42,6 +46,9 @@ struct Core {
     config_dir: PathBuf,
     commands: mpsc::Sender<Command>,
     state: watch::Receiver<AppState>,
+    /// Data Dragon, rempli en tâche de fond (vide en attendant).
+    static_data: watch::Receiver<Arc<StaticData>>,
+    profiles: ProfileClient,
 }
 
 #[derive(thiserror::Error, Debug)]
@@ -115,6 +122,56 @@ async fn set_settings(
         send(&core, Command::Refresh).await?;
     }
     Ok(())
+}
+
+/// Riot ID du joueur : celui du client League s'il est ouvert, sinon le
+/// réglage « Mon Riot ID ». `None` si aucun des deux n'est connu.
+#[tauri::command]
+async fn get_my_riot_id(core: State<'_, Core>) -> Result<Option<MyRiotId>, ()> {
+    let from_client = match discover_credentials().await {
+        Some(creds) => fetch_current_riot_id(&LcuClient::new(&creds)).await,
+        None => None,
+    };
+    let setting = core
+        .settings
+        .read()
+        .unwrap_or_else(|e| e.into_inner())
+        .my_riot_id
+        .clone();
+    Ok(resolve_my_riot_id(from_client, &setting))
+}
+
+/// Noms et images de tout le jeu (vide tant que Data Dragon n'est pas chargé).
+#[tauri::command]
+fn get_catalog(core: State<'_, Core>) -> Catalog {
+    core.static_data.borrow().catalog()
+}
+
+#[tauri::command]
+async fn get_profile(
+    core: State<'_, Core>,
+    game_name: String,
+    tag_line: String,
+) -> Result<PlayerProfile, ProfileErrorKind> {
+    let id =
+        RiotId::parse(&format!("{game_name}#{tag_line}")).ok_or(ProfileErrorKind::InvalidRiotId)?;
+    core.profiles.profile(&id).await
+}
+
+#[tauri::command]
+async fn get_history(
+    core: State<'_, Core>,
+    puuid: String,
+    start: u32,
+    count: Option<u32>,
+) -> Result<HistoryPage, ProfileErrorKind> {
+    let count = count.unwrap_or(HISTORY_PAGE_MAX).clamp(1, HISTORY_PAGE_MAX);
+    core.profiles.history(&puuid, start, count).await
+}
+
+#[tauri::command]
+async fn get_lp(core: State<'_, Core>, puuid: String) -> Result<LpHistory, ProfileErrorKind> {
+    core.profiles.lp(&puuid).await
 }
 
 async fn send(core: &Core, command: Command) -> Result<(), CommandError> {
@@ -206,10 +263,11 @@ async fn run_core(
     settings: Arc<RwLock<Settings>>,
     commands: mpsc::Receiver<Command>,
     state: watch::Sender<AppState>,
+    data_tx: watch::Sender<Arc<StaticData>>,
 ) {
     ensure_crypto_provider();
     // La connexion au client démarre tout de suite ; Data Dragon arrive après.
-    let (data_tx, data) = watch::channel(Arc::new(StaticData::default()));
+    let data = data_tx.subscribe();
     tokio::spawn(load_static_data(data_tx));
     let discover: Discover = Arc::new(|| -> BoxFuture<'static, Option<LcuCredentials>> {
         Box::pin(discover_credentials())
@@ -322,17 +380,21 @@ fn setup(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>> {
 
     let (command_tx, command_rx) = mpsc::channel(16);
     let (state_tx, state_rx) = watch::channel(initial_state(bracket));
+    let (data_tx, data_rx) = watch::channel(Arc::new(StaticData::default()));
     app.manage(Core {
         settings: settings.clone(),
         config_dir,
         commands: command_tx,
         state: state_rx,
+        static_data: data_rx,
+        profiles: ProfileClient::new(settings.clone()),
     });
     tauri::async_runtime::spawn(run_core(
         app.handle().clone(),
         settings,
         command_rx,
         state_tx,
+        data_tx,
     ));
 
     tauri::async_runtime::spawn(updater::run_periodic(app.handle().clone()));
@@ -370,6 +432,11 @@ fn main() {
             set_role,
             get_settings,
             set_settings,
+            get_my_riot_id,
+            get_catalog,
+            get_profile,
+            get_history,
+            get_lp,
             updater::check_update,
             updater::install_update
         ])

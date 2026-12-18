@@ -6,9 +6,11 @@ pub mod connection;
 pub mod credentials;
 pub mod importer;
 pub mod orchestrator;
+pub mod profile_client;
 pub mod ranked;
 pub mod static_data;
 pub mod stats_client;
+pub mod summoner;
 pub mod tls;
 
 pub use champselect::derive_selection;
@@ -19,7 +21,9 @@ pub use importer::{import_all, import_item_set, import_runes, import_spells, pag
 pub use orchestrator::{
     spawn_orchestrator, Command, Importer, ImporterFactory, LcuImporter, LcuRank, RankSource,
 };
+pub use profile_client::ProfileClient;
 pub use ranked::fetch_solo_tier;
 pub use static_data::StaticData;
 pub use stats_client::{normalize_server_url, StatsClient, StatsError, StatsSource};
+pub use summoner::{fetch_current_riot_id, resolve_my_riot_id, riot_id_of};
 pub use tls::ensure_crypto_provider;

@@ -1,7 +1,7 @@
 //! Data Dragon static data (fr_FR): champion, rune, item and summoner spell
 //! names and image URLs.
 
-use hpl_shared::{ChampionStats, Labels};
+use hpl_shared::{Catalog, ChampionStats, Labels};
 use serde_json::Value;
 use std::collections::HashMap;
 use std::time::Duration;
@@ -191,6 +191,46 @@ impl StaticData {
             .get(&id)
             .map(|c| c.name.clone())
             .unwrap_or_else(|| format!("Champion {id}"))
+    }
+
+    /// Every champion, item, spell and rune with its image URL (profile and
+    /// history screens). Ids without a known icon have a name only.
+    pub fn catalog(&self) -> Catalog {
+        let version = &self.version;
+        Catalog {
+            version: version.clone(),
+            champion_names: self
+                .champions
+                .iter()
+                .map(|(id, c)| (*id, c.name.clone()))
+                .collect(),
+            champion_images: self
+                .champions
+                .iter()
+                .map(|(id, c)| {
+                    let url = format!("{IMAGE_BASE}/cdn/{version}/img/champion/{}.png", c.key);
+                    (*id, url)
+                })
+                .collect(),
+            item_names: self.items.clone(),
+            item_icons: self
+                .items
+                .keys()
+                .map(|id| (*id, format!("{IMAGE_BASE}/cdn/{version}/img/item/{id}.png")))
+                .collect(),
+            spell_names: self.spells.clone(),
+            spell_icons: self
+                .spell_images
+                .iter()
+                .map(|(id, full)| (*id, format!("{IMAGE_BASE}/cdn/{version}/img/spell/{full}")))
+                .collect(),
+            rune_names: self.runes.clone(),
+            rune_icons: self
+                .rune_icons
+                .iter()
+                .map(|(id, path)| (*id, format!("{IMAGE_BASE}/cdn/img/{path}")))
+                .collect(),
+        }
     }
 
     /// Names and image URLs for the champion and, when given, for every rune /

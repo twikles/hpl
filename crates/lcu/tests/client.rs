@@ -18,6 +18,11 @@ async fn get_current_summoner_ok() {
         .unwrap();
     assert_eq!(v["summonerId"], 4242);
     assert_eq!(client.credentials(), &fake.creds);
+    let id = hpl_lcu::fetch_current_riot_id(&client).await.unwrap();
+    assert_eq!(
+        (id.game_name.as_str(), id.tag_line.as_str()),
+        ("Fake", "EUW")
+    );
     fake.stop().await;
 }
 

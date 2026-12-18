@@ -1,0 +1,105 @@
+//! ProfileClient against a wiremock hpl-server (real I/O, real time).
+
+use hpl_lcu::ProfileClient;
+use hpl_shared::{
+    HistoryPage, LpHistory, LpPoint, PlayerProfile, ProfileErrorKind, RecentForm, RiotId, Settings,
+    API_KEY_HEADER,
+};
+use std::sync::{Arc, RwLock};
+use wiremock::matchers::{header, method, path, query_param};
+use wiremock::{Mock, MockServer, ResponseTemplate};
+
+fn client(url: &str, key: &str) -> ProfileClient {
+    ProfileClient::new(Arc::new(RwLock::new(Settings {
+        server_url: url.into(),
+        access_key: key.into(),
+        ..Settings::default()
+    })))
+}
+
+fn profile() -> PlayerProfile {
+    PlayerProfile {
+        puuid: "p1".into(),
+        game_name: "Le Héros".into(),
+        tag_line: "EUW".into(),
+        summoner_level: 100,
+        profile_icon_id: 7,
+        solo: None,
+        flex: None,
+        top_champions: vec![],
+        recent: RecentForm { games: 0, wins: 0 },
+    }
+}
+
+#[tokio::test]
+async fn profile_encodes_the_riot_id_and_sends_the_key() {
+    let server = MockServer::start().await;
+    Mock::given(method("GET"))
+        .and(path("/v1/profile/Le%20H%C3%A9ros/EUW"))
+        .and(header(API_KEY_HEADER, "secret"))
+        .respond_with(ResponseTemplate::new(200).set_body_json(profile()))
+        .expect(1)
+        .mount(&server)
+        .await;
+    let c = client(&format!("{}/", server.uri()), "secret");
+    let id = RiotId::parse("Le Héros#EUW").unwrap();
+    assert_eq!(c.profile(&id).await.unwrap(), profile());
+}
+
+#[tokio::test]
+async fn history_and_lp_paths() {
+    let server = MockServer::start().await;
+    let page = HistoryPage {
+        puuid: "p1".into(),
+        start: 20,
+        matches: vec![],
+        has_more: false,
+    };
+    Mock::given(method("GET"))
+        .and(path("/v1/history/p1"))
+        .and(query_param("start", "20"))
+        .and(query_param("count", "20"))
+        .respond_with(ResponseTemplate::new(200).set_body_json(&page))
+        .expect(1)
+        .mount(&server)
+        .await;
+    let lp = LpHistory {
+        puuid: "p1".into(),
+        points: vec![LpPoint {
+            at: 1,
+            tier: "GOLD".into(),
+            division: "I".into(),
+            lp: 50,
+            wins: 1,
+            losses: 2,
+        }],
+    };
+    Mock::given(method("GET"))
+        .and(path("/v1/lp/p1"))
+        .respond_with(ResponseTemplate::new(200).set_body_json(&lp))
+        .expect(1)
+        .mount(&server)
+        .await;
+    let c = client(&server.uri(), "");
+    assert_eq!(c.history("p1", 20, 20).await.unwrap(), page);
+    assert_eq!(c.lp("p1").await.unwrap(), lp);
+}
+
+#[tokio::test]
+async fn not_found_and_unreachable() {
+    let server = MockServer::start().await;
+    Mock::given(method("GET"))
+        .respond_with(
+            ResponseTemplate::new(404)
+                .set_body_json(serde_json::json!({"error": "not_found", "message": "x"})),
+        )
+        .mount(&server)
+        .await;
+    let c = client(&server.uri(), "");
+    let id = RiotId::parse("Personne#EUW").unwrap();
+    assert_eq!(c.profile(&id).await, Err(ProfileErrorKind::NotFound));
+    let c = client("http://127.0.0.1:9", "");
+    assert_eq!(c.lp("p1").await, Err(ProfileErrorKind::Unreachable));
+    let c = client("", "");
+    assert_eq!(c.lp("p1").await, Err(ProfileErrorKind::Unreachable));
+}
