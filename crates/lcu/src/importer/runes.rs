@@ -39,42 +39,47 @@ pub async fn import_runes(lcu: &LcuClient, title: &str, page: &RunePage) -> Resu
         .and_then(Value::as_u64)
         .ok_or_else(|| LcuError::Import("inventory has no valid ownedPageCount".into()))?;
     let editable = pages.iter().filter(|p| flag(p, "isEditable")).count() as u64;
-    if editable >= owned {
-        // The only page we may ever sacrifice: the current, editable one.
-        let editable_pages = || pages.iter().filter(|p| flag(p, "isEditable"));
-        let current = editable_pages()
-            .find(|p| flag(p, "current"))
-            .or_else(|| editable_pages().find(|p| flag(p, "isActive")));
-        let current = current.filter(|p| flag(p, "isDeletable")).and_then(id_of);
-        match current {
-            Some(id) => delete_page(lcu, id).await?,
-            None => {
-                return Err(LcuError::Import(
-                    "no free rune page slot and the current page is not editable and deletable"
-                        .into(),
-                ))
-            }
-        }
-    }
 
-    // 3. Create ours.
     let perks: Vec<u32> = page
         .perk_ids
         .iter()
         .chain(page.shard_ids.iter())
         .copied()
         .collect();
-    lcu.send(
-        Method::POST,
-        "/lol-perks/v1/pages",
-        Some(&json!({
-            "name": title,
-            "primaryStyleId": page.primary_style_id,
-            "subStyleId": page.sub_style_id,
-            "selectedPerkIds": perks,
-            "current": true,
-        })),
-    )
-    .await?;
+    let mut body = json!({
+        "name": title,
+        "primaryStyleId": page.primary_style_id,
+        "subStyleId": page.sub_style_id,
+        "selectedPerkIds": perks,
+        "current": true,
+    });
+
+    if editable >= owned {
+        // No free slot. The only page we may ever overwrite: the current,
+        // editable one. It is replaced in place (PUT, same id), so a failure
+        // leaves the user's page as it was — it is never deleted first.
+        let editable_pages = || pages.iter().filter(|p| flag(p, "isEditable"));
+        let current = editable_pages()
+            .find(|p| flag(p, "current"))
+            .or_else(|| editable_pages().find(|p| flag(p, "isActive")));
+        let current = current.filter(|p| flag(p, "isDeletable")).and_then(id_of);
+        let Some(id) = current else {
+            return Err(LcuError::Import(
+                "no free rune page slot and the current page is not editable and deletable".into(),
+            ));
+        };
+        body["id"] = json!(id);
+        lcu.send(
+            Method::PUT,
+            &format!("/lol-perks/v1/pages/{id}"),
+            Some(&body),
+        )
+        .await?;
+        return Ok(());
+    }
+
+    // 3. Create ours in the free slot.
+    lcu.send(Method::POST, "/lol-perks/v1/pages", Some(&body))
+        .await?;
     Ok(())
 }

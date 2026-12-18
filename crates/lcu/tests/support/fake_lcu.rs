@@ -33,9 +33,19 @@ pub struct FakeState {
     pub session: Option<Value>,
     pub my_selection: Option<Value>,
     pub fail_post_pages: bool,
+    /// Test knob: `PUT /lol-perks/v1/pages/{id}` answers 500.
+    pub fail_put_pages: bool,
+    /// Ids passed to `DELETE /lol-perks/v1/pages/{id}`, in order.
+    pub deleted_page_ids: Vec<u64>,
     /// Test knob: serve an inventory without `ownedPageCount`.
     pub omit_owned_page_count: bool,
     next_page_id: u64,
+}
+
+impl FakeState {
+    pub fn clone_pages(&self) -> Vec<Value> {
+        self.pages.clone()
+    }
 }
 
 pub struct FakeLcu {
@@ -100,7 +110,7 @@ impl FakeLcu {
             .route("/lol-perks/v1/pages", get(get_pages).post(post_page))
             .route(
                 "/lol-perks/v1/pages/{id}",
-                axum::routing::delete(delete_page),
+                axum::routing::delete(delete_page).put(put_page),
             )
             .route("/lol-perks/v1/inventory", get(inventory))
             .route("/lol-summoner/v1/current-summoner", get(current_summoner))
@@ -243,8 +253,36 @@ async fn post_page(State(s): State<Shared>, Json(mut body): Json<Value>) -> Resp
     Json(body).into_response()
 }
 
+/// Like the LCU: overwrites the page's fields in place, keeping its id.
+async fn put_page(
+    State(s): State<Shared>,
+    Path(id): Path<u64>,
+    Json(body): Json<Value>,
+) -> StatusCode {
+    let mut st = lock(&s);
+    if st.fail_put_pages {
+        return StatusCode::INTERNAL_SERVER_ERROR;
+    }
+    let Some(page) = st
+        .pages
+        .iter_mut()
+        .find(|p| p.get("id").and_then(Value::as_u64) == Some(id))
+    else {
+        return StatusCode::NOT_FOUND;
+    };
+    if let (Some(dst), Some(src)) = (page.as_object_mut(), body.as_object()) {
+        for (k, v) in src {
+            if k != "id" {
+                dst.insert(k.clone(), v.clone());
+            }
+        }
+    }
+    StatusCode::CREATED
+}
+
 async fn delete_page(State(s): State<Shared>, Path(id): Path<u64>) -> StatusCode {
     let mut st = lock(&s);
+    st.deleted_page_ids.push(id);
     let before = st.pages.len();
     st.pages
         .retain(|p| p.get("id").and_then(Value::as_u64) != Some(id));

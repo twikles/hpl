@@ -100,7 +100,39 @@ async fn replaces_current_page_when_no_slot_free() {
     import_runes(&lcu, "HPL · Ahri Mid", &rune_page())
         .await
         .unwrap();
-    assert_eq!(names(&fake), vec!["A", "HPL · Ahri Mid"]);
+    let st = fake.state.lock().unwrap().clone_pages();
+    // A untouched; B overwritten in place (same id, never deleted).
+    assert_eq!(st[0], page(1, "A", false));
+    assert_eq!(st[1]["id"], 2);
+    assert_eq!(st[1]["name"], "HPL · Ahri Mid");
+    assert_eq!(st[1]["primaryStyleId"], 8100);
+    assert_eq!(st[1]["subStyleId"], 8200);
+    assert_eq!(
+        st[1]["selectedPerkIds"],
+        json!([8112, 8126, 8138, 8135, 8226, 8236, 5008, 5008, 5001])
+    );
+    assert_eq!(st[1]["current"], true);
+    assert_eq!(
+        fake.state.lock().unwrap().deleted_page_ids,
+        Vec::<u64>::new()
+    );
+    fake.stop().await;
+}
+
+#[tokio::test]
+async fn failed_replace_leaves_user_page_untouched() {
+    let fake = FakeLcu::start().await;
+    {
+        let mut st = fake.state.lock().unwrap();
+        st.owned_page_count = 2;
+        st.fail_put_pages = true;
+        st.pages = vec![page(1, "A", false), page(2, "B", true)];
+    }
+    let lcu = LcuClient::new(&fake.creds);
+    let err = import_runes(&lcu, "HPL · Ahri Mid", &rune_page()).await;
+    assert!(err.is_err());
+    let st = fake.state.lock().unwrap().clone_pages();
+    assert_eq!(st, vec![page(1, "A", false), page(2, "B", true)]);
     fake.stop().await;
 }
 
