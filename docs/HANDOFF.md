@@ -73,8 +73,7 @@ Cette session n'est plus utilisée : l'utilisateur continue dans une autre sessi
   « Installer et redémarrer » installe 0.3.1, relance l'appli avec la fenêtre visible et garde les
   réglages. Vérifier aussi que la Release v0.3.1 contient `.exe`, `.exe.sig` et `latest.json`
   (`gh api repos/twikles/hpl/releases/tags/v0.3.1`). Si la CI a échoué, regarder le run de `main`.
-- Le serveur de stats du PC Windows doit être en version ≥ 0.3.0 (Profil/Historique) ; l'installateur
-  `scripts/installer-serveur-windows.ps1` le met à jour et programme une tâche nocturne à 5 h.
+- Le serveur ne tourne plus sur le PC Windows (voir « Hébergement »).
 
 ### Tâche de nuit (scheduled task `trig_01NUQ3ao21fDEcYF6XfCQaa2`, « HPL amélioration continue »)
 Tous les jours à 2 h 34 (Europe/Paris), session fraîche : prend UNE tâche libre de `docs/ROADMAP.md`
@@ -99,6 +98,4 @@ Le job Windows ne tourne que pour les publications (pas sur les PR), ce qui gard
 
 ### Idées en attente
 - Récolte d'une 2ᵉ région (Corée) avec la même clé (quotas par région), choix de région dans l'appli.
-- Pour la VM : l'utilisateur ouvrira une session Claude (remote control) sur la machine qui héberge
-  son hyperviseur ; suivre « Migration vers la VM Linux » ci-dessus. Pas de règles imposées par lui
-  pour cette session, mais rester prudent : ne créer/modifier que la nouvelle VM.
+- (Fait le 18/12) La VM : finalement un conteneur Hyperlite `hpl` sur antho, voir « État actuel ».
