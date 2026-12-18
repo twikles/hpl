@@ -1,5 +1,5 @@
 use std::collections::{HashMap, VecDeque};
-use std::sync::atomic::{AtomicUsize, Ordering};
+use std::sync::atomic::{AtomicU64, AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex, RwLock};
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
@@ -186,6 +186,29 @@ fn banned_champions(info: &Value) -> Vec<u32> {
         .collect()
 }
 
+/// Work done since the server started, shared with `/v1/meta`.
+#[derive(Debug, Default)]
+pub struct CrawlCounters {
+    players_crawled: AtomicU64,
+    matches_stored: AtomicU64,
+    matches_skipped: AtomicU64,
+}
+
+impl CrawlCounters {
+    /// `(players crawled, matches stored, matches skipped)`.
+    pub fn snapshot(&self) -> (u64, u64, u64) {
+        (
+            self.players_crawled.load(Ordering::Relaxed),
+            self.matches_stored.load(Ordering::Relaxed),
+            self.matches_skipped.load(Ordering::Relaxed),
+        )
+    }
+
+    fn bump(counter: &AtomicU64) {
+        counter.fetch_add(1, Ordering::Relaxed);
+    }
+}
+
 struct Schedule {
     last_seed: Option<Instant>,
     last_prune: Option<Instant>,
@@ -213,6 +236,7 @@ pub struct Crawler<R: RiotApi> {
     ddragon: Arc<DDragon>,
     cfg: Config,
     status: Arc<RwLock<CrawlerStatus>>,
+    counters: Arc<CrawlCounters>,
     /// Tier turns (see [`TIER_WEIGHTS`]) and position in them (see
     /// [`Crawler::next_player`]).
     schedule: Vec<Tier>,
@@ -229,6 +253,7 @@ impl<R: RiotApi> Crawler<R> {
             ddragon,
             cfg,
             status: Arc::new(RwLock::new(CrawlerStatus::Idle)),
+            counters: Arc::new(CrawlCounters::default()),
             schedule: tier_schedule(),
             tier_cursor: AtomicUsize::new(0),
             seed_queue: Mutex::new(VecDeque::new()),
@@ -237,6 +262,10 @@ impl<R: RiotApi> Crawler<R> {
 
     pub fn status_handle(&self) -> Arc<RwLock<CrawlerStatus>> {
         self.status.clone()
+    }
+
+    pub fn counters_handle(&self) -> Arc<CrawlCounters> {
+        self.counters.clone()
     }
 
     fn set_status(&self, s: CrawlerStatus) {
@@ -409,8 +438,11 @@ impl<R: RiotApi> Crawler<R> {
                 continue;
             }
             match self.process_match(&id, tier, &allowed, &items).await {
-                Ok(true) => stored += 1,
-                Ok(false) => {}
+                Ok(true) => {
+                    stored += 1;
+                    CrawlCounters::bump(&self.counters.matches_stored);
+                }
+                Ok(false) => CrawlCounters::bump(&self.counters.matches_skipped),
                 Err(CrawlError::Riot(e)) if is_auth(&e) => {
                     self.note(&e);
                     return Err(e.into());
@@ -428,6 +460,7 @@ impl<R: RiotApi> Crawler<R> {
             }
         }
         self.repo.mark_player_crawled(&puuid, now_secs())?;
+        CrawlCounters::bump(&self.counters.players_crawled);
         self.set_status(if rate_limited {
             CrawlerStatus::RateLimited
         } else {
@@ -781,6 +814,8 @@ mod tests {
         assert_eq!(e.repo.ban_count("26.10", 11, Bracket::All).unwrap(), 1);
         assert_eq!(e.repo.ban_count("26.10", 22, Bracket::All).unwrap(), 1);
         assert_eq!(e.repo.patches().unwrap(), ["26.10"]);
+        // 1 stored; the other queue and the old patch were skipped.
+        assert_eq!(e.crawler.counters_handle().snapshot(), (1, 1, 2));
         assert_eq!(
             *e.crawler.status_handle().read().unwrap(),
             CrawlerStatus::Ok
