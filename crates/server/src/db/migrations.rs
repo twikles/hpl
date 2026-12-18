@@ -150,9 +150,11 @@ fn has_column(conn: &Connection, table: &str, column: &str) -> Result<bool> {
 
 /// Before the date index existed, `match_summaries` was also filled by the
 /// crawler (about 4 KB per crawled match). It is only a cache, so an old table
-/// (no index yet) is dropped: a metadata operation whose pages go back to the
-/// free list, without VACUUM or any long scan. The table is then recreated
-/// with its index and filled again by history requests only.
+/// (no index yet) is dropped, once, at startup: SQLite frees every page of the
+/// table synchronously, so a large legacy table can delay that one startup,
+/// and the file does not shrink (the pages are reused). No VACUUM, no scan.
+/// The table is then recreated with its index and filled again by history
+/// requests only.
 fn drop_crawler_summaries(conn: &Connection) -> Result<()> {
     let exists: bool = conn.query_row(
         "SELECT EXISTS(SELECT 1 FROM sqlite_master WHERE type='table' AND name='match_summaries')",
