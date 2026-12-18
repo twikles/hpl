@@ -1,8 +1,9 @@
 use std::collections::HashMap;
+use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Arc, RwLock};
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
-use hpl_shared::CrawlerStatus;
+use hpl_shared::{CrawlerStatus, Tier, TIERS};
 use serde_json::Value;
 use tokio::time::Instant;
 use tokio_util::sync::CancellationToken;
@@ -13,8 +14,10 @@ use crate::db::{DbError, Repo};
 use crate::ddragon::{patch_of, DDragon, ItemKind};
 use crate::riot::client::{RiotApi, RiotError};
 
-/// (tier, division) pairs crawled, in order.
-pub const DIVISIONS: [(&str, &str); 7] = [
+/// (tier, division) pairs seeded, highest first: league-exp-v4 serves the
+/// apex tiers under division I. Top-down so that a seed cut short by an
+/// error (it retries from the start) still refreshes the highest tiers.
+pub const DIVISIONS: [(&str, &str); 31] = [
     ("CHALLENGER", "I"),
     ("GRANDMASTER", "I"),
     ("MASTER", "I"),
@@ -22,6 +25,30 @@ pub const DIVISIONS: [(&str, &str); 7] = [
     ("DIAMOND", "II"),
     ("DIAMOND", "III"),
     ("DIAMOND", "IV"),
+    ("EMERALD", "I"),
+    ("EMERALD", "II"),
+    ("EMERALD", "III"),
+    ("EMERALD", "IV"),
+    ("PLATINUM", "I"),
+    ("PLATINUM", "II"),
+    ("PLATINUM", "III"),
+    ("PLATINUM", "IV"),
+    ("GOLD", "I"),
+    ("GOLD", "II"),
+    ("GOLD", "III"),
+    ("GOLD", "IV"),
+    ("SILVER", "I"),
+    ("SILVER", "II"),
+    ("SILVER", "III"),
+    ("SILVER", "IV"),
+    ("BRONZE", "I"),
+    ("BRONZE", "II"),
+    ("BRONZE", "III"),
+    ("BRONZE", "IV"),
+    ("IRON", "I"),
+    ("IRON", "II"),
+    ("IRON", "III"),
+    ("IRON", "IV"),
 ];
 
 const RANKED_SOLO_QUEUE: u64 = 420;
@@ -121,6 +148,8 @@ pub struct Crawler<R: RiotApi> {
     ddragon: Arc<DDragon>,
     cfg: Config,
     status: Arc<RwLock<CrawlerStatus>>,
+    /// Position in the tier rotation (see [`Crawler::next_player`]).
+    tier_cursor: AtomicUsize,
 }
 
 impl<R: RiotApi> Crawler<R> {
@@ -131,6 +160,7 @@ impl<R: RiotApi> Crawler<R> {
             ddragon,
             cfg,
             status: Arc::new(RwLock::new(CrawlerStatus::Idle)),
+            tier_cursor: AtomicUsize::new(0),
         }
     }
 
@@ -191,9 +221,28 @@ impl<R: RiotApi> Crawler<R> {
         Ok(self.crawl_next().await?.unwrap_or(0))
     }
 
+    /// Next player to crawl, with their tier. Tiers take turns (highest
+    /// first, then round-robin; tiers without players are skipped) and, inside
+    /// a tier, the least recently crawled player goes first. Without the
+    /// rotation, the never-crawled players that every seed brings in by the
+    /// thousand in the big low tiers would always come first, and the small
+    /// apex tiers would never be crawled again.
+    fn next_player(&self) -> Result<Option<(String, Tier)>, DbError> {
+        let start = self.tier_cursor.load(Ordering::Relaxed);
+        for step in 0..TIERS.len() {
+            let turn = (start + step) % TIERS.len();
+            let tier = TIERS[TIERS.len() - 1 - turn];
+            if let Some(puuid) = self.repo.next_player_in(tier)? {
+                self.tier_cursor.store(turn + 1, Ordering::Relaxed);
+                return Ok(Some((puuid, tier)));
+            }
+        }
+        Ok(None)
+    }
+
     /// `None` when there is no player to crawl.
     async fn crawl_next(&self) -> Result<Option<usize>, CrawlError> {
-        let Some(puuid) = self.repo.next_player()? else {
+        let Some((puuid, tier)) = self.next_player()? else {
             return Ok(None);
         };
         let (_, allowed) = self.patches().await?;
@@ -219,7 +268,7 @@ impl<R: RiotApi> Crawler<R> {
             if self.repo.has_match(&id)? {
                 continue;
             }
-            match self.process_match(&id, &allowed, &items).await {
+            match self.process_match(&id, tier, &allowed, &items).await {
                 Ok(true) => stored += 1,
                 Ok(false) => {}
                 Err(CrawlError::Riot(e)) if is_auth(&e) => {
@@ -248,9 +297,16 @@ impl<R: RiotApi> Crawler<R> {
     }
 
     /// Fetches and stores one match; `Ok(false)` when it is skipped (marked seen).
+    ///
+    /// The match is stored with `tier`, the tier of the player whose match
+    /// list it came from. This approximates the game's rank: matchmaking pairs
+    /// players of similar MMR, but the other nine may sit a tier above or
+    /// below. A match reached through several players keeps the tier of the
+    /// first one crawled (already-known matches are skipped).
     async fn process_match(
         &self,
         id: &str,
+        tier: Tier,
         allowed: &[String],
         items: &HashMap<u32, ItemKind>,
     ) -> Result<bool, CrawlError> {
@@ -265,7 +321,7 @@ impl<R: RiotApi> Crawler<R> {
         let builds = extract_builds(&m, &timeline, items);
         let created = info["gameCreation"].as_i64().unwrap_or(0);
         self.repo
-            .insert_match(id, &patch, created, &builds, &banned_champions(info))?;
+            .insert_match(id, &patch, tier, created, &builds, &banned_champions(info))?;
         Ok(true)
     }
 
@@ -348,6 +404,7 @@ mod tests {
 
     use super::*;
     use crate::riot::client::LeagueEntry;
+    use hpl_shared::{Bracket, Tier};
 
     #[derive(Default)]
     struct Script {
@@ -431,9 +488,13 @@ mod tests {
     }
 
     fn entry(puuid: &str) -> LeagueEntry {
+        entry_in(puuid, "DIAMOND")
+    }
+
+    fn entry_in(puuid: &str, tier: &str) -> LeagueEntry {
         LeagueEntry {
             puuid: puuid.into(),
-            tier: "DIAMOND".into(),
+            tier: tier.into(),
             rank: "I".into(),
         }
     }
@@ -519,7 +580,8 @@ mod tests {
         let calls = e.fake.calls();
         assert!(calls.contains(&"league CHALLENGER/I/2".to_string()));
         assert!(!calls.contains(&"league CHALLENGER/I/3".to_string()));
-        assert_eq!(calls.len(), 8, "{calls:?}"); // 2 for challenger + 1 per other division
+        // 2 for challenger + 1 per other division (3 apex + 7 tiers x 4).
+        assert_eq!(calls.len(), 32, "{calls:?}");
         let mut seen = vec![];
         for at in 1..=2 {
             let p = e.repo.next_player().unwrap().unwrap();
@@ -556,11 +618,11 @@ mod tests {
         let start = e.fake.with(|s| s.start_times[0]);
         let lookback = 7 * 86_400;
         assert!((secs - lookback - 2..=secs - lookback + 5).contains(&start));
-        assert_eq!(e.repo.match_count("26.10").unwrap(), 1);
+        assert_eq!(e.repo.match_count("26.10", Bracket::All).unwrap(), 1);
         assert!(e.repo.has_match("EUW1_2").unwrap());
         assert!(e.repo.has_match("EUW1_3").unwrap());
-        assert_eq!(e.repo.ban_count("26.10", 11).unwrap(), 1);
-        assert_eq!(e.repo.ban_count("26.10", 22).unwrap(), 1);
+        assert_eq!(e.repo.ban_count("26.10", 11, Bracket::All).unwrap(), 1);
+        assert_eq!(e.repo.ban_count("26.10", 22, Bracket::All).unwrap(), 1);
         assert_eq!(e.repo.patches().unwrap(), ["26.10"]);
         assert_eq!(
             *e.crawler.status_handle().read().unwrap(),
@@ -669,7 +731,9 @@ mod tests {
         e.repo
             .upsert_players(&[("p1".into(), "DIAMOND".into())])
             .unwrap();
-        e.repo.insert_match("old", "20.1", 1, &[], &[]).unwrap();
+        e.repo
+            .insert_match("old", "20.1", Tier::Diamond, 1, &[], &[])
+            .unwrap();
         let fake = e.fake.clone();
         let repo = e.repo.clone();
         let cancel = CancellationToken::new();
@@ -684,9 +748,13 @@ mod tests {
     #[tokio::test(start_paused = true)]
     async fn run_seeds_prunes_crawls_and_idles_without_players() {
         let e = env().await;
-        e.repo.insert_match("old", "20.1", 1, &[], &[]).unwrap();
+        e.repo
+            .insert_match("old", "20.1", Tier::Diamond, 1, &[], &[])
+            .unwrap();
         // Newest known patch before the current one is kept as "previous".
-        e.repo.insert_match("prev", "26.8", 1, &[], &[]).unwrap();
+        e.repo
+            .insert_match("prev", "26.8", Tier::Diamond, 1, &[], &[])
+            .unwrap();
         e.fake.with(|s| {
             s.league.insert("DIAMOND/I/1".into(), vec![entry("p1")]);
             s.ids.push_back(Ok(vec!["EUW1_1".into()]));
@@ -705,5 +773,88 @@ mod tests {
             .await
             .unwrap()
             .unwrap();
+    }
+
+    #[test]
+    fn divisions_cover_every_tier_top_down() {
+        assert_eq!(DIVISIONS.len(), 31);
+        assert_eq!(DIVISIONS[0], ("CHALLENGER", "I"));
+        assert_eq!(DIVISIONS[30], ("IRON", "IV"));
+        for t in hpl_shared::TIERS {
+            let n = DIVISIONS.iter().filter(|(x, _)| *x == t.as_riot()).count();
+            let apex = t >= Tier::Master;
+            assert_eq!(n, if apex { 1 } else { 4 }, "{t:?}");
+        }
+        // Highest first: a seed cut short by an error still has the top tiers.
+        let ranks: Vec<u8> = DIVISIONS
+            .iter()
+            .map(|(t, _)| Tier::from_riot(t).unwrap().rank())
+            .collect();
+        assert!(ranks.windows(2).all(|w| w[0] >= w[1]), "{ranks:?}");
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn seed_stores_each_player_tier() {
+        let e = env().await;
+        e.fake.with(|s| {
+            s.league
+                .insert("GOLD/II/1".into(), vec![entry_in("g", "GOLD")]);
+            s.league
+                .insert("IRON/IV/1".into(), vec![entry_in("i", "IRON")]);
+        });
+        e.crawler.seed().await.unwrap();
+        assert!(e.fake.calls().contains(&"league IRON/IV/1".to_string()));
+        assert_eq!(
+            e.repo.next_player_in(Tier::Gold).unwrap().as_deref(),
+            Some("g")
+        );
+        assert_eq!(
+            e.repo.next_player_in(Tier::Iron).unwrap().as_deref(),
+            Some("i")
+        );
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn match_gets_the_tier_of_the_crawled_player() {
+        let e = env().await;
+        e.repo
+            .upsert_players(&[("g".into(), "GOLD".into())])
+            .unwrap();
+        e.fake.with(|s| {
+            s.ids.push_back(Ok(vec!["EUW1_1".into()]));
+            s.matches
+                .insert("EUW1_1".into(), Ok(match_json("EUW1_1", 420, "26.10.1.1")));
+        });
+        assert_eq!(e.crawler.crawl_one_player().await.unwrap(), 1);
+        assert_eq!(e.repo.match_count("26.10", Bracket::All).unwrap(), 1);
+        assert_eq!(e.repo.match_count("26.10", Bracket::Gold).unwrap(), 1);
+        assert_eq!(e.repo.match_count("26.10", Bracket::Platinum).unwrap(), 0);
+        assert_eq!(e.repo.ban_count("26.10", 11, Bracket::Gold).unwrap(), 1);
+        assert_eq!(e.repo.ban_count("26.10", 11, Bracket::Platinum).unwrap(), 0);
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn crawl_rotates_tiers_so_a_big_tier_never_starves_a_small_one() {
+        let e = env().await;
+        // Many never-crawled iron players, one master already crawled once:
+        // least-recently-crawled alone would crawl every iron player first.
+        let iron: Vec<(String, String)> = (0..20)
+            .map(|i| (format!("iron{i:02}"), "IRON".to_string()))
+            .collect();
+        e.repo.upsert_players(&iron).unwrap();
+        e.repo
+            .upsert_players(&[("m".into(), "MASTER".into())])
+            .unwrap();
+        e.repo.mark_player_crawled("m", 1).unwrap();
+        for _ in 0..4 {
+            e.crawler.crawl_one_player().await.unwrap();
+        }
+        let crawled: Vec<String> = e
+            .fake
+            .calls()
+            .into_iter()
+            .filter_map(|c| c.strip_prefix("ids ").map(String::from))
+            .collect();
+        assert_eq!(crawled, ["m", "iron00", "m", "iron01"]);
     }
 }

@@ -1,5 +1,5 @@
 use crate::types::BuildRow;
-use hpl_shared::{ChampionStats, Rated, Role, RunePage, Skill};
+use hpl_shared::{Bracket, ChampionStats, Rated, Role, RunePage, Skill};
 use std::collections::BTreeMap;
 
 pub struct AggContext {
@@ -7,6 +7,8 @@ pub struct AggContext {
     pub role: Role,
     pub patch: String,
     pub from_previous_patch: bool,
+    /// Rank bracket of `rows`; `match_count` and `ban_count` cover the same pool.
+    pub bracket: Bracket,
     pub min_games: u32,
     pub match_count: u64,
     pub ban_count: u64,
@@ -235,6 +237,7 @@ pub fn aggregate(rows: &[BuildRow], ctx: &AggContext) -> Option<ChampionStats> {
         boots,
         skill_path,
         skill_max_order: most_common_max_order(rows),
+        bracket: ctx.bracket,
     })
 }
 
@@ -290,6 +293,7 @@ mod tests {
             role: Role::Mid,
             patch: "14.1".into(),
             from_previous_patch: false,
+            bracket: Bracket::Gold,
             min_games: 100,
             match_count,
             ban_count,
@@ -368,6 +372,7 @@ mod tests {
         assert_eq!(s.skill_path.value.len(), 11);
         assert_eq!(s.skill_max_order, [Q, W, E]);
         assert_eq!(s.boots.unwrap().value, 3020);
+        assert_eq!(s.bracket, Bracket::Gold);
     }
 
     #[test]

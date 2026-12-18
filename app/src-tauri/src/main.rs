@@ -11,9 +11,9 @@ mod updater;
 use futures_util::future::BoxFuture;
 use hpl_lcu::{
     discover_credentials, ensure_crypto_provider, spawn_connection, spawn_orchestrator, Command,
-    Discover, ImporterFactory, LcuCredentials, LcuImporter, StaticData, StatsClient,
+    Discover, ImporterFactory, LcuCredentials, LcuImporter, LcuRank, StaticData, StatsClient,
 };
-use hpl_shared::{AppState, LcuState, Role, Settings};
+use hpl_shared::{AppState, Bracket, LcuState, Role, Settings};
 use serde::Serialize;
 use settings::SettingsError;
 use std::path::PathBuf;
@@ -81,12 +81,20 @@ fn get_settings(core: State<'_, Core>) -> Settings {
         .clone()
 }
 
+/// Les stats affichées doivent être redemandées : l'adresse, la clé (une
+/// erreur due à une mauvaise adresse ou clé disparaît sans attendre) ou le
+/// rang des stats a changé.
+fn needs_refresh(old: &Settings, new: &Settings) -> bool {
+    old.server_url != new.server_url
+        || old.access_key != new.access_key
+        || old.stats_bracket != new.stats_bracket
+}
+
 /// Normalise l'adresse du serveur, enregistre sur disque, puis applique tout
 /// de suite (client de stats et orchestrateur lisent le même `Arc`),
-/// relance-au-démarrage compris. Si l'adresse ou la clé change, redemande
-/// les stats affichées (une erreur due à une mauvaise adresse ou clé
-/// disparaît sans attendre). Si
-/// l'écriture échoue, rien ne change et l'erreur remonte à l'UI.
+/// relance-au-démarrage compris, et redemande les stats si besoin
+/// ([`needs_refresh`]). Si l'écriture échoue, rien ne change et l'erreur
+/// remonte à l'UI.
 #[tauri::command]
 async fn set_settings(
     app: AppHandle,
@@ -96,15 +104,14 @@ async fn set_settings(
     let settings = settings::normalize(settings);
     settings::save(&core.config_dir, &settings)?;
     let launch = settings.launch_at_startup;
-    let server_changed = {
+    let refresh = {
         let mut current = core.settings.write().unwrap_or_else(|e| e.into_inner());
-        let changed =
-            current.server_url != settings.server_url || current.access_key != settings.access_key;
+        let refresh = needs_refresh(&current, &settings);
         *current = settings;
-        changed
+        refresh
     };
     apply_autostart(&app, launch);
-    if server_changed {
+    if refresh {
         send(&core, Command::Refresh).await?;
     }
     Ok(())
@@ -117,7 +124,7 @@ async fn send(core: &Core, command: Command) -> Result<(), CommandError> {
         .map_err(|_| CommandError::CoreStopped)
 }
 
-fn initial_state() -> AppState {
+fn initial_state(bracket: Bracket) -> AppState {
     AppState {
         lcu: LcuState::Disconnected,
         selection: None,
@@ -128,6 +135,7 @@ fn initial_state() -> AppState {
         last_import: None,
         labels: None,
         patch: None,
+        bracket,
     }
 }
 
@@ -209,7 +217,15 @@ async fn run_core(
     let events = spawn_connection(discover, DISCOVER_POLL, CancellationToken::new());
     let stats = Arc::new(StatsClient::new(settings.clone()));
     let importer_for: ImporterFactory<LcuImporter> = Arc::new(LcuImporter);
-    let mut rx = spawn_orchestrator(events, commands, stats, importer_for, data, settings);
+    let mut rx = spawn_orchestrator(
+        events,
+        commands,
+        stats,
+        importer_for,
+        Arc::new(LcuRank),
+        data,
+        settings,
+    );
     loop {
         let current = rx.borrow_and_update().clone();
         if let Err(e) = app.emit(STATE_EVENT, &current) {
@@ -300,10 +316,12 @@ fn setup(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>> {
     let config_dir = app.path().app_config_dir()?;
     let loaded = settings::load(&config_dir);
     apply_autostart(app.handle(), loaded.launch_at_startup);
+    // Auto avant de connaître le rang du joueur : tous les rangs.
+    let bracket = Bracket::resolve(loaded.stats_bracket, None);
     let settings = Arc::new(RwLock::new(loaded));
 
     let (command_tx, command_rx) = mpsc::channel(16);
-    let (state_tx, state_rx) = watch::channel(initial_state());
+    let (state_tx, state_rx) = watch::channel(initial_state(bracket));
     app.manage(Core {
         settings: settings.clone(),
         config_dir,
@@ -363,6 +381,27 @@ fn main() {
 mod tests {
     use super::*;
     use std::io::Write;
+
+    #[test]
+    fn refresh_when_server_key_or_bracket_changes() {
+        let old = Settings::default();
+        assert!(!needs_refresh(&old, &old.clone()));
+        let other = |f: fn(&mut Settings)| {
+            let mut s = old.clone();
+            f(&mut s);
+            s
+        };
+        assert!(needs_refresh(
+            &old,
+            &other(|s| s.server_url = "http://nas".into())
+        ));
+        assert!(needs_refresh(&old, &other(|s| s.access_key = "k".into())));
+        assert!(needs_refresh(
+            &old,
+            &other(|s| s.stats_bracket = Some(Bracket::Gold))
+        ));
+        assert!(!needs_refresh(&old, &other(|s| s.auto_import = false)));
+    }
 
     #[test]
     fn log_file_is_created_in_the_log_dir() {

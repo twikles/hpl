@@ -1,3 +1,4 @@
+import type { Bracket } from "./generated/Bracket";
 import type { Labels } from "./generated/Labels";
 import type { Role } from "./generated/Role";
 import type { Skill } from "./generated/Skill";
@@ -110,3 +111,20 @@ export function splashUrl(labels: Pick<Labels, "championImage" | "championSplash
 
 /** Écart d'un winrate à 50 %, de −1 (40 % ou moins) à 1 (60 % ou plus). */
 export const winrateOffset = (wr: number): number => Math.max(-1, Math.min(1, (wr - 0.5) / 0.1));
+
+/** Tranches de rang des stats, de la plus large à la plus haute (« ce rang et au-dessus »). */
+export const BRACKET_OPTIONS: readonly { value: Bracket; label: string }[] = [
+  { value: "ALL", label: "Tous" },
+  { value: "SILVER", label: "Argent+" },
+  { value: "GOLD", label: "Or+" },
+  { value: "PLATINUM", label: "Platine+" },
+  { value: "EMERALD", label: "Émeraude+" },
+  { value: "DIAMOND", label: "Diamant+" },
+  { value: "MASTER", label: "Maître+" },
+];
+
+/** Libellé court de l'en-tête : « or+ », « tous »… */
+export function bracketTag(b: Bracket): string {
+  const label = BRACKET_OPTIONS.find((o) => o.value === b)?.label ?? b;
+  return label.toLocaleLowerCase("fr-FR");
+}
