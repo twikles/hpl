@@ -30,6 +30,45 @@ pub struct Settings {
     /// Vide = non renseigné. Absent des réglages écrits avant cette option.
     #[serde(default)]
     pub my_riot_id: String,
+    /// Import the rune page. Absent des réglages écrits avant cette option (= oui).
+    #[serde(default = "default_true")]
+    pub import_runes: bool,
+    /// Import the summoner spells. Absent des réglages anciens (= oui).
+    #[serde(default = "default_true")]
+    pub import_spells: bool,
+    /// Import the item set. Absent des réglages anciens (= oui).
+    #[serde(default = "default_true")]
+    pub import_items: bool,
+}
+
+fn default_true() -> bool {
+    true
+}
+
+/// Which parts of a build an import writes (see `Settings::import_parts`).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct ImportParts {
+    pub runes: bool,
+    pub spells: bool,
+    pub items: bool,
+}
+
+impl ImportParts {
+    pub const ALL: ImportParts = ImportParts {
+        runes: true,
+        spells: true,
+        items: true,
+    };
+}
+
+impl Settings {
+    pub fn import_parts(&self) -> ImportParts {
+        ImportParts {
+            runes: self.import_runes,
+            spells: self.import_spells,
+            items: self.import_items,
+        }
+    }
 }
 
 impl std::fmt::Debug for Settings {
@@ -47,6 +86,9 @@ impl std::fmt::Debug for Settings {
             .field("launch_at_startup", &self.launch_at_startup)
             .field("stats_bracket", &self.stats_bracket)
             .field("my_riot_id", &self.my_riot_id)
+            .field("import_runes", &self.import_runes)
+            .field("import_spells", &self.import_spells)
+            .field("import_items", &self.import_items)
             .finish()
     }
 }
@@ -61,6 +103,9 @@ impl Default for Settings {
             launch_at_startup: true,
             stats_bracket: None,
             my_riot_id: String::new(),
+            import_runes: true,
+            import_spells: true,
+            import_items: true,
         }
     }
 }
@@ -86,6 +131,29 @@ mod tests {
         })
         .unwrap();
         assert!(j.contains("\"statsBracket\":\"GOLD\""), "{j}");
+    }
+
+    #[test]
+    fn old_settings_import_everything_and_parts_round_trip() {
+        let old = r#"{"serverUrl":"http://nas:8787","accessKey":"k","autoImport":true,
+            "flashKey":"F","launchAtStartup":true}"#;
+        let s: Settings = serde_json::from_str(old).unwrap();
+        assert_eq!(s.import_parts(), ImportParts::ALL);
+        let off = Settings {
+            import_items: false,
+            ..s
+        };
+        let j = serde_json::to_string(&off).unwrap();
+        assert!(j.contains("\"importItems\":false"), "{j}");
+        let back: Settings = serde_json::from_str(&j).unwrap();
+        assert_eq!(
+            back.import_parts(),
+            ImportParts {
+                runes: true,
+                spells: true,
+                items: false
+            }
+        );
     }
 
     #[test]
