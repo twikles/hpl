@@ -120,7 +120,12 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release create "$GITHUB_REF_NAME" target/release/bundle/nsis/*.exe \
-            --repo "$GITHUB_REPOSITORY" \
-            --title "HPL $GITHUB_REF_NAME" \
-            --notes "Installateur Windows de HPL. Windows peut afficher « Windows a protégé votre ordinateur » (appli non signée) : Informations complémentaires → Exécuter quand même. Dans Réglages, renseigne l'adresse du serveur et la clé d'accès."
+          # Release créée à la main sur github.com : on y ajoute l'installateur.
+          if gh release view "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            gh release upload "$GITHUB_REF_NAME" target/release/bundle/nsis/*.exe --repo "$GITHUB_REPOSITORY" --clobber
+          else
+            gh release create "$GITHUB_REF_NAME" target/release/bundle/nsis/*.exe \
+              --repo "$GITHUB_REPOSITORY" \
+              --title "HPL $GITHUB_REF_NAME" \
+              --notes "Installateur Windows de HPL. Windows peut afficher « Windows a protégé votre ordinateur » (appli non signée) : Informations complémentaires → Exécuter quand même. Dans Réglages, renseigne l'adresse du serveur et la clé d'accès."
+          fi
