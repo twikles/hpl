@@ -110,6 +110,10 @@ const BUILD_COLUMNS_V4: [(&str, &str); 12] = [
 /// the crawler never stored it, so it is deduced from `win` (winners 100,
 /// losers 200). Rows of one match are split into the right two teams; which
 /// side is blue is not known for them.
+///
+/// WARNING: for these legacy rows `team_id` is ARBITRARY (100/200 only
+/// labels the two teams). Use it as a real side (blue/red) only where
+/// `platform IS NOT NULL`, which marks rows written by the new extractor.
 fn v4_build_columns(conn: &Connection) -> Result<()> {
     for (column, ty) in BUILD_COLUMNS_V4 {
         if !has_column(conn, "builds", column)? {
