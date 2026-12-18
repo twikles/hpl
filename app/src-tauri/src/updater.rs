@@ -10,7 +10,7 @@ use std::time::Duration;
 use tauri::{AppHandle, Emitter, Manager};
 use tauri_plugin_updater::{Update, UpdaterExt};
 
-/// Évènement émis quand une mise à jour est trouvée (écouté par `bridge.ts`).
+/// Évènement émis quand une mise à jour est trouvée (écouté par `bridge/core.ts`).
 pub const UPDATE_EVENT: &str = "hpl://update";
 /// Délai avant la première vérification, pour ne pas ralentir le démarrage.
 const FIRST_CHECK_DELAY: Duration = Duration::from_secs(20);
