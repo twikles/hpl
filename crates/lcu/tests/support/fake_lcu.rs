@@ -35,6 +35,8 @@ pub struct FakeState {
     pub fail_post_pages: bool,
     /// Test knob: `PUT /lol-perks/v1/pages/{id}` answers 500.
     pub fail_put_pages: bool,
+    /// Test knob: `DELETE /lol-perks/v1/pages/{id}` answers 500 (page kept).
+    pub fail_delete_pages: bool,
     /// Ids passed to `DELETE /lol-perks/v1/pages/{id}`, in order.
     pub deleted_page_ids: Vec<u64>,
     /// Bodies received by `PUT /lol-perks/v1/pages/{id}`, in order.
@@ -289,6 +291,9 @@ async fn put_page(
 async fn delete_page(State(s): State<Shared>, Path(id): Path<u64>) -> StatusCode {
     let mut st = lock(&s);
     st.deleted_page_ids.push(id);
+    if st.fail_delete_pages {
+        return StatusCode::INTERNAL_SERVER_ERROR;
+    }
     let before = st.pages.len();
     st.pages
         .retain(|p| p.get("id").and_then(Value::as_u64) != Some(id));

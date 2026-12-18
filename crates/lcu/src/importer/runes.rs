@@ -27,7 +27,10 @@ pub async fn import_runes(lcu: &LcuClient, title: &str, page: &RunePage) -> Resu
             .and_then(Value::as_str)
             .is_some_and(|n| n.starts_with(HPL_PREFIX));
         if let (true, true, Some(id)) = (ours, flag(p, "isDeletable"), id_of(p)) {
-            delete_page(lcu, id).await?;
+            // Best effort: a failed cleanup must not cancel the import.
+            if let Err(e) = delete_page(lcu, id).await {
+                tracing::warn!("could not delete old HPL rune page {id}: {e}");
+            }
         }
     }
 
