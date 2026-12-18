@@ -1,0 +1,165 @@
+//! Versioned schema migrations. `PRAGMA user_version` holds the number of the
+//! last applied migration; each migration is one function in [`MIGRATIONS`]
+//! (index + 1 = version) and runs in its own transaction. Never edit a
+//! released migration: add a new function at the end of the list.
+
+use rusqlite::{params, Connection, OptionalExtension};
+
+use super::Result;
+
+type Migration = fn(&Connection) -> Result<()>;
+
+/// Applied in order; `MIGRATIONS[n - 1]` brings the database to version `n`.
+const MIGRATIONS: &[Migration] = &[v1_base_schema, v2_indexes];
+
+/// Latest schema version.
+#[cfg(test)]
+pub(super) const LATEST: i64 = MIGRATIONS.len() as i64;
+
+/// Applies every migration newer than the database's `user_version`.
+pub(super) fn run(conn: &mut Connection) -> Result<()> {
+    let current: i64 = conn.query_row("PRAGMA user_version", [], |r| r.get(0))?;
+    for (i, migration) in MIGRATIONS.iter().enumerate() {
+        let version = i as i64 + 1;
+        if version <= current {
+            continue;
+        }
+        let tx = conn.transaction()?;
+        migration(&tx)?;
+        // PRAGMA takes no bound parameters; `version` is an integer we built.
+        tx.execute_batch(&format!("PRAGMA user_version = {version}"))?;
+        tx.commit()?;
+    }
+    Ok(())
+}
+
+/// Version 1: base tables. Idempotent on purpose: databases created before
+/// versioning existed (`user_version` 0, up to release 0.3.0) already hold some
+/// or all of these tables and are brought up to date here.
+fn v1_base_schema(conn: &Connection) -> Result<()> {
+    drop_crawler_summaries(conn)?;
+    conn.execute_batch(SCHEMA)?;
+    // Columns added after the first release. Rows that predate them were all
+    // Diamond+ games, hence DEFAULT 6 (DIAMOND).
+    for (table, column, def) in [
+        ("matches", "tier_rank", "INTEGER NOT NULL DEFAULT 6"),
+        ("builds", "tier_rank", "INTEGER NOT NULL DEFAULT 6"),
+    ] {
+        if !has_column(conn, table, column)? {
+            conn.execute_batch(&format!("ALTER TABLE {table} ADD COLUMN {column} {def}"))?;
+        }
+    }
+    Ok(())
+}
+
+/// Version 2: indexes (some use the columns added by version 1).
+/// `idx_builds_tier` extends the former `idx_builds_lookup` (same prefix).
+fn v2_indexes(conn: &Connection) -> Result<()> {
+    conn.execute_batch(INDEXES)?;
+    Ok(())
+}
+
+/// Tables. `tier_rank` is the [`Tier::rank`] of the game (0 = IRON …
+/// 9 = CHALLENGER). A game's tier is the tier of the crawled player whose
+/// match list it came from — an approximation: matchmaking pairs players of
+/// similar MMR, so the ten players are mostly in or near that tier.
+/// `builds.tier_rank` duplicates `matches.tier_rank` so the stats lookup stays
+/// on one index.
+const SCHEMA: &str = "
+CREATE TABLE IF NOT EXISTS players(
+  puuid TEXT PRIMARY KEY,
+  tier TEXT NOT NULL,
+  last_crawled_at INTEGER NULL
+);
+CREATE TABLE IF NOT EXISTS matches(
+  match_id TEXT PRIMARY KEY,
+  patch TEXT NULL,
+  game_creation INTEGER NULL,
+  tier_rank INTEGER NOT NULL DEFAULT 6
+);
+CREATE TABLE IF NOT EXISTS bans(
+  match_id TEXT NOT NULL,
+  champion_id INTEGER NOT NULL
+);
+CREATE TABLE IF NOT EXISTS builds(
+  match_id TEXT NOT NULL,
+  patch TEXT NOT NULL,
+  champion_id INTEGER NOT NULL,
+  role TEXT NOT NULL,
+  win INTEGER NOT NULL,
+  primary_style_id INTEGER NOT NULL,
+  sub_style_id INTEGER NOT NULL,
+  perk_ids TEXT NOT NULL,
+  shard_ids TEXT NOT NULL,
+  spells TEXT NOT NULL,
+  start_items TEXT NOT NULL,
+  core_items TEXT NOT NULL,
+  core_times_min TEXT NOT NULL,
+  boots INTEGER NULL,
+  skill_path TEXT NOT NULL,
+  skill_max_order TEXT NOT NULL,
+  tier_rank INTEGER NOT NULL DEFAULT 6,
+  PRIMARY KEY(match_id, champion_id)
+);
+CREATE TABLE IF NOT EXISTS match_summaries(
+  match_id TEXT PRIMARY KEY,
+  game_creation INTEGER NOT NULL,
+  body TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_summaries_created ON match_summaries(game_creation);
+CREATE TABLE IF NOT EXISTS lp_snapshots(
+  puuid TEXT NOT NULL,
+  at INTEGER NOT NULL,
+  tier TEXT NOT NULL,
+  division TEXT NOT NULL,
+  lp INTEGER NOT NULL,
+  wins INTEGER NOT NULL,
+  losses INTEGER NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_lp_puuid ON lp_snapshots(puuid, at);
+CREATE TABLE IF NOT EXISTS tracked_players(
+  puuid TEXT PRIMARY KEY,
+  last_viewed_at INTEGER NOT NULL
+);
+";
+
+const INDEXES: &str = "
+CREATE INDEX IF NOT EXISTS idx_bans_match ON bans(match_id);
+DROP INDEX IF EXISTS idx_builds_lookup;
+CREATE INDEX IF NOT EXISTS idx_builds_tier ON builds(patch, champion_id, role, tier_rank);
+CREATE INDEX IF NOT EXISTS idx_matches_tier ON matches(patch, tier_rank);
+CREATE INDEX IF NOT EXISTS idx_players_tier ON players(tier, last_crawled_at);
+";
+
+fn has_column(conn: &Connection, table: &str, column: &str) -> Result<bool> {
+    Ok(conn
+        .query_row(
+            "SELECT 1 FROM pragma_table_info(?1) WHERE name = ?2",
+            params![table, column],
+            |_| Ok(()),
+        )
+        .optional()?
+        .is_some())
+}
+
+/// Before the date index existed, `match_summaries` was also filled by the
+/// crawler (about 4 KB per crawled match). It is only a cache, so an old table
+/// (no index yet) is dropped: a metadata operation whose pages go back to the
+/// free list, without VACUUM or any long scan. The table is then recreated
+/// with its index and filled again by history requests only.
+fn drop_crawler_summaries(conn: &Connection) -> Result<()> {
+    let exists: bool = conn.query_row(
+        "SELECT EXISTS(SELECT 1 FROM sqlite_master WHERE type='table' AND name='match_summaries')",
+        [],
+        |r| r.get(0),
+    )?;
+    let indexed: bool = conn.query_row(
+        "SELECT EXISTS(SELECT 1 FROM sqlite_master WHERE type='index' AND name='idx_summaries_created')",
+        [],
+        |r| r.get(0),
+    )?;
+    if exists && !indexed {
+        conn.execute_batch("DROP TABLE match_summaries")?;
+    }
+    Ok(())
+}
