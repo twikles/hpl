@@ -41,6 +41,10 @@ impl Backoff {
         }
     }
 
+    fn reset(&mut self) {
+        self.streak = 0;
+    }
+
     /// Records how a connection attempt ended and returns the delay to wait.
     /// `lived`: how long the WebSocket stayed open (`None`: never opened).
     fn next_delay(&mut self, lived: Option<Duration>) -> Duration {
@@ -72,39 +76,89 @@ enum Exit {
     /// Cancelled or receiver dropped: stop the task.
     Stop,
     /// Connection lost (or never established): go back to polling. Carries
-    /// how long the WebSocket stayed open, `None` if it never opened.
-    Lost(Option<Duration>),
+    /// when the WebSocket opened. `Lost(None)` (connect or subscribe failed,
+    /// so no usable connection) resets the backoff streak to 0: the client is
+    /// presumably gone, not flapping.
+    Lost(Option<tokio::time::Instant>),
 }
+
+/// Runs one connection attempt with the given credentials.
+type Runner = Arc<
+    dyn Fn(LcuCredentials, mpsc::Sender<LcuEvent>, CancellationToken) -> BoxFuture<'static, Exit>
+        + Send
+        + Sync,
+>;
 
 /// Spawns the connection task. It polls `discover` every `poll` until the
 /// client is found, then keeps a subscribed WebSocket open, emitting
 /// [`LcuEvent`]s. It exits on cancellation or when the receiver is dropped.
+/// While backing off after a flapping connection it keeps polling `discover`
+/// every `poll` and reconnects at once if the credentials change.
 pub fn spawn_connection(
     discover: Discover,
     poll: Duration,
     cancel: CancellationToken,
 ) -> mpsc::Receiver<LcuEvent> {
+    let runner: Runner = Arc::new(|creds, tx, cancel| {
+        Box::pin(async move { run_connection(&creds, &tx, &cancel).await })
+    });
+    spawn_loop(discover, poll, cancel, runner)
+}
+
+fn spawn_loop(
+    discover: Discover,
+    poll: Duration,
+    cancel: CancellationToken,
+    runner: Runner,
+) -> mpsc::Receiver<LcuEvent> {
     let (tx, rx) = mpsc::channel(32);
     tokio::spawn(async move {
         let mut backoff = Backoff::new(poll, MAX_BACKOFF);
+        let mut last: Option<LcuCredentials> = None;
+        let mut pending: Option<LcuCredentials> = None;
         loop {
-            let creds = tokio::select! {
-                _ = cancel.cancelled() => return,
-                _ = tx.closed() => return,
-                c = discover() => c,
+            let creds = match pending.take() {
+                Some(c) => Some(c),
+                None => tokio::select! {
+                    _ = cancel.cancelled() => return,
+                    _ = tx.closed() => return,
+                    c = discover() => c,
+                },
             };
             let lived = match creds {
-                Some(creds) => match run_connection(&creds, &tx, &cancel).await {
-                    Exit::Stop => return,
-                    Exit::Lost(lived) => lived,
-                },
+                Some(creds) => {
+                    last = Some(creds.clone());
+                    match runner(creds, tx.clone(), cancel.clone()).await {
+                        Exit::Stop => return,
+                        Exit::Lost(opened) => opened.map(|o| o.elapsed()),
+                    }
+                }
                 None => None,
             };
             let delay = backoff.next_delay(lived);
-            tokio::select! {
-                _ = cancel.cancelled() => return,
-                _ = tx.closed() => return,
-                _ = tokio::time::sleep(delay) => {}
+            let deadline = tokio::time::Instant::now() + delay;
+            loop {
+                let step =
+                    poll.min(deadline.saturating_duration_since(tokio::time::Instant::now()));
+                tokio::select! {
+                    _ = cancel.cancelled() => return,
+                    _ = tx.closed() => return,
+                    _ = tokio::time::sleep(step) => {}
+                }
+                if tokio::time::Instant::now() >= deadline {
+                    break;
+                }
+                // Mid-backoff: a relaunched client has new credentials.
+                let c = tokio::select! {
+                    _ = cancel.cancelled() => return,
+                    _ = tx.closed() => return,
+                    c = discover() => c,
+                };
+                if c.is_some() && c != last {
+                    backoff.reset();
+                    pending = c;
+                    break;
+                }
             }
         }
     });
@@ -192,7 +246,7 @@ async fn run_connection(
         }
     }
     if emit(tx, cancel, LcuEvent::Disconnected).await {
-        Exit::Lost(Some(opened.elapsed()))
+        Exit::Lost(Some(opened))
     } else {
         Exit::Stop
     }
@@ -332,15 +386,92 @@ mod tests {
         }
     }
 
+    type Calls = Arc<std::sync::Mutex<Vec<(Duration, LcuCredentials)>>>;
+
+    fn creds(port: u16) -> LcuCredentials {
+        LcuCredentials {
+            port,
+            password: "p".into(),
+        }
+    }
+
+    /// Fake connection: records (time since start, creds), stays "open" for
+    /// the next scripted lifetime (default 0), then reports Lost.
+    fn fake_runner(start: tokio::time::Instant, calls: Calls, lives: Vec<Duration>) -> Runner {
+        let lives = Arc::new(std::sync::Mutex::new(lives.into_iter()));
+        Arc::new(move |c, _tx, _cancel| {
+            let calls = calls.clone();
+            let lives = lives.clone();
+            Box::pin(async move {
+                calls.lock().unwrap().push((start.elapsed(), c));
+                let opened = tokio::time::Instant::now();
+                let live = lives.lock().unwrap().next().unwrap_or_default();
+                tokio::time::sleep(live).await;
+                Exit::Lost(Some(opened))
+            })
+        })
+    }
+
+    fn secs(calls: &Calls) -> Vec<u64> {
+        calls
+            .lock()
+            .unwrap()
+            .iter()
+            .map(|(t, _)| t.as_secs())
+            .collect()
+    }
+
     #[tokio::test(start_paused = true)]
-    async fn lifetime_is_measured_on_the_tokio_clock() {
-        let opened = tokio::time::Instant::now();
+    async fn loop_backs_off_on_flapping_and_resets_after_a_stable_connection() {
+        let start = tokio::time::Instant::now();
+        let calls = Calls::default();
+        let discover: Discover = Arc::new(|| Box::pin(async { Some(creds(1)) }));
+        let runner = fake_runner(start, calls.clone(), vec![S(0), S(0), S(0), S(6)]);
+        let cancel = CancellationToken::new();
+        let _rx = spawn_loop(discover, S(3), cancel.clone(), runner);
+        tokio::time::sleep(S(200)).await;
+        cancel.cancel();
+        // 3, 6, 12 backoff; the 4th lives 6 s (>= 5 s): back to 3 s; then it
+        // flaps again: 3, 6, 12, 24, 30, 30.
+        assert_eq!(secs(&calls)[..6], [0, 3, 9, 21, 30, 33]);
+        assert_eq!(secs(&calls)[6..9], [39, 51, 75]);
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn loop_leaves_backoff_when_credentials_change() {
+        let start = tokio::time::Instant::now();
+        let calls = Calls::default();
+        let slot = Arc::new(std::sync::Mutex::new(creds(1)));
+        let discover: Discover = {
+            let slot = slot.clone();
+            Arc::new(move || {
+                let c = slot.lock().unwrap().clone();
+                Box::pin(async move { Some(c) })
+            })
+        };
+        let runner = fake_runner(start, calls.clone(), vec![]);
+        let cancel = CancellationToken::new();
+        let _rx = spawn_loop(discover, S(3), cancel.clone(), runner);
+        tokio::time::sleep(S(5)).await;
+        *slot.lock().unwrap() = creds(2);
+        tokio::time::sleep(S(3)).await; // t = 8: the 6 s backoff (3..9) was cut at 6
+        cancel.cancel();
+        let got = calls.lock().unwrap().clone();
+        assert_eq!(secs(&calls), [0, 3, 6]);
+        assert_eq!(got[2].1, creds(2));
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn loop_stops_on_cancel_during_backoff() {
+        let start = tokio::time::Instant::now();
+        let calls = Calls::default();
+        let discover: Discover = Arc::new(|| Box::pin(async { Some(creds(1)) }));
+        let runner = fake_runner(start, calls.clone(), vec![]);
+        let cancel = CancellationToken::new();
+        let mut rx = spawn_loop(discover, S(3), cancel.clone(), runner);
         tokio::time::sleep(S(4)).await;
-        let mut b = Backoff::new(S(3), S(30));
-        b.next_delay(Some(opened.elapsed()));
-        assert_eq!(b.next_delay(Some(opened.elapsed())), S(6));
-        tokio::time::sleep(S(2)).await;
-        assert_eq!(b.next_delay(Some(opened.elapsed())), S(3));
+        cancel.cancel();
+        assert!(rx.recv().await.is_none());
     }
 
     #[test]
