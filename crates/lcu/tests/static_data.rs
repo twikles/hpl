@@ -92,7 +92,41 @@ async fn labels_without_stats_have_name_and_image_only() {
         l.champion_image,
         "https://ddragon.leagueoflegends.com/cdn/26.10.1/img/champion/MonkeyKing.png"
     );
+    assert_eq!(
+        l.champion_splash,
+        "https://ddragon.leagueoflegends.com/cdn/img/champion/splash/MonkeyKing_0.jpg"
+    );
     assert!(l.rune_names.is_empty() && l.item_names.is_empty() && l.spell_names.is_empty());
+    assert!(l.rune_icons.is_empty() && l.item_icons.is_empty() && l.spell_icons.is_empty());
+}
+
+#[tokio::test]
+async fn labels_for_stats_carry_icon_urls_when_known() {
+    let server = ddragon().await;
+    let data = StaticData::load(Some(server.uri())).await.unwrap();
+    let l = data.labels_for(103, Some(&stats()));
+    let img = "https://ddragon.leagueoflegends.com/cdn";
+    assert_eq!(
+        l.rune_icons[&8112],
+        format!("{img}/img/perk-images/Styles/Domination/Electrocute/Electrocute.png")
+    );
+    assert_eq!(
+        l.rune_icons[&8100],
+        format!("{img}/img/perk-images/Styles/7200_Domination.png")
+    );
+    // The fixture's Sorcery tree has no icons; shards never do.
+    assert!(!l.rune_icons.contains_key(&8210));
+    assert!(!l.rune_icons.contains_key(&5008));
+    assert_eq!(
+        l.item_icons[&6655],
+        format!("{img}/26.10.1/img/item/6655.png")
+    );
+    assert_eq!(l.item_icons.len(), l.item_names.len());
+    assert_eq!(
+        l.spell_icons[&4],
+        format!("{img}/26.10.1/img/spell/SummonerFlash.png")
+    );
+    assert_eq!(l.spell_icons.len(), 2);
 }
 
 #[tokio::test]
@@ -153,6 +187,7 @@ async fn unknown_champion_has_fallback_name_and_no_image() {
     let l = data.labels_for(5, None);
     assert_eq!(l.champion_name, "Champion 5");
     assert_eq!(l.champion_image, "");
+    assert_eq!(l.champion_splash, "");
 }
 
 #[tokio::test]

@@ -26,14 +26,20 @@ export default function Selection({ state }: { state: AppState | null }) {
   if (!state || state.lcu === "disconnected") {
     return (
       <main className="empty">
-        <p>Lance League of Legends : HPL se connecte tout seul.</p>
+        <div className="empty-inner">
+          <span className="pulse" aria-hidden="true" />
+          <p>Lance League of Legends : HPL se connecte tout seul.</p>
+        </div>
       </main>
     );
   }
   if (state.lcu !== "champ_select" || !state.selection) {
     return (
       <main className="empty">
-        <p>En attente d'une sélection de champion…</p>
+        <div className="empty-inner">
+          <span className="pulse" aria-hidden="true" />
+          <p>En attente d'une sélection de champion…</p>
+        </div>
       </main>
     );
   }
@@ -77,7 +83,12 @@ export default function Selection({ state }: { state: AppState | null }) {
         importFailed={importFailed}
         onImport={onImport}
       />
-      <BuildPanel stats={state.stats} labels={state.labels} />
+      <BuildPanel
+        stats={state.stats}
+        labels={state.labels}
+        loading={state.loading}
+        viewKey={`${state.selection.championId}-${state.role ?? "-"}`}
+      />
     </main>
   );
 }

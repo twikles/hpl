@@ -265,13 +265,28 @@ pub enum LcuState {
 #[ts(export, export_to = "../../../app/ui/src/generated/")]
 pub struct Labels {
     pub champion_name: String,
+    /// Square portrait URL, empty when unknown.
     pub champion_image: String,
+    /// Splash art URL (UI backdrop), empty when unknown.
+    #[serde(default)]
+    pub champion_splash: String,
     #[ts(type = "Record<number, string>")]
     pub rune_names: HashMap<u32, String>,
     #[ts(type = "Record<number, string>")]
     pub item_names: HashMap<u32, String>,
     #[ts(type = "Record<number, string>")]
     pub spell_names: HashMap<u32, String>,
+    /// Icon URLs, same ids as the name maps; ids without a known icon are left
+    /// out (the UI falls back to a glyph).
+    #[serde(default)]
+    #[ts(type = "Record<number, string>")]
+    pub rune_icons: HashMap<u32, String>,
+    #[serde(default)]
+    #[ts(type = "Record<number, string>")]
+    pub item_icons: HashMap<u32, String>,
+    #[serde(default)]
+    #[ts(type = "Record<number, string>")]
+    pub spell_icons: HashMap<u32, String>,
 }
 
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq, TS)]
