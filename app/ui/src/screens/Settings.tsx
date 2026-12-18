@@ -2,6 +2,7 @@ import { useEffect, useState, type FormEvent } from "react";
 import type { UpdateInfo } from "../bridge";
 import { useBridge } from "../bridge";
 import { BRACKET_OPTIONS } from "../format";
+import { t } from "../i18n";
 import { parseRiotId } from "../profile-format";
 import type { Bracket } from "../generated/Bracket";
 import type { FlashKey } from "../generated/FlashKey";
@@ -43,7 +44,7 @@ export default function Settings() {
       })
       .catch((err: unknown) => {
         console.error("check_update", err);
-        setCheckError(typeof err === "string" && err ? err : "Recherche impossible.");
+        setCheckError(typeof err === "string" && err ? err : t("settings.checkFailed"));
         setCheck("error");
       });
   };
@@ -65,7 +66,7 @@ export default function Settings() {
   if (!form) {
     return (
       <main className="settings">
-        <p className="empty">{loadFailed ? "Impossible de lire les réglages." : "Chargement des réglages…"}</p>
+        <p className="empty">{loadFailed ? t("settings.loadFailed") : t("settings.loading")}</p>
       </main>
     );
   }
@@ -93,10 +94,10 @@ export default function Settings() {
   return (
     <main className="settings">
       <form onSubmit={onSubmit}>
-        <h1>Réglages</h1>
+        <h1>{t("settings.title")}</h1>
         <div className="fields">
           <div className="field">
-            <label htmlFor="server-url">Adresse du serveur</label>
+            <label htmlFor="server-url">{t("settings.serverUrl")}</label>
             <input
               id="server-url"
               className="text-input"
@@ -108,7 +109,7 @@ export default function Settings() {
             />
           </div>
           <div className="field">
-            <label htmlFor="access-key">Clé d'accès</label>
+            <label htmlFor="access-key">{t("settings.accessKey")}</label>
             <input
               id="access-key"
               className="text-input"
@@ -119,13 +120,13 @@ export default function Settings() {
             />
           </div>
           <div className="field">
-            <label htmlFor="my-riot-id">Mon Riot ID</label>
+            <label htmlFor="my-riot-id">{t("settings.myRiotId")}</label>
             <div className="field-stack">
               <input
                 id="my-riot-id"
                 className="text-input"
                 type="text"
-                placeholder="Nom#TAG"
+                placeholder={t("settings.riotIdPlaceholder")}
                 spellCheck={false}
                 autoComplete="off"
                 value={form.myRiotId}
@@ -135,13 +136,13 @@ export default function Settings() {
               />
               <span id="my-riot-id-hint" className="hint">
                 {riotIdInvalid
-                  ? "Format attendu : Nom#TAG"
-                  : "Utilisé par Profil et Historique quand le client League est fermé."}
+                  ? t("search.invalid")
+                  : t("settings.riotIdHint")}
               </span>
             </div>
           </div>
           <div className="field">
-            <label htmlFor="auto-import">Import automatique</label>
+            <label htmlFor="auto-import">{t("settings.autoImport")}</label>
             <input
               id="auto-import"
               type="checkbox"
@@ -151,7 +152,7 @@ export default function Settings() {
           </div>
           <div className="field">
             <span className="field-name" id="flash-label">
-              Flash sur
+              {t("settings.flash")}
             </span>
             <div className="flash" role="group" aria-labelledby="flash-label">
               {(["D", "F"] as FlashKey[]).map((k) => (
@@ -168,15 +169,15 @@ export default function Settings() {
             </div>
           </div>
           <div className="field">
-            <label htmlFor="stats-bracket">Rang des stats</label>
+            <label htmlFor="stats-bracket">{t("settings.bracket")}</label>
             <select
               id="stats-bracket"
               className="text-input"
-              title="Auto : ton rang en solo/duo et le rang juste au-dessus (ex. Argent–Or ; Diamant+ et Maître+ en haut ; Tous si non classé)"
+              title={t("settings.bracketTitle")}
               value={form.statsBracket ?? AUTO}
               onChange={(e) => set("statsBracket", e.target.value === AUTO ? null : (e.target.value as Bracket))}
             >
-              <option value={AUTO}>Auto</option>
+              <option value={AUTO}>{t("settings.bracketAuto")}</option>
               {BRACKET_OPTIONS.map((o) => (
                 <option key={o.value} value={o.value}>
                   {o.label}
@@ -185,7 +186,7 @@ export default function Settings() {
             </select>
           </div>
           <div className="field">
-            <label htmlFor="startup">Lancer au démarrage de Windows</label>
+            <label htmlFor="startup">{t("settings.startup")}</label>
             <input
               id="startup"
               type="checkbox"
@@ -196,23 +197,23 @@ export default function Settings() {
         </div>
         <div className="save-row">
           <button type="submit" className="save" disabled={status === "saving" || riotIdInvalid}>
-            Enregistrer
+            {t("settings.save")}
           </button>
           <span className="reason" role="status">
-            {status === "saved" && "Réglages enregistrés."}
-            {status === "error" && "Impossible d'enregistrer les réglages."}
+            {status === "saved" && t("settings.saved")}
+            {status === "error" && t("settings.saveFailed")}
           </span>
         </div>
       </form>
-      <section className="about" aria-label="Mises à jour">
-        <span className="field-name">Version {version || "…"}</span>
+      <section className="about" aria-label={t("settings.updates")}>
+        <span className="field-name">{t("settings.version", { version: version || "…" })}</span>
         <button type="button" className="seg" disabled={check === "checking"} onClick={onCheck}>
-          Rechercher une mise à jour
+          {t("settings.checkUpdate")}
         </button>
         <span className="reason" role="status">
-          {check === "checking" && "Recherche…"}
-          {check === "uptodate" && "HPL est à jour"}
-          {check === "found" && found && `Mise à jour ${found.version} disponible`}
+          {check === "checking" && t("settings.checking")}
+          {check === "uptodate" && t("settings.upToDate")}
+          {check === "found" && found && t("update.available", { version: found.version })}
           {check === "error" && checkError}
         </span>
       </section>
