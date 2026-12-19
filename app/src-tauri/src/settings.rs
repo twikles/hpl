@@ -21,7 +21,14 @@ pub fn normalize(mut settings: Settings) -> Settings {
 }
 
 /// Lit les réglages ; `Settings::default()` si le fichier manque ou est invalide.
+/// Les anciens réglages (`my_riot_id` seul) gagnent leur premier compte lié.
 pub fn load(dir: &Path) -> Settings {
+    let mut settings = read(dir);
+    settings.migrate_accounts();
+    settings
+}
+
+fn read(dir: &Path) -> Settings {
     let path = dir.join(FILE);
     let text = match std::fs::read_to_string(&path) {
         Ok(t) => t,
@@ -59,7 +66,7 @@ mod tests {
     fn round_trip() {
         let tmp = tempfile::tempdir().unwrap();
         let dir = tmp.path().join("nested");
-        let s = Settings {
+        let mut s = Settings {
             server_url: "http://192.168.1.10:8787".into(),
             access_key: "cle-de-test".into(),
             auto_import: false,
@@ -70,8 +77,23 @@ mod tests {
             import_items: false,
             ..Settings::default()
         };
+        s.migrate_accounts();
         save(&dir, &s).unwrap();
         assert_eq!(load(&dir), s);
+    }
+
+    #[test]
+    fn load_migrates_a_lone_riot_id_to_a_linked_account() {
+        let tmp = tempfile::tempdir().unwrap();
+        std::fs::write(
+            tmp.path().join(FILE),
+            r#"{"serverUrl":"http://nas:8787","accessKey":"k","autoImport":true,
+               "flashKey":"F","launchAtStartup":true,"myRiotId":"Moi#EUW"}"#,
+        )
+        .unwrap();
+        let s = load(tmp.path());
+        assert_eq!(s.accounts.len(), 1);
+        assert_eq!(s.active_account, Some(s.accounts[0].riot_id.clone()));
     }
 
     #[test]
