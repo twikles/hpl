@@ -1087,3 +1087,14 @@ select.text-input { font-family: inherit; color: inherit; cursor: pointer; }
 .rot-list { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(120px, 1fr)); gap: 8px; }
 .rot-champ { display: flex; align-items: center; gap: 8px; font-size: 13px; }
 .rot-champ img { border-radius: 6px; }
+
+/* ---- Partie en cours ---- */
+.live { display: flex; flex-direction: column; gap: 16px; padding: 16px; }
+.live-teams { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 16px; align-items: start; }
+.live-list { list-style: none; margin: 8px 0 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+.live-player { display: flex; align-items: center; gap: 10px; }
+.live-player img { border-radius: 8px; }
+.live-id { display: flex; flex-direction: column; flex: 1; min-width: 0; }
+.live-spells { font-size: 12px; }
+.live-rank { font-size: 12px; text-align: right; color: var(--text2); }
+.live-bans { margin: 10px 0 0; font-size: 12px; }

@@ -1,0 +1,188 @@
+import { useCallback, useEffect, useRef, useState } from "react";
+import { useBridge } from "../bridge";
+import { BLUE, RED, bansOf, clock, rankText, team } from "../components/live/live-format";
+import type { Catalog } from "../generated/Catalog";
+import type { LiveDetails } from "../generated/LiveDetails";
+import type { LiveGame } from "../generated/LiveGame";
+import type { LiveParticipant } from "../generated/LiveParticipant";
+import { count } from "../format";
+import { t } from "../i18n";
+import { championImage, championName, profileErrorText, queueName } from "../profile-format";
+import type { TabProps } from "../tabs";
+
+/** Actualisation automatique tant que l'écran est visible. */
+export const REFRESH_MS = 30_000;
+
+type Load =
+  | { status: "loading" }
+  | { status: "none" }
+  | { status: "failed"; err: unknown }
+  | { status: "ready"; game: LiveGame; details: LiveDetails | null };
+
+function Player({ p, details, catalog, onOpen }: { p: LiveParticipant; details: LiveDetails | null; catalog: Catalog | null; onOpen(p: LiveParticipant): void }) {
+  const champ = championName(catalog, p.championId, "");
+  const img = championImage(catalog, p.championId, "");
+  const d = details?.players.find((x) => x.puuid === p.puuid);
+  const spells = [p.spell1Id, p.spell2Id].map((id) => catalog?.spellNames[id] ?? `#${id}`).join(" / ");
+  const name = p.riotId ? `${p.riotId.gameName}#${p.riotId.tagLine}` : null;
+  return (
+    <li className="live-player">
+      {img ? <img src={img} alt="" width="36" height="36" /> : <span className="tl-noimg" aria-hidden="true" />}
+      <span className="live-id">
+        <strong>{champ}</strong>
+        {p.bot ? (
+          <span className="muted">{t("live.bot")}</span>
+        ) : name ? (
+          <button type="button" className="tl-sort" aria-label={t("live.open", { name })} onClick={() => onOpen(p)}>
+            {name}
+          </button>
+        ) : (
+          <span className="muted">{t("live.hidden")}</span>
+        )}
+        <span className="muted live-spells">{spells}</span>
+      </span>
+      {!p.bot && (
+        <span className="live-rank mono">
+          {d?.solo ? rankText(d.solo) : details ? t("account.unranked") : "\u2014"}
+          {d?.mastery && (
+            <span className="muted">
+              {" "}
+              {"\u00b7"} {t("live.mastery", { level: d.mastery.level, points: count(d.mastery.points) })}
+            </span>
+          )}
+        </span>
+      )}
+    </li>
+  );
+}
+
+function Team({ id, game, details, catalog, onOpen }: { id: number; game: LiveGame; details: LiveDetails | null; catalog: Catalog | null; onOpen(p: LiveParticipant): void }) {
+  const label = id === BLUE ? t("match.blueTeam") : t("match.redTeam");
+  const bans = bansOf(game.bans, id);
+  return (
+    <section className="card live-team" aria-label={label}>
+      <h2 className="label">{label}</h2>
+      <ul className="live-list">
+        {team(game.participants, id).map((p) => (
+          <Player key={p.puuid} p={p} details={details} catalog={catalog} onOpen={onOpen} />
+        ))}
+      </ul>
+      {bans.length > 0 && (
+        <p className="muted live-bans">
+          {t("live.bans")} {bans.map((b) => championName(catalog, b.championId, "")).join(", ")}
+        </p>
+      )}
+    </section>
+  );
+}
+
+/** Partie en cours du joueur affiché : consultation seulement, aucun overlay. */
+export default function Live({ player, catalog, onSearch, onNavigate, onSettings }: TabProps) {
+  const bridge = useBridge();
+  const puuid = player.status === "ready" ? player.profile?.puuid : undefined;
+  const [load, setLoad] = useState<Load>({ status: "loading" });
+  const [nonce, setNonce] = useState(0);
+  // Numéro de la requête en cours : une réponse plus ancienne que la dernière est ignorée.
+  const seq = useRef(0);
+  const refresh = useCallback(
+    (who: string, quiet: boolean) => {
+      const mine = ++seq.current;
+      if (!quiet) setLoad({ status: "loading" });
+      bridge
+        .getLiveGame(who)
+        .then(async (game) => {
+          // Les détails (rang, maîtrise) peuvent manquer sans gâcher la partie : mention « incomplètes ».
+          const details = await bridge.getLivePlayers(who).catch((err: unknown) => {
+            console.error("get_live_players", err);
+            return null;
+          });
+          if (mine === seq.current) setLoad({ status: "ready", game, details });
+        })
+        .catch((err: unknown) => {
+          if (mine !== seq.current) return;
+          if (err === "not_found") setLoad({ status: "none" });
+          else {
+            console.error("get_live_game", err);
+            setLoad({ status: "failed", err });
+          }
+        });
+    },
+    [bridge],
+  );
+  useEffect(() => {
+    if (!puuid) return;
+    refresh(puuid, false);
+    const timer = setInterval(() => {
+      if (document.visibilityState === "visible") refresh(puuid, true);
+    }, REFRESH_MS);
+    return () => {
+      clearInterval(timer);
+      seq.current++;
+    };
+  }, [puuid, refresh, nonce]);
+
+  const open = (p: LiveParticipant) => {
+    if (!p.riotId) return;
+    onSearch(p.riotId);
+    onNavigate("profile");
+  };
+
+  let body;
+  if (player.status === "no_id") {
+    body = (
+      <div className="home-empty">
+        <p>{t("live.noId")}</p>
+        <button type="button" className="seg wide" onClick={onSettings}>
+          {t("common.openSettings")}
+        </button>
+      </div>
+    );
+  } else if (player.status === "error") {
+    body = <p role="alert">{player.error}</p>;
+  } else if (!puuid || load.status === "loading") {
+    body = (
+      <p role="status" className="muted">
+        {t("live.loading")}
+      </p>
+    );
+  } else if (load.status === "none") {
+    body = (
+      <p role="status" className="card">
+        {t("live.notInGame")}
+      </p>
+    );
+  } else if (load.status === "failed") {
+    body = <p role="alert">{load.err === "unreachable" ? t("live.unreachable") : profileErrorText(load.err)}</p>;
+  } else {
+    const { game, details } = load;
+    body = (
+      <>
+        <p className="muted">
+          {queueName(game.queueId)} {"\u00b7"} {clock(game.lengthS)}
+        </p>
+        {(!details || details.partial) && (
+          <p role="status" className="home-fill">
+            {t("live.partial")}
+          </p>
+        )}
+        <div className="live-teams">
+          <Team id={BLUE} game={game} details={details} catalog={catalog} onOpen={open} />
+          <Team id={RED} game={game} details={details} catalog={catalog} onOpen={open} />
+        </div>
+      </>
+    );
+  }
+  return (
+    <main className="live" aria-label={t("live.title")}>
+      <div className="tl-bar card">
+        <h1 className="label">{t("live.title")}</h1>
+        {puuid && (
+          <button type="button" className="seg" onClick={() => (load.status === "ready" ? refresh(puuid, false) : setNonce((n) => n + 1))}>
+            {t("live.refresh")}
+          </button>
+        )}
+      </div>
+      {body}
+    </main>
+  );
+}
