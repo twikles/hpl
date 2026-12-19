@@ -53,7 +53,7 @@ describe("bascule automatique", () => {
     expect(current()).toBe("Réglages");
     go(bridge, { phase: "inProgress" });
     expect(current()).toBe("Réglages");
-    await userEvent.click(screen.getByRole("button", { name: "Profil" }));
+    await userEvent.click(screen.getByRole("button", { name: "Joueur" }));
     go(bridge, { phase: "champSelect", lcu: "champ_select" });
     expect(current()).toBe("Sélection");
   });
@@ -61,9 +61,9 @@ describe("bascule automatique", () => {
   it("une mise à jour de l'état dans la même phase ne rebascule pas", async () => {
     const bridge = setup();
     go(bridge, { phase: "champSelect", lcu: "champ_select" });
-    await userEvent.click(screen.getByRole("button", { name: "Profil" }));
+    await userEvent.click(screen.getByRole("button", { name: "Joueur" }));
     go(bridge, { phase: "champSelect", lcu: "champ_select", loading: true });
-    expect(current()).toBe("Profil");
+    expect(current()).toBe("Joueur");
   });
 
   it("une phase inconnue ne bouge rien", async () => {
@@ -95,8 +95,8 @@ describe("bascule automatique", () => {
   it("la sortie de sélection ne déplace pas quelqu'un parti sur Profil", async () => {
     const bridge = setup();
     go(bridge, { phase: "champSelect", lcu: "champ_select" });
-    await userEvent.click(screen.getByRole("button", { name: "Profil" }));
+    await userEvent.click(screen.getByRole("button", { name: "Joueur" }));
     go(bridge, { phase: "idle" });
-    expect(current()).toBe("Profil");
+    expect(current()).toBe("Joueur");
   });
 });
