@@ -44,22 +44,25 @@ export default function App({ initialTab = "home" }: { initialTab?: Tab }) {
   // depuis un autre écran : c'est le moment où l'import et les stats comptent) ;
   // en sortir ramène à l'Accueil seulement si on est encore sur la Sélection, pour
   // ne pas arracher quelqu'un qui est parti lire son Profil ou ses Réglages.
-  const inChampSelect = state === null ? null : state.phase === "champSelect";
-  const wasChampSelect = useRef<boolean | null>(null);
-  useEffect(() => {
-    if (inChampSelect === null) return;
-    const was = wasChampSelect.current;
-    wasChampSelect.current = inChampSelect;
-    if (inChampSelect && !was) setTab("selection");
-    else if (!inChampSelect && was) setTab((cur) => (cur === "selection" ? "home" : cur));
-  }, [inChampSelect]);
-
   const onTab = (t: Tab) => {
     if (usesPlayer(t)) setPlayerUsed(true);
     // Revenir sur Profil depuis Réglages relit « Mon Riot ID ».
     if (usesPlayer(t) && tab === "settings" && !friend) player.reload();
     setTab(t);
   };
+  // `null` : phase inconnue (`other`) ou état absent : ni entrée ni sortie.
+  const inChampSelect = state === null || typeof state.phase !== "string" ? null : state.phase === "champSelect";
+  const wasChampSelect = useRef<boolean | null>(null);
+  useEffect(() => {
+    if (inChampSelect === null) return;
+    const was = wasChampSelect.current;
+    wasChampSelect.current = inChampSelect;
+    if (inChampSelect && !was) onTab("selection");
+    else if (!inChampSelect && was && tab === "selection") onTab("home");
+    // Seul le changement de phase déclenche la bascule ; `onTab` et `tab` sont ceux de ce rendu.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [inChampSelect]);
+
   const screenProps = {
     state,
     player,

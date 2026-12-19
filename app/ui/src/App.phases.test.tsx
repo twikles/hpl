@@ -71,4 +71,32 @@ describe("bascule automatique", () => {
     go(bridge, { phase: { other: "GameStart" } });
     expect(current()).toBe("Accueil");
   });
+
+  it("une phase inconnue pendant la sélection n'en sort pas, puis idle ramène à l'Accueil", async () => {
+    const bridge = setup();
+    go(bridge, { phase: "champSelect", lcu: "champ_select" });
+    go(bridge, { phase: { other: "GameStart" } });
+    expect(current()).toBe("Sélection");
+    go(bridge, { phase: "champSelect", lcu: "champ_select" });
+    expect(current()).toBe("Sélection");
+    go(bridge, { phase: "idle" });
+    expect(current()).toBe("Accueil");
+  });
+
+  it("retour arrière rapide champSelect, idle, champSelect", async () => {
+    const bridge = setup();
+    go(bridge, { phase: "champSelect", lcu: "champ_select" });
+    go(bridge, { phase: "idle" });
+    expect(current()).toBe("Accueil");
+    go(bridge, { phase: "champSelect", lcu: "champ_select" });
+    expect(current()).toBe("Sélection");
+  });
+
+  it("la sortie de sélection ne déplace pas quelqu'un parti sur Profil", async () => {
+    const bridge = setup();
+    go(bridge, { phase: "champSelect", lcu: "champ_select" });
+    await userEvent.click(screen.getByRole("button", { name: "Profil" }));
+    go(bridge, { phase: "idle" });
+    expect(current()).toBe("Profil");
+  });
 });
