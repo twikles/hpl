@@ -222,6 +222,56 @@ impl MatchSummary {
     }
 }
 
+/// Axes d'une note de performance, de 0 à 100 (50 = une partie typique du
+/// rôle, 100 = le double). `None` quand la partie ne contient pas la donnée
+/// (anciens corps sans vision ni objectifs). Formule propre à HPL : voir
+/// `hpl-server/src/player/score.rs`.
+#[derive(Serialize, Deserialize, Clone, Copy, Debug, Default, PartialEq, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export, export_to = "../../../app/ui/src/generated/")]
+pub struct PerformanceAxes {
+    pub combat: Option<f32>,
+    pub survival: Option<f32>,
+    pub vision: Option<f32>,
+    pub objectives: Option<f32>,
+    pub farm: Option<f32>,
+}
+
+/// Note d'un joueur dans une partie.
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export, export_to = "../../../app/ui/src/generated/")]
+pub struct PlayerScore {
+    pub puuid: String,
+    /// De 0 à 10, une décimale.
+    pub score: f32,
+    pub axes: PerformanceAxes,
+    /// Meilleure note de son équipe (MVP pour l'équipe gagnante, « as » pour l'autre).
+    pub best_of_team: bool,
+}
+
+/// Les notes des dix joueurs d'une partie.
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export, export_to = "../../../app/ui/src/generated/")]
+pub struct MatchScores {
+    pub match_id: String,
+    pub players: Vec<PlayerScore>,
+}
+
+/// Moyenne des notes d'un joueur sur une sélection de parties.
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export, export_to = "../../../app/ui/src/generated/")]
+pub struct PerformanceAverage {
+    pub games: u32,
+    pub score: f32,
+    pub axes: PerformanceAxes,
+    /// Régularité de 0 à 100 (écart des notes d'une partie à l'autre) ; `None`
+    /// sous 3 parties.
+    pub consistency: Option<f32>,
+}
+
 /// Une page d'historique (les plus récentes d'abord).
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq, TS)]
 #[serde(rename_all = "camelCase")]
