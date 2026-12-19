@@ -245,9 +245,25 @@ pub struct PlayerScore {
     pub puuid: String,
     /// De 0 à 10, une décimale.
     pub score: f32,
+    /// La même note sur 100 (`score` × 10, entier).
+    pub points: u32,
+    /// Rang dans la partie, de 1 (meilleure note) à 10 ; à égalité, la
+    /// meilleure KDA puis la position dans la partie départagent.
+    pub rank: u32,
     pub axes: PerformanceAxes,
-    /// Meilleure note de son équipe (MVP pour l'équipe gagnante, « as » pour l'autre).
+    /// Meilleure note de son équipe.
     pub best_of_team: bool,
+    /// MVP : meilleur de l'équipe gagnante ; As : meilleur de l'équipe perdante.
+    pub badge: Option<ScoreBadge>,
+}
+
+/// Distinction d'une partie.
+#[derive(Serialize, Deserialize, Clone, Copy, Debug, PartialEq, Eq, TS)]
+#[serde(rename_all = "snake_case")]
+#[ts(export, export_to = "../../../app/ui/src/generated/")]
+pub enum ScoreBadge {
+    Mvp,
+    Ace,
 }
 
 /// Les notes des dix joueurs d'une partie.
@@ -282,6 +298,13 @@ pub struct HistoryPage {
     pub matches: Vec<MatchSummary>,
     /// D'autres parties existent après cette page.
     pub has_more: bool,
+    /// Notes des dix joueurs de chaque partie de la page (parties annulées
+    /// exclues). Absent chez un serveur d'avant les notes.
+    #[serde(default)]
+    pub scores: Vec<MatchScores>,
+    /// Moyenne du joueur sur les parties de cette page.
+    #[serde(default)]
+    pub average: Option<PerformanceAverage>,
 }
 
 /// Relevé de LP en solo/duo à un instant donné.
@@ -524,6 +547,8 @@ mod tests {
             start: 0,
             matches: vec![],
             has_more: true,
+            scores: vec![],
+            average: None,
         };
         let v = serde_json::to_value(&page).unwrap();
         assert_eq!(v["hasMore"], true);
