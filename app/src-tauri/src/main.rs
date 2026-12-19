@@ -308,6 +308,8 @@ fn main() {
             commands::meta::get_home,
             commands::meta::get_tierlist,
             commands::meta::get_leaderboard,
+            commands::meta::get_rotation,
+            commands::meta::get_patch_changes,
             commands::player::get_my_riot_id,
             commands::player::get_catalog,
             commands::player::get_profile,
