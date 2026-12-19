@@ -6,13 +6,14 @@ import type { LinkedAccount } from "./generated/LinkedAccount";
 import type { AppState } from "./generated/AppState";
 import type { Catalog } from "./generated/Catalog";
 import type { HomeResponse } from "./generated/HomeResponse";
+import type { LadderResponse } from "./generated/LadderResponse";
 import type { TierListResponse } from "./generated/TierListResponse";
 import type { HistoryPage } from "./generated/HistoryPage";
 import type { LpHistory } from "./generated/LpHistory";
 import type { MyRiotId } from "./generated/MyRiotId";
 import type { PlayerProfile } from "./generated/PlayerProfile";
 import type { Settings } from "./generated/Settings";
-import { sampleCatalog, sampleHistory, sampleHome, sampleLp, sampleProfile, sampleSettings, sampleTierlist } from "./fixtures";
+import { sampleCatalog, sampleHistory, sampleHome, sampleLadder, sampleLp, sampleProfile, sampleSettings, sampleTierlist } from "./fixtures";
 
 export type FakeBridge = Bridge & {
   emit(s: AppState): void;
@@ -34,6 +35,7 @@ export type FakeBridge = Bridge & {
   getTierlist: ReturnType<
     typeof vi.fn<(role: string | null, tier: string | null, max: string | null, patch: string | null) => Promise<TierListResponse>>
   >;
+  getLeaderboard: ReturnType<typeof vi.fn<(queue: string | null, role: string | null, region: string | null) => Promise<LadderResponse>>>;
   getHome: ReturnType<typeof vi.fn<(tier: string | null, max: string | null) => Promise<HomeResponse>>>;
   listAccounts: ReturnType<typeof vi.fn<() => Promise<AccountsState>>>;
   addAccount: ReturnType<typeof vi.fn<(gameName: string, tagLine: string) => Promise<AccountsState>>>;
@@ -105,6 +107,7 @@ export function fakeBridge(
     getHistory: vi.fn((puuid: string, start: number, _queue: number | null) => Promise.resolve(sampleHistory(start, puuid))),
     getLp: vi.fn((puuid: string) => Promise.resolve(sampleLp(puuid))),
     getHome: vi.fn(() => Promise.resolve(sampleHome())),
+    getLeaderboard: vi.fn(() => Promise.resolve(sampleLadder())),
     getTierlist: vi.fn(() => Promise.resolve(sampleTierlist())),
     listAccounts: vi.fn(() => Promise.resolve(accountsState)),
     addAccount: vi.fn((gameName: string, tagLine: string) => {
