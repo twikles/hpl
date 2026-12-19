@@ -45,6 +45,20 @@ async fn run_admin(cmd: Result<admin::Command, String>, cfg: Config) -> i32 {
             return 2;
         }
     };
+    if let admin::Command::Invite { url, key } = &cmd {
+        // No database involved: only prints the link (it holds the key, on
+        // purpose); nothing is logged or written.
+        return match admin::invite_link(url, *key, &cfg.access_keys) {
+            Ok(link) => {
+                println!("{link}");
+                0
+            }
+            Err(e) => {
+                eprintln!("{e}");
+                1
+            }
+        };
+    }
     let _lock = match admin::lock_db(&cfg.db_path) {
         Ok(l) => l,
         Err(e) => {
@@ -60,6 +74,7 @@ async fn run_admin(cmd: Result<admin::Command, String>, cfg: Config) -> i32 {
         }
     };
     let done = match cmd {
+        admin::Command::Invite { .. } => return 0,
         admin::Command::PurgeAll => repo
             .purge_all()
             .map(|()| {
