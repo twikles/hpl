@@ -123,3 +123,33 @@ async fn errors_map_to_kinds() {
         ProfileErrorKind::Unreachable
     );
 }
+
+#[tokio::test]
+async fn leaderboard_passes_its_filters_and_reads_the_answer() {
+    use hpl_shared::{LadderQueue, LadderResponse};
+    let server = MockServer::start().await;
+    let body = LadderResponse {
+        queue: LadderQueue::Flex,
+        region: "euw1".into(),
+        updated_at: Some(5),
+        total: 0,
+        podium: vec![],
+        entries: vec![],
+        role_filter_available: false,
+    };
+    Mock::given(method("GET"))
+        .and(path("/v1/leaderboard"))
+        .and(query_param("queue", "flex"))
+        .and(query_param("region", "euw1"))
+        .and(header("x-hpl-key", "k"))
+        .respond_with(ResponseTemplate::new(200).set_body_json(&body))
+        .expect(1)
+        .mount(&server)
+        .await;
+    let c = client(&server.uri(), "k");
+    let got = c
+        .leaderboard(Some("flex"), None, Some("euw1"))
+        .await
+        .unwrap();
+    assert_eq!(got, body);
+}

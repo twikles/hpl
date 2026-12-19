@@ -1,7 +1,7 @@
 //! Commandes de la méta : accueil et tier list (serveur HPL, 0 appel Riot).
 
 use crate::Core;
-use hpl_shared::{HomeResponse, ProfileErrorKind, TierListResponse};
+use hpl_shared::{HomeResponse, LadderResponse, ProfileErrorKind, TierListResponse};
 use tauri::State;
 
 /// Tout l'accueil en un appel. `tier` : tranche (`GOLD`, `ALL`…), `max` :
@@ -31,5 +31,19 @@ pub async fn get_tierlist(
             max.as_deref(),
             patch.as_deref(),
         )
+        .await
+}
+
+/// Classement Challenger / Grand Maître / Maître d'une file (`solo` ou
+/// `flex`) ; chaque filtre est facultatif (région : `euw1` seulement).
+#[tauri::command]
+pub async fn get_leaderboard(
+    core: State<'_, Core>,
+    queue: Option<String>,
+    role: Option<String>,
+    region: Option<String>,
+) -> Result<LadderResponse, ProfileErrorKind> {
+    core.meta
+        .leaderboard(queue.as_deref(), role.as_deref(), region.as_deref())
         .await
 }

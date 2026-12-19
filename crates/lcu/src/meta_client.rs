@@ -5,7 +5,9 @@
 //! Errors reuse [`ProfileErrorKind`] (unreachable, unauthorized, timeout,
 //! server...); a `400` (a filter the server does not know) is a `Server` error.
 
-use hpl_shared::{HomeResponse, ProfileErrorKind, Settings, TierListResponse, API_KEY_HEADER};
+use hpl_shared::{
+    HomeResponse, LadderResponse, ProfileErrorKind, Settings, TierListResponse, API_KEY_HEADER,
+};
 use serde::de::DeserializeOwned;
 use std::sync::{Arc, RwLock};
 use std::time::Duration;
@@ -130,6 +132,21 @@ impl MetaClient {
                 ("max", max),
                 ("patch", patch),
             ],
+        )
+        .await
+    }
+
+    /// Challenger / Grandmaster / Master ladder of a queue (`solo` or `flex`),
+    /// served from the server's cache. Every filter is optional.
+    pub async fn leaderboard(
+        &self,
+        queue: Option<&str>,
+        role: Option<&str>,
+        region: Option<&str>,
+    ) -> Result<LadderResponse, ProfileErrorKind> {
+        self.get(
+            &["v1", "leaderboard"],
+            &[("queue", queue), ("role", role), ("region", region)],
         )
         .await
     }
