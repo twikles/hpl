@@ -1,0 +1,69 @@
+import { useRef, useState, type KeyboardEvent } from "react";
+import { t } from "../../i18n";
+import { CHEVRON, NAV_KEY_STEP } from "./keys";
+import { SECTIONS, TABS, tabLabel, type Tab } from "../../tabs";
+
+interface Props {
+  tab: Tab;
+  onTab(t: Tab): void;
+}
+
+/** Menu latéral généré depuis le registre : une ligne dans `TABS` = une entrée. */
+export default function Sidebar({ tab, onTab }: Props) {
+  const [collapsed, setCollapsed] = useState(false);
+  const nav = useRef<HTMLElement>(null);
+  const groups = SECTIONS.map((s) => ({ ...s, tabs: TABS.filter((def) => def.section === s.id) })).filter(
+    (g) => g.tabs.length > 0,
+  );
+
+  const onKeyDown = (e: KeyboardEvent) => {
+    const step = NAV_KEY_STEP[e.key];
+    if (step === undefined) return;
+    const items = Array.from(nav.current?.querySelectorAll<HTMLButtonElement>("button.nav-item") ?? []);
+    const at = items.indexOf(document.activeElement as HTMLButtonElement);
+    if (items.length === 0) return;
+    e.preventDefault();
+    const next = at < 0 ? (step > 0 ? 0 : items.length - 1) : (at + step + items.length) % items.length;
+    items[next].focus();
+  };
+
+  return (
+    <nav
+      ref={nav}
+      className={collapsed ? "sidebar collapsed" : "sidebar"}
+      aria-label={t("nav.label")}
+      onKeyDown={onKeyDown}
+    >
+      {groups.map((g) => (
+        <div key={g.id} className="nav-section" role="group" aria-label={t(g.labelKey)}>
+          <div className="nav-title">{t(g.labelKey)}</div>
+          {g.tabs.map((def) => (
+            <button
+              key={def.id}
+              type="button"
+              className="nav-item"
+              aria-current={tab === def.id ? "page" : undefined}
+              aria-label={tabLabel(def.labelKey)}
+              title={tabLabel(def.labelKey)}
+              onClick={() => onTab(def.id)}
+            >
+              <span className="nav-icon" aria-hidden="true">
+                {def.icon}
+              </span>
+              <span className="nav-label">{tabLabel(def.labelKey)}</span>
+            </button>
+          ))}
+        </div>
+      ))}
+      <button
+        type="button"
+        className="nav-toggle"
+        aria-expanded={!collapsed}
+        aria-label={collapsed ? t("nav.expand") : t("nav.collapse")}
+        onClick={() => setCollapsed((c) => !c)}
+      >
+        <span aria-hidden="true">{collapsed ? CHEVRON.expand : CHEVRON.collapse}</span>
+      </button>
+    </nav>
+  );
+}

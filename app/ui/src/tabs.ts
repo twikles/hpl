@@ -20,8 +20,23 @@ export interface TabProps {
   onSettings(): void;
 }
 
+/** Sections du menu latéral, dans l'ordre ; une section sans écran livré n'apparaît pas. */
+export const SECTIONS = [
+  { id: "me", labelKey: "nav.section.me" },
+  { id: "meta", labelKey: "nav.section.meta" },
+  { id: "game", labelKey: "nav.section.game" },
+  { id: "circle", labelKey: "nav.section.circle" },
+  { id: "app", labelKey: "nav.section.app" },
+] as const satisfies readonly { id: string; labelKey: TKey }[];
+
+export type SectionId = (typeof SECTIONS)[number]["id"];
+
 export interface TabDef {
   id: string;
+  /** Section du menu latéral. */
+  section: SectionId;
+  /** Pictogramme (un caractère) affiché quand le menu est replié. */
+  icon: string;
   /** Clé du libellé affiché dans la barre d'onglets. */
   labelKey: TKey;
   component: ComponentType<TabProps>;
@@ -30,10 +45,10 @@ export interface TabDef {
 }
 
 export const TABS = [
-  { id: "selection", labelKey: "tab.selection", component: Selection },
-  { id: "profile", labelKey: "tab.profile", component: Profile, usesPlayer: true },
-  { id: "history", labelKey: "tab.history", component: History, usesPlayer: true },
-  { id: "settings", labelKey: "tab.settings", component: Settings },
+  { id: "selection", section: "game", icon: "◎", labelKey: "tab.selection", component: Selection },
+  { id: "profile", section: "me", icon: "☺", labelKey: "tab.profile", component: Profile, usesPlayer: true },
+  { id: "history", section: "me", icon: "≡", labelKey: "tab.history", component: History, usesPlayer: true },
+  { id: "settings", section: "app", icon: "⚙", labelKey: "tab.settings", component: Settings },
 ] as const satisfies readonly TabDef[];
 
 export type Tab = (typeof TABS)[number]["id"];
