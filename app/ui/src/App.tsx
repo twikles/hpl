@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
+import { FiltersProvider } from "./filters";
 import { AccountsContext, useAccountsSource } from "./account";
 import { useBridge } from "./bridge";
 import Backdrop from "./components/Backdrop";
@@ -105,6 +106,7 @@ export default function App({ initialTab = "home" }: { initialTab?: Tab }) {
   const inSelect = tab === "selection" && state?.lcu === "champ_select" && state.selection !== null;
   return (
     <AccountsContext.Provider value={accounts}>
+    <FiltersProvider resetKey={switches}>
     <div className="app">
       <Backdrop url={inSelect ? splashUrl(state?.labels) : null} />
       <Header state={state} />
@@ -115,6 +117,7 @@ export default function App({ initialTab = "home" }: { initialTab?: Tab }) {
         ))}
       </div>
     </div>
+    </FiltersProvider>
     </AccountsContext.Provider>
   );
 }
