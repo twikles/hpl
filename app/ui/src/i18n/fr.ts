@@ -337,12 +337,6 @@ export const fr = {
   "tierlist.down": "en baisse de",
   "tiles.title": "Statistiques récentes",
   "tiles.titleWindow": "Tes {n} dernières parties",
-  "tiles.queues": "File des statistiques",
-  "tiles.queue.all": "Toutes",
-  "tiles.queue.solo": "Solo/duo",
-  "tiles.queue.flex": "Flex",
-  "tiles.queue.aram": "ARAM",
-  "tiles.queue.normal": "Normale",
   "tiles.loading": "Calcul des statistiques…",
   "tiles.error": "Statistiques indisponibles : historique non chargé.",
   "tiles.notEnough": "Pas assez de parties dans cette file : il en faut au moins {n}.",
@@ -395,4 +389,5 @@ export const fr = {
   "score.mvp": "MVP",
   "score.ace": "ACE",
   "tiles.score": "Score de performance",
+  "filters.aram": "ARAM",
 } as const;

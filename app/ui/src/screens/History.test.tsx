@@ -122,10 +122,10 @@ describe("Historique", () => {
   it("the queue filter is sent to the server and reloads from the start", async () => {
     const bridge = await openHistory();
     await screen.findAllByText("Victoire");
-    await userEvent.selectOptions(screen.getByLabelText("File"), "420");
+    await userEvent.selectOptions(screen.getByLabelText("File"), "solo");
     await vi.waitFor(() => expect(bridge.getHistory).toHaveBeenLastCalledWith("puuid-me", 0, 420));
     await screen.findAllByText("Victoire");
-    await userEvent.selectOptions(screen.getByLabelText("File"), "");
+    await userEvent.selectOptions(screen.getByLabelText("File"), "all");
     await vi.waitFor(() => expect(bridge.getHistory).toHaveBeenLastCalledWith("puuid-me", 0, null));
   });
 
@@ -153,10 +153,36 @@ describe("Historique", () => {
     await userEvent.selectOptions(screen.getByLabelText("Résultat"), "loss");
     const options = within(screen.getByLabelText("Champion")).getAllByRole("option");
     await userEvent.selectOptions(screen.getByLabelText("Champion"), options[1]!);
-    await userEvent.selectOptions(screen.getByLabelText("File"), "430");
+    await userEvent.selectOptions(screen.getByLabelText("File"), "flex");
     await screen.findAllByText("Victoire");
     expect(screen.getByLabelText("Résultat")).toHaveValue("all");
     expect(screen.getByLabelText("Champion")).toHaveValue("");
-    expect(within(screen.getByLabelText("File")).getByRole("option", { name: "Normale à l'aveugle" })).toBeInTheDocument();
+  });
+
+  it("« Normale » regroupe 400 et 430 : historique complet filtré côté écran", async () => {
+    const bridge = await openHistory();
+    await screen.findAllByText("Victoire");
+    await userEvent.selectOptions(screen.getByLabelText("File"), "normal");
+    await vi.waitFor(() => expect(bridge.getHistory).toHaveBeenLastCalledWith("puuid-me", 0, null));
+    for (const r of screen.queryAllByRole("button", { expanded: false }).filter((b) => b.classList.contains("match-sum"))) {
+      expect(r).toHaveTextContent("Normale");
+    }
+  });
+
+  it("un filtre changé à l'Accueil se retrouve dans l'Historique (et inversement)", async () => {
+    const bridge = fakeBridge(sampleState({ lcu: "connected", phase: "idle", selection: null, stats: null }));
+    render(
+      <BridgeContext.Provider value={bridge}>
+        <App />
+      </BridgeContext.Provider>,
+    );
+    await userEvent.selectOptions(await screen.findByLabelText("File"), "aram");
+    await vi.waitFor(() => expect(bridge.getHistory).toHaveBeenCalledWith("puuid-me", 0, 450));
+    await userEvent.click(screen.getByRole("button", { name: "Historique" }));
+    expect(await screen.findByLabelText("File")).toHaveValue("aram");
+    await userEvent.selectOptions(screen.getByLabelText("File"), "flex");
+    await userEvent.click(screen.getByRole("button", { name: "Accueil" }));
+    expect(await screen.findByLabelText("File")).toHaveValue("flex");
+    expect(localStorage.getItem("hpl.filters")).toBe("flex");
   });
 });
