@@ -24,7 +24,7 @@ export type FakeBridge = Bridge & {
   getMyRiotId: ReturnType<typeof vi.fn<() => Promise<MyRiotId | null>>>;
   getCatalog: ReturnType<typeof vi.fn<() => Promise<Catalog>>>;
   getProfile: ReturnType<typeof vi.fn<(gameName: string, tagLine: string) => Promise<PlayerProfile>>>;
-  getHistory: ReturnType<typeof vi.fn<(puuid: string, start: number) => Promise<HistoryPage>>>;
+  getHistory: ReturnType<typeof vi.fn<(puuid: string, start: number, queue: number | null) => Promise<HistoryPage>>>;
   getLp: ReturnType<typeof vi.fn<(puuid: string) => Promise<LpHistory>>>;
 };
 
@@ -70,7 +70,7 @@ export function fakeBridge(
     getProfile: vi.fn((gameName: string, tagLine: string) =>
       Promise.resolve(sampleProfile(gameName === "Lavande" ? {} : { gameName, tagLine, puuid: `puuid-${gameName}` })),
     ),
-    getHistory: vi.fn((puuid: string, start: number) => Promise.resolve(sampleHistory(start, puuid))),
+    getHistory: vi.fn((puuid: string, start: number, _queue: number | null) => Promise.resolve(sampleHistory(start, puuid))),
     getLp: vi.fn((puuid: string) => Promise.resolve(sampleLp(puuid))),
   };
 }

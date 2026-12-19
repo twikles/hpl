@@ -22,7 +22,7 @@ describe("Historique", () => {
   it("lists the last 20 games with result, KDA, CS and time", async () => {
     const bridge = await openHistory();
     await screen.findAllByText("Victoire");
-    expect(bridge.getHistory).toHaveBeenCalledWith("puuid-me", 0);
+    expect(bridge.getHistory).toHaveBeenCalledWith("puuid-me", 0, null);
     expect(rows()).toHaveLength(20);
     const first = rows()[0]!;
     expect(first).toHaveTextContent("Victoire");
@@ -54,7 +54,7 @@ describe("Historique", () => {
     const bridge = await openHistory();
     await screen.findAllByText("Victoire");
     await userEvent.click(screen.getByRole("button", { name: "Charger plus" }));
-    expect(bridge.getHistory).toHaveBeenLastCalledWith("puuid-me", 20);
+    expect(bridge.getHistory).toHaveBeenLastCalledWith("puuid-me", 20, null);
     expect(await screen.findAllByRole("listitem")).toHaveLength(28);
     expect(screen.queryByRole("button", { name: "Charger plus" })).toBeNull();
   });
@@ -79,7 +79,7 @@ describe("Historique", () => {
     await vi.waitFor(() => expect(rows()).toHaveLength(21));
     expect(rows()[0]!.closest("li")).toHaveTextContent(/Victoire/);
     expect(screen.getAllByRole("listitem")[0]).toBe(rows()[0]!.closest("li"));
-    expect(bridge.getHistory).toHaveBeenLastCalledWith("puuid-me", 20);
+    expect(bridge.getHistory).toHaveBeenLastCalledWith("puuid-me", 20, null);
   });
 
   it("follows the friend searched in Profil", async () => {
@@ -87,7 +87,7 @@ describe("Historique", () => {
     await screen.findAllByText("Victoire");
     await userEvent.type(screen.getByLabelText("Riot ID d'un ami"), "Mira#0042{enter}");
     await screen.findByText("Mira#0042");
-    expect(bridge.getHistory).toHaveBeenLastCalledWith("puuid-Mira", 0);
+    expect(bridge.getHistory).toHaveBeenLastCalledWith("puuid-Mira", 0, null);
   });
 
   it("an empty history says so", async () => {
@@ -95,5 +95,46 @@ describe("Historique", () => {
     bridge.getHistory.mockResolvedValue({ ...sampleHistory(), matches: [], hasMore: false });
     await openHistory(bridge);
     expect(await screen.findByText("Aucune partie récente.")).toBeInTheDocument();
+  });
+
+  it("the queue filter is sent to the server and reloads from the start", async () => {
+    const bridge = await openHistory();
+    await screen.findAllByText("Victoire");
+    await userEvent.selectOptions(screen.getByLabelText("File"), "420");
+    await vi.waitFor(() => expect(bridge.getHistory).toHaveBeenLastCalledWith("puuid-me", 0, 420));
+    await screen.findAllByText("Victoire");
+    await userEvent.selectOptions(screen.getByLabelText("File"), "");
+    await vi.waitFor(() => expect(bridge.getHistory).toHaveBeenLastCalledWith("puuid-me", 0, null));
+  });
+
+  it("result and champion filters narrow the loaded games without a new request", async () => {
+    const bridge = await openHistory();
+    await screen.findAllByText("Victoire");
+    const calls = bridge.getHistory.mock.calls.length;
+    const all = rows().length;
+    await userEvent.selectOptions(screen.getByLabelText("Résultat"), "loss");
+    const losses = rows();
+    expect(losses.length).toBeGreaterThan(0);
+    expect(losses.length).toBeLessThan(all);
+    for (const r of losses) expect(r.closest("li")).toHaveClass("loss");
+    await userEvent.selectOptions(screen.getByLabelText("Résultat"), "win");
+    for (const r of rows()) expect(r).toHaveTextContent("Victoire");
+    const options = within(screen.getByLabelText("Champion")).getAllByRole("option");
+    expect(options.length).toBeGreaterThan(1);
+    await userEvent.selectOptions(screen.getByLabelText("Champion"), options[1]!);
+    expect(bridge.getHistory.mock.calls.length).toBe(calls);
+  });
+
+  it("filters on champion and result are reset when the queue changes", async () => {
+    await openHistory();
+    await screen.findAllByText("Victoire");
+    await userEvent.selectOptions(screen.getByLabelText("Résultat"), "loss");
+    const options = within(screen.getByLabelText("Champion")).getAllByRole("option");
+    await userEvent.selectOptions(screen.getByLabelText("Champion"), options[1]!);
+    await userEvent.selectOptions(screen.getByLabelText("File"), "430");
+    await screen.findAllByText("Victoire");
+    expect(screen.getByLabelText("Résultat")).toHaveValue("all");
+    expect(screen.getByLabelText("Champion")).toHaveValue("");
+    expect(within(screen.getByLabelText("File")).getByRole("option", { name: "Normale à l'aveugle" })).toBeInTheDocument();
   });
 });

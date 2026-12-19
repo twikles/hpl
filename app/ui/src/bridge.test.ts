@@ -59,9 +59,9 @@ describe("pont Tauri : commandes", () => {
   });
 
   it("get_history envoie puuid et start ; get_lp envoie puuid", async () => {
-    await bridge.getHistory("p-1", 20);
+    await bridge.getHistory("p-1", 20, 420);
     await bridge.getLp("p-1");
-    expect(invoke).toHaveBeenNthCalledWith(1, "get_history", { puuid: "p-1", start: 20 });
+    expect(invoke).toHaveBeenNthCalledWith(1, "get_history", { puuid: "p-1", start: 20, queue: 420 });
     expect(invoke).toHaveBeenNthCalledWith(2, "get_lp", { puuid: "p-1" });
   });
 

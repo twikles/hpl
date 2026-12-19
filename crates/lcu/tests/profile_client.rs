@@ -81,8 +81,18 @@ async fn history_and_lp_paths() {
         .mount(&server)
         .await;
     let c = client(&server.uri(), "");
-    assert_eq!(c.history("p1", 20, 20).await.unwrap(), page);
+    assert_eq!(c.history("p1", 20, 20, None).await.unwrap(), page);
     assert_eq!(c.lp("p1").await.unwrap(), lp);
+    // The queue filter is passed as `queue=`.
+    server.reset().await;
+    Mock::given(method("GET"))
+        .and(path("/v1/history/p1"))
+        .and(query_param("queue", "420"))
+        .respond_with(ResponseTemplate::new(200).set_body_json(&page))
+        .expect(1)
+        .mount(&server)
+        .await;
+    assert_eq!(c.history("p1", 0, 20, Some(420)).await.unwrap(), page);
 }
 
 #[tokio::test]
