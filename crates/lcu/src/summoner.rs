@@ -2,7 +2,7 @@
 //! `GET /lol-summoner/v1/current-summoner`, or from the « Mon Riot ID » setting.
 
 use crate::client::LcuClient;
-use hpl_shared::{MyRiotId, RiotId, RiotIdSource};
+use hpl_shared::{AccountOrigin, LinkedAccount, MyRiotId, RiotId, RiotIdSource};
 use serde_json::Value;
 
 pub const CURRENT_SUMMONER_PATH: &str = "/lol-summoner/v1/current-summoner";
@@ -23,15 +23,44 @@ pub fn riot_id_of(body: &Value) -> Option<RiotId> {
     })
 }
 
-/// Riot ID of the player logged into the client; `None` when it does not answer.
-pub async fn fetch_current_riot_id(client: &LcuClient) -> Option<RiotId> {
+/// The linked account described by a `current-summoner` body (Riot ID, puuid,
+/// icon, level); `None` without a Riot ID. `now_ms` is its last use.
+pub fn account_of(body: &Value, now_ms: u64) -> Option<LinkedAccount> {
+    let riot_id = riot_id_of(body)?;
+    let number = |k: &str| {
+        body[k]
+            .as_u64()
+            .map_or(0, |n| n.min(u32::MAX as u64) as u32)
+    };
+    Some(LinkedAccount {
+        riot_id,
+        puuid: body["puuid"].as_str().unwrap_or_default().to_string(),
+        region: String::new(),
+        profile_icon_id: number("profileIconId"),
+        summoner_level: number("summonerLevel"),
+        last_used_ms: now_ms,
+        origin: AccountOrigin::Client,
+    })
+}
+
+async fn fetch_current_body(client: &LcuClient) -> Option<Value> {
     match client.get::<Value>(CURRENT_SUMMONER_PATH).await {
-        Ok(body) => riot_id_of(&body),
+        Ok(body) => Some(body),
         Err(e) => {
             tracing::debug!("joueur courant indisponible : {e}");
             None
         }
     }
+}
+
+/// Riot ID of the player logged into the client; `None` when it does not answer.
+pub async fn fetch_current_riot_id(client: &LcuClient) -> Option<RiotId> {
+    riot_id_of(&fetch_current_body(client).await?)
+}
+
+/// Account of the player logged into the client; `None` when it does not answer.
+pub async fn fetch_current_account(client: &LcuClient, now_ms: u64) -> Option<LinkedAccount> {
+    account_of(&fetch_current_body(client).await?, now_ms)
 }
 
 /// The client's answer first, else the setting (when it parses as `Nom#TAG`).
@@ -65,6 +94,22 @@ mod tests {
         );
         assert_eq!(riot_id_of(&json!({"gameName": "x", "tagLine": ""})), None);
         assert_eq!(riot_id_of(&json!({"displayName": "Ancien"})), None);
+    }
+
+    #[test]
+    fn account_carries_puuid_icon_and_level() {
+        let v = json!({"gameName": "Le Héros", "tagLine": "EUW", "puuid": "pp",
+            "profileIconId": 29, "summonerLevel": 300});
+        let a = account_of(&v, 5).unwrap();
+        assert_eq!(a.puuid, "pp");
+        assert_eq!(
+            (a.profile_icon_id, a.summoner_level, a.last_used_ms),
+            (29, 300, 5)
+        );
+        assert_eq!(a.origin, AccountOrigin::Client);
+        assert!(account_of(&json!({"displayName": "Ancien"}), 5).is_none());
+        let bare = account_of(&json!({"gameName": "abc", "tagLine": "EUW"}), 5).unwrap();
+        assert_eq!((bare.puuid.as_str(), bare.summoner_level), ("", 0));
     }
 
     #[test]

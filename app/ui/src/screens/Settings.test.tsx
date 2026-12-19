@@ -52,6 +52,8 @@ describe("Réglages", () => {
       importSpells: true,
       importItems: true,
       notifications: true,
+      accounts: [],
+      activeAccount: null,
     });
   });
 

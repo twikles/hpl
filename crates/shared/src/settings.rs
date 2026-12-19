@@ -3,7 +3,7 @@
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
-use crate::Bracket;
+use crate::{AccountOrigin, AccountsState, Bracket, LinkedAccount, RiotId};
 
 #[derive(Serialize, Deserialize, Clone, Copy, Debug, PartialEq, Eq, TS)]
 #[ts(export, export_to = "../../../app/ui/src/generated/")]
@@ -43,6 +43,14 @@ pub struct Settings {
     /// est cachée. Absent des réglages anciens (= oui).
     #[serde(default = "default_true")]
     pub notifications: bool,
+    /// Comptes liés (locaux). Absent des réglages anciens : voir
+    /// [`Settings::migrate_accounts`]. Modifiés par les commandes de comptes,
+    /// jamais par l'écran Réglages.
+    #[serde(default)]
+    pub accounts: Vec<LinkedAccount>,
+    /// Compte actif (un des `accounts`), `None` si aucun.
+    #[serde(default)]
+    pub active_account: Option<RiotId>,
 }
 
 fn default_true() -> bool {
@@ -75,6 +83,115 @@ impl Settings {
     }
 }
 
+impl Settings {
+    /// Anciens réglages : `my_riot_id` seul devient un premier compte actif.
+    /// Sans effet s'il y a déjà des comptes ou si `my_riot_id` est vide ou invalide.
+    pub fn migrate_accounts(&mut self) {
+        if !self.accounts.is_empty() {
+            return;
+        }
+        if let Some(riot_id) = RiotId::parse(&self.my_riot_id) {
+            self.accounts.push(LinkedAccount {
+                riot_id: riot_id.clone(),
+                puuid: String::new(),
+                region: String::new(),
+                profile_icon_id: 0,
+                summoner_level: 0,
+                last_used_ms: 0,
+                origin: AccountOrigin::Manual,
+            });
+            self.active_account = Some(riot_id);
+        }
+    }
+
+    pub fn accounts_state(&self) -> AccountsState {
+        AccountsState {
+            accounts: self.accounts.clone(),
+            active: self.active_account.clone(),
+        }
+    }
+
+    /// Ajoute ou met à jour un compte (même Riot ID, casse ignorée, ou même
+    /// puuid connu) ; une mise à jour garde l'origine déjà enregistrée. Un
+    /// compte nouvellement ajouté devient actif ; un compte déjà connu ne
+    /// change pas le compte actif. Renvoie `true` si le compte est nouveau.
+    pub fn link_account(&mut self, account: LinkedAccount) -> bool {
+        let known = self.accounts.iter_mut().find(|a| {
+            a.riot_id.same_as(&account.riot_id)
+                || (!account.puuid.is_empty() && a.puuid == account.puuid)
+        });
+        match known {
+            Some(a) => {
+                // Riot ID renamed since the last link: keep the active slot on it.
+                let was_active = self
+                    .active_account
+                    .as_ref()
+                    .is_some_and(|active| active.same_as(&a.riot_id));
+                let origin = a.origin;
+                *a = LinkedAccount { origin, ..account };
+                if was_active {
+                    self.active_account = Some(a.riot_id.clone());
+                }
+                false
+            }
+            None => {
+                self.active_account = Some(account.riot_id.clone());
+                self.accounts.push(account);
+                true
+            }
+        }
+    }
+
+    /// Change le compte actif. `false` si ce compte n'est pas lié.
+    pub fn set_active_account(&mut self, riot_id: &RiotId, now_ms: u64) -> bool {
+        match self
+            .accounts
+            .iter_mut()
+            .find(|a| a.riot_id.same_as(riot_id))
+        {
+            Some(a) => {
+                a.last_used_ms = now_ms;
+                self.active_account = Some(a.riot_id.clone());
+                true
+            }
+            None => false,
+        }
+    }
+
+    /// Retire un compte. Si c'était l'actif, le plus récemment utilisé des
+    /// restants le devient (aucun s'il n'en reste pas). `false` si inconnu.
+    pub fn remove_account(&mut self, riot_id: &RiotId) -> bool {
+        let before = self.accounts.len();
+        self.accounts.retain(|a| !a.riot_id.same_as(riot_id));
+        if self.accounts.len() == before {
+            return false;
+        }
+        // The legacy setting must not bring the account back (`migrate_accounts`).
+        if self.accounts.is_empty()
+            || RiotId::parse(&self.my_riot_id).is_some_and(|m| m.same_as(riot_id))
+        {
+            self.my_riot_id.clear();
+        }
+        let active_gone = self
+            .active_account
+            .as_ref()
+            .is_none_or(|a| a.same_as(riot_id));
+        if active_gone {
+            self.active_account = self
+                .accounts
+                .iter()
+                .max_by_key(|a| a.last_used_ms)
+                .map(|a| a.riot_id.clone());
+        }
+        true
+    }
+
+    pub fn active_account_entry(&self) -> Option<&LinkedAccount> {
+        let active = self.active_account.as_ref()?;
+        self.accounts.iter().find(|a| a.riot_id.same_as(active))
+    }
+}
+
 impl std::fmt::Debug for Settings {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         let key = if self.access_key.is_empty() {
@@ -94,6 +211,8 @@ impl std::fmt::Debug for Settings {
             .field("import_spells", &self.import_spells)
             .field("import_items", &self.import_items)
             .field("notifications", &self.notifications)
+            .field("accounts", &self.accounts.len())
+            .field("active_account", &self.active_account)
             .finish()
     }
 }
@@ -112,6 +231,8 @@ impl Default for Settings {
             import_spells: true,
             import_items: true,
             notifications: true,
+            accounts: Vec::new(),
+            active_account: None,
         }
     }
 }
@@ -169,6 +290,115 @@ mod tests {
         let s: Settings = serde_json::from_str(old).unwrap();
         assert!(s.notifications);
         assert!(Settings::default().notifications);
+    }
+
+    fn account(name: &str, origin: AccountOrigin, used: u64) -> LinkedAccount {
+        LinkedAccount {
+            riot_id: RiotId::parse(&format!("{name}#EUW")).unwrap(),
+            puuid: format!("puuid-{name}"),
+            region: String::new(),
+            profile_icon_id: 1,
+            summoner_level: 30,
+            last_used_ms: used,
+            origin,
+        }
+    }
+
+    #[test]
+    fn old_my_riot_id_migrates_to_one_active_account() {
+        let old = r#"{"serverUrl":"http://nas:8787","accessKey":"k","autoImport":true,
+            "flashKey":"F","launchAtStartup":true,"myRiotId":"Le Héros#EUW"}"#;
+        let mut s: Settings = serde_json::from_str(old).unwrap();
+        assert!(s.accounts.is_empty() && s.active_account.is_none());
+        s.migrate_accounts();
+        assert_eq!(s.accounts.len(), 1);
+        assert_eq!(s.accounts[0].origin, AccountOrigin::Manual);
+        assert_eq!(s.active_account, Some(s.accounts[0].riot_id.clone()));
+        // Idempotent.
+        s.migrate_accounts();
+        assert_eq!(s.accounts.len(), 1);
+        // Nothing to migrate: stays empty.
+        let mut none = Settings {
+            my_riot_id: "pas un riot id".into(),
+            ..Settings::default()
+        };
+        none.migrate_accounts();
+        assert!(none.accounts.is_empty() && none.active_account.is_none());
+    }
+
+    #[test]
+    fn unknown_client_account_is_linked_once() {
+        let mut s = Settings::default();
+        assert!(s.link_account(account("Alpha", AccountOrigin::Client, 1)));
+        assert_eq!(s.active_account, Some(s.accounts[0].riot_id.clone()));
+        // Same account again (other casing, new level): updated, not duplicated.
+        let mut again = account("alpha", AccountOrigin::Client, 5);
+        again.summoner_level = 31;
+        assert!(!s.link_account(again));
+        assert_eq!(s.accounts.len(), 1);
+        assert_eq!(s.accounts[0].summoner_level, 31);
+    }
+
+    #[test]
+    fn known_account_does_not_steal_the_active_slot() {
+        let mut s = Settings::default();
+        s.link_account(account("Alpha", AccountOrigin::Client, 1));
+        s.link_account(account("Bravo", AccountOrigin::Manual, 2));
+        assert_eq!(s.active_account.as_ref().unwrap().game_name, "Bravo");
+        // The client is still open on Alpha: refreshing it keeps Bravo active
+        // and keeps Alpha's original origin.
+        assert!(!s.link_account(account("Alpha", AccountOrigin::Manual, 9)));
+        assert_eq!(s.active_account.as_ref().unwrap().game_name, "Bravo");
+        assert_eq!(s.accounts[0].origin, AccountOrigin::Client);
+    }
+
+    #[test]
+    fn removing_the_active_account_falls_back_to_the_latest_used() {
+        let mut s = Settings::default();
+        s.link_account(account("Alpha", AccountOrigin::Client, 10));
+        s.link_account(account("Bravo", AccountOrigin::Manual, 30));
+        s.link_account(account("Charlie", AccountOrigin::Manual, 20));
+        let charlie = RiotId::parse("Charlie#EUW").unwrap();
+        assert!(s.set_active_account(&charlie, 99));
+        assert!(s.remove_account(&charlie));
+        assert_eq!(s.active_account.as_ref().unwrap().game_name, "Bravo");
+        assert!(!s.remove_account(&charlie), "already gone");
+        assert!(!s.set_active_account(&charlie, 100));
+        // Removing a non-active account keeps the active one.
+        assert!(s.remove_account(&RiotId::parse("Alpha#EUW").unwrap()));
+        assert_eq!(s.active_account.as_ref().unwrap().game_name, "Bravo");
+        assert!(s.remove_account(&RiotId::parse("Bravo#EUW").unwrap()));
+        assert_eq!(s.active_account, None);
+        assert_eq!(s.active_account_entry(), None);
+    }
+
+    #[test]
+    fn removed_migrated_account_stays_removed() {
+        let mut s = Settings {
+            my_riot_id: "Le Héros#EUW".into(),
+            ..Settings::default()
+        };
+        s.migrate_accounts();
+        assert!(s.remove_account(&RiotId::parse("Le Héros#EUW").unwrap()));
+        // Settings are reloaded (and migrated) at every start and save.
+        let json = serde_json::to_string(&s).unwrap();
+        let mut back: Settings = serde_json::from_str(&json).unwrap();
+        back.migrate_accounts();
+        assert!(back.accounts.is_empty() && back.active_account.is_none());
+        assert_eq!(back.my_riot_id, "");
+    }
+
+    #[test]
+    fn renamed_active_account_stays_active() {
+        let mut s = Settings::default();
+        s.link_account(account("Alpha", AccountOrigin::Client, 1));
+        // Same puuid, new Riot ID.
+        let mut renamed = account("Alpha", AccountOrigin::Client, 2);
+        renamed.riot_id = RiotId::parse("Nouveau#EUW").unwrap();
+        assert!(!s.link_account(renamed));
+        assert_eq!(s.accounts.len(), 1);
+        assert_eq!(s.active_account, Some(s.accounts[0].riot_id.clone()));
+        assert_eq!(s.active_account.as_ref().unwrap().game_name, "Nouveau");
     }
 
     #[test]

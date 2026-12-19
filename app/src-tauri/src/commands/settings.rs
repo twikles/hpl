@@ -2,7 +2,7 @@
 
 use crate::{apply_autostart, send, settings, CommandError, Core};
 use hpl_lcu::Command;
-use hpl_shared::Settings;
+use hpl_shared::{AccountOrigin, AccountsState, LinkedAccount, ProfileErrorKind, RiotId, Settings};
 use tauri::{AppHandle, State};
 
 #[tauri::command]
@@ -33,11 +33,18 @@ pub async fn set_settings(
     core: State<'_, Core>,
     settings: Settings,
 ) -> Result<(), CommandError> {
-    let settings = settings::normalize(settings);
-    settings::save(&core.config_dir, &settings)?;
+    let mut settings = settings::normalize(settings);
     let launch = settings.launch_at_startup;
+    // Un seul verrou en écriture (sans `await`) pour lire les comptes,
+    // enregistrer et publier : les écritures du fichier sont sérialisées.
     let refresh = {
         let mut current = core.settings.write().unwrap_or_else(|e| e.into_inner());
+        // Les comptes ne changent que par leurs commandes : une copie périmée
+        // venue de l'écran Réglages ne doit pas les écraser.
+        settings.accounts = current.accounts.clone();
+        settings.active_account = current.active_account.clone();
+        settings.migrate_accounts();
+        settings::save(&core.config_dir, &settings)?;
         let refresh = needs_refresh(&current, &settings);
         *current = settings;
         refresh
@@ -47,6 +54,94 @@ pub async fn set_settings(
         send(&core, Command::Refresh).await?;
     }
     Ok(())
+}
+
+fn now_ms() -> u64 {
+    std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map_or(0, |d| d.as_millis() as u64)
+}
+
+/// Applique `change` aux réglages, enregistre, puis publie. Rien ne change si
+/// l'écriture échoue. `change` renvoie `false` pour signaler « rien à faire ».
+fn update_accounts(
+    core: &Core,
+    change: impl FnOnce(&mut Settings) -> bool,
+) -> Result<AccountsState, CommandError> {
+    let mut current = core.settings.write().unwrap_or_else(|e| e.into_inner());
+    let mut next = current.clone();
+    if change(&mut next) {
+        settings::save(&core.config_dir, &next)?;
+        *current = next;
+    }
+    Ok(current.accounts_state())
+}
+
+#[tauri::command]
+pub fn list_accounts(core: State<'_, Core>) -> AccountsState {
+    core.settings
+        .read()
+        .unwrap_or_else(|e| e.into_inner())
+        .accounts_state()
+}
+
+/// Lie un compte saisi à la main : le serveur vérifie que le Riot ID existe
+/// (profil, cache existant) avant l'ajout. Le compte ajouté devient actif.
+#[tauri::command]
+pub async fn add_account(
+    core: State<'_, Core>,
+    game_name: String,
+    tag_line: String,
+) -> Result<AccountsState, ProfileErrorKind> {
+    let id =
+        RiotId::parse(&format!("{game_name}#{tag_line}")).ok_or(ProfileErrorKind::InvalidRiotId)?;
+    let profile = core.profiles.profile(&id).await?;
+    let account = LinkedAccount {
+        riot_id: RiotId {
+            game_name: profile.game_name,
+            tag_line: profile.tag_line,
+        },
+        puuid: profile.puuid,
+        region: String::new(),
+        profile_icon_id: profile.profile_icon_id,
+        summoner_level: profile.summoner_level,
+        last_used_ms: now_ms(),
+        origin: AccountOrigin::Manual,
+    };
+    update_accounts(&core, |s| {
+        s.link_account(account);
+        true
+    })
+    .map_err(|e| {
+        tracing::warn!("compte non enregistré : {e}");
+        ProfileErrorKind::Server
+    })
+}
+
+#[tauri::command]
+pub fn remove_account(
+    core: State<'_, Core>,
+    game_name: String,
+    tag_line: String,
+) -> Result<AccountsState, CommandError> {
+    let id = RiotId {
+        game_name,
+        tag_line,
+    };
+    update_accounts(&core, |s| s.remove_account(&id))
+}
+
+#[tauri::command]
+pub fn set_active_account(
+    core: State<'_, Core>,
+    game_name: String,
+    tag_line: String,
+) -> Result<AccountsState, CommandError> {
+    let id = RiotId {
+        game_name,
+        tag_line,
+    };
+    update_accounts(&core, |s| s.set_active_account(&id, now_ms()))
 }
 
 #[cfg(test)]

@@ -363,6 +363,57 @@ impl std::fmt::Display for RiotId {
     }
 }
 
+impl RiotId {
+    /// Même Riot ID, sans tenir compte de la casse (Riot ne la distingue pas).
+    pub fn same_as(&self, other: &RiotId) -> bool {
+        self.game_name.to_lowercase() == other.game_name.to_lowercase()
+            && self.tag_line.to_lowercase() == other.tag_line.to_lowercase()
+    }
+}
+
+/// Comment un compte lié a été ajouté.
+#[derive(Serialize, Deserialize, Clone, Copy, Debug, PartialEq, Eq, TS)]
+#[serde(rename_all = "snake_case")]
+#[ts(export, export_to = "../../../app/ui/src/generated/")]
+pub enum AccountOrigin {
+    /// Détecté sur le client League ouvert.
+    Client,
+    /// Saisi à la main (`Nom#TAG`), vérifié par le serveur ou migré des anciens réglages.
+    Manual,
+}
+
+/// Un compte lié à l'appli (stocké localement dans les réglages).
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Eq, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export, export_to = "../../../app/ui/src/generated/")]
+pub struct LinkedAccount {
+    pub riot_id: RiotId,
+    /// Vide tant qu'inconnu (compte migré, pas encore vérifié).
+    #[serde(default)]
+    pub puuid: String,
+    /// Vide si inconnue.
+    #[serde(default)]
+    pub region: String,
+    #[serde(default)]
+    pub profile_icon_id: u32,
+    #[serde(default)]
+    pub summoner_level: u32,
+    /// Dernier usage (ms depuis l'époque Unix).
+    #[serde(default)]
+    #[ts(type = "number")]
+    pub last_used_ms: u64,
+    pub origin: AccountOrigin,
+}
+
+/// Comptes liés et compte actif, tels que les commandes les rendent à l'UI.
+#[derive(Serialize, Deserialize, Clone, Debug, Default, PartialEq, Eq, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export, export_to = "../../../app/ui/src/generated/")]
+pub struct AccountsState {
+    pub accounts: Vec<LinkedAccount>,
+    pub active: Option<RiotId>,
+}
+
 /// Riot ID du joueur local et sa provenance.
 #[derive(Serialize, Deserialize, Clone, Copy, Debug, PartialEq, Eq, TS)]
 #[serde(rename_all = "snake_case")]
