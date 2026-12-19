@@ -4,6 +4,12 @@ use rusqlite::params;
 
 use super::{Repo, Result};
 
+fn now_ms() -> i64 {
+    std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map_or(0, |d| i64::try_from(d.as_millis()).unwrap_or(i64::MAX))
+}
+
 /// Rows removed by [`Repo::forget_puuid`].
 #[derive(Debug, Default, PartialEq, Eq)]
 pub struct ForgetReport {
@@ -11,12 +17,16 @@ pub struct ForgetReport {
     pub lp_snapshots: usize,
     pub tracked: usize,
     pub crawl_queue: usize,
+    pub ladder_entries: usize,
+    pub ladder_names: usize,
 }
 
 impl Repo {
     /// Deletes what identifies `puuid`: the match summaries it appears in
     /// (they hold the names of all ten players), its LP snapshots, its
-    /// "viewed" entry and its crawl-queue entry. `builds`/`matches`/`bans`
+    /// "viewed" entry, its crawl-queue entry and its ladder rows and name,
+    /// then records it in `forgotten_puuids` so the crawler and the ladder
+    /// task do not bring it back. `builds`/`matches`/`bans`
     /// carry no player identity (only champions and match ids), so they stay.
     pub fn forget_puuid(&self, puuid: &str) -> Result<ForgetReport> {
         let mut conn = self.lock();
@@ -31,12 +41,20 @@ impl Repo {
             lp_snapshots: tx.execute("DELETE FROM lp_snapshots WHERE puuid = ?1", [puuid])?,
             tracked: tx.execute("DELETE FROM tracked_players WHERE puuid = ?1", [puuid])?,
             crawl_queue: tx.execute("DELETE FROM players WHERE puuid = ?1", [puuid])?,
+            ladder_entries: tx.execute("DELETE FROM ladder_entries WHERE puuid = ?1", [puuid])?,
+            ladder_names: tx.execute("DELETE FROM ladder_names WHERE puuid = ?1", [puuid])?,
         };
+        tx.execute(
+            "INSERT OR IGNORE INTO forgotten_puuids(puuid, forgotten_at) VALUES(?1, ?2)",
+            params![puuid, now_ms()],
+        )?;
         tx.commit()?;
         Ok(report)
     }
 
-    /// Deletes every table's content that came from the Riot API. The schema
+    /// Deletes every table's content that came from the Riot API. The
+    /// exclusion list `forgotten_puuids` is kept on purpose: it is not Riot
+    /// content, and emptying it would let erased players come back. The schema
     /// and `user_version` are kept. Call [`Repo::vacuum`] afterwards to shrink
     /// the file (kept apart: its failure must not look like a failed purge).
     pub fn purge_all(&self) -> Result<()> {
@@ -54,6 +72,10 @@ impl Repo {
                 // Aggregates kept per patch (P2-02): derived from Riot data too.
                 "patch_champion_stats",
                 "patch_totals",
+                // Ladder cache: public Riot lists and the names resolved from them.
+                "ladder_entries",
+                "ladder_fetched",
+                "ladder_names",
             ] {
                 tx.execute_batch(&format!("DELETE FROM {table}"))?;
             }
@@ -72,7 +94,9 @@ impl Repo {
 
 #[cfg(test)]
 mod tests {
-    use hpl_shared::{LpPoint, MatchParticipant, MatchSummary, Tier};
+    use hpl_shared::{LadderQueue, LpPoint, MatchParticipant, MatchSummary, Tier};
+
+    use crate::db::LadderRow;
 
     use super::*;
 
@@ -132,6 +156,32 @@ mod tests {
             .unwrap();
         r.insert_match("M1", "26.10", Tier::Gold, 5, &[], &[1])
             .unwrap();
+        for p in ["a_b", "axb"] {
+            r.replace_ladder_tier(
+                LadderQueue::Solo,
+                Tier::Challenger,
+                &[
+                    LadderRow {
+                        puuid: "a_b".into(),
+                        tier: Tier::Challenger,
+                        lp: 900,
+                        wins: 1,
+                        losses: 1,
+                    },
+                    LadderRow {
+                        puuid: "axb".into(),
+                        tier: Tier::Challenger,
+                        lp: 800,
+                        wins: 1,
+                        losses: 1,
+                    },
+                ],
+                1,
+                0,
+            )
+            .unwrap();
+            r.save_ladder_name(p, "Nom", "EUW", 1).unwrap();
+        }
     }
 
     #[test]
@@ -145,9 +195,33 @@ mod tests {
                 summaries: 1,
                 lp_snapshots: 1,
                 tracked: 1,
-                crawl_queue: 1
+                crawl_queue: 1,
+                ladder_entries: 1,
+                ladder_names: 1,
             }
         );
+        // The ladder keeps the look-alike only, and an erased player is not
+        // brought back by a new read of the public lists or by the crawler.
+        let rows = r.ladder_rows(LadderQueue::Solo).unwrap();
+        assert_eq!(rows.len(), 1);
+        assert_eq!(rows[0].puuid, "axb");
+        r.replace_ladder_tier(
+            LadderQueue::Solo,
+            Tier::Challenger,
+            &[LadderRow {
+                puuid: "a_b".into(),
+                tier: Tier::Challenger,
+                lp: 1,
+                wins: 0,
+                losses: 0,
+            }],
+            2,
+            0,
+        )
+        .unwrap();
+        assert!(r.ladder_rows(LadderQueue::Solo).unwrap().is_empty());
+        r.upsert_players(&[("a_b".into(), "GOLD".into())]).unwrap();
+        assert_eq!(count(&r, "players"), 1); // only "axb"
         assert!(r.match_summary("M1").unwrap().is_none());
         assert!(r.lp_history("a_b").unwrap().is_empty());
         assert!(r.tracked_since(0).unwrap() == ["axb"]);
@@ -186,6 +260,7 @@ mod tests {
             )
             .unwrap();
         r.patches().unwrap();
+        r.forget_puuid("zz").unwrap();
         r.purge_all().unwrap();
         // Every table of the schema, so a table added later cannot be missed.
         let tables: Vec<String> = {
@@ -199,9 +274,11 @@ mod tests {
                 .unwrap()
         };
         assert!(tables.iter().any(|t| t == "patch_totals"), "{tables:?}");
-        for t in &tables {
+        for t in tables.iter().filter(|t| *t != "forgotten_puuids") {
             assert_eq!(count(&r, t), 0, "{t}");
         }
+        // Kept on purpose (see `purge_all`).
+        assert_eq!(count(&r, "forgotten_puuids"), 1);
         assert!(r.patches().unwrap().is_empty());
         // Usable afterwards.
         r.put_match_summary(&summary("M3", &["z"])).unwrap();

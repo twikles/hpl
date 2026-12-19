@@ -91,8 +91,13 @@ async fn run_admin(cmd: Result<admin::Command, String>, cfg: Config) -> i32 {
             match admin::resolve(&target, &riot).await {
                 Ok(puuid) => admin::forget(&repo, &puuid).map(|r| {
                     println!(
-                        "Supprimé : {} partie(s) résumée(s), {} relevé(s) de LP, {} suivi(s), {} file du crawler.",
-                        r.summaries, r.lp_snapshots, r.tracked, r.crawl_queue
+                        "Supprimé : {} partie(s) résumée(s), {} relevé(s) de LP, {} suivi(s), {} file du crawler, {} ligne(s) et {} nom(s) de classement. Le joueur est mis sur la liste d'exclusion.",
+                        r.summaries,
+                        r.lp_snapshots,
+                        r.tracked,
+                        r.crawl_queue,
+                        r.ladder_entries,
+                        r.ladder_names
                     )
                 }),
                 Err(e) => Err(e),
@@ -169,6 +174,13 @@ async fn main() {
         cfg.summary_keep_days,
         cancel.clone(),
     ));
+    let ladder_task = cfg.crawler_enabled.then(|| {
+        tokio::spawn(hpl_server::ladder::run_ladder_refresher(
+            RiotClient::new(&cfg, limiter.clone()),
+            repo.clone(),
+            cancel.clone(),
+        ))
+    });
     let mut crawler_task = None;
     let mut crawl_counters = Arc::new(CrawlCounters::default());
     let crawler_status = if cfg.crawler_enabled {
@@ -216,6 +228,9 @@ async fn main() {
     }
     cancel.cancel();
     if let Some(t) = crawler_task {
+        let _ = t.await;
+    }
+    if let Some(t) = ladder_task {
         let _ = t.await;
     }
     let _ = lp_task.await;

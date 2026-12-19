@@ -3,8 +3,11 @@
 //! without starting the server. The server and these commands exclude each
 //! other through [`lock_db`], so they refuse to run while the server is up.
 //!
-//! `forget` is a one-off erasure, not a ban: the crawler may discover the
-//! player again later (league seeding) and store their games anew.
+//! `forget` erases the player and records the puuid in `forgotten_puuids`
+//! (migration v7): the crawler (league seeding), the ladder task (public apex
+//! lists) and `purge-all` keep it out of the base afterwards. Not covered: a
+//! profile that someone asks for again in the app is fetched from Riot and
+//! cached like any other (that is the player's own request).
 
 use std::fs::File;
 
