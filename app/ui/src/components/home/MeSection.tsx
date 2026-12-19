@@ -6,6 +6,7 @@ import { rankLabel } from "../../profile-format";
 import ProfileSkeleton from "../profile/ProfileSkeleton";
 import ProfileView from "../profile/ProfileView";
 import RecentGames from "../profile/RecentGames";
+import Tiles from "../profile/Tiles";
 
 interface Props {
   player: PlayerView;
@@ -89,6 +90,7 @@ export default function MeSection({ player, active, catalog, onSettings, onNavig
   const source = player.me?.source === "client" ? t("profile.sourceClient") : t("profile.sourceMine");
   return (
     <ProfileView profile={profile} catalog={catalog} source={source}>
+      <Tiles puuid={profile.puuid} />
       <RecentGames puuid={profile.puuid} catalog={catalog} onNavigate={onNavigate} />
     </ProfileView>
   );
