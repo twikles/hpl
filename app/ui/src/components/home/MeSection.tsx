@@ -3,6 +3,7 @@ import type { Catalog } from "../../generated/Catalog";
 import { t } from "../../i18n";
 import type { PlayerView } from "../../player";
 import { rankLabel } from "../../profile-format";
+import { HistoryProvider } from "../profile/history-source";
 import ProfileSkeleton from "../profile/ProfileSkeleton";
 import ProfileView from "../profile/ProfileView";
 import RecentGames from "../profile/RecentGames";
@@ -90,8 +91,10 @@ export default function MeSection({ player, active, catalog, onSettings, onNavig
   const source = player.me?.source === "client" ? t("profile.sourceClient") : t("profile.sourceMine");
   return (
     <ProfileView profile={profile} catalog={catalog} source={source}>
-      <Tiles puuid={profile.puuid} />
-      <RecentGames puuid={profile.puuid} catalog={catalog} onNavigate={onNavigate} />
+      <HistoryProvider puuid={profile.puuid}>
+        <Tiles puuid={profile.puuid} />
+        <RecentGames puuid={profile.puuid} catalog={catalog} onNavigate={onNavigate} />
+      </HistoryProvider>
     </ProfileView>
   );
 }

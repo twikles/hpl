@@ -1,9 +1,8 @@
-import { useEffect, useState } from "react";
-import { useBridge } from "../../bridge";
 import type { Catalog } from "../../generated/Catalog";
 import type { MatchSummary } from "../../generated/MatchSummary";
 import { t } from "../../i18n";
 import { championName, kdaRatio, queueName } from "../../profile-format";
+import { useHistory } from "./history-source";
 
 type Result = "win" | "loss" | "remake";
 
@@ -35,19 +34,8 @@ interface Props {
 
 /** Trois dernières parties (clic : Historique) et faits marquants. N'affiche rien sans historique. */
 export default function RecentGames({ puuid, catalog, onNavigate }: Props) {
-  const bridge = useBridge();
-  const [loaded, setLoaded] = useState<{ puuid: string; matches: MatchSummary[] } | null>(null);
-  useEffect(() => {
-    let alive = true;
-    bridge
-      .getHistory(puuid, 0, null)
-      .then((h) => alive && setLoaded({ puuid, matches: h.matches }))
-      .catch((err: unknown) => console.error("get_history", err));
-    return () => {
-      alive = false;
-    };
-  }, [bridge, puuid]);
-  const matches = loaded && loaded.puuid === puuid ? loaded.matches : [];
+  const src = useHistory(puuid);
+  const matches = src.page?.matches ?? [];
   if (matches.length === 0) return null;
   const marks = highlights(matches, puuid, catalog);
   return (

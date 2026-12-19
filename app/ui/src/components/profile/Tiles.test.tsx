@@ -30,6 +30,12 @@ describe("calcul des tuiles", () => {
     expect(perGame("kda", g)).toBeCloseTo(5);
   });
 
+  it("KDA à 0 mort : le dénominateur vaut 1, jamais de division par zéro", () => {
+    const g = game({ kills: 4, assists: 6, deaths: 0 });
+    expect(perGame("kda", g)).toBe(10);
+    expect(average("kda", [g, g])).toBe(20);
+  });
+
   it("équipe sans kill ou sans dégâts : pas de valeur plutôt qu'une division par zéro", () => {
     expect(perGame("kp", game({ teamKills: 0 }))).toBeNull();
     expect(perGame("dmgShare", game({ teamDamage: 0 }))).toBeNull();
@@ -44,14 +50,26 @@ describe("calcul des tuiles", () => {
     expect(gamesOf(ms, ME_PUUID)).toHaveLength(1);
   });
 
-  it("moins de 3 parties : aucune tuile ; écart seulement s'il y a plus de 5 parties", () => {
+  it("moins de 3 parties : aucune tuile", () => {
     expect(buildTiles([game(), game()])).toEqual([]);
-    expect(buildTiles([game(), game(), game()])[0]!.delta).toBeNull();
-    const six = [game({ kills: 15 }), ...Array.from({ length: 5 }, () => game())];
-    const kda = buildTiles(six).find((x) => x.id === "kda")!;
-    expect(kda.delta).not.toBeNull();
-    // Série de la plus ancienne à la plus récente : la meilleure partie est la dernière.
-    expect(kda.series.at(-1)).toBeGreaterThan(kda.series[0]!);
+  });
+
+  it("écart : les 5 dernières contre les parties précédentes, sans les inclure", () => {
+    // 5 récentes à KDA 20, 3 précédentes à KDA 5 : écart exact 15 (la moyenne des 8 donnerait moins).
+    const recent = Array.from({ length: 5 }, () => game({ kills: 20, assists: 0, deaths: 1 }));
+    const prior = Array.from({ length: 3 }, () => game({ kills: 5, assists: 0, deaths: 1 }));
+    const kda = buildTiles([...recent, ...prior]).find((x) => x.id === "kda")!;
+    expect(kda.delta).toBeCloseTo(15);
+    expect(kda.priorCount).toBe(3);
+    // Série de la plus ancienne à la plus récente.
+    expect(kda.series.at(-1)).toBe(20);
+    expect(kda.series[0]).toBe(5);
+  });
+
+  it("écart masqué sans au moins 3 parties précédentes", () => {
+    const five = Array.from({ length: 7 }, () => game());
+    expect(buildTiles(five).every((x) => x.delta === null)).toBe(true);
+    expect(buildTiles(Array.from({ length: 8 }, () => game()))[0]!.delta).toBe(0);
   });
 });
 
@@ -69,10 +87,11 @@ describe("tuiles", () => {
     wrap(b);
     const list = await screen.findByRole("list");
     expect(within(list).getAllByRole("listitem")).toHaveLength(5);
+    expect(b.getHistory.mock.calls.filter((c) => c[1] === 0 && c[2] === null)).toHaveLength(1);
     expect(b.getHistory).toHaveBeenCalledWith(ME_PUUID, 0, null);
     expect(b.getHistory).toHaveBeenCalledWith(ME_PUUID, 20, null);
     expect(within(list).getByText(/CS par minute, de la plus ancienne à la plus récente/)).toBeInTheDocument();
-    expect(within(list).getAllByText(/sur tes 5 dernières/).length).toBeGreaterThan(0);
+    expect(within(list).getAllByText(/tes 5 dernières, vs ta moyenne des 2\d précédentes/).length).toBeGreaterThan(0);
   });
 
   it("le filtre de file relance la requête avec la file choisie", async () => {
@@ -82,6 +101,17 @@ describe("tuiles", () => {
     await userEvent.click(screen.getByRole("button", { name: "ARAM" }));
     await waitFor(() => expect(b.getHistory).toHaveBeenCalledWith(ME_PUUID, 0, 450));
     expect(screen.getByRole("button", { name: "ARAM" })).toHaveAttribute("aria-pressed", "true");
+  });
+
+  it("la file Normale couvre 400 et 430, fusionnées", async () => {
+    const b = bridge();
+    wrap(b);
+    await screen.findByRole("list");
+    await userEvent.click(screen.getByRole("button", { name: "Normale" }));
+    await waitFor(() => {
+      expect(b.getHistory).toHaveBeenCalledWith(ME_PUUID, 0, 400);
+      expect(b.getHistory).toHaveBeenCalledWith(ME_PUUID, 0, 430);
+    });
   });
 
   it("file avec moins de 3 parties : message, filtre conservé", async () => {

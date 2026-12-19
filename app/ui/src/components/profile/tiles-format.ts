@@ -2,7 +2,7 @@ import type { MatchSummary } from "../../generated/MatchSummary";
 
 /** Fenêtre du tableau de bord : les N dernières parties jouées (remakes exclus). */
 export const WINDOW = 30;
-/** Parties récentes comparées à la moyenne de la fenêtre. */
+/** Parties récentes comparées à celles qui les précèdent dans la fenêtre. */
 export const RECENT = 5;
 /** En dessous, les tuiles sont masquées : une moyenne sur 2 parties ne dit rien. */
 export const MIN_GAMES = 3;
@@ -73,8 +73,10 @@ export function average(id: MetricId, games: readonly Game[]): number | null {
 export interface Tile {
   id: MetricId;
   value: number;
-  /** Écart des RECENT dernières parties à la moyenne de la fenêtre ; `null` sans assez de parties. */
+  /** Écart des RECENT dernières parties à la moyenne des parties précédentes de la fenêtre ; `null` sans assez de parties. */
   delta: number | null;
+  /** Nombre de parties précédentes comparées. */
+  priorCount: number;
   /** Valeurs par partie, de la plus ancienne à la plus récente (parties sans valeur écartées). */
   series: number[];
 }
@@ -89,11 +91,14 @@ export function buildTiles(all: readonly Game[]): Tile[] {
   for (const id of METRICS) {
     const value = average(id, games);
     if (value === null) continue;
-    const recent = games.length > RECENT ? average(id, games.slice(0, RECENT)) : null;
+    const prior = games.slice(RECENT);
+    const recent = prior.length >= MIN_GAMES ? average(id, games.slice(0, RECENT)) : null;
+    const before = recent === null ? null : average(id, prior);
     tiles.push({
       id,
       value,
-      delta: recent === null ? null : recent - value,
+      delta: recent === null || before === null ? null : recent - before,
+      priorCount: prior.length,
       series: games
         .map((g) => perGame(id, g))
         .filter((v): v is number => v !== null)
