@@ -218,7 +218,6 @@ export const fr = {
   "notify.setting": "Notifications (partie trouvée, import fait)",
   "extstats.for": "Stats de {name}",
   "extstats.title": "Stats étendues",
-  "extstats.show": "Voir les stats étendues",
   "extstats.vision": "Vision",
   "extstats.visionScore": "Score de vision",
   "extstats.wardsPlaced": "Balises posées",
