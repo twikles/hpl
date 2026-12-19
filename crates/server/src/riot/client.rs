@@ -78,6 +78,20 @@ pub struct RankedEntryDto {
     pub losses: u32,
 }
 
+/// champion-v3 `ChampionInfo`. Riot sends `freeChampionIds`,
+/// `freeChampionIdsForNewPlayers` and `maxNewPlayerLevel`; the community
+/// schema (riotapi-schema) names the two lists `sr` and `newplayer`, accepted too.
+#[derive(Debug, Clone, Default, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub struct RotationDto {
+    #[serde(default, alias = "sr")]
+    pub free_champion_ids: Vec<u32>,
+    #[serde(default, alias = "newplayer")]
+    pub free_champion_ids_for_new_players: Vec<u32>,
+    #[serde(default)]
+    pub max_new_player_level: u32,
+}
+
 /// Riot endpoints behind the player profile and history.
 pub trait PlayerApi: Send + Sync {
     fn account_by_riot_id(
@@ -244,6 +258,18 @@ impl RiotApi for RiotClient {
 
     async fn timeline(&self, id: &str) -> Result<serde_json::Value, RiotError> {
         let url = format!("{}/lol/match/v5/matches/{id}/timeline", self.regional_base);
+        self.get(&url).await
+    }
+}
+
+impl RiotClient {
+    /// champion-v3 free rotation (platform host, `GET
+    /// /lol/platform/v3/champion-rotations`).
+    pub async fn champion_rotation(&self) -> Result<RotationDto, RiotError> {
+        let url = Self::url(
+            &self.platform_base,
+            &["lol", "platform", "v3", "champion-rotations"],
+        );
         self.get(&url).await
     }
 }

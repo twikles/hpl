@@ -168,6 +168,10 @@ async fn main() {
         RiotClient::new(&cfg, limiter.clone()).with_priority(Priority::Interactive),
         repo.clone(),
     ));
+    let rotation = Arc::new(hpl_server::rotation::RotationService::new(RiotClient::new(
+        &cfg,
+        limiter.clone(),
+    )));
     let lp_task = tokio::spawn(run_lp_refresher(
         RiotClient::new(&cfg, limiter.clone()),
         repo.clone(),
@@ -205,6 +209,7 @@ async fn main() {
         limiter,
         cfg: Arc::new(cfg),
         players,
+        rotation,
     });
     let listener = match tokio::net::TcpListener::bind(("0.0.0.0", port)).await {
         Ok(l) => l,

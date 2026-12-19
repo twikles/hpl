@@ -1,7 +1,10 @@
 //! Commandes de la méta : accueil et tier list (serveur HPL, 0 appel Riot).
 
 use crate::Core;
-use hpl_shared::{HomeResponse, LadderResponse, ProfileErrorKind, TierListResponse};
+use hpl_shared::{
+    ChampionRotation, HomeResponse, LadderResponse, PatchChanges, ProfileErrorKind,
+    TierListResponse,
+};
 use tauri::State;
 
 /// Tout l'accueil en un appel. `tier` : tranche (`GOLD`, `ALL`…), `max` :
@@ -46,4 +49,16 @@ pub async fn get_leaderboard(
     core.meta
         .leaderboard(queue.as_deref(), role.as_deref(), region.as_deref())
         .await
+}
+
+/// Rotation gratuite de la semaine (le serveur appelle Riot au plus une fois par jour).
+#[tauri::command]
+pub async fn get_rotation(core: State<'_, Core>) -> Result<ChampionRotation, ProfileErrorKind> {
+    core.meta.rotation().await
+}
+
+/// Ce qui a changé entre le patch courant et le précédent (Data Dragon).
+#[tauri::command]
+pub async fn get_patch_changes(core: State<'_, Core>) -> Result<PatchChanges, ProfileErrorKind> {
+    core.meta.patch_changes().await
 }

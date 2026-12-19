@@ -170,3 +170,19 @@ pub struct PatchChanges {
     #[serde(default)]
     pub items: Vec<ItemChange>,
 }
+
+/// Rotation gratuite de la semaine (champion-v3 de Riot).
+#[derive(Serialize, Deserialize, Clone, Debug, Default, PartialEq, Eq, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export, export_to = "../../../app/ui/src/generated/")]
+pub struct ChampionRotation {
+    /// Champions gratuits pour tous.
+    #[serde(default)]
+    pub free_champion_ids: Vec<u32>,
+    /// Champions gratuits pour les nouveaux joueurs.
+    #[serde(default)]
+    pub free_champion_ids_for_new_players: Vec<u32>,
+    /// Niveau d'invocateur jusqu'auquel un joueur est « nouveau ».
+    #[serde(default)]
+    pub max_new_player_level: u32,
+}
