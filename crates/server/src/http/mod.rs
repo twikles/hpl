@@ -2,6 +2,7 @@
 //! what they share (errors, dependencies, access-key check, assembly).
 
 mod ladder;
+mod live;
 mod meta;
 mod player;
 mod stats;
@@ -70,6 +71,7 @@ pub struct AppDeps {
     pub limiter: Arc<RateLimiter>,
     pub cfg: Arc<Config>,
     pub players: Arc<dyn PlayerQueries>,
+    pub live: Arc<dyn crate::live::LiveQueries>,
 }
 
 pub fn router(deps: AppDeps) -> Router {
@@ -77,6 +79,7 @@ pub fn router(deps: AppDeps) -> Router {
         .merge(stats::routes())
         .merge(meta::routes())
         .merge(ladder::routes())
+        .merge(live::routes())
         .merge(player::routes())
         .route_layer(middleware::from_fn_with_state(deps.clone(), require_key));
     Router::new()
