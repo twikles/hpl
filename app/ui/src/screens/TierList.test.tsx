@@ -3,6 +3,7 @@ import userEvent from "@testing-library/user-event";
 import { describe, expect, it } from "vitest";
 import App from "../App";
 import { BridgeContext } from "../bridge";
+import type { TierListResponse } from "../generated/TierListResponse";
 import { sampleState, sampleTierlist } from "../fixtures";
 import { fakeBridge, type FakeBridge } from "../testing";
 
@@ -92,9 +93,33 @@ describe("Tier list", () => {
     expect(bridge.getTierlist).toHaveBeenLastCalledWith(null, "GOLD", null, "26.9");
   });
 
-  it("l'interrupteur hors-méta est désactivé et expliqué", async () => {
+  it("pas d'interrupteur hors-méta ; la note explique le seuil et le % de voie", async () => {
     await open(mk());
-    expect(screen.getByRole("checkbox", { name: /Hors-méta/ })).toBeDisabled();
+    expect(screen.queryByRole("checkbox")).not.toBeInTheDocument();
+    expect(screen.getByText(/part de jeu du champion parmi toutes ses voies/)).toBeInTheDocument();
+  });
+
+  it("écart nul : rien d'affiché (ni hausse ni baisse)", async () => {
+    const bridge = mk();
+    bridge.getTierlist.mockResolvedValue(
+      sampleTierlist({ entries: sampleTierlist().entries.map((e) => ({ ...e, winRateDelta: 0 })) }),
+    );
+    await open(bridge);
+    expect(screen.queryByText(/pt$/)).not.toBeInTheDocument();
+  });
+
+  it("réponse tardive d'une ancienne tranche ignorée", async () => {
+    const bridge = mk();
+    await open(bridge);
+    let late!: (r: TierListResponse) => void;
+    bridge.getTierlist.mockImplementationOnce(() => new Promise<TierListResponse>((r) => (late = r)));
+    await userEvent.selectOptions(screen.getByLabelText("Tranche"), "GOLD");
+    bridge.getTierlist.mockResolvedValueOnce(sampleTierlist({ matches: 1111, bracket: "SILVER" }));
+    await userEvent.selectOptions(screen.getByLabelText("Tranche"), "SILVER");
+    expect(await screen.findByText(/1\s?111 parties/)).toBeInTheDocument();
+    late(sampleTierlist({ matches: 2222, bracket: "GOLD" }));
+    await new Promise((r) => setTimeout(r, 20));
+    expect(screen.queryByText(/2\s?222 parties/)).not.toBeInTheDocument();
   });
 
   it("base peu remplie : message explicite", async () => {
