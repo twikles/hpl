@@ -11,6 +11,7 @@ use hpl_server::http::{router, AppDeps, StatsService};
 use hpl_server::player::service::PlayerService;
 use hpl_server::riot::client::RiotClient;
 use hpl_server::riot::rate_limiter::{Priority, RateLimiter};
+use hpl_server::rotation::RotationService;
 use hpl_server::types::BuildRow;
 use hpl_shared::{CrawlerStatus, Role, Skill, Tier};
 use http_body_util::BodyExt;
@@ -115,6 +116,9 @@ async fn app_on(
     router(AppDeps {
         stats: Arc::new(StatsService::new(repo.clone(), ddragon.clone(), min_games)),
         players: Arc::new(PlayerService::new(riot, repo.clone())),
+        rotation: Arc::new(RotationService::new(
+            RiotClient::new(&cfg, limiter.clone()).with_bases(server.uri(), server.uri()),
+        )),
         repo,
         ddragon,
         crawler_status: Arc::new(RwLock::new(CrawlerStatus::Ok)),
@@ -834,4 +838,57 @@ async fn server_with_huge_item() -> MockServer {
         .mount(&server)
         .await;
     server
+}
+
+#[tokio::test]
+async fn rotation_is_fetched_once_and_served_from_the_cache() {
+    let server = MockServer::start().await;
+    Mock::given(method("GET"))
+        .and(path("/lol/platform/v3/champion-rotations"))
+        .respond_with(ResponseTemplate::new(200).set_body_json(json!({
+            "freeChampionIds": [1, 22, 103],
+            "freeChampionIdsForNewPlayers": [18, 81],
+            "maxNewPlayerLevel": 10
+        })))
+        .expect(1)
+        .mount(&server)
+        .await;
+    let app = app_on(&server, "26.10.1", &[], 10, |_| {}).await;
+    let (st, v) = get(&app, "/v1/rotation", None).await;
+    assert_eq!(st, StatusCode::OK, "{v}");
+    assert_eq!(v["freeChampionIds"], json!([1, 22, 103]));
+    assert_eq!(v["freeChampionIdsForNewPlayers"], json!([18, 81]));
+    assert_eq!(v["maxNewPlayerLevel"], 10);
+    let (st, again) = get(&app, "/v1/rotation", None).await;
+    assert_eq!((st, again), (StatusCode::OK, v));
+}
+
+#[tokio::test]
+async fn rotation_unavailable_is_503() {
+    let server = MockServer::start().await;
+    Mock::given(method("GET"))
+        .and(path("/lol/platform/v3/champion-rotations"))
+        .respond_with(ResponseTemplate::new(500))
+        .mount(&server)
+        .await;
+    let app = app_on(&server, "26.10.1", &[], 10, |_| {}).await;
+    let (st, _) = get(&app, "/v1/rotation", None).await;
+    assert_eq!(st, StatusCode::SERVICE_UNAVAILABLE);
+}
+
+#[tokio::test]
+async fn empty_rotation_from_riot_is_503() {
+    let server = MockServer::start().await;
+    Mock::given(method("GET"))
+        .and(path("/lol/platform/v3/champion-rotations"))
+        .respond_with(ResponseTemplate::new(200).set_body_json(json!({
+            "freeChampionIds": [],
+            "freeChampionIdsForNewPlayers": [],
+            "maxNewPlayerLevel": 10
+        })))
+        .mount(&server)
+        .await;
+    let app = app_on(&server, "26.10.1", &[], 10, |_| {}).await;
+    let (st, _) = get(&app, "/v1/rotation", None).await;
+    assert_eq!(st, StatusCode::SERVICE_UNAVAILABLE);
 }

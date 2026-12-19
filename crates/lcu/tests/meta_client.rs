@@ -153,3 +153,35 @@ async fn leaderboard_passes_its_filters_and_reads_the_answer() {
         .unwrap();
     assert_eq!(got, body);
 }
+
+#[tokio::test]
+async fn rotation_and_patch_changes_routes() {
+    use hpl_shared::{ChampionRotation, PatchChanges};
+    let server = MockServer::start().await;
+    let rotation = ChampionRotation {
+        free_champion_ids: vec![1, 2],
+        free_champion_ids_for_new_players: vec![3],
+        max_new_player_level: 10,
+    };
+    let changes = PatchChanges {
+        patch: "26.10".into(),
+        previous_patch: Some("26.9".into()),
+        champions: vec![],
+        items: vec![],
+    };
+    Mock::given(method("GET"))
+        .and(path("/v1/rotation"))
+        .respond_with(ResponseTemplate::new(200).set_body_json(&rotation))
+        .expect(1)
+        .mount(&server)
+        .await;
+    Mock::given(method("GET"))
+        .and(path("/v1/patch-changes"))
+        .respond_with(ResponseTemplate::new(200).set_body_json(&changes))
+        .expect(1)
+        .mount(&server)
+        .await;
+    let c = client(&server.uri(), "");
+    assert_eq!(c.rotation().await.unwrap(), rotation);
+    assert_eq!(c.patch_changes().await.unwrap(), changes);
+}
