@@ -875,3 +875,20 @@ async fn rotation_unavailable_is_503() {
     let (st, _) = get(&app, "/v1/rotation", None).await;
     assert_eq!(st, StatusCode::SERVICE_UNAVAILABLE);
 }
+
+#[tokio::test]
+async fn empty_rotation_from_riot_is_503() {
+    let server = MockServer::start().await;
+    Mock::given(method("GET"))
+        .and(path("/lol/platform/v3/champion-rotations"))
+        .respond_with(ResponseTemplate::new(200).set_body_json(json!({
+            "freeChampionIds": [],
+            "freeChampionIdsForNewPlayers": [],
+            "maxNewPlayerLevel": 10
+        })))
+        .mount(&server)
+        .await;
+    let app = app_on(&server, "26.10.1", &[], 10, |_| {}).await;
+    let (st, _) = get(&app, "/v1/rotation", None).await;
+    assert_eq!(st, StatusCode::SERVICE_UNAVAILABLE);
+}

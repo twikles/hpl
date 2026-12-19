@@ -82,7 +82,19 @@ impl<R: RotationApi> RotationService<R> {
             }
             s.cached.as_ref().map(|(_, r)| r.clone())
         };
-        match self.riot.rotation().await {
+        // An answer with both lists empty is not a rotation: treated as a failure.
+        let answer = self.riot.rotation().await.and_then(|dto| {
+            if dto.free_champion_ids.is_empty() && dto.free_champion_ids_for_new_players.is_empty()
+            {
+                Err(RiotError::Http {
+                    status: 502,
+                    retry_after: None,
+                })
+            } else {
+                Ok(dto)
+            }
+        });
+        match answer {
             Ok(dto) => {
                 let rotation = ChampionRotation {
                     free_champion_ids: dto.free_champion_ids,
@@ -100,7 +112,11 @@ impl<R: RotationApi> RotationService<R> {
                     Some(old) => {
                         // Keep serving it, and wait before the next attempt.
                         tracing::warn!("rotation gratuite : {e}, valeur périmée servie");
-                        s.cached = Some((Instant::now() - ROTATION_TTL + RETRY_AFTER, old.clone()));
+                        // Age it so that it is fresh for `RETRY_AFTER` only.
+                        let at = Instant::now()
+                            .checked_sub(ROTATION_TTL - RETRY_AFTER)
+                            .unwrap_or_else(Instant::now);
+                        s.cached = Some((at, old.clone()));
                         Ok(old)
                     }
                     None => {
@@ -129,11 +145,17 @@ mod tests {
     struct Fake {
         calls: AtomicU32,
         fail: Mutex<bool>,
+        empty: Mutex<bool>,
     }
 
     impl RotationApi for Arc<Fake> {
         async fn rotation(&self) -> Result<RotationDto, RiotError> {
             self.calls.fetch_add(1, Ordering::SeqCst);
+            // Suspends, so that concurrent requests really overlap.
+            tokio::time::sleep(Duration::from_millis(50)).await;
+            if *self.empty.lock().unwrap() {
+                return Ok(RotationDto::default());
+            }
             if *self.fail.lock().unwrap() {
                 return Err(RiotError::Http {
                     status: 500,
@@ -191,6 +213,21 @@ mod tests {
         let (a, b, c) = tokio::join!(svc.get(), svc.get(), svc.get());
         assert!(a.is_ok() && b.is_ok() && c.is_ok());
         assert_eq!(fake.calls.load(Ordering::SeqCst), 1);
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn an_empty_rotation_is_an_error_and_is_not_cached() {
+        let (fake, svc) = service();
+        *fake.empty.lock().unwrap() = true;
+        assert!(svc.get().await.is_err());
+        assert!(svc.fresh().is_none());
+        // With a good rotation cached, an empty refresh keeps serving it.
+        *fake.empty.lock().unwrap() = false;
+        tokio::time::advance(RETRY_AFTER + Duration::from_secs(1)).await;
+        svc.get().await.unwrap();
+        *fake.empty.lock().unwrap() = true;
+        tokio::time::advance(ROTATION_TTL + Duration::from_secs(1)).await;
+        assert_eq!(svc.get().await.unwrap().free_champion_ids, [1, 2, 3]);
     }
 
     #[tokio::test(start_paused = true)]
