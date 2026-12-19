@@ -73,7 +73,7 @@ describe("Historique", () => {
     await screen.findAllByText("Victoire");
     const known = sampleHistory(0, "puuid-me");
     const newer = { ...known.matches[0]!, matchId: "EUW1_NEW", gameCreation: known.matches[0]!.gameCreation + 60_000 };
-    bridge.getHistory.mockResolvedValueOnce({ puuid: "puuid-me", start: 20, matches: [newer], hasMore: false });
+    bridge.getHistory.mockResolvedValueOnce({ puuid: "puuid-me", start: 20, matches: [newer], hasMore: false, scores: [], average: null });
     await userEvent.click(screen.getByRole("button", { name: "Charger plus" }));
     await screen.findAllByRole("listitem");
     await vi.waitFor(() => expect(rows()).toHaveLength(21));
