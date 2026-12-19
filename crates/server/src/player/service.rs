@@ -175,6 +175,7 @@ pub trait PlayerQueries: Send + Sync {
         puuid: &'a str,
         start: u32,
         count: u32,
+        queue: Option<u32>,
     ) -> BoxFuture<'a, Result<HistoryPage, PlayerError>>;
     fn lp(&self, puuid: &str) -> Result<LpHistory, PlayerError>;
 }
@@ -183,7 +184,7 @@ pub struct PlayerService<R> {
     riot: R,
     repo: Arc<Repo>,
     profiles: Ttl<String, PlayerProfile>,
-    histories: Ttl<(String, u32, u32), HistoryPage>,
+    histories: Ttl<(String, u32, u32, Option<u32>), HistoryPage>,
 }
 
 impl<R: PlayerApi> PlayerService<R> {
@@ -217,19 +218,21 @@ impl<R: PlayerApi> PlayerService<R> {
         Ok(Some(m))
     }
 
-    /// `count` (at most [`HISTORY_PAGE_MAX`]) games from `start`, newest first.
+    /// `count` (at most [`HISTORY_PAGE_MAX`]) games from `start`, newest first;
+    /// only those of `queue` when given (filtered by Riot, same cost).
     pub async fn history(
         &self,
         puuid: &str,
         start: u32,
         count: u32,
+        queue: Option<u32>,
     ) -> Result<HistoryPage, PlayerError> {
         let count = count.clamp(1, HISTORY_PAGE_MAX);
-        let key = (puuid.to_string(), start, count);
+        let key = (puuid.to_string(), start, count, queue);
         if let Some(hit) = self.histories.get(&key) {
             return Ok(hit);
         }
-        let ids = match self.riot.recent_match_ids(puuid, start, count).await {
+        let ids = match self.riot.recent_match_ids(puuid, start, count, queue).await {
             Ok(ids) => ids,
             Err(RiotError::Http {
                 status: 400 | 404, ..
@@ -271,7 +274,7 @@ impl<R: PlayerApi> PlayerService<R> {
         let (summoner, ranked, page) = tokio::join!(
             self.riot.summoner_by_puuid(puuid),
             self.riot.ranked_by_puuid(puuid),
-            self.history(puuid, 0, HISTORY_PAGE_DEFAULT),
+            self.history(puuid, 0, HISTORY_PAGE_DEFAULT, None),
         );
         let summoner = match summoner {
             Ok(s) => s,
@@ -330,8 +333,9 @@ impl<R: PlayerApi + 'static> PlayerQueries for PlayerService<R> {
         puuid: &'a str,
         start: u32,
         count: u32,
+        queue: Option<u32>,
     ) -> BoxFuture<'a, Result<HistoryPage, PlayerError>> {
-        Box::pin(PlayerService::history(self, puuid, start, count))
+        Box::pin(PlayerService::history(self, puuid, start, count, queue))
     }
     fn lp(&self, puuid: &str) -> Result<LpHistory, PlayerError> {
         PlayerService::lp(self, puuid)
@@ -444,6 +448,8 @@ mod tests {
         match_err: Option<u16>,
         /// Matches whose body takes 1000 s (blocked behind a limiter pause).
         slow: Vec<String>,
+        /// Queue of each match, for the `queue` filter of the ids call.
+        queues: HashMap<String, u32>,
         log: Vec<String>,
     }
 
@@ -497,11 +503,14 @@ mod tests {
             puuid: &str,
             start: u32,
             count: u32,
+            queue: Option<u32>,
         ) -> Result<Vec<String>, RiotError> {
             self.with(|s| {
-                s.log.push(format!("ids {puuid} {start} {count}"));
+                let q = queue.map_or(String::new(), |q| format!(" q{q}"));
+                s.log.push(format!("ids {puuid} {start} {count}{q}"));
                 Ok(s.ids
                     .iter()
+                    .filter(|id| queue.is_none_or(|q| s.queues.get(*id) == Some(&q)))
                     .skip(start as usize)
                     .take(count as usize)
                     .cloned()
@@ -629,7 +638,7 @@ mod tests {
         let (fake, _, svc) = setup();
         svc.profile("Joueur 0", "EUW").await.unwrap();
         svc.profile("joueur 0", "euw").await.unwrap();
-        svc.history("puuid-0", 0, HISTORY_PAGE_DEFAULT)
+        svc.history("puuid-0", 0, HISTORY_PAGE_DEFAULT, None)
             .await
             .unwrap();
         assert_eq!(fake.count("account "), 1);
@@ -658,14 +667,14 @@ mod tests {
     #[tokio::test(start_paused = true)]
     async fn history_pages_count_and_has_more() {
         let (fake, _, svc) = setup();
-        let p = svc.history("puuid-0", 0, 99).await.unwrap();
+        let p = svc.history("puuid-0", 0, 99, None).await.unwrap();
         assert_eq!(p.matches.len(), 4);
         assert!(!p.has_more);
         assert!(
             fake.with(|s| s.log.contains(&"ids puuid-0 0 20".to_string())),
             "count capped"
         );
-        let p = svc.history("puuid-0", 1, 2).await.unwrap();
+        let p = svc.history("puuid-0", 1, 2, None).await.unwrap();
         let ids: Vec<_> = p.matches.iter().map(|m| m.match_id.as_str()).collect();
         assert_eq!(ids, ["M2", "M3"]);
         assert!(p.has_more);
@@ -673,11 +682,36 @@ mod tests {
     }
 
     #[tokio::test(start_paused = true)]
+    async fn queue_filter_goes_to_riot_and_has_its_own_cache_entry() {
+        let (fake, _, svc) = setup();
+        fake.with(|s| {
+            s.queues.insert("M1".into(), 420);
+            s.queues.insert("M3".into(), 420);
+            s.queues.insert("M2".into(), 450);
+        });
+        let solo = svc.history("puuid-0", 0, 20, Some(420)).await.unwrap();
+        let ids: Vec<_> = solo.matches.iter().map(|m| m.match_id.as_str()).collect();
+        assert_eq!(ids, ["M1", "M3"]);
+        assert!(fake.with(|s| s.log.contains(&"ids puuid-0 0 20 q420".to_string())));
+        // The unfiltered page is another request; each one is cached.
+        assert_eq!(
+            svc.history("puuid-0", 0, 20, None)
+                .await
+                .unwrap()
+                .matches
+                .len(),
+            4
+        );
+        svc.history("puuid-0", 0, 20, Some(420)).await.unwrap();
+        assert_eq!(fake.count("ids "), 2);
+    }
+
+    #[tokio::test(start_paused = true)]
     async fn stored_match_summaries_are_reused() {
         let (fake, repo, svc) = setup();
         let stored = parse_match(&body("M1", (1, "Annie"), true)).unwrap();
         repo.put_match_summary(&stored).unwrap();
-        let p = svc.history("puuid-0", 0, 1).await.unwrap();
+        let p = svc.history("puuid-0", 0, 1, None).await.unwrap();
         assert_eq!(p.matches[0].participants[0].champion_name, "Annie");
         assert_eq!(fake.count("match "), 0);
     }
@@ -687,12 +721,16 @@ mod tests {
         let (fake, _, svc) = setup();
         fake.with(|s| s.match_err = Some(429));
         assert!(matches!(
-            svc.history("puuid-0", 0, 20).await,
+            svc.history("puuid-0", 0, 20, None).await,
             Err(PlayerError::RateLimited)
         ));
         fake.with(|s| s.match_err = None);
         assert_eq!(
-            svc.history("puuid-0", 0, 20).await.unwrap().matches.len(),
+            svc.history("puuid-0", 0, 20, None)
+                .await
+                .unwrap()
+                .matches
+                .len(),
             4
         );
     }
@@ -706,7 +744,7 @@ mod tests {
         });
         let t = Instant::now();
         assert!(matches!(
-            svc.history("puuid-0", 0, 10).await,
+            svc.history("puuid-0", 0, 10, None).await,
             Err(PlayerError::RateLimited)
         ));
         assert!(t.elapsed() < Duration::from_secs(1), "{:?}", t.elapsed());
@@ -729,7 +767,7 @@ mod tests {
         // 3 profile calls + ids + 10 bodies: well under the 24 of before.
         assert_eq!(fake.with(|s| s.log.len()), 1 + 1 + 1 + 1 + 10);
         // The history tab's first page is the same request: free.
-        svc.history("puuid-0", 0, HISTORY_PAGE_DEFAULT)
+        svc.history("puuid-0", 0, HISTORY_PAGE_DEFAULT, None)
             .await
             .unwrap();
         assert_eq!(fake.count("ids "), 1);
@@ -774,7 +812,7 @@ mod tests {
     async fn vanished_match_is_skipped() {
         let (fake, _, svc) = setup();
         fake.with(|s| s.matches.remove("M2"));
-        let p = svc.history("puuid-0", 0, 20).await.unwrap();
+        let p = svc.history("puuid-0", 0, 20, None).await.unwrap();
         assert_eq!(p.matches.len(), 3);
     }
 

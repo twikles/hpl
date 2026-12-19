@@ -93,12 +93,14 @@ pub trait PlayerApi: Send + Sync {
         &self,
         puuid: &str,
     ) -> impl Future<Output = Result<Vec<RankedEntryDto>, RiotError>> + Send;
-    /// Most recent match ids of every queue, newest first.
+    /// Most recent match ids, newest first; of every queue unless `queue`
+    /// (a match-v5 `queue` id such as 420) filters them on Riot's side.
     fn recent_match_ids(
         &self,
         puuid: &str,
         start: u32,
         count: u32,
+        queue: Option<u32>,
     ) -> impl Future<Output = Result<Vec<String>, RiotError>> + Send;
     fn match_by_id(
         &self,
@@ -288,12 +290,14 @@ impl PlayerApi for RiotClient {
         puuid: &str,
         start: u32,
         count: u32,
+        queue: Option<u32>,
     ) -> Result<Vec<String>, RiotError> {
         let url = Self::url(
             &self.regional_base,
             &["lol", "match", "v5", "matches", "by-puuid", puuid, "ids"],
         );
-        self.get(&format!("{url}?start={start}&count={count}"))
+        let queue = queue.map_or(String::new(), |q| format!("&queue={q}"));
+        self.get(&format!("{url}?start={start}&count={count}{queue}"))
             .await
     }
 

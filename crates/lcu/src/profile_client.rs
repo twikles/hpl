@@ -127,10 +127,12 @@ impl ProfileClient {
         puuid: &str,
         start: u32,
         count: u32,
+        queue: Option<u32>,
     ) -> Result<HistoryPage, ProfileErrorKind> {
+        let queue = queue.map_or(String::new(), |q| format!("&queue={q}"));
         self.get(
             &["v1", "history", puuid],
-            &format!("start={start}&count={count}"),
+            &format!("start={start}&count={count}{queue}"),
         )
         .await
     }
