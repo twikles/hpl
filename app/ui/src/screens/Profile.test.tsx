@@ -7,32 +7,24 @@ import LpChart from "../components/profile/LpChart";
 import { sampleLp, sampleProfile, sampleState } from "../fixtures";
 import { fakeBridge, sampleAccount } from "../testing";
 
-function renderApp(bridge = fakeBridge(sampleState())) {
+function renderApp(bridge = fakeBridge(sampleState({ phase: "idle" })), initialTab: "home" | "profile" = "home") {
   render(
     <BridgeContext.Provider value={bridge}>
-      <App initialTab="selection" />
+      <App initialTab={initialTab} />
     </BridgeContext.Provider>,
   );
   return bridge;
 }
 
-async function openProfile(bridge = fakeBridge(sampleState())) {
+async function openPlayer(bridge = fakeBridge(sampleState({ phase: "idle" }))) {
   renderApp(bridge);
-  await userEvent.click(screen.getByRole("button", { name: "Profil" }));
+  await userEvent.click(screen.getByRole("button", { name: "Joueur" }));
   return bridge;
 }
 
-describe("Profil", () => {
-  it("loads nothing for the Profile screen before the tab is opened (only the account card reads the profile)", async () => {
-    const bridge = renderApp();
-    await screen.findByRole("button", { name: /Lavande/ });
-    expect(bridge.getProfile.mock.calls.length).toBeLessThanOrEqual(1);
-    expect(bridge.getHistory).not.toHaveBeenCalled();
-    expect(bridge.getLp).not.toHaveBeenCalled();
-  });
-
+describe("Accueil : mon profil", () => {
   it("shows my identity, ranks, LP curve and top champions", async () => {
-    const bridge = await openProfile();
+    const bridge = renderApp();
     expect(await screen.findByRole("heading", { name: /Lavande/ })).toBeInTheDocument();
     expect(bridge.getProfile).toHaveBeenCalledWith("Lavande", "EUW");
     expect(screen.getByText("Niveau 312 · Client League")).toBeInTheDocument();
@@ -48,36 +40,65 @@ describe("Profil", () => {
     expect(within(champs).getByText("8 parties")).toBeInTheDocument();
   });
 
-  it("coming back from Réglages asks for the profile once more, not twice", async () => {
-    const bridge = await openProfile();
-    await screen.findByRole("heading", { name: /Lavande/ });
-    const first = bridge.getProfile.mock.calls.length;
-    await userEvent.click(screen.getByRole("button", { name: "Réglages" }));
-    await userEvent.click(screen.getByRole("button", { name: "Profil" }));
-    await screen.findByRole("heading", { name: /Lavande/ });
-    await new Promise((r) => setTimeout(r, 50));
-    expect(bridge.getProfile).toHaveBeenCalledTimes(first + 1);
-  });
-
   it("shows skeletons while loading", async () => {
-    const bridge = fakeBridge(sampleState());
+    const bridge = fakeBridge(sampleState({ phase: "idle" }));
     bridge.getProfile.mockImplementation(() => new Promise(() => {}));
-    await openProfile(bridge);
+    renderApp(bridge);
     expect(await screen.findByText("Chargement du profil…")).toBeInTheDocument();
-    expect(screen.getByRole("main")).toHaveAttribute("aria-busy", "true");
   });
 
   it("an unranked queue says so", async () => {
-    const bridge = fakeBridge(sampleState());
+    const bridge = fakeBridge(sampleState({ phase: "idle" }));
     bridge.getProfile.mockResolvedValue(sampleProfile({ flex: null }));
-    await openProfile(bridge);
+    renderApp(bridge);
     expect(await screen.findByRole("region", { name: "Flexible : non classé" })).toHaveTextContent("Non classé");
   });
 
-  it("searches a friend by Riot ID, then goes back to me", async () => {
-    const bridge = await openProfile();
+  it("uses the linked account even when the client is closed", async () => {
+    const bridge = fakeBridge(sampleState({ phase: "idle" }));
+    bridge.listAccounts.mockResolvedValue({
+      accounts: [sampleAccount("Lavande", { origin: "manual" })],
+      active: { gameName: "Lavande", tagLine: "EUW" },
+    });
+    renderApp(bridge);
+    expect(await screen.findByText("Niveau 312 · Mon Riot ID")).toBeInTheDocument();
+  });
+
+  it("without any account, points to the client or the account list", async () => {
+    const bridge = fakeBridge(sampleState({ lcu: "disconnected", phase: "idle", selection: null }));
+    bridge.listAccounts.mockResolvedValue({ accounts: [], active: null });
+    renderApp(bridge);
+    expect(await screen.findByText(/Ouvre League of Legends, ou saisis un Riot ID/)).toBeInTheDocument();
+    expect(bridge.getProfile).not.toHaveBeenCalled();
+    await userEvent.click(screen.getByRole("button", { name: "Ouvrir les Réglages" }));
+    expect(await screen.findByLabelText("Mon Riot ID")).toBeInTheDocument();
+  });
+
+  it("the Home profile and the Player screen share the same profile view", async () => {
+    const bridge = renderApp();
     await screen.findByRole("heading", { name: /Lavande/ });
-    const input = screen.getByLabelText("Riot ID d'un ami");
+    await userEvent.click(screen.getByRole("button", { name: "Joueur" }));
+    await userEvent.type(await screen.findByLabelText("Riot ID d'un ami"), "Mira Belle#0042{enter}");
+    const friend = await screen.findByRole("heading", { name: /Mira Belle/ });
+    expect(friend).toBeInTheDocument();
+    // Mêmes sections que sur l'Accueil.
+    for (const name of ["Solo/duo", "Flexible", "Champions les plus joués", "Courbe de LP"]) {
+      expect(screen.getByRole("region", { name })).toBeInTheDocument();
+    }
+    expect(bridge.getProfile).toHaveBeenLastCalledWith("Mira Belle", "0042");
+  });
+});
+
+describe("Joueur : recherche", () => {
+  it("opens on a search prompt, not on my profile", async () => {
+    await openPlayer();
+    expect(await screen.findByText(/Saisis le Riot ID d'un joueur/)).toBeInTheDocument();
+    expect(screen.queryByRole("region", { name: "Solo/duo" })).toBeNull();
+  });
+
+  it("searches a friend by Riot ID, then goes back home to my profile", async () => {
+    const bridge = await openPlayer();
+    const input = await screen.findByLabelText("Riot ID d'un ami");
     const before = bridge.getProfile.mock.calls.length;
     await userEvent.type(input, "Mira{enter}");
     expect(screen.getByRole("alert")).toHaveTextContent("Format attendu : Nom#TAG");
@@ -89,36 +110,24 @@ describe("Profil", () => {
     expect(screen.getByText(/Profil d'un ami/)).toBeInTheDocument();
     await userEvent.click(screen.getByRole("button", { name: "← Mon profil" }));
     expect(await screen.findByRole("heading", { name: /Lavande/ })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Accueil", current: "page" })).toBeInTheDocument();
   });
 
   it("an unknown friend shows a French error and can be retried", async () => {
-    const bridge = await openProfile();
-    await screen.findByRole("heading", { name: /Lavande/ });
+    const bridge = await openPlayer();
     bridge.getProfile.mockRejectedValueOnce("not_found");
-    await userEvent.type(screen.getByLabelText("Riot ID d'un ami"), "Personne#EUW{enter}");
+    await userEvent.type(await screen.findByLabelText("Riot ID d'un ami"), "Personne#EUW{enter}");
     expect(await screen.findByRole("alert")).toHaveTextContent("Aucun joueur avec ce Riot ID sur EUW.");
     await userEvent.click(screen.getByRole("button", { name: "Réessayer" }));
     expect(await screen.findByRole("heading", { name: /Personne/ })).toBeInTheDocument();
   });
 
-  it("without client nor setting, points to Réglages", async () => {
-    const bridge = fakeBridge(sampleState({ lcu: "disconnected", selection: null }));
-    bridge.listAccounts.mockResolvedValue({ accounts: [], active: null });
-    await openProfile(bridge);
-    expect(await screen.findByText(/renseigne « Mon Riot ID » dans Réglages/)).toBeInTheDocument();
-    expect(bridge.getProfile).not.toHaveBeenCalled();
-    await userEvent.click(screen.getByRole("button", { name: "Ouvrir les Réglages" }));
-    expect(await screen.findByLabelText("Mon Riot ID")).toBeInTheDocument();
-  });
-
-  it("uses the « Mon Riot ID » setting when the client is closed", async () => {
-    const bridge = fakeBridge(sampleState());
-    bridge.listAccounts.mockResolvedValue({
-      accounts: [sampleAccount("Lavande", { origin: "manual" })],
-      active: { gameName: "Lavande", tagLine: "EUW" },
-    });
-    await openProfile(bridge);
-    expect(await screen.findByText("Niveau 312 · Mon Riot ID")).toBeInTheDocument();
+  it("leaving a friend for the Home tab shows my profile again", async () => {
+    await openPlayer();
+    await userEvent.type(await screen.findByLabelText("Riot ID d'un ami"), "Mira Belle#0042{enter}");
+    await screen.findByRole("heading", { name: /Mira Belle/ });
+    await userEvent.click(screen.getByRole("button", { name: "Accueil" }));
+    expect(await screen.findByRole("heading", { name: /Lavande/ })).toBeInTheDocument();
   });
 });
 

@@ -10,7 +10,7 @@ export const fr = {
   // Barre d'onglets et en-tête
   "tab.home": "Accueil",
   "tab.selection": "Sélection",
-  "tab.profile": "Profil",
+  "tab.profile": "Joueur",
   "tab.history": "Historique",
   "tab.settings": "Réglages",
   "header.connected": "Client League connecté",
@@ -123,6 +123,7 @@ export const fr = {
   "search.placeholder": "Riot ID d'un ami · Nom#TAG",
   "search.submit": "Voir le profil",
   "search.invalid": "Format attendu : Nom#TAG",
+  "profile.searchPrompt": "Saisis le Riot ID d'un joueur (Nom#TAG) pour voir son profil.",
   "profile.noId": "Lance League of Legends, ou renseigne « Mon Riot ID » dans Réglages, pour voir ton profil.",
   "profile.loading": "Chargement du profil…",
   "profile.refreshing": "Actualisation…",

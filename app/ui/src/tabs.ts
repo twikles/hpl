@@ -48,7 +48,7 @@ export interface TabDef {
 }
 
 export const TABS = [
-  { id: "home", section: "me", icon: "⌂", labelKey: "tab.home", component: Home },
+  { id: "home", section: "me", icon: "⌂", labelKey: "tab.home", component: Home, usesPlayer: true },
   { id: "selection", section: "game", icon: "◎", labelKey: "tab.selection", component: Selection },
   { id: "profile", section: "me", icon: "☺", labelKey: "tab.profile", component: Profile, usesPlayer: true },
   { id: "history", section: "me", icon: "≡", labelKey: "tab.history", component: History, usesPlayer: true },

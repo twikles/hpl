@@ -69,6 +69,8 @@ export default function App({ initialTab = "home" }: { initialTab?: Tab }) {
   // en sortir ramène à l'Accueil seulement si on est encore sur la Sélection, pour
   // ne pas arracher quelqu'un qui est parti lire son Profil ou ses Réglages.
   const onTab = (t: Tab) => {
+    // L'Accueil montre toujours mon profil : l'ami cherché n'y suit pas.
+    if (t === "home") setFriend(null);
     if (usesPlayer(t)) setPlayerUsed(true);
     // Revenir sur Profil depuis Réglages relit « Mon Riot ID ».
     if (usesPlayer(t) && tab === "settings" && !friend) player.reload();

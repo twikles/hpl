@@ -13,10 +13,10 @@ describe("registre d'onglets", () => {
       expect(tab.labelKey in fr).toBe(true);
       expect(tabLabel(tab.labelKey)).not.toBe("");
     }
-    expect(TABS.map((t) => tabLabel(t.labelKey))).toEqual(["Accueil", "Sélection", "Profil", "Historique", "Réglages"]);
+    expect(TABS.map((t) => tabLabel(t.labelKey))).toEqual(["Accueil", "Sélection", "Joueur", "Historique", "Réglages"]);
   });
 
-  it("seuls Profil et Historique lisent le joueur", () => {
-    expect(TABS.filter((t) => usesPlayer(t.id)).map((t) => t.id)).toEqual(["profile", "history"]);
+  it("seuls Accueil, Joueur et Historique lisent le joueur", () => {
+    expect(TABS.filter((t) => usesPlayer(t.id)).map((t) => t.id)).toEqual(["home", "profile", "history"]);
   });
 });
