@@ -175,7 +175,11 @@ function MeBody({
             </strong>
             {account && <span className="muted mono">{t("account.level", { level: account.summonerLevel })}</span>}
             <span className="mono">
-              {cached?.entry ? `${rankLabel(cached.entry.tier, cached.entry.division)} · ${cached.entry.lp} LP` : t("account.unranked")}
+              {!cached
+                ? t("account.rankUnknown")
+                : cached.entry
+                  ? `${rankLabel(cached.entry.tier, cached.entry.division)} · ${cached.entry.lp} LP`
+                  : t("account.unranked")}
               <span className="muted"> · {t("account.stale")}</span>
             </span>
           </div>
