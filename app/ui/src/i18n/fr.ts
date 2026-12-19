@@ -202,4 +202,5 @@ export const fr = {
   "importparts.runes": "Runes",
   "importparts.spells": "Sorts d'invocateur",
   "importparts.items": "Objets",
+  "notify.setting": "Notifications (partie trouvée, import fait)",
 } as const;

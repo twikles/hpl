@@ -51,6 +51,7 @@ describe("Réglages", () => {
       importRunes: true,
       importSpells: true,
       importItems: true,
+      notifications: true,
     });
   });
 
@@ -63,6 +64,15 @@ describe("Réglages", () => {
     expect(bridge.setSettings).toHaveBeenCalledWith(
       expect.objectContaining({ importRunes: true, importSpells: true, importItems: false }),
     );
+  });
+
+  it("notifications are on by default and can be switched off", async () => {
+    const bridge = renderSettings();
+    const box = await screen.findByLabelText("Notifications (partie trouvée, import fait)");
+    expect(box).toBeChecked();
+    await userEvent.click(box);
+    await userEvent.click(screen.getByRole("button", { name: "Enregistrer" }));
+    expect(bridge.setSettings).toHaveBeenCalledWith(expect.objectContaining({ notifications: false }));
   });
 
   it("« Rang des stats » defaults to Auto and saves the chosen bracket", async () => {
