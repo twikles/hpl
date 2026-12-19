@@ -22,15 +22,23 @@ fn per(total: u32, games: u32) -> f32 {
 }
 
 /// `matches` newest first; remakes, matches of another queue than `queue`
-/// and matches without `puuid` are left out. Champions and roles are sorted
-/// by games, then wins, then name / role order, so the result is stable.
-pub fn performance(puuid: &str, matches: &[MatchSummary], queue: Option<u32>) -> PlayerPerformance {
+/// and matches without `puuid` are left out, then at most `limit` games are
+/// counted (the only place that filters). Champions and roles are sorted by
+/// games, then wins, then name / role order, so the result is stable.
+pub fn performance(
+    puuid: &str,
+    matches: &[MatchSummary],
+    queue: Option<u32>,
+    limit: usize,
+) -> PlayerPerformance {
     let mut champs: HashMap<u32, Acc> = HashMap::new();
     let mut roles: HashMap<Role, (u32, u32)> = HashMap::new();
     let mut games = 0;
     for m in matches
         .iter()
         .filter(|m| !m.remake && queue.is_none_or(|q| m.queue_id == q))
+        .filter(|m| m.participant(puuid).is_some())
+        .take(limit)
     {
         let Some(p) = m.participant(puuid) else {
             continue;
@@ -107,6 +115,7 @@ pub fn performance(puuid: &str, matches: &[MatchSummary], queue: Option<u32>) ->
         queue,
         champions,
         roles,
+        truncated: false,
     }
 }
 
@@ -153,7 +162,7 @@ mod tests {
 
     #[test]
     fn champions_are_counted_and_sorted_by_games() {
-        let p = performance("puuid-0", &sample(), None);
+        let p = performance("puuid-0", &sample(), None, 100);
         assert_eq!(p.games, 4);
         let names: Vec<_> = p
             .champions
@@ -177,7 +186,7 @@ mod tests {
 
     #[test]
     fn roles_give_shares_and_win_counts() {
-        let p = performance("puuid-0", &sample(), None);
+        let p = performance("puuid-0", &sample(), None, 100);
         assert_eq!(p.roles.len(), 1);
         let r = &p.roles[0];
         assert_eq!((r.role, r.games, r.wins), (Role::Mid, 4, 3));
@@ -188,16 +197,41 @@ mod tests {
     fn queue_filter_remakes_and_foreign_matches_are_left_out() {
         let mut games = sample();
         games[0].remake = true;
-        let p = performance("puuid-0", &games, Some(420));
+        let p = performance("puuid-0", &games, Some(420), 100);
         assert_eq!(p.queue, Some(420));
         assert_eq!(p.games, 2); // B and D
         assert_eq!(p.champions.iter().map(|c| c.games).sum::<u32>(), 2);
-        assert_eq!(performance("someone-else", &games, None).games, 0);
+        assert_eq!(performance("someone-else", &games, None, 100).games, 0);
+    }
+
+    #[test]
+    fn a_single_game_champion_with_no_death_has_a_finite_kda() {
+        let mut games = sample();
+        games.push(game("E", 420, true, (1, "Annie"), 3, 0, 5));
+        let p = performance("puuid-0", &games, None, 100);
+        let annie = p
+            .champions
+            .iter()
+            .find(|c| c.champion_name == "Annie")
+            .unwrap();
+        assert_eq!((annie.games, annie.avg_deaths), (1, 0.0));
+        // (3 + 5) / max(0, 1)
+        assert!((annie.kda - 8.0).abs() < 1e-6);
+    }
+
+    #[test]
+    fn limit_counts_the_newest_matching_games_after_filtering() {
+        let games = sample(); // A(420) B(420) C(450) D(420), newest first
+        let p = performance("puuid-0", &games, Some(420), 2);
+        assert_eq!(p.games, 2); // A and B, not C
+        assert_eq!(p.champions.len(), 1);
+        assert_eq!(p.champions[0].champion_name, "Ahri");
+        assert_eq!(performance("puuid-0", &games, None, 3).games, 3);
     }
 
     #[test]
     fn empty_selection_is_empty_not_an_error() {
-        let p = performance("puuid-0", &[], None);
+        let p = performance("puuid-0", &[], None, 100);
         assert_eq!((p.games, p.champions.len(), p.roles.len()), (0, 0, 0));
     }
 }

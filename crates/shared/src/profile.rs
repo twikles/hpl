@@ -332,6 +332,10 @@ pub struct PlayerPerformance {
     pub champions: Vec<ChampionPerformance>,
     /// Les plus jouées d'abord.
     pub roles: Vec<RolePerformance>,
+    /// Vrai quand la recherche a atteint sa limite de parties stockées : des
+    /// parties plus anciennes du joueur ont pu ne pas être vues.
+    #[serde(default)]
+    pub truncated: bool,
 }
 
 /// Une page d'historique (les plus récentes d'abord).

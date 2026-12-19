@@ -348,10 +348,9 @@ impl<R: PlayerApi> PlayerService<R> {
         if let Some(hit) = self.performances.get(&key) {
             return Ok(hit);
         }
-        let mut own = self.repo.summaries_of(puuid, PERFORMANCE_SCAN)?;
-        own.retain(|m| !m.remake && queue.is_none_or(|q| m.queue_id == q));
-        own.truncate(count as usize);
-        let perf = performance(puuid, &own, queue);
+        let (own, truncated) = self.repo.summaries_of(puuid, PERFORMANCE_SCAN)?;
+        let mut perf = performance(puuid, &own, queue, count as usize);
+        perf.truncated = truncated;
         self.performances.put(key, perf.clone());
         Ok(perf)
     }
@@ -774,8 +773,15 @@ mod tests {
         let p = svc.performance("puuid-0", None, PERFORMANCE_MAX).unwrap();
         let took = t.elapsed();
         assert_eq!(p.games, 100);
+        assert!(!p.truncated);
         assert!(took < Duration::from_millis(1500), "{took:?}");
         eprintln!("performance scan: {took:?}");
+        // One more stored summary than the window: older games may be unseen.
+        let mut extra = parse_match(&body("OLDEST", (103, "Ahri"), true)).unwrap();
+        extra.game_creation = -1;
+        repo.put_match_summary(&extra).unwrap();
+        let p = svc.performance("puuid-0", Some(420), 99).unwrap();
+        assert!(p.truncated);
     }
 
     #[tokio::test(start_paused = true)]
