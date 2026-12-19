@@ -608,3 +608,31 @@ async fn tierlist_compares_with_an_archived_previous_patch() {
     assert!(v["previousPatch"].is_null());
     assert!(v["entries"][0]["winRateDelta"].is_null());
 }
+
+#[tokio::test]
+async fn home_gives_everything_in_one_call_with_two_patches() {
+    let app = app_with("26.10.1", &[], 4, |r| {
+        seed(r, "26.9", 103, Role::Mid, 8);
+        seed(r, "26.10", 103, Role::Mid, 8);
+        seed(r, "26.10", 266, Role::Top, 5);
+    })
+    .await;
+    let (st, v) = get(&app, "/v1/home", None).await;
+    assert_eq!(st, StatusCode::OK);
+    assert_eq!(v["patch"], "26.10");
+    assert_eq!(v["previousPatch"], "26.9");
+    assert_eq!(v["matches"], 13);
+    assert_eq!(v["totalMatches"], 13);
+    assert_eq!(v["crawler"]["status"], "ok");
+    assert_eq!(v["topByRole"].as_array().unwrap().len(), 2);
+    assert_eq!(v["topByRole"][0]["entries"][0]["championId"], 266);
+    // Every game bans the champion it picks: 103 banned in 8 of 13 games.
+    assert_eq!(v["mostBanned"][0]["championId"], 103);
+    assert_eq!(v["mostBanned"][0]["bans"], 8);
+    assert!(v["rising"].is_array() && v["falling"].is_array());
+    let (st, _) = get(&app, "/v1/home?tier=NOPE", None).await;
+    assert_eq!(st, StatusCode::BAD_REQUEST);
+    // Second call served from the cache: same figures.
+    let (_, w) = get(&app, "/v1/home", None).await;
+    assert_eq!(w["topByRole"], v["topByRole"]);
+}
