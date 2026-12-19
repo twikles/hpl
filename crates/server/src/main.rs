@@ -6,6 +6,7 @@ use hpl_server::crawler::crawler::{CrawlCounters, Crawler};
 use hpl_server::db::Repo;
 use hpl_server::ddragon::DDragon;
 use hpl_server::http::{router, AppDeps, StatsService};
+use hpl_server::live::LiveService;
 use hpl_server::player::service::{run_lp_refresher, PlayerService};
 use hpl_server::riot::client::RiotClient;
 use hpl_server::riot::rate_limiter::{Priority, RateLimiter};
@@ -199,6 +200,9 @@ async fn main() {
         Arc::new(RwLock::new(CrawlerStatus::Idle))
     };
 
+    let live = Arc::new(LiveService::new(
+        RiotClient::new(&cfg, limiter.clone()).with_priority(Priority::Interactive),
+    ));
     let port = cfg.port;
     let app = router(AppDeps {
         stats,
@@ -210,6 +214,7 @@ async fn main() {
         cfg: Arc::new(cfg),
         players,
         rotation,
+        live,
     });
     let listener = match tokio::net::TcpListener::bind(("0.0.0.0", port)).await {
         Ok(l) => l,

@@ -2,7 +2,7 @@
 
 use crate::Core;
 use hpl_shared::{
-    ChampionRotation, HomeResponse, LadderResponse, PatchChanges, ProfileErrorKind,
+    ChampionRotation, HomeResponse, LadderResponse, LiveGame, PatchChanges, ProfileErrorKind,
     TierListResponse,
 };
 use tauri::State;
@@ -61,4 +61,13 @@ pub async fn get_rotation(core: State<'_, Core>) -> Result<ChampionRotation, Pro
 #[tauri::command]
 pub async fn get_patch_changes(core: State<'_, Core>) -> Result<PatchChanges, ProfileErrorKind> {
     core.meta.patch_changes().await
+}
+
+/// Partie en cours d'un joueur ; `NotFound` s'il n'est pas en partie.
+#[tauri::command]
+pub async fn get_live_game(
+    core: State<'_, Core>,
+    puuid: String,
+) -> Result<LiveGame, ProfileErrorKind> {
+    core.meta.live_game(&puuid).await
 }

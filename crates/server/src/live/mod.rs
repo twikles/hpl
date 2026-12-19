@@ -1,0 +1,275 @@
+//! Live game of a player (spectator-v5), served by `GET /v1/live/{puuid}`.
+//!
+//! Source of the route and fields: the community OpenAPI schema
+//! (github.com/MingweiSamuel/riotapi-schema),
+//! `GET /lol/spectator/v5/active-games/by-summoner/{encryptedPUUID}`;
+//! it answers 404 when the player is not in a game.
+//!
+//! Quota: 1 Riot call per game looked up, made as an interactive request
+//! (the service's client uses `Priority::Interactive`). Answers, including
+//! "not in a game", are cached for [`GAME_TTL`] so a screen polling the
+//! same player costs at most 3 calls a minute.
+
+use std::sync::Arc;
+use std::time::Duration;
+
+use futures_util::future::BoxFuture;
+use hpl_shared::{LiveBan, LiveGame, LiveParticipant, RiotId};
+
+use crate::riot::client::{CurrentGameDto, LiveApi, RiotError};
+use cache::BoundedTtl;
+
+pub mod cache;
+
+pub const GAME_TTL: Duration = Duration::from_secs(20);
+/// Most players whose game (or absence of one) is cached at once.
+pub const MAX_CACHED_GAMES: usize = 512;
+
+#[derive(Debug, thiserror::Error)]
+pub enum LiveError {
+    #[error("pas en partie")]
+    NotInGame,
+    #[error("quota Riot atteint")]
+    RateLimited,
+    #[error("riot: {0}")]
+    Riot(RiotError),
+}
+
+impl From<RiotError> for LiveError {
+    fn from(e: RiotError) -> Self {
+        match e {
+            RiotError::Http { status: 404, .. } => LiveError::NotInGame,
+            RiotError::Http { status: 429, .. } => LiveError::RateLimited,
+            e => LiveError::Riot(e),
+        }
+    }
+}
+
+/// The routes' view of the service (object-safe, so the router is not generic).
+pub trait LiveQueries: Send + Sync {
+    fn game<'a>(&'a self, puuid: &'a str) -> BoxFuture<'a, Result<Arc<LiveGame>, LiveError>>;
+}
+
+fn to_game(dto: CurrentGameDto) -> LiveGame {
+    LiveGame {
+        game_id: dto.game_id,
+        queue_id: dto.game_queue_config_id,
+        game_mode: dto.game_mode,
+        map_id: dto.map_id,
+        started_at_ms: dto.game_start_time,
+        length_s: dto.game_length,
+        bans: dto
+            .banned_champions
+            .iter()
+            .map(|b| LiveBan {
+                champion_id: b.champion_id,
+                team_id: b.team_id,
+                pick_turn: b.pick_turn,
+            })
+            .collect(),
+        participants: dto
+            .participants
+            .into_iter()
+            .map(|p| LiveParticipant {
+                puuid: if p.bot {
+                    String::new()
+                } else {
+                    p.puuid.unwrap_or_default()
+                },
+                riot_id: p.riot_id.as_deref().and_then(RiotId::parse),
+                champion_id: p.champion_id,
+                team_id: p.team_id,
+                spell1_id: p.spell1_id,
+                spell2_id: p.spell2_id,
+                profile_icon_id: p.profile_icon_id,
+                bot: p.bot,
+                keystone_id: p.perks.as_ref().and_then(|k| k.perk_ids.first().copied()),
+                primary_style: p.perks.as_ref().and_then(|k| k.perk_style),
+                sub_style: p.perks.as_ref().and_then(|k| k.perk_sub_style),
+            })
+            .collect(),
+    }
+}
+
+pub struct LiveService<R> {
+    riot: R,
+    /// `None` = the player was not in a game (negative answers are cached too).
+    games: BoundedTtl<Option<LiveGame>>,
+}
+
+impl<R: LiveApi> LiveService<R> {
+    pub fn new(riot: R) -> Self {
+        Self::with_ttl(riot, GAME_TTL)
+    }
+
+    pub fn with_ttl(riot: R, ttl: Duration) -> Self {
+        Self {
+            riot,
+            games: BoundedTtl::new(ttl, MAX_CACHED_GAMES),
+        }
+    }
+
+    /// The player's current game. `NotInGame` when Riot answers 404.
+    pub async fn game(&self, puuid: &str) -> Result<Arc<LiveGame>, LiveError> {
+        if let Some(hit) = self.games.get(puuid) {
+            return match hit.as_ref() {
+                Some(g) => Ok(Arc::new(g.clone())),
+                None => Err(LiveError::NotInGame),
+            };
+        }
+        match self.riot.current_game(puuid).await {
+            Ok(dto) => {
+                let game = to_game(dto);
+                self.games
+                    .put(puuid.to_string(), Arc::new(Some(game.clone())));
+                Ok(Arc::new(game))
+            }
+            Err(RiotError::Http { status: 404, .. }) => {
+                self.games.put(puuid.to_string(), Arc::new(None));
+                Err(LiveError::NotInGame)
+            }
+            Err(e) => Err(e.into()),
+        }
+    }
+}
+
+impl<R: LiveApi + 'static> LiveQueries for LiveService<R> {
+    fn game<'a>(&'a self, puuid: &'a str) -> BoxFuture<'a, Result<Arc<LiveGame>, LiveError>> {
+        Box::pin(LiveService::game(self, puuid))
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::riot::client::{BannedChampionDto, CurrentParticipantDto, MasteryDto, PerksDto};
+    use std::sync::Mutex;
+
+    #[derive(Default)]
+    struct Fake {
+        calls: Mutex<u32>,
+        answer: Mutex<Option<Result<CurrentGameDto, u16>>>,
+    }
+
+    impl LiveApi for Arc<Fake> {
+        async fn current_game(&self, _puuid: &str) -> Result<CurrentGameDto, RiotError> {
+            *self.calls.lock().unwrap() += 1;
+            match self.answer.lock().unwrap().clone().unwrap() {
+                Ok(d) => Ok(d),
+                Err(status) => Err(RiotError::Http {
+                    status,
+                    retry_after: None,
+                }),
+            }
+        }
+        async fn mastery_of(&self, _: &str, _: u32) -> Result<MasteryDto, RiotError> {
+            Err(RiotError::Http {
+                status: 404,
+                retry_after: None,
+            })
+        }
+    }
+
+    fn dto() -> CurrentGameDto {
+        CurrentGameDto {
+            game_id: 77,
+            game_mode: "CLASSIC".into(),
+            map_id: 11,
+            game_start_time: 1_700_000_000_000,
+            game_length: 312,
+            game_queue_config_id: 420,
+            banned_champions: vec![BannedChampionDto {
+                pick_turn: 1,
+                champion_id: 266,
+                team_id: 100,
+            }],
+            participants: vec![
+                CurrentParticipantDto {
+                    champion_id: 103,
+                    perks: Some(PerksDto {
+                        perk_ids: vec![8112, 8126],
+                        perk_style: Some(8100),
+                        perk_sub_style: Some(8000),
+                    }),
+                    profile_icon_id: 29,
+                    team_id: 100,
+                    puuid: Some("p1".into()),
+                    spell1_id: 4,
+                    spell2_id: 14,
+                    riot_id: Some("Le Héros#EUW".into()),
+                    ..Default::default()
+                },
+                CurrentParticipantDto {
+                    champion_id: 22,
+                    bot: true,
+                    team_id: 200,
+                    puuid: Some("ignored".into()),
+                    ..Default::default()
+                },
+            ],
+        }
+    }
+
+    fn service(
+        answer: Result<CurrentGameDto, u16>,
+        ttl: Duration,
+    ) -> (LiveService<Arc<Fake>>, Arc<Fake>) {
+        let fake = Arc::new(Fake::default());
+        *fake.answer.lock().unwrap() = Some(answer);
+        (LiveService::with_ttl(fake.clone(), ttl), fake)
+    }
+
+    #[tokio::test]
+    async fn game_is_mapped_and_cached() {
+        let (svc, fake) = service(Ok(dto()), Duration::from_secs(60));
+        let g = svc.game("p1").await.unwrap();
+        assert_eq!((g.game_id, g.queue_id, g.length_s), (77, 420, 312));
+        assert_eq!(g.bans.len(), 1);
+        let me = &g.participants[0];
+        assert_eq!(me.riot_id, RiotId::parse("Le Héros#EUW"));
+        assert_eq!(
+            (me.keystone_id, me.primary_style, me.sub_style),
+            (Some(8112), Some(8100), Some(8000))
+        );
+        // A bot has no puuid, whatever Riot sent.
+        assert!(g.participants[1].bot && g.participants[1].puuid.is_empty());
+        svc.game("p1").await.unwrap();
+        assert_eq!(*fake.calls.lock().unwrap(), 1, "second read from the cache");
+    }
+
+    #[tokio::test]
+    async fn not_in_game_is_cached_too() {
+        let (svc, fake) = service(Err(404), Duration::from_secs(60));
+        assert!(matches!(svc.game("p1").await, Err(LiveError::NotInGame)));
+        assert!(matches!(svc.game("p1").await, Err(LiveError::NotInGame)));
+        assert_eq!(*fake.calls.lock().unwrap(), 1);
+    }
+
+    #[tokio::test]
+    async fn errors_map_and_are_not_cached() {
+        let (svc, fake) = service(Err(429), Duration::from_secs(60));
+        assert!(matches!(svc.game("p1").await, Err(LiveError::RateLimited)));
+        assert!(matches!(svc.game("p1").await, Err(LiveError::RateLimited)));
+        assert_eq!(*fake.calls.lock().unwrap(), 2);
+        let (svc, _) = service(Err(500), Duration::from_secs(60));
+        assert!(matches!(svc.game("p1").await, Err(LiveError::Riot(_))));
+    }
+
+    #[tokio::test]
+    async fn the_game_cache_has_a_size_cap() {
+        let (svc, _) = service(Err(404), Duration::from_secs(60));
+        for i in 0..(MAX_CACHED_GAMES + 50) {
+            let _ = svc.game(&format!("p{i}")).await;
+        }
+        assert!(svc.games.len() <= MAX_CACHED_GAMES);
+    }
+
+    #[tokio::test]
+    async fn cache_expires() {
+        let (svc, fake) = service(Ok(dto()), Duration::from_millis(30));
+        svc.game("p1").await.unwrap();
+        tokio::time::sleep(Duration::from_millis(60)).await;
+        svc.game("p1").await.unwrap();
+        assert_eq!(*fake.calls.lock().unwrap(), 2);
+    }
+}

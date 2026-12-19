@@ -6,8 +6,8 @@
 //! server...); a `400` (a filter the server does not know) is a `Server` error.
 
 use hpl_shared::{
-    ChampionRotation, HomeResponse, LadderResponse, PatchChanges, ProfileErrorKind, Settings,
-    TierListResponse, API_KEY_HEADER,
+    ChampionRotation, HomeResponse, LadderResponse, LiveGame, PatchChanges, ProfileErrorKind,
+    Settings, TierListResponse, API_KEY_HEADER,
 };
 use serde::de::DeserializeOwned;
 use std::sync::{Arc, RwLock};
@@ -23,6 +23,14 @@ const CONNECT_TIMEOUT: Duration = Duration::from_secs(3);
 pub struct MetaClient {
     http: reqwest::Client,
     settings: Arc<RwLock<Settings>>,
+}
+
+/// A puuid as Riot issues them (base64url, at most 100 characters). Anything
+/// else (`..`, `/`, `?`...) never reaches the URL.
+fn valid_puuid(p: &str) -> bool {
+    (1..=100).contains(&p.len())
+        && p.bytes()
+            .all(|b| b.is_ascii_alphanumeric() || b == b'-' || b == b'_')
 }
 
 impl MetaClient {
@@ -91,6 +99,10 @@ impl MetaClient {
         let status = resp.status();
         if !status.is_success() {
             let body = resp.text().await.unwrap_or_default();
+            // « Pas en partie » (404 `not_in_game`) : pour l'UI, c'est un introuvable.
+            if status.as_u16() == 404 && body.contains("\"not_in_game\"") {
+                return Err(ProfileErrorKind::NotFound);
+            }
             return Err(match kind_for(status.as_u16(), &body) {
                 ProfileErrorKind::InvalidRiotId => ProfileErrorKind::Server,
                 other => other,
@@ -115,6 +127,14 @@ impl MetaClient {
     ) -> Result<HomeResponse, ProfileErrorKind> {
         self.get(&["v1", "home"], &[("tier", tier), ("max", max)])
             .await
+    }
+
+    /// The player's game in progress. `NotFound` when the player is not in a game.
+    pub async fn live_game(&self, puuid: &str) -> Result<LiveGame, ProfileErrorKind> {
+        if !valid_puuid(puuid) {
+            return Err(ProfileErrorKind::InvalidRiotId);
+        }
+        self.get(&["v1", "live", puuid], &[]).await
     }
 
     /// The tier list; every filter is optional (server defaults apply).

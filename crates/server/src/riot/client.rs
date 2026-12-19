@@ -122,6 +122,77 @@ pub trait PlayerApi: Send + Sync {
     ) -> impl Future<Output = Result<serde_json::Value, RiotError>> + Send;
 }
 
+/// spectator-v5 `CurrentGameInfo` (only what HPL shows). Source: community
+/// OpenAPI schema (mingweisamuel/riotapi-schema),
+/// `GET /lol/spectator/v5/active-games/by-summoner/{encryptedPUUID}`.
+#[derive(Debug, Clone, Default, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "camelCase", default)]
+pub struct CurrentGameDto {
+    pub game_id: u64,
+    pub game_mode: String,
+    pub map_id: u32,
+    pub game_start_time: u64,
+    pub game_length: u64,
+    pub game_queue_config_id: u32,
+    pub banned_champions: Vec<BannedChampionDto>,
+    pub participants: Vec<CurrentParticipantDto>,
+}
+
+#[derive(Debug, Clone, Default, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "camelCase", default)]
+pub struct BannedChampionDto {
+    pub pick_turn: u32,
+    pub champion_id: u32,
+    pub team_id: u32,
+}
+
+#[derive(Debug, Clone, Default, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "camelCase", default)]
+pub struct CurrentParticipantDto {
+    pub champion_id: u32,
+    pub perks: Option<PerksDto>,
+    pub profile_icon_id: u32,
+    pub bot: bool,
+    pub team_id: u32,
+    pub puuid: Option<String>,
+    pub spell1_id: u32,
+    pub spell2_id: u32,
+    /// `Nom#TAG`.
+    pub riot_id: Option<String>,
+}
+
+#[derive(Debug, Clone, Default, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "camelCase", default)]
+pub struct PerksDto {
+    pub perk_ids: Vec<u32>,
+    pub perk_style: Option<u32>,
+    pub perk_sub_style: Option<u32>,
+}
+
+/// champion-mastery-v4 `ChampionMasteryDto` (level and points only). Source:
+/// `GET /lol/champion-mastery/v4/champion-masteries/by-puuid/{encryptedPUUID}/by-champion/{championId}`.
+#[derive(Debug, Clone, Default, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "camelCase", default)]
+pub struct MasteryDto {
+    pub champion_level: u32,
+    pub champion_points: u64,
+}
+
+/// Riot endpoints behind the live game screen.
+pub trait LiveApi: Send + Sync {
+    /// `Http { status: 404 }` when the player is not in a game.
+    fn current_game(
+        &self,
+        puuid: &str,
+    ) -> impl Future<Output = Result<CurrentGameDto, RiotError>> + Send;
+    /// `Http { status: 404 }` when the player never played the champion.
+    fn mastery_of(
+        &self,
+        puuid: &str,
+        champion_id: u32,
+    ) -> impl Future<Output = Result<MasteryDto, RiotError>> + Send;
+}
+
 /// Extra attempts after a 503.
 const MAX_RETRIES: u32 = 2;
 const REQUEST_TIMEOUT: Duration = Duration::from_secs(30);
@@ -329,6 +400,41 @@ impl PlayerApi for RiotClient {
 
     async fn match_by_id(&self, id: &str) -> Result<serde_json::Value, RiotError> {
         let url = Self::url(&self.regional_base, &["lol", "match", "v5", "matches", id]);
+        self.get(&url).await
+    }
+}
+
+impl LiveApi for RiotClient {
+    async fn current_game(&self, puuid: &str) -> Result<CurrentGameDto, RiotError> {
+        let url = Self::url(
+            &self.platform_base,
+            &[
+                "lol",
+                "spectator",
+                "v5",
+                "active-games",
+                "by-summoner",
+                puuid,
+            ],
+        );
+        self.get(&url).await
+    }
+
+    async fn mastery_of(&self, puuid: &str, champion_id: u32) -> Result<MasteryDto, RiotError> {
+        let champion = champion_id.to_string();
+        let url = Self::url(
+            &self.platform_base,
+            &[
+                "lol",
+                "champion-mastery",
+                "v4",
+                "champion-masteries",
+                "by-puuid",
+                puuid,
+                "by-champion",
+                &champion,
+            ],
+        );
         self.get(&url).await
     }
 }
