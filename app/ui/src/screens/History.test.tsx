@@ -169,6 +169,31 @@ describe("Historique", () => {
     }
   });
 
+  it("« Normale » sans résultat parmi les parties chargées : invite à en charger plus", async () => {
+    const bridge = fakeBridge(sampleState());
+    bridge.getHistory.mockImplementation((puuid, start) =>
+      Promise.resolve({ ...sampleHistory(start, puuid), matches: sampleHistory(start, puuid).matches.map((m) => ({ ...m, queueId: 420 })), hasMore: true }),
+    );
+    await openHistory(bridge);
+    await screen.findAllByText("Victoire");
+    await userEvent.selectOptions(screen.getByLabelText("File"), "normal");
+    expect(await screen.findByText(/charge plus de parties/)).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Charger plus" })).toBeInTheDocument();
+  });
+
+  it("champion et résultat sont remis à zéro quand un autre joueur est affiché", async () => {
+    const bridge = await openHistory();
+    await screen.findAllByText("Victoire");
+    await userEvent.selectOptions(screen.getByLabelText("Résultat"), "loss");
+    const options = within(screen.getByLabelText("Champion")).getAllByRole("option");
+    await userEvent.selectOptions(screen.getByLabelText("Champion"), options[1]!);
+    await userEvent.type(screen.getByRole("textbox"), "Ami#EUW{Enter}");
+    await vi.waitFor(() => expect(bridge.getProfile).toHaveBeenCalledWith("Ami", "EUW"));
+    await vi.waitFor(() => expect(bridge.getHistory).toHaveBeenCalledWith("puuid-Ami", 0, null));
+    await vi.waitFor(() => expect(screen.getByLabelText("Résultat")).toHaveValue("all"));
+    expect(screen.getByLabelText("Champion")).toHaveValue("");
+  });
+
   it("un filtre changé à l'Accueil se retrouve dans l'Historique (et inversement)", async () => {
     const bridge = fakeBridge(sampleState({ lcu: "connected", phase: "idle", selection: null, stats: null }));
     render(

@@ -167,6 +167,7 @@ export const fr = {
   "history.filter.allResults": "Tous les résultats",
   "history.filter.wins": "Victoires",
   "history.filter.losses": "Défaites",
+  "history.filter.noneMore": "Aucune partie « Normale » parmi celles chargées : charge plus de parties.",
   "history.filter.none": "Aucune partie chargée ne correspond à ces filtres.",
   "match.win": "Victoire",
   "match.loss": "Défaite",

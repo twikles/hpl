@@ -1,16 +1,13 @@
-import { t } from "../../i18n";
+import { t, type TKey } from "../../i18n";
 import { QUEUE_KEYS, useFilters, type QueueKey, type ResultFilter } from "../../filters";
 
-const QUEUE_LABEL: Record<QueueKey, ReturnType<typeof keyOf>> = {
-  all: keyOf("history.filter.allQueues"),
-  solo: keyOf("queue.soloDuo"),
-  flex: keyOf("queue.flex"),
-  aram: keyOf("filters.aram"),
-  normal: keyOf("queue.normal"),
+const QUEUE_LABEL: Record<QueueKey, TKey> = {
+  all: "history.filter.allQueues",
+  solo: "queue.soloDuo",
+  flex: "queue.flex",
+  aram: "filters.aram",
+  normal: "queue.normal",
 };
-function keyOf<K extends Parameters<typeof t>[0]>(k: K): K {
-  return k;
-}
 
 interface Props {
   /** Champions jouables dans la sélection chargée. */
