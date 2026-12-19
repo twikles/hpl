@@ -55,6 +55,13 @@ describe("calcul des tuiles", () => {
     expect(buildTiles([game(), game()])).toEqual([]);
   });
 
+  it("tuile masquée sous 3 valeurs de la métrique, même avec beaucoup de parties", () => {
+    const games = Array.from({ length: 10 }, (_, i) => game({ score: i < 2 ? 70 : null }));
+    expect(buildTiles(games).some((x) => x.id === "score")).toBe(false);
+    const three = Array.from({ length: 10 }, (_, i) => game({ score: i < 3 ? 70 : null }));
+    expect(buildTiles(three).some((x) => x.id === "score")).toBe(true);
+  });
+
   it("écart : les 5 dernières contre les parties précédentes, sans les inclure", () => {
     // 5 récentes à KDA 20, 3 précédentes à KDA 5 : écart exact 15 (la moyenne des 8 donnerait moins).
     const recent = Array.from({ length: 5 }, () => game({ kills: 20, assists: 0, deaths: 1 }));

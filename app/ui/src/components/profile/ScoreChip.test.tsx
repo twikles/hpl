@@ -1,4 +1,5 @@
 import { render, screen } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { describe, expect, it } from "vitest";
 import { BridgeContext } from "../../bridge";
 import { ME_PUUID, sampleCatalog, sampleHistory, withScores } from "../../fixtures";
@@ -24,7 +25,7 @@ describe("note par partie", () => {
         <MatchRow match={m} puuid={ME_PUUID} catalog={sampleCatalog()} index={0} scores={h.scores[0]!.players} />
       </ul>,
     );
-    expect(screen.getByLabelText("Note 60 sur 100")).toBeInTheDocument();
+    expect(screen.getByText("Note 60 sur 100")).toBeInTheDocument();
     expect(screen.getByText("MVP")).toBeInTheDocument();
     rerender(
       <ul>
@@ -32,7 +33,31 @@ describe("note par partie", () => {
       </ul>,
     );
     expect(screen.queryByText("MVP")).not.toBeInTheDocument();
-    expect(screen.queryByLabelText(/Note \d+ sur 100/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/Note \d+ sur 100/)).not.toBeInTheDocument();
+  });
+
+  it("ACE : libellé du badge de l'équipe perdante", () => {
+    const h = withScores(sampleHistory(0, ME_PUUID));
+    const players = h.scores[0]!.players.map((p) => (p.puuid === ME_PUUID ? { ...p, badge: "ace" as const } : p));
+    render(
+      <ul>
+        <MatchRow match={h.matches[0]!} puuid={ME_PUUID} catalog={sampleCatalog()} index={0} scores={players} />
+      </ul>,
+    );
+    expect(screen.getByText("ACE")).toBeInTheDocument();
+    expect(screen.queryByText("MVP")).not.toBeInTheDocument();
+  });
+
+  it("détail de la partie : colonne « Note » pour chaque joueur", async () => {
+    const h = withScores(sampleHistory(0, ME_PUUID));
+    render(
+      <ul>
+        <MatchRow match={h.matches[0]!} puuid={ME_PUUID} catalog={sampleCatalog()} index={0} scores={h.scores[0]!.players} />
+      </ul>,
+    );
+    await userEvent.click(screen.getByRole("button", { expanded: false }));
+    expect(screen.getAllByRole("columnheader", { name: "Note", hidden: true })).toHaveLength(2);
+    expect(screen.getAllByText(/^Note \d+ sur 100$/)).toHaveLength(1 + 10);
   });
 
   it("dernières parties de l'Accueil : note affichée, absente avec un ancien serveur", async () => {
@@ -43,7 +68,7 @@ describe("note par partie", () => {
         <RecentGames puuid={ME_PUUID} catalog={sampleCatalog()} onNavigate={() => {}} />
       </BridgeContext.Provider>,
     );
-    expect(await screen.findByLabelText("Note 60 sur 100")).toBeInTheDocument();
+    expect(await screen.findByText("Note 60 sur 100")).toBeInTheDocument();
     unmount();
     const old = fakeBridge(null);
     const { scores: _s, average: _a, ...rest } = sampleHistory(0, ME_PUUID);
@@ -54,6 +79,6 @@ describe("note par partie", () => {
       </BridgeContext.Provider>,
     );
     await screen.findByRole("list", { name: "Dernières parties" });
-    expect(screen.queryByLabelText(/Note \d+ sur 100/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/Note \d+ sur 100/)).not.toBeInTheDocument();
   });
 });

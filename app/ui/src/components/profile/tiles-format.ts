@@ -96,6 +96,12 @@ export function buildTiles(all: readonly Game[]): Tile[] {
   if (games.length < MIN_GAMES) return [];
   const tiles: Tile[] = [];
   for (const id of METRICS) {
+    const series = games
+      .map((g) => perGame(id, g))
+      .filter((v): v is number => v !== null)
+      .reverse();
+    // Le seuil porte sur les valeurs de la tuile, pas sur les parties : 2 notes sur 30 parties ne font pas une tuile.
+    if (series.length < MIN_GAMES) continue;
     const value = average(id, games);
     if (value === null) continue;
     const prior = games.slice(RECENT);
@@ -106,10 +112,7 @@ export function buildTiles(all: readonly Game[]): Tile[] {
       value,
       delta: recent === null || before === null ? null : recent - before,
       priorCount: prior.length,
-      series: games
-        .map((g) => perGame(id, g))
-        .filter((v): v is number => v !== null)
-        .reverse(),
+      series,
     });
   }
   return tiles;
