@@ -351,6 +351,8 @@ export function sampleHistory(start = 0, puuid = ME_PUUID, now = Date.now()): Hi
     start,
     matches: Array.from({ length: Math.max(0, end - start) }, (_, k) => sampleMatch(start + k, now, puuid)),
     hasMore: end < total,
+    scores: [],
+    average: null,
   };
 }
 
