@@ -101,6 +101,42 @@ pub fn pick_best<T: Clone>(
     candidates.into_iter().next().map(rated)
 }
 
+/// Variants shown per list.
+pub const VARIANTS: usize = 3;
+
+/// The `VARIANTS` most played distinct values, most played first (ties: higher
+/// win rate, then key). A value seen fewer than `max(5, 1 % of the rows that
+/// have one)` times is noise and left out, so a thin pool gives fewer than
+/// three variants. Unlike [`pick_best`] this is plain popularity: the
+/// recommended value stays the one `pick_best` chose.
+pub fn top_variants<T: Clone>(
+    rows: &[&BuildRow],
+    key_of: impl Fn(&BuildRow) -> Option<String>,
+    value_of: impl Fn(&BuildRow) -> T,
+) -> Vec<Rated<T>> {
+    let mut groups: BTreeMap<String, Group<T>> = BTreeMap::new();
+    let mut keyed = 0u32;
+    for row in rows {
+        let Some(key) = key_of(row) else { continue };
+        keyed += 1;
+        let g = groups.entry(key.clone()).or_insert_with(|| Group {
+            key,
+            value: value_of(row),
+            games: 0,
+            wins: 0,
+        });
+        g.games += 1;
+        g.wins += u32::from(row.win);
+    }
+    let threshold = f64::max(5.0, f64::from(keyed) * 0.01);
+    let mut v: Vec<Group<T>> = groups
+        .into_values()
+        .filter(|g| f64::from(g.games) >= threshold)
+        .collect();
+    v.sort_by(better);
+    v.into_iter().take(VARIANTS).map(rated).collect()
+}
+
 fn join<T: ToString>(items: &[T]) -> String {
     items.iter().map(T::to_string).collect::<Vec<_>>().join(",")
 }
@@ -194,6 +230,30 @@ pub fn aggregate(rows: &[BuildRow], ctx: &AggContext) -> Option<ChampionStats> {
     )
     .unwrap_or_else(empty_rated);
 
+    let rune_variants = top_variants(
+        &refs,
+        |r| {
+            Some(format!(
+                "{}|{}|{}|{}",
+                r.primary_style_id,
+                r.sub_style_id,
+                join(&r.perk_ids),
+                join(&r.shard_ids)
+            ))
+        },
+        |r| RunePage {
+            primary_style_id: r.primary_style_id,
+            sub_style_id: r.sub_style_id,
+            perk_ids: r.perk_ids.clone(),
+            shard_ids: r.shard_ids.clone(),
+        },
+    );
+    let core_variants = top_variants(
+        &refs,
+        |r| (r.core_items.len() == 3).then(|| join(&r.core_items)),
+        |r| r.core_items.clone(),
+    );
+
     let core_timings_min = if core_items.value.is_empty() {
         Vec::new()
     } else {
@@ -239,6 +299,10 @@ pub fn aggregate(rows: &[BuildRow], ctx: &AggContext) -> Option<ChampionStats> {
         skill_max_order: most_common_max_order(rows),
         bracket: ctx.bracket.min,
         bracket_max: ctx.bracket.max,
+        rune_variants,
+        core_variants,
+        // Filled by the caller: it needs the rows of the other roles.
+        role_share: Vec::new(),
     })
 }
 
@@ -287,6 +351,47 @@ mod tests {
             |r| r.boots.map(|b| b.to_string()),
             |r| r.boots.unwrap_or(0),
         )
+    }
+
+    fn with_core(core: [u32; 3], n: usize, wins: usize) -> Vec<BuildRow> {
+        (0..n)
+            .map(|i| {
+                let mut r = row(i < wins);
+                r.core_items = core.to_vec();
+                r
+            })
+            .collect()
+    }
+
+    #[test]
+    fn variants_are_the_three_most_played_and_noise_is_dropped() {
+        let mut rows = with_core([1, 2, 3], 40, 20);
+        rows.extend(with_core([4, 5, 6], 30, 20));
+        rows.extend(with_core([7, 8, 9], 20, 5));
+        rows.extend(with_core([10, 11, 12], 9, 9));
+        rows.extend(with_core([13, 14, 15], 2, 2)); // under the noise threshold
+        let refs: Vec<&BuildRow> = rows.iter().collect();
+        let v = top_variants(
+            &refs,
+            |r| (r.core_items.len() == 3).then(|| join(&r.core_items)),
+            |r| r.core_items.clone(),
+        );
+        let cores: Vec<Vec<u32>> = v.iter().map(|x| x.value.clone()).collect();
+        assert_eq!(cores, vec![vec![1, 2, 3], vec![4, 5, 6], vec![7, 8, 9]]);
+        assert_eq!(v[0].games, 40);
+        assert!((v[1].win_rate - 20.0 / 30.0).abs() < 1e-9);
+        // The recommended core is still `core_items`, even if not the most played.
+        let s = aggregate(&rows, &ctx(1000, 0)).unwrap();
+        assert_eq!(s.core_variants.len(), 3);
+        assert_eq!(s.rune_variants.len(), 1);
+        assert!(s.role_share.is_empty());
+    }
+
+    #[test]
+    fn a_thin_pool_gives_fewer_variants() {
+        let rows = with_core([1, 2, 3], 3, 1);
+        let s = aggregate(&rows, &ctx(10, 0)).unwrap();
+        assert!(s.core_variants.is_empty());
     }
 
     fn ctx(match_count: u64, ban_count: u64) -> AggContext {
