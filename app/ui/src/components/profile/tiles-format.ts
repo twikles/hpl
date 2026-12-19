@@ -1,0 +1,109 @@
+import type { MatchSummary } from "../../generated/MatchSummary";
+
+/** Fenêtre du tableau de bord : les N dernières parties jouées (remakes exclus). */
+export const WINDOW = 30;
+/** Parties récentes comparées à celles qui les précèdent dans la fenêtre. */
+export const RECENT = 5;
+/** En dessous, les tuiles sont masquées : une moyenne sur 2 parties ne dit rien. */
+export const MIN_GAMES = 3;
+
+export type MetricId = "kda" | "kp" | "csMin" | "dmgMin" | "dmgShare";
+
+/** Chiffres bruts d'une partie pour le joueur, avec ceux de son équipe. */
+export interface Game {
+  kills: number;
+  deaths: number;
+  assists: number;
+  cs: number;
+  damage: number;
+  durationS: number;
+  teamKills: number;
+  teamDamage: number;
+}
+
+/** Les parties du joueur, de la plus récente à la plus ancienne ; remakes et parties sans le joueur écartés. */
+export function gamesOf(matches: readonly MatchSummary[], puuid: string): Game[] {
+  const out: Game[] = [];
+  for (const m of matches) {
+    if (m.remake || m.durationS <= 0) continue;
+    const me = m.participants.find((p) => p.puuid === puuid);
+    if (!me) continue;
+    const team = m.participants.filter((p) => p.teamId === me.teamId);
+    out.push({
+      kills: me.kills,
+      deaths: me.deaths,
+      assists: me.assists,
+      cs: me.cs,
+      damage: me.damage,
+      durationS: m.durationS,
+      teamKills: team.reduce((s, p) => s + p.kills, 0),
+      teamDamage: team.reduce((s, p) => s + p.damage, 0),
+    });
+  }
+  return out;
+}
+
+/** Valeur d'une partie ; `null` quand le dénominateur manque (équipe sans kill, sans dégâts). */
+export function perGame(id: MetricId, g: Game): number | null {
+  switch (id) {
+    case "kda":
+      return (g.kills + g.assists) / Math.max(1, g.deaths);
+    case "kp":
+      return g.teamKills > 0 ? (g.kills + g.assists) / g.teamKills : null;
+    case "csMin":
+      return (g.cs * 60) / g.durationS;
+    case "dmgMin":
+      return (g.damage * 60) / g.durationS;
+    case "dmgShare":
+      return g.teamDamage > 0 ? g.damage / g.teamDamage : null;
+  }
+}
+
+/** Moyenne sur des parties ; le KDA est celui des totaux (une partie sans mort ne l'emporte pas). */
+export function average(id: MetricId, games: readonly Game[]): number | null {
+  if (id === "kda") {
+    if (games.length === 0) return null;
+    const sum = (f: (g: Game) => number) => games.reduce((s, g) => s + f(g), 0);
+    return (sum((g) => g.kills) + sum((g) => g.assists)) / Math.max(1, sum((g) => g.deaths));
+  }
+  const vals = games.map((g) => perGame(id, g)).filter((v): v is number => v !== null);
+  return vals.length === 0 ? null : vals.reduce((s, v) => s + v, 0) / vals.length;
+}
+
+export interface Tile {
+  id: MetricId;
+  value: number;
+  /** Écart des RECENT dernières parties à la moyenne des parties précédentes de la fenêtre ; `null` sans assez de parties. */
+  delta: number | null;
+  /** Nombre de parties précédentes comparées. */
+  priorCount: number;
+  /** Valeurs par partie, de la plus ancienne à la plus récente (parties sans valeur écartées). */
+  series: number[];
+}
+
+export const METRICS: readonly MetricId[] = ["kda", "kp", "csMin", "dmgMin", "dmgShare"];
+
+/** Tuiles de la fenêtre ; vide sous `MIN_GAMES`. */
+export function buildTiles(all: readonly Game[]): Tile[] {
+  const games = all.slice(0, WINDOW);
+  if (games.length < MIN_GAMES) return [];
+  const tiles: Tile[] = [];
+  for (const id of METRICS) {
+    const value = average(id, games);
+    if (value === null) continue;
+    const prior = games.slice(RECENT);
+    const recent = prior.length >= MIN_GAMES ? average(id, games.slice(0, RECENT)) : null;
+    const before = recent === null ? null : average(id, prior);
+    tiles.push({
+      id,
+      value,
+      delta: recent === null || before === null ? null : recent - before,
+      priorCount: prior.length,
+      series: games
+        .map((g) => perGame(id, g))
+        .filter((v): v is number => v !== null)
+        .reverse(),
+    });
+  }
+  return tiles;
+}
