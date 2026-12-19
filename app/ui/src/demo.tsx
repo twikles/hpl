@@ -69,6 +69,7 @@ const demo: Bridge = {
   onUpdate: () => () => {},
   getVersion: async () => "0.1.0",
   checkUpdate: async () => null,
+  importInvite: async () => ({ status: "imported" as const, serverUrl: settings.serverUrl }),
   installUpdate: async () => {},
   getSettings: async () => settings,
   setSettings: async (s) => {

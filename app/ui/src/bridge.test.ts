@@ -42,6 +42,14 @@ describe("pont Tauri : commandes", () => {
     expect(invoke.mock.calls).toEqual([["check_update"], ["install_update"]]);
   });
 
+  it("import_invite envoie { link, confirmed }", async () => {
+    await bridge.importInvite("hpl://join?server=http%3A%2F%2Fnas&key=k", true);
+    expect(invoke).toHaveBeenCalledWith("import_invite", {
+      link: "hpl://join?server=http%3A%2F%2Fnas&key=k",
+      confirmed: true,
+    });
+  });
+
   it("getVersion lit la version de l'application", async () => {
     await expect(bridge.getVersion()).resolves.toBe("0.3.0");
     expect(invoke).not.toHaveBeenCalled();

@@ -18,6 +18,7 @@ export type FakeBridge = Bridge & {
   emitUpdate(u: UpdateInfo): void;
   getVersion: ReturnType<typeof vi.fn<() => Promise<string>>>;
   checkUpdate: ReturnType<typeof vi.fn<() => Promise<UpdateInfo | null>>>;
+  importInvite: ReturnType<typeof vi.fn<Bridge["importInvite"]>>;
   installUpdate: ReturnType<typeof vi.fn<() => Promise<void>>>;
   getState: ReturnType<typeof vi.fn<() => Promise<AppState>>>;
   importNow: ReturnType<typeof vi.fn<() => Promise<void>>>;
@@ -78,6 +79,7 @@ export function fakeBridge(
     },
     getVersion: vi.fn(() => Promise.resolve("0.1.0")),
     checkUpdate: vi.fn(() => Promise.resolve(null)),
+    importInvite: vi.fn(() => Promise.resolve({ status: "imported" as const, serverUrl: "http://nas:8787" })),
     installUpdate: vi.fn(() => Promise.resolve()),
     emit(s) {
       current = s;
