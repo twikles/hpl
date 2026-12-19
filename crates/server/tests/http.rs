@@ -728,6 +728,9 @@ async fn champion_patches_curve_mixes_archive_and_live_patches() {
     assert!((pts[1]["pickRate"].as_f64().unwrap() - 0.6).abs() < 1e-9);
     assert_eq!(pts[2]["games"], 5);
     assert_eq!(pts[2]["lowData"], false);
+    // Unknown champion: 404, not an empty 200.
+    let (st, _) = get(&app, "/v1/champion/777/patches", None).await;
+    assert_eq!(st, StatusCode::NOT_FOUND);
     // A champion that is only in one patch has one point.
     let (_, v) = get(&app, "/v1/champion/266/patches?role=top", None).await;
     assert_eq!(v["points"].as_array().unwrap().len(), 1);
@@ -741,4 +744,23 @@ async fn champion_patches_curve_mixes_archive_and_live_patches() {
         let (st, _) = get(&app, bad, None).await;
         assert_eq!(st, StatusCode::BAD_REQUEST, "{bad}");
     }
+}
+
+#[tokio::test]
+async fn a_patch_both_stored_and_archived_is_one_point_on_the_curve() {
+    let app = app_with("26.10.1", &[], 4, |r| {
+        seed(r, "26.9", 103, Role::Mid, 6);
+        seed(r, "26.10", 103, Role::Mid, 5);
+        // Archived but not purged yet: the patch is in `matches` AND `patch_totals`.
+        r.archive_patches_except(&["26.10".to_string()]).unwrap();
+    })
+    .await;
+    let (_, v) = get(&app, "/v1/champion/103/patches", None).await;
+    let patches: Vec<&str> = v["points"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|p| p["patch"].as_str().unwrap())
+        .collect();
+    assert_eq!(patches, ["26.9", "26.10"]);
 }

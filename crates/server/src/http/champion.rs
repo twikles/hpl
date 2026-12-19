@@ -81,6 +81,14 @@ async fn patches(
     .await
     .map_err(|e| ApiError::from(e).into_response())?
     .map_err(IntoResponse::into_response)?;
+    // No point on any patch: the champion is unknown to the stored games.
+    if trend.points.is_empty() {
+        return Err((
+            axum::http::StatusCode::NOT_FOUND,
+            Json(serde_json::json!({ "error": "no_data" })),
+        )
+            .into_response());
+    }
     let trend = Arc::new(trend);
     deps.stats.champions.trends.put(key, trend.clone());
     Ok(Json((*trend).clone()))

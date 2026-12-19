@@ -3,8 +3,15 @@
 /**
  * Un champion sur un patch (rôle choisi, ou tous rôles confondus).
  */
-export type PatchPoint = { patch: string, games: number, winRate: number, pickRate: number, banRate: number, 
+export type PatchPoint = { patch: string, games: number, winRate: number, pickRate: number, 
+/**
+ * Parties où le champion est banni / parties de la tranche, tous rôles
+ * confondus (les bans n'ont pas de rôle), même quand `role` filtre le reste.
+ */
+banRate: number, 
 /**
  * Moins de parties que le minimum du serveur : à lire avec prudence.
+ * Un champion seulement banni sur ce patch a `games = 0` (donc
+ * `low_data` vrai) et `win_rate = pick_rate = 0`.
  */
 lowData: boolean, };
