@@ -11,6 +11,8 @@ const num = new Intl.NumberFormat("fr-FR", { maximumFractionDigits: 2 });
 
 /** Une stat qui bouge : flèche ET mot (jamais la couleur seule), sans rouge pour une baisse. */
 function Stat({ s }: { s: StatChange }) {
+  // Une stat inchangée n'est ni une hausse ni une baisse : omise.
+  if (s.after === s.before) return null;
   const up = s.after > s.before;
   return (
     <li>
