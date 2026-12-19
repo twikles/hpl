@@ -71,7 +71,7 @@ describe("statut du client dans l'info-bulle", () => {
   ];
   it.each(cases)("%j -> %s", async (over, title) => {
     renderWith(fakeBridge(sampleState({ selection: null, stats: null, ...over })));
-    const dot = await screen.findByRole("img", { name: /^Client League/ });
+    const dot = await screen.findByRole("img", { name: /^Client / });
     expect(dot).toHaveAttribute("title", title);
   });
 });
