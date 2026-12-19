@@ -1,6 +1,7 @@
 //! HTTP API, split by domain: each module exposes `routes()`; this file holds
 //! what they share (errors, dependencies, access-key check, assembly).
 
+mod champion;
 mod ladder;
 mod meta;
 mod player;
@@ -78,6 +79,7 @@ pub fn router(deps: AppDeps) -> Router {
     let v1 = Router::new()
         .merge(stats::routes())
         .merge(meta::routes())
+        .merge(champion::routes())
         .merge(ladder::routes())
         .merge(player::routes())
         .route_layer(middleware::from_fn_with_state(deps.clone(), require_key));
