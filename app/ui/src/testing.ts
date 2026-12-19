@@ -6,6 +6,10 @@ import type { LinkedAccount } from "./generated/LinkedAccount";
 import type { AppState } from "./generated/AppState";
 import type { Catalog } from "./generated/Catalog";
 import type { HomeResponse } from "./generated/HomeResponse";
+import type { ChampionRotation } from "./generated/ChampionRotation";
+import type { LiveDetails } from "./generated/LiveDetails";
+import type { LiveGame } from "./generated/LiveGame";
+import type { PatchChanges } from "./generated/PatchChanges";
 import type { LadderResponse } from "./generated/LadderResponse";
 import type { TierListResponse } from "./generated/TierListResponse";
 import type { HistoryPage } from "./generated/HistoryPage";
@@ -13,7 +17,7 @@ import type { LpHistory } from "./generated/LpHistory";
 import type { MyRiotId } from "./generated/MyRiotId";
 import type { PlayerProfile } from "./generated/PlayerProfile";
 import type { Settings } from "./generated/Settings";
-import { sampleCatalog, sampleHistory, sampleHome, sampleLadder, sampleLp, sampleProfile, sampleSettings, sampleTierlist } from "./fixtures";
+import { sampleCatalog, sampleHistory, sampleHome, sampleLadder, sampleLp, samplePatchChanges, sampleRotation, sampleProfile, sampleSettings, sampleTierlist } from "./fixtures";
 
 export type FakeBridge = Bridge & {
   emit(s: AppState): void;
@@ -36,6 +40,10 @@ export type FakeBridge = Bridge & {
     typeof vi.fn<(role: string | null, tier: string | null, max: string | null, patch: string | null) => Promise<TierListResponse>>
   >;
   getLeaderboard: ReturnType<typeof vi.fn<(queue: string | null, role: string | null, region: string | null) => Promise<LadderResponse>>>;
+  getRotation: ReturnType<typeof vi.fn<() => Promise<ChampionRotation>>>;
+  getPatchChanges: ReturnType<typeof vi.fn<() => Promise<PatchChanges>>>;
+  getLiveGame: ReturnType<typeof vi.fn<(puuid: string) => Promise<LiveGame>>>;
+  getLivePlayers: ReturnType<typeof vi.fn<(puuid: string) => Promise<LiveDetails>>>;
   getHome: ReturnType<typeof vi.fn<(tier: string | null, max: string | null) => Promise<HomeResponse>>>;
   listAccounts: ReturnType<typeof vi.fn<() => Promise<AccountsState>>>;
   addAccount: ReturnType<typeof vi.fn<(gameName: string, tagLine: string) => Promise<AccountsState>>>;
@@ -107,6 +115,10 @@ export function fakeBridge(
     getHistory: vi.fn((puuid: string, start: number, _queue: number | null) => Promise.resolve(sampleHistory(start, puuid))),
     getLp: vi.fn((puuid: string) => Promise.resolve(sampleLp(puuid))),
     getHome: vi.fn(() => Promise.resolve(sampleHome())),
+    getRotation: vi.fn(() => Promise.resolve(sampleRotation())),
+    getPatchChanges: vi.fn(() => Promise.resolve(samplePatchChanges())),
+    getLiveGame: vi.fn(() => Promise.reject("not_found")),
+    getLivePlayers: vi.fn(() => Promise.reject("not_found")),
     getLeaderboard: vi.fn(() => Promise.resolve(sampleLadder())),
     getTierlist: vi.fn(() => Promise.resolve(sampleTierlist())),
     listAccounts: vi.fn(() => Promise.resolve(accountsState)),

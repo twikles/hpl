@@ -8,6 +8,8 @@ import type { Labels } from "./generated/Labels";
 import type { LpHistory } from "./generated/LpHistory";
 import type { HomeResponse } from "./generated/HomeResponse";
 import type { MatchScores } from "./generated/MatchScores";
+import type { ChampionRotation } from "./generated/ChampionRotation";
+import type { PatchChanges } from "./generated/PatchChanges";
 import type { LadderEntry } from "./generated/LadderEntry";
 import type { LadderResponse } from "./generated/LadderResponse";
 import type { TierListResponse } from "./generated/TierListResponse";
@@ -507,3 +509,24 @@ export function withScores(page: HistoryPage): HistoryPage {
   }));
   return { ...page, scores };
 }
+
+export const sampleRotation = (over: Partial<ChampionRotation> = {}): ChampionRotation => ({
+  freeChampionIds: [103, 222, 412],
+  freeChampionIdsForNewPlayers: [266, 64],
+  maxNewPlayerLevel: 10,
+  ...over,
+});
+
+export const samplePatchChanges = (over: Partial<PatchChanges> = {}): PatchChanges => ({
+  patch: "26.10",
+  previousPatch: "26.9",
+  champions: [
+    { championId: 103, name: "Ahri", stats: [{ stat: "armor", before: 18, after: 20 }, { stat: "hp", before: 590, after: 570 }] },
+    { championId: 266, name: "Aatrox", stats: [{ stat: "mystere", before: 1, after: 2 }] },
+  ],
+  items: [
+    { itemId: 3089, name: "Coiffe de Rabadon", kind: "changed", goldBefore: 3600, goldAfter: 3500, stats: [{ stat: "FlatMagicDamageMod", before: 120, after: 110 }] },
+    { itemId: 9999, name: "Nouvel objet", kind: "added", goldBefore: null, goldAfter: 2500, stats: [] },
+  ],
+  ...over,
+});

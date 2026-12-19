@@ -1,6 +1,10 @@
 import { invoke } from "@tauri-apps/api/core";
+import type { ChampionRotation } from "../generated/ChampionRotation";
 import type { HomeResponse } from "../generated/HomeResponse";
 import type { LadderResponse } from "../generated/LadderResponse";
+import type { LiveDetails } from "../generated/LiveDetails";
+import type { LiveGame } from "../generated/LiveGame";
+import type { PatchChanges } from "../generated/PatchChanges";
 import type { TierListResponse } from "../generated/TierListResponse";
 
 /** Méta du patch servie par le serveur HPL. */
@@ -11,10 +15,22 @@ export interface MetaBridge {
   getTierlist(role: string | null, tier: string | null, max: string | null, patch: string | null): Promise<TierListResponse>;
   /** Classement Challenger/Grandmaster/Maître (`GET /v1/leaderboard`) ; `queue` : `solo` ou `flex`. Rejette si le serveur est injoignable. */
   getLeaderboard(queue: string | null, role: string | null, region: string | null): Promise<LadderResponse>;
+  /** Rotation gratuite de la semaine (`GET /v1/rotation`). Rejette avec un `ProfileErrorKind` (`not_found` : serveur trop ancien). */
+  getRotation(): Promise<ChampionRotation>;
+  /** Champions et objets modifiés entre le patch courant et le précédent (`GET /v1/patch-changes`). */
+  getPatchChanges(): Promise<PatchChanges>;
+  /** Partie en cours d'un joueur (`GET /v1/live`) ; rejette `not_found` s'il n'est pas en partie. */
+  getLiveGame(puuid: string): Promise<LiveGame>;
+  /** Rang et maîtrise des dix joueurs de la partie en cours ; `partial` si des données manquent. */
+  getLivePlayers(puuid: string): Promise<LiveDetails>;
 }
 
 export const metaBridge: MetaBridge = {
   getHome: (tier, max) => invoke<HomeResponse>("get_home", { tier, max }),
   getTierlist: (role, tier, max, patch) => invoke<TierListResponse>("get_tierlist", { role, tier, max, patch }),
   getLeaderboard: (queue, role, region) => invoke<LadderResponse>("get_leaderboard", { queue, role, region }),
+  getRotation: () => invoke<ChampionRotation>("get_rotation"),
+  getPatchChanges: () => invoke<PatchChanges>("get_patch_changes"),
+  getLiveGame: (puuid) => invoke<LiveGame>("get_live_game", { puuid }),
+  getLivePlayers: (puuid) => invoke<LiveDetails>("get_live_players", { puuid }),
 };
