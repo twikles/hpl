@@ -38,6 +38,10 @@ impl Repo {
         Ok(v)
     }
 
+    /// Cost: the live path is linear in the patch's `builds` rows (about 35 ms
+    /// at 21 000 rows) and holds the repository lock meanwhile; watch it as
+    /// the base grows (the answers are cached for 10 minutes).
+    ///
     /// Figures of `patch` in `range` (one `role` or all), read from the live
     /// tables when the patch is still stored, else from the archive.
     pub fn patch_figures(
