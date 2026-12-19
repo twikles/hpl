@@ -72,7 +72,6 @@ export default function Champion({ state, catalog, championId, onNavigate }: Tab
   const hasPrevious = load.status === "ready" && load.data.previousPatch !== null;
   // Le build vient de la sélection en cours : il n'existe que pour le champion sélectionné.
   const stats = state?.stats && state.stats.championId === championId ? state.stats : null;
-  const canImport = stats !== null && state?.selection?.championId === championId;
 
   return (
     <main className="champion" aria-label={name}>
@@ -151,11 +150,9 @@ export default function Champion({ state, catalog, championId, onNavigate }: Tab
         {stats ? (
           <>
             <BuildPanel stats={stats} labels={state?.labels ?? null} viewKey={`${stats.championId}:${stats.role}`} />
-            {canImport && (
-              <button type="button" className="seg wide" onClick={() => void bridge.importNow()}>
-                {t("champpage.import")}
-              </button>
-            )}
+            <button type="button" className="seg wide" onClick={() => void bridge.importNow()}>
+              {t("champpage.import")}
+            </button>
           </>
         ) : (
           <p className="muted">{t("champpage.buildOnlyInSelect")}</p>

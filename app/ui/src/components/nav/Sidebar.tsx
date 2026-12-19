@@ -11,6 +11,11 @@ interface Props {
   catalog?: Catalog | null;
 }
 
+const parentOf = (id: Tab): string | undefined => {
+  const def = TABS.find((d) => d.id === id);
+  return def && "parent" in def ? def.parent : undefined;
+};
+
 /** Menu latéral généré depuis le registre : une ligne dans `TABS` = une entrée. */
 export default function Sidebar({ tab, onTab, catalog = null }: Props) {
   const [collapsed, setCollapsed] = useState(false);
@@ -45,7 +50,7 @@ export default function Sidebar({ tab, onTab, catalog = null }: Props) {
               key={def.id}
               type="button"
               className="nav-item"
-              aria-current={tab === def.id ? "page" : undefined}
+              aria-current={tab === def.id || parentOf(tab) === def.id ? "page" : undefined}
               aria-label={tabLabel(def.labelKey)}
               title={tabLabel(def.labelKey)}
               onClick={() => onTab(def.id)}
