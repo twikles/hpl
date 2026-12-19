@@ -4,6 +4,7 @@ pub mod config;
 pub mod crawler;
 pub mod db;
 pub mod ddragon;
+pub mod home;
 pub mod http;
 pub mod player;
 pub mod riot;

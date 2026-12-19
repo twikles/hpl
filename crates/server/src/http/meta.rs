@@ -7,14 +7,17 @@ use axum::extract::{Query, State};
 use axum::response::{IntoResponse, Response};
 use axum::routing::get;
 use axum::{Json, Router};
-use hpl_shared::{Bracket, Role, Tier, TierListResponse, TierRange};
+use hpl_shared::{Bracket, HomeResponse, Role, Tier, TierListResponse, TierRange};
 
+use super::stats::{CrawlSnapshot, HomeCached};
 use super::{ApiError, AppDeps};
 use crate::db::Repo;
 use crate::tierlist::compute;
 
 pub fn routes() -> Router<AppDeps> {
-    Router::new().route("/tierlist", get(tierlist))
+    Router::new()
+        .route("/tierlist", get(tierlist))
+        .route("/home", get(home))
 }
 
 fn patch_key(p: &str) -> Option<(u32, u32)> {
@@ -127,4 +130,74 @@ async fn tierlist(
     let resp = Arc::new(resp);
     deps.stats.tierlists.put(key, resp.clone());
     Ok(Json((*resp).clone()))
+}
+
+/// `GET /v1/home?tier=&max=`: everything the home screen needs, in one call.
+async fn home(
+    State(deps): State<AppDeps>,
+    Query(q): Query<HashMap<String, String>>,
+) -> Result<Json<HomeResponse>, Response> {
+    let range = parse_range(&q)?;
+    let key = format!("{range:?}");
+    let status = *deps
+        .crawler_status
+        .read()
+        .unwrap_or_else(|e| e.into_inner());
+    let snapshot = CrawlSnapshot::take(&deps, status);
+    let cached = deps.stats.homes.get(&key);
+    let current = if cached.is_some() {
+        None
+    } else {
+        deps.ddragon
+            .current_patch()
+            .await
+            .ok()
+            .filter(|p| !p.is_empty())
+    };
+    let repo = deps.repo.clone();
+    let min_games = deps.cfg.min_games;
+    let (data, crawler) = tokio::task::spawn_blocking(move || {
+        let data = match cached {
+            Some(c) => c,
+            None => {
+                let known = known_patches(&repo)?;
+                let patch = match current {
+                    Some(c) if known.contains(&c) => c,
+                    _ => known.first().cloned().unwrap_or_default(),
+                };
+                let previous = previous_of(&patch, &known);
+                let cur = repo.patch_figures(&patch, range, None)?;
+                let prev = match &previous {
+                    Some(p) => Some(repo.patch_figures(p, range, None)?),
+                    None => None,
+                };
+                Arc::new(HomeCached {
+                    meta: crate::home::build(&cur, prev.as_ref(), min_games),
+                    matches: cur.matches,
+                    total_matches: repo.match_count(&patch, Bracket::All)?,
+                    patch,
+                    previous_patch: previous,
+                })
+            }
+        };
+        let crawler = snapshot.info(&repo)?;
+        Ok::<_, ApiError>((data, crawler))
+    })
+    .await
+    .map_err(|e| ApiError::from(e).into_response())?
+    .map_err(IntoResponse::into_response)?;
+    deps.stats.homes.put(key, data.clone());
+    Ok(Json(HomeResponse {
+        patch: data.patch.clone(),
+        previous_patch: data.previous_patch.clone(),
+        bracket: range.min,
+        bracket_max: range.max,
+        matches: data.matches,
+        total_matches: data.total_matches,
+        crawler,
+        top_by_role: data.meta.top_by_role.clone(),
+        rising: data.meta.rising.clone(),
+        falling: data.meta.falling.clone(),
+        most_banned: data.meta.most_banned.clone(),
+    }))
 }

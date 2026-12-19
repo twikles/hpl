@@ -59,3 +59,55 @@ pub struct TierListResponse {
     /// Meilleurs d'abord ; champions sous le minimum de parties exclus.
     pub entries: Vec<TierEntry>,
 }
+
+/// Les meilleurs champions d'un rôle (accueil).
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export, export_to = "../../../app/ui/src/generated/")]
+pub struct RoleTop {
+    pub role: Role,
+    pub entries: Vec<TierEntry>,
+}
+
+/// Un champion parmi les plus bannis.
+#[derive(Serialize, Deserialize, Clone, Copy, Debug, PartialEq, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export, export_to = "../../../app/ui/src/generated/")]
+pub struct BannedChampion {
+    pub champion_id: u32,
+    /// Parties où il est banni / parties de la tranche.
+    pub ban_rate: f64,
+    #[ts(type = "number")]
+    pub bans: u64,
+}
+
+/// `GET /v1/home` : tout l'accueil en un appel.
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export, export_to = "../../../app/ui/src/generated/")]
+pub struct HomeResponse {
+    pub patch: String,
+    #[serde(default)]
+    pub previous_patch: Option<String>,
+    pub bracket: Bracket,
+    #[serde(default)]
+    pub bracket_max: Option<Tier>,
+    /// Parties du patch dans la tranche.
+    #[ts(type = "number")]
+    pub matches: u64,
+    /// Parties du patch, tous rangs confondus.
+    #[ts(type = "number")]
+    pub total_matches: u64,
+    pub crawler: crate::CrawlerInfo,
+    /// Top 3 de chaque rôle (rôles sans champion suffisamment joué absents).
+    #[serde(default)]
+    pub top_by_role: Vec<RoleTop>,
+    /// Les plus fortes hausses de winrate depuis le patch précédent.
+    #[serde(default)]
+    pub rising: Vec<TierEntry>,
+    /// Les plus fortes baisses de winrate depuis le patch précédent.
+    #[serde(default)]
+    pub falling: Vec<TierEntry>,
+    #[serde(default)]
+    pub most_banned: Vec<BannedChampion>,
+}
