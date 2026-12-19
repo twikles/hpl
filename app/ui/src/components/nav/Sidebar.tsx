@@ -23,7 +23,8 @@ export default function Sidebar({ tab, onTab }: Props) {
     const at = items.indexOf(document.activeElement as HTMLButtonElement);
     if (items.length === 0) return;
     e.preventDefault();
-    items[(at + step + items.length) % items.length].focus();
+    const next = at < 0 ? (step > 0 ? 0 : items.length - 1) : (at + step + items.length) % items.length;
+    items[next].focus();
   };
 
   return (
