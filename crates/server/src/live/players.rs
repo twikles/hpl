@@ -27,9 +27,9 @@ use hpl_shared::{
     LiveDetails, LiveMastery, LiveParticipant, LivePlayerDetail, RankedEntry, RankedQueue,
 };
 
+use super::cache::BoundedTtl;
 use super::{LiveError, LiveService};
 use crate::riot::client::{LiveApi, PlayerApi, RiotError};
-use crate::tierlist::TtlCache;
 
 /// Riot calls for one game: 10 ranks + 10 masteries.
 pub const DETAILS_CALLS_PER_GAME: u32 = 20;
@@ -43,6 +43,9 @@ pub const DETAILS_DEADLINE: Duration = Duration::from_secs(12);
 pub const DETAILS_TTL: Duration = Duration::from_secs(5 * 60);
 pub const RANK_TTL: Duration = Duration::from_secs(10 * 60);
 pub const MASTERY_TTL: Duration = Duration::from_secs(30 * 60);
+/// Caps on the caches above (oldest entries go first).
+pub const MAX_CACHED_GAMES: usize = 256;
+pub const MAX_CACHED_PLAYERS: usize = 2048;
 
 #[derive(Clone, Copy, Debug)]
 pub struct DetailsLimits {
@@ -106,9 +109,19 @@ pub struct Ranks {
 pub struct DetailsState {
     pub limits: DetailsLimits,
     budget: CallBudget,
-    games: TtlCache<LiveDetails>,
-    ranks: TtlCache<Ranks>,
-    masteries: TtlCache<LiveMastery>,
+    games: BoundedTtl<LiveDetails>,
+    ranks: BoundedTtl<Ranks>,
+    masteries: BoundedTtl<LiveMastery>,
+    /// One entry per game being computed (see [`Flight`]).
+    flights: Mutex<HashMap<u64, Arc<Flight>>>,
+}
+
+/// Single-flight: requests for the same game that overlap share one set of
+/// Riot calls. The first takes the lock and computes; the others wait on it
+/// and, finding a result newer than their arrival, return it as is.
+#[derive(Default)]
+struct Flight {
+    result: tokio::sync::Mutex<Option<(Instant, LiveDetails)>>,
 }
 
 impl DetailsState {
@@ -116,9 +129,10 @@ impl DetailsState {
         Self {
             limits,
             budget: CallBudget::new(limits.window, limits.window_cap),
-            games: TtlCache::with_ttl(DETAILS_TTL),
-            ranks: TtlCache::with_ttl(RANK_TTL),
-            masteries: TtlCache::with_ttl(MASTERY_TTL),
+            games: BoundedTtl::new(DETAILS_TTL, MAX_CACHED_GAMES),
+            ranks: BoundedTtl::new(RANK_TTL, MAX_CACHED_PLAYERS),
+            masteries: BoundedTtl::new(MASTERY_TTL, MAX_CACHED_PLAYERS),
+            flights: Mutex::new(HashMap::new()),
         }
     }
 }
@@ -241,6 +255,33 @@ impl<R: LiveApi + PlayerApi> LiveService<R> {
         if let Some(hit) = self.details.games.get(&game_key) {
             return Ok((*hit).clone());
         }
+        let flight = {
+            let mut flights = self
+                .details
+                .flights
+                .lock()
+                .unwrap_or_else(|e| e.into_inner());
+            flights.entry(game.game_id).or_default().clone()
+        };
+        let arrived = Instant::now();
+        let mut slot = flight.result.lock().await;
+        if let Some((at, shared)) = slot.as_ref() {
+            if *at >= arrived {
+                return Ok(shared.clone());
+            }
+        }
+        let details = self.compute_details(&game).await;
+        *slot = Some((Instant::now(), details.clone()));
+        self.details
+            .flights
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .remove(&game.game_id);
+        Ok(details)
+    }
+
+    async fn compute_details(&self, game: &hpl_shared::LiveGame) -> LiveDetails {
+        let game_key = game.game_id.to_string();
         let players: Vec<&LiveParticipant> = game
             .participants
             .iter()
@@ -293,7 +334,7 @@ impl<R: LiveApi + PlayerApi> LiveService<R> {
         if !partial {
             self.details.games.put(game_key, Arc::new(details.clone()));
         }
-        Ok(details)
+        details
     }
 }
 
@@ -434,6 +475,21 @@ mod tests {
         let again = svc.details("p0").await.unwrap();
         assert_eq!(again, d);
         assert_eq!(total(&fake), 20);
+    }
+
+    #[tokio::test]
+    async fn overlapping_requests_for_one_game_share_one_set_of_calls() {
+        let (svc, fake) = service(DetailsLimits {
+            concurrency: 4,
+            ..DetailsLimits::default()
+        });
+        *fake.delay.lock().unwrap() = Duration::from_millis(30);
+        let (a, b, c) = tokio::join!(svc.details("p0"), svc.details("p1"), svc.details("p2"));
+        let (a, b, c) = (a.unwrap(), b.unwrap(), c.unwrap());
+        assert_eq!(a, b);
+        assert_eq!(b, c);
+        assert!(!a.partial);
+        assert_eq!(total(&fake), 20, "one set of calls, not three");
     }
 
     #[tokio::test]
