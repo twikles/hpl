@@ -56,7 +56,7 @@ fn link_client_account(core: &Core, account: LinkedAccount) {
             })
             .collect::<Vec<_>>()
     };
-    if same(&next) == same(&*current) && next.active_account == current.active_account {
+    if same(&next) == same(&current) && next.active_account == current.active_account {
         return;
     }
     if let Err(e) = settings::save(&core.config_dir, &next) {
