@@ -300,6 +300,7 @@ fn main() {
             commands::selection::set_role,
             commands::settings::get_settings,
             commands::settings::set_settings,
+            commands::settings::import_invite,
             commands::settings::list_accounts,
             commands::settings::add_account,
             commands::settings::remove_account,

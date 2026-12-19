@@ -17,6 +17,12 @@ use crate::riot::client::{PlayerApi, RiotError};
 pub enum Command {
     Forget(Target),
     PurgeAll,
+    /// Prints an invitation link (server address + one access key).
+    Invite {
+        url: String,
+        /// 1-based position in `ACCESS_KEYS`; `None` when there is only one key.
+        key: Option<usize>,
+    },
 }
 
 #[derive(Debug, PartialEq, Eq)]
@@ -25,7 +31,63 @@ pub enum Target {
     RiotId(RiotId),
 }
 
-pub const USAGE: &str = "usage : hpl-server forget <Nom#TAG|puuid> | hpl-server purge-all --yes";
+pub const USAGE: &str = "usage : hpl-server forget <Nom#TAG|puuid> | hpl-server purge-all --yes | hpl-server invite <adresse-http(s)> [--key N]";
+
+pub const INVITE_USAGE: &str =
+    "usage : hpl-server invite <adresse-du-serveur> [--key N]  (ou --url <adresse>)";
+
+fn parse_invite(args: &[String]) -> Result<Command, String> {
+    let (mut url, mut key) = (None, None);
+    let mut it = args.iter();
+    while let Some(a) = it.next() {
+        match a.as_str() {
+            "--url" => {
+                let v = it.next().ok_or(INVITE_USAGE)?;
+                if url.replace(v.clone()).is_some() {
+                    return Err(INVITE_USAGE.to_string());
+                }
+            }
+            "--key" => {
+                let n: usize = it
+                    .next()
+                    .and_then(|v| v.parse().ok())
+                    .filter(|n| *n >= 1)
+                    .ok_or(INVITE_USAGE)?;
+                if key.replace(n).is_some() {
+                    return Err(INVITE_USAGE.to_string());
+                }
+            }
+            other if !other.starts_with("--") && url.is_none() => url = Some(other.to_string()),
+            _ => return Err(INVITE_USAGE.to_string()),
+        }
+    }
+    Ok(Command::Invite {
+        url: url.ok_or(INVITE_USAGE)?,
+        key,
+    })
+}
+
+/// The invitation link for `url` and the chosen access key. The link holds
+/// the key on purpose (the administrator runs this command and shares it);
+/// it is only ever printed, never logged or stored. Errors never contain a key.
+pub fn invite_link(url: &str, key: Option<usize>, keys: &[String]) -> Result<String, String> {
+    let chosen = match (key, keys) {
+        (_, []) => return Err("aucune clé dans ACCESS_KEYS : rien à partager".to_string()),
+        (None, [only]) => only,
+        (None, many) => {
+            return Err(format!(
+                "{} clés dans ACCESS_KEYS : choisissez avec --key 1 à --key {}",
+                many.len(),
+                many.len()
+            ))
+        }
+        (Some(n), keys) => keys
+            .get(n - 1)
+            .ok_or_else(|| format!("--key {n} : il y a {} clé(s) dans ACCESS_KEYS", keys.len()))?,
+    };
+    hpl_shared::Invite::build(url, chosen)
+        .map_err(|e| format!("{e} (adresse : http:// ou https://)"))
+}
 
 /// A puuid as Riot issues them: 1 to 100 base64url characters, no `#`.
 fn is_puuid(s: &str) -> bool {
@@ -54,6 +116,7 @@ pub fn parse(args: &[String]) -> Option<Result<Command, String>> {
                 "purge-all efface toutes les données issues de Riot ; confirmez avec --yes\n{USAGE}"
             ))
         }),
+        "invite" => Some(parse_invite(&args[1..])),
         _ => None,
     }
 }
@@ -119,6 +182,54 @@ mod tests {
         assert!(lock_db(&db).unwrap().is_some());
         let _ = std::fs::remove_file(format!("{db}.lock"));
         assert!(lock_db(":memory:").unwrap().is_none());
+    }
+
+    #[test]
+    fn invite_takes_an_address_and_an_optional_key_number() {
+        let inv = |url: &str, key| Command::Invite {
+            url: url.into(),
+            key,
+        };
+        assert_eq!(
+            parse(&args(&["invite", "http://nas:8787"])),
+            Some(Ok(inv("http://nas:8787", None)))
+        );
+        assert_eq!(
+            parse(&args(&["invite", "--url", "http://nas:8787", "--key", "2"])),
+            Some(Ok(inv("http://nas:8787", Some(2))))
+        );
+        for bad in [
+            vec!["invite"],
+            vec!["invite", "--key", "0", "http://a"],
+            vec!["invite", "--key", "x", "http://a"],
+            vec!["invite", "--url"],
+            vec!["invite", "http://a", "http://b"],
+            vec!["invite", "--autre", "http://a"],
+        ] {
+            assert!(matches!(parse(&args(&bad)), Some(Err(_))), "{bad:?}");
+        }
+    }
+
+    #[test]
+    fn invite_link_picks_a_key_and_never_leaks_one_in_errors() {
+        let keys = vec!["premiere-cle".to_string(), "seconde-cle".to_string()];
+        let link = invite_link("http://nas:8787", Some(2), &keys).unwrap();
+        let parsed = hpl_shared::Invite::parse(&link).unwrap();
+        assert_eq!(
+            (parsed.server_url(), parsed.key()),
+            ("http://nas:8787", "seconde-cle")
+        );
+        let one = vec!["unique".to_string()];
+        assert!(invite_link("http://nas:8787", None, &one).is_ok());
+        let errors = [
+            invite_link("http://nas:8787", None, &keys).unwrap_err(),
+            invite_link("http://nas:8787", Some(3), &keys).unwrap_err(),
+            invite_link("http://nas:8787", None, &[]).unwrap_err(),
+            invite_link("ftp://nas", Some(1), &keys).unwrap_err(),
+        ];
+        for e in errors {
+            assert!(!e.contains("cle"), "{e}");
+        }
     }
 
     #[test]

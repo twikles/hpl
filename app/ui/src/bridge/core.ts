@@ -2,6 +2,7 @@ import { getVersion } from "@tauri-apps/api/app";
 import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
 import type { AppState } from "../generated/AppState";
+import type { InviteResult } from "../generated/InviteResult";
 import type { Role } from "../generated/Role";
 import type { Settings } from "../generated/Settings";
 
@@ -20,6 +21,12 @@ export interface CoreBridge {
   setRole(r: Role): Promise<void>;
   getSettings(): Promise<Settings>;
   setSettings(s: Settings): Promise<void>;
+  /**
+   * Importe adresse et clé d'un lien `hpl://join?…`. `confirmed` faux : si des
+   * réglages différents existent, rien ne change et le statut est
+   * `needs_confirmation`. Rejette avec un code (`unknown_scheme`, `malformed`, `bad_server`, `bad_key`, `too_long`, `save_failed`).
+   */
+  importInvite(link: string, confirmed: boolean): Promise<InviteResult>;
   /** Version de l'application installée. */
   getVersion(): Promise<string>;
   /** Évènement `hpl://update` : une mise à jour a été trouvée. */
@@ -55,6 +62,7 @@ export const coreBridge: CoreBridge = {
   setRole: (role) => invoke<void>("set_role", { role }),
   getSettings: () => invoke<Settings>("get_settings"),
   setSettings: (settings) => invoke<void>("set_settings", { settings }),
+  importInvite: (link, confirmed) => invoke<InviteResult>("import_invite", { link, confirmed }),
   getVersion: () => getVersion(),
   checkUpdate: () => invoke<UpdateInfo | null>("check_update"),
   installUpdate: () => invoke<void>("install_update"),
