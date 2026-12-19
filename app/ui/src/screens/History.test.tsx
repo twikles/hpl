@@ -9,7 +9,7 @@ import { fakeBridge } from "../testing";
 async function openHistory(bridge = fakeBridge(sampleState())) {
   render(
     <BridgeContext.Provider value={bridge}>
-      <App />
+      <App initialTab="selection" />
     </BridgeContext.Provider>,
   );
   await userEvent.click(screen.getByRole("button", { name: "Historique" }));

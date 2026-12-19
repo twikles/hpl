@@ -9,7 +9,7 @@ import type { RiotId } from "./generated/RiotId";
 import { useCatalog, usePlayer } from "./player";
 import { TABS, usesPlayer, type Tab } from "./tabs";
 
-export default function App({ initialTab = "selection" }: { initialTab?: Tab }) {
+export default function App({ initialTab = "home" }: { initialTab?: Tab }) {
   const bridge = useBridge();
   const [state, setState] = useState<AppState | null>(null);
   const [tab, setTab] = useState<Tab>(initialTab);
@@ -53,6 +53,10 @@ export default function App({ initialTab = "selection" }: { initialTab?: Tab }) 
     onSearch: (id: RiotId) => setFriend(id),
     onBack: () => setFriend(null),
     onSettings: () => onTab("settings"),
+    onNavigate: (id: string) => {
+      const known = TABS.find((def) => def.id === id);
+      if (known) onTab(known.id);
+    },
   };
 
   const inSelect = tab === "selection" && state?.lcu === "champ_select" && state.selection !== null;
