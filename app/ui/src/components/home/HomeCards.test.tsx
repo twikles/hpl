@@ -1,9 +1,10 @@
-import { render, screen, within } from "@testing-library/react";
+import { act, render, renderHook, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 import { BridgeContext } from "../../bridge";
 import { sampleCatalog, samplePatchChanges, sampleRotation } from "../../fixtures";
 import { fakeBridge } from "../../testing";
+import { useServerCard } from "./useServerCard";
 import PatchChangesCard from "./PatchChangesCard";
 import RotationCard from "./RotationCard";
 
@@ -54,6 +55,49 @@ describe("carte changements du patch", () => {
     const { container } = wrap(e, <PatchChangesCard catalog={null} />);
     await vi.waitFor(() => expect(e.getPatchChanges).toHaveBeenCalled());
     await vi.waitFor(() => expect(container).toBeEmptyDOMElement());
+  });
+});
+
+describe("sens des changements", () => {
+  it("hausse = flèche haute + « en hausse », baisse = flèche basse + « en baisse » ; stat inchangée omise", async () => {
+    const e = b();
+    e.getPatchChanges.mockResolvedValue(
+      samplePatchChanges({
+        champions: [
+          {
+            championId: 103,
+            name: "Ahri",
+            stats: [
+              { stat: "armor", before: 18, after: 20 },
+              { stat: "hp", before: 590, after: 570 },
+              { stat: "mp", before: 400, after: 400 },
+            ],
+          },
+        ],
+        items: [],
+      }),
+    );
+    wrap(e, <PatchChangesCard catalog={sampleCatalog()} />);
+    await screen.findByRole("region", { name: /Ce qui a changé/ });
+    const row = (label: string) => screen.getByText(label).closest("li")!;
+    expect(row("Armure")).toHaveTextContent("\u25b2");
+    expect(within(row("Armure")).getByText("en hausse")).toBeInTheDocument();
+    expect(row("Points de vie")).toHaveTextContent("\u25bc");
+    expect(within(row("Points de vie")).getByText("en baisse")).toBeInTheDocument();
+    expect(screen.queryByText("Mana")).not.toBeInTheDocument();
+  });
+});
+
+describe("useServerCard", () => {
+  it("ignore la réponse d'un chargement remplacé par un réessai", async () => {
+    const resolvers: ((v: string) => void)[] = [];
+    const load = () => new Promise<string>((r) => resolvers.push(r));
+    const { result } = renderHook(() => useServerCard(load));
+    act(() => result.current.retry());
+    await vi.waitFor(() => expect(resolvers).toHaveLength(2));
+    await act(async () => resolvers[1]!("récent"));
+    await act(async () => resolvers[0]!("ancien"));
+    expect(result.current.state).toEqual({ status: "ready", data: "récent" });
   });
 });
 
