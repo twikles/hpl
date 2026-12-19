@@ -39,6 +39,10 @@ pub struct Settings {
     /// Import the item set. Absent des réglages anciens (= oui).
     #[serde(default = "default_true")]
     pub import_items: bool,
+    /// Notifications « Partie trouvée » et « Import fait » quand la fenêtre
+    /// est cachée. Absent des réglages anciens (= oui).
+    #[serde(default = "default_true")]
+    pub notifications: bool,
 }
 
 fn default_true() -> bool {
@@ -89,6 +93,7 @@ impl std::fmt::Debug for Settings {
             .field("import_runes", &self.import_runes)
             .field("import_spells", &self.import_spells)
             .field("import_items", &self.import_items)
+            .field("notifications", &self.notifications)
             .finish()
     }
 }
@@ -106,6 +111,7 @@ impl Default for Settings {
             import_runes: true,
             import_spells: true,
             import_items: true,
+            notifications: true,
         }
     }
 }
@@ -154,6 +160,15 @@ mod tests {
                 items: false
             }
         );
+    }
+
+    #[test]
+    fn old_settings_keep_notifications_on() {
+        let old = r#"{"serverUrl":"http://nas:8787","accessKey":"k","autoImport":true,
+            "flashKey":"F","launchAtStartup":true}"#;
+        let s: Settings = serde_json::from_str(old).unwrap();
+        assert!(s.notifications);
+        assert!(Settings::default().notifications);
     }
 
     #[test]

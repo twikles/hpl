@@ -215,4 +215,5 @@ export const fr = {
   "nav.section.app": "Application",
   "nav.collapse": "Replier le menu",
   "nav.expand": "Déplier le menu",
+  "notify.setting": "Notifications (partie trouvée, import fait)",
 } as const;

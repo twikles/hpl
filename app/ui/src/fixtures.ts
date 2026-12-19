@@ -125,6 +125,7 @@ export const sampleSettings = (over: Partial<Settings> = {}): Settings => ({
   importRunes: true,
   importSpells: true,
   importItems: true,
+  notifications: true,
   ...over,
 });
 
