@@ -54,6 +54,8 @@ async fn history_and_lp_paths() {
         start: 20,
         matches: vec![],
         has_more: false,
+        scores: vec![],
+        average: None,
     };
     Mock::given(method("GET"))
         .and(path("/v1/history/p1"))

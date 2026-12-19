@@ -19,6 +19,7 @@ use tokio::time::Instant;
 use tokio_util::sync::CancellationToken;
 
 use super::parse::parse_match;
+use super::score::{average, score_match};
 use crate::db::{DbError, Repo};
 use crate::riot::client::{PlayerApi, RankedEntryDto, RiotError};
 
@@ -244,11 +245,16 @@ impl<R: PlayerApi> PlayerService<R> {
         // waiting for the other fetches, which the limiter's pause would block.
         let fetched = try_join_all(ids.iter().map(|id| self.match_summary(id))).await?;
         let matches: Vec<MatchSummary> = fetched.into_iter().flatten().collect();
+        // Computed from the stored summaries: no extra Riot call.
+        let scores = matches.iter().filter_map(score_match).collect();
+        let average = average(puuid, &matches);
         let page = HistoryPage {
             puuid: puuid.to_string(),
             start,
             has_more: ids.len() as u32 == count,
             matches,
+            scores,
+            average,
         };
         self.histories.put(key, page.clone());
         Ok(page)
@@ -679,6 +685,30 @@ mod tests {
         assert_eq!(ids, ["M2", "M3"]);
         assert!(p.has_more);
         assert_eq!(p.start, 1);
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn history_carries_scores_computed_from_stored_matches() {
+        let (fake, _, svc) = setup();
+        let p = svc.history("puuid-0", 0, 20, None).await.unwrap();
+        assert_eq!(p.scores.len(), 4);
+        assert_eq!(p.scores[0].match_id, p.matches[0].match_id);
+        assert_eq!(p.scores[0].players.len(), 10);
+        let avg = p.average.clone().unwrap();
+        assert_eq!(avg.games, 4);
+        // Scores come from the stored summaries: no call beyond the fetch.
+        assert_eq!(fake.count("match "), 4);
+        let json = serde_json::to_value(&p).unwrap();
+        assert!(
+            json["scores"][0]["players"][0]["badge"].is_null()
+                || json["scores"][0]["players"][0]["badge"].is_string()
+        );
+        // An old server's page (no scores) still reads.
+        let mut old = json;
+        old.as_object_mut().unwrap().remove("scores");
+        old.as_object_mut().unwrap().remove("average");
+        let page: HistoryPage = serde_json::from_value(old).unwrap();
+        assert!(page.scores.is_empty() && page.average.is_none());
     }
 
     #[tokio::test(start_paused = true)]

@@ -26,7 +26,9 @@
 //! # Score (0 to 10)
 //! Weighted mean of the axes by role (weights sum to 1), divided by 10. The
 //! win is not counted: the score rates the player's own game. The best score
-//! of each team (ties: higher KDA, then lower position) is `best_of_team`.
+//! of each team (ties: higher KDA, then lower position) is `best_of_team`:
+//! MVP in the winning team, Ace in the losing one. `points` is the score on
+//! 100 and `rank` the position in the match (1 to 10).
 //! A remake gets no scores.
 //!
 //! # Consistency
@@ -34,7 +36,7 @@
 
 use hpl_shared::{
     MatchParticipant, MatchScores, MatchSummary, PerformanceAverage, PerformanceAxes, PlayerScore,
-    Role,
+    Role, ScoreBadge,
 };
 
 /// 50 at the target, 100 at twice the target.
@@ -181,8 +183,11 @@ pub fn score_match(m: &MatchSummary) -> Option<MatchScores> {
             PlayerScore {
                 puuid: p.puuid.clone(),
                 score: round1(overall(&a, p.role)),
+                points: 0,
+                rank: 0,
                 axes: a,
                 best_of_team: false,
+                badge: None,
             }
         })
         .collect();
@@ -204,7 +209,27 @@ pub fn score_match(m: &MatchSummary) -> Option<MatchScores> {
             });
         if let Some(i) = best {
             players[i].best_of_team = true;
+            players[i].badge = Some(if m.participants[i].win {
+                ScoreBadge::Mvp
+            } else {
+                ScoreBadge::Ace
+            });
         }
+    }
+    // Rank in the match: score, then KDA, then position.
+    let mut order: Vec<usize> = (0..players.len()).collect();
+    order.sort_by(|&a, &b| {
+        players[b]
+            .score
+            .total_cmp(&players[a].score)
+            .then(kda(&m.participants[b]).total_cmp(&kda(&m.participants[a])))
+            .then(a.cmp(&b))
+    });
+    for (pos, i) in order.into_iter().enumerate() {
+        players[i].rank = pos as u32 + 1;
+    }
+    for p in &mut players {
+        p.points = (p.score * 10.0).round() as u32;
     }
     Some(MatchScores {
         match_id: m.match_id.clone(),
@@ -510,5 +535,44 @@ mod tests {
         // Nobody has any: the axis is absent for all.
         let s = score_match(&fixture()).unwrap();
         assert!(s.players.iter().all(|p| p.axes.vision.is_none()));
+    }
+
+    #[test]
+    fn badges_ranks_and_points() {
+        let s = score_match(&rich()).unwrap();
+        let m = rich();
+        let mut ranks: Vec<u32> = s.players.iter().map(|p| p.rank).collect();
+        ranks.sort_unstable();
+        assert_eq!(ranks, (1..=10).collect::<Vec<_>>());
+        for p in &s.players {
+            assert_eq!(p.points, (p.score * 10.0).round() as u32);
+            assert_eq!(p.badge.is_some(), p.best_of_team);
+            if let Some(b) = p.badge {
+                let won = m.participant(&p.puuid).unwrap().win;
+                assert_eq!(b == ScoreBadge::Mvp, won);
+            }
+        }
+        // Better score, better (lower) rank.
+        for a in &s.players {
+            for b in &s.players {
+                if a.score > b.score {
+                    assert!(a.rank < b.rank);
+                }
+            }
+        }
+        assert_eq!(
+            s.players
+                .iter()
+                .filter(|p| p.badge == Some(ScoreBadge::Mvp))
+                .count(),
+            1
+        );
+        assert_eq!(
+            s.players
+                .iter()
+                .filter(|p| p.badge == Some(ScoreBadge::Ace))
+                .count(),
+            1
+        );
     }
 }
