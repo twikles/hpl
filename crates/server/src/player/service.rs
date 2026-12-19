@@ -12,19 +12,26 @@ use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 use futures_util::future::{try_join_all, BoxFuture};
 use hpl_shared::{
-    ChampionSummary, HistoryPage, LpHistory, LpPoint, MatchSummary, PlayerProfile, RankedEntry,
-    RankedQueue, RecentForm, HISTORY_PAGE_DEFAULT, HISTORY_PAGE_MAX,
+    ChampionSummary, HistoryPage, LpHistory, LpPoint, MatchSummary, PlayerPerformance,
+    PlayerProfile, RankedEntry, RankedQueue, RecentForm, HISTORY_PAGE_DEFAULT, HISTORY_PAGE_MAX,
 };
 use tokio::time::Instant;
 use tokio_util::sync::CancellationToken;
 
 use super::parse::parse_match;
+use super::performance::performance;
 use super::score::{average, score_match};
 use crate::db::{DbError, Repo};
 use crate::riot::client::{PlayerApi, RankedEntryDto, RiotError};
 
 pub const PROFILE_TTL: Duration = Duration::from_secs(2 * 60);
 pub const HISTORY_TTL: Duration = Duration::from_secs(2 * 60);
+pub const PERFORMANCE_TTL: Duration = Duration::from_secs(60);
+/// Most recent stored summaries looked at to find a player's games.
+pub const PERFORMANCE_SCAN: usize = 5_000;
+/// Games counted by default / at most.
+pub const PERFORMANCE_DEFAULT: u32 = 30;
+pub const PERFORMANCE_MAX: u32 = 100;
 /// An unchanged LP snapshot is not stored twice within this window.
 pub const LP_DEDUPE_MS: i64 = 10 * 60_000;
 /// Background LP refresh period, and how long a viewed player stays in it.
@@ -179,6 +186,14 @@ pub trait PlayerQueries: Send + Sync {
         queue: Option<u32>,
     ) -> BoxFuture<'a, Result<HistoryPage, PlayerError>>;
     fn lp(&self, puuid: &str) -> Result<LpHistory, PlayerError>;
+    /// Champions and roles over the player's stored matches (synchronous:
+    /// the route calls it inside `spawn_blocking`).
+    fn performance(
+        &self,
+        puuid: &str,
+        queue: Option<u32>,
+        count: u32,
+    ) -> Result<PlayerPerformance, PlayerError>;
 }
 
 pub struct PlayerService<R> {
@@ -186,6 +201,7 @@ pub struct PlayerService<R> {
     repo: Arc<Repo>,
     profiles: Ttl<String, PlayerProfile>,
     histories: Ttl<(String, u32, u32, Option<u32>), HistoryPage>,
+    performances: Ttl<(String, Option<u32>, u32), PlayerPerformance>,
 }
 
 impl<R: PlayerApi> PlayerService<R> {
@@ -195,6 +211,7 @@ impl<R: PlayerApi> PlayerService<R> {
             repo,
             profiles: Ttl::new(PROFILE_TTL),
             histories: Ttl::new(HISTORY_TTL),
+            performances: Ttl::new(PERFORMANCE_TTL),
         }
     }
 
@@ -317,6 +334,28 @@ impl<R: PlayerApi> PlayerService<R> {
         Ok(profile)
     }
 
+    /// Champion and role breakdown of the `count` (1 to [`PERFORMANCE_MAX`])
+    /// most recent stored games of `puuid` (of `queue` when given). Only what
+    /// is already stored is read: no Riot call. Synchronous (`spawn_blocking`).
+    pub fn performance(
+        &self,
+        puuid: &str,
+        queue: Option<u32>,
+        count: u32,
+    ) -> Result<PlayerPerformance, PlayerError> {
+        let count = count.clamp(1, PERFORMANCE_MAX);
+        let key = (puuid.to_string(), queue, count);
+        if let Some(hit) = self.performances.get(&key) {
+            return Ok(hit);
+        }
+        let mut own = self.repo.summaries_of(puuid, PERFORMANCE_SCAN)?;
+        own.retain(|m| !m.remake && queue.is_none_or(|q| m.queue_id == q));
+        own.truncate(count as usize);
+        let perf = performance(puuid, &own, queue);
+        self.performances.put(key, perf.clone());
+        Ok(perf)
+    }
+
     /// Synchronous: the route calls it inside `spawn_blocking`.
     pub fn lp(&self, puuid: &str) -> Result<LpHistory, PlayerError> {
         Ok(LpHistory {
@@ -345,6 +384,14 @@ impl<R: PlayerApi + 'static> PlayerQueries for PlayerService<R> {
     }
     fn lp(&self, puuid: &str) -> Result<LpHistory, PlayerError> {
         PlayerService::lp(self, puuid)
+    }
+    fn performance(
+        &self,
+        puuid: &str,
+        queue: Option<u32>,
+        count: u32,
+    ) -> Result<PlayerPerformance, PlayerError> {
+        PlayerService::performance(self, puuid, queue, count)
     }
 }
 
@@ -685,6 +732,50 @@ mod tests {
         assert_eq!(ids, ["M2", "M3"]);
         assert!(p.has_more);
         assert_eq!(p.start, 1);
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn performance_reads_stored_games_only_and_is_cached() {
+        let (fake, _, svc) = setup();
+        // Nothing stored yet: empty, and no Riot call.
+        let empty = svc.performance("puuid-0", None, 30).unwrap();
+        assert_eq!(empty.games, 0);
+        assert_eq!(fake.with(|s| s.log.len()), 0);
+        tokio::time::advance(PERFORMANCE_TTL + Duration::from_secs(1)).await;
+        svc.history("puuid-0", 0, 20, None).await.unwrap();
+        let calls = fake.with(|s| s.log.len());
+        let p = svc.performance("puuid-0", None, 30).unwrap();
+        assert_eq!(p.games, 4);
+        assert_eq!(p.champions[0].champion_name, "Ahri");
+        assert_eq!(p.champions[0].games, 3);
+        // `count` limits to the newest games; unknown queue: none.
+        assert_eq!(svc.performance("puuid-0", None, 2).unwrap().games, 2);
+        assert_eq!(svc.performance("puuid-0", Some(450), 30).unwrap().games, 0);
+        assert_eq!(fake.with(|s| s.log.len()), calls);
+    }
+
+    /// Worst case of the bound: 5 000 stored summaries scanned, 100 of them the
+    /// player's. About 115 ms measured in an unoptimised test build (goal: under
+    /// 200 ms); the bound leaves margin for slow machines.
+    #[tokio::test(start_paused = true)]
+    async fn performance_over_a_full_scan_window_is_fast() {
+        let (_, repo, svc) = setup();
+        for i in 0..PERFORMANCE_SCAN {
+            let mut m = parse_match(&body(&format!("S{i}"), (103, "Ahri"), true)).unwrap();
+            m.game_creation = i as i64;
+            if i % 50 != 0 {
+                for p in &mut m.participants {
+                    p.puuid = format!("other-{i}-{}", p.puuid);
+                }
+            }
+            repo.put_match_summary(&m).unwrap();
+        }
+        let t = std::time::Instant::now();
+        let p = svc.performance("puuid-0", None, PERFORMANCE_MAX).unwrap();
+        let took = t.elapsed();
+        assert_eq!(p.games, 100);
+        assert!(took < Duration::from_millis(1500), "{took:?}");
+        eprintln!("performance scan: {took:?}");
     }
 
     #[tokio::test(start_paused = true)]

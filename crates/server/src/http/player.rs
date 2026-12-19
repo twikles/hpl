@@ -8,17 +8,19 @@ use axum::response::{IntoResponse, Response};
 use axum::routing::get;
 use axum::{Json, Router};
 use hpl_shared::{
-    HistoryPage, LpHistory, PlayerProfile, RiotId, HISTORY_PAGE_DEFAULT, HISTORY_PAGE_MAX,
+    HistoryPage, LpHistory, PlayerPerformance, PlayerProfile, RiotId, HISTORY_PAGE_DEFAULT,
+    HISTORY_PAGE_MAX,
 };
 
 use super::{bad_request, error_with_message, ApiError, AppDeps};
-use crate::player::service::PlayerError;
+use crate::player::service::{PlayerError, PERFORMANCE_DEFAULT, PERFORMANCE_MAX};
 
 pub fn routes() -> Router<AppDeps> {
     Router::new()
         .route("/profile/{game_name}/{tag_line}", get(profile))
         .route("/history/{puuid}", get(history))
         .route("/lp/{puuid}", get(lp))
+        .route("/performance/{puuid}", get(performance))
 }
 
 fn player_error(e: PlayerError, riot_id: Option<&RiotId>) -> Response {
@@ -52,6 +54,17 @@ fn player_error(e: PlayerError, riot_id: Option<&RiotId>) -> Response {
 /// Queues accepted by `queue=` (match-v5 ids): normal draft, solo/duo, blind,
 /// flex, ARAM, quickplay, Clash, URF, Arena.
 const KNOWN_QUEUES: [u32; 9] = [400, 420, 430, 440, 450, 490, 700, 900, 1700];
+
+/// Optional `queue=` (match-v5 id), restricted to the known queues.
+fn parse_queue(q: &HashMap<String, String>) -> Result<Option<u32>, Response> {
+    match q.get("queue") {
+        None => Ok(None),
+        Some(v) => match v.parse::<u32>() {
+            Ok(n) if KNOWN_QUEUES.contains(&n) => Ok(Some(n)),
+            _ => Err(bad_request("Paramètre queue invalide.")),
+        },
+    }
+}
 
 /// A puuid as Riot issues them (78 characters of base64url).
 fn valid_puuid(p: &str) -> bool {
@@ -92,17 +105,34 @@ async fn history(
     if start > 1000 {
         return Err(bad_request("Paramètres start/count invalides."));
     }
-    // Optional queue filter (match-v5 `queue`, e.g. 420 solo/duo).
-    let queue = match q.get("queue") {
-        None => None,
-        Some(v) => match v.parse::<u32>() {
-            Ok(n) if KNOWN_QUEUES.contains(&n) => Some(n),
-            _ => return Err(bad_request("Paramètre queue invalide.")),
-        },
-    };
+    let queue = parse_queue(&q)?;
     deps.players
         .history(&puuid, start, count, queue)
         .await
+        .map(Json)
+        .map_err(|e| player_error(e, None))
+}
+
+async fn performance(
+    State(deps): State<AppDeps>,
+    Path(puuid): Path<String>,
+    Query(q): Query<HashMap<String, String>>,
+) -> Result<Json<PlayerPerformance>, Response> {
+    if !valid_puuid(&puuid) {
+        return Err(bad_request("Identifiant de joueur invalide."));
+    }
+    let queue = parse_queue(&q)?;
+    let count = match q.get("count") {
+        None => PERFORMANCE_DEFAULT,
+        Some(v) => match v.parse::<u32>() {
+            Ok(n) if (1..=PERFORMANCE_MAX).contains(&n) => n,
+            _ => return Err(bad_request("Paramètre count invalide.")),
+        },
+    };
+    let players = deps.players.clone();
+    tokio::task::spawn_blocking(move || players.performance(&puuid, queue, count))
+        .await
+        .map_err(|e| ApiError::Task(e).into_response())?
         .map(Json)
         .map_err(|e| player_error(e, None))
 }

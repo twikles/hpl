@@ -288,6 +288,52 @@ pub struct PerformanceAverage {
     pub consistency: Option<f32>,
 }
 
+/// Performance d'un joueur sur un champion.
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export, export_to = "../../../app/ui/src/generated/")]
+pub struct ChampionPerformance {
+    pub champion_id: u32,
+    pub champion_name: String,
+    pub games: u32,
+    pub wins: u32,
+    pub losses: u32,
+    /// (éliminations + assistances) / morts, sur l'ensemble des parties (morts ≥ 1).
+    pub kda: f32,
+    pub avg_kills: f32,
+    pub avg_deaths: f32,
+    pub avg_assists: f32,
+    pub cs_per_min: f32,
+}
+
+/// Performance d'un joueur à un rôle.
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export, export_to = "../../../app/ui/src/generated/")]
+pub struct RolePerformance {
+    pub role: Role,
+    pub games: u32,
+    pub wins: u32,
+    /// Part des parties jouées à ce rôle, de 0 à 1.
+    pub share: f32,
+}
+
+/// Champions et rôles d'un joueur sur ses parties stockées.
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export, export_to = "../../../app/ui/src/generated/")]
+pub struct PlayerPerformance {
+    pub puuid: String,
+    /// Parties comptées (annulées exclues).
+    pub games: u32,
+    /// File filtrée (`queue=` de match-v5), `None` = toutes.
+    pub queue: Option<u32>,
+    /// Les plus jouées d'abord.
+    pub champions: Vec<ChampionPerformance>,
+    /// Les plus jouées d'abord.
+    pub roles: Vec<RolePerformance>,
+}
+
 /// Une page d'historique (les plus récentes d'abord).
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq, TS)]
 #[serde(rename_all = "camelCase")]
