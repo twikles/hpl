@@ -118,7 +118,7 @@ describe("tuiles", () => {
     const b = bridge();
     b.getHistory.mockImplementation((puuid, _s, queue) =>
       Promise.resolve<HistoryPage>(
-        queue === 450 ? { puuid, start: 0, matches: [sampleMatch(0)], hasMore: false } : sampleHistory(0, puuid),
+        queue === 450 ? { puuid, start: 0, matches: [sampleMatch(0)], hasMore: false, scores: [], average: null } : sampleHistory(0, puuid),
       ),
     );
     wrap(b);
@@ -130,7 +130,7 @@ describe("tuiles", () => {
 
   it("section masquée sans filtre quand il y a moins de 3 parties", async () => {
     const b = bridge();
-    b.getHistory.mockResolvedValue({ puuid: ME_PUUID, start: 0, matches: [sampleMatch(0)], hasMore: false });
+    b.getHistory.mockResolvedValue({ puuid: ME_PUUID, start: 0, matches: [sampleMatch(0)], hasMore: false, scores: [], average: null });
     const { container } = wrap(b);
     await waitFor(() => expect(b.getHistory).toHaveBeenCalled());
     await waitFor(() => expect(container).toBeEmptyDOMElement());
@@ -157,7 +157,7 @@ describe("tuiles", () => {
     );
     pending["p-new"]!({ ...sampleHistory(0, "p-new"), hasMore: false });
     expect(await screen.findByRole("list")).toBeInTheDocument();
-    pending["p-old"]!({ puuid: "p-old", start: 0, matches: [], hasMore: false });
+    pending["p-old"]!({ puuid: "p-old", start: 0, matches: [], hasMore: false, scores: [], average: null });
     await new Promise((r) => setTimeout(r, 20));
     expect(screen.getByRole("list")).toBeInTheDocument();
   });
