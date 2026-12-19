@@ -11,7 +11,7 @@ import GameIcon from "../GameIcon";
 import { CLOSE_KEY } from "./keys";
 
 /** Rang solo du compte actif : profil serveur, sinon cache local marqué « non actualisé ». */
-function useSoloRank(riotId: RiotId | null | undefined, revision: number): { rank: CachedRank | null; stale: boolean } {
+function useSoloRank(riotId: RiotId | null | undefined, puuid: string | undefined, revision: number): { rank: CachedRank | null; stale: boolean } {
   const bridge = useBridge();
   const [rank, setRank] = useState<CachedRank | null>(null);
   const [stale, setStale] = useState(false);
@@ -23,13 +23,13 @@ function useSoloRank(riotId: RiotId | null | undefined, revision: number): { ran
       return;
     }
     let alive = true;
-    setRank(readRankCache(riotId));
+    setRank(readRankCache(riotId, puuid));
     setStale(true);
     bridge
       .getProfile(riotId.gameName, riotId.tagLine)
       .then((p) => {
         if (!alive) return;
-        writeRankCache(riotId, p.solo);
+        writeRankCache(riotId, p.solo, p.puuid);
         setRank({ entry: p.solo, atMs: Date.now() });
         setStale(false);
       })
@@ -75,7 +75,7 @@ function Row({ account, current, catalog, onPick, onRemove }: {
 /** Carte du compte actif en bas du menu : rang, bascule, ajout et retrait de comptes liés. */
 export default function AccountCard({ catalog }: { catalog: Catalog | null }) {
   const accounts = useAccounts();
-  const { rank, stale } = useSoloRank(accounts?.active.riotId, accounts?.revision ?? 0);
+  const { rank, stale } = useSoloRank(accounts?.active.riotId, accounts?.active.account?.puuid, accounts?.revision ?? 0);
   const [draft, setDraft] = useState("");
   const [invalid, setInvalid] = useState(false);
   const box = useRef<HTMLDivElement>(null);
@@ -85,6 +85,18 @@ export default function AccountCard({ catalog }: { catalog: Catalog | null }) {
   useEffect(() => {
     if (open) box.current?.querySelector<HTMLElement>("button, input")?.focus();
   }, [open]);
+
+  // Boîte non modale : un clic en dehors la ferme (le focus reste où l'utilisateur a cliqué).
+  const setPickerOpen = accounts?.setPickerOpen;
+  useEffect(() => {
+    if (!open || !setPickerOpen) return;
+    const away = (e: MouseEvent) => {
+      const target = e.target as Node;
+      if (!box.current?.contains(target) && !toggle.current?.contains(target)) setPickerOpen(false);
+    };
+    document.addEventListener("mousedown", away);
+    return () => document.removeEventListener("mousedown", away);
+  }, [open, setPickerOpen]);
 
   if (!accounts) return null;
   const { active, state } = accounts;
@@ -111,7 +123,7 @@ export default function AccountCard({ catalog }: { catalog: Catalog | null }) {
   const icon = account ? profileIconUrl(catalog, account.profileIconId) : undefined;
   return (
     <div className="acc" onKeyDown={onKeyDown}>
-      <button ref={toggle} type="button" className="acc-card" aria-expanded={open} aria-haspopup="true" onClick={() => accounts.setPickerOpen(!open)}>
+      <button ref={toggle} type="button" className="acc-card" aria-expanded={open} aria-haspopup="dialog" onClick={() => accounts.setPickerOpen(!open)}>
         <span className="acc-icon" aria-hidden="true">
           <GameIcon src={icon} fallback={account ? initials(account.riotId.gameName) : "?"} />
         </span>
@@ -131,7 +143,7 @@ export default function AccountCard({ catalog }: { catalog: Catalog | null }) {
         </span>
       </button>
       {open && (
-        <div ref={box} className="acc-pop" role="group" aria-label={t("account.list")}>
+        <div ref={box} className="acc-pop" role="dialog" aria-label={t("account.list")}>
           {list.length === 0 ? (
             <p className="muted">{t("account.empty")}</p>
           ) : (
@@ -142,7 +154,10 @@ export default function AccountCard({ catalog }: { catalog: Catalog | null }) {
                   account={a}
                   catalog={catalog}
                   current={active.account === a}
-                  onPick={() => void accounts.switchTo(a.riotId)}
+                  onPick={() => {
+                    void accounts.switchTo(a.riotId);
+                    close();
+                  }}
                   onRemove={() => void accounts.remove(a.riotId)}
                 />
               ))}

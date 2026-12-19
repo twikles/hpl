@@ -1,6 +1,6 @@
 // Compte actif : source de vérité = les comptes liés (commandes `*_account`).
 // Les écrans lisent `useActiveAccount()` ; le fournisseur vit dans `App`.
-import { createContext, useCallback, useContext, useEffect, useMemo, useState } from "react";
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
 import type { Bridge } from "./bridge";
 import type { AccountsState } from "./generated/AccountsState";
 import type { LinkedAccount } from "./generated/LinkedAccount";
@@ -59,20 +59,26 @@ export function useAccountsSource(bridge: Bridge, refreshKey: string): Accounts 
   const [revision, setRevision] = useState(0);
   const [error, setError] = useState("");
   const [pickerOpen, setPickerOpen] = useState(false);
+  // Dernier état connu (hors rendu) et numéro de la dernière action de l'utilisateur :
+  // une relecture lancée avant une action ne doit pas écraser son résultat.
+  const latest = useRef<AccountsState | undefined>(undefined);
+  const actions = useRef(0);
 
   useEffect(() => {
     let alive = true;
+    const started = actions.current;
     (async () => {
       await bridge.getMyRiotId().catch(() => null);
       const next = await bridge.listAccounts();
-      if (!alive) return;
-      setState((prev) => {
-        if (JSON.stringify(prev) !== JSON.stringify(next)) setRevision((r) => r + 1);
-        return next;
-      });
+      if (!alive || actions.current !== started) return;
+      if (JSON.stringify(latest.current) !== JSON.stringify(next)) setRevision((r) => r + 1);
+      latest.current = next;
+      setState(next);
     })().catch((err: unknown) => {
       console.error("list_accounts", err);
-      if (alive) setState((prev) => prev ?? { accounts: [], active: null });
+      if (!alive || actions.current !== started || latest.current) return;
+      latest.current = { accounts: [], active: null };
+      setState(latest.current);
     });
     return () => {
       alive = false;
@@ -80,6 +86,8 @@ export function useAccountsSource(bridge: Bridge, refreshKey: string): Accounts 
   }, [bridge, refreshKey]);
 
   const apply = useCallback((next: AccountsState) => {
+    actions.current += 1;
+    latest.current = next;
     setState(next);
     setRevision((r) => r + 1);
     setError("");
@@ -87,6 +95,7 @@ export function useAccountsSource(bridge: Bridge, refreshKey: string): Accounts 
 
   const switchTo = useCallback(
     async (id: RiotId) => {
+      actions.current += 1;
       try {
         apply(await bridge.setActiveAccount(id.gameName, id.tagLine));
       } catch (err) {
@@ -97,6 +106,7 @@ export function useAccountsSource(bridge: Bridge, refreshKey: string): Accounts 
   );
   const add = useCallback(
     async (raw: { gameName: string; tagLine: string }) => {
+      actions.current += 1;
       try {
         apply(await bridge.addAccount(raw.gameName, raw.tagLine));
         return true;
@@ -109,8 +119,11 @@ export function useAccountsSource(bridge: Bridge, refreshKey: string): Accounts 
   );
   const remove = useCallback(
     async (id: RiotId) => {
+      actions.current += 1;
+      const gone = latest.current?.accounts.find((a) => same(a.riotId, id));
       try {
         apply(await bridge.removeAccount(id.gameName, id.tagLine));
+        clearRankCache(id, gone?.puuid);
       } catch (err) {
         console.error("remove_account", err);
       }
@@ -140,21 +153,32 @@ export interface CachedRank {
   atMs: number;
 }
 
-const cacheKey = (id: RiotId) => `hpl.rank.${id.gameName}#${id.tagLine}`.toLowerCase();
+/** Clé du cache : le puuid quand il est connu (stable si le Riot ID change), sinon Nom#TAG. */
+const cacheKey = (id: RiotId, puuid?: string) => (puuid ? `hpl.rank.${puuid}` : `hpl.rank.${id.gameName}#${id.tagLine}`).toLowerCase();
 
-export function readRankCache(id: RiotId): CachedRank | null {
+export function readRankCache(id: RiotId, puuid?: string): CachedRank | null {
   try {
-    const raw = localStorage.getItem(cacheKey(id));
+    const raw = localStorage.getItem(cacheKey(id, puuid)) ?? (puuid ? localStorage.getItem(cacheKey(id)) : null);
     return raw ? (JSON.parse(raw) as CachedRank) : null;
   } catch {
     return null;
   }
 }
 
-export function writeRankCache(id: RiotId, entry: RankedEntry | null, atMs = Date.now()): void {
+export function writeRankCache(id: RiotId, entry: RankedEntry | null, puuid?: string, atMs = Date.now()): void {
   try {
-    localStorage.setItem(cacheKey(id), JSON.stringify({ entry, atMs } satisfies CachedRank));
+    localStorage.setItem(cacheKey(id, puuid), JSON.stringify({ entry, atMs } satisfies CachedRank));
   } catch {
     // Stockage indisponible : le cache est facultatif.
+  }
+}
+
+/** Oublie le rang gardé d'un compte retiré (sous les deux clés possibles). */
+export function clearRankCache(id: RiotId, puuid?: string): void {
+  try {
+    localStorage.removeItem(cacheKey(id));
+    if (puuid) localStorage.removeItem(cacheKey(id, puuid));
+  } catch {
+    // Rien à nettoyer.
   }
 }
