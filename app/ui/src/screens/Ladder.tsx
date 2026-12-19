@@ -50,6 +50,10 @@ export default function Ladder({ catalog, onSearch, onNavigate, onSettings }: Ta
     onNavigate("profile");
   };
   const data = load.status === "ready" ? load.data : null;
+  // Le serveur ne connaît pas (encore) la voie : un filtre resté actif renverrait un classement vide.
+  useEffect(() => {
+    if (data && !data.roleFilterAvailable && role !== null) setRole(null);
+  }, [data, role]);
   // Colonne et filtre de voie seulement si le serveur connaît la voie des joueurs.
   const roles = data?.roleFilterAvailable === true;
   const pages = data ? Math.max(1, Math.ceil(data.entries.length / PAGE_SIZE)) : 1;

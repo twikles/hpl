@@ -1,6 +1,6 @@
 import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import App from "../App";
 import { BridgeContext } from "../bridge";
 import { ladderEntry, sampleLadder, sampleState } from "../fixtures";
@@ -87,5 +87,48 @@ describe("Classements", () => {
     expect(await screen.findByRole("alert")).toHaveTextContent("Serveur injoignable");
     await userEvent.click(screen.getByRole("button", { name: "Réessayer" }));
     expect(await screen.findByRole("table")).toBeInTheDocument();
+  });
+
+  it("podium dans l'ordre 1-2-3 pour les lecteurs d'écran", async () => {
+    await open(mk());
+    const items = within(await screen.findByRole("list", { name: "Podium" })).getAllByRole("listitem");
+    expect(items.map((li) => li.getAttribute("value"))).toEqual(["1", "2", "3"]);
+  });
+
+  it("changer de file ou de voie ramène à la page 1", async () => {
+    const bridge = mk();
+    bridge.getLeaderboard.mockResolvedValue(sampleLadder({ roleFilterAvailable: true }));
+    await open(bridge);
+    await userEvent.click(await screen.findByRole("button", { name: "Suivant" }));
+    expect(screen.getByText("Page 2 sur 2")).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "Mid" }));
+    expect(await screen.findByText("Page 1 sur 2")).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "Suivant" }));
+    await userEvent.click(screen.getByRole("button", { name: "Flex" }));
+    expect(await screen.findByText("Page 1 sur 2")).toBeInTheDocument();
+  });
+
+  it("voie choisie puis serveur sans voie : le filtre retombe sur « toutes »", async () => {
+    const bridge = mk();
+    bridge.getLeaderboard.mockResolvedValueOnce(sampleLadder({ roleFilterAvailable: true }));
+    await open(bridge);
+    await userEvent.click(await screen.findByRole("button", { name: "Mid" }));
+    await screen.findByText("Page 1 sur 2");
+    await vi.waitFor(() => expect(bridge.getLeaderboard).toHaveBeenLastCalledWith("solo", null, null));
+  });
+
+  it("réponse tardive d'une ancienne file ignorée", async () => {
+    const bridge = mk();
+    await open(bridge);
+    await screen.findByRole("table");
+    let late!: (r: LadderResponse) => void;
+    bridge.getLeaderboard.mockImplementationOnce(() => new Promise<LadderResponse>((r) => (late = r)));
+    await userEvent.click(screen.getByRole("button", { name: "Flex" }));
+    bridge.getLeaderboard.mockResolvedValueOnce(sampleLadder({ queue: "solo", total: 111 }));
+    await userEvent.click(screen.getByRole("button", { name: "Solo/duo" }));
+    expect(await screen.findByText(/111 joueurs/)).toBeInTheDocument();
+    late(sampleLadder({ queue: "flex", total: 222 }));
+    await new Promise((r) => setTimeout(r, 20));
+    expect(screen.queryByText(/222 joueurs/)).not.toBeInTheDocument();
   });
 });
