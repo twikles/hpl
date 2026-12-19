@@ -5,9 +5,10 @@
 //! (`tier`, `name`, `queue`, `entries[]` of `LeagueItemDTO`: `puuid`,
 //! `leaguePoints`, `wins`, `losses`, `rank`, ...). Names: account-v1
 //! `GET /riot/account/v1/accounts/by-puuid/{puuid}` (regional host).
-//! Source: knowledge of developer.riotgames.com, not re-read for this change;
-//! the presence of `puuid` in `LeagueItemDTO` is TO VERIFY (entries without
-//! one are skipped).
+//! Source: the community OpenAPI schema derived from Riot's specs
+//! (mingweisamuel/riotapi-schema): `league-v4.LeagueItemDTO` holds both
+//! `puuid` and the deprecated `summonerId`. Entries without a `puuid` are
+//! skipped.
 
 use std::future::Future;
 
