@@ -6,8 +6,9 @@
 //! server...); a `400` (a filter the server does not know) is a `Server` error.
 
 use hpl_shared::{
-    ChampionRotation, HomeResponse, LadderResponse, LiveDetails, LiveGame, PatchChanges,
-    ProfileErrorKind, Settings, TierListResponse, API_KEY_HEADER,
+    Bracket, ChampionRotation, ChampionStats, ChampionTrend, HomeResponse, LadderResponse,
+    LiveDetails, LiveGame, MatchupsResponse, PatchChanges, ProfileErrorKind, Role, Settings, Tier,
+    TierListResponse, API_KEY_HEADER,
 };
 use serde::de::DeserializeOwned;
 use std::sync::{Arc, RwLock};
@@ -31,6 +32,29 @@ fn valid_puuid(p: &str) -> bool {
     (1..=100).contains(&p.len())
         && p.bytes()
             .all(|b| b.is_ascii_alphanumeric() || b == b'-' || b == b'_')
+}
+
+/// Filters of the champion routes, checked before anything is sent: a
+/// champion id above 0, a known role / bracket / highest tier. Anything else
+/// is refused (`InvalidRiotId`, the kind used for a malformed identifier).
+fn champion_filters(
+    champion_id: u32,
+    role: Option<&str>,
+    tier: Option<&str>,
+    max: Option<&str>,
+) -> Result<(), ProfileErrorKind> {
+    fn set(v: Option<&str>) -> Option<&str> {
+        v.map(str::trim).filter(|v| !v.is_empty())
+    }
+    let role_ok = set(role).is_none_or(|r| {
+        serde_json::from_value::<Role>(serde_json::Value::String(r.to_string())).is_ok()
+    });
+    let tier_ok = set(tier).is_none_or(|t| Bracket::parse(t).is_some());
+    let max_ok = set(max).is_none_or(|t| Tier::from_riot(t).is_some());
+    if champion_id == 0 || !(role_ok && tier_ok && max_ok) {
+        return Err(ProfileErrorKind::InvalidRiotId);
+    }
+    Ok(())
 }
 
 impl MetaClient {
@@ -99,6 +123,10 @@ impl MetaClient {
         let status = resp.status();
         if !status.is_success() {
             let body = resp.text().await.unwrap_or_default();
+            // « Aucune donnée » pour ce champion : un introuvable pour l'UI.
+            if status.as_u16() == 404 && body.contains("\"no_data\"") {
+                return Err(ProfileErrorKind::NotFound);
+            }
             // « Pas en partie » (404 `not_in_game`) : pour l'UI, c'est un introuvable.
             if status.as_u16() == 404 && body.contains("\"not_in_game\"") {
                 return Err(ProfileErrorKind::NotFound);
@@ -177,6 +205,58 @@ impl MetaClient {
         self.get(
             &["v1", "leaderboard"],
             &[("queue", queue), ("role", role), ("region", region)],
+        )
+        .await
+    }
+
+    /// One champion's stats (`GET /v1/stats/{id}`): the same answer the
+    /// selection screen gets. `NotFound` when the server has no data for it.
+    pub async fn champion_stats(
+        &self,
+        champion_id: u32,
+        role: Option<&str>,
+        tier: Option<&str>,
+        max: Option<&str>,
+    ) -> Result<ChampionStats, ProfileErrorKind> {
+        champion_filters(champion_id, role, tier, max)?;
+        let id = champion_id.to_string();
+        self.get(
+            &["v1", "stats", &id],
+            &[("role", role), ("tier", tier), ("max", max)],
+        )
+        .await
+    }
+
+    /// A champion's curve over the patches (`GET /v1/champion/{id}/patches`).
+    pub async fn champion_patches(
+        &self,
+        champion_id: u32,
+        role: Option<&str>,
+        tier: Option<&str>,
+        max: Option<&str>,
+    ) -> Result<ChampionTrend, ProfileErrorKind> {
+        champion_filters(champion_id, role, tier, max)?;
+        let id = champion_id.to_string();
+        self.get(
+            &["v1", "champion", &id, "patches"],
+            &[("role", role), ("tier", tier), ("max", max)],
+        )
+        .await
+    }
+
+    /// A champion's lane duels (`GET /v1/champion/{id}/matchups`).
+    pub async fn champion_matchups(
+        &self,
+        champion_id: u32,
+        role: Option<&str>,
+        tier: Option<&str>,
+        max: Option<&str>,
+    ) -> Result<MatchupsResponse, ProfileErrorKind> {
+        champion_filters(champion_id, role, tier, max)?;
+        let id = champion_id.to_string();
+        self.get(
+            &["v1", "champion", &id, "matchups"],
+            &[("role", role), ("tier", tier), ("max", max)],
         )
         .await
     }

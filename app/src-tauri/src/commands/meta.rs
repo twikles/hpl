@@ -2,8 +2,8 @@
 
 use crate::Core;
 use hpl_shared::{
-    ChampionRotation, HomeResponse, LadderResponse, LiveDetails, LiveGame, PatchChanges,
-    ProfileErrorKind, TierListResponse,
+    ChampionRotation, ChampionStats, ChampionTrend, HomeResponse, LadderResponse, LiveDetails,
+    LiveGame, MatchupsResponse, PatchChanges, ProfileErrorKind, TierListResponse,
 };
 use tauri::State;
 
@@ -79,4 +79,62 @@ pub async fn get_live_players(
     puuid: String,
 ) -> Result<LiveDetails, ProfileErrorKind> {
     core.meta.live_players(&puuid).await
+}
+
+/// Stats d'un champion (rôle, tranche et palier max facultatifs) ; `NotFound`
+/// quand le serveur n'a aucune donnée.
+#[tauri::command]
+pub async fn get_champion_stats(
+    core: State<'_, Core>,
+    champion_id: u32,
+    role: Option<String>,
+    tier: Option<String>,
+    max: Option<String>,
+) -> Result<ChampionStats, ProfileErrorKind> {
+    core.meta
+        .champion_stats(
+            champion_id,
+            role.as_deref(),
+            tier.as_deref(),
+            max.as_deref(),
+        )
+        .await
+}
+
+/// Courbe d'un champion patch par patch ; `NotFound` s'il est inconnu.
+#[tauri::command]
+pub async fn get_champion_patches(
+    core: State<'_, Core>,
+    champion_id: u32,
+    role: Option<String>,
+    tier: Option<String>,
+    max: Option<String>,
+) -> Result<ChampionTrend, ProfileErrorKind> {
+    core.meta
+        .champion_patches(
+            champion_id,
+            role.as_deref(),
+            tier.as_deref(),
+            max.as_deref(),
+        )
+        .await
+}
+
+/// Duels de voie d'un champion ; `NotFound` s'il n'y a aucune donnée.
+#[tauri::command]
+pub async fn get_champion_matchups(
+    core: State<'_, Core>,
+    champion_id: u32,
+    role: Option<String>,
+    tier: Option<String>,
+    max: Option<String>,
+) -> Result<MatchupsResponse, ProfileErrorKind> {
+    core.meta
+        .champion_matchups(
+            champion_id,
+            role.as_deref(),
+            tier.as_deref(),
+            max.as_deref(),
+        )
+        .await
 }
