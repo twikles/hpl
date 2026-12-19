@@ -2,6 +2,8 @@ import type { Catalog } from "../../generated/Catalog";
 import type { MatchSummary } from "../../generated/MatchSummary";
 import { t } from "../../i18n";
 import { championName, kdaRatio, queueName } from "../../profile-format";
+import ScoreChip from "./ScoreChip";
+import { scoreOf } from "./score-format";
 import { useHistory } from "./history-source";
 
 type Result = "win" | "loss" | "remake";
@@ -48,6 +50,7 @@ export default function RecentGames({ puuid, catalog, onNavigate }: Props) {
           const p = m.participants.find((x) => x.puuid === puuid);
           if (!p) return null;
           const res = resultOf(m, puuid) ?? "loss";
+          const score = scoreOf(src.page?.scores, m.matchId, puuid);
           return (
             <li key={m.matchId}>
               <button type="button" className={`home-game ${res}`} onClick={() => onNavigate("history")}>
@@ -56,6 +59,7 @@ export default function RecentGames({ puuid, catalog, onNavigate }: Props) {
                   {p.kills}/{p.deaths}/{p.assists} · {kdaRatio(p.kills, p.deaths, p.assists)}
                 </span>
                 <span className="muted">{queueName(m.queueId)}</span>
+                {score && <ScoreChip score={score} />}
                 <span className="home-res">{t(`home.res.${res}`)}</span>
               </button>
             </li>

@@ -2,7 +2,7 @@ import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it } from "vitest";
 import { BridgeContext } from "../../bridge";
-import { ME_PUUID, sampleHistory, sampleMatch } from "../../fixtures";
+import { ME_PUUID, sampleHistory, sampleMatch, withScores } from "../../fixtures";
 import type { HistoryPage } from "../../generated/HistoryPage";
 import { fakeBridge } from "../../testing";
 import Tiles from "./Tiles";
@@ -17,6 +17,7 @@ const game = (over: Partial<Game> = {}): Game => ({
   durationS: 1200,
   teamKills: 20,
   teamDamage: 80000,
+  score: null,
   ...over,
 });
 
@@ -52,6 +53,13 @@ describe("calcul des tuiles", () => {
 
   it("moins de 3 parties : aucune tuile", () => {
     expect(buildTiles([game(), game()])).toEqual([]);
+  });
+
+  it("tuile masquée sous 3 valeurs de la métrique, même avec beaucoup de parties", () => {
+    const games = Array.from({ length: 10 }, (_, i) => game({ score: i < 2 ? 70 : null }));
+    expect(buildTiles(games).some((x) => x.id === "score")).toBe(false);
+    const three = Array.from({ length: 10 }, (_, i) => game({ score: i < 3 ? 70 : null }));
+    expect(buildTiles(three).some((x) => x.id === "score")).toBe(true);
   });
 
   it("écart : les 5 dernières contre les parties précédentes, sans les inclure", () => {
@@ -160,5 +168,26 @@ describe("tuiles", () => {
     pending["p-old"]!({ puuid: "p-old", start: 0, matches: [], hasMore: false, scores: [], average: null });
     await new Promise((r) => setTimeout(r, 20));
     expect(screen.getByRole("list")).toBeInTheDocument();
+  });
+
+  it("tuile score de performance avec notes ; absente avec un ancien serveur", async () => {
+    const b = bridge();
+    b.getHistory.mockImplementation((puuid, start) => Promise.resolve(withScores(sampleHistory(start, puuid))));
+    wrap(b);
+    const list = await screen.findByRole("list");
+    expect(within(list).getAllByRole("listitem")).toHaveLength(6);
+    expect(within(list).getByText("Score de performance")).toBeInTheDocument();
+  });
+
+  it("ancien serveur sans champ scores : aucune tuile score", async () => {
+    const b = bridge();
+    b.getHistory.mockImplementation((puuid, start) => {
+      const { scores: _s, average: _a, ...old } = sampleHistory(start, puuid);
+      return Promise.resolve(old as HistoryPage);
+    });
+    wrap(b);
+    const list = await screen.findByRole("list");
+    expect(within(list).getAllByRole("listitem")).toHaveLength(5);
+    expect(within(list).queryByText("Score de performance")).not.toBeInTheDocument();
   });
 });

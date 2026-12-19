@@ -7,6 +7,7 @@ import type { HistoryPage } from "./generated/HistoryPage";
 import type { Labels } from "./generated/Labels";
 import type { LpHistory } from "./generated/LpHistory";
 import type { HomeResponse } from "./generated/HomeResponse";
+import type { MatchScores } from "./generated/MatchScores";
 import type { LadderEntry } from "./generated/LadderEntry";
 import type { LadderResponse } from "./generated/LadderResponse";
 import type { TierListResponse } from "./generated/TierListResponse";
@@ -486,3 +487,20 @@ export const sampleLadder = (over: Partial<LadderResponse> = {}): LadderResponse
   roleFilterAvailable: false,
   ...over,
 });
+
+/** Notes d'exemple pour chaque partie d'une page : 60 + n pour le joueur, MVP sur la première partie gagnée. */
+export function withScores(page: HistoryPage): HistoryPage {
+  const scores: MatchScores[] = page.matches.map((m, n) => ({
+    matchId: m.matchId,
+    players: m.participants.map((p, i) => ({
+      puuid: p.puuid,
+      score: (p.puuid === page.puuid ? 60 + (n % 30) : 40 + i) / 10,
+      points: p.puuid === page.puuid ? 60 + (n % 30) : 40 + i,
+      rank: i + 1,
+      axes: { combat: null, survival: null, vision: null, objectives: null, farm: null },
+      bestOfTeam: n === 0 && p.puuid === page.puuid,
+      badge: n === 0 && p.puuid === page.puuid ? ("mvp" as const) : null,
+    })),
+  }));
+  return { ...page, scores };
+}
