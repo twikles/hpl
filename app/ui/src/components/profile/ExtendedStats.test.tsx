@@ -62,6 +62,15 @@ describe("stats étendues", () => {
     expect(group.textContent).not.toMatch(/(^|\D)0(\D|$)/);
   });
 
+  it("un corps récent dont tout vaut 0 sauf les runes affiche des valeurs, pas des tirets", () => {
+    const p = { ...legacy(me()), perks: [8112, 8126, 8138, 8135, 8226, 8210], primaryStyle: 0 };
+    expect(hasExtended(p)).toBe(true);
+    render(<ExtendedStats player={p} catalog={sampleCatalog()} />);
+    expect(screen.getByText("Score de vision").nextSibling).toHaveTextContent("0");
+    expect(screen.getByText("Score de vision").nextSibling).not.toHaveTextContent("—");
+    expect(screen.getByText("Premier sang").nextSibling).toHaveTextContent("Non");
+  });
+
   it("un vrai zéro reste un zéro quand le corps contient les champs", () => {
     const p = { ...me(), pentaKills: 0, firstBlood: false };
     render(<ExtendedStats player={p} catalog={sampleCatalog()} />);
@@ -71,6 +80,8 @@ describe("stats étendues", () => {
 
   it("le détail d'une partie montre le joueur choisi", async () => {
     const m = sampleMatch(0);
+    const target = m.participants.find((p) => p.puuid !== ME_PUUID)!;
+    target.visionScore = 77;
     render(
       <ul>
         <MatchRow match={m} puuid={ME_PUUID} catalog={sampleCatalog()} index={0} />
@@ -78,8 +89,10 @@ describe("stats étendues", () => {
     );
     await userEvent.click(screen.getByRole("button", { expanded: false }));
     expect(screen.getByRole("group", { name: "Stats étendues" })).toBeInTheDocument();
-    const other = m.participants.find((p) => p.puuid !== ME_PUUID)!;
+    const other = target;
     await userEvent.click(screen.getAllByRole("button", { name: other.gameName })[0]!);
     expect(screen.getAllByRole("button", { pressed: true })[0]).toHaveTextContent(other.gameName);
+    expect(screen.getByText(`Stats de ${other.gameName}`)).toBeInTheDocument();
+    expect(screen.getByText("Score de vision").nextSibling).toHaveTextContent("77");
   });
 });

@@ -116,7 +116,6 @@ function Team({
                         type="button"
                         className="t-name t-pick"
                         aria-pressed={p.puuid === selected}
-                        title={t("extstats.show")}
                         onClick={() => onSelect(p.puuid)}
                       >
                         {p.gameName || name}
@@ -222,7 +221,7 @@ export default function MatchRow({ match, puuid, catalog, index }: Props) {
         <div className="match-detail" id={detailId}>
           <Team match={match} team={100} me={puuid} catalog={catalog} maxDamage={maxDamage} selected={shown.puuid} onSelect={setPicked} />
           <Team match={match} team={200} me={puuid} catalog={catalog} maxDamage={maxDamage} selected={shown.puuid} onSelect={setPicked} />
-          <div className="ext-wrap">
+          <div className="ext-wrap" aria-live="polite">
             <div className="label">{t("extstats.for", { name: shown.gameName || championName(catalog, shown.championId, shown.championName) })}</div>
             <ExtendedStats player={shown} catalog={catalog} />
           </div>

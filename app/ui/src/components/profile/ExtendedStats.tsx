@@ -9,7 +9,9 @@ export const UNKNOWN = "—";
 /**
  * Les champs étendus valent 0 / faux / vide sur un ancien corps de partie : un
  * zéro n'y est donc pas fiable. Une page de runes, un score de vision ou des
- * dégâts subis non nuls prouvent que le corps les contient.
+ * dégâts subis non nuls prouvent que le corps les contient. Faux négatif rare,
+ * assumé : si les runes n'ont pas été extraites et que vision, dégâts subis et
+ * soins valent vraiment 0, la ligne s'affiche en tirets.
  */
 export function hasExtended(p: MatchParticipant): boolean {
   return (
