@@ -34,6 +34,8 @@ describe("menu latéral", () => {
     await userEvent.keyboard("{ArrowDown}");
     expect(screen.getByRole("button", { name: "Tier list" })).toHaveFocus();
     await userEvent.keyboard("{ArrowDown}");
+    expect(screen.getByRole("button", { name: "Classements" })).toHaveFocus();
+    await userEvent.keyboard("{ArrowDown}");
     expect(screen.getByRole("button", { name: "Sélection" })).toHaveFocus();
     await userEvent.keyboard("{Enter}");
     expect(onTab).toHaveBeenCalledWith("selection");

@@ -1,0 +1,134 @@
+import { render, screen, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { describe, expect, it, vi } from "vitest";
+import App from "../App";
+import { BridgeContext } from "../bridge";
+import { ladderEntry, sampleLadder, sampleState } from "../fixtures";
+import type { LadderResponse } from "../generated/LadderResponse";
+import { fakeBridge, type FakeBridge } from "../testing";
+
+const mk = () => fakeBridge(sampleState({ lcu: "connected", phase: "idle", selection: null, stats: null }));
+
+async function open(bridge: FakeBridge) {
+  render(
+    <BridgeContext.Provider value={bridge}>
+      <App />
+    </BridgeContext.Provider>,
+  );
+  await userEvent.click(await screen.findByRole("button", { name: /Classements/ }));
+}
+
+describe("Classements", () => {
+  it("podium des 3 premiers puis tableau paginé", async () => {
+    const bridge = mk();
+    await open(bridge);
+    const podium = await screen.findByRole("list", { name: "Podium" });
+    expect(within(podium).getAllByRole("listitem")).toHaveLength(3);
+    expect(bridge.getLeaderboard).toHaveBeenCalledWith("solo", null, null);
+    const table = screen.getByRole("table");
+    expect(within(table).getAllByRole("row")).toHaveLength(1 + 10);
+    expect(screen.getByText("Page 1 sur 2")).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "Suivant" }));
+    expect(within(screen.getByRole("table")).getAllByRole("row")).toHaveLength(1 + 2);
+    expect(screen.getByRole("button", { name: "Suivant" })).toBeDisabled();
+  });
+
+  it("onglet Flex : nouvelle requête, retour page 1", async () => {
+    const bridge = mk();
+    await open(bridge);
+    await screen.findByRole("table");
+    await userEvent.click(screen.getByRole("button", { name: "Flex" }));
+    await screen.findByText("Page 1 sur 2");
+    expect(bridge.getLeaderboard).toHaveBeenLastCalledWith("flex", null, null);
+  });
+
+  it("colonnes et filtre de voie masqués tant que le serveur ne connaît pas la voie", async () => {
+    await open(mk());
+    await screen.findByRole("table");
+    expect(screen.queryByRole("columnheader", { name: "Voie" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("group", { name: "Voie" })).not.toBeInTheDocument();
+  });
+
+  it("voie disponible : colonne et filtre apparaissent", async () => {
+    const bridge = mk();
+    bridge.getLeaderboard.mockResolvedValue(
+      sampleLadder({ roleFilterAvailable: true, entries: [ladderEntry(4, { mainRole: "mid" })] }),
+    );
+    await open(bridge);
+    expect(await screen.findByRole("columnheader", { name: "Voie" })).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "Mid" }));
+    expect(bridge.getLeaderboard).toHaveBeenLastCalledWith("solo", "mid", null);
+  });
+
+  it("nom pas encore résolu : affiché sans bloquer, sans lien", async () => {
+    await open(mk());
+    await screen.findByRole("table");
+    expect(screen.getByText("Nom en cours de résolution")).toBeInTheDocument();
+  });
+
+  it("clic sur un joueur : écran Joueur avec ce Riot ID", async () => {
+    const bridge = mk();
+    await open(bridge);
+    await userEvent.click(await screen.findByRole("button", { name: "Ouvrir le profil de Joueur1#EUW" }));
+    expect(bridge.getProfile).toHaveBeenLastCalledWith("Joueur1", "EUW");
+  });
+
+  it("classement vide : message explicite", async () => {
+    const bridge = mk();
+    bridge.getLeaderboard.mockResolvedValue(sampleLadder({ podium: [], entries: [], total: 0 } as Partial<LadderResponse>));
+    await open(bridge);
+    expect(await screen.findByText(/pas encore chargé/)).toBeInTheDocument();
+  });
+
+  it("serveur injoignable : alerte et nouvel essai", async () => {
+    const bridge = mk();
+    bridge.getLeaderboard.mockRejectedValueOnce("unreachable");
+    await open(bridge);
+    expect(await screen.findByRole("alert")).toHaveTextContent("Serveur injoignable");
+    await userEvent.click(screen.getByRole("button", { name: "Réessayer" }));
+    expect(await screen.findByRole("table")).toBeInTheDocument();
+  });
+
+  it("podium dans l'ordre 1-2-3 pour les lecteurs d'écran", async () => {
+    await open(mk());
+    const items = within(await screen.findByRole("list", { name: "Podium" })).getAllByRole("listitem");
+    expect(items.map((li) => li.getAttribute("value"))).toEqual(["1", "2", "3"]);
+  });
+
+  it("changer de file ou de voie ramène à la page 1", async () => {
+    const bridge = mk();
+    bridge.getLeaderboard.mockResolvedValue(sampleLadder({ roleFilterAvailable: true }));
+    await open(bridge);
+    await userEvent.click(await screen.findByRole("button", { name: "Suivant" }));
+    expect(screen.getByText("Page 2 sur 2")).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "Mid" }));
+    expect(await screen.findByText("Page 1 sur 2")).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "Suivant" }));
+    await userEvent.click(screen.getByRole("button", { name: "Flex" }));
+    expect(await screen.findByText("Page 1 sur 2")).toBeInTheDocument();
+  });
+
+  it("voie choisie puis serveur sans voie : le filtre retombe sur « toutes »", async () => {
+    const bridge = mk();
+    bridge.getLeaderboard.mockResolvedValueOnce(sampleLadder({ roleFilterAvailable: true }));
+    await open(bridge);
+    await userEvent.click(await screen.findByRole("button", { name: "Mid" }));
+    await screen.findByText("Page 1 sur 2");
+    await vi.waitFor(() => expect(bridge.getLeaderboard).toHaveBeenLastCalledWith("solo", null, null));
+  });
+
+  it("réponse tardive d'une ancienne file ignorée", async () => {
+    const bridge = mk();
+    await open(bridge);
+    await screen.findByRole("table");
+    let late!: (r: LadderResponse) => void;
+    bridge.getLeaderboard.mockImplementationOnce(() => new Promise<LadderResponse>((r) => (late = r)));
+    await userEvent.click(screen.getByRole("button", { name: "Flex" }));
+    bridge.getLeaderboard.mockResolvedValueOnce(sampleLadder({ queue: "solo", total: 111 }));
+    await userEvent.click(screen.getByRole("button", { name: "Solo/duo" }));
+    expect(await screen.findByText(/111 joueurs/)).toBeInTheDocument();
+    late(sampleLadder({ queue: "flex", total: 222 }));
+    await new Promise((r) => setTimeout(r, 20));
+    expect(screen.queryByText(/222 joueurs/)).not.toBeInTheDocument();
+  });
+});
