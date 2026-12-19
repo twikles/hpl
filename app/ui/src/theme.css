@@ -1014,3 +1014,33 @@ select.text-input { font-family: inherit; color: inherit; cursor: pointer; }
 .home { display: flex; flex-direction: column; gap: 20px; padding: 0 0 24px; }
 .home > .home-card { margin: 24px 24px 0; }
 .home-side { padding: 0 24px; }
+
+/* ---- Tier list ---- */
+.tierlist { display: flex; flex-direction: column; gap: 16px; padding: 16px; }
+.tl-bar { display: flex; flex-wrap: wrap; gap: 14px; align-items: flex-end; }
+.tl-roles { display: flex; flex-wrap: wrap; gap: 6px; }
+.tl-roles .seg { display: inline-flex; align-items: center; gap: 6px; }
+.tl-field { display: flex; flex-direction: column; gap: 4px; }
+.tl-field.grow { flex: 1; min-width: 180px; }
+.tl-field select, .tl-field input { height: 34px; padding: 0 10px; border: 1px solid var(--line); border-radius: 8px; background: var(--panel2); color: var(--text); }
+.tl-offmeta { display: flex; align-items: center; gap: 6px; color: var(--muted); font-size: 13px; }
+.tl-sub { margin: 0 0 10px; }
+.tl-scroll { max-height: 62vh; overflow: auto; }
+.tl-table { width: 100%; border-collapse: collapse; font-size: 13px; }
+.tl-table th, .tl-table td { padding: 6px 10px; text-align: left; border-bottom: 1px solid var(--line); font-weight: 500; }
+.tl-table thead th { position: sticky; top: 0; background: var(--panel); z-index: 1; }
+.tl-table .num { text-align: right; }
+.tl-sort { border: 0; background: transparent; color: var(--text2); font-weight: 600; cursor: pointer; padding: 0; }
+.tl-sort:hover { color: var(--text); }
+.tl-champ { display: flex; align-items: center; gap: 10px; }
+.tl-champ img, .tl-noimg { width: 28px; height: 28px; border-radius: 6px; background: var(--panel2); flex: none; }
+.tl-name { display: block; color: var(--text); }
+.tl-lane { display: block; font-size: 12px; }
+.tl-grade { display: inline-block; min-width: 24px; padding: 2px 6px; border-radius: 6px; text-align: center; font-weight: 700; background: var(--panel2); color: var(--text2); }
+.tl-grade.g-s { background: var(--acc); color: var(--on-acc); }
+.tl-grade.g-a { background: var(--acc-35); color: var(--text); }
+.tl-grade.g-b { background: var(--acc-20); color: var(--text); }
+.tl-delta { display: block; font-size: 11px; }
+.tl-delta.up { color: var(--acc); }
+.tl-delta.down { color: var(--muted); }
+.role-icon { vertical-align: -2px; }

@@ -34,9 +34,10 @@ interface Props {
   failed: boolean;
   catalog: Catalog | null;
   onSettings(): void;
+  onNavigate(tab: string): void;
 }
 
-export default function MetaCard({ home, failed, catalog, onSettings }: Props) {
+export default function MetaCard({ home, failed, catalog, onSettings, onNavigate }: Props) {
   return (
     <section className="card home-card" aria-labelledby="home-meta">
       <div className="card-head">
@@ -97,6 +98,9 @@ export default function MetaCard({ home, failed, catalog, onSettings }: Props) {
               </div>
             )}
           </div>
+          <button type="button" className="seg wide" onClick={() => onNavigate("tierlist")}>
+            {t("home.meta.seeTierlist")}
+          </button>
         </>
       )}
     </section>
