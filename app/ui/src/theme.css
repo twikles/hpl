@@ -958,3 +958,15 @@ select.text-input { font-family: inherit; color: inherit; cursor: pointer; }
   }
   .import-progress::after { left: 0; width: 100%; opacity: 0.5; }
 }
+
+.t-pick { border: 0; background: transparent; padding: 0; font: inherit; text-align: left; cursor: pointer; }
+.t-pick:hover, .t-pick[aria-pressed="true"] { color: var(--acc); }
+.ext-wrap { grid-column: 1 / -1; padding-top: 12px; border-top: 1px solid var(--panel2); }
+.ext-stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 16px; padding-top: 8px; }
+.ext-group h4 { margin: 0 0 6px; }
+.ext-group dl { margin: 0; font-size: 12px; }
+.ext-row { display: flex; justify-content: space-between; gap: 8px; padding: 2px 0; }
+.ext-row dt { color: var(--text2); }
+.ext-row dd { margin: 0; text-align: right; }
+.ext-runes { grid-column: span 2; }
+.ext-rune { display: inline-block; margin-left: 6px; }
