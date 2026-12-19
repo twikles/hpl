@@ -973,3 +973,57 @@ async fn stats_carry_variants_and_the_role_split() {
     assert_eq!(v["runeVariants"][0]["value"], v["runes"]["value"]);
     assert_eq!(v["coreVariants"].as_array().unwrap().len(), 1);
 }
+
+#[tokio::test]
+async fn matchups_give_exact_winrates_and_hide_small_pairs() {
+    // Champion 1 mid meets champion 2 (80 games, wins 60) and champion 3
+    // (10 games): only the first pair is shown. Junglers never mix in.
+    let app = app_with("26.10.1", &[], 4, |r| {
+        let mut n = 0;
+        for (opp, games, wins) in [(2u32, 80usize, 60usize), (3, 10, 10)] {
+            for i in 0..games {
+                n += 1;
+                let id = format!("M{n}");
+                let win = i < wins;
+                let mut mine = build("26.10", 1, Role::Mid, 0);
+                mine.match_id = id.clone();
+                mine.win = win;
+                let mut theirs = build("26.10", opp, Role::Mid, 0);
+                theirs.match_id = id.clone();
+                theirs.win = !win;
+                let mut jg = build("26.10", 50, Role::Jungle, 0);
+                jg.match_id = id.clone();
+                jg.win = win;
+                r.insert_match(&id, "26.10", Tier::Diamond, 1, &[mine, theirs, jg], &[])
+                    .unwrap();
+            }
+        }
+    })
+    .await;
+    let (st, v) = get(&app, "/v1/champion/1/matchups", None).await;
+    assert_eq!(st, StatusCode::OK);
+    assert_eq!(v["role"], "mid");
+    assert_eq!(v["games"], 90);
+    let m = v["matchups"].as_array().unwrap();
+    assert_eq!(m.len(), 1);
+    assert_eq!(m[0]["opponentId"], 2);
+    assert_eq!(m[0]["games"], 80);
+    assert!((m[0]["winRate"].as_f64().unwrap() - 0.75).abs() < 1e-9);
+    assert_eq!(v["best"][0]["opponentId"], 2);
+    assert!(v["worst"].as_array().unwrap().is_empty());
+    // The same duel seen from champion 2.
+    let (_, v) = get(&app, "/v1/champion/2/matchups?role=mid", None).await;
+    assert!((v["matchups"][0]["winRate"].as_f64().unwrap() - 0.25).abs() < 1e-9);
+    assert_eq!(v["worst"][0]["opponentId"], 1);
+    // Unknown champion, bad inputs.
+    let (st, _) = get(&app, "/v1/champion/777/matchups", None).await;
+    assert_eq!(st, StatusCode::NOT_FOUND);
+    for bad in [
+        "/v1/champion/x/matchups",
+        "/v1/champion/1/matchups?role=zz",
+        "/v1/champion/1/matchups?tier=NOPE",
+    ] {
+        let (st, _) = get(&app, bad, None).await;
+        assert_eq!(st, StatusCode::BAD_REQUEST, "{bad}");
+    }
+}

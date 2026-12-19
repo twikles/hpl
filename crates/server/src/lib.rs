@@ -7,6 +7,7 @@ pub mod ddragon;
 pub mod home;
 pub mod http;
 pub mod ladder;
+pub mod matchups;
 pub mod patch_diff;
 pub mod player;
 pub mod riot;

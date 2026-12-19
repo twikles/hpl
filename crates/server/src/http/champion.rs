@@ -8,9 +8,9 @@ use axum::extract::{Path, Query, State};
 use axum::response::{IntoResponse, Response};
 use axum::routing::get;
 use axum::{Json, Router};
-use hpl_shared::{ChampionTrend, Role};
+use hpl_shared::{ChampionTrend, MatchupsResponse, Role};
 
-use super::meta::{known_patches, parse_range};
+use super::meta::{known_patches, parse_range, previous_of};
 use super::{ApiError, AppDeps};
 use crate::tierlist::TtlCache;
 use crate::trend::point;
@@ -22,10 +22,13 @@ pub const MAX_POINTS: usize = 30;
 #[derive(Default)]
 pub struct ChampionCaches {
     pub trends: TtlCache<ChampionTrend>,
+    pub matchups: TtlCache<MatchupsResponse>,
 }
 
 pub fn routes() -> Router<AppDeps> {
-    Router::new().route("/champion/{id}/patches", get(patches))
+    Router::new()
+        .route("/champion/{id}/patches", get(patches))
+        .route("/champion/{id}/matchups", get(matchups))
 }
 
 fn parse_champion(id: &str) -> Result<u32, Response> {
@@ -92,4 +95,99 @@ async fn patches(
     let trend = Arc::new(trend);
     deps.stats.champions.trends.put(key, trend.clone());
     Ok(Json((*trend).clone()))
+}
+
+/// `GET /v1/champion/{id}/matchups?role=&tier=&max=`: lane duels (role
+/// defaults to the champion's most played one). Same pool rule as the stats:
+/// when the current patch has fewer than `MIN_GAMES` games of the champion in
+/// that role and the previous one has more, the previous patch is used.
+async fn matchups(
+    State(deps): State<AppDeps>,
+    Path(id): Path<String>,
+    Query(q): Query<HashMap<String, String>>,
+) -> Result<Json<MatchupsResponse>, Response> {
+    let champion_id = parse_champion(&id)?;
+    let role = parse_role(&q)?;
+    let range = parse_range(&q)?;
+    let current = deps
+        .ddragon
+        .current_patch()
+        .await
+        .ok()
+        .filter(|p| !p.is_empty());
+    let key = format!("{current:?}|{champion_id}|{role:?}|{range:?}");
+    if let Some(hit) = deps.stats.champions.matchups.get(&key) {
+        return Ok(Json((*hit).clone()));
+    }
+    let repo = deps.repo.clone();
+    let min_games = u64::from(deps.cfg.min_games);
+    let out = tokio::task::spawn_blocking(move || {
+        let known = known_patches(&repo)?;
+        let patch = match current {
+            Some(c) if known.contains(&c) => c,
+            _ => match known.first() {
+                Some(p) => p.clone(),
+                None => return Ok(None),
+            },
+        };
+        let previous = previous_of(&patch, &known);
+        let role = match role {
+            Some(r) => r,
+            None => match repo.most_played_role(&patch, champion_id, range)? {
+                Some(r) => r,
+                None => match previous
+                    .as_deref()
+                    .map(|p| repo.most_played_role(p, champion_id, range))
+                    .transpose()?
+                    .flatten()
+                {
+                    Some(r) => r,
+                    None => return Ok(None),
+                },
+            },
+        };
+        let total = |duels: &[crate::db::DuelCount]| duels.iter().map(|d| d.games).sum::<u64>();
+        let mut duels = repo.duel_counts(&patch, champion_id, role, range)?;
+        let (mut used, mut from_previous) = (patch, false);
+        if total(&duels) < min_games {
+            if let Some(prev) = previous {
+                let before = repo.duel_counts(&prev, champion_id, role, range)?;
+                if total(&before) > total(&duels) {
+                    duels = before;
+                    used = prev;
+                    from_previous = true;
+                }
+            }
+        }
+        let games = total(&duels);
+        if games == 0 {
+            return Ok(None);
+        }
+        let (matchups, best, worst) = crate::matchups::build(&duels);
+        Ok::<_, ApiError>(Some(MatchupsResponse {
+            champion_id,
+            role,
+            patch: used,
+            from_previous_patch: from_previous,
+            bracket: range.min,
+            bracket_max: range.max,
+            games: u32::try_from(games).unwrap_or(u32::MAX),
+            matchups,
+            best,
+            worst,
+        }))
+    })
+    .await
+    .map_err(|e| ApiError::from(e).into_response())?
+    .map_err(IntoResponse::into_response)?;
+    let Some(resp) = out else {
+        return Err((
+            axum::http::StatusCode::NOT_FOUND,
+            Json(serde_json::json!({ "error": "no_data" })),
+        )
+            .into_response());
+    };
+    let resp = Arc::new(resp);
+    deps.stats.champions.matchups.put(key, resp.clone());
+    Ok(Json((*resp).clone()))
 }
