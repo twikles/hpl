@@ -124,7 +124,6 @@ export const fr = {
   "search.submit": "Voir le profil",
   "search.invalid": "Format attendu : Nom#TAG",
   "profile.searchPrompt": "Saisis le Riot ID d'un joueur (Nom#TAG) pour voir son profil.",
-  "profile.noId": "Lance League of Legends, ou renseigne « Mon Riot ID » dans Réglages, pour voir ton profil.",
   "profile.loading": "Chargement du profil…",
   "profile.refreshing": "Actualisation…",
   "profile.sourceFriend": "Profil d'un ami",
@@ -265,10 +264,6 @@ export const fr = {
   "home.loading": "Chargement…",
   "home.me.title": "Moi",
   
-  "home.me.unranked": "Non classé",
-  "home.me.flex": "Flex : {rank} · {lp} LP",
-  "home.me.lpCurve": "Courbe de LP",
-  "home.me.formLabel": "Forme récente : {wins} victoires sur {games} parties",
   "home.me.highlights": "Faits marquants",
   "home.me.lastGames": "Dernières parties",
   "home.res.win": "Victoire",
