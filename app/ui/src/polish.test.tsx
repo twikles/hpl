@@ -25,7 +25,7 @@ function renderApp(state: AppState) {
   const bridge = fakeBridge(state);
   const r = render(
     <BridgeContext.Provider value={bridge}>
-      <App />
+      <App initialTab="selection" />
     </BridgeContext.Provider>,
   );
   return { bridge, ...r };

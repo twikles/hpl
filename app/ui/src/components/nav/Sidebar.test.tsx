@@ -10,7 +10,7 @@ describe("menu latéral", () => {
     const items = screen.getAllByRole("button").filter((b) => b.classList.contains("nav-item"));
     expect(items).toHaveLength(TABS.length);
     const me = screen.getByRole("group", { name: "Moi" });
-    expect(within(me).getAllByRole("button").map((b) => b.getAttribute("aria-label"))).toEqual(["Profil", "Historique"]);
+    expect(within(me).getAllByRole("button").map((b) => b.getAttribute("aria-label"))).toEqual(["Accueil", "Profil", "Historique"]);
     expect(within(screen.getByRole("group", { name: "Partie" })).getByRole("button", { name: "Sélection" })).toBeInTheDocument();
   });
 

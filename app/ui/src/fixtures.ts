@@ -6,6 +6,8 @@ import type { ChampionStats } from "./generated/ChampionStats";
 import type { HistoryPage } from "./generated/HistoryPage";
 import type { Labels } from "./generated/Labels";
 import type { LpHistory } from "./generated/LpHistory";
+import type { HomeResponse } from "./generated/HomeResponse";
+import type { TierEntry } from "./generated/TierEntry";
 import type { MatchParticipant } from "./generated/MatchParticipant";
 import type { MatchSummary } from "./generated/MatchSummary";
 import type { PlayerProfile } from "./generated/PlayerProfile";
@@ -390,3 +392,46 @@ export function sampleLp(puuid = ME_PUUID, now = Date.now()): LpHistory {
     })),
   };
 }
+
+// ---- Accueil ----
+
+const tierEntry = (championId: number, role: TierEntry["role"], over: Partial<TierEntry> = {}): TierEntry => ({
+  championId,
+  role,
+  games: 420,
+  winRate: 0.53,
+  pickRate: 0.08,
+  banRate: 0.04,
+  grade: "A",
+  score: 0.5,
+  winRateDelta: 0.012,
+  pickRateDelta: 0.003,
+  ...over,
+});
+
+export const sampleHome = (over: Partial<HomeResponse> = {}): HomeResponse => ({
+  patch: "26.10",
+  previousPatch: "26.9",
+  bracket: "DIAMOND",
+  bracketMax: null,
+  matches: 4200,
+  totalMatches: 18_402,
+  crawler: {
+    status: "ok",
+    lastMatchAt: "2026-12-19T10:00:00Z",
+    matchesStored24h: 900,
+    callsLastHour: { crawler: 3000, players: 40 },
+    pendingPlayers: [],
+    playersCrawled: 1200,
+    matchesStored: 18_402,
+    matchesSkipped: 300,
+  },
+  topByRole: [
+    { role: "mid", entries: [tierEntry(103, "mid", { grade: "S" }), tierEntry(61, "mid")] },
+    { role: "top", entries: [tierEntry(266, "top")] },
+  ],
+  rising: [tierEntry(103, "mid", { winRateDelta: 0.021 })],
+  falling: [tierEntry(61, "mid", { winRateDelta: -0.018 })],
+  mostBanned: [{ championId: 266, banRate: 0.31, bans: 1300 }],
+  ...over,
+});

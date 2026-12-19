@@ -10,7 +10,7 @@ import { fakeBridge } from "../testing";
 function renderApp(bridge = fakeBridge(sampleState())) {
   render(
     <BridgeContext.Provider value={bridge}>
-      <App />
+      <App initialTab="selection" />
     </BridgeContext.Provider>,
   );
   return bridge;
