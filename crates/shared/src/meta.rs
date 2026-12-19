@@ -111,3 +111,62 @@ pub struct HomeResponse {
     #[serde(default)]
     pub most_banned: Vec<BannedChampion>,
 }
+
+/// Une statistique qui change entre deux patchs. Les noms (`hp`, `armor`,
+/// `FlatMagicDamageMod`…) sont ceux de Data Dragon.
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export, export_to = "../../../app/ui/src/generated/")]
+pub struct StatChange {
+    pub stat: String,
+    pub before: f64,
+    pub after: f64,
+}
+
+/// Statistiques de base modifiées d'un champion.
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export, export_to = "../../../app/ui/src/generated/")]
+pub struct ChampionChange {
+    pub champion_id: u32,
+    pub name: String,
+    pub stats: Vec<StatChange>,
+}
+
+#[derive(Serialize, Deserialize, Clone, Copy, Debug, PartialEq, Eq, TS)]
+#[serde(rename_all = "snake_case")]
+#[ts(export, export_to = "../../../app/ui/src/generated/")]
+pub enum ItemChangeKind {
+    Added,
+    Removed,
+    Changed,
+}
+
+/// Objet ajouté, retiré ou modifié (Faille de l'invocateur seulement).
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export, export_to = "../../../app/ui/src/generated/")]
+pub struct ItemChange {
+    pub item_id: u32,
+    pub name: String,
+    pub kind: ItemChangeKind,
+    /// Coût total avant / après ; `null` quand l'objet n'existe pas de ce côté.
+    pub gold_before: Option<u32>,
+    pub gold_after: Option<u32>,
+    pub stats: Vec<StatChange>,
+}
+
+/// Ce qui a changé entre le patch courant et le précédent, calculé à partir
+/// des fichiers Data Dragon (aucun texte de notes de patch).
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export, export_to = "../../../app/ui/src/generated/")]
+pub struct PatchChanges {
+    pub patch: String,
+    /// `null` quand aucune version précédente n'est connue.
+    pub previous_patch: Option<String>,
+    #[serde(default)]
+    pub champions: Vec<ChampionChange>,
+    #[serde(default)]
+    pub items: Vec<ItemChange>,
+}
