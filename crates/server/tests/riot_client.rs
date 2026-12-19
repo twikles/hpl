@@ -23,6 +23,8 @@ fn cfg() -> Config {
         crawler_enabled: false,
         max_pages_per_division: 1,
         match_lookback_days: 14,
+        summary_keep_days: 365,
+        keep_patches: 2,
     }
 }
 

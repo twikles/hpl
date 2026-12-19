@@ -21,6 +21,10 @@ pub struct Config {
     pub crawler_enabled: bool,
     pub max_pages_per_division: u32,
     pub match_lookback_days: u64,
+    /// Days a stored match summary is kept (`SUMMARY_KEEP_DAYS`).
+    pub summary_keep_days: u32,
+    /// Patches of builds kept, the current one included (`KEEP_PATCHES`, at least 1).
+    pub keep_patches: usize,
 }
 
 impl std::fmt::Debug for Config {
@@ -40,6 +44,8 @@ impl std::fmt::Debug for Config {
             .field("crawler_enabled", &self.crawler_enabled)
             .field("max_pages_per_division", &self.max_pages_per_division)
             .field("match_lookback_days", &self.match_lookback_days)
+            .field("summary_keep_days", &self.summary_keep_days)
+            .field("keep_patches", &self.keep_patches)
             .finish()
     }
 }
@@ -132,6 +138,11 @@ impl Config {
             crawler_enabled: boolean(env, "CRAWLER_ENABLED", true)?,
             max_pages_per_division: number(env, "MAX_PAGES_PER_DIVISION", 10)?,
             match_lookback_days: number(env, "MATCH_LOOKBACK_DAYS", 7)?,
+            summary_keep_days: number(env, "SUMMARY_KEEP_DAYS", 365)?,
+            keep_patches: match number(env, "KEEP_PATCHES", 2usize)? {
+                0 => return Err(ConfigError::Invalid("KEEP_PATCHES")),
+                n => n,
+            },
         })
     }
 
@@ -169,6 +180,7 @@ mod tests {
         assert!(c.crawler_enabled);
         assert_eq!(c.max_pages_per_division, 10);
         assert_eq!(c.match_lookback_days, 7);
+        assert_eq!((c.summary_keep_days, c.keep_patches), (365, 2));
         assert_eq!(
             c.rate_limits,
             vec![
@@ -183,6 +195,20 @@ mod tests {
             ]
         );
         assert!(c.access_keys.is_empty());
+    }
+
+    #[test]
+    fn retention_is_configurable_and_validated() {
+        let c = Config::from_env_map(&env(&[
+            ("RIOT_API_KEY", "k"),
+            ("SUMMARY_KEEP_DAYS", "90"),
+            ("KEEP_PATCHES", "3"),
+        ]))
+        .unwrap();
+        assert_eq!((c.summary_keep_days, c.keep_patches), (90, 3));
+        let e = Config::from_env_map(&env(&[("RIOT_API_KEY", "k"), ("KEEP_PATCHES", "0")]))
+            .unwrap_err();
+        assert!(matches!(e, ConfigError::Invalid("KEEP_PATCHES")));
     }
 
     #[test]
