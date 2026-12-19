@@ -696,6 +696,9 @@ mod tests {
             skill_max_order: [Skill::Q, Skill::W, Skill::E],
             bracket: Bracket::Diamond,
             bracket_max: None,
+            rune_variants: vec![],
+            core_variants: vec![],
+            role_share: vec![],
         }
     }
 

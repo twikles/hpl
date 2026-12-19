@@ -2,6 +2,7 @@
 import type { Bracket } from "./Bracket";
 import type { Rated } from "./Rated";
 import type { Role } from "./Role";
+import type { RoleShare } from "./RoleShare";
 import type { RunePage } from "./RunePage";
 import type { Skill } from "./Skill";
 import type { Tier } from "./Tier";
@@ -21,4 +22,19 @@ bracket: Bracket,
  * chez un serveur qui ne connaît pas les bornes : sa tranche est alors
  * bien « `bracket` et au-dessus ».
  */
-bracketMax: Tier | null, };
+bracketMax: Tier | null, 
+/**
+ * Pages de runes les plus jouées (3 au plus, les plus jouées d'abord).
+ * `runes` reste la page recommandée, celle que l'import automatique pose.
+ * Vide chez un serveur d'avant les variantes.
+ */
+runeVariants: Array<Rated<RunePage>>, 
+/**
+ * Cœurs de 3 objets les plus joués (3 au plus), comme `rune_variants`.
+ */
+coreVariants: Array<Rated<Array<number>>>, 
+/**
+ * Répartition des parties du champion par rôle (tous rôles de la tranche
+ * et du patch), la plus jouée d'abord. Vide chez un ancien serveur.
+ */
+roleShare: Array<RoleShare>, };

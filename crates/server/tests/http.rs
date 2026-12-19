@@ -951,3 +951,25 @@ async fn a_patch_both_stored_and_archived_is_one_point_on_the_curve() {
         .collect();
     assert_eq!(patches, ["26.9", "26.10"]);
 }
+
+#[tokio::test]
+async fn stats_carry_variants_and_the_role_split() {
+    let app = app_with("26.10.1", &[], 4, |r| {
+        seed(r, "26.10", 103, Role::Mid, 12);
+        seed(r, "26.10", 103, Role::Top, 4);
+    })
+    .await;
+    let (st, v) = get(&app, "/v1/stats/103?role=mid", None).await;
+    assert_eq!(st, StatusCode::OK);
+    let share = v["roleShare"].as_array().unwrap();
+    assert_eq!(share.len(), 2);
+    assert_eq!(share[0]["role"], "mid");
+    assert_eq!(share[0]["games"], 12);
+    assert!((share[0]["share"].as_f64().unwrap() - 0.75).abs() < 1e-9);
+    // One identical rune page and core in every game: one variant each, and
+    // the recommended page is the same.
+    assert_eq!(v["runeVariants"].as_array().unwrap().len(), 1);
+    assert_eq!(v["runeVariants"][0]["games"], 12);
+    assert_eq!(v["runeVariants"][0]["value"], v["runes"]["value"]);
+    assert_eq!(v["coreVariants"].as_array().unwrap().len(), 1);
+}
