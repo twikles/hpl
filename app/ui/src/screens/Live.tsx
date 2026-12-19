@@ -17,7 +17,7 @@ type Load =
   | { status: "loading" }
   | { status: "none" }
   | { status: "failed"; err: unknown }
-  | { status: "ready"; game: LiveGame; details: LiveDetails | null };
+  | { status: "ready"; game: LiveGame; details: LiveDetails | null; stale?: boolean };
 
 function Player({ p, details, catalog, onOpen }: { p: LiveParticipant; details: LiveDetails | null; catalog: Catalog | null; onOpen(p: LiveParticipant): void }) {
   const champ = championName(catalog, p.championId, "");
@@ -43,7 +43,8 @@ function Player({ p, details, catalog, onOpen }: { p: LiveParticipant; details: 
       </span>
       {!p.bot && (
         <span className="live-rank mono">
-          {d?.solo ? rankText(d.solo) : details ? t("account.unranked") : "\u2014"}
+          {/* « Non classé » seulement si le serveur a bien répondu, sans partiel, avec ce joueur et sans rang. */}
+          {d?.solo ? rankText(d.solo) : d && !details?.partial ? t("account.unranked") : "\u2014"}
           {d?.mastery && (
             <span className="muted">
               {" "}
@@ -100,11 +101,10 @@ export default function Live({ player, catalog, onSearch, onNavigate, onSettings
         })
         .catch((err: unknown) => {
           if (mine !== seq.current) return;
-          if (err === "not_found") setLoad({ status: "none" });
-          else {
-            console.error("get_live_game", err);
-            setLoad({ status: "failed", err });
-          }
+          if (err === "not_found") return setLoad({ status: "none" });
+          console.error("get_live_game", err);
+          // Actualisation discrète qui échoue : la partie déjà affichée reste, avec une mention.
+          setLoad((prev) => (quiet && prev.status === "ready" ? { ...prev, stale: true } : { status: "failed", err }));
         });
     },
     [bridge],
@@ -160,6 +160,11 @@ export default function Live({ player, catalog, onSearch, onNavigate, onSettings
         <p className="muted">
           {queueName(game.queueId)} {"\u00b7"} {clock(game.lengthS)}
         </p>
+        {load.stale && (
+          <p role="status" className="muted">
+            {t("live.refreshFailed")}
+          </p>
+        )}
         {(!details || details.partial) && (
           <p role="status" className="home-fill">
             {t("live.partial")}
