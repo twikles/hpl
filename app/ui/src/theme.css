@@ -1076,3 +1076,14 @@ select.text-input { font-family: inherit; color: inherit; cursor: pointer; }
 .score-badge { padding: 1px 6px; border-radius: 6px; font-size: 11px; font-weight: 700; background: var(--panel2); color: var(--text2); }
 .score-badge.mvp { background: var(--acc); color: var(--on-acc); }
 .score-badge.ace { background: var(--acc-20); color: var(--text); }
+
+/* ---- Cartes patch et rotation ---- */
+.pc-details summary { cursor: pointer; color: var(--text2); margin-bottom: 8px; }
+.pc-entry { display: flex; flex-direction: column; gap: 2px; margin-bottom: 8px; }
+.pc-entry ul { list-style: none; margin: 0; padding: 0; font-size: 12px; }
+.pc-entry li { display: flex; justify-content: space-between; gap: 10px; color: var(--text2); }
+.pc-up { color: var(--acc); }
+.pc-down { color: var(--muted); }
+.rot-list { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(120px, 1fr)); gap: 8px; }
+.rot-champ { display: flex; align-items: center; gap: 8px; font-size: 13px; }
+.rot-champ img { border-radius: 6px; }
