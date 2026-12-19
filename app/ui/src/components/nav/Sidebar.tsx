@@ -15,7 +15,7 @@ interface Props {
 export default function Sidebar({ tab, onTab, catalog = null }: Props) {
   const [collapsed, setCollapsed] = useState(false);
   const nav = useRef<HTMLElement>(null);
-  const groups = SECTIONS.map((s) => ({ ...s, tabs: TABS.filter((def) => def.section === s.id) })).filter(
+  const groups = SECTIONS.map((s) => ({ ...s, tabs: TABS.filter((def) => def.section === s.id && !("hidden" in def && def.hidden)) })).filter(
     (g) => g.tabs.length > 0,
   );
 
