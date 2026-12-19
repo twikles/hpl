@@ -1068,3 +1068,11 @@ select.text-input { font-family: inherit; color: inherit; cursor: pointer; }
 .lad-place.p1 { order: 2; }
 .lad-place.p2 { order: 1; }
 .lad-place.p3 { order: 3; }
+
+
+/* ---- Note par partie ---- */
+.score-chip { display: inline-flex; align-items: center; gap: 6px; }
+.score-pts { font-weight: 700; color: var(--text); }
+.score-badge { padding: 1px 6px; border-radius: 6px; font-size: 11px; font-weight: 700; background: var(--panel2); color: var(--text2); }
+.score-badge.mvp { background: var(--acc); color: var(--on-acc); }
+.score-badge.ace { background: var(--acc-20); color: var(--text); }

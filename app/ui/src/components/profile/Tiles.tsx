@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { useBridge } from "../../bridge";
+import type { MatchScores } from "../../generated/MatchScores";
 import type { MatchSummary } from "../../generated/MatchSummary";
 import { pct } from "../../format";
 import { t, type TKey } from "../../i18n";
@@ -16,6 +17,7 @@ const QUEUES: readonly { ids: readonly number[] | null; label: TKey }[] = [
 ];
 
 const LABEL: Record<MetricId, TKey> = {
+  score: "tiles.score",
   kda: "tiles.kda",
   kp: "tiles.kp",
   csMin: "tiles.csMin",
@@ -31,6 +33,8 @@ const signed = (f: Intl.NumberFormat, v: number) => (v > 0 ? "+" : v < 0 ? "\u22
 /** Valeur, écart signé et valeur d'une partie, dans l'unité de la tuile. */
 function fmt(id: MetricId): { value(v: number): string; delta(v: number): string } {
   switch (id) {
+    case "score":
+      return { value: (v) => int.format(v), delta: (v) => signed(int, v) };
     case "kda":
       return { value: (v) => num2.format(v), delta: (v) => signed(num2, v) };
     case "csMin":
@@ -66,7 +70,7 @@ function TileCard({ tile }: { tile: Tile }) {
   );
 }
 
-type Load = { key: string; status: "loading" } | { key: string; status: "failed" } | { key: string; status: "ready"; matches: MatchSummary[] };
+type Load = { key: string; status: "loading" } | { key: string; status: "failed" } | { key: string; status: "ready"; matches: MatchSummary[]; scores: MatchScores[] };
 
 interface Props {
   puuid: string;
@@ -95,16 +99,18 @@ export default function Tiles({ puuid }: Props) {
         Promise.all((queue ?? [null]).map((q) => bridge.getHistory(puuid, start ?? 0, q)));
       const firsts = sharedPage ? [sharedPage] : await pages(0);
       let matches = firsts.flatMap((p) => p.matches);
+      let scores = firsts.flatMap((p) => p.scores ?? []);
       // 20 parties par page : la seconde ne part que s'il en manque pour atteindre la fenêtre.
       if (firsts.some((p) => p.hasMore) && gamesOf(matches, puuid).length < WINDOW) {
         const more = await Promise.all(
           (queue ?? [null]).map((q, i) => (firsts[i]?.hasMore ? bridge.getHistory(puuid, firsts[i]!.matches.length, q) : null)),
         );
         matches = matches.concat(more.flatMap((p) => p?.matches ?? []));
+        scores = scores.concat(more.flatMap((p) => p?.scores ?? []));
       }
-      return matches.sort((a, b) => b.gameCreation - a.gameCreation);
+      return { matches: matches.sort((a, b) => b.gameCreation - a.gameCreation), scores };
     })()
-      .then((matches) => alive && setLoad({ key, status: "ready", matches }))
+      .then(({ matches, scores }) => alive && setLoad({ key, status: "ready", matches, scores }))
       .catch((err: unknown) => {
         console.error("get_history", err);
         if (alive) setLoad({ key, status: "failed" });
@@ -115,7 +121,7 @@ export default function Tiles({ puuid }: Props) {
   }, [bridge, puuid, queue, key, sharedStatus, sharedPage]);
   const current = load.key === key ? load : null;
   const tiles = useMemo(
-    () => (current?.status === "ready" ? buildTiles(gamesOf(current.matches, puuid)) : []),
+    () => (current?.status === "ready" ? buildTiles(gamesOf(current.matches, puuid, current.scores)) : []),
     [current, puuid],
   );
   // Sans filtre et sans assez de parties, la section n'a rien à dire : elle disparaît.

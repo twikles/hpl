@@ -390,4 +390,9 @@ export const fr = {
   "ladder.page": "Page {page} sur {pages}",
   "ladder.prev": "Précédent",
   "ladder.next": "Suivant",
+  "score.title": "Note",
+  "score.label": "Note {n} sur 100",
+  "score.mvp": "MVP",
+  "score.ace": "ACE",
+  "tiles.score": "Score de performance",
 } as const;
