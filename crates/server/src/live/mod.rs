@@ -17,9 +17,13 @@ use futures_util::future::BoxFuture;
 use hpl_shared::{LiveBan, LiveGame, LiveParticipant, RiotId};
 
 use crate::riot::client::{CurrentGameDto, LiveApi, RiotError};
-use crate::tierlist::TtlCache;
+use cache::BoundedTtl;
+
+pub mod cache;
 
 pub const GAME_TTL: Duration = Duration::from_secs(20);
+/// Most players whose game (or absence of one) is cached at once.
+pub const MAX_CACHED_GAMES: usize = 512;
 
 #[derive(Debug, thiserror::Error)]
 pub enum LiveError {
@@ -90,7 +94,7 @@ fn to_game(dto: CurrentGameDto) -> LiveGame {
 pub struct LiveService<R> {
     riot: R,
     /// `None` = the player was not in a game (negative answers are cached too).
-    games: TtlCache<Option<LiveGame>>,
+    games: BoundedTtl<Option<LiveGame>>,
 }
 
 impl<R: LiveApi> LiveService<R> {
@@ -101,7 +105,7 @@ impl<R: LiveApi> LiveService<R> {
     pub fn with_ttl(riot: R, ttl: Duration) -> Self {
         Self {
             riot,
-            games: TtlCache::with_ttl(ttl),
+            games: BoundedTtl::new(ttl, MAX_CACHED_GAMES),
         }
     }
 
@@ -249,6 +253,15 @@ mod tests {
         assert_eq!(*fake.calls.lock().unwrap(), 2);
         let (svc, _) = service(Err(500), Duration::from_secs(60));
         assert!(matches!(svc.game("p1").await, Err(LiveError::Riot(_))));
+    }
+
+    #[tokio::test]
+    async fn the_game_cache_has_a_size_cap() {
+        let (svc, _) = service(Err(404), Duration::from_secs(60));
+        for i in 0..(MAX_CACHED_GAMES + 50) {
+            let _ = svc.game(&format!("p{i}")).await;
+        }
+        assert!(svc.games.len() <= MAX_CACHED_GAMES);
     }
 
     #[tokio::test]

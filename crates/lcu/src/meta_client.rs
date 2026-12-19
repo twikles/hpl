@@ -25,6 +25,14 @@ pub struct MetaClient {
     settings: Arc<RwLock<Settings>>,
 }
 
+/// A puuid as Riot issues them (base64url, at most 100 characters). Anything
+/// else (`..`, `/`, `?`...) never reaches the URL.
+fn valid_puuid(p: &str) -> bool {
+    (1..=100).contains(&p.len())
+        && p.bytes()
+            .all(|b| b.is_ascii_alphanumeric() || b == b'-' || b == b'_')
+}
+
 impl MetaClient {
     pub fn new(settings: Arc<RwLock<Settings>>) -> Self {
         Self::with_timeout(settings, REQUEST_TIMEOUT)
@@ -123,6 +131,9 @@ impl MetaClient {
 
     /// The player's game in progress. `NotFound` when the player is not in a game.
     pub async fn live_game(&self, puuid: &str) -> Result<LiveGame, ProfileErrorKind> {
+        if !valid_puuid(puuid) {
+            return Err(ProfileErrorKind::InvalidRiotId);
+        }
         self.get(&["v1", "live", puuid], &[]).await
     }
 

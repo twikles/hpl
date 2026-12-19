@@ -183,3 +183,33 @@ async fn live_game_reads_the_game_and_maps_not_in_game_to_not_found() {
         ProfileErrorKind::NotFound
     );
 }
+
+#[tokio::test]
+async fn live_game_refuses_a_puuid_that_could_change_the_path() {
+    let server = MockServer::start().await;
+    Mock::given(method("GET"))
+        .respond_with(ResponseTemplate::new(200))
+        .mount(&server)
+        .await;
+    let c = client(&server.uri(), "k");
+    for bad in [
+        "..",
+        "../v1/stats",
+        "a/b",
+        "a%2Fb",
+        "a?x=1",
+        "",
+        " ",
+        &"a".repeat(101),
+    ] {
+        assert_eq!(
+            c.live_game(bad).await.unwrap_err(),
+            ProfileErrorKind::InvalidRiotId,
+            "{bad:?}"
+        );
+    }
+    assert!(
+        server.received_requests().await.unwrap().is_empty(),
+        "nothing was sent"
+    );
+}
