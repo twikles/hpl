@@ -3,9 +3,24 @@ use std::future::Future;
 use std::sync::{Arc, Mutex, MutexGuard};
 use std::time::{Duration, Instant};
 
+use hpl_shared::PatchChanges;
 use serde_json::Value;
 
+use crate::patch_diff::{diff_champions, diff_items};
+
 const DEFAULT_BASE: &str = "https://ddragon.leagueoflegends.com";
+/// Largest Data Dragon body read (the biggest real file is under 1 MB).
+const MAX_BODY: u64 = 20 * 1024 * 1024;
+
+#[derive(Debug, thiserror::Error)]
+pub enum DdragonError {
+    #[error(transparent)]
+    Http(#[from] reqwest::Error),
+    #[error("réponse Data Dragon trop volumineuse")]
+    TooLarge,
+    #[error("réponse Data Dragon invalide : {0}")]
+    Malformed(&'static str),
+}
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum ItemKind {
@@ -47,6 +62,19 @@ pub fn classify_items(item_json: &Value) -> HashMap<u32, ItemKind> {
         .collect()
 }
 
+/// First entry of `versions.json`; an error when it is not a non-empty string.
+fn newest(versions: &Value) -> Result<&str, DdragonError> {
+    versions[0]
+        .as_str()
+        .filter(|v| !v.is_empty())
+        .ok_or(DdragonError::Malformed("versions.json"))
+}
+
+fn patch_key(p: &str) -> (u32, u32) {
+    let mut it = p.split('.').map(|x| x.parse::<u32>().unwrap_or(0));
+    (it.next().unwrap_or(0), it.next().unwrap_or(0))
+}
+
 /// "26.10.1" | "26.10.512.3344" -> "26.10".
 pub fn patch_of(version: &str) -> String {
     version.split('.').take(2).collect::<Vec<_>>().join(".")
@@ -61,6 +89,7 @@ struct Cached<T> {
 struct Cache {
     version: Option<Cached<String>>,
     items: Option<Cached<Arc<HashMap<u32, ItemKind>>>>,
+    changes: Option<Cached<Arc<PatchChanges>>>,
 }
 
 /// Data Dragon client with a 6 h in-memory cache. Requests time out, the
@@ -71,6 +100,9 @@ pub struct DDragon {
     http: reqwest::Client,
     ttl: Duration,
     cache: Mutex<Cache>,
+    /// Held while the patch changes are rebuilt, so that concurrent requests
+    /// after an expiry download the four files once.
+    changes_lock: tokio::sync::Mutex<()>,
 }
 
 impl DDragon {
@@ -114,6 +146,7 @@ impl DDragon {
             http,
             ttl,
             cache: Mutex::new(Cache::default()),
+            changes_lock: tokio::sync::Mutex::new(()),
         }
     }
 
@@ -121,14 +154,26 @@ impl DDragon {
         self.cache.lock().unwrap_or_else(|e| e.into_inner())
     }
 
-    async fn get_json(&self, path: &str) -> Result<Value, reqwest::Error> {
-        self.http
+    /// A JSON body of at most [`MAX_BODY`] bytes (checked on the announced
+    /// length, then while reading).
+    async fn get_json(&self, path: &str) -> Result<Value, DdragonError> {
+        let mut resp = self
+            .http
             .get(format!("{}{path}", self.base))
             .send()
             .await?
-            .error_for_status()?
-            .json()
-            .await
+            .error_for_status()?;
+        if resp.content_length().is_some_and(|n| n > MAX_BODY) {
+            return Err(DdragonError::TooLarge);
+        }
+        let mut body: Vec<u8> = Vec::new();
+        while let Some(chunk) = resp.chunk().await? {
+            if body.len() as u64 + chunk.len() as u64 > MAX_BODY {
+                return Err(DdragonError::TooLarge);
+            }
+            body.extend_from_slice(&chunk);
+        }
+        serde_json::from_slice(&body).map_err(|_| DdragonError::Malformed("JSON illisible"))
     }
 
     /// Returns the cached value while fresh; otherwise runs `fetch` (without
@@ -139,11 +184,11 @@ impl DDragon {
         what: &str,
         slot: fn(&mut Cache) -> &mut Option<Cached<T>>,
         fetch: F,
-    ) -> Result<T, reqwest::Error>
+    ) -> Result<T, DdragonError>
     where
         T: Clone,
         F: FnOnce() -> Fut,
-        Fut: Future<Output = Result<T, reqwest::Error>>,
+        Fut: Future<Output = Result<T, DdragonError>>,
     {
         let stale = {
             let mut cache = self.cache();
@@ -174,23 +219,83 @@ impl DDragon {
         }
     }
 
-    async fn latest_version(&self) -> Result<String, reqwest::Error> {
+    async fn latest_version(&self) -> Result<String, DdragonError> {
         self.cached(
             "versions",
             |c| &mut c.version,
             || async {
                 let versions = self.get_json("/api/versions.json").await?;
-                Ok(versions[0].as_str().unwrap_or_default().to_string())
+                newest(&versions).map(str::to_string)
             },
         )
         .await
     }
 
-    pub async fn current_patch(&self) -> Result<String, reqwest::Error> {
+    pub async fn current_patch(&self) -> Result<String, DdragonError> {
         Ok(patch_of(&self.latest_version().await?))
     }
 
-    pub async fn items(&self) -> Result<Arc<HashMap<u32, ItemKind>>, reqwest::Error> {
+    /// Newest version of the patch before `current` (versions come newest
+    /// first), or `None` when the list holds no older patch.
+    fn previous_version(versions: &Value, current: &str) -> Option<String> {
+        let cur = patch_of(current);
+        versions
+            .as_array()?
+            .iter()
+            .filter_map(Value::as_str)
+            .find(|v| {
+                let p = patch_of(v);
+                p != cur && patch_key(&p) < patch_key(&cur)
+            })
+            .map(str::to_string)
+    }
+
+    /// Base-stat and item differences between the current patch and the
+    /// previous one (Data Dragon only, cached like the rest). Empty lists
+    /// when no previous version exists.
+    pub async fn patch_changes(&self) -> Result<Arc<PatchChanges>, DdragonError> {
+        // `cached` re-reads the entry: a waiter finds the fresh value.
+        let _one_refresh = self.changes_lock.lock().await;
+        self.cached(
+            "patch changes",
+            |c| &mut c.changes,
+            || async {
+                let versions = self.get_json("/api/versions.json").await?;
+                let current = newest(&versions)?.to_string();
+                let patch = patch_of(&current);
+                let Some(previous) = Self::previous_version(&versions, &current) else {
+                    return Ok(Arc::new(PatchChanges {
+                        patch,
+                        previous_patch: None,
+                        champions: Vec::new(),
+                        items: Vec::new(),
+                    }));
+                };
+                let file = |v: &str, name: &str| format!("/cdn/{v}/data/fr_FR/{name}.json");
+                let paths = [
+                    file(&previous, "champion"),
+                    file(&current, "champion"),
+                    file(&previous, "item"),
+                    file(&current, "item"),
+                ];
+                let (pc, cc, pi, ci) = tokio::try_join!(
+                    self.get_json(&paths[0]),
+                    self.get_json(&paths[1]),
+                    self.get_json(&paths[2]),
+                    self.get_json(&paths[3]),
+                )?;
+                Ok(Arc::new(PatchChanges {
+                    patch,
+                    previous_patch: Some(patch_of(&previous)),
+                    champions: diff_champions(&pc, &cc),
+                    items: diff_items(&pi, &ci),
+                }))
+            },
+        )
+        .await
+    }
+
+    pub async fn items(&self) -> Result<Arc<HashMap<u32, ItemKind>>, DdragonError> {
         self.cached(
             "items",
             |c| &mut c.items,
@@ -210,6 +315,23 @@ impl DDragon {
 mod tests {
     use super::*;
     use serde_json::json;
+
+    #[test]
+    fn previous_version_is_the_newest_of_an_older_patch() {
+        let v = json!(["26.10.2", "26.10.1", "26.9.1", "26.8.1"]);
+        assert_eq!(
+            DDragon::previous_version(&v, "26.10.2").as_deref(),
+            Some("26.9.1")
+        );
+        assert_eq!(DDragon::previous_version(&v, "26.8.1"), None);
+        assert_eq!(DDragon::previous_version(&json!([]), "26.10.1"), None);
+        // Season change: 27.1 follows 26.24.
+        let v = json!(["27.1.1", "26.24.1"]);
+        assert_eq!(
+            DDragon::previous_version(&v, "27.1.1").as_deref(),
+            Some("26.24.1")
+        );
+    }
 
     #[test]
     fn patch_of_cases() {
