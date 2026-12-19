@@ -997,3 +997,23 @@ select.text-input { font-family: inherit; color: inherit; cursor: pointer; }
 .home-dl div { display: flex; justify-content: space-between; }
 .home-dl dt { color: var(--muted); }
 .home-dl dd { margin: 0; }
+
+/* ---- Carte du compte ---- */
+.acc { position: relative; margin-top: auto; }
+.acc-card { display: flex; align-items: center; gap: 10px; width: 100%; padding: 8px; border: 1px solid var(--line); border-radius: 10px; background: var(--panel); color: var(--text2); text-align: left; }
+.acc-card:hover { background: var(--acc-06); }
+.acc-icon { flex: none; width: 36px; height: 36px; border-radius: 50%; overflow: hidden; display: grid; place-items: center; background: var(--panel2); font-size: 13px; }
+.acc-icon img { width: 100%; height: 100%; object-fit: cover; }
+.acc-text { display: flex; flex-direction: column; min-width: 0; font-size: 12px; }
+.acc-name { color: var(--text); font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.collapsed .acc-text { display: none; }
+.collapsed .acc-card { padding: 4px; }
+.acc-pop { position: absolute; left: 0; bottom: calc(100% + 8px); z-index: 20; width: 260px; display: flex; flex-direction: column; gap: 10px; padding: 12px; border: 1px solid var(--line2); border-radius: 12px; background: var(--panel); box-shadow: var(--card); }
+.acc-pop ul { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 2px; }
+.acc-row { display: flex; align-items: center; gap: 4px; }
+.acc-pick { flex: 1; display: flex; align-items: center; gap: 10px; min-width: 0; padding: 6px; border: 0; border-radius: 8px; background: transparent; color: var(--text2); text-align: left; }
+.acc-pick:hover { background: var(--acc-06); }
+.acc-pick[aria-current="true"] { background: var(--panel2); color: var(--text); }
+.acc-remove { border: 0; background: transparent; color: var(--muted); padding: 4px 8px; border-radius: 6px; }
+.acc-remove:hover { color: var(--text); background: var(--acc-06); }
+.acc-pop form { display: flex; flex-direction: column; gap: 6px; font-size: 12px; }

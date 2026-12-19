@@ -1,4 +1,5 @@
 import { useEffect, useState, type FormEvent } from "react";
+import { useAccounts } from "../account";
 import type { UpdateInfo } from "../bridge";
 import { useBridge } from "../bridge";
 import { BRACKET_OPTIONS, bracketTag } from "../format";
@@ -33,6 +34,7 @@ export default function Settings({ state }: { state?: AppState | null }) {
   const [check, setCheck] = useState<"idle" | "checking" | "uptodate" | "found" | "error">("idle");
   const [found, setFound] = useState<UpdateInfo | null>(null);
   const [checkError, setCheckError] = useState("");
+  const revision = useAccounts()?.revision ?? 0;
 
   useEffect(() => {
     let alive = true;
@@ -73,6 +75,22 @@ export default function Settings({ state }: { state?: AppState | null }) {
       alive = false;
     };
   }, [bridge]);
+
+  // Après un ajout, un retrait ou une bascule de compte, le formulaire ouvert garde
+  // un « Mon Riot ID » périmé : l'enregistrer ferait revivre un compte retiré
+  // (la migration des anciens réglages le recrée). On relit ce champ seul, sans
+  // perdre les autres modifications en cours.
+  useEffect(() => {
+    if (revision === 0) return;
+    let alive = true;
+    bridge
+      .getSettings()
+      .then((s) => alive && setForm((f) => (f ? { ...f, myRiotId: s.myRiotId } : f)))
+      .catch((err: unknown) => console.error("get_settings", err));
+    return () => {
+      alive = false;
+    };
+  }, [bridge, revision]);
 
   if (!form) {
     return (
