@@ -16,7 +16,6 @@ interface Props {
 export function statusLabel(connected: boolean, phase: GameflowPhase | undefined): string | null {
   if (!connected) return t("status.closed");
   switch (phase) {
-    case undefined:
     case "idle":
     case "lobby":
       return t("status.home");
@@ -38,7 +37,7 @@ export function statusLabel(connected: boolean, phase: GameflowPhase | undefined
 export default function Header({ state, tab, onTab }: Props) {
   const connected = state !== null && state.lcu !== "disconnected";
   // Simple pastille : le détail (patch, tranche) est dans les Réglages.
-  const conn = connected ? t("header.connected") : t("header.disconnected");
+  const conn = connected ? t("header.connected") : t("status.closed");
   const status = statusLabel(connected, state?.phase);
   const tip = status ? (connected ? `${conn} · ${status}` : status) : conn;
   const current = (t: Tab) => (tab === t ? ("page" as const) : undefined);
