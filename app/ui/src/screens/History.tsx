@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useBridge } from "../bridge";
 import MatchRow from "../components/profile/MatchRow";
 import FilterBar from "../components/filters/FilterBar";
@@ -97,6 +97,17 @@ export default function History({ player, catalog, onSearch, onBack, onSettings 
       });
   };
 
+  // Champion et résultat sont ceux d'un joueur : un autre joueur affiché les remet à zéro.
+  const shownPuuid = useRef<string | undefined>(undefined);
+  useEffect(() => {
+    if (!puuid) return;
+    if (shownPuuid.current !== undefined && shownPuuid.current !== puuid) {
+      filters.setChampion("");
+      filters.setResult("all");
+    }
+    shownPuuid.current = puuid;
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [puuid]);
   useEffect(() => {
     if (puuid) load(puuid, 0, queue);
     // `load` ne dépend que du bridge.
@@ -168,7 +179,7 @@ export default function History({ player, catalog, onSearch, onBack, onSettings 
   } else {
     const rows =
       shown.length === 0 ? (
-        <p className="empty">{t("history.filter.none")}</p>
+        <p className="empty">{ids && ids.length > 1 && current.hasMore ? t("history.filter.noneMore") : t("history.filter.none")}</p>
       ) : (
         <ul className="matches">
           {shown.map((m, i) => (
