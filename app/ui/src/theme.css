@@ -1054,3 +1054,14 @@ select.text-input { font-family: inherit; color: inherit; cursor: pointer; }
 .tile-delta.up { color: var(--acc); }
 .tile-delta.down { color: var(--muted); }
 .spark { color: var(--acc); margin-top: 4px; max-width: 100%; }
+
+/* ---- Classements ---- */
+.ladder { display: flex; flex-direction: column; gap: 16px; padding: 16px; }
+.lad-podium { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; align-items: end; }
+.lad-place { display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 12px; border: 1px solid var(--line); border-radius: 10px; background: var(--cell); text-align: center; }
+.lad-place.p1 { padding-block: 22px; border-color: var(--acc-35); background: var(--acc-06); }
+.lad-place img, .lad-noicon { width: 48px; height: 48px; border-radius: 50%; background: var(--panel2); }
+.lad-rank { color: var(--acc); font-weight: 700; }
+.lad-name { border: 0; background: transparent; color: var(--text); font-weight: 600; cursor: pointer; }
+.lad-name:hover { color: var(--acc); }
+.lad-pager { display: flex; justify-content: center; align-items: center; gap: 12px; padding-top: 12px; }

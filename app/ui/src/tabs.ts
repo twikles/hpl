@@ -6,6 +6,7 @@ import type { AppState } from "./generated/AppState";
 import type { RiotId } from "./generated/RiotId";
 import type { PlayerView } from "./player";
 import Home from "./screens/Home";
+import Ladder from "./screens/Ladder";
 import History from "./screens/History";
 import Profile from "./screens/Profile";
 import Selection from "./screens/Selection";
@@ -54,6 +55,7 @@ export const TABS = [
   { id: "profile", section: "me", icon: "☺", labelKey: "tab.profile", component: Profile, usesPlayer: true },
   { id: "history", section: "me", icon: "≡", labelKey: "tab.history", component: History, usesPlayer: true },
   { id: "tierlist", section: "meta", icon: "▦", labelKey: "tab.tierlist", component: TierList },
+  { id: "ladder", section: "meta", icon: "♛", labelKey: "tab.ladder", component: Ladder },
   { id: "settings", section: "app", icon: "⚙", labelKey: "tab.settings", component: Settings },
 ] as const satisfies readonly TabDef[];
 
