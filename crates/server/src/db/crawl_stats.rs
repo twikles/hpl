@@ -1,9 +1,9 @@
 //! Read-only figures about the crawl, for `/v1/meta`.
 
-use hpl_shared::Tier;
+use hpl_shared::{Role, Tier, TierRange};
 use rusqlite::params;
 
-use super::{Repo, Result};
+use super::{parse_role, rank_bounds, Repo, Result};
 
 impl Repo {
     /// Stored matches (with a patch, i.e. not only seen) whose game started
@@ -14,6 +14,31 @@ impl Repo {
             params![since_ms],
             |r| r.get(0),
         )?)
+    }
+
+    /// Games of `champion_id` per role on `patch` in `range`, most played
+    /// first (ties by role name).
+    pub fn role_counts(
+        &self,
+        patch: &str,
+        champion_id: u32,
+        range: impl Into<TierRange>,
+    ) -> Result<Vec<(Role, u32)>> {
+        let (lo, hi) = rank_bounds(range);
+        let conn = self.lock();
+        let mut st = conn.prepare_cached(
+            "SELECT role, COUNT(*) FROM builds
+             WHERE patch = ?1 AND champion_id = ?2 AND tier_rank BETWEEN ?3 AND ?4
+             GROUP BY role ORDER BY COUNT(*) DESC, role ASC",
+        )?;
+        let raw = st
+            .query_map(params![patch, champion_id, lo, hi], |r| {
+                Ok((r.get::<_, String>(0)?, r.get::<_, u32>(1)?))
+            })?
+            .collect::<rusqlite::Result<Vec<_>>>()?;
+        raw.into_iter()
+            .map(|(role, n)| Ok((parse_role(&role)?, n)))
+            .collect()
     }
 
     /// Players never crawled yet, per tier (tiers without any are absent).

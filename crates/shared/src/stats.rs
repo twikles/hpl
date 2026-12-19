@@ -66,6 +66,29 @@ pub struct ChampionStats {
     /// bien « `bracket` et au-dessus ».
     #[serde(default)]
     pub bracket_max: Option<Tier>,
+    /// Pages de runes les plus jouées (3 au plus, les plus jouées d'abord).
+    /// `runes` reste la page recommandée, celle que l'import automatique pose.
+    /// Vide chez un serveur d'avant les variantes.
+    #[serde(default)]
+    pub rune_variants: Vec<Rated<RunePage>>,
+    /// Cœurs de 3 objets les plus joués (3 au plus), comme `rune_variants`.
+    #[serde(default)]
+    pub core_variants: Vec<Rated<Vec<u32>>>,
+    /// Répartition des parties du champion par rôle (tous rôles de la tranche
+    /// et du patch), la plus jouée d'abord. Vide chez un ancien serveur.
+    #[serde(default)]
+    pub role_share: Vec<RoleShare>,
+}
+
+/// Part d'un rôle dans les parties d'un champion.
+#[derive(Serialize, Deserialize, Clone, Copy, Debug, PartialEq, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export, export_to = "../../../app/ui/src/generated/")]
+pub struct RoleShare {
+    pub role: Role,
+    pub games: u32,
+    /// Part des parties du champion, entre 0 et 1.
+    pub share: f64,
 }
 
 #[derive(Serialize, Deserialize, Clone, Copy, Debug, PartialEq, Eq, TS)]
@@ -224,6 +247,9 @@ mod tests {
             skill_max_order: [Skill::Q, Skill::E, Skill::W],
             bracket: Bracket::Gold,
             bracket_max: None,
+            rune_variants: vec![],
+            core_variants: vec![],
+            role_share: vec![],
         }
     }
 
@@ -258,5 +284,17 @@ mod tests {
         let back: ChampionStats = serde_json::from_value(v).unwrap();
         assert_eq!(back.bracket, Bracket::Diamond);
         assert_eq!(back.bracket_max, None);
+    }
+
+    #[test]
+    fn champion_stats_from_an_older_server_has_no_variants() {
+        let mut v = serde_json::to_value(sample_stats()).unwrap();
+        for k in ["runeVariants", "coreVariants", "roleShare"] {
+            v.as_object_mut().unwrap().remove(k);
+        }
+        let back: ChampionStats = serde_json::from_value(v).unwrap();
+        assert!(back.rune_variants.is_empty());
+        assert!(back.core_variants.is_empty());
+        assert!(back.role_share.is_empty());
     }
 }

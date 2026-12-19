@@ -51,6 +51,9 @@ export const sampleStats = (): ChampionStats => ({
   skillMaxOrder: ["Q", "E", "W"],
   bracket: "DIAMOND",
   bracketMax: null,
+  runeVariants: [],
+  coreVariants: [],
+  roleShare: [{ role: "mid", games: 18402, share: 1 }],
 });
 
 export const sampleLabels = (): Labels => ({
