@@ -1,0 +1,74 @@
+import { act, render, screen } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { describe, expect, it } from "vitest";
+import App from "./App";
+import { BridgeContext } from "./bridge";
+import { sampleState } from "./fixtures";
+import type { AppState } from "./generated/AppState";
+import { fakeBridge, type FakeBridge } from "./testing";
+
+const idle = (over: Partial<AppState> = {}) =>
+  sampleState({ lcu: "connected", phase: "idle", queueId: null, selection: null, stats: null, ...over });
+
+function setup(initial: AppState = idle()): FakeBridge {
+  const bridge = fakeBridge(initial);
+  render(
+    <BridgeContext.Provider value={bridge}>
+      <App />
+    </BridgeContext.Provider>,
+  );
+  return bridge;
+}
+
+const current = () => screen.getByRole("navigation", { name: "Navigation" }).querySelector('[aria-current="page"]')?.getAttribute("aria-label");
+const go = (bridge: FakeBridge, over: Partial<AppState>) => act(() => bridge.emit(idle(over)));
+
+describe("bascule automatique", () => {
+  it("ouvre sur l'Accueil, passe à la Sélection en champSelect puis revient", async () => {
+    const bridge = setup();
+    expect(await screen.findByRole("main", { name: "Accueil" })).toBeInTheDocument();
+    const seen: (string | null | undefined)[] = [];
+    for (const phase of ["lobby", "matchmaking", "readyCheck"] as const) {
+      go(bridge, { phase });
+      seen.push(current());
+    }
+    expect(seen).toEqual(["Accueil", "Accueil", "Accueil"]);
+    go(bridge, { phase: "champSelect", lcu: "champ_select" });
+    expect(current()).toBe("Sélection");
+    for (const phase of ["inProgress", "endOfGame", "idle"] as const) {
+      go(bridge, { phase });
+      expect(current()).toBe("Accueil");
+    }
+  });
+
+  it("un état déjà en sélection au lancement ouvre la Sélection", async () => {
+    setup(idle({ phase: "champSelect", lcu: "champ_select" }));
+    expect(await screen.findByRole("button", { name: "Sélection", current: "page" })).toBeInTheDocument();
+  });
+
+  it("ne déplace pas quelqu'un qui est sur Réglages quand la sélection se termine, mais entre en sélection de force", async () => {
+    const bridge = setup();
+    go(bridge, { phase: "champSelect", lcu: "champ_select" });
+    await userEvent.click(screen.getByRole("button", { name: "Réglages" }));
+    expect(current()).toBe("Réglages");
+    go(bridge, { phase: "inProgress" });
+    expect(current()).toBe("Réglages");
+    await userEvent.click(screen.getByRole("button", { name: "Profil" }));
+    go(bridge, { phase: "champSelect", lcu: "champ_select" });
+    expect(current()).toBe("Sélection");
+  });
+
+  it("une mise à jour de l'état dans la même phase ne rebascule pas", async () => {
+    const bridge = setup();
+    go(bridge, { phase: "champSelect", lcu: "champ_select" });
+    await userEvent.click(screen.getByRole("button", { name: "Profil" }));
+    go(bridge, { phase: "champSelect", lcu: "champ_select", loading: true });
+    expect(current()).toBe("Profil");
+  });
+
+  it("une phase inconnue ne bouge rien", async () => {
+    const bridge = setup();
+    go(bridge, { phase: { other: "GameStart" } });
+    expect(current()).toBe("Accueil");
+  });
+});

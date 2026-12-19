@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useBridge } from "./bridge";
 import Backdrop from "./components/Backdrop";
 import Header from "./components/Header";
@@ -39,6 +39,20 @@ export default function App({ initialTab = "home" }: { initialTab?: Tab }) {
       stop();
     };
   }, [bridge]);
+
+  // Bascule automatique : entrer en sélection de champion ouvre la Sélection (même
+  // depuis un autre écran : c'est le moment où l'import et les stats comptent) ;
+  // en sortir ramène à l'Accueil seulement si on est encore sur la Sélection, pour
+  // ne pas arracher quelqu'un qui est parti lire son Profil ou ses Réglages.
+  const inChampSelect = state === null ? null : state.phase === "champSelect";
+  const wasChampSelect = useRef<boolean | null>(null);
+  useEffect(() => {
+    if (inChampSelect === null) return;
+    const was = wasChampSelect.current;
+    wasChampSelect.current = inChampSelect;
+    if (inChampSelect && !was) setTab("selection");
+    else if (!inChampSelect && was) setTab((cur) => (cur === "selection" ? "home" : cur));
+  }, [inChampSelect]);
 
   const onTab = (t: Tab) => {
     if (usesPlayer(t)) setPlayerUsed(true);
