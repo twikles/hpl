@@ -74,7 +74,7 @@ export default function TierTable({ rows, catalog, sort, onSort, hasPrevious }: 
                   {img ? <img src={img} alt="" width="28" height="28" /> : <span className="tl-noimg" aria-hidden="true" />}
                   <span>
                     <span className="tl-name">{name}</span>
-                    <span className="muted tl-lane">
+                    <span className="muted tl-lane" title={t("tierlist.laneShare")}>
                       {ROLE_LABEL[e.role]}
                       {roleShare !== null && <> {"\u00b7"} {pct(roleShare)}</>}
                     </span>

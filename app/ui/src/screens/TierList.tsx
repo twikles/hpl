@@ -116,14 +116,6 @@ export default function TierList({ state, catalog, onSettings }: TabProps) {
             onChange={(e) => setQuery(e.target.value)}
           />
         </label>
-        {/* Le serveur écarte déjà les couples sous le seuil de parties : rien à afficher de plus. */}
-        <label className="tl-offmeta" title={t("tierlist.offMetaWhy")}>
-          <input type="checkbox" disabled aria-describedby="tl-offmeta-why" />
-          <span>{t("tierlist.offMeta")}</span>
-          <span id="tl-offmeta-why" className="sr-only">
-            {t("tierlist.offMetaWhy")}
-          </span>
-        </label>
       </section>
 
       {load.status === "failed" ? (
@@ -147,6 +139,9 @@ export default function TierList({ state, catalog, onSettings }: TabProps) {
           <p className="muted tl-sub">
             {t("tierlist.sub", { patch: data.patch, n: count(data.matches) })}
             {data.previousPatch === null && <> {t("tierlist.noPrevious")}</>}
+          </p>
+          <p className="muted tl-note">
+            {t("tierlist.laneShare")} {t("tierlist.offMetaWhy")}
           </p>
           {data.matches < ENOUGH_MATCHES && (
             <p className="home-fill" role="status">
