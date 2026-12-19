@@ -1,7 +1,9 @@
 //! Commandes de la méta : accueil et tier list (serveur HPL, 0 appel Riot).
 
 use crate::Core;
-use hpl_shared::{HomeResponse, LadderResponse, LiveGame, ProfileErrorKind, TierListResponse};
+use hpl_shared::{
+    HomeResponse, LadderResponse, LiveDetails, LiveGame, ProfileErrorKind, TierListResponse,
+};
 use tauri::State;
 
 /// Tout l'accueil en un appel. `tier` : tranche (`GOLD`, `ALL`…), `max` :
@@ -55,4 +57,13 @@ pub async fn get_live_game(
     puuid: String,
 ) -> Result<LiveGame, ProfileErrorKind> {
     core.meta.live_game(&puuid).await
+}
+
+/// Rang et maîtrise des dix joueurs de la partie (peut être partiel : `partial`).
+#[tauri::command]
+pub async fn get_live_players(
+    core: State<'_, Core>,
+    puuid: String,
+) -> Result<LiveDetails, ProfileErrorKind> {
+    core.meta.live_players(&puuid).await
 }
