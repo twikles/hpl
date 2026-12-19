@@ -24,7 +24,7 @@ export interface CoreBridge {
   /**
    * Importe adresse et clé d'un lien `hpl://join?…`. `confirmed` faux : si des
    * réglages différents existent, rien ne change et le statut est
-   * `needs_confirmation`. Rejette avec un code (`unknown_scheme`, `malformed`, `bad_server`, `bad_key`, `too_long`).
+   * `needs_confirmation`. Rejette avec un code (`unknown_scheme`, `malformed`, `bad_server`, `bad_key`, `too_long`, `save_failed`).
    */
   importInvite(link: string, confirmed: boolean): Promise<InviteResult>;
   /** Version de l'application installée. */

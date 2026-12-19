@@ -3,4 +3,4 @@
 /**
  * Pourquoi un lien est refusé. Aucune donnée du lien n'y figure.
  */
-export type InviteError = "unknown_scheme" | "malformed" | "bad_server" | "bad_key" | "too_long";
+export type InviteError = "unknown_scheme" | "malformed" | "bad_server" | "bad_key" | "too_long" | "save_failed";

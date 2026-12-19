@@ -78,7 +78,7 @@ pub async fn import_invite(
             Some(next) => {
                 if let Err(e) = settings::save(&core.config_dir, &next) {
                     tracing::warn!("invitation non enregistrée : {e}");
-                    return Err(InviteError::Malformed);
+                    return Err(InviteError::SaveFailed);
                 }
                 *current = next;
                 true

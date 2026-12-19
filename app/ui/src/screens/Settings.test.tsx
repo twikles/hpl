@@ -210,6 +210,10 @@ describe("Réglages : stats en cours (P0-12)", () => {
       bridge.importInvite.mockRejectedValueOnce("unknown_scheme");
       await userEvent.click(screen.getByRole("button", { name: "Importer le lien" }));
       expect(await screen.findByText("Ce n'est pas un lien d'invitation HPL.")).toBeInTheDocument();
+      bridge.importInvite.mockRejectedValueOnce("save_failed");
+      await userEvent.click(screen.getByRole("button", { name: "Importer le lien" }));
+      expect(await screen.findByText(/Réglages non enregistrés/)).toBeInTheDocument();
+      expect(screen.queryByText("Lien d'invitation invalide.")).not.toBeInTheDocument();
       expect(document.body.textContent).not.toContain("Secrete");
     });
   });

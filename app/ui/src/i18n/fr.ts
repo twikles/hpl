@@ -315,4 +315,5 @@ export const fr = {
   "invite.invalid": "Lien d'invitation invalide.",
   "invite.notInvite": "Ce n'est pas un lien d'invitation HPL.",
   "invite.failed": "Import impossible.",
+  "invite.saveFailed": "Réglages non enregistrés : l'invitation n'a pas été appliquée.",
 } as const;
