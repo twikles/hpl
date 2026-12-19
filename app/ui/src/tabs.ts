@@ -5,6 +5,7 @@ import type { Catalog } from "./generated/Catalog";
 import type { AppState } from "./generated/AppState";
 import type { RiotId } from "./generated/RiotId";
 import type { PlayerView } from "./player";
+import Home from "./screens/Home";
 import History from "./screens/History";
 import Profile from "./screens/Profile";
 import Selection from "./screens/Selection";
@@ -18,6 +19,8 @@ export interface TabProps {
   onSearch(id: RiotId): void;
   onBack(): void;
   onSettings(): void;
+  /** Ouvre un autre écran du registre. */
+  onNavigate(tab: string): void;
 }
 
 /** Sections du menu latéral, dans l'ordre ; une section sans écran livré n'apparaît pas. */
@@ -45,6 +48,7 @@ export interface TabDef {
 }
 
 export const TABS = [
+  { id: "home", section: "me", icon: "⌂", labelKey: "tab.home", component: Home },
   { id: "selection", section: "game", icon: "◎", labelKey: "tab.selection", component: Selection },
   { id: "profile", section: "me", icon: "☺", labelKey: "tab.profile", component: Profile, usesPlayer: true },
   { id: "history", section: "me", icon: "≡", labelKey: "tab.history", component: History, usesPlayer: true },
