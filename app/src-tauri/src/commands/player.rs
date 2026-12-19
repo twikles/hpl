@@ -1,28 +1,69 @@
 //! Commandes du profil joueur : Riot ID, catalogue, profil, historique, LP.
 
-use crate::Core;
-use hpl_lcu::{discover_credentials, fetch_current_riot_id, resolve_my_riot_id, LcuClient};
+use crate::{settings, Core};
+use hpl_lcu::{discover_credentials, fetch_current_account, resolve_my_riot_id, LcuClient};
 use hpl_shared::{
-    Catalog, HistoryPage, LpHistory, MyRiotId, PlayerProfile, ProfileErrorKind, RiotId,
-    HISTORY_PAGE_DEFAULT, HISTORY_PAGE_MAX,
+    Catalog, HistoryPage, LinkedAccount, LpHistory, MyRiotId, PlayerProfile, ProfileErrorKind,
+    RiotId, HISTORY_PAGE_DEFAULT, HISTORY_PAGE_MAX,
 };
 use tauri::State;
 
-/// Riot ID du joueur : celui du client League s'il est ouvert, sinon le
-/// réglage « Mon Riot ID ». `None` si aucun des deux n'est connu.
+/// Millisecondes depuis l'époque Unix.
+fn now_ms() -> u64 {
+    std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map_or(0, |d| d.as_millis() as u64)
+}
+
+/// Riot ID du joueur : celui du client League s'il est ouvert (ce compte est
+/// alors lié automatiquement s'il est inconnu), sinon le compte actif, sinon
+/// le réglage « Mon Riot ID ». `None` si aucun n'est connu.
 #[tauri::command]
 pub async fn get_my_riot_id(core: State<'_, Core>) -> Result<Option<MyRiotId>, ()> {
     let from_client = match discover_credentials().await {
-        Some(creds) => fetch_current_riot_id(&LcuClient::new(&creds)).await,
+        Some(creds) => fetch_current_account(&LcuClient::new(&creds), now_ms()).await,
         None => None,
     };
-    let setting = core
-        .settings
-        .read()
-        .unwrap_or_else(|e| e.into_inner())
-        .my_riot_id
-        .clone();
-    Ok(resolve_my_riot_id(from_client, &setting))
+    if let Some(account) = &from_client {
+        link_client_account(&core, account.clone());
+    }
+    let setting = {
+        let s = core.settings.read().unwrap_or_else(|e| e.into_inner());
+        s.active_account_entry()
+            .map(|a| a.riot_id.to_string())
+            .unwrap_or_else(|| s.my_riot_id.clone())
+    };
+    Ok(resolve_my_riot_id(from_client.map(|a| a.riot_id), &setting))
+}
+
+/// Lie le compte du client ouvert s'il est inconnu (ou rafraîchit son icône
+/// et son niveau) ; enregistre sur disque seulement si quelque chose change.
+fn link_client_account(core: &Core, account: LinkedAccount) {
+    let mut current = core.settings.write().unwrap_or_else(|e| e.into_inner());
+    let mut next = current.clone();
+    next.link_account(account);
+    // `last_used_ms` change à chaque appel : seul un changement visible compte.
+    let same = |s: &hpl_shared::Settings| {
+        s.accounts
+            .iter()
+            .map(|a| {
+                (
+                    a.riot_id.clone(),
+                    a.puuid.clone(),
+                    a.profile_icon_id,
+                    a.summoner_level,
+                )
+            })
+            .collect::<Vec<_>>()
+    };
+    if same(&next) == same(&*current) && next.active_account == current.active_account {
+        return;
+    }
+    if let Err(e) = settings::save(&core.config_dir, &next) {
+        tracing::warn!("compte lié non enregistré : {e}");
+        return;
+    }
+    *current = next;
 }
 
 /// Noms et images de tout le jeu (vide tant que Data Dragon n'est pas chargé).

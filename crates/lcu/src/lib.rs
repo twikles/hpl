@@ -26,5 +26,7 @@ pub use profile_client::ProfileClient;
 pub use ranked::fetch_solo_tier;
 pub use static_data::StaticData;
 pub use stats_client::{normalize_server_url, StatsClient, StatsError, StatsSource};
-pub use summoner::{fetch_current_riot_id, resolve_my_riot_id, riot_id_of};
+pub use summoner::{
+    account_of, fetch_current_account, fetch_current_riot_id, resolve_my_riot_id, riot_id_of,
+};
 pub use tls::ensure_crypto_provider;
