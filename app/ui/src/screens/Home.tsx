@@ -1,0 +1,54 @@
+import { useEffect, useState } from "react";
+import { useActiveAccount } from "../account";
+import { useBridge } from "../bridge";
+import MeCard from "../components/home/MeCard";
+import MetaCard from "../components/home/MetaCard";
+import ServerCard from "../components/home/ServerCard";
+import type { HomeResponse } from "../generated/HomeResponse";
+import { t } from "../i18n";
+import type { TabProps } from "../tabs";
+
+type HomeLoad = { status: "loading" } | { status: "failed" } | { status: "ready"; home: HomeResponse };
+
+/** Accueil : moi, méta du patch, état du serveur. */
+export default function Home({ state, catalog, onSettings, onNavigate }: TabProps) {
+  const bridge = useBridge();
+  const account = useActiveAccount(bridge);
+  const [nonce, setNonce] = useState(0);
+  const [load, setLoad] = useState<HomeLoad>({ status: "loading" });
+  // Même tranche que la sélection (Auto résolu par l'orchestrateur) ; `null` tant que l'état manque.
+  const tier = state?.bracket ?? null;
+  const max = state?.bracketMax ?? null;
+  useEffect(() => {
+    let alive = true;
+    bridge
+      .getHome(tier, max)
+      .then((home) => alive && setLoad({ status: "ready", home }))
+      .catch((err: unknown) => {
+        console.error("get_home", err);
+        if (alive) setLoad({ status: "failed" });
+      });
+    return () => {
+      alive = false;
+    };
+  }, [bridge, tier, max, nonce]);
+  const home = load.status === "ready" ? load.home : null;
+  const failed = load.status === "failed";
+  return (
+    <main className="home" aria-label={t("home.title")}>
+      <div className="home-grid">
+        <MeCard bridge={bridge} riotId={account.riotId} catalog={catalog} onSettings={onSettings} onNavigate={onNavigate} />
+        <MetaCard home={home} failed={failed} catalog={catalog} onSettings={onSettings} />
+        <ServerCard
+          home={home}
+          failed={failed}
+          onSettings={onSettings}
+          onRetry={() => {
+            setLoad({ status: "loading" });
+            setNonce((n) => n + 1);
+          }}
+        />
+      </div>
+    </main>
+  );
+}

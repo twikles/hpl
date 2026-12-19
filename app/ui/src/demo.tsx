@@ -13,6 +13,7 @@ import type { Tab } from "./tabs";
 import {
   sampleCatalog,
   sampleHistory,
+  sampleHome,
   sampleLabels,
   sampleLp,
   sampleProfile,
@@ -84,6 +85,7 @@ const demo: Bridge = {
   },
   getHistory: (puuid, start, _queue) => wait(start ? 800 : 400, sampleHistory(start, puuid)),
   getLp: (puuid) => wait(300, puuid === "puuid-me" ? sampleLp(puuid) : { puuid, points: [] }),
+  getHome: () => wait(300, sampleHome()),
 };
 
 const CHAMPS = [

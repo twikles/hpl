@@ -9,7 +9,7 @@ import { fakeBridge } from "./testing";
 function renderWith(bridge: ReturnType<typeof fakeBridge>) {
   render(
     <BridgeContext.Provider value={bridge}>
-      <App />
+      <App initialTab="selection" />
     </BridgeContext.Provider>,
   );
 }
