@@ -57,9 +57,11 @@ export default function MetaCard({ home, failed, catalog, onSettings }: Props) {
         </p>
       ) : (
         <>
-          {home.totalMatches < ENOUGH_MATCHES && (
+          {/* Les listes viennent de la tranche affichée : c'est son compteur qui compte,
+              pas le total tous rangs (la tranche peut être presque vide dans une base bien remplie). */}
+          {home.matches < ENOUGH_MATCHES && (
             <p className="home-fill" role="status">
-              {t("home.meta.fill", { n: count(ENOUGH_MATCHES - home.totalMatches) })}
+              {t("home.meta.fill", { n: count(ENOUGH_MATCHES - home.matches) })}
             </p>
           )}
           <div className="home-roles">

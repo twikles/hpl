@@ -68,6 +68,33 @@ describe("Accueil", () => {
     expect(await within(meta).findByText(/Encore 1\s000 parties à analyser/)).toBeInTheDocument();
   });
 
+  it("base peu remplie : le compteur de la tranche affichée compte, pas le total", async () => {
+    const bridge = home();
+    bridge.getHome.mockResolvedValue(sampleHome({ totalMatches: 50_000, matches: 400 }));
+    renderHome(bridge);
+    const meta = screen.getByRole("region", { name: /Méta du patch/ });
+    expect(await within(meta).findByText(/Encore 600 parties à analyser/)).toBeInTheDocument();
+  });
+
+  it("statut de collecte inconnu : texte de repli", async () => {
+    const bridge = home();
+    const base = sampleHome();
+    bridge.getHome.mockResolvedValue({ ...base, crawler: { ...base.crawler, status: "futur" as never } });
+    renderHome(bridge);
+    const server = screen.getByRole("region", { name: "Serveur" });
+    expect(await within(server).findByText("Inconnue")).toBeInTheDocument();
+  });
+
+  it("n'appelle pas le serveur avant d'avoir l'état de l'application", async () => {
+    const bridge = fakeBridge(null);
+    renderHome(bridge);
+    await screen.findByRole("main", { name: "Accueil" });
+    expect(bridge.getHome).not.toHaveBeenCalled();
+    bridge.emit(sampleState({ lcu: "connected", selection: null, stats: null }));
+    expect(await screen.findByText("26.10", {}, { timeout: 2000 })).toBeInTheDocument();
+    expect(bridge.getHome).toHaveBeenCalledTimes(1);
+  });
+
   it("une dernière partie ouvre l'Historique", async () => {
     renderHome(home());
     const me = screen.getByRole("region", { name: "Moi" });

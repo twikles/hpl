@@ -19,7 +19,10 @@ export default function Home({ state, catalog, onSettings, onNavigate }: TabProp
   // Même tranche que la sélection (Auto résolu par l'orchestrateur) ; `null` tant que l'état manque.
   const tier = state?.bracket ?? null;
   const max = state?.bracketMax ?? null;
+  // Pas d'appel avant d'avoir l'état : sinon la tranche partirait vide, puis serait redemandée.
+  const ready = state !== null;
   useEffect(() => {
+    if (!ready) return;
     let alive = true;
     bridge
       .getHome(tier, max)
@@ -31,7 +34,7 @@ export default function Home({ state, catalog, onSettings, onNavigate }: TabProp
     return () => {
       alive = false;
     };
-  }, [bridge, tier, max, nonce]);
+  }, [bridge, ready, tier, max, nonce]);
   const home = load.status === "ready" ? load.home : null;
   const failed = load.status === "failed";
   return (
