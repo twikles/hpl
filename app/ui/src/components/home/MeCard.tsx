@@ -34,7 +34,7 @@ function useMe(bridge: Bridge, riotId: RiotId, nonce: number): Load {
         bridge.getHistory(profile.puuid, 0, null).catch(() => null),
         bridge.getLp(profile.puuid).catch(() => null),
       ]);
-      writeRankCache(riotId, profile.solo);
+      writeRankCache(riotId, profile.solo, profile.puuid);
       if (alive) setLoad({ status: "ready", data: { profile, matches: history?.matches ?? [], lp: lp?.points ?? [] } });
     })().catch((err: unknown) => {
       console.error("accueil : profil", err);
@@ -164,7 +164,7 @@ function MeBody({
     );
   if (load.status === "error") {
     // Serveur injoignable : le compte lié et le dernier rang connu restent affichés, marqués « non actualisé ».
-    const cached = readRankCache(riotId);
+    const cached = readRankCache(riotId, account?.puuid);
     if (account || cached)
       return (
         <div className="home-me">
