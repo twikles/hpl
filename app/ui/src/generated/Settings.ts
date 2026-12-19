@@ -24,4 +24,9 @@ importSpells: boolean,
 /**
  * Import the item set. Absent des réglages anciens (= oui).
  */
-importItems: boolean, };
+importItems: boolean, 
+/**
+ * Notifications « Partie trouvée » et « Import fait » quand la fenêtre
+ * est cachée. Absent des réglages anciens (= oui).
+ */
+notifications: boolean, };

@@ -162,6 +162,15 @@ export default function Settings({ state }: { state?: AppState | null }) {
             />
           </div>
           <div className="field">
+            <label htmlFor="notifications">{t("notify.setting")}</label>
+            <input
+              id="notifications"
+              type="checkbox"
+              checked={form.notifications}
+              onChange={(e) => set("notifications", e.target.checked)}
+            />
+          </div>
+          <div className="field">
             <span className="field-name" id="import-parts-label">
               {t("importparts.label")}
             </span>
