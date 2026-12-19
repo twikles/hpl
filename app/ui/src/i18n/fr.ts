@@ -302,6 +302,8 @@ export const fr = {
   "account.list": "Comptes liés",
   "account.level": "Niveau {level}",
   "account.unranked": "Non classé",
+  "account.rankLoading": "Rang…",
+  "account.rankUnknown": "Rang inconnu",
   "account.stale": "non actualisé",
   "account.fromClient": "Compte du client",
   "account.remove": "Retirer {name}",

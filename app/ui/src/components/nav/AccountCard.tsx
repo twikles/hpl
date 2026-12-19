@@ -11,39 +11,51 @@ import GameIcon from "../GameIcon";
 import { CLOSE_KEY } from "./keys";
 
 /** Rang solo du compte actif : profil serveur, sinon cache local marqué « non actualisé ». */
-function useSoloRank(riotId: RiotId | null | undefined, puuid: string | undefined, revision: number): { rank: CachedRank | null; stale: boolean } {
+type Load = "loading" | "ready" | "failed";
+
+function useSoloRank(
+  riotId: RiotId | null | undefined,
+  puuid: string | undefined,
+  revision: number,
+): { rank: CachedRank | null; load: Load } {
   const bridge = useBridge();
   const [rank, setRank] = useState<CachedRank | null>(null);
-  const [stale, setStale] = useState(false);
+  const [load, setLoad] = useState<Load>("loading");
   const key = riotId ? `${riotId.gameName}#${riotId.tagLine}` : "";
   useEffect(() => {
     if (!riotId) {
       setRank(null);
-      setStale(false);
+      setLoad("ready");
       return;
     }
     let alive = true;
     setRank(readRankCache(riotId, puuid));
-    setStale(true);
+    setLoad("loading");
     bridge
       .getProfile(riotId.gameName, riotId.tagLine)
       .then((p) => {
         if (!alive) return;
         writeRankCache(riotId, p.solo, p.puuid);
         setRank({ entry: p.solo, atMs: Date.now() });
-        setStale(false);
+        setLoad("ready");
       })
-      .catch((err: unknown) => console.error("carte du compte : profil", err));
+      .catch((err: unknown) => {
+        // Serveur injoignable : le dernier rang connu reste affiché, marqué « non actualisé ».
+        console.error("carte du compte : profil", err);
+        if (alive) setLoad("failed");
+      });
     return () => {
       alive = false;
     };
     // `key` décrit le Riot ID.
   }, [bridge, key, revision]);
-  return { rank, stale };
+  return { rank, load };
 }
 
-function rankText(rank: CachedRank | null): string {
-  return rank?.entry ? `${rankLabel(rank.entry.tier, rank.entry.division)} · ${rank.entry.lp} LP` : t("account.unranked");
+function rankText(rank: CachedRank | null, load: Load): string {
+  // Tant que la lecture est en cours, ni « inconnu » ni « non classé » : cela clignoterait.
+  if (!rank) return load === "loading" ? t("account.rankLoading") : t("account.rankUnknown");
+  return rank.entry ? `${rankLabel(rank.entry.tier, rank.entry.division)} · ${rank.entry.lp} LP` : t("account.unranked");
 }
 
 function Row({ account, current, catalog, onPick, onRemove }: {
@@ -75,7 +87,7 @@ function Row({ account, current, catalog, onPick, onRemove }: {
 /** Carte du compte actif en bas du menu : rang, bascule, ajout et retrait de comptes liés. */
 export default function AccountCard({ catalog }: { catalog: Catalog | null }) {
   const accounts = useAccounts();
-  const { rank, stale } = useSoloRank(accounts?.active.riotId, accounts?.active.account?.puuid, accounts?.revision ?? 0);
+  const { rank, load } = useSoloRank(accounts?.active.riotId, accounts?.active.account?.puuid, accounts?.revision ?? 0);
   const [draft, setDraft] = useState("");
   const [invalid, setInvalid] = useState(false);
   const box = useRef<HTMLDivElement>(null);
@@ -133,8 +145,8 @@ export default function AccountCard({ catalog }: { catalog: Catalog | null }) {
               <span className="acc-name">{account.riotId.gameName}</span>
               <span className="muted mono">{t("account.level", { level: account.summonerLevel })}</span>
               <span className="mono">
-                {rankText(rank)}
-                {stale && rank && <span className="muted"> · {t("account.stale")}</span>}
+                {rankText(rank, load)}
+                {load === "failed" && <span className="muted"> · {t("account.stale")}</span>}
               </span>
             </>
           ) : (
