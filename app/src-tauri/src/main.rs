@@ -6,6 +6,7 @@
 //! lancement au démarrage et instance unique.
 
 mod commands;
+mod notify;
 mod settings;
 mod tray;
 mod updater;
@@ -263,6 +264,7 @@ fn setup(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>> {
     tauri::async_runtime::spawn(updater::run_periodic(app.handle().clone()));
 
     tray::setup(app)?;
+    notify::spawn(app.handle().clone());
     if updater::show_on_startup(std::env::args(), AUTOSTART_ARG, after_update) {
         show_main(app.handle());
     }
@@ -280,6 +282,7 @@ fn main() {
             MacosLauncher::LaunchAgent,
             Some(vec![AUTOSTART_ARG]),
         ))
+        .plugin(tauri_plugin_notification::init())
         .plugin(tauri_plugin_updater::Builder::new().build())
         .setup(setup)
         .on_window_event(|window, event| {
