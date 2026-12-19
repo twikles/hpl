@@ -4,17 +4,11 @@ import type { MatchScores } from "../../generated/MatchScores";
 import type { MatchSummary } from "../../generated/MatchSummary";
 import { pct } from "../../format";
 import { t, type TKey } from "../../i18n";
+import FilterBar from "../filters/FilterBar";
+import { QUEUE_IDS, useFilters } from "../../filters";
 import { useHistory } from "./history-source";
 import Sparkline from "./Sparkline";
 import { buildTiles, gamesOf, MIN_GAMES, RECENT, WINDOW, type MetricId, type Tile } from "./tiles-format";
-
-const QUEUES: readonly { ids: readonly number[] | null; label: TKey }[] = [
-  { ids: null, label: "tiles.queue.all" },
-  { ids: [420], label: "tiles.queue.solo" },
-  { ids: [440], label: "tiles.queue.flex" },
-  { ids: [450], label: "tiles.queue.aram" },
-  { ids: [400, 430], label: "tiles.queue.normal" },
-];
 
 const LABEL: Record<MetricId, TKey> = {
   score: "tiles.score",
@@ -79,7 +73,8 @@ interface Props {
 /** Tableau de bord à tuiles : les 30 dernières parties du joueur (file au choix), calculées depuis l'historique. */
 export default function Tiles({ puuid }: Props) {
   const bridge = useBridge();
-  const [queue, setQueue] = useState<readonly number[] | null>(null);
+  const filters = useFilters();
+  const queue = QUEUE_IDS[filters.queue];
   const src = useHistory(puuid);
   const [nonce, setNonce] = useState(0);
   const key = `${puuid}:${queue?.join("+") ?? "all"}:${nonce}`;
@@ -120,24 +115,34 @@ export default function Tiles({ puuid }: Props) {
     };
   }, [bridge, puuid, queue, key, sharedStatus, sharedPage]);
   const current = load.key === key ? load : null;
-  const tiles = useMemo(
-    () => (current?.status === "ready" ? buildTiles(gamesOf(current.matches, puuid, current.scores)) : []),
+  const champions = useMemo(
+    () =>
+      current?.status === "ready"
+        ? [...new Set(current.matches.flatMap((m) => m.participants.filter((p) => p.puuid === puuid).map((p) => p.championName)))].sort()
+        : [],
     [current, puuid],
   );
+  const { champion, result } = filters;
+  const tiles = useMemo(() => {
+    if (current?.status !== "ready") return [];
+    // Champion et résultat filtrent les parties chargées (comme dans l'Historique).
+    const picked = current.matches.filter((m) => {
+      const me = m.participants.find((p) => p.puuid === puuid);
+      if (!me) return false;
+      if (champion && me.championName !== champion) return false;
+      return result === "all" || (!m.remake && me.win === (result === "win"));
+    });
+    return buildTiles(gamesOf(picked, puuid, current.scores));
+  }, [current, puuid, champion, result]);
+  const untouched = filters.queue === "all" && champion === "" && result === "all";
   // Sans filtre et sans assez de parties, la section n'a rien à dire : elle disparaît.
-  if (queue === null && current?.status === "ready" && tiles.length === 0) return null;
+  if (untouched && current?.status === "ready" && tiles.length === 0) return null;
   return (
     <section className="card tiles" aria-label={t("tiles.title")}>
       <div className="card-head">
         <span className="label">{t("tiles.titleWindow", { n: WINDOW })}</span>
-        <div className="tiles-queues" role="group" aria-label={t("tiles.queues")}>
-          {QUEUES.map((q) => (
-            <button key={q.label} type="button" className="seg" aria-pressed={queue === q.ids} onClick={() => setQueue(q.ids)}>
-              {t(q.label)}
-            </button>
-          ))}
-        </div>
       </div>
+      <FilterBar champions={champions} />
       {!current || current.status === "loading" ? (
         <p role="status" className="muted">
           {t("tiles.loading")}

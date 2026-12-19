@@ -1,6 +1,8 @@
 import { useEffect, useState } from "react";
 import { useBridge } from "../bridge";
 import MatchRow from "../components/profile/MatchRow";
+import FilterBar from "../components/filters/FilterBar";
+import { QUEUE_IDS, useFilters } from "../filters";
 import PlayerSearch from "../components/profile/PlayerSearch";
 import Skel from "../components/Skeleton";
 import { t } from "../i18n";
@@ -18,17 +20,6 @@ interface Props {
   onBack(): void;
   onSettings(): void;
 }
-
-/** Files proposées ; l'identifiant est celui du `queue=` de match-v5. */
-const QUEUE_FILTERS: { id: number; label: string }[] = [
-  { id: 420, label: t("queue.soloDuo") },
-  { id: 440, label: t("queue.flex") },
-  { id: 450, label: "ARAM" },
-  { id: 400, label: t("queue.normal") },
-  { id: 430, label: t("queue.blind") },
-];
-
-type ResultFilter = "all" | "win" | "loss";
 
 /** Résultat du joueur dans la partie ; `null` s'il n'y figure pas ou si elle est annulée. */
 function won(m: MatchSummary, puuid: string): boolean | null {
@@ -67,9 +58,11 @@ export default function History({ player, catalog, onSearch, onBack, onSettings 
   const puuid = player.status === "ready" ? player.profile?.puuid : undefined;
   const [pages, setPages] = useState<Pages | null>(null);
   // File : demandée à Riot (recharge). Champion et résultat : filtrent les parties déjà chargées.
-  const [queue, setQueue] = useState<number | null>(null);
-  const [champion, setChampion] = useState("");
-  const [result, setResult] = useState<ResultFilter>("all");
+  const filters = useFilters();
+  const { champion, result } = filters;
+  const ids = QUEUE_IDS[filters.queue];
+  // Une seule file : demandée au serveur ; « Normale » (plusieurs identifiants) : filtrée ici sur l'historique complet.
+  const queue = ids && ids.length === 1 ? ids[0]! : null;
 
   const load = (who: string, start: number, q: number | null) => {
     setPages((p) =>
@@ -105,9 +98,6 @@ export default function History({ player, catalog, onSearch, onBack, onSettings 
   };
 
   useEffect(() => {
-    // Les champions listés dépendent des parties chargées : repartir de zéro.
-    setChampion("");
-    setResult("all");
     if (puuid) load(puuid, 0, queue);
     // `load` ne dépend que du bridge.
   }, [bridge, puuid, queue]);
@@ -122,6 +112,7 @@ export default function History({ player, catalog, onSearch, onBack, onSettings 
     : [];
   const shown = current
     ? current.matches.filter((m) => {
+        if (ids && ids.length > 1 && !ids.includes(m.queueId)) return false;
         if (champion && !m.participants.some((p) => p.puuid === puuid && p.championName === champion)) return false;
         if (result === "all") return true;
         return won(m, current.puuid) === (result === "win");
@@ -222,46 +213,7 @@ export default function History({ player, catalog, onSearch, onBack, onSettings 
           </span>
         )}
       </div>
-      {player.status === "ready" && (
-        <div className="history-filters" role="group" aria-label={t("history.filters")}>
-          <select
-            className="text-input"
-            aria-label={t("history.filter.queue")}
-            value={queue ?? ""}
-            onChange={(e) => setQueue(e.target.value === "" ? null : Number(e.target.value))}
-          >
-            <option value="">{t("history.filter.allQueues")}</option>
-            {QUEUE_FILTERS.map((q) => (
-              <option key={q.id} value={q.id}>
-                {q.label}
-              </option>
-            ))}
-          </select>
-          <select
-            className="text-input"
-            aria-label={t("history.filter.champion")}
-            value={champion}
-            onChange={(e) => setChampion(e.target.value)}
-          >
-            <option value="">{t("history.filter.allChampions")}</option>
-            {champions.map((c) => (
-              <option key={c} value={c}>
-                {c}
-              </option>
-            ))}
-          </select>
-          <select
-            className="text-input"
-            aria-label={t("history.filter.result")}
-            value={result}
-            onChange={(e) => setResult(e.target.value as ResultFilter)}
-          >
-            <option value="all">{t("history.filter.allResults")}</option>
-            <option value="win">{t("history.filter.wins")}</option>
-            <option value="loss">{t("history.filter.losses")}</option>
-          </select>
-        </div>
-      )}
+      {player.status === "ready" && <FilterBar champions={champions} />}
       <div className="history-body">{body}</div>
     </main>
   );

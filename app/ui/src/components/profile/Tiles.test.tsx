@@ -5,6 +5,7 @@ import { BridgeContext } from "../../bridge";
 import { ME_PUUID, sampleHistory, sampleMatch, withScores } from "../../fixtures";
 import type { HistoryPage } from "../../generated/HistoryPage";
 import { fakeBridge } from "../../testing";
+import { FiltersProvider } from "../../filters";
 import Tiles from "./Tiles";
 import { average, buildTiles, gamesOf, perGame, type Game } from "./tiles-format";
 
@@ -84,7 +85,9 @@ describe("calcul des tuiles", () => {
 const wrap = (bridge: ReturnType<typeof fakeBridge>, puuid = ME_PUUID) =>
   render(
     <BridgeContext.Provider value={bridge}>
-      <Tiles puuid={puuid} />
+      <FiltersProvider resetKey={0}>
+        <Tiles puuid={puuid} />
+      </FiltersProvider>
     </BridgeContext.Provider>,
   );
 const bridge = () => fakeBridge(null);
@@ -106,16 +109,16 @@ describe("tuiles", () => {
     const b = bridge();
     wrap(b);
     await screen.findByRole("list");
-    await userEvent.click(screen.getByRole("button", { name: "ARAM" }));
+    await userEvent.selectOptions(screen.getByLabelText("File"), "aram");
     await waitFor(() => expect(b.getHistory).toHaveBeenCalledWith(ME_PUUID, 0, 450));
-    expect(screen.getByRole("button", { name: "ARAM" })).toHaveAttribute("aria-pressed", "true");
+    expect(screen.getByLabelText("File")).toHaveValue("aram");
   });
 
   it("la file Normale couvre 400 et 430, fusionnées", async () => {
     const b = bridge();
     wrap(b);
     await screen.findByRole("list");
-    await userEvent.click(screen.getByRole("button", { name: "Normale" }));
+    await userEvent.selectOptions(screen.getByLabelText("File"), "normal");
     await waitFor(() => {
       expect(b.getHistory).toHaveBeenCalledWith(ME_PUUID, 0, 400);
       expect(b.getHistory).toHaveBeenCalledWith(ME_PUUID, 0, 430);
@@ -131,9 +134,9 @@ describe("tuiles", () => {
     );
     wrap(b);
     await screen.findByRole("list");
-    await userEvent.click(screen.getByRole("button", { name: "ARAM" }));
+    await userEvent.selectOptions(screen.getByLabelText("File"), "aram");
     expect(await screen.findByText(/Pas assez de parties dans cette file/)).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Toutes" })).toBeInTheDocument();
+    expect(screen.getByLabelText("File")).toBeInTheDocument();
   });
 
   it("section masquée sans filtre quand il y a moins de 3 parties", async () => {
@@ -142,6 +145,16 @@ describe("tuiles", () => {
     const { container } = wrap(b);
     await waitFor(() => expect(b.getHistory).toHaveBeenCalled());
     await waitFor(() => expect(container).toBeEmptyDOMElement());
+  });
+
+  it("le filtre résultat s'applique aux tuiles : seules les défaites comptent, filtre conservé", async () => {
+    const b = bridge();
+    wrap(b);
+    await screen.findByRole("list");
+    await userEvent.selectOptions(screen.getByLabelText("Résultat"), "loss");
+    const list = await screen.findByRole("list");
+    expect(within(list).getAllByRole("listitem").length).toBeGreaterThan(0);
+    expect(screen.getByLabelText("Résultat")).toHaveValue("loss");
   });
 
   it("historique en échec : alerte puis nouvel essai", async () => {
@@ -160,7 +173,9 @@ describe("tuiles", () => {
     const { rerender } = wrap(b, "p-old");
     rerender(
       <BridgeContext.Provider value={b}>
-        <Tiles puuid="p-new" />
+        <FiltersProvider resetKey={0}>
+          <Tiles puuid="p-new" />
+        </FiltersProvider>
       </BridgeContext.Provider>,
     );
     pending["p-new"]!({ ...sampleHistory(0, "p-new"), hasMore: false });
