@@ -1,0 +1,257 @@
+//! Tier list: pure computation from per-patch figures, plus a small TTL cache.
+//!
+//! HPL formula (own to this project):
+//!
+//! * `score = wilson_lower(wins, games) + PICK_WEIGHT * min(pick_rate, PICK_CAP)`
+//!   where `wilson_lower` is the lower bound of the 95 % Wilson interval of
+//!   the win rate. A champion with few games gets a lower bound far under its
+//!   raw win rate, so a lucky 8-for-10 never tops a proven 53 % on 5 000
+//!   games. The pick rate (capped, so one pick-fest does not dominate) breaks
+//!   ties in favour of what is actually played.
+//! * Grades come from the position inside the same role: the best 10 % are S,
+//!   the next 20 % A, the next 40 % B, the next 20 % C, the last 10 % D
+//!   (at least one S for a non-empty role).
+//! * Champions under `min_games` are left out.
+//! * Deltas compare with the previous patch (same champion, role and rank
+//!   range) and are `None` when it is missing or itself under `min_games`.
+
+use std::collections::HashMap;
+use std::sync::{Arc, Mutex};
+use std::time::{Duration, Instant};
+
+use hpl_shared::{Role, TierEntry, TierGrade, ROLES};
+
+use crate::db::PatchFigures;
+
+/// z of the 95 % confidence interval.
+const WILSON_Z: f64 = 1.96;
+/// Weight of the pick rate in the score.
+const PICK_WEIGHT: f64 = 0.1;
+/// Pick rate above which more picks no longer raise the score.
+const PICK_CAP: f64 = 0.3;
+
+/// How long a computed answer is reused.
+pub const CACHE_TTL: Duration = Duration::from_secs(10 * 60);
+
+/// Lower bound of the Wilson score interval of `wins` out of `games`.
+pub fn wilson_lower(wins: u64, games: u64) -> f64 {
+    if games == 0 {
+        return 0.0;
+    }
+    let n = games as f64;
+    let p = (wins as f64 / n).clamp(0.0, 1.0);
+    let z2 = WILSON_Z * WILSON_Z;
+    let centre = p + z2 / (2.0 * n);
+    let margin = WILSON_Z * ((p * (1.0 - p) + z2 / (4.0 * n)) / n).sqrt();
+    ((centre - margin) / (1.0 + z2 / n)).max(0.0)
+}
+
+/// HPL score of a champion in a role.
+pub fn score(wins: u64, games: u64, pick_rate: f64) -> f64 {
+    wilson_lower(wins, games) + PICK_WEIGHT * pick_rate.min(PICK_CAP)
+}
+
+fn grade_at(index: usize, len: usize) -> TierGrade {
+    // Share of the list already passed, in 0..1.
+    let share = index as f64 / len as f64;
+    match share {
+        s if s < 0.10 => TierGrade::S,
+        s if s < 0.30 => TierGrade::A,
+        s if s < 0.70 => TierGrade::B,
+        s if s < 0.90 => TierGrade::C,
+        _ => TierGrade::D,
+    }
+}
+
+fn ratio(n: u64, d: u64) -> f64 {
+    if d == 0 {
+        0.0
+    } else {
+        n as f64 / d as f64
+    }
+}
+
+/// Entries of the tier list, best first (ties by champion id for a stable order).
+pub fn compute(
+    current: &PatchFigures,
+    previous: Option<&PatchFigures>,
+    min_games: u32,
+) -> Vec<TierEntry> {
+    let min = u64::from(min_games);
+    let prev: HashMap<(u32, Role), (f64, f64)> = previous
+        .map(|p| {
+            p.picks
+                .iter()
+                .filter(|c| c.games >= min && c.games > 0)
+                .map(|c| {
+                    (
+                        (c.champion_id, c.role),
+                        (ratio(c.wins, c.games), ratio(c.games, p.matches)),
+                    )
+                })
+                .collect()
+        })
+        .unwrap_or_default();
+    let mut out = Vec::new();
+    for role in ROLES {
+        let mut list: Vec<TierEntry> = current
+            .picks
+            .iter()
+            .filter(|c| c.role == role && c.games >= min && c.games > 0)
+            .map(|c| {
+                let win_rate = ratio(c.wins, c.games);
+                let pick_rate = ratio(c.games, current.matches);
+                let before = prev.get(&(c.champion_id, c.role));
+                TierEntry {
+                    champion_id: c.champion_id,
+                    role,
+                    games: u32::try_from(c.games).unwrap_or(u32::MAX),
+                    win_rate,
+                    pick_rate,
+                    ban_rate: ratio(
+                        current.bans.get(&c.champion_id).copied().unwrap_or(0),
+                        current.matches,
+                    ),
+                    grade: TierGrade::D,
+                    score: score(c.wins, c.games, pick_rate),
+                    win_rate_delta: before.map(|(w, _)| win_rate - w),
+                    pick_rate_delta: before.map(|(_, p)| pick_rate - p),
+                }
+            })
+            .collect();
+        list.sort_by(|a, b| {
+            b.score
+                .total_cmp(&a.score)
+                .then(a.champion_id.cmp(&b.champion_id))
+        });
+        let len = list.len();
+        for (i, e) in list.iter_mut().enumerate() {
+            e.grade = grade_at(i, len);
+        }
+        out.extend(list);
+    }
+    out
+}
+
+/// Answers kept for [`CACHE_TTL`], keyed by the request.
+pub struct TtlCache<V> {
+    entries: Mutex<HashMap<String, (Instant, Arc<V>)>>,
+}
+
+impl<V> Default for TtlCache<V> {
+    fn default() -> Self {
+        Self {
+            entries: Mutex::new(HashMap::new()),
+        }
+    }
+}
+
+impl<V> TtlCache<V> {
+    pub fn get(&self, key: &str) -> Option<Arc<V>> {
+        let map = self.entries.lock().unwrap_or_else(|e| e.into_inner());
+        map.get(key)
+            .filter(|(at, _)| at.elapsed() < CACHE_TTL)
+            .map(|(_, v)| v.clone())
+    }
+
+    /// Stores `value`, dropping expired entries so the map stays small.
+    pub fn put(&self, key: String, value: Arc<V>) {
+        let mut map = self.entries.lock().unwrap_or_else(|e| e.into_inner());
+        map.retain(|_, (at, _)| at.elapsed() < CACHE_TTL);
+        map.insert(key, (Instant::now(), value));
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::db::RoleCount;
+
+    fn pick(champion_id: u32, role: Role, games: u64, wins: u64) -> RoleCount {
+        RoleCount {
+            champion_id,
+            role,
+            games,
+            wins,
+        }
+    }
+
+    fn figures(matches: u64, picks: Vec<RoleCount>) -> PatchFigures {
+        PatchFigures {
+            matches,
+            picks,
+            bans: HashMap::from([(1, 50)]),
+        }
+    }
+
+    #[test]
+    fn wilson_punishes_small_samples() {
+        assert_eq!(wilson_lower(0, 0), 0.0);
+        let small = wilson_lower(8, 10);
+        let big = wilson_lower(2650, 5000);
+        assert!(small < 0.5, "{small}");
+        assert!(big > 0.51 && big < 0.53, "{big}");
+        assert!(big > small);
+        assert!((0.0..=1.0).contains(&wilson_lower(10, 10)));
+    }
+
+    #[test]
+    fn orders_by_score_and_excludes_small_samples() {
+        let cur = figures(
+            1000,
+            vec![
+                pick(1, Role::Mid, 300, 165), // 55 %
+                pick(2, Role::Mid, 300, 150), // 50 %
+                pick(3, Role::Mid, 20, 19),   // lucky but under the minimum
+                pick(4, Role::Mid, 120, 70),  // 58 % on fewer games
+                pick(5, Role::Top, 200, 100),
+            ],
+        );
+        let list = compute(&cur, None, 100);
+        let mids: Vec<u32> = list
+            .iter()
+            .filter(|e| e.role == Role::Mid)
+            .map(|e| e.champion_id)
+            .collect();
+        assert_eq!(mids, vec![1, 4, 2]);
+        assert!(!list.iter().any(|e| e.champion_id == 3));
+        // The best of a role is S, the worst of a long enough list is D.
+        let e1 = list.iter().find(|e| e.champion_id == 1).unwrap();
+        assert_eq!(e1.grade, TierGrade::S);
+        assert!((e1.pick_rate - 0.3).abs() < 1e-9);
+        assert!((e1.ban_rate - 0.05).abs() < 1e-9);
+        assert!((e1.win_rate - 0.55).abs() < 1e-9);
+    }
+
+    #[test]
+    fn grades_follow_the_position_in_the_role() {
+        let picks: Vec<RoleCount> = (1..=10)
+            .map(|i| pick(i, Role::Adc, 200, 120 - u64::from(i)))
+            .collect();
+        let list = compute(&figures(2000, picks), None, 100);
+        let grades: Vec<TierGrade> = list.iter().map(|e| e.grade).collect();
+        use TierGrade::*;
+        assert_eq!(grades, vec![S, A, A, B, B, B, B, C, C, D]);
+    }
+
+    #[test]
+    fn delta_is_none_without_a_usable_previous_patch_and_exact_with_one() {
+        let cur = figures(1000, vec![pick(1, Role::Mid, 200, 110)]);
+        assert_eq!(compute(&cur, None, 100)[0].win_rate_delta, None);
+        // Previous patch with too few games for that champion: no delta either.
+        let thin = figures(1000, vec![pick(1, Role::Mid, 10, 5)]);
+        assert_eq!(compute(&cur, Some(&thin), 100)[0].pick_rate_delta, None);
+        let prev = figures(500, vec![pick(1, Role::Mid, 100, 50)]);
+        let e = &compute(&cur, Some(&prev), 100)[0];
+        assert!((e.win_rate_delta.unwrap() - 0.05).abs() < 1e-9);
+        assert!((e.pick_rate_delta.unwrap() - 0.0).abs() < 1e-9);
+    }
+
+    #[test]
+    fn cache_returns_fresh_entries_only() {
+        let c: TtlCache<u32> = TtlCache::default();
+        assert!(c.get("a").is_none());
+        c.put("a".into(), Arc::new(1));
+        assert_eq!(*c.get("a").unwrap(), 1);
+    }
+}

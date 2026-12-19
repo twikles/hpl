@@ -1,0 +1,128 @@
+//! Meta endpoints computed over all the stored games: `GET /v1/tierlist`.
+
+use std::collections::HashMap;
+use std::sync::Arc;
+
+use axum::extract::{Query, State};
+use axum::response::{IntoResponse, Response};
+use axum::routing::get;
+use axum::{Json, Router};
+use hpl_shared::{Bracket, Role, Tier, TierListResponse, TierRange};
+
+use super::{ApiError, AppDeps};
+use crate::db::Repo;
+use crate::tierlist::compute;
+
+pub fn routes() -> Router<AppDeps> {
+    Router::new().route("/tierlist", get(tierlist))
+}
+
+fn patch_key(p: &str) -> Option<(u32, u32)> {
+    let (a, b) = p.split_once('.')?;
+    Some((a.parse().ok()?, b.parse().ok()?))
+}
+
+/// Every patch with data (stored or archived), newest first.
+pub(super) fn known_patches(repo: &Repo) -> Result<Vec<String>, ApiError> {
+    let mut all = repo.patches()?;
+    for p in repo.archived_patches()? {
+        if !all.contains(&p) {
+            all.push(p);
+        }
+    }
+    all.sort_by_key(|p| std::cmp::Reverse(patch_key(p)));
+    Ok(all)
+}
+
+/// Newest known patch older than `patch`.
+pub(super) fn previous_of(patch: &str, known: &[String]) -> Option<String> {
+    let cur = patch_key(patch)?;
+    known
+        .iter()
+        .filter(|p| patch_key(p).is_some_and(|k| k < cur))
+        .max_by_key(|p| patch_key(p))
+        .cloned()
+}
+
+/// `tier=` (default DIAMOND, like `/v1/stats`) and `max=` (default unbounded).
+pub(super) fn parse_range(q: &HashMap<String, String>) -> Result<TierRange, Response> {
+    let bad = || ApiError::BadRequest.into_response();
+    let min = match q.get("tier") {
+        None => Bracket::Diamond,
+        Some(t) => Bracket::parse(t).ok_or_else(bad)?,
+    };
+    let max = match q.get("max") {
+        None => None,
+        Some(t) => match Tier::from_riot(t) {
+            Some(t) if t >= min.min_tier() => Some(t),
+            _ => return Err(bad()),
+        },
+    };
+    Ok(TierRange { min, max })
+}
+
+async fn tierlist(
+    State(deps): State<AppDeps>,
+    Query(q): Query<HashMap<String, String>>,
+) -> Result<Json<TierListResponse>, Response> {
+    let bad = || ApiError::BadRequest.into_response();
+    let role = match q.get("role") {
+        None => None,
+        Some(r) => Some(
+            serde_json::from_value::<Role>(serde_json::Value::String(r.clone()))
+                .map_err(|_| bad())?,
+        ),
+    };
+    let range = parse_range(&q)?;
+    let wanted = q.get("patch").cloned();
+    let key = format!("{wanted:?}|{role:?}|{range:?}");
+    if let Some(hit) = deps.stats.tierlists.get(&key) {
+        return Ok(Json((*hit).clone()));
+    }
+    let current = deps
+        .ddragon
+        .current_patch()
+        .await
+        .ok()
+        .filter(|p| !p.is_empty());
+    let repo = deps.repo.clone();
+    let min_games = deps.cfg.min_games;
+    let out = tokio::task::spawn_blocking(move || {
+        let known = known_patches(&repo)?;
+        let patch = match wanted {
+            Some(p) if known.contains(&p) => p,
+            Some(_) => return Ok(None),
+            None => match current {
+                Some(c) if known.contains(&c) => c,
+                _ => match known.first() {
+                    Some(p) => p.clone(),
+                    None => String::new(),
+                },
+            },
+        };
+        let previous = previous_of(&patch, &known);
+        let cur = repo.patch_figures(&patch, range, role)?;
+        let prev = match &previous {
+            Some(p) => Some(repo.patch_figures(p, range, role)?),
+            None => None,
+        };
+        Ok::<_, ApiError>(Some(TierListResponse {
+            entries: compute(&cur, prev.as_ref(), min_games),
+            matches: cur.matches,
+            patch,
+            previous_patch: previous,
+            role,
+            bracket: range.min,
+            bracket_max: range.max,
+        }))
+    })
+    .await
+    .map_err(|e| ApiError::from(e).into_response())?
+    .map_err(IntoResponse::into_response)?;
+    let Some(resp) = out else {
+        return Err(bad());
+    };
+    let resp = Arc::new(resp);
+    deps.stats.tierlists.put(key, resp.clone());
+    Ok(Json((*resp).clone()))
+}
