@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { useBridge } from "./bridge";
 import Backdrop from "./components/Backdrop";
 import Header from "./components/Header";
+import Sidebar from "./components/nav/Sidebar";
 import { splashUrl } from "./format";
 import type { AppState } from "./generated/AppState";
 import type { RiotId } from "./generated/RiotId";
@@ -58,10 +59,13 @@ export default function App({ initialTab = "selection" }: { initialTab?: Tab }) 
   return (
     <div className="app">
       <Backdrop url={inSelect ? splashUrl(state?.labels) : null} />
-      <Header state={state} tab={tab} onTab={onTab} />
-      {TABS.filter((def) => def.id === tab).map(({ id, component: Screen }) => (
-        <Screen key={id} {...screenProps} />
-      ))}
+      <Header state={state} />
+      <div className="body">
+        <Sidebar tab={tab} onTab={onTab} />
+        {TABS.filter((def) => def.id === tab).map(({ id, component: Screen }) => (
+          <Screen key={id} {...screenProps} />
+        ))}
+      </div>
     </div>
   );
 }

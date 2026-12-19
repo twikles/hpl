@@ -9,7 +9,7 @@ import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import App from "./App";
 import { BridgeContext, type Bridge } from "./bridge";
-import type { Tab } from "./components/Header";
+import type { Tab } from "./tabs";
 import {
   sampleCatalog,
   sampleHistory,
