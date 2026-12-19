@@ -7,7 +7,9 @@ use axum::extract::{Query, State};
 use axum::response::{IntoResponse, Response};
 use axum::routing::get;
 use axum::{Json, Router};
-use hpl_shared::{Bracket, HomeResponse, PatchChanges, Role, Tier, TierListResponse, TierRange};
+use hpl_shared::{
+    Bracket, ChampionRotation, HomeResponse, PatchChanges, Role, Tier, TierListResponse, TierRange,
+};
 
 use super::stats::{CrawlSnapshot, HomeCached};
 use super::{ApiError, AppDeps};
@@ -19,6 +21,7 @@ pub fn routes() -> Router<AppDeps> {
         .route("/tierlist", get(tierlist))
         .route("/home", get(home))
         .route("/patch-changes", get(patch_changes))
+        .route("/rotation", get(rotation))
 }
 
 fn patch_key(p: &str) -> Option<(u32, u32)> {
@@ -142,6 +145,18 @@ async fn patch_changes(State(deps): State<AppDeps>) -> Result<Json<PatchChanges>
         .await
         .map_err(|_| ApiError::Unavailable.into_response())?;
     Ok(Json((*changes).clone()))
+}
+
+/// `GET /v1/rotation`: the free champion rotation (one Riot call a day at
+/// most, cached by the service).
+async fn rotation(State(deps): State<AppDeps>) -> Result<Json<ChampionRotation>, Response> {
+    match deps.rotation.rotation().await {
+        Ok(r) => Ok(Json(r)),
+        Err(e) => {
+            tracing::warn!("rotation gratuite : {}", crate::error_chain(&e));
+            Err(ApiError::Unavailable.into_response())
+        }
+    }
 }
 
 /// `GET /v1/home?tier=&max=`: everything the home screen needs, in one call.

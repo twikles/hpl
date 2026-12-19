@@ -10,6 +10,7 @@ pub mod ladder;
 pub mod patch_diff;
 pub mod player;
 pub mod riot;
+pub mod rotation;
 pub mod tierlist;
 pub mod types;
 

@@ -6,7 +6,8 @@
 //! server...); a `400` (a filter the server does not know) is a `Server` error.
 
 use hpl_shared::{
-    HomeResponse, LadderResponse, ProfileErrorKind, Settings, TierListResponse, API_KEY_HEADER,
+    ChampionRotation, HomeResponse, LadderResponse, PatchChanges, ProfileErrorKind, Settings,
+    TierListResponse, API_KEY_HEADER,
 };
 use serde::de::DeserializeOwned;
 use std::sync::{Arc, RwLock};
@@ -149,5 +150,15 @@ impl MetaClient {
             &[("queue", queue), ("role", role), ("region", region)],
         )
         .await
+    }
+
+    /// Free champion rotation (the server calls Riot at most once a day).
+    pub async fn rotation(&self) -> Result<ChampionRotation, ProfileErrorKind> {
+        self.get(&["v1", "rotation"], &[]).await
+    }
+
+    /// What changed between the current patch and the previous one.
+    pub async fn patch_changes(&self) -> Result<PatchChanges, ProfileErrorKind> {
+        self.get(&["v1", "patch-changes"], &[]).await
     }
 }

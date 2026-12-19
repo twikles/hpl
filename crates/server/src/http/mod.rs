@@ -23,6 +23,7 @@ use crate::db::{DbError, Repo};
 use crate::ddragon::DDragon;
 use crate::player::service::PlayerQueries;
 use crate::riot::rate_limiter::RateLimiter;
+use crate::rotation::RotationQueries;
 
 pub use stats::StatsService;
 
@@ -70,6 +71,7 @@ pub struct AppDeps {
     pub limiter: Arc<RateLimiter>,
     pub cfg: Arc<Config>,
     pub players: Arc<dyn PlayerQueries>,
+    pub rotation: Arc<dyn RotationQueries>,
 }
 
 pub fn router(deps: AppDeps) -> Router {
