@@ -49,6 +49,10 @@ fn player_error(e: PlayerError, riot_id: Option<&RiotId>) -> Response {
     }
 }
 
+/// Queues accepted by `queue=` (match-v5 ids): normal draft, solo/duo, blind,
+/// flex, ARAM, quickplay, Clash, URF, Arena.
+const KNOWN_QUEUES: [u32; 9] = [400, 420, 430, 440, 450, 490, 700, 900, 1700];
+
 /// A puuid as Riot issues them (78 characters of base64url).
 fn valid_puuid(p: &str) -> bool {
     (1..=100).contains(&p.len())
@@ -92,7 +96,7 @@ async fn history(
     let queue = match q.get("queue") {
         None => None,
         Some(v) => match v.parse::<u32>() {
-            Ok(n) if n <= 10_000 => Some(n),
+            Ok(n) if KNOWN_QUEUES.contains(&n) => Some(n),
             _ => return Err(bad_request("Paramètre queue invalide.")),
         },
     };

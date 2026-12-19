@@ -65,6 +65,7 @@ export const fr = {
   // Files de jeu
   "queue.custom": "Personnalisée",
   "queue.normal": "Normale",
+  "queue.blind": "Normale à l'aveugle",
   "queue.soloDuo": "Classée solo/duo",
   "queue.flex": "Classée flexible",
   "queue.quick": "Partie rapide",

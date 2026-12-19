@@ -24,6 +24,7 @@ const QUEUE_FILTERS: { id: number; label: string }[] = [
   { id: 440, label: t("queue.flex") },
   { id: 450, label: "ARAM" },
   { id: 400, label: t("queue.normal") },
+  { id: 430, label: t("queue.blind") },
 ];
 
 type ResultFilter = "all" | "win" | "loss";
@@ -101,6 +102,9 @@ export default function History({ player, catalog, onSearch, onBack, onSettings 
   };
 
   useEffect(() => {
+    // Les champions listés dépendent des parties chargées : repartir de zéro.
+    setChampion("");
+    setResult("all");
     if (puuid) load(puuid, 0, queue);
     // `load` ne dépend que du bridge.
   }, [bridge, puuid, queue]);
