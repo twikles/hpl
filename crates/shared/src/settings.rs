@@ -122,8 +122,16 @@ impl Settings {
         });
         match known {
             Some(a) => {
+                // Riot ID renamed since the last link: keep the active slot on it.
+                let was_active = self
+                    .active_account
+                    .as_ref()
+                    .is_some_and(|active| active.same_as(&a.riot_id));
                 let origin = a.origin;
                 *a = LinkedAccount { origin, ..account };
+                if was_active {
+                    self.active_account = Some(a.riot_id.clone());
+                }
                 false
             }
             None => {
@@ -157,6 +165,12 @@ impl Settings {
         self.accounts.retain(|a| !a.riot_id.same_as(riot_id));
         if self.accounts.len() == before {
             return false;
+        }
+        // The legacy setting must not bring the account back (`migrate_accounts`).
+        if self.accounts.is_empty()
+            || RiotId::parse(&self.my_riot_id).is_some_and(|m| m.same_as(riot_id))
+        {
+            self.my_riot_id.clear();
         }
         let active_gone = self
             .active_account
@@ -356,6 +370,35 @@ mod tests {
         assert!(s.remove_account(&RiotId::parse("Bravo#EUW").unwrap()));
         assert_eq!(s.active_account, None);
         assert_eq!(s.active_account_entry(), None);
+    }
+
+    #[test]
+    fn removed_migrated_account_stays_removed() {
+        let mut s = Settings {
+            my_riot_id: "Le Héros#EUW".into(),
+            ..Settings::default()
+        };
+        s.migrate_accounts();
+        assert!(s.remove_account(&RiotId::parse("Le Héros#EUW").unwrap()));
+        // Settings are reloaded (and migrated) at every start and save.
+        let json = serde_json::to_string(&s).unwrap();
+        let mut back: Settings = serde_json::from_str(&json).unwrap();
+        back.migrate_accounts();
+        assert!(back.accounts.is_empty() && back.active_account.is_none());
+        assert_eq!(back.my_riot_id, "");
+    }
+
+    #[test]
+    fn renamed_active_account_stays_active() {
+        let mut s = Settings::default();
+        s.link_account(account("Alpha", AccountOrigin::Client, 1));
+        // Same puuid, new Riot ID.
+        let mut renamed = account("Alpha", AccountOrigin::Client, 2);
+        renamed.riot_id = RiotId::parse("Nouveau#EUW").unwrap();
+        assert!(!s.link_account(renamed));
+        assert_eq!(s.accounts.len(), 1);
+        assert_eq!(s.active_account, Some(s.accounts[0].riot_id.clone()));
+        assert_eq!(s.active_account.as_ref().unwrap().game_name, "Nouveau");
     }
 
     #[test]
