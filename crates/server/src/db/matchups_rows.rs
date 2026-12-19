@@ -1,0 +1,175 @@
+//! Lane duels from the stored games: the opponent of a player is the player
+//! of the same match and the same role who lost when he won (and conversely).
+//! No team column is needed (it is arbitrary on rows stored before v4).
+
+use hpl_shared::{Role, TierRange};
+use rusqlite::params;
+
+use super::{rank_bounds, role_str, Repo, Result};
+
+/// Games of the champion against one opponent champion.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct DuelCount {
+    pub opponent_id: u32,
+    pub games: u64,
+    pub wins: u64,
+}
+
+impl Repo {
+    /// Duels of `champion_id` in `role` on `patch` in `range`, per opponent.
+    /// Index use: `idx_builds_tier` for the champion's rows, the primary key
+    /// `(match_id, champion_id)` for the opponents.
+    pub fn duel_counts(
+        &self,
+        patch: &str,
+        champion_id: u32,
+        role: Role,
+        range: impl Into<TierRange>,
+    ) -> Result<Vec<DuelCount>> {
+        let (lo, hi) = rank_bounds(range);
+        let conn = self.lock();
+        let mut st = conn.prepare_cached(
+            "SELECT b.champion_id, COUNT(*), SUM(a.win)
+             FROM builds a JOIN builds b
+               ON b.match_id = a.match_id AND b.role = a.role AND b.win <> a.win
+             WHERE a.patch = ?1 AND a.champion_id = ?2 AND a.role = ?3
+               AND a.tier_rank BETWEEN ?4 AND ?5
+               -- A match where a team has two players of that role (bad data)
+               -- is left out: the duel would be counted twice.
+               AND NOT EXISTS (SELECT 1 FROM builds c WHERE c.match_id = a.match_id
+                                 AND c.role = a.role AND c.win = a.win
+                                 AND c.champion_id <> a.champion_id)
+               AND (SELECT COUNT(*) FROM builds d WHERE d.match_id = a.match_id
+                      AND d.role = a.role AND d.win <> a.win) = 1
+             GROUP BY b.champion_id",
+        )?;
+        let rows = st
+            .query_map(params![patch, champion_id, role_str(role), lo, hi], |r| {
+                Ok(DuelCount {
+                    opponent_id: r.get(0)?,
+                    games: r.get(1)?,
+                    wins: r.get(2)?,
+                })
+            })?
+            .collect::<rusqlite::Result<Vec<_>>>()?;
+        Ok(rows)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::types::BuildRow;
+    use hpl_shared::{Skill, Tier};
+
+    fn row(m: &str, champ: u32, role: Role, win: bool) -> BuildRow {
+        BuildRow {
+            match_id: m.into(),
+            patch: "26.10".into(),
+            champion_id: champ,
+            role,
+            win,
+            primary_style_id: 1,
+            sub_style_id: 2,
+            perk_ids: vec![],
+            shard_ids: vec![],
+            spells: [4, 14],
+            start_items: vec![],
+            core_items: vec![],
+            core_times_min: vec![],
+            boots: None,
+            skill_path: vec![],
+            skill_max_order: [Skill::Q, Skill::W, Skill::E],
+            extra: Default::default(),
+        }
+    }
+
+    /// Three games of champion 1 (mid) against champion 2 (won 2 of 3) and
+    /// one against champion 3; junglers of other champions never count.
+    #[test]
+    fn duels_use_the_same_role_and_the_opposite_side() {
+        let r = Repo::from_connection(rusqlite::Connection::open_in_memory().unwrap()).unwrap();
+        let games = [
+            ("a", 2, true),
+            ("b", 2, true),
+            ("c", 2, false),
+            ("d", 3, true),
+        ];
+        for (m, opp, win) in games {
+            let rows = vec![
+                row(m, 1, Role::Mid, win),
+                row(m, opp, Role::Mid, !win),
+                row(m, 9, Role::Jungle, win),
+                row(m, 8, Role::Jungle, !win),
+            ];
+            r.insert_match(m, "26.10", Tier::Gold, 1, &rows, &[])
+                .unwrap();
+        }
+        let mut d = r
+            .duel_counts("26.10", 1, Role::Mid, hpl_shared::Bracket::Gold)
+            .unwrap();
+        d.sort_by_key(|x| x.opponent_id);
+        assert_eq!(
+            d,
+            vec![
+                crate::db::DuelCount {
+                    opponent_id: 2,
+                    games: 3,
+                    wins: 2
+                },
+                crate::db::DuelCount {
+                    opponent_id: 3,
+                    games: 1,
+                    wins: 1
+                },
+            ]
+        );
+        // Another tier range sees nothing.
+        assert!(r
+            .duel_counts("26.10", 1, Role::Mid, hpl_shared::Bracket::Master)
+            .unwrap()
+            .is_empty());
+        assert!(r
+            .duel_counts("26.10", 1, Role::Top, hpl_shared::Bracket::Gold)
+            .unwrap()
+            .is_empty());
+    }
+
+    /// Two mids in one team (bad role data) would count the duel twice, or
+    /// pair a champion with the wrong lane: such matches are left out.
+    #[test]
+    fn a_team_with_two_players_of_the_role_is_left_out() {
+        let r = Repo::from_connection(rusqlite::Connection::open_in_memory().unwrap()).unwrap();
+        let ok = vec![
+            row("ok", 1, Role::Mid, true),
+            row("ok", 2, Role::Mid, false),
+        ];
+        // Own team has two mids.
+        let own = vec![
+            row("own", 1, Role::Mid, true),
+            row("own", 7, Role::Mid, true),
+            row("own", 2, Role::Mid, false),
+        ];
+        // The other team has two mids.
+        let other = vec![
+            row("other", 1, Role::Mid, true),
+            row("other", 2, Role::Mid, false),
+            row("other", 3, Role::Mid, false),
+        ];
+        for (id, rows) in [("ok", ok), ("own", own), ("other", other)] {
+            r.insert_match(id, "26.10", Tier::Gold, 1, &rows, &[])
+                .unwrap();
+        }
+        let d = r
+            .duel_counts("26.10", 1, Role::Mid, hpl_shared::Bracket::Gold)
+            .unwrap();
+        assert_eq!(
+            d,
+            vec![DuelCount {
+                opponent_id: 2,
+                games: 1,
+                wins: 1
+            }]
+        );
+    }
+}
