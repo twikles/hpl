@@ -7,6 +7,7 @@ import type { RiotId } from "./generated/RiotId";
 import type { PlayerView } from "./player";
 import Home from "./screens/Home";
 import Live from "./screens/Live";
+import Champion from "./screens/Champion";
 import Ladder from "./screens/Ladder";
 import History from "./screens/History";
 import Profile from "./screens/Profile";
@@ -24,6 +25,10 @@ export interface TabProps {
   onSettings(): void;
   /** Ouvre un autre écran du registre. */
   onNavigate(tab: string): void;
+  /** Champion de la page « Champion » ; `null` tant qu'aucun n'a été ouvert. */
+  championId: number | null;
+  /** Ouvre la page d'un champion. */
+  onChampion(id: number): void;
 }
 
 /** Sections du menu latéral, dans l'ordre ; une section sans écran livré n'apparaît pas. */
@@ -48,6 +53,8 @@ export interface TabDef {
   component: ComponentType<TabProps>;
   /** L'écran lit le joueur : ses requêtes ne partent qu'à la première visite. */
   usesPlayer?: boolean;
+  /** Écran atteint par un lien seulement : pas d'entrée dans le menu. */
+  hidden?: boolean;
 }
 
 export const TABS = [
@@ -58,6 +65,7 @@ export const TABS = [
   { id: "tierlist", section: "meta", icon: "▦", labelKey: "tab.tierlist", component: TierList },
   { id: "ladder", section: "meta", icon: "♛", labelKey: "tab.ladder", component: Ladder },
   { id: "live", section: "game", icon: "◉", labelKey: "tab.live", component: Live, usesPlayer: true },
+  { id: "champion", section: "meta", icon: "♞", labelKey: "tab.champion", component: Champion, hidden: true },
   { id: "settings", section: "app", icon: "⚙", labelKey: "tab.settings", component: Settings },
 ] as const satisfies readonly TabDef[];
 

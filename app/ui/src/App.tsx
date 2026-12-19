@@ -18,6 +18,7 @@ export default function App({ initialTab = "home" }: { initialTab?: Tab }) {
   const [tab, setTab] = useState<Tab>(initialTab);
   // Profil et Historique ne chargent rien avant la première visite.
   const [playerUsed, setPlayerUsed] = useState(usesPlayer(initialTab));
+  const [championId, setChampionId] = useState<number | null>(null);
   const [friend, setFriend] = useState<RiotId | null>(null);
   // Comptes liés : le compte client est lié à la connexion, d'où la relecture quand l'état du client change.
   const accounts = useAccountsSource(bridge, state?.lcu ?? "unknown");
@@ -97,6 +98,11 @@ export default function App({ initialTab = "home" }: { initialTab?: Tab }) {
     onSearch: (id: RiotId) => setFriend(id),
     onBack: () => setFriend(null),
     onSettings: () => onTab("settings"),
+    championId,
+    onChampion: (id: number) => {
+      setChampionId(id);
+      onTab("champion");
+    },
     onNavigate: (id: string) => {
       const known = TABS.find((def) => def.id === id);
       if (known) onTab(known.id);

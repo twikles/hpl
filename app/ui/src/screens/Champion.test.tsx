@@ -1,0 +1,114 @@
+import { act, render, screen, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { describe, expect, it } from "vitest";
+import App from "../App";
+import { BridgeContext } from "../bridge";
+import { sampleState, sampleTierlist, samplePatchChanges } from "../fixtures";
+import type { PatchChanges } from "../generated/PatchChanges";
+import { fakeBridge, type FakeBridge } from "../testing";
+
+const idle = () => fakeBridge(sampleState({ lcu: "connected", phase: "idle", selection: null, stats: null }));
+
+function start(bridge: FakeBridge, initialTab?: string) {
+  render(
+    <BridgeContext.Provider value={bridge}>
+      <App initialTab={initialTab as never} />
+    </BridgeContext.Provider>,
+  );
+}
+
+async function openChampion(bridge: FakeBridge, name: string, beforeOpen?: () => void) {
+  start(bridge);
+  await userEvent.click(await screen.findByRole("button", { name: /Tier list/ }));
+  await screen.findByRole("table");
+  beforeOpen?.();
+  await userEvent.click((await screen.findAllByRole("button", { name: `Ouvrir la page de ${name}` }))[0]!);
+}
+
+describe("Page champion", () => {
+  it("s'ouvre depuis la tier list : voies avec % de jeu, taux et écart au patch précédent", async () => {
+    await openChampion(idle(), "Ahri");
+    const main = await screen.findByRole("main", { name: "Ahri" });
+    const lanes = await within(main).findByRole("region", { name: "Voies" });
+    const items = within(lanes).getAllByRole("listitem");
+    // 900 parties mid + 100 support : 90 % / 10 %.
+    expect(items).toHaveLength(2);
+    expect(items[0]).toHaveTextContent(/Mid · 90,0\s%/);
+    expect(items[0]).toHaveTextContent(/Victoires 54,0\s%/);
+    expect(items[0]).toHaveTextContent(/pt vs patch précédent/);
+    expect(items[1]).toHaveTextContent(/Support · 10,0\s%/);
+  });
+
+  it("le retour ramène à la tier list", async () => {
+    await openChampion(idle(), "Ahri");
+    await userEvent.click(await screen.findByRole("button", { name: "Retour à la tier list" }));
+    expect(await screen.findByRole("table")).toBeInTheDocument();
+  });
+
+  it("changements du patch du champion, avec mot en plus de la flèche", async () => {
+    await openChampion(idle(), "Ahri");
+    const sec = await screen.findByRole("region", { name: "Changements du patch 26.10" });
+    expect(within(sec).getByText("Armure")).toBeInTheDocument();
+    expect(within(sec).getAllByText("en baisse").length).toBeGreaterThan(0);
+  });
+
+  it("champion sans changement : message ; ancien serveur : section absente", async () => {
+    await openChampion(idle(), "Orianna");
+    expect(await screen.findByText(/Aucun changement de statistique pour ce champion/)).toBeInTheDocument();
+  });
+
+  it("ancien serveur (not_found) : pas de section changements", async () => {
+    const b = idle();
+    b.getPatchChanges.mockRejectedValue("not_found");
+    await openChampion(b, "Ahri");
+    await screen.findByRole("region", { name: "Voies" });
+    expect(screen.queryByRole("region", { name: /Changements du patch/ })).not.toBeInTheDocument();
+  });
+
+  it("build et « Importer ce build » seulement pour le champion en sélection", async () => {
+    const b = fakeBridge(sampleState({ lcu: "connected", phase: "idle" }));
+    await openChampion(b, "Ahri");
+    const build = await screen.findByRole("region", { name: "Build du patch" });
+    const button = within(build).getByRole("button", { name: "Importer ce build" });
+    await userEvent.click(button);
+    expect(b.importNow).toHaveBeenCalled();
+  });
+
+  it("autre champion que celui de la sélection : explication, pas d'import", async () => {
+    const b = fakeBridge(sampleState({ lcu: "connected", phase: "idle" }));
+    await openChampion(b, "Orianna");
+    const build = await screen.findByRole("region", { name: "Build du patch" });
+    expect(within(build).getByText(/pendant la sélection de ce champion/)).toBeInTheDocument();
+    expect(within(build).queryByRole("button", { name: "Importer ce build" })).not.toBeInTheDocument();
+  });
+
+  it("aucune partie pour ce champion : état vide", async () => {
+    const b = idle();
+    await openChampion(b, "Ahri", () => b.getTierlist.mockResolvedValueOnce(sampleTierlist({ entries: [] })));
+    expect(await screen.findByText(/Pas encore de parties analysées pour ce champion/)).toBeInTheDocument();
+  });
+
+  it("serveur injoignable : alerte", async () => {
+    const b = idle();
+    await openChampion(b, "Ahri", () => b.getTierlist.mockRejectedValueOnce("unreachable"));
+    expect(await screen.findByRole("alert")).toHaveTextContent("Serveur injoignable");
+  });
+
+  it("sans champion choisi : invitation à passer par la tier list", async () => {
+    start(idle(), "champion");
+    expect(await screen.findByText(/ouvre-en un depuis la tier list/)).toBeInTheDocument();
+  });
+
+  it("réponse tardive des changements d'un champion quitté ignorée", async () => {
+    const b = idle();
+    let late!: (p: PatchChanges) => void;
+    b.getPatchChanges.mockImplementationOnce(() => new Promise<PatchChanges>((r) => (late = r)));
+    await openChampion(b, "Ahri");
+    await screen.findByRole("region", { name: "Voies" });
+    await userEvent.click(screen.getByRole("button", { name: "Retour à la tier list" }));
+    await userEvent.click((await screen.findAllByRole("button", { name: "Ouvrir la page de Aatrox" }))[0]!);
+    expect(await screen.findByRole("region", { name: "Changements du patch 26.10" })).toHaveTextContent("mystere");
+    await act(async () => late(samplePatchChanges()));
+    expect(screen.queryByText("Armure")).not.toBeInTheDocument();
+  });
+});

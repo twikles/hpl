@@ -8,7 +8,8 @@ describe("menu latéral", () => {
   it("génère une entrée par ligne du registre, dans sa section", () => {
     render(<Sidebar tab="selection" onTab={() => {}} />);
     const items = screen.getAllByRole("button").filter((b) => b.classList.contains("nav-item"));
-    expect(items).toHaveLength(TABS.length);
+    expect(items).toHaveLength(TABS.filter((d) => !("hidden" in d && d.hidden)).length);
+    expect(screen.queryByRole("button", { name: "Champion" })).toBeNull();
     const me = screen.getByRole("group", { name: "Moi" });
     expect(within(me).getAllByRole("button").map((b) => b.getAttribute("aria-label"))).toEqual(["Accueil", "Joueur", "Historique"]);
     expect(within(screen.getByRole("group", { name: "Partie" })).getByRole("button", { name: "Sélection" })).toBeInTheDocument();
