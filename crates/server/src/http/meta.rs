@@ -7,7 +7,7 @@ use axum::extract::{Query, State};
 use axum::response::{IntoResponse, Response};
 use axum::routing::get;
 use axum::{Json, Router};
-use hpl_shared::{Bracket, HomeResponse, Role, Tier, TierListResponse, TierRange};
+use hpl_shared::{Bracket, HomeResponse, PatchChanges, Role, Tier, TierListResponse, TierRange};
 
 use super::stats::{CrawlSnapshot, HomeCached};
 use super::{ApiError, AppDeps};
@@ -18,6 +18,7 @@ pub fn routes() -> Router<AppDeps> {
     Router::new()
         .route("/tierlist", get(tierlist))
         .route("/home", get(home))
+        .route("/patch-changes", get(patch_changes))
 }
 
 fn patch_key(p: &str) -> Option<(u32, u32)> {
@@ -130,6 +131,17 @@ async fn tierlist(
     let resp = Arc::new(resp);
     deps.stats.tierlists.put(key, resp.clone());
     Ok(Json((*resp).clone()))
+}
+
+/// `GET /v1/patch-changes`: what changed between the current patch and the
+/// previous one (Data Dragon base stats and items; cached by the client).
+async fn patch_changes(State(deps): State<AppDeps>) -> Result<Json<PatchChanges>, Response> {
+    let changes = deps
+        .ddragon
+        .patch_changes()
+        .await
+        .map_err(|_| ApiError::Unavailable.into_response())?;
+    Ok(Json((*changes).clone()))
 }
 
 /// `GET /v1/home?tier=&max=`: everything the home screen needs, in one call.
