@@ -7,6 +7,8 @@ import type { HistoryPage } from "./generated/HistoryPage";
 import type { Labels } from "./generated/Labels";
 import type { LpHistory } from "./generated/LpHistory";
 import type { HomeResponse } from "./generated/HomeResponse";
+import type { LadderEntry } from "./generated/LadderEntry";
+import type { LadderResponse } from "./generated/LadderResponse";
 import type { TierListResponse } from "./generated/TierListResponse";
 import type { TierEntry } from "./generated/TierEntry";
 import type { MatchParticipant } from "./generated/MatchParticipant";
@@ -454,5 +456,33 @@ export const sampleTierlist = (over: Partial<TierListResponse> = {}): TierListRe
     tierEntry(61, "mid", { grade: "A", score: 0.6, games: 500, winRate: 0.51, banRate: 0.1 }),
     tierEntry(266, "top", { grade: "B", score: 0.4, games: 300, winRate: 0.5, winRateDelta: null }),
   ],
+  ...over,
+});
+
+export const ladderEntry = (rank: number, over: Partial<LadderEntry> = {}): LadderEntry => ({
+  rank,
+  puuid: `puuid-l${rank}`,
+  gameName: `Joueur${rank}`,
+  tagLine: "EUW",
+  tier: rank <= 5 ? "CHALLENGER" : "GRANDMASTER",
+  lp: 1200 - rank * 10,
+  wins: 200 - rank,
+  losses: 150,
+  games: 350 - rank,
+  winRate: 0.57,
+  profileIconId: 10 + rank,
+  mainRole: null,
+  topChampions: [],
+  ...over,
+});
+
+export const sampleLadder = (over: Partial<LadderResponse> = {}): LadderResponse => ({
+  queue: "solo",
+  region: "euw1",
+  updatedAt: 1_766_000_000_000,
+  total: 15,
+  podium: [1, 2, 3].map((r) => ladderEntry(r)),
+  entries: Array.from({ length: 12 }, (_, i) => ladderEntry(i + 4, i === 0 ? { gameName: null, tagLine: null } : {})),
+  roleFilterAvailable: false,
   ...over,
 });
