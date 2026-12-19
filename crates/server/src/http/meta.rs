@@ -75,16 +75,18 @@ async fn tierlist(
     };
     let range = parse_range(&q)?;
     let wanted = q.get("patch").cloned();
-    let key = format!("{wanted:?}|{role:?}|{range:?}");
-    if let Some(hit) = deps.stats.tierlists.get(&key) {
-        return Ok(Json((*hit).clone()));
-    }
+    // The current patch is part of the key: a new patch never serves the
+    // previous patch's answer (old entries just expire).
     let current = deps
         .ddragon
         .current_patch()
         .await
         .ok()
         .filter(|p| !p.is_empty());
+    let key = format!("{current:?}|{wanted:?}|{role:?}|{range:?}");
+    if let Some(hit) = deps.stats.tierlists.get(&key) {
+        return Ok(Json((*hit).clone()));
+    }
     let repo = deps.repo.clone();
     let min_games = deps.cfg.min_games;
     let out = tokio::task::spawn_blocking(move || {

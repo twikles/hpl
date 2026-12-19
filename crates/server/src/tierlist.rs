@@ -136,28 +136,35 @@ pub fn compute(
 /// Answers kept for [`CACHE_TTL`], keyed by the request.
 pub struct TtlCache<V> {
     entries: Mutex<HashMap<String, (Instant, Arc<V>)>>,
+    ttl: Duration,
 }
 
 impl<V> Default for TtlCache<V> {
     fn default() -> Self {
-        Self {
-            entries: Mutex::new(HashMap::new()),
-        }
+        Self::with_ttl(CACHE_TTL)
     }
 }
 
 impl<V> TtlCache<V> {
+    pub fn with_ttl(ttl: Duration) -> Self {
+        Self {
+            entries: Mutex::new(HashMap::new()),
+            ttl,
+        }
+    }
+
+    /// A hit never extends the entry's life: only [`TtlCache::put`] does.
     pub fn get(&self, key: &str) -> Option<Arc<V>> {
         let map = self.entries.lock().unwrap_or_else(|e| e.into_inner());
         map.get(key)
-            .filter(|(at, _)| at.elapsed() < CACHE_TTL)
+            .filter(|(at, _)| at.elapsed() < self.ttl)
             .map(|(_, v)| v.clone())
     }
 
     /// Stores `value`, dropping expired entries so the map stays small.
     pub fn put(&self, key: String, value: Arc<V>) {
         let mut map = self.entries.lock().unwrap_or_else(|e| e.into_inner());
-        map.retain(|_, (at, _)| at.elapsed() < CACHE_TTL);
+        map.retain(|_, (at, _)| at.elapsed() < self.ttl);
         map.insert(key, (Instant::now(), value));
     }
 }
@@ -248,10 +255,19 @@ mod tests {
     }
 
     #[test]
-    fn cache_returns_fresh_entries_only() {
-        let c: TtlCache<u32> = TtlCache::default();
+    fn cache_hits_do_not_extend_life_and_expired_entries_are_gone() {
+        let c: TtlCache<u32> = TtlCache::with_ttl(Duration::from_millis(200));
         assert!(c.get("a").is_none());
         c.put("a".into(), Arc::new(1));
         assert_eq!(*c.get("a").unwrap(), 1);
+        std::thread::sleep(Duration::from_millis(120));
+        // A hit in the middle of the life does not renew it.
+        assert_eq!(*c.get("a").unwrap(), 1);
+        std::thread::sleep(Duration::from_millis(120));
+        assert!(c.get("a").is_none());
+        // Putting again (the recompute) starts a new life and drops stale keys.
+        c.put("b".into(), Arc::new(2));
+        assert_eq!(*c.get("b").unwrap(), 2);
+        assert_eq!(c.entries.lock().unwrap().len(), 1);
     }
 }
