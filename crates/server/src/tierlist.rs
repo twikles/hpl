@@ -137,7 +137,12 @@ pub fn compute(
 pub struct TtlCache<V> {
     entries: Mutex<HashMap<String, (Instant, Arc<V>)>>,
     ttl: Duration,
+    max_entries: usize,
 }
+
+/// Entries kept at most (the oldest go first); keys come from request
+/// parameters, so the map must not grow without bound.
+pub const CACHE_MAX_ENTRIES: usize = 512;
 
 impl<V> Default for TtlCache<V> {
     fn default() -> Self {
@@ -150,6 +155,15 @@ impl<V> TtlCache<V> {
         Self {
             entries: Mutex::new(HashMap::new()),
             ttl,
+            max_entries: CACHE_MAX_ENTRIES,
+        }
+    }
+
+    /// Same, with a custom bound on the number of entries (tests).
+    pub fn with_ttl_and_cap(ttl: Duration, max_entries: usize) -> Self {
+        Self {
+            max_entries: max_entries.max(1),
+            ..Self::with_ttl(ttl)
         }
     }
 
@@ -165,6 +179,16 @@ impl<V> TtlCache<V> {
     pub fn put(&self, key: String, value: Arc<V>) {
         let mut map = self.entries.lock().unwrap_or_else(|e| e.into_inner());
         map.retain(|_, (at, _)| at.elapsed() < self.ttl);
+        while map.len() >= self.max_entries && !map.contains_key(&key) {
+            let oldest = map
+                .iter()
+                .min_by_key(|(_, (at, _))| *at)
+                .map(|(k, _)| k.clone());
+            match oldest {
+                Some(k) => map.remove(&k),
+                None => break,
+            };
+        }
         map.insert(key, (Instant::now(), value));
     }
 }
@@ -252,6 +276,22 @@ mod tests {
         let e = &compute(&cur, Some(&prev), 100)[0];
         assert!((e.win_rate_delta.unwrap() - 0.05).abs() < 1e-9);
         assert!((e.pick_rate_delta.unwrap() - 0.0).abs() < 1e-9);
+    }
+
+    #[test]
+    fn cache_is_bounded_and_evicts_the_oldest() {
+        let c: TtlCache<u32> = TtlCache::with_ttl_and_cap(Duration::from_secs(60), 3);
+        for i in 0..5u32 {
+            c.put(format!("k{i}"), Arc::new(i));
+            std::thread::sleep(Duration::from_millis(2));
+        }
+        assert_eq!(c.entries.lock().unwrap().len(), 3);
+        assert!(c.get("k0").is_none() && c.get("k1").is_none());
+        assert_eq!(*c.get("k4").unwrap(), 4);
+        // Replacing an existing key evicts nothing.
+        c.put("k4".into(), Arc::new(40));
+        assert_eq!(c.entries.lock().unwrap().len(), 3);
+        assert_eq!(*c.get("k2").unwrap(), 2);
     }
 
     #[test]

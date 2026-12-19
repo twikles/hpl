@@ -14,8 +14,12 @@ pub struct PatchPoint {
     pub games: u32,
     pub win_rate: f64,
     pub pick_rate: f64,
+    /// Parties où le champion est banni / parties de la tranche, tous rôles
+    /// confondus (les bans n'ont pas de rôle), même quand `role` filtre le reste.
     pub ban_rate: f64,
     /// Moins de parties que le minimum du serveur : à lire avec prudence.
+    /// Un champion seulement banni sur ce patch a `games = 0` (donc
+    /// `low_data` vrai) et `win_rate = pick_rate = 0`.
     #[serde(default)]
     pub low_data: bool,
 }
