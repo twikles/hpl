@@ -65,6 +65,8 @@ pub struct StatsService {
     pub tierlists: crate::tierlist::TtlCache<hpl_shared::TierListResponse>,
     /// `/v1/home` answers, without the crawler part (always fresh).
     pub homes: crate::tierlist::TtlCache<HomeCached>,
+    /// Champion pages (see `champion.rs`).
+    pub champions: super::champion::ChampionCaches,
 }
 
 impl StatsService {
@@ -77,6 +79,7 @@ impl StatsService {
             purged_for: Arc::new(Mutex::new(String::new())),
             tierlists: Default::default(),
             homes: Default::default(),
+            champions: Default::default(),
         }
     }
 

@@ -892,3 +892,62 @@ async fn empty_rotation_from_riot_is_503() {
     let (st, _) = get(&app, "/v1/rotation", None).await;
     assert_eq!(st, StatusCode::SERVICE_UNAVAILABLE);
 }
+
+#[tokio::test]
+async fn champion_patches_curve_mixes_archive_and_live_patches() {
+    let app = app_with("26.10.1", &[], 4, |r| {
+        seed(r, "26.8", 103, Role::Mid, 8);
+        seed(r, "26.9", 103, Role::Mid, 6);
+        seed(r, "26.9", 266, Role::Top, 4);
+        let keep = ["26.10".to_string()];
+        r.archive_patches_except(&keep).unwrap();
+        r.delete_patches_except(&keep).unwrap();
+        seed(r, "26.10", 103, Role::Mid, 5);
+    })
+    .await;
+    let (st, v) = get(&app, "/v1/champion/103/patches", None).await;
+    assert_eq!(st, StatusCode::OK);
+    let pts = v["points"].as_array().unwrap();
+    let patches: Vec<&str> = pts.iter().map(|p| p["patch"].as_str().unwrap()).collect();
+    assert_eq!(patches, ["26.8", "26.9", "26.10"]);
+    assert_eq!(pts[0]["games"], 8);
+    // 6 games of 103 over the 10 matches of 26.9, exact from the archive.
+    assert!((pts[1]["pickRate"].as_f64().unwrap() - 0.6).abs() < 1e-9);
+    assert_eq!(pts[2]["games"], 5);
+    assert_eq!(pts[2]["lowData"], false);
+    // Unknown champion: 404, not an empty 200.
+    let (st, _) = get(&app, "/v1/champion/777/patches", None).await;
+    assert_eq!(st, StatusCode::NOT_FOUND);
+    // A champion that is only in one patch has one point.
+    let (_, v) = get(&app, "/v1/champion/266/patches?role=top", None).await;
+    assert_eq!(v["points"].as_array().unwrap().len(), 1);
+    assert_eq!(v["points"][0]["patch"], "26.9");
+    for bad in [
+        "/v1/champion/x/patches",
+        "/v1/champion/0/patches",
+        "/v1/champion/1/patches?role=zz",
+        "/v1/champion/1/patches?tier=NOPE",
+    ] {
+        let (st, _) = get(&app, bad, None).await;
+        assert_eq!(st, StatusCode::BAD_REQUEST, "{bad}");
+    }
+}
+
+#[tokio::test]
+async fn a_patch_both_stored_and_archived_is_one_point_on_the_curve() {
+    let app = app_with("26.10.1", &[], 4, |r| {
+        seed(r, "26.9", 103, Role::Mid, 6);
+        seed(r, "26.10", 103, Role::Mid, 5);
+        // Archived but not purged yet: the patch is in `matches` AND `patch_totals`.
+        r.archive_patches_except(&["26.10".to_string()]).unwrap();
+    })
+    .await;
+    let (_, v) = get(&app, "/v1/champion/103/patches", None).await;
+    let patches: Vec<&str> = v["points"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|p| p["patch"].as_str().unwrap())
+        .collect();
+    assert_eq!(patches, ["26.9", "26.10"]);
+}
