@@ -13,7 +13,7 @@ type HomeLoad = { status: "loading" } | { status: "failed" } | { status: "ready"
 /** Accueil : moi, méta du patch, état du serveur. */
 export default function Home({ state, catalog, onSettings, onNavigate }: TabProps) {
   const bridge = useBridge();
-  const account = useActiveAccount(bridge);
+  const account = useActiveAccount();
   const [nonce, setNonce] = useState(0);
   const [load, setLoad] = useState<HomeLoad>({ status: "loading" });
   // Même tranche que la sélection (Auto résolu par l'orchestrateur) ; `null` tant que l'état manque.
@@ -40,7 +40,7 @@ export default function Home({ state, catalog, onSettings, onNavigate }: TabProp
   return (
     <main className="home" aria-label={t("home.title")}>
       <div className="home-grid">
-        <MeCard bridge={bridge} riotId={account.riotId} catalog={catalog} onSettings={onSettings} onNavigate={onNavigate} />
+        <MeCard bridge={bridge} riotId={account.riotId} account={account.account} catalog={catalog} onSettings={onSettings} onNavigate={onNavigate} />
         <MetaCard home={home} failed={failed} catalog={catalog} onSettings={onSettings} />
         <ServerCard
           home={home}

@@ -1,15 +1,18 @@
 import { useRef, useState, type KeyboardEvent } from "react";
 import { t } from "../../i18n";
+import type { Catalog } from "../../generated/Catalog";
+import AccountCard from "./AccountCard";
 import { CHEVRON, NAV_KEY_STEP } from "./keys";
 import { SECTIONS, TABS, tabLabel, type Tab } from "../../tabs";
 
 interface Props {
   tab: Tab;
   onTab(t: Tab): void;
+  catalog?: Catalog | null;
 }
 
 /** Menu latéral généré depuis le registre : une ligne dans `TABS` = une entrée. */
-export default function Sidebar({ tab, onTab }: Props) {
+export default function Sidebar({ tab, onTab, catalog = null }: Props) {
   const [collapsed, setCollapsed] = useState(false);
   const nav = useRef<HTMLElement>(null);
   const groups = SECTIONS.map((s) => ({ ...s, tabs: TABS.filter((def) => def.section === s.id) })).filter(
@@ -55,6 +58,7 @@ export default function Sidebar({ tab, onTab }: Props) {
           ))}
         </div>
       ))}
+      <AccountCard catalog={catalog} />
       <button
         type="button"
         className="nav-toggle"

@@ -1,6 +1,8 @@
 // Outils de test : un faux Bridge piloté à la main.
 import { vi } from "vitest";
 import type { Bridge, UpdateInfo } from "./bridge";
+import type { AccountsState } from "./generated/AccountsState";
+import type { LinkedAccount } from "./generated/LinkedAccount";
 import type { AppState } from "./generated/AppState";
 import type { Catalog } from "./generated/Catalog";
 import type { HomeResponse } from "./generated/HomeResponse";
@@ -28,14 +30,36 @@ export type FakeBridge = Bridge & {
   getHistory: ReturnType<typeof vi.fn<(puuid: string, start: number, queue: number | null) => Promise<HistoryPage>>>;
   getLp: ReturnType<typeof vi.fn<(puuid: string) => Promise<LpHistory>>>;
   getHome: ReturnType<typeof vi.fn<(tier: string | null, max: string | null) => Promise<HomeResponse>>>;
+  listAccounts: ReturnType<typeof vi.fn<() => Promise<AccountsState>>>;
+  addAccount: ReturnType<typeof vi.fn<(gameName: string, tagLine: string) => Promise<AccountsState>>>;
+  removeAccount: ReturnType<typeof vi.fn<(gameName: string, tagLine: string) => Promise<AccountsState>>>;
+  setActiveAccount: ReturnType<typeof vi.fn<(gameName: string, tagLine: string) => Promise<AccountsState>>>;
 };
+
+/** Compte lié d'exemple. */
+export const sampleAccount = (gameName = "Lavande", over: Partial<LinkedAccount> = {}): LinkedAccount => ({
+  riotId: { gameName, tagLine: "EUW" },
+  puuid: gameName === "Lavande" ? "puuid-me" : `puuid-${gameName}`,
+  region: "EUW1",
+  profileIconId: 5367,
+  summonerLevel: 312,
+  lastUsedMs: 0,
+  origin: gameName === "Lavande" ? "client" : "manual",
+  ...over,
+});
 
 /** `replay: false` : `onState` n'émet pas l'état courant à l'abonnement (seul `getState` le donne). */
 export function fakeBridge(
   initial: AppState | null,
   settings: Settings = sampleSettings(),
-  { replay = true }: { replay?: boolean } = {},
+  { replay = true, accounts: initialAccounts }: { replay?: boolean; accounts?: AccountsState } = {},
 ): FakeBridge {
+  // Comptes liés : un état modifiable par les commandes, comme les réglages réels.
+  let accountsState: AccountsState = initialAccounts ?? {
+    accounts: [sampleAccount()],
+    active: { gameName: "Lavande", tagLine: "EUW" },
+  };
+  const sameId = (a: { gameName: string; tagLine: string }, g: string, tg: string) => a.gameName === g && a.tagLine === tg;
   const listeners = new Set<(s: AppState) => void>();
   const updateListeners = new Set<(u: UpdateInfo) => void>();
   let current = initial;
@@ -75,5 +99,24 @@ export function fakeBridge(
     getHistory: vi.fn((puuid: string, start: number, _queue: number | null) => Promise.resolve(sampleHistory(start, puuid))),
     getLp: vi.fn((puuid: string) => Promise.resolve(sampleLp(puuid))),
     getHome: vi.fn(() => Promise.resolve(sampleHome())),
+    listAccounts: vi.fn(() => Promise.resolve(accountsState)),
+    addAccount: vi.fn((gameName: string, tagLine: string) => {
+      const added = { ...sampleAccount(gameName), riotId: { gameName, tagLine }, origin: "manual" as const };
+      accountsState = { accounts: [...accountsState.accounts, added], active: added.riotId };
+      return Promise.resolve(accountsState);
+    }),
+    removeAccount: vi.fn((gameName: string, tagLine: string) => {
+      const accounts = accountsState.accounts.filter((a) => !sameId(a.riotId, gameName, tagLine));
+      const active =
+        accountsState.active && sameId(accountsState.active, gameName, tagLine)
+          ? (accounts[0]?.riotId ?? null)
+          : accountsState.active;
+      accountsState = { accounts, active };
+      return Promise.resolve(accountsState);
+    }),
+    setActiveAccount: vi.fn((gameName: string, tagLine: string) => {
+      accountsState = { ...accountsState, active: { gameName, tagLine } };
+      return Promise.resolve(accountsState);
+    }),
   };
 }

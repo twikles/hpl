@@ -28,8 +28,15 @@ const sameId = (a: RiotId | null, b: RiotId | null) =>
  * Charge le profil de `friend` (ou le mien). Rien n'est demandé tant que
  * `active` est faux : le profil coûte des requêtes Riot au serveur.
  */
-export function usePlayer(bridge: Bridge, friend: RiotId | null, active: boolean): PlayerView {
-  const [me, setMe] = useState<MyRiotId | null | undefined>(undefined);
+export function usePlayer(
+  bridge: Bridge,
+  friend: RiotId | null,
+  active: boolean,
+  /** Compte actif des comptes liés ; `undefined` : lecture en cours (repli sur `get_my_riot_id`). */
+  account?: MyRiotId | null,
+): PlayerView {
+  const [fetched, setMe] = useState<MyRiotId | null | undefined>(undefined);
+  const me = account !== undefined ? account : fetched;
   const [profile, setProfile] = useState<PlayerProfile | null>(null);
   const [status, setStatus] = useState<PlayerStatus>("resolving");
   const [error, setError] = useState("");
@@ -37,7 +44,7 @@ export function usePlayer(bridge: Bridge, friend: RiotId | null, active: boolean
   const shown = useRef<RiotId | null>(null);
 
   useEffect(() => {
-    if (!active) return;
+    if (!active || account !== undefined) return;
     let alive = true;
     bridge
       .getMyRiotId()
@@ -49,7 +56,7 @@ export function usePlayer(bridge: Bridge, friend: RiotId | null, active: boolean
     return () => {
       alive = false;
     };
-  }, [bridge, active, nonce]);
+  }, [bridge, active, nonce, account === undefined]);
 
   const whoRaw: RiotId | null = friend ?? me?.riotId ?? null;
   const whoKey = whoRaw ? `${whoRaw.gameName}#${whoRaw.tagLine}`.toLowerCase() : "";
