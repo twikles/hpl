@@ -14,8 +14,8 @@ mod updater;
 use futures_util::future::BoxFuture;
 use hpl_lcu::{
     discover_credentials, ensure_crypto_provider, spawn_connection, spawn_orchestrator, Command,
-    Discover, ImporterFactory, LcuCredentials, LcuImporter, LcuRank, ProfileClient, StaticData,
-    StatsClient,
+    Discover, ImporterFactory, LcuCredentials, LcuImporter, LcuRank, MetaClient, ProfileClient,
+    StaticData, StatsClient,
 };
 use hpl_shared::{AppState, GameflowPhase, LcuState, Settings, TierRange};
 use serde::Serialize;
@@ -47,6 +47,7 @@ pub struct Core {
     /// Data Dragon, rempli en tâche de fond (vide en attendant).
     pub(crate) static_data: watch::Receiver<Arc<StaticData>>,
     pub(crate) profiles: ProfileClient,
+    pub(crate) meta: MetaClient,
 }
 
 #[derive(thiserror::Error, Debug)]
@@ -252,6 +253,7 @@ fn setup(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>> {
         state: state_rx,
         static_data: data_rx,
         profiles: ProfileClient::new(settings.clone()),
+        meta: MetaClient::new(settings.clone()),
     });
     tauri::async_runtime::spawn(run_core(
         app.handle().clone(),
@@ -302,6 +304,8 @@ fn main() {
             commands::settings::add_account,
             commands::settings::remove_account,
             commands::settings::set_active_account,
+            commands::meta::get_home,
+            commands::meta::get_tierlist,
             commands::player::get_my_riot_id,
             commands::player::get_catalog,
             commands::player::get_profile,
