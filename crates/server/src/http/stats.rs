@@ -10,8 +10,8 @@ use axum::response::{IntoResponse, Response};
 use axum::routing::get;
 use axum::{Json, Router};
 use hpl_shared::{
-    Bracket, CallsPerUsage, ChampionStats, CrawlerInfo, MetaResponse, PendingPlayers, Role, Tier,
-    TierRange, BRACKETS,
+    Bracket, CallsPerUsage, ChampionStats, CrawlerInfo, CrawlerStatus, MetaResponse,
+    PendingPlayers, Role, Tier, TierRange, BRACKETS,
 };
 use serde_json::json;
 
@@ -45,6 +45,15 @@ fn previous_patch(current: &str, known: &[String]) -> Option<String> {
 
 type CacheKey = (String, u32, Role, TierRange);
 type Cache = Mutex<HashMap<CacheKey, (Instant, ChampionStats)>>;
+/// Cached part of the home answer.
+pub struct HomeCached {
+    pub patch: String,
+    pub previous_patch: Option<String>,
+    pub matches: u64,
+    pub total_matches: u64,
+    pub meta: crate::home::HomeMeta,
+}
+
 pub struct StatsService {
     repo: Arc<Repo>,
     ddragon: Arc<DDragon>,
@@ -54,6 +63,8 @@ pub struct StatsService {
     purged_for: Arc<Mutex<String>>,
     /// Tier list answers (see `meta.rs`).
     pub tierlists: crate::tierlist::TtlCache<hpl_shared::TierListResponse>,
+    /// `/v1/home` answers, without the crawler part (always fresh).
+    pub homes: crate::tierlist::TtlCache<HomeCached>,
 }
 
 impl StatsService {
@@ -65,6 +76,7 @@ impl StatsService {
             cache: Arc::new(Mutex::new(HashMap::new())),
             purged_for: Arc::new(Mutex::new(String::new())),
             tierlists: Default::default(),
+            homes: Default::default(),
         }
     }
 
@@ -259,8 +271,7 @@ async fn meta(State(deps): State<AppDeps>) -> Result<Json<MetaResponse>, ApiErro
         .read()
         .unwrap_or_else(|e| e.into_inner());
     let region = deps.cfg.platform.clone();
-    let usage = deps.limiter.usage_last_hour();
-    let (players_crawled, matches_stored, matches_skipped) = deps.crawl_counters.snapshot();
+    let counters = CrawlSnapshot::take(&deps, status);
     let repo = deps.repo.clone();
     // SQLite is synchronous: run the queries off the async workers.
     tokio::task::spawn_blocking(move || {
@@ -291,26 +302,53 @@ async fn meta(State(deps): State<AppDeps>) -> Result<Json<MetaResponse>, ApiErro
             bracket_matches,
             patch,
             region,
-            crawler: CrawlerInfo {
-                status,
-                last_match_at: repo.last_match_at()?.map(rfc3339_from_millis),
-                matches_stored_24h: repo.matches_stored_since(now_ms() - DAY_MS)?,
-                calls_last_hour: CallsPerUsage {
-                    crawler: usage.background,
-                    players: usage.interactive,
-                },
-                pending_players: repo
-                    .pending_players_by_tier()?
-                    .into_iter()
-                    .map(|(tier, count)| PendingPlayers { tier, count })
-                    .collect(),
-                players_crawled,
-                matches_stored,
-                matches_skipped,
-            },
+            crawler: counters.info(&repo)?,
         }))
     })
     .await?
+}
+
+/// What the crawler and the limiter report, read on the async side so the
+/// blocking part only needs the database. Shared with `/v1/home`.
+pub(super) struct CrawlSnapshot {
+    status: CrawlerStatus,
+    usage: crate::riot::rate_limiter::Usage,
+    players_crawled: u64,
+    matches_stored: u64,
+    matches_skipped: u64,
+}
+
+impl CrawlSnapshot {
+    pub(super) fn take(deps: &AppDeps, status: CrawlerStatus) -> Self {
+        let (players_crawled, matches_stored, matches_skipped) = deps.crawl_counters.snapshot();
+        Self {
+            status,
+            usage: deps.limiter.usage_last_hour(),
+            players_crawled,
+            matches_stored,
+            matches_skipped,
+        }
+    }
+
+    pub(super) fn info(&self, repo: &Repo) -> Result<CrawlerInfo, crate::db::DbError> {
+        Ok(CrawlerInfo {
+            status: self.status,
+            last_match_at: repo.last_match_at()?.map(rfc3339_from_millis),
+            matches_stored_24h: repo.matches_stored_since(now_ms() - DAY_MS)?,
+            calls_last_hour: CallsPerUsage {
+                crawler: self.usage.background,
+                players: self.usage.interactive,
+            },
+            pending_players: repo
+                .pending_players_by_tier()?
+                .into_iter()
+                .map(|(tier, count)| PendingPlayers { tier, count })
+                .collect(),
+            players_crawled: self.players_crawled,
+            matches_stored: self.matches_stored,
+            matches_skipped: self.matches_skipped,
+        })
+    }
 }
 
 const DAY_MS: i64 = 24 * 3600 * 1000;
