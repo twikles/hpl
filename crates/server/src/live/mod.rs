@@ -14,12 +14,16 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use futures_util::future::BoxFuture;
-use hpl_shared::{LiveBan, LiveGame, LiveParticipant, RiotId};
+use hpl_shared::{LiveBan, LiveDetails, LiveGame, LiveParticipant, RiotId};
 
-use crate::riot::client::{CurrentGameDto, LiveApi, RiotError};
+use crate::riot::client::{CurrentGameDto, LiveApi, PlayerApi, RiotError};
 use cache::BoundedTtl;
 
 pub mod cache;
+
+pub mod players;
+
+use players::{DetailsLimits, DetailsState};
 
 pub const GAME_TTL: Duration = Duration::from_secs(20);
 /// Most players whose game (or absence of one) is cached at once.
@@ -48,6 +52,8 @@ impl From<RiotError> for LiveError {
 /// The routes' view of the service (object-safe, so the router is not generic).
 pub trait LiveQueries: Send + Sync {
     fn game<'a>(&'a self, puuid: &'a str) -> BoxFuture<'a, Result<Arc<LiveGame>, LiveError>>;
+    /// Rank and mastery of the ten players, within the call budget.
+    fn details<'a>(&'a self, puuid: &'a str) -> BoxFuture<'a, Result<LiveDetails, LiveError>>;
 }
 
 fn to_game(dto: CurrentGameDto) -> LiveGame {
@@ -95,6 +101,7 @@ pub struct LiveService<R> {
     riot: R,
     /// `None` = the player was not in a game (negative answers are cached too).
     games: BoundedTtl<Option<LiveGame>>,
+    details: DetailsState,
 }
 
 impl<R: LiveApi> LiveService<R> {
@@ -103,9 +110,14 @@ impl<R: LiveApi> LiveService<R> {
     }
 
     pub fn with_ttl(riot: R, ttl: Duration) -> Self {
+        Self::with_limits(riot, ttl, DetailsLimits::default())
+    }
+
+    pub fn with_limits(riot: R, ttl: Duration, limits: DetailsLimits) -> Self {
         Self {
             riot,
             games: BoundedTtl::new(ttl, MAX_CACHED_GAMES),
+            details: DetailsState::new(limits),
         }
     }
 
@@ -133,9 +145,13 @@ impl<R: LiveApi> LiveService<R> {
     }
 }
 
-impl<R: LiveApi + 'static> LiveQueries for LiveService<R> {
+impl<R: LiveApi + PlayerApi + 'static> LiveQueries for LiveService<R> {
     fn game<'a>(&'a self, puuid: &'a str) -> BoxFuture<'a, Result<Arc<LiveGame>, LiveError>> {
         Box::pin(LiveService::game(self, puuid))
+    }
+
+    fn details<'a>(&'a self, puuid: &'a str) -> BoxFuture<'a, Result<LiveDetails, LiveError>> {
+        Box::pin(LiveService::details(self, puuid))
     }
 }
 

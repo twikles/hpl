@@ -6,8 +6,8 @@
 //! server...); a `400` (a filter the server does not know) is a `Server` error.
 
 use hpl_shared::{
-    ChampionRotation, HomeResponse, LadderResponse, LiveGame, PatchChanges, ProfileErrorKind,
-    Settings, TierListResponse, API_KEY_HEADER,
+    ChampionRotation, HomeResponse, LadderResponse, LiveDetails, LiveGame, PatchChanges,
+    ProfileErrorKind, Settings, TierListResponse, API_KEY_HEADER,
 };
 use serde::de::DeserializeOwned;
 use std::sync::{Arc, RwLock};
@@ -17,7 +17,7 @@ use crate::profile_client::{kind_for, transport_kind};
 use crate::stats_client::normalize_server_url;
 
 /// Both routes are database reads (cached 10 minutes by the server).
-const REQUEST_TIMEOUT: Duration = Duration::from_secs(15);
+const REQUEST_TIMEOUT: Duration = Duration::from_secs(20);
 const CONNECT_TIMEOUT: Duration = Duration::from_secs(3);
 
 pub struct MetaClient {
@@ -135,6 +135,15 @@ impl MetaClient {
             return Err(ProfileErrorKind::InvalidRiotId);
         }
         self.get(&["v1", "live", puuid], &[]).await
+    }
+
+    /// Rank and mastery of the ten players of that game (the server caps its
+    /// Riot calls; `partial` tells when some are missing).
+    pub async fn live_players(&self, puuid: &str) -> Result<LiveDetails, ProfileErrorKind> {
+        if !valid_puuid(puuid) {
+            return Err(ProfileErrorKind::InvalidRiotId);
+        }
+        self.get(&["v1", "live", puuid, "players"], &[]).await
     }
 
     /// The tier list; every filter is optional (server defaults apply).

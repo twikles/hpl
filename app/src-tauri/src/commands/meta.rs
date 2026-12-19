@@ -2,8 +2,8 @@
 
 use crate::Core;
 use hpl_shared::{
-    ChampionRotation, HomeResponse, LadderResponse, LiveGame, PatchChanges, ProfileErrorKind,
-    TierListResponse,
+    ChampionRotation, HomeResponse, LadderResponse, LiveDetails, LiveGame, PatchChanges,
+    ProfileErrorKind, TierListResponse,
 };
 use tauri::State;
 
@@ -70,4 +70,13 @@ pub async fn get_live_game(
     puuid: String,
 ) -> Result<LiveGame, ProfileErrorKind> {
     core.meta.live_game(&puuid).await
+}
+
+/// Rang et maîtrise des dix joueurs de la partie (peut être partiel : `partial`).
+#[tauri::command]
+pub async fn get_live_players(
+    core: State<'_, Core>,
+    puuid: String,
+) -> Result<LiveDetails, ProfileErrorKind> {
+    core.meta.live_players(&puuid).await
 }
