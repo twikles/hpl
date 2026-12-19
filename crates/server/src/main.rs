@@ -45,6 +45,13 @@ async fn run_admin(cmd: Result<admin::Command, String>, cfg: Config) -> i32 {
             return 2;
         }
     };
+    let _lock = match admin::lock_db(&cfg.db_path) {
+        Ok(l) => l,
+        Err(e) => {
+            eprintln!("{e}");
+            return 1;
+        }
+    };
     let repo = match Repo::open(&cfg.db_path) {
         Ok(r) => r,
         Err(e) => {
@@ -55,7 +62,13 @@ async fn run_admin(cmd: Result<admin::Command, String>, cfg: Config) -> i32 {
     let done = match cmd {
         admin::Command::PurgeAll => repo
             .purge_all()
-            .map(|()| println!("Toutes les données issues de Riot sont supprimées."))
+            .map(|()| {
+                println!("Toutes les données issues de Riot sont supprimées.");
+                // The data is gone: a failed VACUUM only leaves the file big.
+                if let Err(e) = repo.vacuum() {
+                    eprintln!("Avertissement : la base n'a pas été compactée ({e}).");
+                }
+            })
             .map_err(|e| e.to_string()),
         admin::Command::Forget(target) => {
             let riot = RiotClient::new(&cfg, Arc::new(RateLimiter::new(cfg.rate_limits.clone())))
@@ -101,6 +114,14 @@ async fn main() {
     }
     tracing::info!("configuration : {cfg:?}");
 
+    // Held for the whole run: `forget` / `purge-all` refuse to run meanwhile.
+    let _db_lock = match admin::lock_db(&cfg.db_path) {
+        Ok(l) => l,
+        Err(e) => {
+            eprintln!("{e}");
+            std::process::exit(1);
+        }
+    };
     let repo = match Repo::open(&cfg.db_path) {
         Ok(r) => Arc::new(r),
         Err(e) => {

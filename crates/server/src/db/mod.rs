@@ -209,6 +209,23 @@ mod tests {
     }
 
     #[test]
+    fn delete_patches_except_works_over_several_batches() {
+        let r = Repo::open(":memory:").unwrap();
+        for i in 0..1100 {
+            put(&r, &format!("old{i}"), "26.9", 1, Role::Mid, &[5]);
+        }
+        put(&r, "new", "26.10", 1, Role::Mid, &[5]);
+        r.delete_patches_except(&["26.10".to_string()]).unwrap();
+        assert_eq!(r.patches().unwrap(), ["26.10"]);
+        let n = |t: &str| -> i64 {
+            r.lock()
+                .query_row(&format!("SELECT COUNT(*) FROM {t}"), [], |x| x.get(0))
+                .unwrap()
+        };
+        assert_eq!((n("matches"), n("builds"), n("bans")), (1, 1, 1));
+    }
+
+    #[test]
     fn delete_patches_except_removes_old_data() {
         let r = Repo::open(":memory:").unwrap();
         put(&r, "a", "26.9", 1, Role::Top, &[7]);

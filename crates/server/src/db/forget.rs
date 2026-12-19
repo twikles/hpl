@@ -36,8 +36,9 @@ impl Repo {
         Ok(report)
     }
 
-    /// Deletes every table's content that came from the Riot API, then
-    /// shrinks the file. The schema and `user_version` are kept.
+    /// Deletes every table's content that came from the Riot API. The schema
+    /// and `user_version` are kept. Call [`Repo::vacuum`] afterwards to shrink
+    /// the file (kept apart: its failure must not look like a failed purge).
     pub fn purge_all(&self) -> Result<()> {
         {
             let mut conn = self.lock();
@@ -56,6 +57,11 @@ impl Repo {
             tx.commit()?;
         }
         *self.patches_cache.lock().unwrap_or_else(|e| e.into_inner()) = None;
+        Ok(())
+    }
+
+    /// Rebuilds the file to its minimal size.
+    pub fn vacuum(&self) -> Result<()> {
         self.lock().execute_batch("VACUUM")?;
         Ok(())
     }
@@ -154,6 +160,16 @@ mod tests {
             .query_row("PRAGMA integrity_check", [], |row| row.get(0))
             .unwrap();
         assert_eq!(ok, "ok");
+    }
+
+    #[test]
+    fn a_puuid_prefix_does_not_delete_another_players_summaries() {
+        let r = Repo::open(":memory:").unwrap();
+        r.put_match_summary(&summary("M1", &["abcdef"])).unwrap();
+        assert_eq!(r.forget_puuid("abc").unwrap(), ForgetReport::default());
+        assert_eq!(r.forget_puuid("bcdef").unwrap(), ForgetReport::default());
+        assert!(r.match_summary("M1").unwrap().is_some());
+        assert_eq!(r.forget_puuid("abcdef").unwrap().summaries, 1);
     }
 
     #[test]

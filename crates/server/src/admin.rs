@@ -1,6 +1,12 @@
 //! Administration sub-commands: `hpl-server forget <riot-id|puuid>` and
 //! `hpl-server purge-all --yes`. They run against the database and exit,
-//! without starting the server (stop the server first for `purge-all`).
+//! without starting the server. The server and these commands exclude each
+//! other through [`lock_db`], so they refuse to run while the server is up.
+//!
+//! `forget` is a one-off erasure, not a ban: the crawler may discover the
+//! player again later (league seeding) and store their games anew.
+
+use std::fs::File;
 
 use hpl_shared::RiotId;
 
@@ -64,6 +70,28 @@ pub async fn resolve<R: PlayerApi>(target: &Target, riot: &R) -> Result<String, 
     }
 }
 
+/// Exclusive lock on `<db_path>.lock`, held as long as the returned file is
+/// kept open. The server takes it at startup and keeps it; the admin commands
+/// take it before touching the data. `None` for an in-memory database.
+pub fn lock_db(db_path: &str) -> Result<Option<File>, String> {
+    if db_path == ":memory:" {
+        return Ok(None);
+    }
+    let path = format!("{db_path}.lock");
+    let file = File::options()
+        .create(true)
+        .truncate(false)
+        .write(true)
+        .open(&path)
+        .map_err(|e| format!("impossible d'ouvrir le verrou {path} : {e}"))?;
+    file.try_lock().map_err(|_| {
+        format!(
+            "la base {db_path} est utilisée par un autre processus HPL (serveur en marche ?) ; arrêtez-le avant cette commande"
+        )
+    })?;
+    Ok(Some(file))
+}
+
 pub fn forget(repo: &Repo, puuid: &str) -> Result<ForgetReport, String> {
     let report = repo.forget_puuid(puuid).map_err(|e| e.to_string())?;
     // Return the freed pages; a failure here only leaves the file larger.
@@ -77,6 +105,20 @@ mod tests {
 
     fn args(a: &[&str]) -> Vec<String> {
         a.iter().map(|s| s.to_string()).collect()
+    }
+
+    #[test]
+    fn the_database_lock_is_exclusive() {
+        let dir = std::env::var("CARGO_TARGET_TMPDIR").unwrap_or_else(|_| "/var/tmp".into());
+        let db = format!("{dir}/hpl-lock-test-{}.db", std::process::id());
+        let first = lock_db(&db).unwrap();
+        assert!(first.is_some());
+        let err = lock_db(&db).unwrap_err();
+        assert!(err.contains("arrêtez-le"), "{err}");
+        drop(first);
+        assert!(lock_db(&db).unwrap().is_some());
+        let _ = std::fs::remove_file(format!("{db}.lock"));
+        assert!(lock_db(":memory:").unwrap().is_none());
     }
 
     #[test]
