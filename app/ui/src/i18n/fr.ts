@@ -12,7 +12,6 @@ export const fr = {
   "tab.profile": "Profil",
   "tab.history": "Historique",
   "tab.settings": "Réglages",
-  "header.screens": "Écrans",
   "header.connected": "Client League connecté",
 
   // Rôles, paliers, tranches de rang

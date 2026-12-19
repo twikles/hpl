@@ -45,4 +45,19 @@ describe("menu latéral", () => {
     expect(screen.getByRole("button", { name: "Profil" })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Déplier le menu" })).toHaveAttribute("aria-expanded", "false");
   });
+
+  it("ArrowUp depuis la première entrée ou depuis la bascule va à la dernière", async () => {
+    render(<Sidebar tab="selection" onTab={() => {}} />);
+    const items = screen.getAllByRole("button").filter((b) => b.classList.contains("nav-item"));
+    const last = items[items.length - 1];
+    items[0].focus();
+    await userEvent.keyboard("{ArrowUp}");
+    expect(last).toHaveFocus();
+    screen.getByRole("button", { name: "Replier le menu" }).focus();
+    await userEvent.keyboard("{ArrowUp}");
+    expect(last).toHaveFocus();
+    screen.getByRole("button", { name: "Replier le menu" }).focus();
+    await userEvent.keyboard("{ArrowDown}");
+    expect(items[0]).toHaveFocus();
+  });
 });

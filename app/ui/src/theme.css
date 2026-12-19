@@ -111,20 +111,6 @@ h1, h2, p { margin: 0; }
 .backdrop img.on { opacity: 0.42; transform: scale(1); }
 .wordmark { font-family: var(--ui); font-variant-numeric: tabular-nums; font-weight: 700; font-size: 15px; letter-spacing: -0.02em; }
 .wordmark span { color: var(--acc); }
-.tabs { display: flex; gap: 4px; flex-wrap: wrap; }
-.tab {
-  padding: 8px 12px;
-  border: 0;
-  border-radius: 6px;
-  background: transparent;
-  color: var(--muted);
-  font-size: 13px;
-  transition: color 160ms ease, background-color 160ms ease, transform 120ms ease;
-}
-.tab:hover:not(:disabled) { color: var(--text2); background: var(--acc-06); }
-.tab:active:not(:disabled) { transform: scale(0.98); }
-.tab[aria-current="page"] { background: var(--panel2); color: var(--text); font-weight: 600; box-shadow: inset 0 1px 0 var(--hi); }
-.tab:disabled { opacity: 0.55; }
 .sidebar { flex: 0 0 188px; display: flex; flex-direction: column; gap: 14px; padding: 16px 10px; border-right: 1px solid var(--line); }
 .sidebar.collapsed { flex-basis: 52px; align-items: center; padding-inline: 6px; }
 .nav-section { display: flex; flex-direction: column; gap: 2px; }
