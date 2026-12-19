@@ -138,24 +138,24 @@ async fn home(
     Query(q): Query<HashMap<String, String>>,
 ) -> Result<Json<HomeResponse>, Response> {
     let range = parse_range(&q)?;
-    let key = format!("{range:?}");
+    // Resolved first: the key holds the current patch, so a new patch never
+    // serves the previous patch's answer.
+    let current = deps
+        .ddragon
+        .current_patch()
+        .await
+        .ok()
+        .filter(|p| !p.is_empty());
+    let key = format!("{current:?}|{range:?}");
     let status = *deps
         .crawler_status
         .read()
         .unwrap_or_else(|e| e.into_inner());
     let snapshot = CrawlSnapshot::take(&deps, status);
     let cached = deps.stats.homes.get(&key);
-    let current = if cached.is_some() {
-        None
-    } else {
-        deps.ddragon
-            .current_patch()
-            .await
-            .ok()
-            .filter(|p| !p.is_empty())
-    };
     let repo = deps.repo.clone();
     let min_games = deps.cfg.min_games;
+    let was_cached = cached.is_some();
     let (data, crawler) = tokio::task::spawn_blocking(move || {
         let data = match cached {
             Some(c) => c,
@@ -186,7 +186,10 @@ async fn home(
     .await
     .map_err(|e| ApiError::from(e).into_response())?
     .map_err(IntoResponse::into_response)?;
-    deps.stats.homes.put(key, data.clone());
+    // Only a recomputed answer is stored: a hit must not renew its entry.
+    if !was_cached {
+        deps.stats.homes.put(key, data.clone());
+    }
     Ok(Json(HomeResponse {
         patch: data.patch.clone(),
         previous_patch: data.previous_patch.clone(),
