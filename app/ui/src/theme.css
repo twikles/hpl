@@ -974,7 +974,6 @@ select.text-input { font-family: inherit; color: inherit; cursor: pointer; }
 .ext-rune { display: inline-block; margin-left: 6px; }
 
 /* ---- Accueil ---- */
-.home { padding: 24px; }
 .home-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 16px; align-items: start; }
 .home-card h3 { margin: 0 0 6px; }
 .home-empty { display: flex; flex-direction: column; gap: 12px; align-items: flex-start; }
@@ -1017,3 +1016,6 @@ select.text-input { font-family: inherit; color: inherit; cursor: pointer; }
 .acc-remove { border: 0; background: transparent; color: var(--muted); padding: 4px 8px; border-radius: 6px; }
 .acc-remove:hover { color: var(--text); background: var(--acc-06); }
 .acc-pop form { display: flex; flex-direction: column; gap: 6px; font-size: 12px; }
+.home { display: flex; flex-direction: column; gap: 20px; padding: 0 0 24px; }
+.home > .home-card { margin: 24px 24px 0; }
+.home-side { padding: 0 24px; }
