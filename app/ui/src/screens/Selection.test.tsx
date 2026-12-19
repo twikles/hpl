@@ -40,24 +40,24 @@ describe("Sélection", () => {
 
   it("settings show the patch and the rank bracket actually used", async () => {
     const stats = { ...sampleState().stats!, bracket: "GOLD" as const };
-    renderApp(sampleState({ stats, bracket: "PLATINUM" }), sampleSettings(), "settings");
+    renderApp(sampleState({ phase: "idle", stats, bracket: "PLATINUM" }), sampleSettings(), "settings");
     // Stats shown: their bracket (the server's answer).
     expect(await current("patch 26.24 · EUW · or+")).toBeInTheDocument();
     cleanup();
     // No stats yet: the bracket that will be requested.
-    renderApp(sampleState({ stats: null, loading: true, bracket: "ALL" }), sampleSettings(), "settings");
+    renderApp(sampleState({ phase: "idle", stats: null, loading: true, bracket: "ALL" }), sampleSettings(), "settings");
     expect(await current("· EUW · tous")).toBeInTheDocument();
   });
 
   it("settings show the Auto range (own tier and the one above)", async () => {
     const stats = { ...sampleState().stats!, bracket: "SILVER" as const, bracketMax: "GOLD" as const };
-    renderApp(sampleState({ stats, bracket: "SILVER", bracketMax: "GOLD" }), sampleSettings(), "settings");
+    renderApp(sampleState({ phase: "idle", stats, bracket: "SILVER", bracketMax: "GOLD" }), sampleSettings(), "settings");
     expect(await current("· EUW · argent–or")).toBeInTheDocument();
     cleanup();
     // A server without bounds answers « silver and above » (no bracketMax,
     // read as null by the app core): shown as such.
     const old = { ...stats, bracketMax: null };
-    renderApp(sampleState({ stats: old, bracket: "SILVER", bracketMax: "GOLD" }), sampleSettings(), "settings");
+    renderApp(sampleState({ phase: "idle", stats: old, bracket: "SILVER", bracketMax: "GOLD" }), sampleSettings(), "settings");
     expect(await current("· EUW · argent+")).toBeInTheDocument();
   });
 

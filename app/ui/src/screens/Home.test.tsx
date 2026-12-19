@@ -14,7 +14,7 @@ function renderHome(bridge: FakeBridge) {
   );
 }
 
-const home = () => fakeBridge(sampleState({ lcu: "connected", selection: null, stats: null }));
+const home = () => fakeBridge(sampleState({ lcu: "connected", phase: "idle", selection: null, stats: null }));
 
 describe("Accueil", () => {
   it("s'ouvre par défaut et montre les trois cartes (état complet)", async () => {
@@ -90,7 +90,7 @@ describe("Accueil", () => {
     renderHome(bridge);
     await screen.findByRole("main", { name: "Accueil" });
     expect(bridge.getHome).not.toHaveBeenCalled();
-    bridge.emit(sampleState({ lcu: "connected", selection: null, stats: null }));
+    bridge.emit(sampleState({ lcu: "connected", phase: "idle", selection: null, stats: null }));
     expect(await screen.findByText("26.10", {}, { timeout: 2000 })).toBeInTheDocument();
     expect(bridge.getHome).toHaveBeenCalledTimes(1);
   });
