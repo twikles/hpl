@@ -699,10 +699,34 @@ mod tests {
         // Scores come from the stored summaries: no call beyond the fetch.
         assert_eq!(fake.count("match "), 4);
         let json = serde_json::to_value(&p).unwrap();
+        // M1 is won by team 100 (puuid-0..4): its best player is the MVP, the
+        // best of team 200 (puuid-5..9) the Ace, nobody else has a badge.
+        let badge_of = |kind: &str| -> Vec<String> {
+            json["scores"][0]["players"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .filter(|p| p["badge"] == kind)
+                .map(|p| p["puuid"].as_str().unwrap().to_string())
+                .collect()
+        };
+        let (mvp, ace) = (badge_of("mvp"), badge_of("ace"));
+        assert_eq!((mvp.len(), ace.len()), (1, 1));
         assert!(
-            json["scores"][0]["players"][0]["badge"].is_null()
-                || json["scores"][0]["players"][0]["badge"].is_string()
+            ("puuid-0"..="puuid-4").contains(&mvp[0].as_str()),
+            "{mvp:?}"
         );
+        assert!(
+            ("puuid-5"..="puuid-9").contains(&ace[0].as_str()),
+            "{ace:?}"
+        );
+        let badges = json["scores"][0]["players"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .filter(|p| !p["badge"].is_null())
+            .count();
+        assert_eq!(badges, 2);
         // An old server's page (no scores) still reads.
         let mut old = json;
         old.as_object_mut().unwrap().remove("scores");
