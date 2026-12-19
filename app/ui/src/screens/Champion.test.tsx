@@ -2,8 +2,11 @@ import { act, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it } from "vitest";
 import App from "../App";
+import Champion from "./Champion";
+import { sampleState as mkState } from "../fixtures";
+import type { PlayerView } from "../player";
 import { BridgeContext } from "../bridge";
-import { sampleState, sampleTierlist, samplePatchChanges } from "../fixtures";
+import { sampleCatalog, sampleState, sampleTierlist, samplePatchChanges } from "../fixtures";
 import type { PatchChanges } from "../generated/PatchChanges";
 import { fakeBridge, type FakeBridge } from "../testing";
 
@@ -106,16 +109,39 @@ describe("Page champion", () => {
     expect(await screen.findByText(/ouvre-en un depuis la tier list/)).toBeInTheDocument();
   });
 
-  it("réponse tardive des changements d'un champion quitté ignorée", async () => {
-    const b = idle();
+  it("Sidebar : la tier list reste l'entrée active pendant la page champion", async () => {
+    await openChampion(idle(), "Ahri");
+    await screen.findByRole("main", { name: "Ahri" });
+    expect(screen.getByRole("button", { name: "Tier list" })).toHaveAttribute("aria-current", "page");
+    expect(screen.getByRole("button", { name: "Accueil" })).not.toHaveAttribute("aria-current");
+  });
+
+  it("réponse tardive des changements après un changement de champion : ignorée", async () => {
+    const bridge = idle();
     let late!: (p: PatchChanges) => void;
-    b.getPatchChanges.mockImplementationOnce(() => new Promise<PatchChanges>((r) => (late = r)));
-    await openChampion(b, "Ahri");
-    await screen.findByRole("region", { name: "Voies" });
-    await userEvent.click(screen.getByRole("button", { name: "Retour à la tier list" }));
-    await userEvent.click((await screen.findAllByRole("button", { name: "Ouvrir la page de Aatrox" }))[0]!);
-    expect(await screen.findByRole("region", { name: "Changements du patch 26.10" })).toHaveTextContent("mystere");
+    bridge.getPatchChanges.mockImplementationOnce(() => new Promise<PatchChanges>((r) => (late = r)));
+    const props = (championId: number) => ({
+      state: mkState({ lcu: "connected", phase: "idle", selection: null, stats: null }),
+      player: {} as PlayerView,
+      catalog: sampleCatalog(),
+      onSearch: () => {},
+      onBack: () => {},
+      onSettings: () => {},
+      onNavigate: () => {},
+      championId,
+      onChampion: () => {},
+    });
+    const ui = (id: number) => (
+      <BridgeContext.Provider value={bridge}>
+        <Champion {...props(id)} />
+      </BridgeContext.Provider>
+    );
+    const { rerender } = render(ui(103));
+    rerender(ui(266));
+    await screen.findByRole("region", { name: "Changements du patch 26.10" });
     await act(async () => late(samplePatchChanges()));
+    // Ahri (103) avait des changements d'armure ; la page affiche Aatrox.
     expect(screen.queryByText("Armure")).not.toBeInTheDocument();
+    expect(screen.getByRole("region", { name: "Changements du patch 26.10" })).toHaveTextContent("mystere");
   });
 });

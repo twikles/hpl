@@ -55,6 +55,8 @@ export interface TabDef {
   usesPlayer?: boolean;
   /** Écran atteint par un lien seulement : pas d'entrée dans le menu. */
   hidden?: boolean;
+  /** Entrée du menu marquée active pendant cet écran (écran atteint depuis elle). */
+  parent?: string;
 }
 
 export const TABS = [
@@ -65,7 +67,7 @@ export const TABS = [
   { id: "tierlist", section: "meta", icon: "▦", labelKey: "tab.tierlist", component: TierList },
   { id: "ladder", section: "meta", icon: "♛", labelKey: "tab.ladder", component: Ladder },
   { id: "live", section: "game", icon: "◉", labelKey: "tab.live", component: Live, usesPlayer: true },
-  { id: "champion", section: "meta", icon: "♞", labelKey: "tab.champion", component: Champion, hidden: true },
+  { id: "champion", section: "meta", icon: "♞", labelKey: "tab.champion", component: Champion, hidden: true, parent: "tierlist" },
   { id: "settings", section: "app", icon: "⚙", labelKey: "tab.settings", component: Settings },
 ] as const satisfies readonly TabDef[];
 
