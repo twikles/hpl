@@ -454,6 +454,7 @@ export const fr = {
   "live.notInGame": "Ce joueur n'est pas en partie pour le moment. L'écran se met à jour tout seul quand il lance une partie.",
   "live.unreachable": "Serveur injoignable : la partie en cours n'est pas disponible.",
   "live.partial": "Informations incomplètes (rang, maîtrise) : réessaie plus tard.",
+  "live.refreshFailed": "Actualisation impossible pour le moment : les informations affichées datent de la dernière réussite.",
   "live.bot": "Bot",
   "live.hidden": "Joueur masqué",
   "live.open": "Ouvrir le profil de {name}",

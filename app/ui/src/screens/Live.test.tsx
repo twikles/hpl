@@ -136,4 +136,58 @@ describe("Partie en cours", () => {
     await act(async () => void vi.advanceTimersByTime(REFRESH_MS * 3));
     expect(bridge.getLiveGame.mock.calls.length).toBe(n);
   });
+
+  it("rang des bots absent ; bans sans champion (id 0) écartés", async () => {
+    await open(mk());
+    const red = await screen.findByRole("region", { name: "Équipe rouge" });
+    const bot = within(red).getByText("Bot").closest("li")!;
+    expect(bot.querySelector(".live-rank")).toBeNull();
+    const blue = screen.getByRole("region", { name: "Équipe bleue" });
+    // Un ban à 0 (pas de ban) ne laisse ni « #0 » ni virgule orpheline.
+    expect(blue.querySelector(".live-bans")).toHaveTextContent(/^Bannis : Aatrox$/);
+  });
+
+  it("détails partiels : « — » plutôt que « Non classé » ; réponse complète sans rang : « Non classé »", async () => {
+    const bridge = mk();
+    const full = sampleLiveDetails();
+    bridge.getLivePlayers.mockResolvedValue({ ...full, partial: true, players: full.players.map((p, i) => (i === 3 ? { ...p, solo: null } : p)) });
+    await open(bridge);
+    const blue = await screen.findByRole("region", { name: "Équipe bleue" });
+    expect(within(blue).queryByText(/Non classé/)).not.toBeInTheDocument();
+    expect(within(blue).getAllByText("\u2014").length).toBeGreaterThan(0);
+  });
+
+  it("détails indisponibles : « — » pour tous, jamais « Non classé »", async () => {
+    const bridge = mk();
+    bridge.getLivePlayers.mockRejectedValue("server");
+    await open(bridge);
+    const blue = await screen.findByRole("region", { name: "Équipe bleue" });
+    expect(within(blue).queryByText(/Non classé/)).not.toBeInTheDocument();
+  });
+
+  it("actualisation automatique en échec : la partie reste, avec une mention, sans alerte", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    const bridge = mk();
+    await open(bridge);
+    await screen.findByRole("region", { name: "Équipe bleue" });
+    bridge.getLiveGame.mockRejectedValue("unreachable");
+    await act(async () => void vi.advanceTimersByTime(REFRESH_MS));
+    expect(await screen.findByText(/Actualisation impossible/)).toBeInTheDocument();
+    expect(screen.getByRole("region", { name: "Équipe bleue" })).toBeInTheDocument();
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+    // Une réussite efface la mention.
+    bridge.getLiveGame.mockResolvedValue(sampleLiveGame());
+    await act(async () => void vi.advanceTimersByTime(REFRESH_MS));
+    await vi.waitFor(() => expect(screen.queryByText(/Actualisation impossible/)).not.toBeInTheDocument());
+  });
+
+  it("partie terminée pendant l'actualisation automatique : retour au message calme", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    const bridge = mk();
+    await open(bridge);
+    await screen.findByRole("region", { name: "Équipe bleue" });
+    bridge.getLiveGame.mockRejectedValue("not_found");
+    await act(async () => void vi.advanceTimersByTime(REFRESH_MS));
+    expect(await screen.findByText(/n'est pas en partie/)).toBeInTheDocument();
+  });
 });
