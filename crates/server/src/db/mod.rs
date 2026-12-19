@@ -10,6 +10,7 @@ use serde::de::DeserializeOwned;
 mod crawl;
 mod crawl_stats;
 mod forget;
+mod ladder;
 mod lp;
 mod migrations;
 mod patch_stats;
@@ -17,6 +18,7 @@ mod summaries;
 mod tierlist_rows;
 
 pub use forget::ForgetReport;
+pub use ladder::{LadderName, LadderRow};
 pub use tierlist_rows::{PatchFigures, RoleCount};
 
 #[derive(Debug, thiserror::Error)]

@@ -16,6 +16,8 @@ const MIGRATIONS: &[Migration] = &[
     v3_seen_at_and_lookup_indexes,
     v4_build_columns,
     v5_patch_stats,
+    v6_ladder,
+    v7_forgotten_puuids,
 ];
 
 /// Latest schema version.
@@ -150,6 +152,54 @@ fn v5_patch_stats(conn: &Connection) -> Result<()> {
            tier_rank INTEGER NOT NULL,
            matches INTEGER NOT NULL,
            PRIMARY KEY(patch, tier_rank)
+         );",
+    )?;
+    Ok(())
+}
+
+/// Version 6: classements (league-v4 apex lists) kept in the base so the
+/// endpoint never calls Riot. `ladder_entries`: one row per (queue, player)
+/// with the tier list it came from; `ladder_fetched`: when each (queue, tier)
+/// list was last read; `ladder_names`: Riot IDs resolved in the background
+/// (cached 7 days) and, for podium players, the profile icon.
+fn v6_ladder(conn: &Connection) -> Result<()> {
+    conn.execute_batch(
+        "CREATE TABLE IF NOT EXISTS ladder_entries(
+           queue TEXT NOT NULL,
+           puuid TEXT NOT NULL,
+           tier TEXT NOT NULL,
+           lp INTEGER NOT NULL,
+           wins INTEGER NOT NULL,
+           losses INTEGER NOT NULL,
+           PRIMARY KEY(queue, puuid)
+         );
+         CREATE INDEX IF NOT EXISTS idx_ladder_entries_tier ON ladder_entries(queue, tier);
+         CREATE TABLE IF NOT EXISTS ladder_fetched(
+           queue TEXT NOT NULL,
+           tier TEXT NOT NULL,
+           fetched_at INTEGER NOT NULL,
+           PRIMARY KEY(queue, tier)
+         );
+         CREATE TABLE IF NOT EXISTS ladder_names(
+           puuid TEXT PRIMARY KEY,
+           game_name TEXT NOT NULL,
+           tag_line TEXT NOT NULL,
+           resolved_at INTEGER NOT NULL,
+           profile_icon_id INTEGER NULL,
+           icon_at INTEGER NULL
+         );",
+    )?;
+    Ok(())
+}
+
+/// Version 7: persistent exclusion list. `hpl-server forget` records the
+/// puuid here; the crawler, the ladder task and the purge keep it out of the
+/// base for good (it holds a puuid and a date, nothing else).
+fn v7_forgotten_puuids(conn: &Connection) -> Result<()> {
+    conn.execute_batch(
+        "CREATE TABLE IF NOT EXISTS forgotten_puuids(
+           puuid TEXT PRIMARY KEY,
+           forgotten_at INTEGER NOT NULL
          );",
     )?;
     Ok(())
@@ -357,7 +407,6 @@ mod tests {
             .query_row("PRAGMA user_version", [], |r| r.get(0))
             .unwrap();
         assert_eq!(version, LATEST);
-        assert_eq!(LATEST, 5);
         for t in ["patch_champion_stats", "patch_totals"] {
             let n: i64 = conn
                 .query_row(&format!("SELECT COUNT(*) FROM {t}"), [], |r| r.get(0))
@@ -369,5 +418,44 @@ mod tests {
             .query_row("SELECT COUNT(*) FROM matches", [], |r| r.get(0))
             .unwrap();
         assert_eq!(m, 1);
+    }
+
+    #[test]
+    fn v6_adds_ladder_tables_to_a_v5_database() {
+        let mut conn = Connection::open_in_memory().unwrap();
+        for m in &MIGRATIONS[..5] {
+            m(&conn).unwrap();
+        }
+        conn.execute_batch("PRAGMA user_version = 5;").unwrap();
+        run(&mut conn).unwrap();
+        let version: i64 = conn
+            .query_row("PRAGMA user_version", [], |r| r.get(0))
+            .unwrap();
+        assert_eq!(version, LATEST);
+        for t in ["ladder_entries", "ladder_fetched", "ladder_names"] {
+            let n: i64 = conn
+                .query_row(&format!("SELECT COUNT(*) FROM {t}"), [], |r| r.get(0))
+                .unwrap();
+            assert_eq!(n, 0);
+        }
+    }
+
+    #[test]
+    fn v7_adds_the_exclusion_list_to_a_v6_database() {
+        let mut conn = Connection::open_in_memory().unwrap();
+        for m in &MIGRATIONS[..6] {
+            m(&conn).unwrap();
+        }
+        conn.execute_batch("PRAGMA user_version = 6;").unwrap();
+        run(&mut conn).unwrap();
+        let version: i64 = conn
+            .query_row("PRAGMA user_version", [], |r| r.get(0))
+            .unwrap();
+        assert_eq!(version, LATEST);
+        assert_eq!(LATEST, 7);
+        let n: i64 = conn
+            .query_row("SELECT COUNT(*) FROM forgotten_puuids", [], |r| r.get(0))
+            .unwrap();
+        assert_eq!(n, 0);
     }
 }

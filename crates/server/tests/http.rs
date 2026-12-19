@@ -651,3 +651,57 @@ async fn home_gives_everything_in_one_call_with_two_patches() {
     let (_, w) = get(&app, "/v1/home", None).await;
     assert_eq!(w["topByRole"], v["topByRole"]);
 }
+
+#[tokio::test]
+async fn leaderboard_serves_the_cached_ladder_and_validates_parameters() {
+    use hpl_server::db::LadderRow;
+    let app = app_with("26.10.1", &[], 10, |r| {
+        let rows: Vec<LadderRow> = (0..6u32)
+            .map(|i| LadderRow {
+                puuid: format!("p{i}"),
+                tier: Tier::Challenger,
+                lp: 1000 - i * 10,
+                wins: 20 + i,
+                losses: 10,
+            })
+            .collect();
+        r.replace_ladder_tier(
+            hpl_shared::LadderQueue::Solo,
+            Tier::Challenger,
+            &rows,
+            5_000,
+            0,
+        )
+        .unwrap();
+        r.save_ladder_name("p0", "Premier", "EUW", 1).unwrap();
+    })
+    .await;
+    let (st, v) = get(&app, "/v1/leaderboard", None).await;
+    assert_eq!(st, StatusCode::OK);
+    assert_eq!(v["queue"], "solo");
+    assert_eq!(v["region"], "euw1");
+    assert_eq!(v["total"], 6);
+    assert_eq!(v["updatedAt"], 5000);
+    assert_eq!(v["podium"].as_array().unwrap().len(), 3);
+    assert_eq!(v["podium"][0]["gameName"], "Premier");
+    assert!(v["podium"][1]["gameName"].is_null());
+    assert_eq!(v["entries"].as_array().unwrap().len(), 3);
+    assert_eq!(v["entries"][0]["rank"], 4);
+    let (_, v) = get(&app, "/v1/leaderboard?queue=flex&region=EUW1&limit=2", None).await;
+    assert_eq!(v["total"], 0);
+    let (_, v) = get(&app, "/v1/leaderboard?limit=1&offset=1&role=mid", None).await;
+    assert_eq!(v["entries"][0]["rank"], 5);
+    for bad in [
+        "queue=aram",
+        "region=kr",
+        "role=nope",
+        "limit=0",
+        "limit=301",
+        "limit=x",
+        "offset=-1",
+        "offset=10001",
+    ] {
+        let (st, _) = get(&app, &format!("/v1/leaderboard?{bad}"), None).await;
+        assert_eq!(st, StatusCode::BAD_REQUEST, "{bad}");
+    }
+}

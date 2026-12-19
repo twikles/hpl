@@ -6,6 +6,7 @@ pub mod db;
 pub mod ddragon;
 pub mod home;
 pub mod http;
+pub mod ladder;
 pub mod player;
 pub mod riot;
 pub mod tierlist;
