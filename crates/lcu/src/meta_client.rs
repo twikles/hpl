@@ -1,0 +1,136 @@
+//! HTTP client for the hpl-server's meta routes: `GET /v1/home?tier=&max=` and
+//! `GET /v1/tierlist?role=&tier=&max=&patch=`. Same address and access key as
+//! the stats ([`StatsClient`](crate::StatsClient)), read on every request.
+//!
+//! Errors reuse [`ProfileErrorKind`] (unreachable, unauthorized, timeout,
+//! server...); a `400` (a filter the server does not know) is a `Server` error.
+
+use hpl_shared::{HomeResponse, ProfileErrorKind, Settings, TierListResponse, API_KEY_HEADER};
+use serde::de::DeserializeOwned;
+use std::sync::{Arc, RwLock};
+use std::time::Duration;
+
+use crate::profile_client::{kind_for, transport_kind};
+use crate::stats_client::normalize_server_url;
+
+/// Both routes are database reads (cached 10 minutes by the server).
+const REQUEST_TIMEOUT: Duration = Duration::from_secs(15);
+const CONNECT_TIMEOUT: Duration = Duration::from_secs(3);
+
+pub struct MetaClient {
+    http: reqwest::Client,
+    settings: Arc<RwLock<Settings>>,
+}
+
+impl MetaClient {
+    pub fn new(settings: Arc<RwLock<Settings>>) -> Self {
+        Self::with_timeout(settings, REQUEST_TIMEOUT)
+    }
+
+    /// Same, with a custom total timeout (tests).
+    pub fn with_timeout(settings: Arc<RwLock<Settings>>, timeout: Duration) -> Self {
+        let http = reqwest::Client::builder()
+            .timeout(timeout)
+            .connect_timeout(CONNECT_TIMEOUT)
+            .build()
+            .unwrap_or_else(|e| {
+                tracing::error!("failed to build meta http client: {e}");
+                reqwest::Client::default()
+            });
+        Self { http, settings }
+    }
+
+    /// `base` + path segments + the query pairs that are set (percent-encoded).
+    fn url(
+        &self,
+        segments: &[&str],
+        query: &[(&str, Option<&str>)],
+    ) -> Option<(reqwest::Url, String)> {
+        let (base, key) = {
+            let s = self.settings.read().unwrap_or_else(|e| e.into_inner());
+            (normalize_server_url(&s.server_url), s.access_key.clone())
+        };
+        let mut url = reqwest::Url::parse(&base).ok()?;
+        url.path_segments_mut()
+            .ok()?
+            .pop_if_empty()
+            .extend(segments);
+        {
+            let mut pairs = url.query_pairs_mut();
+            for (name, value) in query {
+                if let Some(v) = value.map(str::trim).filter(|v| !v.is_empty()) {
+                    pairs.append_pair(name, v);
+                }
+            }
+        }
+        if url.query() == Some("") {
+            url.set_query(None);
+        }
+        Some((url, key))
+    }
+
+    async fn get<T: DeserializeOwned>(
+        &self,
+        segments: &[&str],
+        query: &[(&str, Option<&str>)],
+    ) -> Result<T, ProfileErrorKind> {
+        let (url, key) = self
+            .url(segments, query)
+            .ok_or(ProfileErrorKind::Unreachable)?;
+        let mut req = self.http.get(url);
+        if !key.is_empty() {
+            req = req.header(API_KEY_HEADER, key);
+        }
+        let resp = req.send().await.map_err(|e| {
+            tracing::debug!("meta request failed: {e}");
+            transport_kind(&e)
+        })?;
+        let status = resp.status();
+        if !status.is_success() {
+            let body = resp.text().await.unwrap_or_default();
+            return Err(match kind_for(status.as_u16(), &body) {
+                ProfileErrorKind::InvalidRiotId => ProfileErrorKind::Server,
+                other => other,
+            });
+        }
+        resp.json::<T>().await.map_err(|e| {
+            tracing::warn!("meta body could not be read: {e}");
+            if e.is_timeout() {
+                ProfileErrorKind::Timeout
+            } else {
+                ProfileErrorKind::Server
+            }
+        })
+    }
+
+    /// Everything the home screen needs, in one call. `tier` is a bracket
+    /// (`GOLD`, `ALL`...), `max` the highest tier included; both optional.
+    pub async fn home(
+        &self,
+        tier: Option<&str>,
+        max: Option<&str>,
+    ) -> Result<HomeResponse, ProfileErrorKind> {
+        self.get(&["v1", "home"], &[("tier", tier), ("max", max)])
+            .await
+    }
+
+    /// The tier list; every filter is optional (server defaults apply).
+    pub async fn tierlist(
+        &self,
+        role: Option<&str>,
+        tier: Option<&str>,
+        max: Option<&str>,
+        patch: Option<&str>,
+    ) -> Result<TierListResponse, ProfileErrorKind> {
+        self.get(
+            &["v1", "tierlist"],
+            &[
+                ("role", role),
+                ("tier", tier),
+                ("max", max),
+                ("patch", patch),
+            ],
+        )
+        .await
+    }
+}

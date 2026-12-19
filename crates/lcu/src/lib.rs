@@ -6,6 +6,7 @@ pub mod connection;
 pub mod credentials;
 pub mod gameflow;
 pub mod importer;
+pub mod meta_client;
 pub mod orchestrator;
 pub mod profile_client;
 pub mod ranked;
@@ -19,6 +20,7 @@ pub use client::{LcuClient, LcuError};
 pub use connection::{spawn_connection, Discover, LcuEvent};
 pub use credentials::{discover_credentials, parse_lockfile, parse_process_args, LcuCredentials};
 pub use importer::{import_all, import_item_set, import_runes, import_spells, page_title};
+pub use meta_client::MetaClient;
 pub use orchestrator::{
     spawn_orchestrator, Command, Importer, ImporterFactory, LcuImporter, LcuRank, RankSource,
 };
