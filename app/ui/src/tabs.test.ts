@@ -4,7 +4,7 @@ import { TABS, tabLabel, usesPlayer } from "./tabs";
 
 describe("registre d'onglets", () => {
   it("garde l'ordre et les identifiants de la barre", () => {
-    expect(TABS.map((t) => t.id)).toEqual(["home", "selection", "profile", "history", "settings"]);
+    expect(TABS.map((t) => t.id)).toEqual(["home", "selection", "profile", "history", "tierlist", "settings"]);
   });
 
   it("a des identifiants uniques et un libellé traduit", () => {
@@ -13,7 +13,7 @@ describe("registre d'onglets", () => {
       expect(tab.labelKey in fr).toBe(true);
       expect(tabLabel(tab.labelKey)).not.toBe("");
     }
-    expect(TABS.map((t) => tabLabel(t.labelKey))).toEqual(["Accueil", "Sélection", "Joueur", "Historique", "Réglages"]);
+    expect(TABS.map((t) => tabLabel(t.labelKey))).toEqual(["Accueil", "Sélection", "Joueur", "Historique", "Tier list", "Réglages"]);
   });
 
   it("seuls Accueil, Joueur et Historique lisent le joueur", () => {

@@ -16,7 +16,6 @@ describe("menu latéral", () => {
 
   it("masque les sections sans écran livré", () => {
     render(<Sidebar tab="selection" onTab={() => {}} />);
-    expect(screen.queryByRole("group", { name: "Méta" })).toBeNull();
     expect(screen.queryByRole("group", { name: "Cercle" })).toBeNull();
   });
 
@@ -32,6 +31,8 @@ describe("menu latéral", () => {
     screen.getByRole("button", { name: "Joueur" }).focus();
     await userEvent.keyboard("{ArrowDown}");
     expect(screen.getByRole("button", { name: "Historique" })).toHaveFocus();
+    await userEvent.keyboard("{ArrowDown}");
+    expect(screen.getByRole("button", { name: "Tier list" })).toHaveFocus();
     await userEvent.keyboard("{ArrowDown}");
     expect(screen.getByRole("button", { name: "Sélection" })).toHaveFocus();
     await userEvent.keyboard("{Enter}");

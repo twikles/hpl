@@ -1,0 +1,143 @@
+import { render, screen, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { describe, expect, it } from "vitest";
+import App from "../App";
+import { BridgeContext } from "../bridge";
+import { sampleState, sampleTierlist } from "../fixtures";
+import { fakeBridge, type FakeBridge } from "../testing";
+
+const mk = () => fakeBridge(sampleState({ lcu: "connected", phase: "idle", selection: null, stats: null }));
+
+async function open(bridge: FakeBridge) {
+  render(
+    <BridgeContext.Provider value={bridge}>
+      <App />
+    </BridgeContext.Provider>,
+  );
+  await userEvent.click(await screen.findByRole("button", { name: /Tier list/ }));
+  return screen.findByRole("table");
+}
+
+const names = (table: HTMLElement) =>
+  within(table)
+    .getAllByRole("row")
+    .slice(1)
+    .map((r) => within(r).getAllByRole("rowheader")[0]!.textContent ?? "");
+
+describe("Tier list", () => {
+  it("demande toutes les voies une fois et affiche voie + % de jeu sur la voie", async () => {
+    const bridge = mk();
+    const table = await open(bridge);
+    expect(bridge.getTierlist).toHaveBeenCalledWith(null, "DIAMOND", null, null);
+    const rows = names(table);
+    expect(rows).toHaveLength(4);
+    // 103 : 900 parties mid + 100 support -> 90 % / 10 %.
+    expect(rows[0]).toContain("90,0");
+    expect(rows[1]).toContain("Orianna");
+  });
+
+  it("filtre par voie sans nouvel appel", async () => {
+    const bridge = mk();
+    const table = await open(bridge);
+    await userEvent.click(screen.getByRole("button", { name: "Support" }));
+    expect(names(table)).toHaveLength(1);
+    expect(screen.getByRole("button", { name: "Support" })).toHaveAttribute("aria-pressed", "true");
+    expect(bridge.getTierlist).toHaveBeenCalledTimes(1);
+  });
+
+  it("recherche sans tenir compte des accents ni de la casse", async () => {
+    const bridge = mk();
+    bridge.getTierlist.mockResolvedValue(sampleTierlist());
+    const table = await open(bridge);
+    const first = names(table)[0]!;
+    const fragment = first.slice(0, 3).toUpperCase();
+    await userEvent.type(screen.getByRole("searchbox"), fragment);
+    expect(names(screen.getByRole("table")).length).toBeGreaterThan(0);
+    await userEvent.clear(screen.getByRole("searchbox"));
+    await userEvent.type(screen.getByRole("searchbox"), "zzzz");
+    expect(screen.getByText("Aucun champion ne correspond à ces filtres.")).toBeInTheDocument();
+  });
+
+  it("trie par colonne, puis inverse au second clic", async () => {
+    const bridge = mk();
+    const table = await open(bridge);
+    await userEvent.click(within(table).getByRole("button", { name: /Victoires/ }));
+    const desc = names(screen.getByRole("table"));
+    expect(screen.getByRole("columnheader", { name: /Victoires/ })).toHaveAttribute("aria-sort", "descending");
+    await userEvent.click(within(screen.getByRole("table")).getByRole("button", { name: /Victoires/ }));
+    expect(names(screen.getByRole("table"))).toEqual([...desc].reverse());
+  });
+
+  it("montre l'écart au patch précédent seulement s'il existe", async () => {
+    const bridge = mk();
+    await open(bridge);
+    expect(screen.getAllByText(/pt$/).length).toBeGreaterThan(0);
+    bridge.getTierlist.mockResolvedValue(
+      sampleTierlist({
+        previousPatch: null,
+        entries: sampleTierlist().entries.map((e) => ({ ...e, winRateDelta: 0.02 })),
+      }),
+    );
+    await userEvent.selectOptions(screen.getByLabelText("Tranche"), "GOLD");
+    await screen.findByText(/Pas de patch précédent/);
+    expect(screen.queryByText(/pt$/)).not.toBeInTheDocument();
+  });
+
+  it("change de tranche et de patch en relançant la requête", async () => {
+    const bridge = mk();
+    await open(bridge);
+    await userEvent.selectOptions(screen.getByLabelText("Tranche"), "GOLD");
+    expect(bridge.getTierlist).toHaveBeenLastCalledWith(null, "GOLD", null, null);
+    await userEvent.selectOptions(screen.getByLabelText("Patch"), "26.9");
+    expect(bridge.getTierlist).toHaveBeenLastCalledWith(null, "GOLD", null, "26.9");
+  });
+
+  it("l'interrupteur hors-méta est désactivé et expliqué", async () => {
+    await open(mk());
+    expect(screen.getByRole("checkbox", { name: /Hors-méta/ })).toBeDisabled();
+  });
+
+  it("base peu remplie : message explicite", async () => {
+    const bridge = mk();
+    bridge.getTierlist.mockResolvedValue(sampleTierlist({ matches: 400 }));
+    await open(bridge);
+    expect(screen.getByText(/encore 600 parties à analyser/)).toBeInTheDocument();
+  });
+
+  it("aucune entrée : état vide", async () => {
+    const bridge = mk();
+    bridge.getTierlist.mockResolvedValue(sampleTierlist({ entries: [], matches: 0 }));
+    render(
+      <BridgeContext.Provider value={bridge}>
+        <App />
+      </BridgeContext.Provider>,
+    );
+    await userEvent.click(await screen.findByRole("button", { name: /Tier list/ }));
+    expect(await screen.findByText(/Pas encore assez de parties/)).toBeInTheDocument();
+  });
+
+  it("serveur injoignable : alerte et nouvel essai", async () => {
+    const bridge = mk();
+    bridge.getTierlist.mockRejectedValueOnce("unreachable");
+    render(
+      <BridgeContext.Provider value={bridge}>
+        <App />
+      </BridgeContext.Provider>,
+    );
+    await userEvent.click(await screen.findByRole("button", { name: /Tier list/ }));
+    expect(await screen.findByRole("alert")).toHaveTextContent("Serveur injoignable");
+    await userEvent.click(screen.getByRole("button", { name: "Réessayer" }));
+    expect(await screen.findByRole("table")).toBeInTheDocument();
+  });
+
+  it("la carte Méta de l'Accueil ouvre la tier list", async () => {
+    const bridge = mk();
+    render(
+      <BridgeContext.Provider value={bridge}>
+        <App />
+      </BridgeContext.Provider>,
+    );
+    await userEvent.click(await screen.findByRole("button", { name: "Voir la tier list" }));
+    expect(await screen.findByRole("table")).toBeInTheDocument();
+  });
+});

@@ -7,6 +7,7 @@ import type { HistoryPage } from "./generated/HistoryPage";
 import type { Labels } from "./generated/Labels";
 import type { LpHistory } from "./generated/LpHistory";
 import type { HomeResponse } from "./generated/HomeResponse";
+import type { TierListResponse } from "./generated/TierListResponse";
 import type { TierEntry } from "./generated/TierEntry";
 import type { MatchParticipant } from "./generated/MatchParticipant";
 import type { MatchSummary } from "./generated/MatchSummary";
@@ -397,7 +398,7 @@ export function sampleLp(puuid = ME_PUUID, now = Date.now()): LpHistory {
 
 // ---- Accueil ----
 
-const tierEntry = (championId: number, role: TierEntry["role"], over: Partial<TierEntry> = {}): TierEntry => ({
+export const tierEntry = (championId: number, role: TierEntry["role"], over: Partial<TierEntry> = {}): TierEntry => ({
   championId,
   role,
   games: 420,
@@ -435,5 +436,21 @@ export const sampleHome = (over: Partial<HomeResponse> = {}): HomeResponse => ({
   rising: [tierEntry(103, "mid", { winRateDelta: 0.021 })],
   falling: [tierEntry(61, "mid", { winRateDelta: -0.018 })],
   mostBanned: [{ championId: 266, banRate: 0.31, bans: 1300 }],
+  ...over,
+});
+
+export const sampleTierlist = (over: Partial<TierListResponse> = {}): TierListResponse => ({
+  patch: "26.10",
+  previousPatch: "26.9",
+  role: null,
+  bracket: "DIAMOND",
+  bracketMax: null,
+  matches: 4200,
+  entries: [
+    tierEntry(103, "mid", { grade: "S", score: 0.9, games: 900, winRate: 0.54, pickRate: 0.12 }),
+    tierEntry(103, "support", { grade: "C", score: 0.2, games: 100, winRate: 0.49, pickRate: 0.02, winRateDelta: -0.01 }),
+    tierEntry(61, "mid", { grade: "A", score: 0.6, games: 500, winRate: 0.51, banRate: 0.1 }),
+    tierEntry(266, "top", { grade: "B", score: 0.4, games: 300, winRate: 0.5, winRateDelta: null }),
+  ],
   ...over,
 });

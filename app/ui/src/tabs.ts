@@ -10,6 +10,7 @@ import History from "./screens/History";
 import Profile from "./screens/Profile";
 import Selection from "./screens/Selection";
 import Settings from "./screens/Settings";
+import TierList from "./screens/TierList";
 
 /** Props communes passées à l'écran de chaque onglet (il ignore celles qu'il n'utilise pas). */
 export interface TabProps {
@@ -52,6 +53,7 @@ export const TABS = [
   { id: "selection", section: "game", icon: "◎", labelKey: "tab.selection", component: Selection },
   { id: "profile", section: "me", icon: "☺", labelKey: "tab.profile", component: Profile, usesPlayer: true },
   { id: "history", section: "me", icon: "≡", labelKey: "tab.history", component: History, usesPlayer: true },
+  { id: "tierlist", section: "meta", icon: "▦", labelKey: "tab.tierlist", component: TierList },
   { id: "settings", section: "app", icon: "⚙", labelKey: "tab.settings", component: Settings },
 ] as const satisfies readonly TabDef[];
 
