@@ -51,6 +51,9 @@ impl Repo {
                 "bans",
                 "builds",
                 "matches",
+                // Aggregates kept per patch (P2-02): derived from Riot data too.
+                "patch_champion_stats",
+                "patch_totals",
             ] {
                 tx.execute_batch(&format!("DELETE FROM {table}"))?;
             }
@@ -176,17 +179,27 @@ mod tests {
     fn purge_all_empties_every_table_and_keeps_the_schema() {
         let r = Repo::open(":memory:").unwrap();
         fill(&r);
+        r.lock()
+            .execute_batch(
+                "INSERT INTO patch_champion_stats VALUES('26.9', 1, 'mid', 4, 10, 5, 0);
+                 INSERT INTO patch_totals VALUES('26.9', 4, 10);",
+            )
+            .unwrap();
         r.patches().unwrap();
         r.purge_all().unwrap();
-        for t in [
-            "match_summaries",
-            "lp_snapshots",
-            "tracked_players",
-            "players",
-            "bans",
-            "builds",
-            "matches",
-        ] {
+        // Every table of the schema, so a table added later cannot be missed.
+        let tables: Vec<String> = {
+            let conn = r.lock();
+            let mut st = conn
+                .prepare("SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%'")
+                .unwrap();
+            st.query_map([], |x| x.get(0))
+                .unwrap()
+                .collect::<rusqlite::Result<_>>()
+                .unwrap()
+        };
+        assert!(tables.iter().any(|t| t == "patch_totals"), "{tables:?}");
+        for t in &tables {
             assert_eq!(count(&r, t), 0, "{t}");
         }
         assert!(r.patches().unwrap().is_empty());
