@@ -534,6 +534,8 @@ async fn malformed_profile_or_history_requests_are_400() {
     assert_eq!(v["error"], "bad_request");
     let (st, _) = get(&app, "/v1/history/puuid-0?count=abc", None).await;
     assert_eq!(st, StatusCode::BAD_REQUEST);
+    let (st, _) = get(&app, "/v1/history/puuid-0?queue=abc", None).await;
+    assert_eq!(st, StatusCode::BAD_REQUEST);
     let (st, _) = get(&app, "/v1/history/bad%20puuid", None).await;
     assert_eq!(st, StatusCode::BAD_REQUEST);
     let (st, v) = get(&app, "/v1/lp/someone", None).await;

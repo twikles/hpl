@@ -276,6 +276,9 @@ async fn summoner_ranked_and_recent_ids() {
     assert_eq!(r[0].queue_type, "RANKED_SOLO_5x5");
     assert_eq!((r[0].tier.as_str(), r[0].rank.as_str()), ("GOLD", "II"));
     assert_eq!((r[0].league_points, r[0].wins, r[0].losses), (47, 30, 25));
-    assert_eq!(c.recent_match_ids("p1", 20, 20).await.unwrap(), ["EUW1_5"]);
+    assert_eq!(
+        c.recent_match_ids("p1", 20, 20, None).await.unwrap(),
+        ["EUW1_5"]
+    );
     assert_eq!(c.match_by_id("EUW1_5").await.unwrap()["m"], 5);
 }

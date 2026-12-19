@@ -88,8 +88,16 @@ async fn history(
     if start > 1000 {
         return Err(bad_request("Paramètres start/count invalides."));
     }
+    // Optional queue filter (match-v5 `queue`, e.g. 420 solo/duo).
+    let queue = match q.get("queue") {
+        None => None,
+        Some(v) => match v.parse::<u32>() {
+            Ok(n) if n <= 10_000 => Some(n),
+            _ => return Err(bad_request("Paramètre queue invalide.")),
+        },
+    };
     deps.players
-        .history(&puuid, start, count)
+        .history(&puuid, start, count, queue)
         .await
         .map(Json)
         .map_err(|e| player_error(e, None))

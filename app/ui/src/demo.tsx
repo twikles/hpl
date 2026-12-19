@@ -82,7 +82,7 @@ const demo: Bridge = {
     const friend = { gameName, tagLine, puuid: `puuid-${gameName}`, solo: null };
     return wait(500, sampleProfile(gameName === "Lavande" ? {} : friend));
   },
-  getHistory: (puuid, start) => wait(start ? 800 : 400, sampleHistory(start, puuid)),
+  getHistory: (puuid, start, _queue) => wait(start ? 800 : 400, sampleHistory(start, puuid)),
   getLp: (puuid) => wait(300, puuid === "puuid-me" ? sampleLp(puuid) : { puuid, points: [] }),
 };
 
