@@ -350,6 +350,6 @@ export const fr = {
   "tiles.csMin": "CS par minute",
   "tiles.dmgMin": "Dégâts par minute",
   "tiles.dmgShare": "Part des dégâts de l'équipe",
-  "tiles.vsAverage": "sur tes {n} dernières, vs ta moyenne",
+  "tiles.vsAverage": "tes {n} dernières, vs ta moyenne des {m} précédentes",
   "tiles.series": "{name}, de la plus ancienne à la plus récente :",
 } as const;

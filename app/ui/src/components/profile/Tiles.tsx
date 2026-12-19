@@ -3,15 +3,16 @@ import { useBridge } from "../../bridge";
 import type { MatchSummary } from "../../generated/MatchSummary";
 import { pct } from "../../format";
 import { t, type TKey } from "../../i18n";
+import { useHistory } from "./history-source";
 import Sparkline from "./Sparkline";
 import { buildTiles, gamesOf, MIN_GAMES, RECENT, WINDOW, type MetricId, type Tile } from "./tiles-format";
 
-const QUEUES: readonly { id: number | null; label: TKey }[] = [
-  { id: null, label: "tiles.queue.all" },
-  { id: 420, label: "tiles.queue.solo" },
-  { id: 440, label: "tiles.queue.flex" },
-  { id: 450, label: "tiles.queue.aram" },
-  { id: 400, label: "tiles.queue.normal" },
+const QUEUES: readonly { ids: readonly number[] | null; label: TKey }[] = [
+  { ids: null, label: "tiles.queue.all" },
+  { ids: [420], label: "tiles.queue.solo" },
+  { ids: [440], label: "tiles.queue.flex" },
+  { ids: [450], label: "tiles.queue.aram" },
+  { ids: [400, 430], label: "tiles.queue.normal" },
 ];
 
 const LABEL: Record<MetricId, TKey> = {
@@ -54,7 +55,7 @@ function TileCard({ tile }: { tile: Tile }) {
       <strong className="tile-value mono">{f.value(tile.value)}</strong>
       {shown !== null && (
         <span className={`tile-delta mono ${flat ? "" : d! > 0 ? "up" : "down"}`}>
-          {shown} <span className="muted">{t("tiles.vsAverage", { n: RECENT })}</span>
+          {shown} <span className="muted">{t("tiles.vsAverage", { n: RECENT, m: tile.priorCount })}</span>
         </span>
       )}
       <Sparkline values={tile.series} />
@@ -74,21 +75,34 @@ interface Props {
 /** Tableau de bord à tuiles : les 30 dernières parties du joueur (file au choix), calculées depuis l'historique. */
 export default function Tiles({ puuid }: Props) {
   const bridge = useBridge();
-  const [queue, setQueue] = useState<number | null>(null);
+  const [queue, setQueue] = useState<readonly number[] | null>(null);
+  const src = useHistory(puuid);
   const [nonce, setNonce] = useState(0);
-  const key = `${puuid}:${queue}:${nonce}`;
+  const key = `${puuid}:${queue?.join("+") ?? "all"}:${nonce}`;
   const [load, setLoad] = useState<Load>({ key, status: "loading" });
+  // Sans filtre, la première page vient de la source partagée (celle des dernières parties).
+  const shared = queue === null ? src : null;
+  const sharedStatus = shared?.status ?? "ready";
+  const sharedPage = shared?.page ?? null;
   useEffect(() => {
+    if (sharedStatus === "loading") return void setLoad({ key, status: "loading" });
+    if (sharedStatus === "failed") return void setLoad({ key, status: "failed" });
     let alive = true;
     setLoad({ key, status: "loading" });
     (async () => {
+      // Une file « Normale » regroupe plusieurs identifiants : une requête chacun, fusionnées par date.
+      const pages = async (start: number | null) =>
+        Promise.all((queue ?? [null]).map((q) => bridge.getHistory(puuid, start ?? 0, q)));
+      const firsts = sharedPage ? [sharedPage] : await pages(0);
+      let matches = firsts.flatMap((p) => p.matches);
       // 20 parties par page : la seconde ne part que s'il en manque pour atteindre la fenêtre.
-      const first = await bridge.getHistory(puuid, 0, queue);
-      let matches = first.matches;
-      if (first.hasMore && gamesOf(matches, puuid).length < WINDOW) {
-        matches = matches.concat((await bridge.getHistory(puuid, first.matches.length, queue)).matches);
+      if (firsts.some((p) => p.hasMore) && gamesOf(matches, puuid).length < WINDOW) {
+        const more = await Promise.all(
+          (queue ?? [null]).map((q, i) => (firsts[i]?.hasMore ? bridge.getHistory(puuid, firsts[i]!.matches.length, q) : null)),
+        );
+        matches = matches.concat(more.flatMap((p) => p?.matches ?? []));
       }
-      return matches;
+      return matches.sort((a, b) => b.gameCreation - a.gameCreation);
     })()
       .then((matches) => alive && setLoad({ key, status: "ready", matches }))
       .catch((err: unknown) => {
@@ -98,7 +112,7 @@ export default function Tiles({ puuid }: Props) {
     return () => {
       alive = false;
     };
-  }, [bridge, puuid, queue, key]);
+  }, [bridge, puuid, queue, key, sharedStatus, sharedPage]);
   const current = load.key === key ? load : null;
   const tiles = useMemo(
     () => (current?.status === "ready" ? buildTiles(gamesOf(current.matches, puuid)) : []),
@@ -112,7 +126,7 @@ export default function Tiles({ puuid }: Props) {
         <span className="label">{t("tiles.titleWindow", { n: WINDOW })}</span>
         <div className="tiles-queues" role="group" aria-label={t("tiles.queues")}>
           {QUEUES.map((q) => (
-            <button key={q.label} type="button" className="seg" aria-pressed={queue === q.id} onClick={() => setQueue(q.id)}>
+            <button key={q.label} type="button" className="seg" aria-pressed={queue === q.ids} onClick={() => setQueue(q.ids)}>
               {t(q.label)}
             </button>
           ))}
@@ -125,7 +139,10 @@ export default function Tiles({ puuid }: Props) {
       ) : current.status === "failed" ? (
         <div className="home-empty">
           <p role="alert">{t("tiles.error")}</p>
-          <button type="button" className="seg" onClick={() => setNonce((n) => n + 1)}>
+          <button type="button" className="seg" onClick={() => {
+              if (queue === null) src.reload();
+              setNonce((n) => n + 1);
+            }}>
             {t("common.retry")}
           </button>
         </div>
