@@ -215,9 +215,19 @@ fn compute(
         ban_count: repo.ban_count(&patch, champion_id, bracket)?,
         patch,
     };
-    let Some(stats) = aggregate(&rows, &ctx) else {
+    let Some(mut stats) = aggregate(&rows, &ctx) else {
         return Ok(None);
     };
+    let counts = repo.role_counts(&stats.patch, champion_id, bracket)?;
+    let total: u32 = counts.iter().map(|(_, n)| n).sum();
+    stats.role_share = counts
+        .into_iter()
+        .map(|(role, games)| hpl_shared::RoleShare {
+            role,
+            games,
+            share: f64::from(games) / f64::from(total.max(1)),
+        })
+        .collect();
     cache
         .lock()
         .unwrap_or_else(|e| e.into_inner())
