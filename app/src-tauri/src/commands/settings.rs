@@ -34,18 +34,17 @@ pub async fn set_settings(
     settings: Settings,
 ) -> Result<(), CommandError> {
     let mut settings = settings::normalize(settings);
-    {
-        // Les comptes ne changent que par leurs commandes : une copie périmée
-        // venue de l'écran Réglages ne doit pas les écraser.
-        let current = core.settings.read().unwrap_or_else(|e| e.into_inner());
-        settings.accounts = current.accounts.clone();
-        settings.active_account = current.active_account.clone();
-    }
-    settings.migrate_accounts();
-    settings::save(&core.config_dir, &settings)?;
     let launch = settings.launch_at_startup;
+    // Un seul verrou en écriture (sans `await`) pour lire les comptes,
+    // enregistrer et publier : les écritures du fichier sont sérialisées.
     let refresh = {
         let mut current = core.settings.write().unwrap_or_else(|e| e.into_inner());
+        // Les comptes ne changent que par leurs commandes : une copie périmée
+        // venue de l'écran Réglages ne doit pas les écraser.
+        settings.accounts = current.accounts.clone();
+        settings.active_account = current.active_account.clone();
+        settings.migrate_accounts();
+        settings::save(&core.config_dir, &settings)?;
         let refresh = needs_refresh(&current, &settings);
         *current = settings;
         refresh
