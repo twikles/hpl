@@ -124,4 +124,17 @@ describe("Historique", () => {
     await userEvent.selectOptions(screen.getByLabelText("Champion"), options[1]!);
     expect(bridge.getHistory.mock.calls.length).toBe(calls);
   });
+
+  it("filters on champion and result are reset when the queue changes", async () => {
+    await openHistory();
+    await screen.findAllByText("Victoire");
+    await userEvent.selectOptions(screen.getByLabelText("Résultat"), "loss");
+    const options = within(screen.getByLabelText("Champion")).getAllByRole("option");
+    await userEvent.selectOptions(screen.getByLabelText("Champion"), options[1]!);
+    await userEvent.selectOptions(screen.getByLabelText("File"), "430");
+    await screen.findAllByText("Victoire");
+    expect(screen.getByLabelText("Résultat")).toHaveValue("all");
+    expect(screen.getByLabelText("Champion")).toHaveValue("");
+    expect(within(screen.getByLabelText("File")).getByRole("option", { name: "Normale à l'aveugle" })).toBeInTheDocument();
+  });
 });
