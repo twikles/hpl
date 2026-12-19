@@ -14,6 +14,7 @@ import {
   thousands,
 } from "../../profile-format";
 import { t } from "../../i18n";
+import ExtendedStats from "./ExtendedStats";
 import GameIcon from "../GameIcon";
 
 type Outcome = "win" | "loss" | "remake";
@@ -69,12 +70,16 @@ function Team({
   me,
   catalog,
   maxDamage,
+  selected,
+  onSelect,
 }: {
   match: MatchSummary;
   team: number;
   me: string;
   catalog: Catalog | null;
   maxDamage: number;
+  selected: string;
+  onSelect(puuid: string): void;
 }) {
   const players = match.participants.filter((p) => p.teamId === team);
   const won = players[0]?.win ?? false;
@@ -107,7 +112,14 @@ function Team({
                       <GameIcon src={championImage(catalog, p.championId, p.championName)} fallback={initials(name)} />
                     </span>
                     <span className="t-id">
-                      <span className="t-name">{p.gameName || name}</span>
+                      <button
+                        type="button"
+                        className="t-name t-pick"
+                        aria-pressed={p.puuid === selected}
+                        onClick={() => onSelect(p.puuid)}
+                      >
+                        {p.gameName || name}
+                      </button>
                       {p.tagLine && <span className="muted mono">#{p.tagLine}</span>}
                     </span>
                   </span>
@@ -153,6 +165,7 @@ interface Props {
 /** Une partie : résumé cliquable, détail des deux équipes une fois ouvert. */
 export default function MatchRow({ match, puuid, catalog, index }: Props) {
   const [open, setOpen] = useState(false);
+  const [picked, setPicked] = useState<string | null>(null);
   const [now, setNow] = useState(() => Date.now());
   useEffect(() => {
     const timer = setInterval(() => setNow(Date.now()), 60_000);
@@ -163,6 +176,7 @@ export default function MatchRow({ match, puuid, catalog, index }: Props) {
   const o = outcome(match, p);
   const name = championName(catalog, p.championId, p.championName);
   const maxDamage = Math.max(...match.participants.map((x) => x.damage));
+  const shown = match.participants.find((x) => x.puuid === picked) ?? p;
   const detailId = `detail-${match.matchId}`;
   return (
     <li className={`match ${o}${open ? " open" : ""}`} style={{ "--i": Math.min(index, 12) } as CSSProperties}>
@@ -205,8 +219,12 @@ export default function MatchRow({ match, puuid, catalog, index }: Props) {
       </button>
       {open && (
         <div className="match-detail" id={detailId}>
-          <Team match={match} team={100} me={puuid} catalog={catalog} maxDamage={maxDamage} />
-          <Team match={match} team={200} me={puuid} catalog={catalog} maxDamage={maxDamage} />
+          <Team match={match} team={100} me={puuid} catalog={catalog} maxDamage={maxDamage} selected={shown.puuid} onSelect={setPicked} />
+          <Team match={match} team={200} me={puuid} catalog={catalog} maxDamage={maxDamage} selected={shown.puuid} onSelect={setPicked} />
+          <div className="ext-wrap" aria-live="polite">
+            <div className="label">{t("extstats.for", { name: shown.gameName || championName(catalog, shown.championId, shown.championName) })}</div>
+            <ExtendedStats player={shown} catalog={catalog} />
+          </div>
         </div>
       )}
     </li>
