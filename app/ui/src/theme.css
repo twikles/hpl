@@ -1065,3 +1065,6 @@ select.text-input { font-family: inherit; color: inherit; cursor: pointer; }
 .lad-name { border: 0; background: transparent; color: var(--text); font-weight: 600; cursor: pointer; }
 .lad-name:hover { color: var(--acc); }
 .lad-pager { display: flex; justify-content: center; align-items: center; gap: 12px; padding-top: 12px; }
+.lad-place.p1 { order: 2; }
+.lad-place.p2 { order: 1; }
+.lad-place.p3 { order: 3; }

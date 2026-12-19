@@ -12,12 +12,11 @@ interface Props {
   onOpen(e: LadderEntry): void;
 }
 
-/** Les trois premiers : le premier au centre, un peu plus haut. */
+/** Les trois premiers, dans l'ordre 1-2-3 pour les lecteurs d'écran ; le premier est mis au centre par CSS. */
 export default function Podium({ entries, catalog, onOpen }: Props) {
-  const order = [entries[1], entries[0], entries[2]].filter((e): e is LadderEntry => !!e);
   return (
     <ol className="lad-podium" aria-label={t("ladder.podium")}>
-      {order.map((e) => {
+      {entries.slice(0, 3).map((e) => {
         const name = nameOf(e);
         const icon = e.profileIconId !== null ? profileIconUrl(catalog, e.profileIconId) : undefined;
         return (
