@@ -2,7 +2,10 @@
 
 use crate::{apply_autostart, send, settings, CommandError, Core};
 use hpl_lcu::Command;
-use hpl_shared::{AccountOrigin, AccountsState, LinkedAccount, ProfileErrorKind, RiotId, Settings};
+use hpl_shared::{
+    apply_invite, AccountOrigin, AccountsState, Invite, InviteError, InviteResult, InviteStatus,
+    LinkedAccount, ProfileErrorKind, RiotId, Settings,
+};
 use tauri::{AppHandle, State};
 
 #[tauri::command]
@@ -54,6 +57,48 @@ pub async fn set_settings(
         send(&core, Command::Refresh).await?;
     }
     Ok(())
+}
+
+/// Importe l'adresse et la clé d'un lien `hpl://join?server=…&key=…`. Si des
+/// réglages différents existent déjà, rien ne change tant que `confirmed`
+/// est faux (`needs_confirmation`). Ni le lien ni la clé ne sont journalisés,
+/// et la réponse ne contient pas la clé.
+#[tauri::command]
+pub async fn import_invite(
+    core: State<'_, Core>,
+    link: String,
+    confirmed: bool,
+) -> Result<InviteResult, InviteError> {
+    let invite = Invite::parse(&link)?;
+    let server_url = invite.server_url().to_string();
+    let applied = {
+        let mut current = core.settings.write().unwrap_or_else(|e| e.into_inner());
+        match apply_invite(&current, &invite, confirmed) {
+            None => false,
+            Some(next) => {
+                if let Err(e) = settings::save(&core.config_dir, &next) {
+                    tracing::warn!("invitation non enregistrée : {e}");
+                    return Err(InviteError::Malformed);
+                }
+                *current = next;
+                true
+            }
+        }
+    };
+    if !applied {
+        return Ok(InviteResult {
+            status: InviteStatus::NeedsConfirmation,
+            server_url,
+        });
+    }
+    // L'adresse ou la clé a changé : les stats affichées sont à redemander.
+    if send(&core, Command::Refresh).await.is_err() {
+        tracing::warn!("invitation : cœur arrêté, stats non rafraîchies");
+    }
+    Ok(InviteResult {
+        status: InviteStatus::Imported,
+        server_url,
+    })
 }
 
 fn now_ms() -> u64 {

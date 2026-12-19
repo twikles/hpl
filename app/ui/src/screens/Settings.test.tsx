@@ -161,4 +161,56 @@ describe("Réglages : stats en cours (P0-12)", () => {
     renderSettings();
     expect(await screen.findByText("patch — · EUW · —")).toBeInTheDocument();
   });
+
+  describe("lien d'invitation", () => {
+    const LINK = "hpl://join?server=http%3A%2F%2Fnas%3A8787&key=Secrete";
+
+    it("le champ est masqué et un import réussi met à jour adresse et clé", async () => {
+      const bridge = renderSettings();
+      bridge.importInvite.mockResolvedValueOnce({ status: "imported", serverUrl: "http://nas:8787" });
+      bridge.getSettings.mockResolvedValue(sampleSettings({ serverUrl: "http://nas:8787", accessKey: "Secrete" }));
+      const field = await screen.findByLabelText("Coller un lien d'invitation");
+      expect(field).toHaveAttribute("type", "password");
+      await userEvent.type(field, LINK);
+      await userEvent.click(screen.getByRole("button", { name: "Importer le lien" }));
+      expect(bridge.importInvite).toHaveBeenCalledWith(LINK, false);
+      expect(await screen.findByText("Invitation importée : http://nas:8787")).toBeInTheDocument();
+      expect(screen.getByLabelText("Adresse du serveur")).toHaveValue("http://nas:8787");
+      expect(screen.getByLabelText("Clé d'accès")).toHaveValue("Secrete");
+      expect(field).toHaveValue("");
+    });
+
+    it("demande confirmation avant d'écraser, et Annuler ne change rien", async () => {
+      const bridge = renderSettings();
+      bridge.importInvite.mockResolvedValueOnce({ status: "needs_confirmation", serverUrl: "http://nas:8787" });
+      await userEvent.type(await screen.findByLabelText("Coller un lien d'invitation"), LINK);
+      await userEvent.click(screen.getByRole("button", { name: "Importer le lien" }));
+      expect(await screen.findByText(/Remplacer l'adresse et la clé actuelles/)).toBeInTheDocument();
+      await userEvent.click(screen.getByRole("button", { name: "Annuler" }));
+      expect(bridge.importInvite).toHaveBeenCalledTimes(1);
+      expect(screen.queryByText(/Remplacer l'adresse/)).not.toBeInTheDocument();
+      expect(screen.getByLabelText("Adresse du serveur")).toHaveValue("http://localhost:8787");
+    });
+
+    it("Remplacer renvoie le lien avec confirmed = true", async () => {
+      const bridge = renderSettings();
+      bridge.importInvite.mockResolvedValueOnce({ status: "needs_confirmation", serverUrl: "http://nas:8787" });
+      await userEvent.type(await screen.findByLabelText("Coller un lien d'invitation"), LINK);
+      await userEvent.click(screen.getByRole("button", { name: "Importer le lien" }));
+      await userEvent.click(await screen.findByRole("button", { name: "Remplacer" }));
+      expect(bridge.importInvite).toHaveBeenLastCalledWith(LINK, true);
+    });
+
+    it("un lien refusé affiche un message sans écho du lien ni de la clé", async () => {
+      const bridge = renderSettings();
+      bridge.importInvite.mockRejectedValueOnce("malformed");
+      await userEvent.type(await screen.findByLabelText("Coller un lien d'invitation"), LINK);
+      await userEvent.click(screen.getByRole("button", { name: "Importer le lien" }));
+      expect(await screen.findByText("Lien d'invitation invalide.")).toBeInTheDocument();
+      bridge.importInvite.mockRejectedValueOnce("unknown_scheme");
+      await userEvent.click(screen.getByRole("button", { name: "Importer le lien" }));
+      expect(await screen.findByText("Ce n'est pas un lien d'invitation HPL.")).toBeInTheDocument();
+      expect(document.body.textContent).not.toContain("Secrete");
+    });
+  });
 });

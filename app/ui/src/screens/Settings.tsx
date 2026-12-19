@@ -10,6 +10,12 @@ import type { Bracket } from "../generated/Bracket";
 import type { FlashKey } from "../generated/FlashKey";
 import type { Settings as SettingsT } from "../generated/Settings";
 
+type InviteStep =
+  | { kind: "idle" }
+  | { kind: "confirm"; server: string }
+  | { kind: "done"; server: string }
+  | { kind: "error"; message: string };
+
 type Status = "idle" | "saving" | "saved" | "error";
 
 /** Valeur du menu pour `statsBracket: null` (Auto : le rang solo/duo du joueur). */
@@ -34,6 +40,8 @@ export default function Settings({ state }: { state?: AppState | null }) {
   const [check, setCheck] = useState<"idle" | "checking" | "uptodate" | "found" | "error">("idle");
   const [found, setFound] = useState<UpdateInfo | null>(null);
   const [checkError, setCheckError] = useState("");
+  const [invite, setInvite] = useState("");
+  const [inviteStep, setInviteStep] = useState<InviteStep>({ kind: "idle" });
   const revision = useAccounts()?.revision ?? 0;
 
   useEffect(() => {
@@ -103,6 +111,31 @@ export default function Settings({ state }: { state?: AppState | null }) {
   const set = <K extends keyof SettingsT>(k: K, v: SettingsT[K]) => {
     setForm({ ...form, [k]: v });
     setStatus("idle");
+  };
+
+  const runInvite = (confirmed: boolean) => {
+    bridge
+      .importInvite(invite.trim(), confirmed)
+      .then((r) => {
+        if (r.status === "needs_confirmation") {
+          setInviteStep({ kind: "confirm", server: r.serverUrl });
+          return;
+        }
+        setInvite("");
+        setInviteStep({ kind: "done", server: r.serverUrl });
+        // Seuls l'adresse et la clé changent : les autres modifications en cours restent.
+        return bridge.getSettings().then((s) => setForm((f) => (f ? { ...f, serverUrl: s.serverUrl, accessKey: s.accessKey } : f)));
+      })
+      .catch((err: unknown) => {
+        // Le lien (donc la clé) n'est jamais écrit dans la console.
+        const message =
+          err === "unknown_scheme"
+            ? t("invite.notInvite")
+            : typeof err === "string" && err
+              ? t("invite.invalid")
+              : t("invite.failed");
+        setInviteStep({ kind: "error", message });
+      });
   };
 
   const riotIdInvalid = form.myRiotId.trim() !== "" && parseRiotId(form.myRiotId) === null;
@@ -270,6 +303,42 @@ export default function Settings({ state }: { state?: AppState | null }) {
           </span>
         </div>
       </form>
+      <section className="about" aria-label={t("invite.title")}>
+        <label htmlFor="invite-link" className="field-name">
+          {t("invite.label")}
+        </label>
+        <input
+          id="invite-link"
+          className="text-input"
+          type="password"
+          autoComplete="off"
+          spellCheck={false}
+          placeholder="hpl://join?…"
+          value={invite}
+          onChange={(e) => {
+            setInvite(e.target.value);
+            setInviteStep({ kind: "idle" });
+          }}
+        />
+        <button type="button" className="seg" disabled={invite.trim() === ""} onClick={() => runInvite(false)}>
+          {t("invite.import")}
+        </button>
+        {inviteStep.kind === "confirm" && (
+          <span className="reason" role="alertdialog" aria-label={t("invite.title")}>
+            {t("invite.confirm", { server: inviteStep.server })}
+            <button type="button" className="seg" onClick={() => runInvite(true)}>
+              {t("invite.replace")}
+            </button>
+            <button type="button" className="seg" onClick={() => setInviteStep({ kind: "idle" })}>
+              {t("invite.cancel")}
+            </button>
+          </span>
+        )}
+        <span className="reason" role="status">
+          {inviteStep.kind === "done" && t("invite.done", { server: inviteStep.server })}
+          {inviteStep.kind === "error" && inviteStep.message}
+        </span>
+      </section>
       <section className="about" aria-label={t("settings.updates")}>
         <span className="field-name">{t("settings.version", { version: version || "…" })}</span>
         <button type="button" className="seg" disabled={check === "checking"} onClick={onCheck}>
