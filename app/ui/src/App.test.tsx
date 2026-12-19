@@ -46,19 +46,20 @@ describe("pastille du client (P0-12)", () => {
 
   it("is grey and says so when the client is not detected", async () => {
     renderWith(fakeBridge(sampleState({ lcu: "disconnected", selection: null, stats: null })));
-    const dot = await screen.findByRole("img", { name: "Client League non détecté" });
+    const dot = await screen.findByRole("img", { name: "Client fermé" });
     expect(dot.querySelector(".dot.on")).toBeNull();
   });
 
   it("before any state, the client counts as not detected", () => {
     renderWith(fakeBridge(null, undefined, { replay: false }));
-    expect(screen.getByRole("img", { name: "Client League non détecté" })).toHaveAttribute("title");
+    expect(screen.getByRole("img", { name: "Client fermé" })).toHaveAttribute("title");
   });
 });
 
 describe("statut du client dans l'info-bulle", () => {
   const cases: [Partial<AppState>, string][] = [
     [{ lcu: "disconnected", phase: "idle" }, "Client fermé"],
+    [{ lcu: "disconnected", phase: "inProgress" }, "Client fermé"],
     [{ lcu: "connected", phase: "idle" }, "Client League connecté · Accueil"],
     [{ lcu: "connected", phase: "lobby" }, "Client League connecté · Accueil"],
     [{ lcu: "connected", phase: "matchmaking" }, "Client League connecté · En file"],

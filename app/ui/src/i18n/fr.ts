@@ -14,7 +14,6 @@ export const fr = {
   "tab.settings": "Réglages",
   "header.screens": "Écrans",
   "header.connected": "Client League connecté",
-  "header.disconnected": "Client League non détecté",
 
   // Rôles, paliers, tranches de rang
   "role.top": "Top",
