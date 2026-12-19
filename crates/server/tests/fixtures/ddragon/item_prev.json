@@ -1,0 +1,146 @@
+{
+ "type": "item",
+ "version": "26.9.1",
+ "data": {
+  "1001": {
+   "name": "Bottes",
+   "gold": {
+    "base": 300,
+    "purchasable": true,
+    "total": 300,
+    "sell": 210
+   },
+   "tags": [
+    "Boots"
+   ],
+   "maps": {
+    "11": true,
+    "12": true,
+    "22": false,
+    "30": false,
+    "453": true
+   },
+   "stats": {
+    "FlatMovementSpeedMod": 25
+   },
+   "into": [
+    "3005",
+    "3047",
+    "3008",
+    "3006",
+    "3009",
+    "3010",
+    "3020",
+    "3111",
+    "3117",
+    "3158"
+   ]
+  },
+  "3020": {
+   "name": "Chaussures de sorcier",
+   "gold": {
+    "base": 800,
+    "purchasable": true,
+    "total": 1100,
+    "sell": 770
+   },
+   "tags": [
+    "Boots",
+    "MagicPenetration"
+   ],
+   "maps": {
+    "11": true,
+    "12": true,
+    "22": false,
+    "30": false,
+    "453": true
+   },
+   "stats": {
+    "FlatMovementSpeedMod": 45
+   },
+   "into": [
+    "3175"
+   ]
+  },
+  "3089": {
+   "name": "Coiffe de Rabadon",
+   "gold": {
+    "base": 1100,
+    "purchasable": true,
+    "total": 3400,
+    "sell": 2450
+   },
+   "tags": [
+    "SpellDamage"
+   ],
+   "maps": {
+    "11": true,
+    "12": true,
+    "22": false,
+    "30": false,
+    "453": true
+   },
+   "stats": {
+    "FlatMagicDamageMod": 140
+   }
+  },
+  "6655": {
+   "name": "Écho de Luden",
+   "gold": {
+    "base": 450,
+    "purchasable": true,
+    "total": 2750,
+    "sell": 1925
+   },
+   "tags": [
+    "SpellDamage",
+    "Mana",
+    "CooldownReduction",
+    "AbilityHaste"
+   ],
+   "maps": {
+    "11": true,
+    "12": true,
+    "22": false,
+    "30": false,
+    "453": true
+   },
+   "stats": {
+    "FlatMPPoolMod": 600,
+    "FlatMagicDamageMod": 100
+   }
+  },
+  "9997": {
+   "name": "Objet retiré",
+   "gold": {
+    "base": 100,
+    "purchasable": true,
+    "total": 900,
+    "sell": 630
+   },
+   "tags": [],
+   "maps": {
+    "11": true
+   },
+   "stats": {
+    "FlatMPPoolMod": 100
+   }
+  },
+  "9996": {
+   "name": "Arena",
+   "gold": {
+    "base": 0,
+    "purchasable": true,
+    "total": 400,
+    "sell": 0
+   },
+   "tags": [],
+   "maps": {
+    "11": false
+   },
+   "stats": {
+    "FlatHPPoolMod": 50
+   }
+  }
+ }
+}

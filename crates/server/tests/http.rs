@@ -705,3 +705,46 @@ async fn leaderboard_serves_the_cached_ladder_and_validates_parameters() {
         assert_eq!(st, StatusCode::BAD_REQUEST, "{bad}");
     }
 }
+
+#[tokio::test]
+async fn patch_changes_come_from_two_data_dragon_versions() {
+    let server = MockServer::start().await;
+    // Mounted before `app_on`'s own versions mock, so this one answers.
+    Mock::given(method("GET"))
+        .and(path("/api/versions.json"))
+        .respond_with(ResponseTemplate::new(200).set_body_json(json!(["26.10.1", "26.9.1"])))
+        .mount(&server)
+        .await;
+    for (version, suffix) in [("26.10.1", "cur"), ("26.9.1", "prev")] {
+        for kind in ["champion", "item"] {
+            let body = std::fs::read_to_string(format!(
+                "{}/tests/fixtures/ddragon/{kind}_{suffix}.json",
+                env!("CARGO_MANIFEST_DIR")
+            ))
+            .unwrap();
+            Mock::given(method("GET"))
+                .and(path(format!("/cdn/{version}/data/fr_FR/{kind}.json")))
+                .respond_with(ResponseTemplate::new(200).set_body_string(body))
+                .expect(1) // cached: the second request does not download again
+                .mount(&server)
+                .await;
+        }
+    }
+    let app = app_on(&server, "26.10.1", &[], 10, |_| {}).await;
+    let (st, v) = get(&app, "/v1/patch-changes", None).await;
+    assert_eq!(st, StatusCode::OK, "{v}");
+    assert_eq!(v["patch"], "26.10");
+    assert_eq!(v["previousPatch"], "26.9");
+    assert_eq!(v["champions"].as_array().unwrap().len(), 2);
+    assert_eq!(v["champions"][1]["name"], "Ahri");
+    assert_eq!(v["champions"][1]["stats"][0]["stat"], "hp");
+    let kinds: Vec<_> = v["items"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|i| i["kind"].as_str().unwrap().to_string())
+        .collect();
+    assert_eq!(kinds, ["changed", "removed", "added"]);
+    let (st, again) = get(&app, "/v1/patch-changes", None).await;
+    assert_eq!((st, again), (StatusCode::OK, v));
+}

@@ -1,0 +1,87 @@
+{
+ "type": "champion",
+ "version": "26.9.1",
+ "data": {
+  "Aatrox": {
+   "id": "Aatrox",
+   "key": "266",
+   "name": "Aatrox",
+   "stats": {
+    "hp": 650,
+    "hpperlevel": 114,
+    "mp": 0,
+    "mpperlevel": 0,
+    "movespeed": 345,
+    "armor": 38,
+    "armorperlevel": 5.3,
+    "spellblock": 32,
+    "spellblockperlevel": 2.05,
+    "attackrange": 175,
+    "hpregen": 3,
+    "hpregenperlevel": 0.5,
+    "mpregen": 0,
+    "mpregenperlevel": 0,
+    "crit": 0,
+    "critperlevel": 0,
+    "attackdamage": 60,
+    "attackdamageperlevel": 0,
+    "attackspeedperlevel": 2.5,
+    "attackspeed": 0.651
+   }
+  },
+  "Ahri": {
+   "id": "Ahri",
+   "key": "103",
+   "name": "Ahri",
+   "stats": {
+    "hp": 580,
+    "hpperlevel": 104,
+    "mp": 418,
+    "mpperlevel": 25,
+    "movespeed": 330,
+    "armor": 21,
+    "armorperlevel": 4.2,
+    "spellblock": 30,
+    "spellblockperlevel": 1.3,
+    "attackrange": 550,
+    "hpregen": 2.5,
+    "hpregenperlevel": 0.6,
+    "mpregen": 8,
+    "mpregenperlevel": 0.8,
+    "crit": 0,
+    "critperlevel": 0,
+    "attackdamage": 53,
+    "attackdamageperlevel": 0,
+    "attackspeedperlevel": 2.2,
+    "attackspeed": 0.668
+   }
+  },
+  "Ashe": {
+   "id": "Ashe",
+   "key": "22",
+   "name": "Ashe",
+   "stats": {
+    "hp": 610,
+    "hpperlevel": 101,
+    "mp": 280,
+    "mpperlevel": 35,
+    "movespeed": 325,
+    "armor": 26,
+    "armorperlevel": 4.6,
+    "spellblock": 33,
+    "spellblockperlevel": 1.1,
+    "attackrange": 600,
+    "hpregen": 3.5,
+    "hpregenperlevel": 0.55,
+    "mpregen": 7,
+    "mpregenperlevel": 0.65,
+    "crit": 0,
+    "critperlevel": 0,
+    "attackdamage": 59,
+    "attackdamageperlevel": 0,
+    "attackspeedperlevel": 3,
+    "attackspeed": 0.658
+   }
+  }
+ }
+}

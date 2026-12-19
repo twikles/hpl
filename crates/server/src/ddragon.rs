@@ -3,7 +3,10 @@ use std::future::Future;
 use std::sync::{Arc, Mutex, MutexGuard};
 use std::time::{Duration, Instant};
 
+use hpl_shared::PatchChanges;
 use serde_json::Value;
+
+use crate::patch_diff::{diff_champions, diff_items};
 
 const DEFAULT_BASE: &str = "https://ddragon.leagueoflegends.com";
 
@@ -47,6 +50,11 @@ pub fn classify_items(item_json: &Value) -> HashMap<u32, ItemKind> {
         .collect()
 }
 
+fn patch_key(p: &str) -> (u32, u32) {
+    let mut it = p.split('.').map(|x| x.parse::<u32>().unwrap_or(0));
+    (it.next().unwrap_or(0), it.next().unwrap_or(0))
+}
+
 /// "26.10.1" | "26.10.512.3344" -> "26.10".
 pub fn patch_of(version: &str) -> String {
     version.split('.').take(2).collect::<Vec<_>>().join(".")
@@ -61,6 +69,7 @@ struct Cached<T> {
 struct Cache {
     version: Option<Cached<String>>,
     items: Option<Cached<Arc<HashMap<u32, ItemKind>>>>,
+    changes: Option<Cached<Arc<PatchChanges>>>,
 }
 
 /// Data Dragon client with a 6 h in-memory cache. Requests time out, the
@@ -190,6 +199,64 @@ impl DDragon {
         Ok(patch_of(&self.latest_version().await?))
     }
 
+    /// Newest version of the patch before `current` (versions come newest
+    /// first), or `None` when the list holds no older patch.
+    fn previous_version(versions: &Value, current: &str) -> Option<String> {
+        let cur = patch_of(current);
+        versions
+            .as_array()?
+            .iter()
+            .filter_map(Value::as_str)
+            .find(|v| {
+                let p = patch_of(v);
+                p != cur && patch_key(&p) < patch_key(&cur)
+            })
+            .map(str::to_string)
+    }
+
+    /// Base-stat and item differences between the current patch and the
+    /// previous one (Data Dragon only, cached like the rest). Empty lists
+    /// when no previous version exists.
+    pub async fn patch_changes(&self) -> Result<Arc<PatchChanges>, reqwest::Error> {
+        self.cached(
+            "patch changes",
+            |c| &mut c.changes,
+            || async {
+                let versions = self.get_json("/api/versions.json").await?;
+                let current = versions[0].as_str().unwrap_or_default().to_string();
+                let patch = patch_of(&current);
+                let Some(previous) = Self::previous_version(&versions, &current) else {
+                    return Ok(Arc::new(PatchChanges {
+                        patch,
+                        previous_patch: None,
+                        champions: Vec::new(),
+                        items: Vec::new(),
+                    }));
+                };
+                let file = |v: &str, name: &str| format!("/cdn/{v}/data/fr_FR/{name}.json");
+                let paths = [
+                    file(&previous, "champion"),
+                    file(&current, "champion"),
+                    file(&previous, "item"),
+                    file(&current, "item"),
+                ];
+                let (pc, cc, pi, ci) = tokio::try_join!(
+                    self.get_json(&paths[0]),
+                    self.get_json(&paths[1]),
+                    self.get_json(&paths[2]),
+                    self.get_json(&paths[3]),
+                )?;
+                Ok(Arc::new(PatchChanges {
+                    patch,
+                    previous_patch: Some(patch_of(&previous)),
+                    champions: diff_champions(&pc, &cc),
+                    items: diff_items(&pi, &ci),
+                }))
+            },
+        )
+        .await
+    }
+
     pub async fn items(&self) -> Result<Arc<HashMap<u32, ItemKind>>, reqwest::Error> {
         self.cached(
             "items",
@@ -210,6 +277,23 @@ impl DDragon {
 mod tests {
     use super::*;
     use serde_json::json;
+
+    #[test]
+    fn previous_version_is_the_newest_of_an_older_patch() {
+        let v = json!(["26.10.2", "26.10.1", "26.9.1", "26.8.1"]);
+        assert_eq!(
+            DDragon::previous_version(&v, "26.10.2").as_deref(),
+            Some("26.9.1")
+        );
+        assert_eq!(DDragon::previous_version(&v, "26.8.1"), None);
+        assert_eq!(DDragon::previous_version(&json!([]), "26.10.1"), None);
+        // Season change: 27.1 follows 26.24.
+        let v = json!(["27.1.1", "26.24.1"]);
+        assert_eq!(
+            DDragon::previous_version(&v, "27.1.1").as_deref(),
+            Some("26.24.1")
+        );
+    }
 
     #[test]
     fn patch_of_cases() {
