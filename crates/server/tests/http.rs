@@ -564,3 +564,43 @@ async fn wrong_key_of_the_same_length_is_401() {
     let (st, _) = get(&app, "/v1/meta", Some("secret")).await;
     assert_eq!(st, StatusCode::OK);
 }
+
+#[tokio::test]
+async fn tierlist_compares_with_an_archived_previous_patch() {
+    let app = app_with("26.10.1", &[], 4, |r| {
+        seed(r, "26.9", 103, Role::Mid, 8);
+        let keep = ["26.10".to_string()];
+        r.archive_patches_except(&keep).unwrap();
+        r.delete_patches_except(&keep).unwrap();
+        seed(r, "26.10", 103, Role::Mid, 6);
+        seed(r, "26.10", 266, Role::Top, 4);
+        seed(r, "26.10", 51, Role::Adc, 2); // under MIN_GAMES
+    })
+    .await;
+    let (st, v) = get(&app, "/v1/tierlist", None).await;
+    assert_eq!(st, StatusCode::OK);
+    assert_eq!(v["patch"], "26.10");
+    assert_eq!(v["previousPatch"], "26.9");
+    assert_eq!(v["matches"], 12);
+    let entries = v["entries"].as_array().unwrap();
+    assert_eq!(entries.len(), 2, "{entries:?}");
+    let e = |id: u64| entries.iter().find(|e| e["championId"] == id).unwrap();
+    assert_eq!(e(103)["games"], 6);
+    assert!(e(103)["winRateDelta"].is_number());
+    assert!(e(103)["pickRateDelta"].is_number());
+    // No previous figures for this champion: no delta.
+    assert!(e(266)["winRateDelta"].is_null());
+    // Role filter and bad input.
+    let (_, v) = get(&app, "/v1/tierlist?role=top", None).await;
+    assert_eq!(v["entries"].as_array().unwrap().len(), 1);
+    let (st, _) = get(&app, "/v1/tierlist?role=nope", None).await;
+    assert_eq!(st, StatusCode::BAD_REQUEST);
+    let (st, _) = get(&app, "/v1/tierlist?patch=1.1", None).await;
+    assert_eq!(st, StatusCode::BAD_REQUEST);
+    // The archived patch can be asked for as well.
+    let (st, v) = get(&app, "/v1/tierlist?patch=26.9", None).await;
+    assert_eq!(st, StatusCode::OK);
+    assert_eq!(v["matches"], 8);
+    assert!(v["previousPatch"].is_null());
+    assert!(v["entries"][0]["winRateDelta"].is_null());
+}

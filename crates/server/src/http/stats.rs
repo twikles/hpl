@@ -52,6 +52,8 @@ pub struct StatsService {
     cache: Arc<Cache>,
     /// Current patch the cache was last purged for.
     purged_for: Arc<Mutex<String>>,
+    /// Tier list answers (see `meta.rs`).
+    pub tierlists: crate::tierlist::TtlCache<hpl_shared::TierListResponse>,
 }
 
 impl StatsService {
@@ -62,6 +64,7 @@ impl StatsService {
             min_games,
             cache: Arc::new(Mutex::new(HashMap::new())),
             purged_for: Arc::new(Mutex::new(String::new())),
+            tierlists: Default::default(),
         }
     }
 

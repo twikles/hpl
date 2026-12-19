@@ -1,6 +1,7 @@
 //! HTTP API, split by domain: each module exposes `routes()`; this file holds
 //! what they share (errors, dependencies, access-key check, assembly).
 
+mod meta;
 mod player;
 mod stats;
 
@@ -73,6 +74,7 @@ pub struct AppDeps {
 pub fn router(deps: AppDeps) -> Router {
     let v1 = Router::new()
         .merge(stats::routes())
+        .merge(meta::routes())
         .merge(player::routes())
         .route_layer(middleware::from_fn_with_state(deps.clone(), require_key));
     Router::new()
