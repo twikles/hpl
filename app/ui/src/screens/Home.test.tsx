@@ -36,10 +36,10 @@ describe("Accueil", () => {
 
   it("sans Riot ID : invite à le régler, la méta reste affichée", async () => {
     const bridge = home();
-    bridge.getMyRiotId.mockResolvedValue(null);
+    bridge.listAccounts.mockResolvedValue({ accounts: [], active: null });
     renderHome(bridge);
     const me = screen.getByRole("region", { name: "Moi" });
-    expect(await within(me).findByText(/renseigne « Mon Riot ID »/)).toBeInTheDocument();
+    expect(await within(me).findByText(/Aucun compte lié/)).toBeInTheDocument();
     await userEvent.click(within(me).getByRole("button", { name: "Ouvrir les Réglages" }));
     expect(await screen.findByLabelText("Adresse du serveur")).toBeInTheDocument();
   });

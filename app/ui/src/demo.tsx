@@ -86,6 +86,10 @@ const demo: Bridge = {
   getHistory: (puuid, start, _queue) => wait(start ? 800 : 400, sampleHistory(start, puuid)),
   getLp: (puuid) => wait(300, puuid === "puuid-me" ? sampleLp(puuid) : { puuid, points: [] }),
   getHome: () => wait(300, sampleHome()),
+  listAccounts: () => wait(100, { accounts: [], active: null }),
+  addAccount: () => Promise.reject("not_found"),
+  removeAccount: () => wait(100, { accounts: [], active: null }),
+  setActiveAccount: () => wait(100, { accounts: [], active: null }),
 };
 
 const CHAMPS = [
