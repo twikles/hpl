@@ -16,7 +16,7 @@ use hpl_shared::{CrawlerStatus, Role, Skill, Tier};
 use http_body_util::BodyExt;
 use serde_json::{json, Value};
 use tower::ServiceExt;
-use wiremock::matchers::{method, path};
+use wiremock::matchers::{method, path, path_regex};
 use wiremock::{Mock, MockServer, ResponseTemplate};
 
 fn build(patch: &str, champ: u32, role: Role, n: usize) -> BuildRow {
@@ -747,4 +747,91 @@ async fn patch_changes_come_from_two_data_dragon_versions() {
     assert_eq!(kinds, ["changed", "removed", "added"]);
     let (st, again) = get(&app, "/v1/patch-changes", None).await;
     assert_eq!((st, again), (StatusCode::OK, v));
+}
+
+async fn mount_patch_files(server: &MockServer, delay: std::time::Duration) {
+    Mock::given(method("GET"))
+        .and(path("/api/versions.json"))
+        .respond_with(ResponseTemplate::new(200).set_body_json(json!(["26.10.1", "26.9.1"])))
+        .mount(server)
+        .await;
+    for (version, suffix) in [("26.10.1", "cur"), ("26.9.1", "prev")] {
+        for kind in ["champion", "item"] {
+            let body = std::fs::read_to_string(format!(
+                "{}/tests/fixtures/ddragon/{kind}_{suffix}.json",
+                env!("CARGO_MANIFEST_DIR")
+            ))
+            .unwrap();
+            Mock::given(method("GET"))
+                .and(path(format!("/cdn/{version}/data/fr_FR/{kind}.json")))
+                .respond_with(
+                    ResponseTemplate::new(200)
+                        .set_body_string(body)
+                        .set_delay(delay),
+                )
+                .expect(1)
+                .mount(server)
+                .await;
+        }
+    }
+}
+
+#[tokio::test]
+async fn concurrent_patch_changes_requests_download_the_files_once() {
+    let server = MockServer::start().await;
+    // Slow files, so the three requests really overlap; each file `expect(1)`.
+    mount_patch_files(&server, std::time::Duration::from_millis(300)).await;
+    let app = app_on(&server, "26.10.1", &[], 10, |_| {}).await;
+    let (a, b, c) = tokio::join!(
+        get(&app, "/v1/patch-changes", None),
+        get(&app, "/v1/patch-changes", None),
+        get(&app, "/v1/patch-changes", None),
+    );
+    for (st, v) in [a, b, c] {
+        assert_eq!(st, StatusCode::OK, "{v}");
+        assert_eq!(v["previousPatch"], "26.9");
+    }
+}
+
+#[tokio::test]
+async fn malformed_versions_file_is_an_error_and_nothing_is_cached() {
+    for bad in [json!([]), json!([""]), json!([26]), json!({"a": 1})] {
+        let server = MockServer::start().await;
+        Mock::given(method("GET"))
+            .and(path("/api/versions.json"))
+            .respond_with(ResponseTemplate::new(200).set_body_json(&bad))
+            .mount(&server)
+            .await;
+        let app = app_on(&server, "26.10.1", &[], 10, |_| {}).await;
+        let (st, _) = get(&app, "/v1/patch-changes", None).await;
+        assert_eq!(st, StatusCode::SERVICE_UNAVAILABLE, "{bad}");
+    }
+}
+
+#[tokio::test]
+async fn oversized_data_dragon_body_is_refused() {
+    let server = server_with_huge_item().await;
+    let app = app_on(&server, "26.10.1", &[], 10, |_| {}).await;
+    let (st, _) = get(&app, "/v1/patch-changes", None).await;
+    assert_eq!(st, StatusCode::SERVICE_UNAVAILABLE);
+}
+
+async fn server_with_huge_item() -> MockServer {
+    let server = MockServer::start().await;
+    Mock::given(method("GET"))
+        .and(path("/api/versions.json"))
+        .respond_with(ResponseTemplate::new(200).set_body_json(json!(["26.10.1", "26.9.1"])))
+        .mount(&server)
+        .await;
+    Mock::given(method("GET"))
+        .and(path_regex(r"^/cdn/.*/champion\.json$"))
+        .respond_with(ResponseTemplate::new(200).set_body_json(json!({"data": {}})))
+        .mount(&server)
+        .await;
+    Mock::given(method("GET"))
+        .and(path_regex(r"^/cdn/.*/item\.json$"))
+        .respond_with(ResponseTemplate::new(200).set_body_bytes(vec![b' '; 21 * 1024 * 1024]))
+        .mount(&server)
+        .await;
+    server
 }
