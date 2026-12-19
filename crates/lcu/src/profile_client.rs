@@ -43,7 +43,7 @@ pub fn kind_for(status: u16, body: &str) -> ProfileErrorKind {
 
 /// A timeout after the connection was made means the server is up but Riot
 /// (or the rate limiter queue) is slow; only a failed connection is "unreachable".
-fn transport_kind(e: &reqwest::Error) -> ProfileErrorKind {
+pub(crate) fn transport_kind(e: &reqwest::Error) -> ProfileErrorKind {
     if e.is_timeout() && !e.is_connect() {
         ProfileErrorKind::Timeout
     } else {
