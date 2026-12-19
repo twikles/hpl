@@ -19,7 +19,8 @@
 //!   support 1.2).
 //!
 //! An axis is `None` when the stored match lacks its data (old bodies have
-//! no vision, damage taken or objectives: whole-team totals are 0); its
+//! no vision, damage taken or objectives: the vision data of all ten players,
+//! or a team's totals, are 0); its
 //! weight is then shared among the others.
 //!
 //! # Score (0 to 10)
@@ -84,7 +85,7 @@ fn kda(p: &MatchParticipant) -> f32 {
     (p.kills + p.assists) as f32 / p.deaths.max(1) as f32
 }
 
-fn axes(p: &MatchParticipant, team: &Team, minutes: f32) -> PerformanceAxes {
+fn axes(p: &MatchParticipant, team: &Team, minutes: f32, has_vision: bool) -> PerformanceAxes {
     let role = p.role;
     let combat = blend(&[
         (0.45, share(p.damage, team.damage).map(|s| norm(s, 0.20))),
@@ -110,11 +111,6 @@ fn axes(p: &MatchParticipant, team: &Team, minutes: f32) -> PerformanceAxes {
         Some(Role::Jungle) => 1.0,
         _ => 0.8,
     };
-    // A game where nobody has a vision score is an old body, not 0 vision.
-    let has_vision = p.vision_score > 0
-        || p.wards_placed > 0
-        || p.control_wards_placed > 0
-        || p.wards_killed > 0;
     let vision = has_vision.then(|| norm(p.vision_score as f32 / minutes, vision_target));
     let objectives = blend(&[
         (
@@ -172,11 +168,16 @@ pub fn score_match(m: &MatchSummary) -> Option<MatchScores> {
         return None;
     }
     let minutes = (m.duration_s as f32 / 60.0).max(1.0);
+    // Decided on the whole match: when nobody has any vision data it is an
+    // old body (axis absent), not ten players with no vision.
+    let has_vision = m.participants.iter().any(|p| {
+        p.vision_score > 0 || p.wards_placed > 0 || p.control_wards_placed > 0 || p.wards_killed > 0
+    });
     let mut players: Vec<PlayerScore> = m
         .participants
         .iter()
         .map(|p| {
-            let a = axes(p, &team_of(m, p.team_id), minutes);
+            let a = axes(p, &team_of(m, p.team_id), minutes, has_vision);
             PlayerScore {
                 puuid: p.puuid.clone(),
                 score: round1(overall(&a, p.role)),
@@ -411,5 +412,103 @@ mod tests {
         // Under 3 games: no consistency; unknown player: nothing.
         assert_eq!(average("puuid-0", &same[..2]).unwrap().consistency, None);
         assert!(average("nobody", &same).is_none());
+    }
+
+    fn close(a: Option<f32>, b: f32) {
+        assert!((a.unwrap() - b).abs() < 1e-3, "{a:?} != {b}");
+    }
+
+    /// Mid player, 30 min: figures worked out by hand (see each line).
+    fn hand_case() -> (MatchParticipant, Team) {
+        let mut p = fixture().participants[0].clone();
+        p.role = Some(Role::Mid);
+        p.kills = 6;
+        p.deaths = 2;
+        p.assists = 4;
+        p.damage = 10_000;
+        p.damage_taken = 12_000;
+        p.cs = 210;
+        p.vision_score = 45;
+        p.objective_damage = 0;
+        p.turret_damage = 0;
+        let team = Team {
+            kills: 20,
+            damage: 40_000,
+            taken: 60_000,
+            objective: 0,
+            turret: 0,
+        };
+        (p, team)
+    }
+
+    #[test]
+    fn exact_axes_and_overall_for_a_hand_computed_game() {
+        let (p, team) = hand_case();
+        let a = axes(&p, &team, 30.0, true);
+        // damage share .25 -> 62.5 ; kp (6+4)/20 = .5 -> 41.6667 ; kda 10/2 = 5 -> 83.3333
+        // .45*62.5 + .30*41.6667 + .25*83.3333
+        close(a.combat, 61.4583);
+        // deaths/10 min = .6667 -> 100*(1-.6667/6) = 88.8889 ; taken share .2 -> 50
+        // .7*88.8889 + .3*50
+        close(a.survival, 77.2222);
+        // 45/30 = 1.5 per min, target .8 -> 1.875/2*100
+        close(a.vision, 93.75);
+        // no objective data in the team
+        assert_eq!(a.objectives, None);
+        // 210/30 = 7 cs/min = the mid target
+        close(a.farm, 50.0);
+        // mid weights .35 .15 .08 .12 .30, objectives missing: sum of the others = .88
+        // (.35*61.4583 + .15*77.2222 + .08*93.75 + .30*50) / .88 / 10
+        let o = overall(&a, Some(Role::Mid));
+        assert!((o - 6.3175).abs() < 1e-3, "{o}");
+    }
+
+    #[test]
+    fn extreme_games_stay_within_zero_and_ten() {
+        let (mut p, _) = hand_case();
+        p.kills = 40;
+        p.assists = 40;
+        p.deaths = 0;
+        p.damage = 400_000;
+        p.damage_taken = 400_000;
+        p.cs = 2_000;
+        p.vision_score = 900;
+        p.objective_damage = 90_000;
+        p.turret_damage = 90_000;
+        let team = Team {
+            kills: 40,
+            damage: 400_000,
+            taken: 400_000,
+            objective: 90_000,
+            turret: 90_000,
+        };
+        let top = overall(&axes(&p, &team, 30.0, true), Some(Role::Mid));
+        assert!((top - 10.0).abs() < 1e-4 && top <= 10.0, "{top}");
+        p.kills = 0;
+        p.assists = 0;
+        p.deaths = 60;
+        p.damage = 0;
+        p.damage_taken = 0;
+        p.cs = 0;
+        p.vision_score = 1;
+        p.objective_damage = 0;
+        p.turret_damage = 0;
+        let low = overall(&axes(&p, &team, 30.0, true), Some(Role::Mid));
+        assert!((0.0..=0.5).contains(&low), "{low}");
+    }
+
+    #[test]
+    fn vision_data_is_decided_on_the_whole_match() {
+        // One player with vision data: the others are scored (0), not skipped.
+        let mut m = fixture();
+        m.participants[4].vision_score = 40;
+        let s = score_match(&m).unwrap();
+        for p in &s.players {
+            assert!(p.axes.vision.is_some(), "{}", p.puuid);
+        }
+        close(score(&s, "puuid-0").axes.vision, 0.0);
+        // Nobody has any: the axis is absent for all.
+        let s = score_match(&fixture()).unwrap();
+        assert!(s.players.iter().all(|p| p.axes.vision.is_none()));
     }
 }
