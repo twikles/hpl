@@ -512,6 +512,21 @@ async fn profile_history_and_lp_routes() {
     assert_eq!(v["points"].as_array().unwrap().len(), 1);
     assert_eq!(v["points"][0]["lp"], 12);
     assert!(v["points"][0]["at"].is_number());
+    // Champion and role breakdown, from what the history just stored.
+    let (st, v) = get(&app, "/v1/performance/puuid-0?count=10", Some("s")).await;
+    assert_eq!(st, StatusCode::OK, "{v}");
+    assert_eq!(v["games"], 2);
+    assert_eq!(v["champions"][0]["championName"], "Ahri");
+    assert_eq!(v["roles"][0]["role"], "mid");
+    let (st, v) = get(&app, "/v1/performance/puuid-0?queue=450", Some("s")).await;
+    assert_eq!(st, StatusCode::OK);
+    assert_eq!(v["games"], 0);
+    for bad in ["queue=9999", "count=0", "count=101", "count=x"] {
+        let (st, _) = get(&app, &format!("/v1/performance/puuid-0?{bad}"), Some("s")).await;
+        assert_eq!(st, StatusCode::BAD_REQUEST, "{bad}");
+    }
+    let (st, _) = get(&app, "/v1/performance/bad%20puuid", Some("s")).await;
+    assert_eq!(st, StatusCode::BAD_REQUEST);
     // Each match body was fetched once (`expect(1)`, checked on drop).
 }
 
