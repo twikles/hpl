@@ -282,3 +282,48 @@ async fn summoner_ranked_and_recent_ids() {
     );
     assert_eq!(c.match_by_id("EUW1_5").await.unwrap()["m"], 5);
 }
+
+#[tokio::test]
+async fn apex_lists_and_account_by_puuid_use_the_league_and_account_routes() {
+    use hpl_server::riot::ladder::LadderApi;
+    use hpl_shared::{LadderQueue, Tier};
+    let server = MockServer::start().await;
+    Mock::given(method("GET"))
+        .and(path(
+            "/lol/league/v4/grandmasterleagues/by-queue/RANKED_FLEX_SR",
+        ))
+        .and(header("X-Riot-Token", "k"))
+        .respond_with(ResponseTemplate::new(200).set_body_json(serde_json::json!({
+            "tier": "GRANDMASTER", "queue": "RANKED_FLEX_SR", "name": "x",
+            "entries": [
+                {"puuid": "p1", "leaguePoints": 321, "wins": 30, "losses": 20, "rank": "I",
+                 "hotStreak": false},
+                {"leaguePoints": 5}
+            ]
+        })))
+        .expect(1)
+        .mount(&server)
+        .await;
+    Mock::given(method("GET"))
+        .and(path("/riot/account/v1/accounts/by-puuid/p1"))
+        .respond_with(ResponseTemplate::new(200).set_body_json(serde_json::json!({
+            "puuid": "p1", "gameName": "Nom", "tagLine": "EUW"
+        })))
+        .expect(1)
+        .mount(&server)
+        .await;
+    let (c, _) = client(&server);
+    let l = c
+        .apex_list(Tier::Grandmaster, LadderQueue::Flex)
+        .await
+        .unwrap();
+    assert_eq!(l.entries.len(), 2);
+    assert_eq!(l.entries[0].puuid.as_deref(), Some("p1"));
+    assert_eq!(l.entries[0].league_points, 321);
+    assert_eq!(l.entries[1].puuid, None);
+    let a = c.account_by_puuid("p1").await.unwrap();
+    assert_eq!(a.game_name.as_deref(), Some("Nom"));
+    // Not an apex tier: no request (the mocks above expect exactly one each).
+    let none = c.apex_list(Tier::Gold, LadderQueue::Solo).await.unwrap();
+    assert!(none.entries.is_empty());
+}

@@ -3,6 +3,7 @@
 //! Les types sont exportés vers TypeScript via ts-rs (`cargo test -p hpl-shared`).
 
 mod catalog;
+mod ladder;
 mod lcu_state;
 mod meta;
 mod profile;
@@ -10,6 +11,7 @@ mod settings;
 mod stats;
 
 pub use catalog::*;
+pub use ladder::*;
 pub use lcu_state::*;
 pub use meta::*;
 pub use profile::*;

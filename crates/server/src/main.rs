@@ -154,6 +154,13 @@ async fn main() {
         cfg.summary_keep_days,
         cancel.clone(),
     ));
+    let ladder_task = cfg.crawler_enabled.then(|| {
+        tokio::spawn(hpl_server::ladder::run_ladder_refresher(
+            RiotClient::new(&cfg, limiter.clone()),
+            repo.clone(),
+            cancel.clone(),
+        ))
+    });
     let mut crawler_task = None;
     let mut crawl_counters = Arc::new(CrawlCounters::default());
     let crawler_status = if cfg.crawler_enabled {
@@ -201,6 +208,9 @@ async fn main() {
     }
     cancel.cancel();
     if let Some(t) = crawler_task {
+        let _ = t.await;
+    }
+    if let Some(t) = ladder_task {
         let _ = t.await;
     }
     let _ = lp_task.await;

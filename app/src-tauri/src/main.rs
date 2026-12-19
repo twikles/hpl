@@ -306,6 +306,7 @@ fn main() {
             commands::settings::set_active_account,
             commands::meta::get_home,
             commands::meta::get_tierlist,
+            commands::meta::get_leaderboard,
             commands::player::get_my_riot_id,
             commands::player::get_catalog,
             commands::player::get_profile,

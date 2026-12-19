@@ -119,8 +119,8 @@ pub struct RiotClient {
     http: reqwest::Client,
     limiter: Arc<RateLimiter>,
     key: String,
-    platform_base: String,
-    regional_base: String,
+    pub(super) platform_base: String,
+    pub(super) regional_base: String,
     backoff: Duration,
     priority: Priority,
 }
@@ -153,7 +153,7 @@ impl RiotClient {
 
     /// `base` followed by the given path segments, each percent-encoded
     /// (a Riot ID may hold spaces and accents).
-    fn url(base: &str, segments: &[&str]) -> String {
+    pub(super) fn url(base: &str, segments: &[&str]) -> String {
         match reqwest::Url::parse(base) {
             Ok(mut u) => {
                 if let Ok(mut path) = u.path_segments_mut() {
@@ -178,7 +178,7 @@ impl RiotClient {
         self
     }
 
-    async fn get<T: DeserializeOwned>(&self, url: &str) -> Result<T, RiotError> {
+    pub(super) async fn get<T: DeserializeOwned>(&self, url: &str) -> Result<T, RiotError> {
         let mut attempt = 0u32;
         loop {
             self.limiter.acquire_as(self.priority).await;
