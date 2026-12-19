@@ -7,6 +7,7 @@ pub mod ddragon;
 pub mod http;
 pub mod player;
 pub mod riot;
+pub mod tierlist;
 pub mod types;
 
 /// `e` followed by each of its causes, joined by ` : `, so a log line shows the

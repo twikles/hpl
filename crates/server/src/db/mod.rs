@@ -14,8 +14,10 @@ mod lp;
 mod migrations;
 mod patch_stats;
 mod summaries;
+mod tierlist_rows;
 
 pub use forget::ForgetReport;
+pub use tierlist_rows::{PatchFigures, RoleCount};
 
 #[derive(Debug, thiserror::Error)]
 pub enum DbError {
