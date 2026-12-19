@@ -76,8 +76,13 @@ async fn run_admin(cmd: Result<admin::Command, String>, cfg: Config) -> i32 {
             match admin::resolve(&target, &riot).await {
                 Ok(puuid) => admin::forget(&repo, &puuid).map(|r| {
                     println!(
-                        "Supprimé : {} partie(s) résumée(s), {} relevé(s) de LP, {} suivi(s), {} file du crawler.",
-                        r.summaries, r.lp_snapshots, r.tracked, r.crawl_queue
+                        "Supprimé : {} partie(s) résumée(s), {} relevé(s) de LP, {} suivi(s), {} file du crawler, {} ligne(s) et {} nom(s) de classement. Le joueur est mis sur la liste d'exclusion.",
+                        r.summaries,
+                        r.lp_snapshots,
+                        r.tracked,
+                        r.crawl_queue,
+                        r.ladder_entries,
+                        r.ladder_names
                     )
                 }),
                 Err(e) => Err(e),

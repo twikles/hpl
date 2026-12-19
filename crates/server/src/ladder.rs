@@ -35,6 +35,9 @@ pub const PASS_EVERY: Duration = Duration::from_secs(10 * 60);
 /// Riot IDs resolved at most per pass.
 pub const NAMES_PER_PASS: usize = 20;
 pub const NAME_TTL: Duration = Duration::from_secs(7 * 86_400);
+/// A name that could not be resolved (404, no name) is asked again after this
+/// delay only, so one unresolvable player cannot eat the budget of each pass.
+pub const NAME_RETRY: Duration = Duration::from_secs(86_400);
 /// Master players that get a name (the best ones).
 pub const MASTER_NAMED: usize = 100;
 pub const ICON_TTL: Duration = Duration::from_secs(86_400);
@@ -43,6 +46,8 @@ pub const PODIUM: usize = 3;
 pub const MAX_CALLS_PER_PASS: usize = 6 + NAMES_PER_PASS + PODIUM * 2;
 pub const LIMIT_DEFAULT: usize = 100;
 pub const LIMIT_MAX: usize = 300;
+/// Largest `offset` accepted (a ladder has about a thousand players).
+pub const OFFSET_MAX: usize = 10_000;
 
 #[derive(Debug, thiserror::Error)]
 pub enum LadderError {
@@ -95,6 +100,11 @@ pub async fn refresh_lists<R: LadderApi>(
                 continue;
             }
             let list = riot.apex_list(tier, queue).await?;
+            if !list.entries.is_empty() && list.entries.iter().all(|e| e.puuid.is_none()) {
+                tracing::warn!(
+                    "classements : la liste {tier:?} {queue:?} ne contient aucun puuid (format Riot changé ?)"
+                );
+            }
             let mut seen = HashSet::new();
             let rows: Vec<LadderRow> = list
                 .entries
@@ -136,9 +146,15 @@ pub async fn resolve_names<R: LadderApi>(
                     break;
                 }
             }
-            let fresh = names
-                .get(&row.puuid)
-                .is_some_and(|n| now - n.resolved_at < ms(NAME_TTL));
+            // An empty name is a remembered failure: short TTL.
+            let fresh = names.get(&row.puuid).is_some_and(|n| {
+                let ttl = if n.game_name.is_empty() {
+                    NAME_RETRY
+                } else {
+                    NAME_TTL
+                };
+                now - n.resolved_at < ms(ttl)
+            });
             if !fresh && !todo.contains(&row.puuid) {
                 todo.push(row.puuid);
             }
@@ -153,14 +169,19 @@ pub async fn resolve_names<R: LadderApi>(
     let mut stored = 0;
     for puuid in todo {
         match riot.account_by_puuid(&puuid).await {
-            Ok(a) => {
-                if let (Some(name), Some(tag)) = (a.game_name, a.tag_line) {
+            Ok(a) => match (a.game_name, a.tag_line) {
+                (Some(name), Some(tag)) if !name.is_empty() => {
                     repo.save_ladder_name(&puuid, &name, &tag, now)?;
                     stored += 1;
                 }
-            }
+                // No name on the account: remember it.
+                _ => repo.save_ladder_name(&puuid, "", "", now)?,
+            },
             Err(e) if stop_pass(&e) => return Err(e.into()),
-            Err(e) => tracing::debug!("classement : nom non résolu : {e}"),
+            Err(e) => {
+                tracing::debug!("classement : nom non résolu : {e}");
+                repo.save_ladder_name(&puuid, "", "", now)?;
+            }
         }
     }
     Ok(stored)
@@ -176,7 +197,7 @@ pub async fn fetch_podium_icons<R: PlayerApi>(
     for queue in QUEUES {
         let names = repo.ladder_names(queue)?;
         for row in rank_rows(repo.ladder_rows(queue)?).into_iter().take(PODIUM) {
-            let Some(n) = names.get(&row.puuid) else {
+            let Some(n) = names.get(&row.puuid).filter(|n| !n.game_name.is_empty()) else {
                 continue;
             };
             if n.icon_at.is_some_and(|at| now - at < ms(ICON_TTL)) {
@@ -244,7 +265,8 @@ pub fn build_response(
     let ranked = rank_rows(repo.ladder_rows(queue)?);
     let names = repo.ladder_names(queue)?;
     let entry = |i: usize, r: &LadderRow| {
-        let name = names.get(&r.puuid);
+        // An empty name is a remembered resolution failure: shown as unknown.
+        let name = names.get(&r.puuid).filter(|n| !n.game_name.is_empty());
         let games = r.wins + r.losses;
         LadderEntry {
             rank: u32::try_from(i + 1).unwrap_or(u32::MAX),
@@ -309,6 +331,7 @@ mod tests {
         lists: HashMap<(Tier, LadderQueue), Vec<LeagueItem>>,
         list_err: Option<u16>,
         unknown: HashSet<String>,
+        nameless: HashSet<String>,
         calls: Vec<String>,
     }
 
@@ -355,6 +378,12 @@ mod tests {
                     Err(RiotError::Http {
                         status: 404,
                         retry_after: None,
+                    })
+                } else if s.nameless.contains(puuid) {
+                    Ok(Account {
+                        puuid: puuid.to_string(),
+                        game_name: None,
+                        tag_line: None,
                     })
                 } else {
                     Ok(Account {
@@ -556,6 +585,26 @@ mod tests {
         let r = build_response(&repo, LadderQueue::Solo, "euw1", None, 100, 0).unwrap();
         assert!(r.podium[0].game_name.is_none());
         assert!(r.podium[1].game_name.is_some());
+        // The failure is remembered: not asked again before NAME_RETRY, then retried.
+        let n = f.calls().iter().filter(|c| *c == "account c1").count();
+        resolve_names(&f, &repo, 60_000).await.unwrap();
+        resolve_names(&f, &repo, 23 * 3_600_000).await.unwrap();
+        assert_eq!(f.calls().iter().filter(|c| *c == "account c1").count(), n);
+        resolve_names(&f, &repo, 25 * 3_600_000).await.unwrap();
+        assert_eq!(
+            f.calls().iter().filter(|c| *c == "account c1").count(),
+            n + 1
+        );
+        // An account without a name is remembered the same way.
+        f.with(|s| {
+            s.unknown.clear();
+            s.nameless.insert("g1".into());
+        });
+        let t = 40 * 3_600_000;
+        resolve_names(&f, &repo, t).await.unwrap();
+        let g = f.calls().iter().filter(|c| *c == "account g1").count();
+        resolve_names(&f, &repo, t + 60_000).await.unwrap();
+        assert_eq!(f.calls().iter().filter(|c| *c == "account g1").count(), g);
     }
 
     #[tokio::test]

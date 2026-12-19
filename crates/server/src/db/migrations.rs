@@ -17,6 +17,7 @@ const MIGRATIONS: &[Migration] = &[
     v4_build_columns,
     v5_patch_stats,
     v6_ladder,
+    v7_forgotten_puuids,
 ];
 
 /// Latest schema version.
@@ -186,6 +187,19 @@ fn v6_ladder(conn: &Connection) -> Result<()> {
            resolved_at INTEGER NOT NULL,
            profile_icon_id INTEGER NULL,
            icon_at INTEGER NULL
+         );",
+    )?;
+    Ok(())
+}
+
+/// Version 7: persistent exclusion list. `hpl-server forget` records the
+/// puuid here; the crawler, the ladder task and the purge keep it out of the
+/// base for good (it holds a puuid and a date, nothing else).
+fn v7_forgotten_puuids(conn: &Connection) -> Result<()> {
+    conn.execute_batch(
+        "CREATE TABLE IF NOT EXISTS forgotten_puuids(
+           puuid TEXT PRIMARY KEY,
+           forgotten_at INTEGER NOT NULL
          );",
     )?;
     Ok(())
@@ -418,12 +432,30 @@ mod tests {
             .query_row("PRAGMA user_version", [], |r| r.get(0))
             .unwrap();
         assert_eq!(version, LATEST);
-        assert_eq!(LATEST, 6);
         for t in ["ladder_entries", "ladder_fetched", "ladder_names"] {
             let n: i64 = conn
                 .query_row(&format!("SELECT COUNT(*) FROM {t}"), [], |r| r.get(0))
                 .unwrap();
             assert_eq!(n, 0);
         }
+    }
+
+    #[test]
+    fn v7_adds_the_exclusion_list_to_a_v6_database() {
+        let mut conn = Connection::open_in_memory().unwrap();
+        for m in &MIGRATIONS[..6] {
+            m(&conn).unwrap();
+        }
+        conn.execute_batch("PRAGMA user_version = 6;").unwrap();
+        run(&mut conn).unwrap();
+        let version: i64 = conn
+            .query_row("PRAGMA user_version", [], |r| r.get(0))
+            .unwrap();
+        assert_eq!(version, LATEST);
+        assert_eq!(LATEST, 7);
+        let n: i64 = conn
+            .query_row("SELECT COUNT(*) FROM forgotten_puuids", [], |r| r.get(0))
+            .unwrap();
+        assert_eq!(n, 0);
     }
 }

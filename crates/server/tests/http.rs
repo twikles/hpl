@@ -684,6 +684,7 @@ async fn leaderboard_serves_the_cached_ladder_and_validates_parameters() {
         "limit=301",
         "limit=x",
         "offset=-1",
+        "offset=10001",
     ] {
         let (st, _) = get(&app, &format!("/v1/leaderboard?{bad}"), None).await;
         assert_eq!(st, StatusCode::BAD_REQUEST, "{bad}");

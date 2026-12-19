@@ -21,7 +21,9 @@ impl Repo {
         let tx = conn.transaction()?;
         {
             let mut st = tx.prepare(
-                "INSERT INTO players(puuid, tier) VALUES(?1, ?2)
+                // Players erased with `forget` are not queued again.
+                "INSERT INTO players(puuid, tier)
+                 SELECT ?1, ?2 WHERE NOT EXISTS (SELECT 1 FROM forgotten_puuids WHERE puuid = ?1)
                  ON CONFLICT(puuid) DO UPDATE SET tier = excluded.tier",
             )?;
             for (puuid, tier) in p {

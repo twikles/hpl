@@ -66,6 +66,11 @@ impl Repo {
                 ])?;
             }
         }
+        // Erased players never come back through the public lists.
+        tx.execute(
+            "DELETE FROM ladder_entries WHERE puuid IN (SELECT puuid FROM forgotten_puuids)",
+            [],
+        )?;
         tx.execute(
             "INSERT OR REPLACE INTO ladder_fetched(queue, tier, fetched_at) VALUES(?1, ?2, ?3)",
             params![q(queue), tier.as_riot(), now],

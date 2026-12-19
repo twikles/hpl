@@ -1,5 +1,7 @@
 //! `GET /v1/leaderboard?queue=solo|flex&role=&region=&limit=&offset=`: reads the
-//! ladder cache kept by the background task (no Riot call here).
+//! ladder cache kept by the background task (no Riot call here). The podium
+//! (places 1 to 3) is always returned; `offset` and `limit` page the places
+//! from the 4th on, so `offset=0` starts at place 4.
 
 use std::collections::HashMap;
 
@@ -10,7 +12,7 @@ use axum::{Json, Router};
 use hpl_shared::{LadderQueue, LadderResponse, Role};
 
 use super::{ApiError, AppDeps};
-use crate::ladder::{build_response, LIMIT_DEFAULT, LIMIT_MAX};
+use crate::ladder::{build_response, LIMIT_DEFAULT, LIMIT_MAX, OFFSET_MAX};
 
 pub fn routes() -> Router<AppDeps> {
     Router::new().route("/leaderboard", get(leaderboard))
@@ -49,7 +51,11 @@ async fn leaderboard(
     };
     let offset = match q.get("offset") {
         None => 0,
-        Some(o) => o.parse::<usize>().map_err(|_| bad())?,
+        Some(o) => o
+            .parse::<usize>()
+            .ok()
+            .filter(|n| *n <= OFFSET_MAX)
+            .ok_or_else(bad)?,
     };
     let repo = deps.repo.clone();
     let out = tokio::task::spawn_blocking(move || {
