@@ -185,3 +185,63 @@ async fn rotation_and_patch_changes_routes() {
     assert_eq!(c.rotation().await.unwrap(), rotation);
     assert_eq!(c.patch_changes().await.unwrap(), changes);
 }
+
+#[tokio::test]
+async fn live_game_reads_the_game_and_maps_not_in_game_to_not_found() {
+    let server = MockServer::start().await;
+    let game = serde_json::json!({
+        "gameId": 9, "queueId": 420, "gameMode": "CLASSIC", "mapId": 11,
+        "startedAtMs": 5, "lengthS": 60, "bans": [], "participants": []
+    });
+    Mock::given(method("GET"))
+        .and(path("/v1/live/p1"))
+        .and(header(API_KEY_HEADER, "k"))
+        .respond_with(ResponseTemplate::new(200).set_body_json(&game))
+        .expect(1)
+        .mount(&server)
+        .await;
+    Mock::given(method("GET"))
+        .and(path("/v1/live/idle"))
+        .respond_with(
+            ResponseTemplate::new(404).set_body_string(r#"{"error":"not_in_game","message":"x"}"#),
+        )
+        .mount(&server)
+        .await;
+    let c = client(&server.uri(), "k");
+    let g = c.live_game("p1").await.unwrap();
+    assert_eq!((g.game_id, g.queue_id), (9, 420));
+    assert_eq!(
+        c.live_game("idle").await.unwrap_err(),
+        ProfileErrorKind::NotFound
+    );
+}
+
+#[tokio::test]
+async fn live_game_refuses_a_puuid_that_could_change_the_path() {
+    let server = MockServer::start().await;
+    Mock::given(method("GET"))
+        .respond_with(ResponseTemplate::new(200))
+        .mount(&server)
+        .await;
+    let c = client(&server.uri(), "k");
+    for bad in [
+        "..",
+        "../v1/stats",
+        "a/b",
+        "a%2Fb",
+        "a?x=1",
+        "",
+        " ",
+        &"a".repeat(101),
+    ] {
+        assert_eq!(
+            c.live_game(bad).await.unwrap_err(),
+            ProfileErrorKind::InvalidRiotId,
+            "{bad:?}"
+        );
+    }
+    assert!(
+        server.received_requests().await.unwrap().is_empty(),
+        "nothing was sent"
+    );
+}

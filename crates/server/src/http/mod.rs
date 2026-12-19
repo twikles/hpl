@@ -3,6 +3,7 @@
 
 mod champion;
 mod ladder;
+mod live;
 mod meta;
 mod player;
 mod stats;
@@ -73,6 +74,7 @@ pub struct AppDeps {
     pub cfg: Arc<Config>,
     pub players: Arc<dyn PlayerQueries>,
     pub rotation: Arc<dyn RotationQueries>,
+    pub live: Arc<dyn crate::live::LiveQueries>,
 }
 
 pub fn router(deps: AppDeps) -> Router {
@@ -81,6 +83,7 @@ pub fn router(deps: AppDeps) -> Router {
         .merge(meta::routes())
         .merge(champion::routes())
         .merge(ladder::routes())
+        .merge(live::routes())
         .merge(player::routes())
         .route_layer(middleware::from_fn_with_state(deps.clone(), require_key));
     Router::new()

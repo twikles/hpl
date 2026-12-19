@@ -307,6 +307,7 @@ fn main() {
             commands::settings::set_active_account,
             commands::meta::get_home,
             commands::meta::get_tierlist,
+            commands::meta::get_live_game,
             commands::meta::get_leaderboard,
             commands::meta::get_rotation,
             commands::meta::get_patch_changes,

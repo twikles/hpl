@@ -8,6 +8,7 @@ use hpl_server::crawler::crawler::CrawlCounters;
 use hpl_server::db::Repo;
 use hpl_server::ddragon::DDragon;
 use hpl_server::http::{router, AppDeps, StatsService};
+use hpl_server::live::LiveService;
 use hpl_server::player::service::PlayerService;
 use hpl_server::riot::client::RiotClient;
 use hpl_server::riot::rate_limiter::{Priority, RateLimiter};
@@ -115,6 +116,11 @@ async fn app_on(
         .with_priority(Priority::Interactive);
     router(AppDeps {
         stats: Arc::new(StatsService::new(repo.clone(), ddragon.clone(), min_games)),
+        live: Arc::new(LiveService::new(
+            RiotClient::new(&cfg, limiter.clone())
+                .with_bases(server.uri(), server.uri())
+                .with_priority(Priority::Interactive),
+        )),
         players: Arc::new(PlayerService::new(riot, repo.clone())),
         rotation: Arc::new(RotationService::new(
             RiotClient::new(&cfg, limiter.clone()).with_bases(server.uri(), server.uri()),
@@ -1026,4 +1032,92 @@ async fn matchups_give_exact_winrates_and_hide_small_pairs() {
         let (st, _) = get(&app, bad, None).await;
         assert_eq!(st, StatusCode::BAD_REQUEST, "{bad}");
     }
+}
+
+fn live_body() -> Value {
+    json!({
+        "gameId": 4242, "gameType": "MATCHED_GAME", "gameStartTime": 1_700_000_000_000u64,
+        "mapId": 11, "gameLength": 300, "platformId": "EUW1", "gameMode": "CLASSIC",
+        "gameQueueConfigId": 420,
+        "bannedChampions": [{"pickTurn": 1, "championId": 266, "teamId": 100}],
+        "observers": {"encryptionKey": "do-not-forward"},
+        "participants": [
+            {"championId": 103, "profileIconId": 29, "bot": false, "teamId": 100,
+             "puuid": "puuid-0", "spell1Id": 4, "spell2Id": 14, "riotId": "Joueur 0#EUW",
+             "perks": {"perkIds": [8112, 8126], "perkStyle": 8100, "perkSubStyle": 8000},
+             "gameCustomizationObjects": []},
+            {"championId": 22, "profileIconId": 1, "bot": true, "teamId": 200,
+             "spell1Id": 4, "spell2Id": 7}
+        ]
+    })
+}
+
+#[tokio::test]
+async fn live_route_maps_the_game_caches_it_and_hides_the_observer_key() {
+    let server = MockServer::start().await;
+    Mock::given(method("GET"))
+        .and(path("/lol/spectator/v5/active-games/by-summoner/puuid-0"))
+        .respond_with(ResponseTemplate::new(200).set_body_json(live_body()))
+        .expect(1)
+        .mount(&server)
+        .await;
+    let app = app_on(&server, "26.10.1", &["s"], 10, |_| {}).await;
+    let (st, _) = get(&app, "/v1/live/puuid-0", None).await;
+    assert_eq!(st, StatusCode::UNAUTHORIZED);
+    let (st, v) = get(&app, "/v1/live/puuid-0", Some("s")).await;
+    assert_eq!(st, StatusCode::OK, "{v}");
+    assert_eq!(v["gameId"], 4242);
+    assert_eq!(v["queueId"], 420);
+    assert_eq!(v["participants"].as_array().unwrap().len(), 2);
+    assert_eq!(v["participants"][0]["keystoneId"], 8112);
+    assert_eq!(v["participants"][1]["puuid"], "");
+    assert!(!v.to_string().contains("do-not-forward"));
+    // Second read: served from the cache (the mock expects a single call).
+    let (st, _) = get(&app, "/v1/live/puuid-0", Some("s")).await;
+    assert_eq!(st, StatusCode::OK);
+}
+
+#[tokio::test]
+async fn live_route_errors() {
+    let server = MockServer::start().await;
+    Mock::given(method("GET"))
+        .and(path("/lol/spectator/v5/active-games/by-summoner/idle"))
+        .respond_with(ResponseTemplate::new(404))
+        .expect(1)
+        .mount(&server)
+        .await;
+    Mock::given(method("GET"))
+        .and(path("/lol/spectator/v5/active-games/by-summoner/busy"))
+        .respond_with(ResponseTemplate::new(429).insert_header("Retry-After", "1"))
+        .mount(&server)
+        .await;
+    Mock::given(method("GET"))
+        .and(path("/lol/spectator/v5/active-games/by-summoner/broken"))
+        .respond_with(ResponseTemplate::new(500))
+        .mount(&server)
+        .await;
+    let app = app_on(&server, "26.10.1", &["s"], 10, |_| {}).await;
+    let (st, v) = get(&app, "/v1/live/idle", Some("s")).await;
+    assert_eq!(
+        (st, v["error"].as_str()),
+        (StatusCode::NOT_FOUND, Some("not_in_game"))
+    );
+    // "Not in a game" is cached: the mock allows one call only.
+    let (st, _) = get(&app, "/v1/live/idle", Some("s")).await;
+    assert_eq!(st, StatusCode::NOT_FOUND);
+    let (st, v) = get(&app, "/v1/live/busy", Some("s")).await;
+    assert_eq!(
+        (st, v["error"].as_str()),
+        (StatusCode::SERVICE_UNAVAILABLE, Some("rate_limited"))
+    );
+    let (st, v) = get(&app, "/v1/live/broken", Some("s")).await;
+    assert_eq!(
+        (st, v["error"].as_str()),
+        (StatusCode::BAD_GATEWAY, Some("riot_unavailable"))
+    );
+    // A malformed puuid never reaches Riot.
+    let (st, _) = get(&app, "/v1/live/bad%20puuid", Some("s")).await;
+    assert_eq!(st, StatusCode::BAD_REQUEST);
+    let (st, _) = get(&app, &format!("/v1/live/{}", "a".repeat(101)), Some("s")).await;
+    assert_eq!(st, StatusCode::BAD_REQUEST);
 }
