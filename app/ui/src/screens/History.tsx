@@ -5,6 +5,7 @@ import PlayerSearch from "../components/profile/PlayerSearch";
 import Skel from "../components/Skeleton";
 import { t } from "../i18n";
 import type { Catalog } from "../generated/Catalog";
+import type { MatchScores } from "../generated/MatchScores";
 import type { MatchSummary } from "../generated/MatchSummary";
 import type { RiotId } from "../generated/RiotId";
 import type { PlayerView } from "../player";
@@ -39,6 +40,7 @@ interface Pages {
   puuid: string;
   queue: number | null;
   matches: MatchSummary[];
+  scores: MatchScores[];
   hasMore: boolean;
   loading: boolean;
   error: string;
@@ -73,7 +75,7 @@ export default function History({ player, catalog, onSearch, onBack, onSettings 
     setPages((p) =>
       p && p.puuid === who && p.queue === q
         ? { ...p, loading: true, error: "" }
-        : { puuid: who, queue: q, matches: [], hasMore: false, loading: true, error: "" },
+        : { puuid: who, queue: q, matches: [], scores: [], hasMore: false, loading: true, error: "" },
     );
     bridge
       .getHistory(who, start, q)
@@ -88,6 +90,7 @@ export default function History({ player, catalog, onSearch, onBack, onSettings 
           return {
             ...p,
             matches,
+            scores: [...p.scores.filter((x) => !(page.scores ?? []).some((n) => n.matchId === x.matchId)), ...(page.scores ?? [])],
             hasMore: page.hasMore,
             loading: false,
           };
@@ -178,7 +181,7 @@ export default function History({ player, catalog, onSearch, onBack, onSettings 
       ) : (
         <ul className="matches">
           {shown.map((m, i) => (
-            <MatchRow key={m.matchId} match={m} puuid={current.puuid} catalog={catalog} index={i} />
+            <MatchRow key={m.matchId} match={m} puuid={current.puuid} catalog={catalog} index={i} scores={current.scores.find((x) => x.matchId === m.matchId)?.players} />
           ))}
         </ul>
       );
