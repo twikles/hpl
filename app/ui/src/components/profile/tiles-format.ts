@@ -1,4 +1,6 @@
+import type { MatchScores } from "../../generated/MatchScores";
 import type { MatchSummary } from "../../generated/MatchSummary";
+import { scoreOf } from "./score-format";
 
 /** Fenêtre du tableau de bord : les N dernières parties jouées (remakes exclus). */
 export const WINDOW = 30;
@@ -7,7 +9,7 @@ export const RECENT = 5;
 /** En dessous, les tuiles sont masquées : une moyenne sur 2 parties ne dit rien. */
 export const MIN_GAMES = 3;
 
-export type MetricId = "kda" | "kp" | "csMin" | "dmgMin" | "dmgShare";
+export type MetricId = "score" | "kda" | "kp" | "csMin" | "dmgMin" | "dmgShare";
 
 /** Chiffres bruts d'une partie pour le joueur, avec ceux de son équipe. */
 export interface Game {
@@ -19,10 +21,12 @@ export interface Game {
   durationS: number;
   teamKills: number;
   teamDamage: number;
+  /** Note /100 de la partie ; `null` sans note (ancien serveur). */
+  score: number | null;
 }
 
 /** Les parties du joueur, de la plus récente à la plus ancienne ; remakes et parties sans le joueur écartés. */
-export function gamesOf(matches: readonly MatchSummary[], puuid: string): Game[] {
+export function gamesOf(matches: readonly MatchSummary[], puuid: string, scores?: readonly MatchScores[]): Game[] {
   const out: Game[] = [];
   for (const m of matches) {
     if (m.remake || m.durationS <= 0) continue;
@@ -38,6 +42,7 @@ export function gamesOf(matches: readonly MatchSummary[], puuid: string): Game[]
       durationS: m.durationS,
       teamKills: team.reduce((s, p) => s + p.kills, 0),
       teamDamage: team.reduce((s, p) => s + p.damage, 0),
+      score: scoreOf(scores, m.matchId, puuid)?.points ?? null,
     });
   }
   return out;
@@ -46,6 +51,8 @@ export function gamesOf(matches: readonly MatchSummary[], puuid: string): Game[]
 /** Valeur d'une partie ; `null` quand le dénominateur manque (équipe sans kill, sans dégâts). */
 export function perGame(id: MetricId, g: Game): number | null {
   switch (id) {
+    case "score":
+      return g.score;
     case "kda":
       return (g.kills + g.assists) / Math.max(1, g.deaths);
     case "kp":
@@ -81,7 +88,7 @@ export interface Tile {
   series: number[];
 }
 
-export const METRICS: readonly MetricId[] = ["kda", "kp", "csMin", "dmgMin", "dmgShare"];
+export const METRICS: readonly MetricId[] = ["score", "kda", "kp", "csMin", "dmgMin", "dmgShare"];
 
 /** Tuiles de la fenêtre ; vide sous `MIN_GAMES`. */
 export function buildTiles(all: readonly Game[]): Tile[] {

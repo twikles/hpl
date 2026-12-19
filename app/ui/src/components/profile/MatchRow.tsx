@@ -14,7 +14,9 @@ import {
   thousands,
 } from "../../profile-format";
 import { t } from "../../i18n";
+import type { PlayerScore } from "../../generated/PlayerScore";
 import ExtendedStats from "./ExtendedStats";
+import ScoreChip from "./ScoreChip";
 import GameIcon from "../GameIcon";
 
 type Outcome = "win" | "loss" | "remake";
@@ -72,6 +74,7 @@ function Team({
   maxDamage,
   selected,
   onSelect,
+  scores,
 }: {
   match: MatchSummary;
   team: number;
@@ -80,6 +83,7 @@ function Team({
   maxDamage: number;
   selected: string;
   onSelect(puuid: string): void;
+  scores?: PlayerScore[];
 }) {
   const players = match.participants.filter((p) => p.teamId === team);
   const won = players[0]?.win ?? false;
@@ -99,6 +103,7 @@ function Team({
             <th>{t("match.damage")}</th>
             <th>{t("match.gold")}</th>
             <th>{t("match.cs")}</th>
+            {scores && <th>{t("score.title")}</th>}
           </tr>
         </thead>
         <tbody>
@@ -146,6 +151,7 @@ function Team({
                 </td>
                 <td className="mono muted">{thousands(p.gold)}</td>
                 <td className="mono muted">{p.cs}</td>
+                {scores && <td>{scores.find((x) => x.puuid === p.puuid) ? <ScoreChip score={scores.find((x) => x.puuid === p.puuid)!} /> : null}</td>}
               </tr>
             );
           })}
@@ -160,10 +166,12 @@ interface Props {
   puuid: string;
   catalog: Catalog | null;
   index: number;
+  /** Notes des joueurs de la partie ; absentes avec un ancien serveur. */
+  scores?: PlayerScore[];
 }
 
 /** Une partie : résumé cliquable, détail des deux équipes une fois ouvert. */
-export default function MatchRow({ match, puuid, catalog, index }: Props) {
+export default function MatchRow({ match, puuid, catalog, index, scores }: Props) {
   const [open, setOpen] = useState(false);
   const [picked, setPicked] = useState<string | null>(null);
   const [now, setNow] = useState(() => Date.now());
@@ -176,6 +184,7 @@ export default function MatchRow({ match, puuid, catalog, index }: Props) {
   const o = outcome(match, p);
   const name = championName(catalog, p.championId, p.championName);
   const maxDamage = Math.max(...match.participants.map((x) => x.damage));
+  const mine = scores?.find((x) => x.puuid === puuid);
   const shown = match.participants.find((x) => x.puuid === picked) ?? p;
   const detailId = `detail-${match.matchId}`;
   return (
@@ -213,14 +222,15 @@ export default function MatchRow({ match, puuid, catalog, index }: Props) {
           <span>{p.cs} CS</span>
           <span className="muted">{csPerMin(p.cs, match.durationS)}/min</span>
         </span>
+        {mine && <ScoreChip score={mine} />}
         <Items items={p.items} catalog={catalog} />
         <span className="m-name sr-only">{name}</span>
         <span className="chev" aria-hidden="true" />
       </button>
       {open && (
         <div className="match-detail" id={detailId}>
-          <Team match={match} team={100} me={puuid} catalog={catalog} maxDamage={maxDamage} selected={shown.puuid} onSelect={setPicked} />
-          <Team match={match} team={200} me={puuid} catalog={catalog} maxDamage={maxDamage} selected={shown.puuid} onSelect={setPicked} />
+          <Team match={match} team={100} me={puuid} catalog={catalog} maxDamage={maxDamage} selected={shown.puuid} onSelect={setPicked} scores={scores} />
+          <Team match={match} team={200} me={puuid} catalog={catalog} maxDamage={maxDamage} selected={shown.puuid} onSelect={setPicked} scores={scores} />
           <div className="ext-wrap" aria-live="polite">
             <div className="label">{t("extstats.for", { name: shown.gameName || championName(catalog, shown.championId, shown.championName) })}</div>
             <ExtendedStats player={shown} catalog={catalog} />
