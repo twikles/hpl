@@ -6,6 +6,9 @@ use rusqlite::{params, OptionalExtension, Row};
 use super::{from_json, json, parse_role, patch_key, rank_bounds, role_str, Repo, Result};
 use crate::types::{BuildExtra, BuildRow};
 
+/// Matches deleted per transaction when a patch leaves the window.
+const PATCH_DELETE_BATCH: usize = 500;
+
 fn now_ms() -> i64 {
     std::time::SystemTime::now()
         .duration_since(std::time::UNIX_EPOCH)
@@ -303,12 +306,14 @@ impl Repo {
     }
 
     /// Removes matches (and their bans/builds) of every patch not in `keep`.
-    /// Matches with a NULL patch (seen only) are kept.
+    /// Matches with a NULL patch (seen only) are kept. Deleted by batches of
+    /// [`PATCH_DELETE_BATCH`] matches, the lock released between batches so
+    /// requests are never blocked for the whole purge; freed pages are then
+    /// returned to the file.
     pub fn delete_patches_except(&self, keep: &[String]) -> Result<()> {
-        let mut conn = self.lock();
-        let tx = conn.transaction()?;
         let all: Vec<String> = {
-            let mut st = tx.prepare(
+            let conn = self.lock();
+            let mut st = conn.prepare(
                 "SELECT patch FROM matches WHERE patch IS NOT NULL
                  UNION SELECT patch FROM builds",
             )?;
@@ -317,17 +322,40 @@ impl Repo {
                 .collect::<rusqlite::Result<Vec<_>>>()?;
             v
         };
+        let mut deleted = false;
         for p in all.iter().filter(|p| !keep.contains(p)) {
-            tx.execute(
-                "DELETE FROM bans WHERE match_id IN (SELECT match_id FROM matches WHERE patch = ?1)",
-                [p],
-            )?;
-            tx.execute("DELETE FROM builds WHERE patch = ?1", [p])?;
-            tx.execute("DELETE FROM matches WHERE patch = ?1", [p])?;
+            deleted = true;
+            loop {
+                let mut conn = self.lock();
+                let tx = conn.transaction()?;
+                let ids: Vec<String> = {
+                    let mut st =
+                        tx.prepare("SELECT match_id FROM matches WHERE patch = ?1 LIMIT ?2")?;
+                    let v = st
+                        .query_map(params![p, PATCH_DELETE_BATCH], |r| r.get(0))?
+                        .collect::<rusqlite::Result<Vec<String>>>()?;
+                    v
+                };
+                for id in &ids {
+                    tx.execute("DELETE FROM bans WHERE match_id = ?1", [id])?;
+                    tx.execute("DELETE FROM builds WHERE match_id = ?1", [id])?;
+                    tx.execute("DELETE FROM matches WHERE match_id = ?1", [id])?;
+                }
+                let last = ids.len() < PATCH_DELETE_BATCH;
+                if last {
+                    // Builds left without a match row.
+                    tx.execute("DELETE FROM builds WHERE patch = ?1", [p])?;
+                }
+                tx.commit()?;
+                if last {
+                    break;
+                }
+            }
         }
-        tx.commit()?;
-        drop(conn);
         *self.patches_cache() = None;
+        if deleted {
+            self.incremental_vacuum(10_000)?;
+        }
         Ok(())
     }
 
