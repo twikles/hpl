@@ -293,5 +293,6 @@ export const fr = {
   "home.server.crawlerOk": "Active",
   "home.server.crawlerIdle": "En pause",
   "home.server.crawlerLimited": "Limitée",
+  "home.server.crawlerUnknown": "Inconnue",
   "home.server.crawlerAuth": "Clé refusée",
 } as const;

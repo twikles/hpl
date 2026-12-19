@@ -3,6 +3,7 @@ import type { CrawlerStatus } from "../../generated/CrawlerStatus";
 import { count } from "../../format";
 import { t } from "../../i18n";
 
+/** Un serveur plus récent peut envoyer un statut inconnu : texte de repli à l'affichage. */
 const CRAWLER_TEXT: Record<CrawlerStatus, string> = {
   ok: t("home.server.crawlerOk"),
   idle: t("home.server.crawlerIdle"),
@@ -56,7 +57,7 @@ export default function ServerCard({ home, failed, onSettings, onRetry }: Props)
           </div>
           <div>
             <dt>{t("home.server.crawler")}</dt>
-            <dd>{CRAWLER_TEXT[home.crawler.status]}</dd>
+            <dd>{CRAWLER_TEXT[home.crawler.status] ?? t("home.server.crawlerUnknown")}</dd>
           </div>
         </dl>
       )}
