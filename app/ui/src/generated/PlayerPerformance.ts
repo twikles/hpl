@@ -21,4 +21,9 @@ champions: Array<ChampionPerformance>,
 /**
  * Les plus jouées d'abord.
  */
-roles: Array<RolePerformance>, };
+roles: Array<RolePerformance>, 
+/**
+ * Vrai quand la recherche a atteint sa limite de parties stockées : des
+ * parties plus anciennes du joueur ont pu ne pas être vues.
+ */
+truncated: boolean, };
