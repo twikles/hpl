@@ -1,10 +1,12 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { AccountsContext, useAccountsSource } from "./account";
 import { useBridge } from "./bridge";
 import Backdrop from "./components/Backdrop";
 import Header from "./components/Header";
 import Sidebar from "./components/nav/Sidebar";
 import { splashUrl } from "./format";
 import type { AppState } from "./generated/AppState";
+import type { MyRiotId } from "./generated/MyRiotId";
 import type { RiotId } from "./generated/RiotId";
 import { useCatalog, usePlayer } from "./player";
 import { TABS, usesPlayer, type Tab } from "./tabs";
@@ -16,7 +18,29 @@ export default function App({ initialTab = "home" }: { initialTab?: Tab }) {
   // Profil et Historique ne chargent rien avant la première visite.
   const [playerUsed, setPlayerUsed] = useState(usesPlayer(initialTab));
   const [friend, setFriend] = useState<RiotId | null>(null);
-  const player = usePlayer(bridge, friend, playerUsed);
+  // Comptes liés : le compte client est lié à la connexion, d'où la relecture quand l'état du client change.
+  const accounts = useAccountsSource(bridge, state?.lcu ?? "unknown");
+  const accountMe = useMemo<MyRiotId | null | undefined>(() => {
+    if (!accounts.state) return undefined;
+    const { riotId, source } = accounts.active;
+    return riotId ? { riotId, source: source ?? "settings" } : null;
+  }, [accounts.state, accounts.active]);
+  const activeKey = accounts.active.riotId
+    ? `${accounts.active.riotId.gameName}#${accounts.active.riotId.tagLine}`.toLowerCase()
+    : "";
+  // Un changement de compte recharge l'écran courant (clé qui change) et oublie l'ami
+  // cherché. La première résolution du compte ne compte pas : rien n'est encore affiché.
+  const prevKey = useRef<string | undefined>(undefined);
+  const [switches, setSwitches] = useState(0);
+  useEffect(() => {
+    if (!accounts.state) return;
+    if (prevKey.current !== undefined && prevKey.current !== activeKey) {
+      setSwitches((n) => n + 1);
+      setFriend(null);
+    }
+    prevKey.current = activeKey;
+  }, [accounts.state, activeKey]);
+  const player = usePlayer(bridge, friend, playerUsed, accountMe);
   const catalog = useCatalog(bridge, playerUsed);
 
   useEffect(() => {
@@ -78,15 +102,17 @@ export default function App({ initialTab = "home" }: { initialTab?: Tab }) {
 
   const inSelect = tab === "selection" && state?.lcu === "champ_select" && state.selection !== null;
   return (
+    <AccountsContext.Provider value={accounts}>
     <div className="app">
       <Backdrop url={inSelect ? splashUrl(state?.labels) : null} />
       <Header state={state} />
       <div className="body">
-        <Sidebar tab={tab} onTab={onTab} />
+        <Sidebar tab={tab} onTab={onTab} catalog={catalog} />
         {TABS.filter((def) => def.id === tab).map(({ id, component: Screen }) => (
-          <Screen key={id} {...screenProps} />
+          <Screen key={`${id}:${switches}`} {...screenProps} />
         ))}
       </div>
     </div>
+    </AccountsContext.Provider>
   );
 }

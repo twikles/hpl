@@ -3,10 +3,13 @@ import type { Bridge } from "../../bridge";
 import type { Catalog } from "../../generated/Catalog";
 import type { MatchSummary } from "../../generated/MatchSummary";
 import type { LpPoint } from "../../generated/LpPoint";
+import type { LinkedAccount } from "../../generated/LinkedAccount";
 import type { PlayerProfile } from "../../generated/PlayerProfile";
 import type { RiotId } from "../../generated/RiotId";
 import { t } from "../../i18n";
 import { championName, kdaRatio, ladder, profileErrorText, queueName, rankLabel } from "../../profile-format";
+import { readRankCache, writeRankCache } from "../../account";
+import { useAccounts } from "../../account";
 import Skel from "../Skeleton";
 
 interface Data {
@@ -31,6 +34,7 @@ function useMe(bridge: Bridge, riotId: RiotId, nonce: number): Load {
         bridge.getHistory(profile.puuid, 0, null).catch(() => null),
         bridge.getLp(profile.puuid).catch(() => null),
       ]);
+      writeRankCache(riotId, profile.solo);
       if (alive) setLoad({ status: "ready", data: { profile, matches: history?.matches ?? [], lp: lp?.points ?? [] } });
     })().catch((err: unknown) => {
       console.error("accueil : profil", err);
@@ -84,12 +88,14 @@ function Spark({ points }: { points: LpPoint[] }) {
 interface Props {
   bridge: Bridge;
   riotId: RiotId | null | undefined;
+  /** Compte lié (niveau, icône) : sert à l'affichage hors ligne. */
+  account?: LinkedAccount | null;
   catalog: Catalog | null;
   onSettings(): void;
   onNavigate(tab: string): void;
 }
 
-export default function MeCard({ bridge, riotId, catalog, onSettings, onNavigate }: Props) {
+export default function MeCard({ bridge, riotId, account = null, catalog, onSettings, onNavigate }: Props) {
   const [nonce, setNonce] = useState(0);
   return (
     <section className="card home-card" aria-labelledby="home-me">
@@ -103,22 +109,38 @@ export default function MeCard({ bridge, riotId, catalog, onSettings, onNavigate
           <Skel w={160} h={22} />
         </div>
       ) : riotId === null ? (
-        <div className="home-empty">
-          <p>{t("home.me.noId")}</p>
-          <button type="button" className="seg wide" onClick={onSettings}>
-            {t("common.openSettings")}
-          </button>
-        </div>
+        <NoAccount onSettings={onSettings} />
       ) : (
-        <MeBody bridge={bridge} riotId={riotId} catalog={catalog} nonce={nonce} retry={() => setNonce((n) => n + 1)} onNavigate={onNavigate} />
+        <MeBody bridge={bridge} riotId={riotId} account={account} catalog={catalog} nonce={nonce} retry={() => setNonce((n) => n + 1)} onNavigate={onNavigate} />
       )}
     </section>
+  );
+}
+
+/** Aucun compte lié : ouvrir le client League, ou saisir un Riot ID dans la carte du compte. */
+function NoAccount({ onSettings }: { onSettings(): void }) {
+  const accounts = useAccounts();
+  return (
+    <div className="home-empty">
+      <p>{t("account.homeEmpty")}</p>
+      <div className="home-actions">
+        {accounts && (
+          <button type="button" className="seg" onClick={() => accounts.setPickerOpen(true)}>
+            {t("account.addButton")}
+          </button>
+        )}
+        <button type="button" className="seg" onClick={onSettings}>
+          {t("common.openSettings")}
+        </button>
+      </div>
+    </div>
   );
 }
 
 function MeBody({
   bridge,
   riotId,
+  account,
   catalog,
   nonce,
   retry,
@@ -126,6 +148,7 @@ function MeBody({
 }: {
   bridge: Bridge;
   riotId: RiotId;
+  account: LinkedAccount | null;
   catalog: Catalog | null;
   nonce: number;
   retry(): void;
@@ -139,7 +162,31 @@ function MeBody({
         <span className="sr-only">{t("profile.loading")}</span>
       </div>
     );
-  if (load.status === "error")
+  if (load.status === "error") {
+    // Serveur injoignable : le compte lié et le dernier rang connu restent affichés, marqués « non actualisé ».
+    const cached = readRankCache(riotId);
+    if (account || cached)
+      return (
+        <div className="home-me">
+          <div className="home-id">
+            <strong>
+              {riotId.gameName}
+              <span className="muted mono">#{riotId.tagLine}</span>
+            </strong>
+            {account && <span className="muted mono">{t("account.level", { level: account.summonerLevel })}</span>}
+            <span className="mono">
+              {cached?.entry ? `${rankLabel(cached.entry.tier, cached.entry.division)} · ${cached.entry.lp} LP` : t("account.unranked")}
+              <span className="muted"> · {t("account.stale")}</span>
+            </span>
+          </div>
+          <p role="alert" className="muted">
+            {load.message}
+          </p>
+          <button type="button" className="seg wide" onClick={retry}>
+            {t("common.retry")}
+          </button>
+        </div>
+      );
     return (
       <div className="home-empty">
         <p role="alert">{load.message}</p>
@@ -148,6 +195,7 @@ function MeBody({
         </button>
       </div>
     );
+  }
   const { profile, matches, lp } = load.data;
   const solo = profile.solo;
   const form = matches
