@@ -32,6 +32,8 @@ pub enum InviteError {
     BadKey,
     /// Lien trop long.
     TooLong,
+    /// Lien valide mais l'enregistrement des réglages a échoué : rien n'a changé.
+    SaveFailed,
 }
 
 impl std::fmt::Display for InviteError {
@@ -42,6 +44,7 @@ impl std::fmt::Display for InviteError {
             InviteError::BadServer => "adresse du serveur invalide",
             InviteError::BadKey => "clé d'accès invalide",
             InviteError::TooLong => "lien d'invitation trop long",
+            InviteError::SaveFailed => "réglages non enregistrés",
         })
     }
 }
@@ -382,6 +385,7 @@ mod tests {
             InviteError::BadServer,
             InviteError::BadKey,
             InviteError::TooLong,
+            InviteError::SaveFailed,
         ] {
             assert!(!format!("{e} {e:?}").contains("Secrete"));
         }

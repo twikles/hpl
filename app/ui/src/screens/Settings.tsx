@@ -131,7 +131,9 @@ export default function Settings({ state }: { state?: AppState | null }) {
         const message =
           err === "unknown_scheme"
             ? t("invite.notInvite")
-            : typeof err === "string" && err
+            : err === "save_failed"
+              ? t("invite.saveFailed")
+              : typeof err === "string" && err
               ? t("invite.invalid")
               : t("invite.failed");
         setInviteStep({ kind: "error", message });
