@@ -146,13 +146,14 @@ describe("boîte de dialogue des comptes", () => {
 describe("changement de compte", () => {
   it("recharge l'écran courant (remontage) et oublie l'ami cherché", async () => {
     const bridge = setup();
-    await userEvent.click(await screen.findByRole("button", { name: "Profil" }));
+    await userEvent.click(await screen.findByRole("button", { name: "Joueur" }));
     await userEvent.type(await screen.findByLabelText("Riot ID d'un ami"), "Mira Belle#0042{enter}");
     expect(await screen.findByText(/Profil d'un ami/)).toBeInTheDocument();
     await userEvent.click(await card());
     await userEvent.click(within(screen.getByRole("dialog", { name: "Comptes liés" })).getByRole("button", { name: "Pivoine#EUW" }));
-    await screen.findByRole("heading", { name: /Pivoine/ });
+    await screen.findByText(/Saisis le Riot ID d'un joueur/);
     expect(screen.queryByText(/Profil d'un ami/)).toBeNull();
+    expect(screen.queryByRole("heading", { name: /Mira Belle/ })).toBeNull();
     expect(bridge.getProfile).toHaveBeenLastCalledWith("Pivoine", "EUW");
   });
 

@@ -21,9 +21,9 @@ describe("Accueil", () => {
     const bridge = home();
     renderHome(bridge);
     expect(await screen.findByRole("main", { name: "Accueil" })).toBeInTheDocument();
-    const me = screen.getByRole("region", { name: "Moi" });
-    expect(await within(me).findByText("Lavande")).toBeInTheDocument();
-    expect(within(me).getByRole("list", { name: "Dernières parties" }).children).toHaveLength(3);
+    expect(await screen.findByRole("heading", { name: /Lavande/ })).toBeInTheDocument();
+    expect(await screen.findByRole("list", { name: "Dernières parties" })).toBeInTheDocument();
+    expect(screen.getByRole("list", { name: "Dernières parties" }).children).toHaveLength(3);
     const meta = screen.getByRole("region", { name: "Méta du patch 26.10" });
     expect(await within(meta).findByText("Les plus bannis")).toBeInTheDocument();
     expect(within(meta).getByText("En hausse")).toBeInTheDocument();
@@ -38,7 +38,7 @@ describe("Accueil", () => {
     const bridge = home();
     bridge.listAccounts.mockResolvedValue({ accounts: [], active: null });
     renderHome(bridge);
-    const me = screen.getByRole("region", { name: "Moi" });
+    const me = await screen.findByRole("region", { name: "Moi" });
     expect(await within(me).findByText(/Aucun compte lié/)).toBeInTheDocument();
     await userEvent.click(within(me).getByRole("button", { name: "Ouvrir les Réglages" }));
     expect(await screen.findByLabelText("Adresse du serveur")).toBeInTheDocument();
@@ -97,8 +97,7 @@ describe("Accueil", () => {
 
   it("une dernière partie ouvre l'Historique", async () => {
     renderHome(home());
-    const me = screen.getByRole("region", { name: "Moi" });
-    const games = await within(me).findByRole("list", { name: "Dernières parties" });
+    const games = await screen.findByRole("list", { name: "Dernières parties" });
     await userEvent.click(within(games).getAllByRole("button")[0]!);
     expect(await screen.findByRole("button", { name: "Historique", current: "page" })).toBeInTheDocument();
   });

@@ -10,7 +10,7 @@ export const fr = {
   // Barre d'onglets et en-tête
   "tab.home": "Accueil",
   "tab.selection": "Sélection",
-  "tab.profile": "Profil",
+  "tab.profile": "Joueur",
   "tab.history": "Historique",
   "tab.settings": "Réglages",
   "header.connected": "Client League connecté",
@@ -123,7 +123,7 @@ export const fr = {
   "search.placeholder": "Riot ID d'un ami · Nom#TAG",
   "search.submit": "Voir le profil",
   "search.invalid": "Format attendu : Nom#TAG",
-  "profile.noId": "Lance League of Legends, ou renseigne « Mon Riot ID » dans Réglages, pour voir ton profil.",
+  "profile.searchPrompt": "Saisis le Riot ID d'un joueur (Nom#TAG) pour voir son profil.",
   "profile.loading": "Chargement du profil…",
   "profile.refreshing": "Actualisation…",
   "profile.sourceFriend": "Profil d'un ami",
@@ -264,10 +264,6 @@ export const fr = {
   "home.loading": "Chargement…",
   "home.me.title": "Moi",
   
-  "home.me.unranked": "Non classé",
-  "home.me.flex": "Flex : {rank} · {lp} LP",
-  "home.me.lpCurve": "Courbe de LP",
-  "home.me.formLabel": "Forme récente : {wins} victoires sur {games} parties",
   "home.me.highlights": "Faits marquants",
   "home.me.lastGames": "Dernières parties",
   "home.res.win": "Victoire",

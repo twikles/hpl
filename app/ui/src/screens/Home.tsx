@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { useActiveAccount } from "../account";
 import { useBridge } from "../bridge";
-import MeCard from "../components/home/MeCard";
+import MeSection from "../components/home/MeSection";
 import MetaCard from "../components/home/MetaCard";
 import ServerCard from "../components/home/ServerCard";
 import type { HomeResponse } from "../generated/HomeResponse";
@@ -10,8 +10,8 @@ import type { TabProps } from "../tabs";
 
 type HomeLoad = { status: "loading" } | { status: "failed" } | { status: "ready"; home: HomeResponse };
 
-/** Accueil : moi, méta du patch, état du serveur. */
-export default function Home({ state, catalog, onSettings, onNavigate }: TabProps) {
+/** Accueil : mon profil en tête, puis (plus petites) la méta du patch et l'état du serveur. */
+export default function Home({ state, player, catalog, onSettings, onNavigate }: TabProps) {
   const bridge = useBridge();
   const account = useActiveAccount();
   const [nonce, setNonce] = useState(0);
@@ -39,8 +39,8 @@ export default function Home({ state, catalog, onSettings, onNavigate }: TabProp
   const failed = load.status === "failed";
   return (
     <main className="home" aria-label={t("home.title")}>
-      <div className="home-grid">
-        <MeCard bridge={bridge} riotId={account.riotId} account={account.account} catalog={catalog} onSettings={onSettings} onNavigate={onNavigate} />
+      <MeSection player={player} active={account} catalog={catalog} onSettings={onSettings} onNavigate={onNavigate} />
+      <div className="home-grid home-side">
         <MetaCard home={home} failed={failed} catalog={catalog} onSettings={onSettings} />
         <ServerCard
           home={home}

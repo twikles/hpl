@@ -81,8 +81,7 @@ describe("compte complet", () => {
     await within(card).findByText(/Émeraude II · 64 LP/);
     expect(card).not.toHaveTextContent("non actualisé");
     expect(localStorage.getItem("hpl.rank.puuid-me")).toContain("EMERALD");
-    const me = screen.getByRole("region", { name: "Moi" });
-    expect(await within(me).findByText("Lavande")).toBeInTheDocument();
-    expect(within(me).queryByText(/non actualisé/)).toBeNull();
+    expect(await screen.findByRole("heading", { name: /Lavande/ })).toBeInTheDocument();
+    expect(screen.queryByText(/non actualisé/)).toBeNull();
   });
 });
