@@ -41,3 +41,42 @@ pub struct ChampionTrend {
     #[serde(default)]
     pub points: Vec<PatchPoint>,
 }
+
+/// Un adversaire de voie.
+#[derive(Serialize, Deserialize, Clone, Copy, Debug, PartialEq, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export, export_to = "../../../app/ui/src/generated/")]
+pub struct Matchup {
+    pub opponent_id: u32,
+    /// Parties du champion contre cet adversaire, sur la même voie.
+    pub games: u32,
+    /// Winrate **du champion demandé** dans ce duel.
+    pub win_rate: f64,
+}
+
+/// `GET /v1/champion/{id}/matchups` : duels de voie du champion.
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export, export_to = "../../../app/ui/src/generated/")]
+pub struct MatchupsResponse {
+    pub champion_id: u32,
+    pub role: Role,
+    pub patch: String,
+    /// Les chiffres sont ceux du patch précédent (le courant en a trop peu).
+    #[serde(default)]
+    pub from_previous_patch: bool,
+    pub bracket: Bracket,
+    #[serde(default)]
+    pub bracket_max: Option<Tier>,
+    /// Parties du champion à ce rôle, tous adversaires confondus.
+    pub games: u32,
+    /// Adversaires avec assez de parties, du plus favorable au moins favorable.
+    #[serde(default)]
+    pub matchups: Vec<Matchup>,
+    /// Les 5 duels les plus favorables (winrate > 50 %).
+    #[serde(default)]
+    pub best: Vec<Matchup>,
+    /// Les 5 duels les moins favorables (winrate < 50 %), du pire au moins pire.
+    #[serde(default)]
+    pub worst: Vec<Matchup>,
+}
