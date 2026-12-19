@@ -41,7 +41,20 @@ describe("Historique", () => {
     await openHistory(bridge);
     await screen.findAllByText("Victoire");
     expect(rows()[0]).toHaveTextContent("MVP");
-    expect(within(rows()[0]!).getByLabelText("Note 60 sur 100")).toBeInTheDocument();
+    expect(within(rows()[0]!).getByText("Note 60 sur 100")).toBeInTheDocument();
+  });
+
+  it("a second page that repeats a game does not duplicate its row or its score", async () => {
+    const bridge = fakeBridge(sampleState());
+    bridge.getHistory.mockImplementation((puuid, start) =>
+      Promise.resolve(withScores({ ...sampleHistory(start === 0 ? 0 : 19, puuid), hasMore: start === 0 })),
+    );
+    await openHistory(bridge);
+    await screen.findAllByText("Victoire");
+    await userEvent.click(screen.getByRole("button", { name: "Charger plus" }));
+    await vi.waitFor(() => expect(bridge.getHistory).toHaveBeenCalledTimes(2));
+    await vi.waitFor(() => expect(rows()).toHaveLength(28));
+    expect(screen.getAllByText("MVP")).toHaveLength(2);
   });
 
   it("expands a game to show both teams", async () => {
