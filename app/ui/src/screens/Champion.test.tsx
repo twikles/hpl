@@ -39,6 +39,13 @@ describe("Page champion", () => {
     expect(items[1]).toHaveTextContent(/Support · 10,0\s%/);
   });
 
+  it("pas de patch précédent : aucun écart affiché", async () => {
+    const b = idle();
+    await openChampion(b, "Ahri", () => b.getTierlist.mockResolvedValueOnce(sampleTierlist({ previousPatch: null })));
+    const lanes = await screen.findByRole("region", { name: "Voies" });
+    expect(lanes).not.toHaveTextContent(/vs patch précédent/);
+  });
+
   it("le retour ramène à la tier list", async () => {
     await openChampion(idle(), "Ahri");
     await userEvent.click(await screen.findByRole("button", { name: "Retour à la tier list" }));
