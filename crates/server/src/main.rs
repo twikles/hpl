@@ -82,6 +82,7 @@ async fn main() {
     let lp_task = tokio::spawn(run_lp_refresher(
         RiotClient::new(&cfg, limiter.clone()),
         repo.clone(),
+        cfg.summary_keep_days,
         cancel.clone(),
     ));
     let mut crawler_task = None;
