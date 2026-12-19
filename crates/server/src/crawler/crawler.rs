@@ -520,7 +520,9 @@ impl<R: RiotApi> Crawler<R> {
             let before_ms = (now_secs() - self.cfg.match_lookback_days as i64 * 86_400) * 1000;
             let pruned = self
                 .repo
-                .delete_patches_except(&allowed)
+                // Aggregates first: the purge deletes what they are built from.
+                .archive_patches_except(&allowed)
+                .and_then(|_| self.repo.delete_patches_except(&allowed))
                 .and_then(|()| purge_seen(&self.repo, before_ms, SEEN_PURGE_BATCH));
             match pruned {
                 Ok(()) => sched.last_prune = Some(Instant::now()),

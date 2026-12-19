@@ -12,6 +12,7 @@ mod crawl_stats;
 mod forget;
 mod lp;
 mod migrations;
+mod patch_stats;
 mod summaries;
 
 pub use forget::ForgetReport;
