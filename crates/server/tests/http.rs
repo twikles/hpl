@@ -13,6 +13,7 @@ use hpl_server::player::service::PlayerService;
 use hpl_server::riot::client::RiotClient;
 use hpl_server::riot::rate_limiter::{Priority, RateLimiter};
 use hpl_server::rotation::RotationService;
+use hpl_server::season::{Season, SeasonSettings};
 use hpl_server::types::BuildRow;
 use hpl_shared::{CrawlerStatus, Role, Skill, Tier};
 use http_body_util::BodyExt;
@@ -114,7 +115,16 @@ async fn app_on(
     let riot = RiotClient::new(&cfg, limiter.clone())
         .with_bases(server.uri(), server.uri())
         .with_priority(Priority::Interactive);
+    let season = Arc::new(Season::new(
+        repo.clone(),
+        SeasonSettings {
+            start_s: cfg.season_start_s,
+            max_players: cfg.season_max_players,
+            max_games: cfg.season_max_games,
+        },
+    ));
     router(AppDeps {
+        season,
         stats: Arc::new(StatsService::new(repo.clone(), ddragon.clone(), min_games)),
         live: Arc::new(LiveService::new(
             RiotClient::new(&cfg, limiter.clone())
@@ -1378,4 +1388,85 @@ async fn averages_cache_separates_roles_and_tier_ranges() {
         let (_, v) = get(&app, &format!("/v1/champion/103/averages?{query}"), None).await;
         assert_eq!(v["games"], games, "{query}");
     }
+}
+
+async fn post(app: &Router, uri: &str, key: Option<&str>) -> (StatusCode, Value) {
+    let mut req = Request::builder().method("POST").uri(uri);
+    if let Some(k) = key {
+        req = req.header("x-hpl-key", k);
+    }
+    let res = app
+        .clone()
+        .oneshot(req.body(Body::empty()).unwrap())
+        .await
+        .unwrap();
+    let status = res.status();
+    let bytes = res.into_body().collect().await.unwrap().to_bytes();
+    (
+        status,
+        serde_json::from_slice(&bytes).unwrap_or(Value::Null),
+    )
+}
+
+#[tokio::test]
+async fn season_import_is_requested_then_reported() {
+    let app = app_with("26.10.1", &["s"], 1, |_| {}).await;
+    let key = Some("s");
+    let (st, v) = get(&app, "/v1/season/abc/import", key).await;
+    assert_eq!(st, StatusCode::OK);
+    assert_eq!(v["state"], "not_requested");
+    assert_eq!(v["seasonStart"], 1_767_830_400_000_i64);
+    let (st, v) = post(&app, "/v1/season/abc/import", key).await;
+    assert_eq!(st, StatusCode::OK);
+    assert_eq!(v["state"], "listing");
+    let (st, v) = get(&app, "/v1/season/abc?queue=420", key).await;
+    assert_eq!(st, StatusCode::OK);
+    assert_eq!(v["puuid"], "abc");
+    assert_eq!(v["queue"], 420);
+    assert_eq!(v["import"]["state"], "listing");
+    assert_eq!(v["games"], 0);
+    assert_eq!(v["champions"], json!([]));
+}
+
+#[tokio::test]
+async fn season_routes_need_the_key_and_valid_input() {
+    let app = app_with("26.10.1", &["s"], 1, |_| {}).await;
+    let (st, _) = post(&app, "/v1/season/abc/import", None).await;
+    assert_eq!(st, StatusCode::UNAUTHORIZED);
+    let long = "a".repeat(101);
+    for uri in [
+        "/v1/season/a.b/import".to_string(),
+        format!("/v1/season/{long}/import"),
+    ] {
+        let (st, _) = post(&app, &uri, Some("s")).await;
+        assert_eq!(st, StatusCode::BAD_REQUEST, "{uri}");
+        let (st, _) = get(&app, &uri, Some("s")).await;
+        assert_eq!(st, StatusCode::BAD_REQUEST, "{uri}");
+    }
+    let (st, _) = get(&app, "/v1/season/a.b", Some("s")).await;
+    assert_eq!(st, StatusCode::BAD_REQUEST);
+    let (st, _) = get(&app, "/v1/season/abc?queue=999", Some("s")).await;
+    assert_eq!(st, StatusCode::BAD_REQUEST);
+}
+
+#[tokio::test]
+async fn season_import_can_be_cancelled() {
+    let app = app_with("26.10.1", &["s"], 1, |_| {}).await;
+    let key = Some("s");
+    post(&app, "/v1/season/abc/import", key).await;
+    let delete = |uri: &str, key: Option<&str>| {
+        let mut req = Request::builder().method("DELETE").uri(uri);
+        if let Some(k) = key {
+            req = req.header("x-hpl-key", k);
+        }
+        app.clone().oneshot(req.body(Body::empty()).unwrap())
+    };
+    let res = delete("/v1/season/abc/import", None).await.unwrap();
+    assert_eq!(res.status(), StatusCode::UNAUTHORIZED);
+    let res = delete("/v1/season/a.b/import", key).await.unwrap();
+    assert_eq!(res.status(), StatusCode::BAD_REQUEST);
+    let res = delete("/v1/season/abc/import", key).await.unwrap();
+    assert_eq!(res.status(), StatusCode::OK);
+    let (_, v) = get(&app, "/v1/season/abc/import", key).await;
+    assert_eq!(v["state"], "not_requested");
 }

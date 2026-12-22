@@ -10,6 +10,7 @@ use hpl_server::live::LiveService;
 use hpl_server::player::service::{run_lp_refresher, PlayerService};
 use hpl_server::riot::client::RiotClient;
 use hpl_server::riot::rate_limiter::{Priority, RateLimiter};
+use hpl_server::season::{run_importer, Season, SeasonSettings};
 use hpl_shared::CrawlerStatus;
 use tokio_util::sync::CancellationToken;
 
@@ -207,6 +208,21 @@ async fn main() {
         // Friend-list checks are automatic: they wait behind the players.
         .with_background(RiotClient::new(&cfg, limiter.clone())),
     );
+    let season = Arc::new(Season::new(
+        repo.clone(),
+        SeasonSettings {
+            start_s: cfg.season_start_s,
+            max_players: cfg.season_max_players,
+            max_games: cfg.season_max_games,
+        },
+    ));
+    // Bulk priority: players' requests go first, and the crawler keeps most
+    // of the background share while the import runs.
+    let season_task = tokio::spawn(run_importer(
+        RiotClient::new(&cfg, limiter.clone()).with_priority(Priority::Bulk),
+        season.clone(),
+        cancel.clone(),
+    ));
     let port = cfg.port;
     let app = router(AppDeps {
         stats,
@@ -219,6 +235,7 @@ async fn main() {
         players,
         rotation,
         live,
+        season,
     });
     let listener = match tokio::net::TcpListener::bind(("0.0.0.0", port)).await {
         Ok(l) => l,
@@ -248,5 +265,6 @@ async fn main() {
         let _ = t.await;
     }
     let _ = lp_task.await;
+    let _ = season_task.await;
     tracing::info!("arrêt terminé");
 }

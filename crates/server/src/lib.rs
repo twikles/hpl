@@ -14,6 +14,7 @@ pub mod patch_diff;
 pub mod player;
 pub mod riot;
 pub mod rotation;
+pub mod season;
 pub mod tierlist;
 pub mod trend;
 pub mod types;

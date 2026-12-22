@@ -56,7 +56,7 @@ fn player_error(e: PlayerError, riot_id: Option<&RiotId>) -> Response {
 const KNOWN_QUEUES: [u32; 9] = [400, 420, 430, 440, 450, 490, 700, 900, 1700];
 
 /// Optional `queue=` (match-v5 id), restricted to the known queues.
-fn parse_queue(q: &HashMap<String, String>) -> Result<Option<u32>, Response> {
+pub(super) fn parse_queue(q: &HashMap<String, String>) -> Result<Option<u32>, Response> {
     match q.get("queue") {
         None => Ok(None),
         Some(v) => match v.parse::<u32>() {
@@ -67,7 +67,7 @@ fn parse_queue(q: &HashMap<String, String>) -> Result<Option<u32>, Response> {
 }
 
 /// A puuid as Riot issues them (78 characters of base64url).
-fn valid_puuid(p: &str) -> bool {
+pub(super) fn valid_puuid(p: &str) -> bool {
     (1..=100).contains(&p.len())
         && p.bytes()
             .all(|b| b.is_ascii_alphanumeric() || b == b'-' || b == b'_')

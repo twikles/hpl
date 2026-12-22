@@ -2,7 +2,7 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use hpl_server::config::{Config, Limit};
-use hpl_server::riot::client::{PlayerApi, RiotApi, RiotClient, RiotError};
+use hpl_server::riot::client::{PlayerApi, RiotApi, RiotClient, RiotError, SeasonApi};
 use hpl_server::riot::rate_limiter::RateLimiter;
 use wiremock::matchers::{header, method, path, query_param};
 use wiremock::{Mock, MockServer, ResponseTemplate};
@@ -25,6 +25,9 @@ fn cfg() -> Config {
         match_lookback_days: 14,
         summary_keep_days: 365,
         keep_patches: 2,
+        season_start_s: 0,
+        season_max_players: 0,
+        season_max_games: 1,
     }
 }
 
@@ -326,4 +329,27 @@ async fn apex_lists_and_account_by_puuid_use_the_league_and_account_routes() {
     // Not an apex tier: no request (the mocks above expect exactly one each).
     let none = c.apex_list(Tier::Gold, LadderQueue::Solo).await.unwrap();
     assert!(none.entries.is_empty());
+}
+
+#[tokio::test]
+async fn season_match_ids_are_paged_from_the_start_time_over_every_queue() {
+    let server = MockServer::start().await;
+    Mock::given(method("GET"))
+        .and(path("/lol/match/v5/matches/by-puuid/abc/ids"))
+        .and(query_param("startTime", "1767830400"))
+        .and(query_param("start", "200"))
+        .and(query_param("count", "100"))
+        .respond_with(ResponseTemplate::new(200).set_body_json(["EUW1_1"]))
+        .expect(1)
+        .mount(&server)
+        .await;
+    let (c, _) = client(&server);
+    assert_eq!(
+        c.season_match_ids("abc", 1_767_830_400, 200, 100)
+            .await
+            .unwrap(),
+        vec!["EUW1_1"]
+    );
+    let sent = server.received_requests().await.unwrap();
+    assert!(!sent[0].url.query().unwrap().contains("queue"));
 }

@@ -11,10 +11,18 @@ pub enum Priority {
     #[default]
     Background,
     Interactive,
+    /// Background work that can take hours (the season import): same share
+    /// and pacing as `Background`, but while other background requests want
+    /// slots too it takes at most one in [`BULK_EVERY`].
+    Bulk,
 }
 
 /// How often a background request re-checks while interactive ones wait.
 const YIELD_POLL: Duration = Duration::from_millis(50);
+/// Bulk's share of the background slots while others use them: one in three.
+const BULK_EVERY: u32 = 3;
+/// A background request let through this recently means its sender is still at work.
+const BACKGROUND_BUSY_FOR: Duration = Duration::from_secs(10);
 
 struct State {
     limits: Vec<(Limit, VecDeque<Instant>)>,
@@ -23,6 +31,10 @@ struct State {
     interactive_waiting: usize,
     /// When the last background request was let through (for pacing).
     last_background: Option<Instant>,
+    /// `Background` requests (bulk aside) waiting, and when one was last let through.
+    background_waiting: usize,
+    last_plain_background: Option<Instant>,
+    last_bulk: Option<Instant>,
     /// Instants of the requests let through in the last hour, per priority.
     background_calls: VecDeque<Instant>,
     interactive_calls: VecDeque<Instant>,
@@ -68,12 +80,16 @@ pub struct RateLimiter {
 
 /// Counts an interactive waiter for as long as it lives (even if the waiting
 /// future is dropped).
-struct Waiting<'a>(&'a RateLimiter);
+struct Waiting<'a>(&'a RateLimiter, Priority);
 
 impl Drop for Waiting<'_> {
     fn drop(&mut self) {
         let mut st = self.0.lock();
-        st.interactive_waiting = st.interactive_waiting.saturating_sub(1);
+        let count = match self.1 {
+            Priority::Interactive => &mut st.interactive_waiting,
+            _ => &mut st.background_waiting,
+        };
+        *count = count.saturating_sub(1);
     }
 }
 
@@ -86,6 +102,9 @@ impl RateLimiter {
                 paused_until: None,
                 interactive_waiting: 0,
                 last_background: None,
+                background_waiting: 0,
+                last_plain_background: None,
+                last_bulk: None,
                 background_calls: VecDeque::new(),
                 interactive_calls: VecDeque::new(),
             }),
@@ -105,9 +124,15 @@ impl RateLimiter {
     /// Waits until every window has room (and any pause is over), then records the request.
     pub async fn acquire_as(&self, priority: Priority) {
         let interactive = priority == Priority::Interactive;
-        let _waiting = interactive.then(|| {
-            self.lock().interactive_waiting += 1;
-            Waiting(self)
+        let _waiting = (priority != Priority::Bulk).then(|| {
+            let mut st = self.lock();
+            if interactive {
+                st.interactive_waiting += 1;
+            } else {
+                st.background_waiting += 1;
+            }
+            drop(st);
+            Waiting(self, priority)
         });
         loop {
             let wait_until = {
@@ -149,10 +174,27 @@ impl RateLimiter {
                         }
                     }
                 }
+                let others = st.background_waiting > 0
+                    || st
+                        .last_plain_background
+                        .is_some_and(|t| now.duration_since(t) < BACKGROUND_BUSY_FOR);
+                if priority == Priority::Bulk && others {
+                    if let Some(last) = st.last_bulk {
+                        let next = last + spacing * BULK_EVERY;
+                        if next > now {
+                            wait = Some(wait.map_or(next, |w| w.max(next)));
+                        }
+                    }
+                }
                 match wait {
                     None => {
                         if !interactive {
                             st.last_background = Some(now);
+                        }
+                        match priority {
+                            Priority::Background => st.last_plain_background = Some(now),
+                            Priority::Bulk => st.last_bulk = Some(now),
+                            Priority::Interactive => {}
                         }
                         for (_, times) in st.limits.iter_mut() {
                             times.push_back(now);
@@ -434,5 +476,64 @@ mod tests {
         let t1 = Instant::now();
         rl.acquire_as(Priority::Interactive).await;
         assert!(t1.elapsed() < Duration::from_secs(5));
+    }
+
+    fn riot_limits() -> Vec<Limit> {
+        vec![
+            Limit {
+                count: 20,
+                seconds: 1,
+            },
+            Limit {
+                count: 100,
+                seconds: 120,
+            },
+        ]
+    }
+
+    /// Requests per hour of each looping priority.
+    async fn hour(priorities: &[Priority]) -> Vec<u64> {
+        use std::sync::atomic::{AtomicU64, Ordering};
+        let rl = Arc::new(RateLimiter::new(riot_limits()));
+        let counts: Vec<Arc<AtomicU64>> = priorities.iter().map(|_| Arc::default()).collect();
+        let tasks: Vec<_> = priorities
+            .iter()
+            .zip(&counts)
+            .map(|(&p, n)| {
+                let (rl, n) = (rl.clone(), n.clone());
+                tokio::spawn(async move {
+                    loop {
+                        rl.acquire_as(p).await;
+                        n.fetch_add(1, Ordering::SeqCst);
+                        tokio::time::sleep(Duration::from_millis(150)).await;
+                    }
+                })
+            })
+            .collect();
+        tokio::time::sleep(Duration::from_secs(3600)).await;
+        tasks.iter().for_each(|t| t.abort());
+        counts.iter().map(|n| n.load(Ordering::SeqCst)).collect()
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn bulk_alone_uses_the_whole_background_share() {
+        // 70 per 120 s.
+        let n = hour(&[Priority::Bulk]).await;
+        assert!((2000..=2101).contains(&n[0]), "{n:?}");
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn bulk_leaves_two_thirds_to_the_crawler_when_both_run() {
+        for order in [
+            [Priority::Background, Priority::Bulk],
+            [Priority::Bulk, Priority::Background],
+        ] {
+            let n = hour(&order).await;
+            let bulk_at = usize::from(order[0] == Priority::Background);
+            let (bulk, crawler) = (n[bulk_at], n[1 - bulk_at]);
+            assert!(bulk * 2 <= crawler + 20, "{order:?} {n:?}");
+            assert!(bulk >= 500, "not starved: {order:?} {n:?}");
+            assert!(bulk + crawler >= 1900, "nothing wasted: {order:?} {n:?}");
+        }
     }
 }

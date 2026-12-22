@@ -25,6 +25,14 @@ pub struct Config {
     pub summary_keep_days: u32,
     /// Patches of builds kept, the current one included (`KEEP_PATCHES`, at least 1).
     pub keep_patches: usize,
+    /// Start of the season imported per player, epoch seconds UTC
+    /// (`SEASON_START=YYYY-MM-DD`). Default 2026-01-08, the release of patch
+    /// 26.1 that opened the 2026 season: update it when the next one starts.
+    pub season_start_s: i64,
+    /// Players whose season is followed at once (`SEASON_MAX_PLAYERS`, 0 = off).
+    pub season_max_players: u32,
+    /// Games kept per followed player, newest first (`SEASON_MAX_MATCHES`).
+    pub season_max_games: u32,
 }
 
 impl std::fmt::Debug for Config {
@@ -46,6 +54,9 @@ impl std::fmt::Debug for Config {
             .field("match_lookback_days", &self.match_lookback_days)
             .field("summary_keep_days", &self.summary_keep_days)
             .field("keep_patches", &self.keep_patches)
+            .field("season_start_s", &self.season_start_s)
+            .field("season_max_players", &self.season_max_players)
+            .field("season_max_games", &self.season_max_games)
             .finish()
     }
 }
@@ -74,6 +85,41 @@ fn number<T: FromStr>(
         Some(v) if !v.is_empty() => v.parse().map_err(|_| ConfigError::Invalid(key)),
         _ => Ok(default),
     }
+}
+
+/// 2026-01-08 (patch 26.1) as `YYYY-MM-DD`.
+const DEFAULT_SEASON_START: &str = "2026-01-08";
+
+/// Epoch seconds of midnight UTC of a `YYYY-MM-DD` date from 1970 on.
+fn parse_date(raw: &str) -> Option<i64> {
+    let mut parts = raw.split('-');
+    let mut next = |len: usize| {
+        parts
+            .next()
+            .filter(|p| p.len() == len && p.bytes().all(|b| b.is_ascii_digit()))
+            .and_then(|p| p.parse::<i64>().ok())
+    };
+    let (year, month, day) = (next(4)?, next(2)?, next(2)?);
+    if parts.next().is_some() || !(1970..=9999).contains(&year) {
+        return None;
+    }
+    let leap = year % 4 == 0 && (year % 100 != 0 || year % 400 == 0);
+    let days_in = match month {
+        1 | 3 | 5 | 7 | 8 | 10 | 12 => 31,
+        4 | 6 | 9 | 11 => 30,
+        2 => 28 + i64::from(leap),
+        _ => return None,
+    };
+    if !(1..=days_in).contains(&day) {
+        return None;
+    }
+    // Days since 1970-01-01, counting years from March (leap day last).
+    let y = if month <= 2 { year - 1 } else { year };
+    let era = y / 400;
+    let yoe = y - era * 400;
+    let doy = (153 * ((month + 9) % 12) + 2) / 5 + day - 1;
+    let doe = yoe * 365 + yoe / 4 - yoe / 100 + doy;
+    Some((era * 146_097 + doe - 719_468) * 86_400)
 }
 
 fn boolean(
@@ -143,6 +189,13 @@ impl Config {
                 0 => return Err(ConfigError::Invalid("KEEP_PATCHES")),
                 n => n,
             },
+            season_start_s: parse_date(&text(env, "SEASON_START", DEFAULT_SEASON_START))
+                .ok_or(ConfigError::Invalid("SEASON_START"))?,
+            season_max_players: number(env, "SEASON_MAX_PLAYERS", 40)?,
+            season_max_games: match number(env, "SEASON_MAX_MATCHES", 2000u32)? {
+                0 => return Err(ConfigError::Invalid("SEASON_MAX_MATCHES")),
+                n => n,
+            },
         })
     }
 
@@ -209,6 +262,33 @@ mod tests {
         let e = Config::from_env_map(&env(&[("RIOT_API_KEY", "k"), ("KEEP_PATCHES", "0")]))
             .unwrap_err();
         assert!(matches!(e, ConfigError::Invalid("KEEP_PATCHES")));
+    }
+
+    #[test]
+    fn season_settings_have_defaults_and_are_validated() {
+        let base = |extra: &[(&str, &str)]| {
+            let mut pairs = vec![("RIOT_API_KEY", "k")];
+            pairs.extend_from_slice(extra);
+            Config::from_env_map(&env(&pairs))
+        };
+        let c = base(&[]).unwrap();
+        // 2026-01-08T00:00:00Z
+        assert_eq!(c.season_start_s, 1_767_830_400);
+        assert_eq!((c.season_max_players, c.season_max_games), (40, 2000));
+        let c = base(&[
+            ("SEASON_START", "2024-03-01"),
+            ("SEASON_MAX_PLAYERS", "0"),
+            ("SEASON_MAX_MATCHES", "500"),
+        ])
+        .unwrap();
+        assert_eq!(c.season_start_s, 1_709_251_200);
+        assert_eq!((c.season_max_players, c.season_max_games), (0, 500));
+        for bad in ["2026", "2026-13-01", "2026-02-30", "2026-1-x", "1969-12-31"] {
+            let e = base(&[("SEASON_START", bad)]).unwrap_err();
+            assert!(matches!(e, ConfigError::Invalid("SEASON_START")), "{bad}");
+        }
+        let e = base(&[("SEASON_MAX_MATCHES", "0")]).unwrap_err();
+        assert!(matches!(e, ConfigError::Invalid("SEASON_MAX_MATCHES")));
     }
 
     #[test]

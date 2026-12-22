@@ -2,7 +2,8 @@
 
 use hpl_lcu::MetaClient;
 use hpl_shared::{
-    Bracket, HomeResponse, ProfileErrorKind, Settings, TierListResponse, API_KEY_HEADER,
+    Bracket, HomeResponse, ProfileErrorKind, SeasonImportState, Settings, TierListResponse,
+    API_KEY_HEADER,
 };
 use std::sync::{Arc, RwLock};
 use wiremock::matchers::{header, method, path, query_param};
@@ -428,4 +429,72 @@ async fn champion_filters_are_checked_before_sending() {
         bad
     );
     assert!(server.received_requests().await.unwrap().is_empty());
+}
+
+#[tokio::test]
+async fn season_routes_are_requested_then_read_with_the_key() {
+    let server = MockServer::start().await;
+    Mock::given(method("POST"))
+        .and(path("/v1/season/abc/import"))
+        .and(header(API_KEY_HEADER, "secret"))
+        .respond_with(
+            ResponseTemplate::new(200).set_body_json(serde_json::json!({"state": "listing"})),
+        )
+        .expect(1)
+        .mount(&server)
+        .await;
+    Mock::given(method("GET"))
+        .and(path("/v1/season/abc"))
+        .and(query_param("queue", "420"))
+        .and(header(API_KEY_HEADER, "secret"))
+        .respond_with(ResponseTemplate::new(200).set_body_json(
+            serde_json::json!({"puuid": "abc", "games": 3, "import": {"state": "complete"}}),
+        ))
+        .expect(1)
+        .mount(&server)
+        .await;
+    let c = client(&server.uri(), "secret");
+    let import = c.request_season_import("abc").await.unwrap();
+    assert_eq!(import.state, SeasonImportState::Listing);
+    let stats = c.season_stats("abc", Some(420)).await.unwrap();
+    assert_eq!(
+        (stats.games, stats.import.state),
+        (3, SeasonImportState::Complete)
+    );
+}
+
+#[tokio::test]
+async fn season_routes_refuse_a_bad_puuid_without_calling() {
+    let server = MockServer::start().await;
+    let c = client(&server.uri(), "");
+    assert_eq!(
+        c.request_season_import("../x").await,
+        Err(ProfileErrorKind::InvalidRiotId)
+    );
+    assert_eq!(
+        c.season_stats("", None).await,
+        Err(ProfileErrorKind::InvalidRiotId)
+    );
+    assert!(server.received_requests().await.unwrap().is_empty());
+}
+
+#[tokio::test]
+async fn season_import_is_cancelled_with_a_delete() {
+    let server = MockServer::start().await;
+    Mock::given(method("DELETE"))
+        .and(path("/v1/season/abc/import"))
+        .and(header(API_KEY_HEADER, "secret"))
+        .respond_with(
+            ResponseTemplate::new(200).set_body_json(serde_json::json!({"state": "not_requested"})),
+        )
+        .expect(1)
+        .mount(&server)
+        .await;
+    let c = client(&server.uri(), "secret");
+    let import = c.cancel_season_import("abc").await.unwrap();
+    assert_eq!(import.state, SeasonImportState::NotRequested);
+    assert_eq!(
+        c.cancel_season_import("a/b").await,
+        Err(ProfileErrorKind::InvalidRiotId)
+    );
 }

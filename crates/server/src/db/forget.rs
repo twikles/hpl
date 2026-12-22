@@ -44,6 +44,8 @@ impl Repo {
             ladder_entries: tx.execute("DELETE FROM ladder_entries WHERE puuid = ?1", [puuid])?,
             ladder_names: tx.execute("DELETE FROM ladder_names WHERE puuid = ?1", [puuid])?,
         };
+        tx.execute("DELETE FROM season_players WHERE puuid = ?1", [puuid])?;
+        tx.execute("DELETE FROM season_games WHERE puuid = ?1", [puuid])?;
         tx.execute(
             "INSERT OR IGNORE INTO forgotten_puuids(puuid, forgotten_at) VALUES(?1, ?2)",
             params![puuid, now_ms()],
@@ -76,6 +78,8 @@ impl Repo {
                 "ladder_entries",
                 "ladder_fetched",
                 "ladder_names",
+                "season_players",
+                "season_games",
             ] {
                 tx.execute_batch(&format!("DELETE FROM {table}"))?;
             }
@@ -274,7 +278,10 @@ mod tests {
                 .unwrap()
         };
         assert!(tables.iter().any(|t| t == "patch_totals"), "{tables:?}");
-        for t in tables.iter().filter(|t| *t != "forgotten_puuids") {
+        for t in tables
+            .iter()
+            .filter(|t| *t != "forgotten_puuids" && *t != "schema_compat")
+        {
             assert_eq!(count(&r, t), 0, "{t}");
         }
         // Kept on purpose (see `purge_all`).
