@@ -72,6 +72,16 @@ pub async fn get_live_game(
     core.meta.live_game(&puuid).await
 }
 
+/// Partie en cours d'un ami suivi (cache serveur de 2 min) ; `NotFound` s'il
+/// n'est pas en partie.
+#[tauri::command]
+pub async fn get_friend_game(
+    core: State<'_, Core>,
+    puuid: String,
+) -> Result<LiveGame, ProfileErrorKind> {
+    core.meta.friend_live_game(&puuid).await
+}
+
 /// Rang et maîtrise des dix joueurs de la partie (peut être partiel : `partial`).
 #[tauri::command]
 pub async fn get_live_players(

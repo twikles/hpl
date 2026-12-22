@@ -1,6 +1,6 @@
-//! Live game route: `GET /v1/live/{puuid}`.
+//! Live game route: `GET /v1/live/{puuid}` (`?presence=true` for friend checks).
 
-use axum::extract::{Path, State};
+use axum::extract::{Path, Query, State};
 use axum::http::StatusCode;
 use axum::response::Response;
 use axum::routing::get;
@@ -46,18 +46,27 @@ pub(super) fn live_error(e: LiveError) -> Response {
     }
 }
 
+#[derive(serde::Deserialize)]
+struct LiveParams {
+    /// Friend-list check: an answer up to two minutes old will do.
+    #[serde(default)]
+    presence: bool,
+}
+
 async fn live(
     State(deps): State<AppDeps>,
     Path(puuid): Path<String>,
+    Query(params): Query<LiveParams>,
 ) -> Result<Json<LiveGame>, Response> {
     if !valid_puuid(&puuid) {
         return Err(bad_request("Identifiant de joueur invalide."));
     }
-    deps.live
-        .game(&puuid)
-        .await
-        .map(|g| Json((*g).clone()))
-        .map_err(live_error)
+    let found = if params.presence {
+        deps.live.presence(&puuid).await
+    } else {
+        deps.live.game(&puuid).await
+    };
+    found.map(|g| Json((*g).clone())).map_err(live_error)
 }
 
 async fn players(
