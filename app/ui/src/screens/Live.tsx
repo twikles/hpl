@@ -1,4 +1,5 @@
 import GameIcon from "../components/GameIcon";
+import PlayerNoteBox from "../components/notes/PlayerNoteBox";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useBridge } from "../bridge";
 import { BLUE, RED, bansOf, clock, rankText, team } from "../components/live/live-format";
@@ -41,6 +42,8 @@ function Player({ p, details, catalog, onOpen }: { p: LiveParticipant; details: 
           <span className="muted">{t("live.hidden")}</span>
         )}
         <span className="muted live-spells">{spells}</span>
+        {/* Jamais sur un bot ni un joueur masqué (sans Riot ID) : pas de dé-anonymisation. */}
+        {!p.bot && p.riotId && p.puuid && <PlayerNoteBox key={p.puuid} puuid={p.puuid} riotId={p.riotId} />}
       </span>
       {!p.bot && (
         <span className="live-rank mono">

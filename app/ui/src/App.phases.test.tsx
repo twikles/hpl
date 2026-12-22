@@ -35,10 +35,15 @@ describe("bascule automatique", () => {
     expect(seen).toEqual(["Accueil", "Accueil", "Accueil"]);
     go(bridge, { phase: "champSelect", lcu: "champ_select" });
     expect(current()).toBe("Sélection");
-    for (const phase of ["inProgress", "endOfGame", "idle"] as const) {
-      go(bridge, { phase });
-      expect(current()).toBe("Accueil");
-    }
+    go(bridge, { phase: "inProgress" });
+    expect(current()).toBe("Accueil");
+    // Fin de partie : le Récap s'ouvre, et reste au retour au salon.
+    go(bridge, { phase: "endOfGame" });
+    expect(current()).toBe("Récap");
+    go(bridge, { phase: "lobby" });
+    expect(current()).toBe("Récap");
+    go(bridge, { phase: "champSelect", lcu: "champ_select" });
+    expect(current()).toBe("Sélection");
   });
 
   it("un état déjà en sélection au lancement ouvre la Sélection", async () => {
@@ -98,5 +103,44 @@ describe("bascule automatique", () => {
     await userEvent.click(screen.getByRole("button", { name: "Joueur" }));
     go(bridge, { phase: "idle" });
     expect(current()).toBe("Joueur");
+  });
+
+  it("la fin de partie ne déplace pas quelqu'un parti sur Réglages", async () => {
+    const bridge = setup();
+    go(bridge, { phase: "inProgress" });
+    await userEvent.click(screen.getByRole("button", { name: "Réglages" }));
+    go(bridge, { phase: "endOfGame" });
+    expect(current()).toBe("Réglages");
+  });
+
+  it("la fin de partie ouvre le Récap depuis la Sélection, même après une phase inconnue", async () => {
+    const bridge = setup();
+    go(bridge, { phase: "champSelect", lcu: "champ_select" });
+    go(bridge, { phase: { other: "WaitingForStats" } });
+    go(bridge, { phase: "endOfGame" });
+    expect(current()).toBe("Récap");
+  });
+
+  it.each(["Joueur", "Historique", "Tier list", "Partie en cours"])(
+    "la fin de partie ne vole pas l'écran %s",
+    async (name) => {
+      const bridge = setup();
+      go(bridge, { phase: "inProgress" });
+      await userEvent.click(screen.getByRole("button", { name }));
+      go(bridge, { phase: "endOfGame" });
+      expect(current()).toBe(name);
+    },
+  );
+
+  it("une partie TFT ne bascule pas sur le Récap", () => {
+    const bridge = setup();
+    for (const queueId of [1090, 1100, 1160, 1220]) {
+      go(bridge, { phase: "inProgress", queueId });
+      go(bridge, { phase: "endOfGame", queueId });
+      expect(current()).toBe("Accueil");
+    }
+    go(bridge, { phase: "inProgress", queueId: 420 });
+    go(bridge, { phase: "endOfGame", queueId: 420 });
+    expect(current()).toBe("Récap");
   });
 });

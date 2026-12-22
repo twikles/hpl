@@ -7,8 +7,8 @@
 
 use hpl_shared::{
     Bracket, ChampionRotation, ChampionStats, ChampionTrend, HomeResponse, LadderResponse,
-    LiveDetails, LiveGame, MatchupsResponse, PatchChanges, ProfileErrorKind, Role, Settings, Tier,
-    TierListResponse, API_KEY_HEADER,
+    LiveDetails, LiveGame, MatchupsResponse, PatchChanges, ProfileErrorKind, RankAverages, Role,
+    Settings, Tier, TierListResponse, API_KEY_HEADER,
 };
 use serde::de::DeserializeOwned;
 use std::sync::{Arc, RwLock};
@@ -256,6 +256,24 @@ impl MetaClient {
         let id = champion_id.to_string();
         self.get(
             &["v1", "champion", &id, "matchups"],
+            &[("role", role), ("tier", tier), ("max", max)],
+        )
+        .await
+    }
+
+    /// A champion's averages in a role and rank range
+    /// (`GET /v1/champion/{id}/averages`).
+    pub async fn champion_averages(
+        &self,
+        champion_id: u32,
+        role: Option<&str>,
+        tier: Option<&str>,
+        max: Option<&str>,
+    ) -> Result<RankAverages, ProfileErrorKind> {
+        champion_filters(champion_id, role, tier, max)?;
+        let id = champion_id.to_string();
+        self.get(
+            &["v1", "champion", &id, "averages"],
             &[("role", role), ("tier", tier), ("max", max)],
         )
         .await

@@ -7,8 +7,14 @@ Chaque partie garde le rang du joueur exploré dont elle vient (approximation : 
 ### Profils et historique
 
 - `GET /v1/profile/{nom}/{tag}` : compte (account-v1), niveau et icône (summoner-v4), rangs solo/duo et flexible (league-v4), champions les plus joués et winrate sur les 20 dernières parties. Riot ID inconnu : 404 `{"error":"not_found","message":"Joueur introuvable : Nom#TAG"}`.
-- `GET /v1/history/{puuid}?start=0&count=10` : parties récentes, toutes files, avec les dix joueurs (10 par défaut, `count` 20 max). Seules les parties lues pour un profil ou un historique sont gardées en base sous forme compacte (le crawler n'en stocke aucune), 30 jours, purgées par lots.
+- `GET /v1/history/{puuid}?start=0&count=10` : parties récentes, toutes files, avec les dix joueurs (10 par défaut, `count` 20 max). Seules les parties lues pour un profil ou un historique sont gardées en base sous forme compacte (le crawler n'en stocke aucune), 30 jours, purgées par lots. `expect={gameId}` (facultatif, récap de fin de partie) : si la page en cache n'a pas cette partie et date de plus de 20 s, elle est redemandée à Riot.
 - `GET /v1/lp/{puuid}` : courbe de LP solo/duo. Un relevé est pris à chaque profil consulté (sauf s'il est identique au précédent de moins de 10 min) et toutes les 30 min pour les joueurs consultés dans les 7 derniers jours (seulement s'il a changé).
+
+### Moyennes d'un champion
+
+- `GET /v1/champion/{championId}/averages?role=&tier=&max=` : moyennes par partie (éliminations, morts, assistances, durée) et par minute (sbires, or, dégâts, vision) sur les parties classées solo stockées, hors parties annulées ; aucun appel Riot. Sans `role`, le rôle le plus joué. Sous `MIN_GAMES` parties : `lowData: true`, ou le patch précédent s'il en a plus (`fromPreviousPatch: true`). Rien d'exploitable : 404 `{"error":"no_data"}`.
+
+### Cache et quota Riot
 
 Profil et historique restent 2 min en cache. Quota Riot atteint : 503 `{"error":"rate_limited"}`. Les requêtes des joueurs passent avant le crawler : le crawler s'étale régulièrement sur chaque fenêtre de `RATE_LIMITS` (70 % au plus, soit ~70 appels sur 100 par 2 min) et attend tant qu'une requête d'un joueur patiente ; les 30 % restants sont réservés aux joueurs. Un profil coûte au plus 3 appels + 10 corps de match.
 

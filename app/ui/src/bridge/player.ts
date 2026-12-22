@@ -14,7 +14,8 @@ export interface PlayerBridge {
   /** Les trois suivants rejettent avec un `ProfileErrorKind` (`"not_found"`…). */
   getProfile(gameName: string, tagLine: string): Promise<PlayerProfile>;
   /** `queue` : file match-v5 (420 solo/duo…), `null` = toutes ; filtrée côté Riot, même coût. */
-  getHistory(puuid: string, start: number, queue: number | null): Promise<HistoryPage>;
+  /** `expectGame` : partie qui vient de finir, à ne pas manquer à cause d'un cache du serveur. */
+  getHistory(puuid: string, start: number, queue: number | null, expectGame?: number): Promise<HistoryPage>;
   getLp(puuid: string): Promise<LpHistory>;
 }
 
@@ -22,6 +23,7 @@ export const playerBridge: PlayerBridge = {
   getMyRiotId: () => invoke<MyRiotId | null>("get_my_riot_id"),
   getCatalog: () => invoke<Catalog>("get_catalog"),
   getProfile: (gameName, tagLine) => invoke<PlayerProfile>("get_profile", { gameName, tagLine }),
-  getHistory: (puuid, start, queue) => invoke<HistoryPage>("get_history", { puuid, start, queue }),
+  getHistory: (puuid, start, queue, expectGame) =>
+    invoke<HistoryPage>("get_history", { puuid, start, queue, expectGame }),
   getLp: (puuid) => invoke<LpHistory>("get_lp", { puuid }),
 };

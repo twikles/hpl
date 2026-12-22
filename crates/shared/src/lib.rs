@@ -9,7 +9,9 @@ mod ladder;
 mod lcu_state;
 mod live;
 mod meta;
+mod notes;
 mod profile;
+mod recap;
 mod settings;
 mod stats;
 
@@ -20,6 +22,8 @@ pub use ladder::*;
 pub use lcu_state::*;
 pub use live::*;
 pub use meta::*;
+pub use notes::*;
 pub use profile::*;
+pub use recap::*;
 pub use settings::*;
 pub use stats::*;
