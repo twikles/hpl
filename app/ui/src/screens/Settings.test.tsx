@@ -4,7 +4,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import App from "../App";
 import { BridgeContext } from "../bridge";
 import { sampleSettings, sampleState } from "../fixtures";
-import { fakeBridge, type FakeBridge } from "../testing";
+import { fakeBridge, type FakeBridge, choose, optionsOf } from "../testing";
 import Settings from "./Settings";
 import type { AppState } from "../generated/AppState";
 
@@ -80,7 +80,7 @@ describe("Réglages : application", () => {
 
   it("onglet à l'ouverture : la liste enregistre le choix", async () => {
     const bridge = renderSettings();
-    await userEvent.selectOptions(await screen.findByLabelText("Onglet à l'ouverture"), "tierlist");
+    choose(await screen.findByLabelText("Onglet à l'ouverture"), "tierlist");
     expect(bridge.setSettings).toHaveBeenLastCalledWith(sampleSettings({ startTab: "tierlist" }));
   });
 
@@ -190,12 +190,12 @@ describe("Réglages : jeu", () => {
     const bridge = renderSettings();
     await game();
     const select = screen.getByLabelText("Rang des stats");
-    expect(select).toHaveValue("AUTO");
-    const options = within(select).getAllByRole("option").map((o) => o.textContent);
+    expect(select).toHaveAttribute("data-value", "AUTO");
+    const options = optionsOf(select).map((o) => o.textContent);
     expect(options).toEqual(["Auto", "Tous", "Argent+", "Or+", "Platine+", "Émeraude+", "Diamant+", "Maître+"]);
-    await userEvent.selectOptions(select, "Or+");
+    choose(select, "Or+");
     expect(bridge.setSettings).toHaveBeenLastCalledWith(sampleSettings({ statsBracket: "GOLD" }));
-    await userEvent.selectOptions(select, "Auto");
+    choose(select, "Auto");
     expect(bridge.setSettings).toHaveBeenLastCalledWith(sampleSettings({ statsBracket: null }));
   });
 

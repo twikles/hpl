@@ -1,3 +1,4 @@
+import { fireEvent } from "@testing-library/react";
 import type { ChampionStats } from "./generated/ChampionStats";
 import type { ChampionTrend } from "./generated/ChampionTrend";
 import type { MatchupsResponse } from "./generated/MatchupsResponse";
@@ -226,4 +227,22 @@ export function fakeBridge(
       return Promise.resolve(accountsState);
     }),
   };
+}
+
+/** Ouvre la liste dessinée `box` et choisit l'option de cette valeur (ou de ce texte). */
+export function choose(box: HTMLElement, wanted: string | HTMLElement): void {
+  fireEvent.click(box);
+  const found = [...box.parentElement!.querySelectorAll<HTMLElement>('[role="option"]')].find((o) =>
+    typeof wanted === "string" ? o.dataset.value === wanted || o.textContent === wanted : o.textContent === wanted.textContent,
+  );
+  if (!found) throw new Error(`no option ${String(typeof wanted === "string" ? wanted : wanted.textContent)}`);
+  fireEvent.click(found);
+}
+
+/** Les options de la liste dessinée `box`, dans l'ordre (ouverte puis refermée). */
+export function optionsOf(box: HTMLElement): HTMLElement[] {
+  fireEvent.click(box);
+  const found = [...box.parentElement!.querySelectorAll<HTMLElement>('[role="option"]')];
+  fireEvent.click(box);
+  return found;
 }

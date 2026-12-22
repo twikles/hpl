@@ -612,7 +612,6 @@ select.text-input { font-family: inherit; color: inherit; cursor: pointer; }
 .player-search .save { height: 36px; padding: 0 16px; font-size: 13px; }
 .seg.back, .seg.wide { padding: 0 14px; font-family: var(--ui); font-size: 13px; font-weight: 600; }
 .history-filters { display: flex; flex-wrap: wrap; gap: 8px; }
-.history-filters select.text-input { width: auto; min-width: 140px; }
 .pcol { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
 .card {
   border: 1px solid var(--line);
@@ -1382,7 +1381,6 @@ button.lad-name:hover { color: var(--acc); }
 .filterbar .player-search .text-input { width: 220px; height: 34px; }
 .filterbar .player-search .save { height: 34px; }
 .filterbar .history-filters { margin-left: auto; }
-.filterbar .history-filters select.text-input { height: 34px; min-width: 130px; }
 .history .matches { gap: 4px; }
 .history .match { border-radius: 8px; }
 .history .match :is(.m-when, .m-queue) { color: #b6b4c4; }
@@ -1682,7 +1680,6 @@ img.role-pos { width: 16px; height: 16px; flex: none; filter: grayscale(1) brigh
 .col-status button[aria-pressed="true"] { background: var(--acc); color: var(--on-acc); }
 .col-status button:focus-visible { outline-offset: -3px; outline-color: var(--text); }
 .col-field { display: flex; flex-direction: column; gap: 0.6em; }
-.col-field select { height: 2.8em; padding: 0 0.8em; border: 1px solid var(--field-line); border-radius: 0.57em; background: var(--panel); color: var(--text); font: inherit; font-weight: 600; }
 .col-checks { display: flex; flex-direction: column; gap: 0.35em; }
 .col-checks > .label { margin-bottom: 0.3em; }
 .col-check { display: flex; align-items: center; gap: 0.8em; min-height: max(24px, 2.35em); padding: 0 1.2em 0 0.6em; font-weight: 600; cursor: pointer; }
@@ -1714,7 +1711,6 @@ img.role-pos { width: 16px; height: 16px; flex: none; filter: grayscale(1) brigh
 .col-toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 0.7em; }
 .col-toolbar > p { margin-right: auto; padding-left: 0.15em; color: var(--text2); }
 .col-menu { display: flex; align-items: center; gap: 0.5em; height: 2.6em; padding: 0 0.4em 0 1em; border: 1px solid var(--line2); border-radius: 0.57em; background: var(--panel); color: var(--muted); }
-.col-menu select { height: 2.2em; border: 0; border-radius: 0.4em; background: var(--panel); color: var(--text); font: inherit; font-weight: 700; }
 .col-dir { display: grid; place-items: center; width: 2.6em; height: 2.6em; min-width: 24px; min-height: 24px; border: 1px solid var(--line2); border-radius: 0.57em; background: var(--panel); color: var(--text); }
 
 .col-section { display: flex; flex-direction: column; gap: 0.7em; }
@@ -1886,8 +1882,6 @@ button.gd-name:hover { color: var(--acc); }
 .tl-roles button { width: 29px; height: 27px; display: grid; place-items: center; border: 0; border-radius: 5px; background: transparent; color: var(--muted); cursor: pointer; }
 .tl-roles button[aria-pressed="true"] { background: var(--acc); color: #14151d; }
 .tl-select { display: flex; align-items: center; gap: 6px; height: 29px; padding: 0 4px 0 8px; border: 1px solid var(--line); border-radius: 6px; background: var(--panel); }
-.tl-select select { height: 27px; min-width: 96px; border: 0; background: var(--panel); color: var(--text); font: inherit; font-weight: 600; }
-.tl-select.short select { min-width: 48px; }
 .tl-switch { display: flex; align-items: center; gap: 6px; color: var(--text2); cursor: pointer; }
 .tl-switch input { appearance: none; position: relative; width: 32px; height: 18px; margin: 0; border-radius: 9px; background: #2c2e3d; cursor: pointer; }
 .tl-switch input::after { content: ""; position: absolute; top: 2px; left: 2px; width: 14px; height: 14px; border-radius: 50%; background: var(--text); transition: transform .15s; }
@@ -2440,3 +2434,30 @@ button.gd-name:hover { color: var(--acc); }
 
 /* Une gouttière réservée des deux côtés : le contenu reste centré et ne saute pas. */
 .body > main.page { scrollbar-gutter: stable both-edges; scrollbar-width: thin; }
+
+/* ---- Finition commune : listes déroulantes ---- */
+.sel { position: relative; display: inline-flex; min-width: 0; }
+.sel-button { display: flex; flex: 1; align-items: center; gap: 8px; min-width: 0; min-height: 34px; padding: 0 12px; border: 1px solid var(--line2); border-radius: 8px; background: var(--panel); color: var(--text); font: inherit; font-weight: 600; text-align: left; white-space: nowrap; }
+.sel-button:hover:not(:disabled), .sel-button[aria-expanded="true"] { border-color: var(--field-line); }
+.sel-button:disabled { color: var(--muted); }
+.sel-button .sel-text { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.sel-chevron { flex: none; width: 7px; height: 7px; margin: -3px 0 0 4px; border-right: 1.5px solid var(--muted); border-bottom: 1.5px solid var(--muted); transform: rotate(45deg); }
+.sel-button[aria-expanded="true"] .sel-chevron { margin-top: 3px; transform: rotate(225deg); }
+.sel-list { position: absolute; top: calc(100% + 4px); left: 0; z-index: 40; min-width: 100%; max-height: 320px; margin: 0; padding: 4px; overflow-y: auto; overscroll-behavior: contain; border: 1px solid var(--line2); border-radius: 10px; background: var(--panel); box-shadow: var(--card); list-style: none; font-size: 13px; animation: fade-in 120ms ease both; }
+.sel-list li { display: flex; align-items: center; gap: 8px; min-height: 32px; padding: 0 10px; border-radius: 6px; color: var(--text2); white-space: nowrap; cursor: pointer; }
+.sel-list li .sel-text { flex: 1; }
+.sel-list li.active { background: var(--panel2); color: var(--text); }
+.sel-list li[aria-selected="true"] { color: var(--text); font-weight: 700; }
+.sel-check { flex: none; width: 5px; height: 10px; margin-left: 10px; border: solid transparent; border-width: 0 2px 2px 0; transform: rotate(45deg); }
+.sel-list li[aria-selected="true"] .sel-check { border-color: var(--acc); }
+.sel-icon { flex: none; display: grid; place-items: center; width: 20px; height: 20px; }
+.sel-icon img, .sel-icon svg { width: 20px; height: 20px; object-fit: contain; }
+.sel-list li[aria-disabled="true"] { color: var(--field-line); cursor: default; }
+.history-filters .sel { min-width: 150px; }
+.col-field .sel-button { min-height: 2.8em; border-color: var(--field-line); }
+.col-menu .sel-button { min-height: 2.2em; padding: 0 0.6em; border: 0; }
+.tl-select .sel-button { min-height: 27px; min-width: 96px; padding: 0 8px; border: 0; }
+.tl-select.short .sel-button { min-width: 62px; }
+.st-control .sel { min-width: 190px; }
+.st-control .sel-button { min-height: 32px; background: var(--page); }
+.st-control .sel-list { right: 0; left: auto; }

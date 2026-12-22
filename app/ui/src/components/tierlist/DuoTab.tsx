@@ -1,3 +1,4 @@
+import Select from "../Select";
 import { useEffect, useState } from "react";
 import { useBridge } from "../../bridge";
 import { count, pct, ROLE_BUTTONS, ROLE_LABEL } from "../../format";
@@ -37,17 +38,14 @@ export default function DuoTab({ tier, max, patch, catalog, onChampion }: Props)
   }, [bridge, first, second, tier, max, patch]);
 
   const select = (label: string, value: Role, other: Role, onChange: (r: Role) => void) => (
-    <label className="tl-select">
-      <RoleIcon role={value} />
-      <span className="sr-only">{label}</span>
-      <select value={value} onChange={(e) => onChange(e.target.value as Role)}>
-        {ROLE_BUTTONS.map((r) => (
-          <option key={r.role} value={r.role} disabled={r.role === other}>
-            {ROLE_LABEL[r.role]}
-          </option>
-        ))}
-      </select>
-    </label>
+    <div className="tl-select">
+      <Select<Role>
+        label={label}
+        value={value}
+        onChange={onChange}
+        options={ROLE_BUTTONS.map((r) => ({ value: r.role, label: ROLE_LABEL[r.role], icon: <RoleIcon role={r.role} />, disabled: r.role === other }))}
+      />
+    </div>
   );
   const champion = (id: number) => {
     const name = championName(catalog, id, "");

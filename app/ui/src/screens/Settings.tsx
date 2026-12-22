@@ -1,3 +1,5 @@
+import Select from "../components/Select";
+import { RANK_OPTIONS } from "../components/rank-options";
 import { useEffect, useRef, useState } from "react";
 import { useAccounts } from "../account";
 import type { UpdateInfo } from "../bridge";
@@ -5,7 +7,7 @@ import { useBridge } from "../bridge";
 import EmptyBox from "../components/page/EmptyBox";
 import AccountsList from "../components/settings/AccountsList";
 import { Row, Switch, type RowDef } from "../components/settings/Rows";
-import { BRACKET_OPTIONS, bracketTag } from "../format";
+import { bracketTag } from "../format";
 import PageHead from "../components/page/PageHead";
 import Icon from "../components/Icon";
 import { t } from "../i18n";
@@ -249,13 +251,7 @@ export default function Settings({ state, catalog = null }: { state?: AppState |
         help: t("settings.startTabHelp"),
         htmlFor: "start-tab",
         control: (
-          <select id="start-tab" className="st-input" value={startTab(saved.startTab) ?? "home"} onChange={(e) => apply({ startTab: e.target.value })}>
-            {START_TABS.map((s) => (
-              <option key={s.id} value={s.id}>
-                {t(s.labelKey)}
-              </option>
-            ))}
-          </select>
+          <Select id="start-tab" label={t("settings.startTab")} value={startTab(saved.startTab) ?? "home"} onChange={(v) => apply({ startTab: v })} options={START_TABS.map((s) => ({ value: s.id, label: t(s.labelKey) }))} />
         ),
       },
       toggle("notifications", "notifications", t("notify.setting"), t("settings.notificationsHelp")),
@@ -467,14 +463,13 @@ export default function Settings({ state, catalog = null }: { state?: AppState |
         help: t("settings.bracketTitle"),
         htmlFor: "stats-bracket",
         control: (
-          <select id="stats-bracket" className="st-input" value={saved.statsBracket ?? AUTO} onChange={(e) => apply({ statsBracket: e.target.value === AUTO ? null : (e.target.value as Bracket) })}>
-            <option value={AUTO}>{t("settings.bracketAuto")}</option>
-            {BRACKET_OPTIONS.map((o) => (
-              <option key={o.value} value={o.value}>
-                {o.label}
-              </option>
-            ))}
-          </select>
+          <Select<Bracket | typeof AUTO>
+            id="stats-bracket"
+            label={t("settings.bracketTitle")}
+            value={saved.statsBracket ?? AUTO}
+            onChange={(v) => apply({ statsBracket: v === AUTO ? null : v })}
+            options={[{ value: AUTO, label: t("settings.bracketAuto") }, ...RANK_OPTIONS]}
+          />
         ),
       },
       {
