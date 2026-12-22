@@ -152,6 +152,9 @@ export function fakeBridge(
     checkUpdate: vi.fn(() => Promise.resolve(null)),
     importInvite: vi.fn(() => Promise.resolve({ status: "imported" as const, serverUrl: "http://nas:8787" })),
     installUpdate: vi.fn(() => Promise.resolve()),
+    minimizeWindow: vi.fn(() => Promise.resolve()),
+    toggleMaximizeWindow: vi.fn(() => Promise.resolve()),
+    closeWindow: vi.fn(() => Promise.resolve()),
     emit(s) {
       current = s;
       listeners.forEach((cb) => cb(s));
