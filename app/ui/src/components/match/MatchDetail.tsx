@@ -26,7 +26,8 @@ interface Props {
   rank: RankedEntry | null;
   /** LP gagnés ou perdus, seulement quand ils sont certains. */
   lp: number | null;
-  onBack(): void;
+  /** Absent quand le détail est l'écran lui-même (Récap) : pas de bouton de retour. */
+  onBack?(): void;
   onPlayer(id: RiotId): void;
 }
 
@@ -62,9 +63,11 @@ export default function MatchDetail({ open, catalog, rank, lp, onBack, onPlayer 
 
   return (
     <div className="gd">
-      <button ref={back} type="button" className="gd-back" onClick={onBack}>
-        {t("game.back")}
-      </button>
+      {onBack && (
+        <button ref={back} type="button" className="gd-back" onClick={onBack}>
+          {t("game.back")}
+        </button>
+      )}
       <section className={`gd-head ${win ? "win" : "loss"}`} aria-label={t("game.summary")}>
         <ChampFace p={p} catalog={catalog} size={52} level />
         <SpellsRunes p={p} catalog={catalog} />

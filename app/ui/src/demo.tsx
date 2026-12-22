@@ -240,7 +240,8 @@ const demo: Bridge = {
   },
   onRecap: () => () => {},
   getRecap: async () => (scenario === "recap"
-      ? sampleRecap({ lp: { before: { tier: "EMERALD", division: "II", lp: 46 }, after: { tier: "EMERALD", division: "II", lp: 64 }, delta: 18 } })
+      // La partie finie est la première de l'historique fictif : le détail complet s'affiche.
+      ? sampleRecap({ gameId: Number(sampleHistory(0, "puuid-me").matches[0]!.matchId.split("_")[1]), lp: { before: { tier: "EMERALD", division: "II", lp: 46 }, after: { tier: "EMERALD", division: "II", lp: 64 }, delta: 18 } })
       : null),
   onState(cb) {
     listeners.add(cb);

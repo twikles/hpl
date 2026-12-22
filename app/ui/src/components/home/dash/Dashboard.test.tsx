@@ -195,10 +195,11 @@ describe("tableau de bord", () => {
     expect(container.querySelector(".dhero-region")).toBeNull();
   });
 
-  it("la tuile méta ouvre le détail, avec un retour", async () => {
+  it("la tuile de rotation ouvre le détail, avec un retour ; aucune tuile méta", async () => {
     show();
     await tiles();
-    await userEvent.click(screen.getByRole("button", { name: "Méta du patch" }));
+    expect(screen.queryByRole("button", { name: "Méta du patch" })).not.toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "Rotation gratuite" }));
     expect(await screen.findByRole("region", { name: "Serveur" })).toBeInTheDocument();
     await userEvent.click(screen.getByRole("button", { name: "← Tableau de bord" }));
     expect(screen.queryByRole("region", { name: "Serveur" })).toBeNull();

@@ -26,7 +26,18 @@ function chosen(stats: ChampionStats, choice: BuildChoice): ChampionStats {
   };
 }
 
-export default function Selection({ state, catalog }: TabProps) {
+const LAST_KEY = "hpl.lastSelection";
+
+function readLast(): { id: number; name: string } | null {
+  try {
+    const v = JSON.parse(localStorage.getItem(LAST_KEY) ?? "null") as { id?: unknown; name?: unknown } | null;
+    return v && typeof v.id === "number" && typeof v.name === "string" ? { id: v.id, name: v.name } : null;
+  } catch {
+    return null;
+  }
+}
+
+export default function Selection({ state, catalog, onNavigate, onChampion }: TabProps) {
   const bridge = useBridge();
   const [settings, setSettings] = useState<Settings | null>(null);
   const [importing, setImporting] = useState(false);
@@ -79,15 +90,33 @@ export default function Selection({ state, catalog }: TabProps) {
     };
   }, [bridge, champion, role, tier, max]);
 
+  const lastName = state?.labels?.championName;
+  useEffect(() => {
+    if (champion !== null && lastName) localStorage.setItem(LAST_KEY, JSON.stringify({ id: champion, name: lastName }));
+  }, [champion, lastName]);
+
   const head = <PageHead icon={<Icon name="swords" size={22} />} title={t("tab.selection")} subtitle={t("page.selection.sub")} />;
-  const idle = (text: string) => (
-    <main className="page selection">
-      {head}
-      <EmptyBox pulse>
-        <p>{text}</p>
-      </EmptyBox>
-    </main>
-  );
+  const idle = (text: string) => {
+    const last = readLast();
+    return (
+      <main className="page selection waiting">
+        {head}
+        <EmptyBox pulse>
+          <p>{text}</p>
+          <div className="sx-shortcuts">
+            {last && (
+              <button type="button" className="seg" onClick={() => onChampion(last.id)}>
+                {t("selection.last", { name: last.name })}
+              </button>
+            )}
+            <button type="button" className="seg" onClick={() => onNavigate("tierlist")}>
+              {t("selection.openTierlist")}
+            </button>
+          </div>
+        </EmptyBox>
+      </main>
+    );
+  };
   if (!state || state.lcu === "disconnected") return idle(t("selection.launch"));
   if (!inSelect || (!state.selection && !draft)) return idle(t("selection.waiting"));
 

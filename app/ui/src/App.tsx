@@ -234,6 +234,7 @@ export default function App({ initialTab = "home" }: { initialTab?: Tab }) {
           tab={tab}
           onTab={onTab}
           catalog={catalog}
+          selecting={state?.lcu === "champ_select"}
           onProfile={(id) => {
             onTab("profile");
             setFriend(id);

@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { useActiveAccount } from "../account";
 import { useBridge } from "../bridge";
-import { MetaTile, RotationTile } from "../components/home/dash/DashTiles";
+import { RotationTile } from "../components/home/dash/DashTiles";
 import MeSection from "../components/home/MeSection";
 import MetaCard from "../components/home/MetaCard";
 import PatchChangesCard from "../components/home/PatchChangesCard";
@@ -14,7 +14,7 @@ import type { TabProps } from "../tabs";
 
 type HomeLoad = { status: "loading" } | { status: "failed" } | { status: "ready"; home: HomeResponse };
 
-/** Accueil : le tableau de bord, et le détail de la méta derrière sa tuile. */
+/** Accueil : le tableau de bord, et le détail du patch derrière la tuile de rotation. */
 export default function Home({ state, player, catalog, onSettings, onNavigate, onSearch, onMatch }: TabProps) {
   const bridge = useBridge();
   const account = useActiveAccount();
@@ -40,7 +40,7 @@ export default function Home({ state, player, catalog, onSettings, onNavigate, o
     };
   }, [bridge, ready, tier, max, nonce]);
   const rotation = useServerCard(() => bridge.getRotation());
-  // La tuile « Méta du patch » ouvre le détail (méta, changements, rotation, serveur).
+  // La tuile de rotation ouvre le détail (méta, changements, rotation, serveur).
   const [view, setView] = useState<"dash" | "meta">("dash");
   const back = useRef<HTMLButtonElement>(null);
   useEffect(() => {
@@ -49,12 +49,7 @@ export default function Home({ state, player, catalog, onSettings, onNavigate, o
   const home = load.status === "ready" ? load.home : null;
   const failed = load.status === "failed";
   const openMeta = () => setView("meta");
-  const meta = (
-    <>
-      <MetaTile home={home} failed={failed} catalog={catalog} onOpen={openMeta} />
-      <RotationTile rotation={rotation} catalog={catalog} onOpen={openMeta} />
-    </>
-  );
+  const meta = <RotationTile rotation={rotation} catalog={catalog} onOpen={openMeta} />;
   return (
     <main className="dashboard" aria-label={t("tab.home")}>
       <div className="dash-view" hidden={view !== "dash"}>
