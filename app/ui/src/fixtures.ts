@@ -1,3 +1,7 @@
+import type { Ability } from "./generated/Ability";
+import type { ChampionDetails } from "./generated/ChampionDetails";
+import type { ChampionSynergies } from "./generated/ChampionSynergies";
+import type { DuoResponse } from "./generated/DuoResponse";
 import type { Recap } from "./generated/Recap";
 // Données d'exemple réalistes, partagées par les tests et la page de démo (`demo.html`).
 // Non importé par `main.tsx` : absent du build de production.
@@ -201,6 +205,12 @@ export const sampleCatalog = (): Catalog => ({
     8005: "Attaque soutenue",
   },
   runeIcons: sampleLabels().runeIcons,
+  runeTrees: [
+    { id: 8100, slots: [[8112], [8139], [8138], [8106]] },
+    { id: 8200, slots: [[], [8210], [8237]] },
+  ],
+  itemGold: { 1056: 400, 2003: 50, 6655: 2850, 4645: 3200, 3089: 3600, 3020: 1100 },
+  itemTexts: { 6655: "100 puissance\n600 mana\nAide de Luden : dégâts en plus." },
 });
 
 export const ME_PUUID = "puuid-me";
@@ -428,6 +438,7 @@ export const tierEntry = (championId: number, role: TierEntry["role"], over: Par
   score: 0.5,
   winRateDelta: 0.012,
   pickRateDelta: 0.003,
+  offMeta: false,
   ...over,
 });
 
@@ -644,6 +655,70 @@ export const sampleCollection = (over: Partial<Collection> = {}): Collection => 
     skin(103, 2, "Ahri d'argent", "legendary", "Argent", 1820, { legacy: true, worlds: true }),
     skin(222, 1, "Jinx givrée", "standard", "Hiver", null, { owned: true, worlds: true, acquiredAtMs: day(2026, 1) }),
     skin(28, 1, "Évelynn d'été", "epic", "Prairies", 1350),
+  ],
+  ...over,
+});
+
+export const sampleKit = (): Ability[] =>
+  ["P", "Q", "W", "E", "R"].map((key, i) => ({
+    key,
+    name: ["Essence", "Orbe", "Lucioles", "Charme", "Assaut"][i]!,
+    description: `Description de ${key}.`,
+    image: `${DDRAGON}/cdn/${VERSION}/img/spell/Ahri${key}.png`,
+  }));
+
+export const sampleDetails = (over: Partial<ChampionDetails> = {}): ChampionDetails => ({
+  championId: 103,
+  role: "mid",
+  patch: "26.10",
+  fromPreviousPatch: false,
+  bracket: "DIAMOND",
+  bracketMax: null,
+  games: 1000,
+  perks: [
+    { value: 8112, games: 700, winRate: 0.53 },
+    { value: 8139, games: 500, winRate: 0.51 },
+  ],
+  shards: [[{ value: 5008, games: 800, winRate: 0.52 }], [{ value: 5008, games: 600, winRate: 0.5 }], [{ value: 5001, games: 400, winRate: 0.5 }]],
+  spells: [{ value: [4, 14], games: 800, winRate: 0.526 }],
+  skillOrders: [{ value: ["Q", "E", "W"], games: 650, winRate: 0.53 }],
+  boots: [{ value: 3020, games: 620, winRate: 0.527 }],
+  startItems: [{ value: [1056, 2003, 2003], games: 700, winRate: 0.525 }],
+  itemPairs: [{ value: [6655, 4645], games: 300, winRate: 0.55 }],
+  itemTriples: [{ value: [6655, 4645, 3089], games: 4, winRate: 0.75 }],
+  itemSlots: [[{ value: 6655, games: 600, winRate: 0.54 }], [{ value: 4645, games: 300, winRate: 0.55 }], [{ value: 3089, games: 100, winRate: 0.6 }]],
+  byDuration: [
+    { fromMin: 15, games: 100, winRate: 0.48 },
+    { fromMin: 25, games: 500, winRate: 0.53 },
+    { fromMin: 40, games: 50, winRate: 0.51 },
+  ],
+  daily: [
+    { day: Date.UTC(2026, 11, 18), patch: "26.9", games: 120, winRate: 0.51, pickRate: 0.08, banRate: 0.05 },
+    { day: Date.UTC(2026, 11, 19), patch: "26.10", games: 180, winRate: 0.53, pickRate: 0.09, banRate: 0.06 },
+  ],
+  ...over,
+});
+
+export const sampleSynergies = (): ChampionSynergies => ({
+  championId: 103,
+  role: "mid",
+  patch: "26.10",
+  fromPreviousPatch: false,
+  partners: [
+    { championId: 64, role: "jungle", games: 120, winRate: 0.58 },
+    { championId: 412, role: "support", games: 90, winRate: 0.44 },
+  ],
+});
+
+export const sampleDuo = (over: Partial<DuoResponse> = {}): DuoResponse => ({
+  patch: "26.10",
+  bracket: "DIAMOND",
+  bracketMax: null,
+  first: "mid",
+  second: "jungle",
+  pairs: [
+    { first: 103, second: 64, games: 420, winRate: 0.561, synergy: 0.034 },
+    { first: 61, second: 64, games: 80, winRate: 0.49, synergy: -0.012 },
   ],
   ...over,
 });

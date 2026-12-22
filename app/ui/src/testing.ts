@@ -62,6 +62,10 @@ export type FakeBridge = Bridge & {
   getLiveGame: ReturnType<typeof vi.fn<(puuid: string) => Promise<LiveGame>>>;
   getLivePlayers: ReturnType<typeof vi.fn<(puuid: string) => Promise<LiveDetails>>>;
   getChampionStats: ReturnType<typeof vi.fn<(championId: number, role: string | null, tier: string | null, max: string | null) => Promise<ChampionStats>>>;
+  getChampionDetails: ReturnType<typeof vi.fn<Bridge["getChampionDetails"]>>;
+  getChampionSynergies: ReturnType<typeof vi.fn<Bridge["getChampionSynergies"]>>;
+  getDuo: ReturnType<typeof vi.fn<Bridge["getDuo"]>>;
+  getChampionKit: ReturnType<typeof vi.fn<Bridge["getChampionKit"]>>;
   getChampionPatches: ReturnType<typeof vi.fn<(championId: number, role: string | null, tier: string | null, max: string | null) => Promise<ChampionTrend>>>;
   getChampionMatchups: ReturnType<typeof vi.fn<(championId: number, role: string | null, tier: string | null, max: string | null) => Promise<MatchupsResponse>>>;
   getChampionAverages: ReturnType<typeof vi.fn<(championId: number, role: string | null, tier: string | null, max: string | null) => Promise<RankAverages>>>;
@@ -172,6 +176,10 @@ export function fakeBridge(
     getLivePlayers: vi.fn(() => Promise.reject("not_found")),
     getLeaderboard: vi.fn(() => Promise.resolve(sampleLadder())),
     getChampionStats: vi.fn(() => Promise.reject("not_found")),
+    getChampionDetails: vi.fn(() => Promise.reject("not_found")),
+    getChampionSynergies: vi.fn(() => Promise.reject("not_found")),
+    getDuo: vi.fn(() => Promise.reject("not_found")),
+    getChampionKit: vi.fn(() => Promise.resolve([])),
     getChampionPatches: vi.fn(() => Promise.reject("not_found")),
     getChampionMatchups: vi.fn(() => Promise.reject("not_found")),
     getChampionAverages: vi.fn(() => Promise.reject("not_found")),

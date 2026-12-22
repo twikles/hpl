@@ -4,7 +4,7 @@ import { describe, expect, it } from "vitest";
 import App from "../App";
 import { BridgeContext } from "../bridge";
 import type { TierListResponse } from "../generated/TierListResponse";
-import { sampleState, sampleTierlist } from "../fixtures";
+import { sampleDuo, sampleState, sampleTierlist } from "../fixtures";
 import { fakeBridge, type FakeBridge } from "../testing";
 
 const mk = () => fakeBridge(sampleState({ lcu: "connected", phase: "idle", selection: null, stats: null }));
@@ -52,10 +52,10 @@ describe("Tier list", () => {
     const table = await open(bridge);
     const first = names(table)[0]!;
     const fragment = first.slice(0, 3).toUpperCase();
-    await userEvent.type(screen.getByRole("searchbox"), fragment);
+    await userEvent.type(screen.getByPlaceholderText("Rechercher un champion"), fragment);
     expect(names(screen.getByRole("table")).length).toBeGreaterThan(0);
-    await userEvent.clear(screen.getByRole("searchbox"));
-    await userEvent.type(screen.getByRole("searchbox"), "zzzz");
+    await userEvent.clear(screen.getByPlaceholderText("Rechercher un champion"));
+    await userEvent.type(screen.getByPlaceholderText("Rechercher un champion"), "zzzz");
     expect(screen.getByText("Aucun champion ne correspond à ces filtres.")).toBeInTheDocument();
   });
 
@@ -93,10 +93,48 @@ describe("Tier list", () => {
     expect(bridge.getTierlist).toHaveBeenLastCalledWith(null, "GOLD", null, "26.9");
   });
 
-  it("pas d'interrupteur hors-méta ; la note explique le seuil et le % de voie", async () => {
+  it("Hors-méta : relance la requête et marque les champions peu joués", async () => {
+    const bridge = mk();
+    await open(bridge);
+    const base = sampleTierlist().entries;
+    bridge.getTierlist.mockResolvedValue(sampleTierlist({ entries: [...base, { ...base[0]!, championId: 266, games: 12, offMeta: true }] }));
+    await userEvent.click(screen.getByRole("switch", { name: "Hors-méta" }));
+    expect(bridge.getTierlist).toHaveBeenLastCalledWith(null, "DIAMOND", null, null, true);
+    expect(await screen.findByText("Hors-méta", { selector: ".sr-only" })).toBeInTheDocument();
+  });
+
+  it("colonnes de la référence : rang, champion, voie, tier, winrate, pickrate, parties", async () => {
+    const table = await open(mk());
+    const heads = within(table).getAllByRole("columnheader").map((h) => h.textContent!.replace(/[▲▼?]/g, "").trim());
+    expect(heads).toEqual(["Rang", "Champion", "Voie", "Tier", "Victoires", "Jeu", "Parties"]);
+  });
+
+  it("un clic sur la ligne ouvre la page du champion", async () => {
+    const table = await open(mk());
+    await userEvent.click(within(table).getAllByRole("row")[1]!.querySelector("td")!);
+    expect(await screen.findByRole("main", { name: "Ahri" })).toBeInTheDocument();
+  });
+
+  it("onglet Duo : paires des deux rôles, synergie signée, parties", async () => {
+    const bridge = mk();
+    bridge.getDuo.mockResolvedValue(sampleDuo());
+    await open(bridge);
+    await userEvent.click(screen.getByRole("tab", { name: "Duo" }));
+    expect(bridge.getDuo).toHaveBeenLastCalledWith("mid", "jungle", "DIAMOND", null, null);
+    const table = await screen.findByRole("table", { name: "Paires de champions" });
+    const rows = within(table).getAllByRole("row").slice(1);
+    expect(rows).toHaveLength(2);
+    expect(rows[0]).toHaveTextContent("Ahri");
+    expect(rows[0]).toHaveTextContent(/\+3,4 pt/);
+    expect(rows[0]).toHaveTextContent(/56,1\s%/);
+    await userEvent.selectOptions(screen.getByLabelText("Second rôle"), "support");
+    expect(bridge.getDuo).toHaveBeenLastCalledWith("mid", "support", "DIAMOND", null, null);
+  });
+
+  it("onglet Duo sur un serveur sans la route : message", async () => {
     await open(mk());
-    expect(screen.queryByRole("checkbox")).not.toBeInTheDocument();
-    expect(screen.getByText(/part de jeu du champion parmi toutes ses voies/)).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("tab", { name: "Duo" }));
+    expect(await screen.findByText(/Pas encore de paires/)).toBeInTheDocument();
   });
 
   it("écart nul : rien d'affiché (ni hausse ni baisse)", async () => {
@@ -166,5 +204,16 @@ describe("Tier list", () => {
     await userEvent.click(screen.getByRole("button", { name: "Méta du patch" }));
     await userEvent.click(await screen.findByRole("button", { name: "Voir la tier list" }));
     expect(await screen.findByRole("table")).toBeInTheDocument();
+  });
+});
+
+describe("tier list ouverte directement", () => {
+  it("demande le catalogue : des noms, pas des identifiants", async () => {
+    render(
+      <BridgeContext.Provider value={mk()}>
+        <App initialTab="tierlist" />
+      </BridgeContext.Provider>,
+    );
+    expect((await screen.findAllByRole("button", { name: "Ouvrir la page de Ahri" })).length).toBeGreaterThan(0);
   });
 });
