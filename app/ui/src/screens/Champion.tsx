@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { useBridge } from "../bridge";
 import BuildPanel from "../components/BuildPanel";
+import ChampionData from "../components/ChampionData";
 import { statLabel } from "../components/home/stat-labels";
 import { deltaPoints } from "../components/home/format";
 import { roleShares } from "../components/tierlist/format";
@@ -158,7 +159,7 @@ export default function Champion({ state, catalog, championId, onNavigate }: Tab
           <p className="muted">{t("champpage.buildOnlyInSelect")}</p>
         )}
       </section>
-      <p className="muted">{t("champpage.matchups")}</p>
+      <ChampionData championId={championId} tier={tier} max={max} catalog={catalog} />
     </main>
   );
 }
