@@ -320,6 +320,9 @@ const demo: Bridge = {
   getPatchChanges: () => wait(300, samplePatchChanges()),
   // `?season=none` : serveur sans import de saison.
   requestSeasonImport: () => (params.get("season") === "none" ? Promise.reject("not_found") : wait(100, demoSeason(null).import)),
+  minimizeWindow: () => Promise.resolve(),
+  toggleMaximizeWindow: () => Promise.resolve(),
+  closeWindow: () => Promise.resolve(),
   cancelSeasonImport: () => wait(100, demoSeason(null).import),
   getSeasonStats: (_puuid, queue) => wait(200, demoSeason(queue)),
   getLiveGame: () => wait(200, sampleLiveGame()),

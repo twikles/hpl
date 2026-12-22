@@ -2415,3 +2415,26 @@ button.gd-name:hover { color: var(--acc); }
 .app main .dash-top h1 { overflow: hidden; margin-left: calc(var(--ui-size) * 0.9); font-size: calc(var(--ui-size) * 2.57); line-height: 1.2; text-overflow: ellipsis; white-space: nowrap; }
 .app main .dash-top p { flex: 0 1 auto; width: auto; max-width: 19em; margin-left: 2.3em; padding-left: 1.5em; font-size: 0.86em; line-height: 1.35; }
 .app main .dash-top .head-side { flex: none; }
+
+/* ---- Finition commune : coque de la fenêtre sans cadre ---- */
+.app .header { height: clamp(44px, 4.9vh, 60px); padding-block: 0; padding-right: 0; user-select: none; }
+.winctl { display: flex; align-self: stretch; margin-left: 4px; }
+.winbtn { display: grid; place-items: center; width: 46px; border: 0; background: transparent; color: var(--text2); }
+.winbtn:hover { background: var(--hi2); color: var(--text); }
+.winbtn.close:hover { background: #c42b1c; color: #fff; }
+.winbtn:focus-visible { outline-offset: -3px; }
+.app .header .topbar { flex-basis: 33.3vw; }
+.app .header .topbar-search { height: clamp(28px, 3.05vh, 36px); }
+/* Menu remonté et un peu plus grand ; le pas des éléments ne change pas. */
+.app .sidebar { gap: 1.3em; padding-top: 2.1em; }
+.app .sidebar .nav-title { font-size: 0.86em; }
+.app .sidebar .nav-item { min-height: calc(var(--ui-size) * 3); padding-block: 0.3em; font-size: 1.1em; }
+/* Fond de la zone de contenu : deux halos diffus et un quadrillage discret. */
+.body > main.page, .body > main.dashboard {
+  background:
+    radial-gradient(60% 55% at 8% 0%, rgba(122, 92, 230, 0.13), transparent 70%),
+    radial-gradient(55% 50% at 100% 100%, rgba(214, 72, 92, 0.09), transparent 70%),
+    linear-gradient(rgba(232, 230, 239, 0.022) 1px, transparent 1px) 0 0 / 48px 48px,
+    linear-gradient(90deg, rgba(232, 230, 239, 0.022) 1px, transparent 1px) 0 0 / 48px 48px,
+    var(--page);
+}
