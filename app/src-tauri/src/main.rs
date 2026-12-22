@@ -6,6 +6,7 @@
 //! lancement au démarrage et instance unique.
 
 mod commands;
+mod friends;
 mod notes;
 mod notify;
 mod settings;
@@ -15,8 +16,8 @@ mod updater;
 use futures_util::future::BoxFuture;
 use hpl_lcu::{
     discover_credentials, ensure_crypto_provider, spawn_connection, spawn_orchestrator, Command,
-    Discover, ImporterFactory, LcuCredentials, LcuImporter, LcuRank, MetaClient, NoteStore,
-    ProfileClient, StaticData, StatsClient,
+    Discover, FriendStore, ImporterFactory, LcuCredentials, LcuImporter, LcuRank, MetaClient,
+    NoteStore, ProfileClient, StaticData, StatsClient,
 };
 use hpl_shared::{AppState, GameflowPhase, LcuState, Settings, TierRange};
 use serde::Serialize;
@@ -248,6 +249,7 @@ fn setup(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>> {
     let (state_tx, state_rx) = watch::channel(initial_state(bracket));
     let (data_tx, data_rx) = watch::channel(Arc::new(StaticData::default()));
     app.manage(Arc::new(NoteStore::new(config_dir.clone())));
+    app.manage(Arc::new(FriendStore::new(config_dir.clone())));
     app.manage(Core {
         settings: settings.clone(),
         config_dir,
@@ -312,6 +314,10 @@ fn main() {
             commands::meta::get_tierlist,
             commands::meta::get_live_game,
             commands::meta::get_live_players,
+            commands::meta::get_friend_game,
+            friends::list_friends,
+            friends::add_friend,
+            friends::remove_friend,
             commands::meta::get_leaderboard,
             commands::meta::get_rotation,
             commands::meta::get_champion_stats,

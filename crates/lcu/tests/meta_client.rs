@@ -217,6 +217,29 @@ async fn live_game_reads_the_game_and_maps_not_in_game_to_not_found() {
 }
 
 #[tokio::test]
+async fn friend_live_game_asks_for_the_presence_answer() {
+    let server = MockServer::start().await;
+    Mock::given(method("GET"))
+        .and(path("/v1/live/idle"))
+        .and(query_param("presence", "true"))
+        .respond_with(
+            ResponseTemplate::new(404).set_body_string(r#"{"error":"not_in_game","message":"x"}"#),
+        )
+        .expect(1)
+        .mount(&server)
+        .await;
+    let c = client(&server.uri(), "k");
+    assert_eq!(
+        c.friend_live_game("idle").await.unwrap_err(),
+        ProfileErrorKind::NotFound
+    );
+    assert_eq!(
+        c.friend_live_game("../x").await.unwrap_err(),
+        ProfileErrorKind::InvalidRiotId
+    );
+}
+
+#[tokio::test]
 async fn live_game_refuses_a_puuid_that_could_change_the_path() {
     let server = MockServer::start().await;
     Mock::given(method("GET"))

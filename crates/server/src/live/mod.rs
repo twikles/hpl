@@ -28,6 +28,8 @@ use players::{DetailsLimits, DetailsState};
 pub const GAME_TTL: Duration = Duration::from_secs(20);
 /// Most players whose game (or absence of one) is cached at once.
 pub const MAX_CACHED_GAMES: usize = 512;
+/// How old an answer may be for a friend-list check (`?presence=true`).
+pub const PRESENCE_TTL: Duration = Duration::from_secs(2 * 60);
 
 #[derive(Debug, thiserror::Error)]
 pub enum LiveError {
@@ -52,6 +54,8 @@ impl From<RiotError> for LiveError {
 /// The routes' view of the service (object-safe, so the router is not generic).
 pub trait LiveQueries: Send + Sync {
     fn game<'a>(&'a self, puuid: &'a str) -> BoxFuture<'a, Result<Arc<LiveGame>, LiveError>>;
+    /// The game as a friend-list check sees it (longer cache).
+    fn presence<'a>(&'a self, puuid: &'a str) -> BoxFuture<'a, Result<Arc<LiveGame>, LiveError>>;
     /// Rank and mastery of the ten players, within the call budget.
     fn details<'a>(&'a self, puuid: &'a str) -> BoxFuture<'a, Result<LiveDetails, LiveError>>;
 }
@@ -101,6 +105,8 @@ pub struct LiveService<R> {
     riot: R,
     /// `None` = the player was not in a game (negative answers are cached too).
     games: BoundedTtl<Option<LiveGame>>,
+    /// The same answers, kept [`PRESENCE_TTL`] for friend-list checks only.
+    presence: BoundedTtl<Option<LiveGame>>,
     details: DetailsState,
 }
 
@@ -117,7 +123,27 @@ impl<R: LiveApi> LiveService<R> {
         Self {
             riot,
             games: BoundedTtl::new(ttl, MAX_CACHED_GAMES),
+            presence: BoundedTtl::new(PRESENCE_TTL, MAX_CACHED_GAMES),
             details: DetailsState::new(limits),
+        }
+    }
+
+    fn remember(&self, puuid: &str, game: Option<LiveGame>) {
+        let game = Arc::new(game);
+        self.games.put(puuid.to_string(), game.clone());
+        self.presence.put(puuid.to_string(), game);
+    }
+
+    /// Same, for the friend list: an answer up to [`PRESENCE_TTL`] old is
+    /// good enough, so people following the same player share one Riot call.
+    pub async fn presence(&self, puuid: &str) -> Result<Arc<LiveGame>, LiveError> {
+        match self.presence.get(puuid) {
+            Some(hit) => hit
+                .as_ref()
+                .clone()
+                .map(Arc::new)
+                .ok_or(LiveError::NotInGame),
+            None => self.game(puuid).await,
         }
     }
 
@@ -132,12 +158,11 @@ impl<R: LiveApi> LiveService<R> {
         match self.riot.current_game(puuid).await {
             Ok(dto) => {
                 let game = to_game(dto);
-                self.games
-                    .put(puuid.to_string(), Arc::new(Some(game.clone())));
+                self.remember(puuid, Some(game.clone()));
                 Ok(Arc::new(game))
             }
             Err(RiotError::Http { status: 404, .. }) => {
-                self.games.put(puuid.to_string(), Arc::new(None));
+                self.remember(puuid, None);
                 Err(LiveError::NotInGame)
             }
             Err(e) => Err(e.into()),
@@ -148,6 +173,10 @@ impl<R: LiveApi> LiveService<R> {
 impl<R: LiveApi + PlayerApi + 'static> LiveQueries for LiveService<R> {
     fn game<'a>(&'a self, puuid: &'a str) -> BoxFuture<'a, Result<Arc<LiveGame>, LiveError>> {
         Box::pin(LiveService::game(self, puuid))
+    }
+
+    fn presence<'a>(&'a self, puuid: &'a str) -> BoxFuture<'a, Result<Arc<LiveGame>, LiveError>> {
+        Box::pin(LiveService::presence(self, puuid))
     }
 
     fn details<'a>(&'a self, puuid: &'a str) -> BoxFuture<'a, Result<LiveDetails, LiveError>> {
@@ -278,6 +307,43 @@ mod tests {
             let _ = svc.game(&format!("p{i}")).await;
         }
         assert!(svc.games.len() <= MAX_CACHED_GAMES);
+    }
+
+    #[tokio::test]
+    async fn presence_reuses_an_answer_for_two_minutes_without_staling_the_game_route() {
+        let (svc, fake) = service(Err(404), Duration::from_millis(30));
+        assert!(matches!(
+            svc.presence("p1").await,
+            Err(LiveError::NotInGame)
+        ));
+        tokio::time::sleep(Duration::from_millis(60)).await;
+        // Past the game TTL, presence still answers from its cache.
+        assert!(matches!(
+            svc.presence("p1").await,
+            Err(LiveError::NotInGame)
+        ));
+        assert_eq!(*fake.calls.lock().unwrap(), 1);
+        // The live screen is not served the two-minute answer.
+        *fake.answer.lock().unwrap() = Some(Ok(dto()));
+        assert_eq!(svc.game("p1").await.unwrap().game_id, 77);
+        assert_eq!(*fake.calls.lock().unwrap(), 2);
+        // What the live screen just read refreshes presence too.
+        assert_eq!(svc.presence("p1").await.unwrap().game_id, 77);
+        assert_eq!(*fake.calls.lock().unwrap(), 2);
+    }
+
+    #[tokio::test]
+    async fn presence_errors_are_not_cached() {
+        let (svc, fake) = service(Err(429), Duration::from_secs(60));
+        assert!(matches!(
+            svc.presence("p1").await,
+            Err(LiveError::RateLimited)
+        ));
+        assert!(matches!(
+            svc.presence("p1").await,
+            Err(LiveError::RateLimited)
+        ));
+        assert_eq!(*fake.calls.lock().unwrap(), 2);
     }
 
     #[tokio::test]

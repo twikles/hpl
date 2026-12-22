@@ -55,6 +55,10 @@ const push = (over: Partial<AppState>) => {
   listeners.forEach((cb) => cb(state));
 };
 const demo: Bridge = {
+  listFriends: async () => [{ puuid: "puuid-Ami", riotId: { gameName: "Ami", tagLine: "EUW" }, profileIconId: 10, addedAtMs: 0 }],
+  addFriend: async () => [],
+  removeFriend: async () => [],
+  getFriendGame: () => Promise.reject("not_found"),
   onRecap: () => () => {},
   getRecap: async () => (scenario === "recap"
       ? sampleRecap({ lp: { before: { tier: "EMERALD", division: "II", lp: 46 }, after: { tier: "EMERALD", division: "II", lp: 64 }, delta: 18 } })
