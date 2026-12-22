@@ -1517,3 +1517,6 @@ img.gem { object-fit: contain; }
 .drank img.gem { width: 66px; height: 66px; right: 10px; top: 4px; }
 .lad-score img.gem { width: 40px; height: 40px; }
 .lad-tier img.gem { width: 30px; height: 30px; }
+/* Icônes de poste en gris clair ; foncées sur un bouton enfoncé (fond d'accent). */
+img.role-pos { width: 16px; height: 16px; flex: none; filter: grayscale(1) brightness(1.5); }
+[aria-pressed="true"] img.role-pos { filter: grayscale(1) brightness(0.3); }

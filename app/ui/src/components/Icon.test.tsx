@@ -40,8 +40,13 @@ describe("icônes", () => {
     const drawn = (node: React.ReactElement) => render(node).container.querySelector("svg")!.innerHTML;
     const tabs = TABS.map((d) => drawn(<Icon name={d.icon} />));
     expect(new Set(tabs).size).toBe(TABS.length);
-    const roles = ([null, "top", "jungle", "mid", "adc", "support"] as const).map((r) => drawn(<RoleIcon role={r} />));
-    expect(new Set(roles).size).toBe(6);
-    expectIcon(render(<RoleIcon role="mid" />).container);
+    // Les voies portent les icônes de poste de Riot ; « toutes » reste un SVG du jeu.
+    expectIcon(render(<RoleIcon role={null} />).container);
+    const roles = (["top", "jungle", "mid", "adc", "support"] as const).map((r) => {
+      const img = render(<RoleIcon role={r} />).container.querySelector("img")!;
+      expect(img).toHaveAttribute("alt", "");
+      return img.getAttribute("src");
+    });
+    expect(new Set(roles).size).toBe(5);
   });
 });
