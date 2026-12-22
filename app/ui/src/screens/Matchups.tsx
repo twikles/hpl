@@ -4,6 +4,7 @@ import { edge } from "../components/champion/Matchups";
 import GameIcon from "../components/GameIcon";
 import Icon from "../components/Icon";
 import ChampionPicker from "../components/matchups/ChampionPicker";
+import Frequent from "../components/matchups/Frequent";
 import EmptyBox from "../components/page/EmptyBox";
 import PageHead from "../components/page/PageHead";
 import RoleFilter from "../components/page/RoleFilter";
@@ -170,6 +171,9 @@ export default function Matchups({ state, catalog, championId, onMatchups }: Tab
     <main className="page matchups" aria-label={t("tab.matchups")}>
       <PageHead icon={<Icon name="versus" size={22} />} title={t("matchups.title")} subtitle={t("matchups.sub")} />
       <div className="mu-body">
+        <h2 className="mu-hero">
+          {t("matchups.hero")} <span>{t("matchups.heroAccent")}</span>
+        </h2>
         <div className="mu-slots">
           {slot("mine", championId)}
           <span className="mu-versus" aria-hidden="true">
@@ -179,6 +183,17 @@ export default function Matchups({ state, catalog, championId, onMatchups }: Tab
         </div>
         <RoleFilter label={t("matchups.roles")} allLabel={t("matchups.autoRole")} value={role} onChange={setRole} />
         {duel()}
+        {championId === null && state && (
+          <Frequent
+            catalog={catalog}
+            tier={state.bracket}
+            max={state.bracketMax ?? null}
+            onPick={(mine, against) => {
+              setOther(against);
+              onMatchups(mine);
+            }}
+          />
+        )}
       </div>
       {picking && (
         <ChampionPicker
