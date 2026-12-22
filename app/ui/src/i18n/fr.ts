@@ -266,6 +266,9 @@ export const fr = {
   "extstats.runes": "Runes",
   "extstats.shards": "Fragments",
   "home.title": "Accueil",
+  "home.view.aria": "Vue de l’accueil",
+  "home.view.me": "Mon profil",
+  "home.view.meta": "Méta et serveur",
   "home.loading": "Chargement…",
   "home.me.title": "Moi",
   

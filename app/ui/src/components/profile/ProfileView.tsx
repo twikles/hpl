@@ -27,7 +27,7 @@ export default function ProfileView({ profile, catalog, source, children }: Prop
   const form = profile.recent;
   const wr = winRate(form.wins, form.games);
   return (
-      <div className="profile-grid swap" key={profile.puuid}>
+      <div className={children ? "profile-grid has-extra swap" : "profile-grid swap"} key={profile.puuid}>
         <div className="pcol">
           <section className="card id-card" aria-label={t("profile.player")}>
             <span className="avatar">
@@ -82,8 +82,8 @@ export default function ProfileView({ profile, catalog, source, children }: Prop
             </div>
             <TopChampions champions={profile.topChampions} catalog={catalog} />
           </section>
-          {children}
         </div>
+        {children && <div className="pcol pextra">{children}</div>}
       </div>
   );
 }

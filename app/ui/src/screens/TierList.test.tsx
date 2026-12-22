@@ -162,6 +162,7 @@ describe("Tier list", () => {
         <App />
       </BridgeContext.Provider>,
     );
+    await userEvent.click(await screen.findByRole("button", { name: "Méta et serveur" }));
     await userEvent.click(await screen.findByRole("button", { name: "Voir la tier list" }));
     expect(await screen.findByRole("table")).toBeInTheDocument();
   });
