@@ -1,12 +1,13 @@
 import Icon from "../components/Icon";
-import type { ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 import type { RiotId } from "../generated/RiotId";
 import type { Catalog } from "../generated/Catalog";
 import PlayerNoteBox from "../components/notes/PlayerNoteBox";
 import FriendActions from "../components/profile/FriendActions";
 import PlayerSearch from "../components/profile/PlayerSearch";
 import ProfileSkeleton from "../components/profile/ProfileSkeleton";
-import ProfileView from "../components/profile/ProfileView";
+import ProfileView, { type ProfileTab } from "../components/profile/ProfileView";
+import type { OpenMatch } from "../components/match/match-data";
 import Friends from "../components/home/Friends";
 import EmptyBox from "../components/page/EmptyBox";
 import PageHead from "../components/page/PageHead";
@@ -20,10 +21,13 @@ interface Props {
   onSearch(id: RiotId): void;
   onBack(): void;
   onNavigate(tab: string): void;
+  onMatch(match: OpenMatch): void;
 }
 
 /** Écran « Joueur » : recherche du profil d'un ami ou de n'importe quel joueur par Riot ID (mon profil est à l'Accueil). */
-export default function Profile({ player, catalog, onSearch, onBack, onNavigate }: Props) {
+export default function Profile({ player, catalog, onSearch, onBack, onNavigate, onMatch }: Props) {
+  const [tab, setTab] = useState<ProfileTab>("overview");
+  const [refresh, setRefresh] = useState(0);
   const { profile, status, me, friend } = player;
   // Revenir de la recherche ramène à l'Accueil, où se trouve mon profil.
   const back = () => {
@@ -34,7 +38,29 @@ export default function Profile({ player, catalog, onSearch, onBack, onNavigate 
 
   const page = (bar: ReactNode, content: ReactNode, busy?: boolean) => (
     <main className="page profile" aria-busy={busy || undefined}>
-      <PageHead icon={<Icon name="player" size={22} />} title={t("tab.profile")} subtitle={t("page.profile.sub")} />
+      <PageHead icon={<Icon name="player" size={22} />} title={t("tab.profile")} subtitle={t("page.profile.sub")}>
+        {friend && profile && (
+          <>
+            <button
+              type="button"
+              className="drefresh"
+              onClick={() => {
+                player.reload();
+                setRefresh((n) => n + 1);
+              }}
+            >
+              {t("dash.refresh")}
+            </button>
+            <div className="head-tabs" role="group" aria-label={t("profile.tabs")}>
+              {(["overview", "champions"] as const).map((v) => (
+                <button key={v} type="button" aria-pressed={tab === v} onClick={() => setTab(v)}>
+                  {t(v === "overview" ? "profile.tab.overview" : "profile.tab.champions")}
+                </button>
+              ))}
+            </div>
+          </>
+        )}
+      </PageHead>
       <div className="filterbar">
         {search}
         {bar}
@@ -87,6 +113,12 @@ export default function Profile({ player, catalog, onSearch, onBack, onNavigate 
       </span>
     ),
     <ProfileView
+      own={own}
+      tab={tab}
+      onTab={setTab}
+      refresh={refresh}
+      onSearch={onSearch}
+      onMatch={onMatch}
       profile={profile}
       catalog={catalog}
       source={t(!own ? "profile.sourceFriend" : me?.source === "client" ? "profile.sourceClient" : "profile.sourceMine")}

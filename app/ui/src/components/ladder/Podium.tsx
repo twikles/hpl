@@ -7,16 +7,20 @@ import { TierGem } from "../profile/RankCard";
 import RoleIcon from "../tierlist/RoleIcon";
 import ChampRow from "./ChampRow";
 
+const ratio = new Intl.NumberFormat("fr-FR", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+
 export const nameOf = (e: LadderEntry): string | null => (e.gameName ? `${e.gameName}#${e.tagLine ?? ""}` : null);
 
 interface Props {
   entries: LadderEntry[];
   catalog: Catalog | null;
+  /** Région du classement (`EUW`). */
+  region: string;
   onOpen(e: LadderEntry): void;
 }
 
 /** Les trois premiers, de gauche à droite (l'ordre de lecture est l'ordre affiché). */
-export default function Podium({ entries, catalog, onOpen }: Props) {
+export default function Podium({ entries, region, catalog, onOpen }: Props) {
   return (
     <ol className="lad-podium" aria-label={t("ladder.podium")}>
       {entries.slice(0, 3).map((e) => {
@@ -28,7 +32,16 @@ export default function Podium({ entries, catalog, onOpen }: Props) {
               <span className="lad-rank mono" aria-label={t("ladder.place", { n: e.rank })}>
                 {e.rank}
               </span>
-              {icon ? <img src={icon} alt="" width="44" height="44" /> : <span className="lad-noicon" aria-hidden="true" />}
+              <span className="lad-zone">{region}</span>
+              {e.mainRole && (
+                <span className="lad-role" title={ROLE_LABEL[e.mainRole]}>
+                  <RoleIcon role={e.mainRole} />
+                  <span className="sr-only">{ROLE_LABEL[e.mainRole]}</span>
+                </span>
+              )}
+            </div>
+            <div className="lad-who">
+              {icon ? <img src={icon} alt="" width="40" height="40" /> : <span className="lad-noicon" aria-hidden="true" />}
               {name ? (
                 <button type="button" className="lad-name" aria-label={t("ladder.open", { name })} onClick={() => onOpen(e)}>
                   {e.gameName}
@@ -37,23 +50,18 @@ export default function Podium({ entries, catalog, onOpen }: Props) {
               ) : (
                 <span className="muted lad-name">{t("ladder.unnamed")}</span>
               )}
-              {e.mainRole && (
-                <span className="lad-role" title={ROLE_LABEL[e.mainRole]}>
-                  <RoleIcon role={e.mainRole} />
-                  <span className="sr-only">{ROLE_LABEL[e.mainRole]}</span>
-                </span>
-              )}
             </div>
             <div className="lad-score">
               <TierGem tier={e.tier} />
               <strong className="mono">{count(e.lp)} LP</strong>
             </div>
             <span className="mono muted">
-              {tierFr(e.tier)} {"\u00b7"} {e.wins}V {e.losses}D {"\u00b7"} {pct(e.winRate)}
+              {tierFr(e.tier)} {"\u00b7"} {t("rank.wins", { n: e.wins })} {t("rank.losses", { n: e.losses })} {"\u00b7"} {pct(e.winRate)}
             </span>
             <div className="lad-foot">
               <span className="muted">{t("ladder.games", { n: count(e.games) })}</span>
               <ChampRow ids={e.topChampions} catalog={catalog} />
+              {typeof e.kda === "number" && <span className="mono">{t("ladder.kda", { n: ratio.format(e.kda) })}</span>}
             </div>
           </li>
         );

@@ -140,6 +140,7 @@ const demoLadder = () => {
     ...e,
     mainRole: ROLES[i % ROLES.length]!,
     topChampions: [0, 1, 2, 3].map((k) => DEMO_CHAMPS[(i + k * 3) % DEMO_CHAMPS.length]![0]),
+    kda: 2.4 + (i % 5) * 0.35,
   });
   return { ...base, podium: base.podium.map(fill), entries: base.entries.map((e, i) => fill(e, i + 3)) };
 };
@@ -265,6 +266,11 @@ const demo: Bridge = {
       page.matches[3]!.participants.find((p) => p.puuid === puuid)!.pentaKills = 1;
       page.matches[5]!.participants.find((p) => p.puuid === puuid)!.firstBlood = true;
     }
+    // Deux coéquipiers qui reviennent : le bloc « Joué avec » a de quoi montrer.
+    page.matches.forEach((m, i) => {
+      if (i % 2 === 0) Object.assign(m.participants[0]!, { puuid: "puuid-duo-1", gameName: "Kestrel" });
+      if (i % 3 === 0) Object.assign(m.participants[1]!, { puuid: "puuid-duo-2", gameName: "Mira" });
+    });
     const points = [82, 100, 69, 39, 73, 52];
     page.scores = page.matches.map((m, i) => {
       const pts = points[i % points.length]!;

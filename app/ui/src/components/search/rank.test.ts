@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { sampleCatalog } from "../../fixtures";
+import { ladderEntry, sampleCatalog } from "../../fixtures";
 import { CHAMPION_LIMIT, searchResults, type SearchResult } from "./rank";
 
 const catalog = {
@@ -75,5 +75,22 @@ describe("joueurs", () => {
 
   it("offers nothing for an incomplete Riot ID", () => {
     expect(names("Nouveau#1")).toEqual([]);
+  });
+});
+
+describe("joueurs classés (classement déjà sur le serveur)", () => {
+  const ladder = [1, 2, 3, 4, 5, 6, 7, 8].map((r) => ladderEntry(r));
+
+  it("viennent après les champions, avec leur rang, limités à 6", () => {
+    const found = searchResults({ query: "joueur", catalog, recent: [], ladder });
+    expect(found).toHaveLength(6);
+    expect(found[0]).toMatchObject({ kind: "player", source: "ladder", entry: { rank: 1 } });
+  });
+
+  it("sans doublon avec un joueur récent, et rien sans saisie ni nom résolu", () => {
+    const recent = [{ gameName: "Joueur1", tagLine: "EUW" }];
+    expect(searchResults({ query: "joueur1", catalog, recent, ladder }).map((r) => r.kind === "player" && r.source)).toEqual(["recent"]);
+    expect(searchResults({ query: "", catalog, recent: [], ladder })).toEqual([]);
+    expect(searchResults({ query: "j", catalog, recent: [], ladder: [ladderEntry(1, { gameName: null })] }).filter((r) => r.kind === "player")).toEqual([]);
   });
 });
