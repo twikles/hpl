@@ -16,6 +16,7 @@ mod lp;
 mod matchups_rows;
 mod migrations;
 mod patch_stats;
+mod season;
 mod summaries;
 mod tierlist_rows;
 
@@ -23,6 +24,7 @@ pub use averages_rows::AverageSums;
 pub use forget::ForgetReport;
 pub use ladder::{LadderName, LadderRow};
 pub use matchups_rows::DuelCount;
+pub use season::{FollowRules, JobTimes, SeasonJob, SeasonProgress, SeasonSlot};
 pub use tierlist_rows::{PatchFigures, RoleCount};
 
 #[derive(Debug, thiserror::Error)]

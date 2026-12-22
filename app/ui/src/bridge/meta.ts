@@ -10,6 +10,8 @@ import type { LiveDetails } from "../generated/LiveDetails";
 import type { HomeResponse } from "../generated/HomeResponse";
 import type { LiveGame } from "../generated/LiveGame";
 import type { TierListResponse } from "../generated/TierListResponse";
+import type { SeasonImport } from "../generated/SeasonImport";
+import type { SeasonStats } from "../generated/SeasonStats";
 
 /** Méta du patch servie par le serveur HPL. */
 export interface MetaBridge {
@@ -21,6 +23,12 @@ export interface MetaBridge {
   getLeaderboard(queue: string | null, role: string | null, region: string | null): Promise<LadderResponse>;
   /** Rotation gratuite de la semaine (`GET /v1/rotation`). Rejette avec un `ProfileErrorKind` (`not_found` : serveur trop ancien). */
   getRotation(): Promise<ChampionRotation>;
+  /** Demande l'import de la saison d'un joueur (`POST /v1/season/{puuid}/import`). */
+  requestSeasonImport(puuid: string): Promise<SeasonImport>;
+  /** Ne plus suivre la saison de ce joueur (`DELETE /v1/season/{puuid}/import`). */
+  cancelSeasonImport(puuid: string): Promise<SeasonImport>;
+  /** Bilan de saison et progression (`GET /v1/season/{puuid}`) ; `queue` : file match-v5, `null` = toutes. */
+  getSeasonStats(puuid: string, queue: number | null): Promise<SeasonStats>;
   /** Champions et objets modifiés entre le patch courant et le précédent (`GET /v1/patch-changes`). */
   getPatchChanges(): Promise<PatchChanges>;
   /** Partie en cours d'un joueur (`GET /v1/live`) ; rejette `not_found` s'il n'est pas en partie. */
@@ -42,6 +50,9 @@ export const metaBridge: MetaBridge = {
   getTierlist: (role, tier, max, patch) => invoke<TierListResponse>("get_tierlist", { role, tier, max, patch }),
   getLeaderboard: (queue, role, region) => invoke<LadderResponse>("get_leaderboard", { queue, role, region }),
   getRotation: () => invoke<ChampionRotation>("get_rotation"),
+  requestSeasonImport: (puuid) => invoke<SeasonImport>("request_season_import", { puuid }),
+  cancelSeasonImport: (puuid) => invoke<SeasonImport>("cancel_season_import", { puuid }),
+  getSeasonStats: (puuid, queue) => invoke<SeasonStats>("get_season_stats", { puuid, queue }),
   getPatchChanges: () => invoke<PatchChanges>("get_patch_changes"),
   getLiveGame: (puuid) => invoke<LiveGame>("get_live_game", { puuid }),
   getLivePlayers: (puuid) => invoke<LiveDetails>("get_live_players", { puuid }),

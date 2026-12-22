@@ -122,6 +122,23 @@ pub trait PlayerApi: Send + Sync {
     ) -> impl Future<Output = Result<serde_json::Value, RiotError>> + Send;
 }
 
+/// Riot endpoints behind the season import.
+pub trait SeasonApi: Send + Sync {
+    /// Match ids of every queue started at or after `start_time_s` (epoch
+    /// seconds), newest first, `count` (at most 100) from offset `start`.
+    fn season_match_ids(
+        &self,
+        puuid: &str,
+        start_time_s: i64,
+        start: u32,
+        count: u32,
+    ) -> impl Future<Output = Result<Vec<String>, RiotError>> + Send;
+    fn season_match(
+        &self,
+        id: &str,
+    ) -> impl Future<Output = Result<serde_json::Value, RiotError>> + Send;
+}
+
 /// spectator-v5 `CurrentGameInfo` (only what HPL shows). Source: community
 /// OpenAPI schema (mingweisamuel/riotapi-schema),
 /// `GET /lol/spectator/v5/active-games/by-summoner/{encryptedPUUID}`.
@@ -401,6 +418,29 @@ impl PlayerApi for RiotClient {
     async fn match_by_id(&self, id: &str) -> Result<serde_json::Value, RiotError> {
         let url = Self::url(&self.regional_base, &["lol", "match", "v5", "matches", id]);
         self.get(&url).await
+    }
+}
+
+impl SeasonApi for RiotClient {
+    async fn season_match_ids(
+        &self,
+        puuid: &str,
+        start_time_s: i64,
+        start: u32,
+        count: u32,
+    ) -> Result<Vec<String>, RiotError> {
+        let url = Self::url(
+            &self.regional_base,
+            &["lol", "match", "v5", "matches", "by-puuid", puuid, "ids"],
+        );
+        self.get(&format!(
+            "{url}?startTime={start_time_s}&start={start}&count={count}"
+        ))
+        .await
+    }
+
+    async fn season_match(&self, id: &str) -> Result<serde_json::Value, RiotError> {
+        PlayerApi::match_by_id(self, id).await
     }
 }
 
