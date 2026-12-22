@@ -119,10 +119,22 @@ describe("pont Tauri : évènements", () => {
     await bridge.getChampionStats(103, "mid", "GOLD", null);
     await bridge.getChampionPatches(103, null, null, null);
     await bridge.getChampionMatchups(103, "mid", "GOLD", "PLATINUM");
+    await bridge.getChampionAverages(103, "mid", null, null);
     expect(invoke.mock.calls).toEqual([
       ["get_champion_stats", { championId: 103, role: "mid", tier: "GOLD", max: null }],
       ["get_champion_patches", { championId: 103, role: null, tier: null, max: null }],
       ["get_champion_matchups", { championId: 103, role: "mid", tier: "GOLD", max: "PLATINUM" }],
+      ["get_champion_averages", { championId: 103, role: "mid", tier: null, max: null }],
     ]);
+  });
+});
+
+describe("récap de fin de partie", () => {
+  it("get_recap sans argument, évènement hpl://recap", async () => {
+    listen.mockResolvedValue(() => {});
+    await bridge.getRecap();
+    bridge.onRecap(() => {});
+    expect(invoke.mock.calls).toEqual([["get_recap"]]);
+    expect(listen).toHaveBeenCalledWith("hpl://recap", expect.any(Function));
   });
 });

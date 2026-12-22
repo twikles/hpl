@@ -4,5 +4,6 @@
 
 pub mod meta;
 pub mod player;
+pub mod recap;
 pub mod selection;
 pub mod settings;

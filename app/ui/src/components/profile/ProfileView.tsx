@@ -19,10 +19,12 @@ interface Props {
   source: string;
   /** Cartes ajoutées sous la colonne de droite (Accueil : dernières parties). */
   children?: ReactNode;
+  /** Affiché sous l'identité (écran Joueur : note personnelle). */
+  note?: ReactNode;
 }
 
 /** Profil d'un joueur : identité, forme, rangs, courbe de LP, champions. Partagé par l'Accueil et l'écran Joueur. */
-export default function ProfileView({ profile, catalog, source, children }: Props) {
+export default function ProfileView({ profile, catalog, source, children, note }: Props) {
   const lp = useLp(profile.puuid);
   const form = profile.recent;
   const wr = winRate(form.wins, form.games);
@@ -46,6 +48,7 @@ export default function ProfileView({ profile, catalog, source, children }: Prop
               </span>
             </div>
           </section>
+          {note}
           <section className="card form-card" aria-label={t("profile.formAria")}>
             <span className="label">{t("profile.form", { games: form.games })}</span>
             <div className="form-row">

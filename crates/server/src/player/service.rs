@@ -26,6 +26,9 @@ use crate::riot::client::{PlayerApi, RankedEntryDto, RiotError};
 
 pub const PROFILE_TTL: Duration = Duration::from_secs(2 * 60);
 pub const HISTORY_TTL: Duration = Duration::from_secs(2 * 60);
+/// Youngest cached history page that an `expect`ed game missing from it may
+/// bypass: at most one more id-list call per page and per this delay.
+pub const HISTORY_REFRESH_MIN: Duration = Duration::from_secs(20);
 pub const PERFORMANCE_TTL: Duration = Duration::from_secs(60);
 /// Most recent stored summaries looked at to find a player's games.
 pub const PERFORMANCE_SCAN: usize = 5_000;
@@ -99,6 +102,13 @@ impl<K: std::hash::Hash + Eq, V: Clone> Ttl<K, V> {
         map.get(k)
             .filter(|(at, _)| at.elapsed() < self.ttl)
             .map(|(_, v)| v.clone())
+    }
+    /// The live entry and its age.
+    fn get_aged(&self, k: &K) -> Option<(Duration, V)> {
+        let map = self.map.lock().unwrap_or_else(|e| e.into_inner());
+        map.get(k)
+            .map(|(at, v)| (at.elapsed(), v.clone()))
+            .filter(|(age, _)| *age < self.ttl)
     }
     fn put(&self, k: K, v: V) {
         let mut map = self.map.lock().unwrap_or_else(|e| e.into_inner());
@@ -184,6 +194,7 @@ pub trait PlayerQueries: Send + Sync {
         start: u32,
         count: u32,
         queue: Option<u32>,
+        expect: Option<u64>,
     ) -> BoxFuture<'a, Result<HistoryPage, PlayerError>>;
     fn lp(&self, puuid: &str) -> Result<LpHistory, PlayerError>;
     /// Champions and roles over the player's stored matches (synchronous:
@@ -245,10 +256,31 @@ impl<R: PlayerApi> PlayerService<R> {
         count: u32,
         queue: Option<u32>,
     ) -> Result<HistoryPage, PlayerError> {
+        self.history_expecting(puuid, start, count, queue, None)
+            .await
+    }
+
+    /// Like [`history`](Self::history), for a caller that knows the game
+    /// `expect` (the end of its match id) just ended: a cached page without it
+    /// is fetched again once older than [`HISTORY_REFRESH_MIN`].
+    pub async fn history_expecting(
+        &self,
+        puuid: &str,
+        start: u32,
+        count: u32,
+        queue: Option<u32>,
+        expect: Option<u64>,
+    ) -> Result<HistoryPage, PlayerError> {
         let count = count.clamp(1, HISTORY_PAGE_MAX);
         let key = (puuid.to_string(), start, count, queue);
-        if let Some(hit) = self.histories.get(&key) {
-            return Ok(hit);
+        if let Some((age, hit)) = self.histories.get_aged(&key) {
+            let has_it = expect.is_none_or(|game| {
+                let end = format!("_{game}");
+                hit.matches.iter().any(|m| m.match_id.ends_with(&end))
+            });
+            if has_it || age < HISTORY_REFRESH_MIN {
+                return Ok(hit);
+            }
         }
         let ids = match self.riot.recent_match_ids(puuid, start, count, queue).await {
             Ok(ids) => ids,
@@ -378,8 +410,11 @@ impl<R: PlayerApi + 'static> PlayerQueries for PlayerService<R> {
         start: u32,
         count: u32,
         queue: Option<u32>,
+        expect: Option<u64>,
     ) -> BoxFuture<'a, Result<HistoryPage, PlayerError>> {
-        Box::pin(PlayerService::history(self, puuid, start, count, queue))
+        Box::pin(PlayerService::history_expecting(
+            self, puuid, start, count, queue, expect,
+        ))
     }
     fn lp(&self, puuid: &str) -> Result<LpHistory, PlayerError> {
         PlayerService::lp(self, puuid)
@@ -782,6 +817,35 @@ mod tests {
         repo.put_match_summary(&extra).unwrap();
         let p = svc.performance("puuid-0", Some(420), 99).unwrap();
         assert!(p.truncated);
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn an_expected_game_missing_from_the_cache_is_fetched_again_but_not_too_often() {
+        let (fake, _, svc) = setup();
+        let ask = |game| svc.history_expecting("puuid-0", 0, 20, None, Some(game));
+        let first = svc.history("puuid-0", 0, 20, None).await.unwrap();
+        assert_eq!(first.matches.len(), 4);
+        // Riot now has the game that just ended.
+        fake.with(|s| {
+            s.matches
+                .insert("EUW1_77".into(), body("EUW1_77", (103, "Ahri"), true));
+            s.ids.insert(0, "EUW1_77".into());
+        });
+        // Too young to be fetched again.
+        assert_eq!(ask(77).await.unwrap(), first);
+        assert_eq!(fake.count("ids "), 1);
+        tokio::time::sleep(HISTORY_REFRESH_MIN).await;
+        // Without an expected game the cache keeps answering.
+        assert_eq!(svc.history("puuid-0", 0, 20, None).await.unwrap(), first);
+        let fresh = ask(77).await.unwrap();
+        assert_eq!(fresh.matches[0].match_id, "EUW1_77");
+        assert_eq!(fake.count("ids "), 2);
+        // Found: cached again, however old (within the TTL). `_7` is another game.
+        tokio::time::sleep(HISTORY_REFRESH_MIN).await;
+        ask(77).await.unwrap();
+        assert_eq!(fake.count("ids "), 2);
+        ask(7).await.unwrap();
+        assert_eq!(fake.count("ids "), 3);
     }
 
     #[tokio::test(start_paused = true)]

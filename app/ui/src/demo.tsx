@@ -23,6 +23,7 @@ import {
   sampleLabels,
   sampleLp,
   sampleProfile,
+  sampleRecap,
   sampleSettings,
   sampleState,
   sampleStats,
@@ -43,6 +44,7 @@ const states: Record<string, AppState> = {
   disconnected: sampleState({ lcu: "disconnected", selection: null, stats: null, labels: null }),
   waiting: sampleState({ lcu: "connected", selection: null, stats: null, labels: null }),
   idle: sampleState({ lcu: "connected", phase: "idle", selection: null, stats: null, labels: null }),
+  recap: sampleState({ lcu: "connected", phase: "idle", selection: null, stats: null, labels: null }),
 };
 
 let settings = sampleSettings();
@@ -53,6 +55,10 @@ const push = (over: Partial<AppState>) => {
   listeners.forEach((cb) => cb(state));
 };
 const demo: Bridge = {
+  onRecap: () => () => {},
+  getRecap: async () => (scenario === "recap"
+      ? sampleRecap({ lp: { before: { tier: "EMERALD", division: "II", lp: 46 }, after: { tier: "EMERALD", division: "II", lp: 64 }, delta: 18 } })
+      : null),
   onState(cb) {
     listeners.add(cb);
     cb(state);
@@ -102,7 +108,11 @@ const demo: Bridge = {
   getChampionStats: () => Promise.reject("not_found"),
   getChampionPatches: () => Promise.reject("not_found"),
   getChampionMatchups: () => Promise.reject("not_found"),
+  getChampionAverages: () => Promise.reject("not_found"),
   getTierlist: () => wait(300, sampleTierlist()),
+  getPlayerNote: (puuid) =>
+    wait(100, puuid === "puuid-live0" ? { text: "Très bon en début de partie.", updatedAtMs: Date.now() } : null),
+  setPlayerNote: (_puuid, text) => wait(100, text ? { text, updatedAtMs: Date.now() } : null),
   listAccounts: () => wait(100, { accounts: [{ riotId: { gameName: "Lavande", tagLine: "EUW" }, puuid: "puuid-me", region: "euw1", profileIconId: 0, summonerLevel: 312, lastUsedMs: 0, origin: "client" as const }], active: { gameName: "Lavande", tagLine: "EUW" } }),
   addAccount: () => Promise.reject("not_found"),
   removeAccount: () => wait(100, { accounts: [{ riotId: { gameName: "Lavande", tagLine: "EUW" }, puuid: "puuid-me", region: "euw1", profileIconId: 0, summonerLevel: 312, lastUsedMs: 0, origin: "client" as const }], active: { gameName: "Lavande", tagLine: "EUW" } }),

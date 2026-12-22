@@ -1,5 +1,6 @@
 pub mod admin;
 pub mod aggregate;
+pub mod averages;
 pub mod config;
 pub mod crawler;
 pub mod db;
