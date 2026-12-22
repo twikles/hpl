@@ -5,7 +5,7 @@
  */
 export type ParticipantExtras = { 
 /**
- * Lancers de A, Z, E et R (dans l'ordre des sorts).
+ * Lancers de Q, W, E et R.
  */
 spellCasts: Array<number>, 
 /**

@@ -84,6 +84,21 @@ impl LcuClient {
         Ok(serde_json::from_value(value)?)
     }
 
+    /// Raw body of a `GET`, for the client's game pictures.
+    pub(crate) async fn get_bytes(&self, path: &str) -> Result<Vec<u8>, LcuError> {
+        let resp = self
+            .http
+            .get(format!("{}{}", self.base, path))
+            .basic_auth("riot", Some(&self.creds.password))
+            .send()
+            .await?;
+        let status = resp.status();
+        if !status.is_success() {
+            return Err(LcuError::Http(status.as_u16()));
+        }
+        Ok(resp.bytes().await?.to_vec())
+    }
+
     /// Sends a request; 204 or an empty body yields `None`.
     pub async fn send(
         &self,

@@ -331,6 +331,16 @@ describe("onglet Wards", () => {
     await userEvent.click(await screen.findByRole("button", { name: "Wards" }));
   };
 
+  it("montre l'image de chaque ward, et l'icône quand le client n'en donne pas", async () => {
+    await openWards();
+    const [second, first, third] = tiles().map((li) => li.querySelector("img"));
+    // Possédées d'abord, par nom : étoilée (sans image), défaut, puis hivernale (manquante).
+    expect(first).toHaveAttribute("src", "data:image/png;base64,iVBORw0KGgo=");
+    expect(second).toBeNull();
+    expect(third).not.toBeNull();
+    expect(third!.closest("li")).toHaveClass("missing");
+  });
+
   it("possédées sur total, grille, cadenas et état écrit pour les autres", async () => {
     await openWards();
     expect(screen.getByRole("status")).toHaveTextContent("2 / 3");

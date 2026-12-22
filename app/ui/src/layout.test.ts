@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import css from "./theme.css?raw";
+import tauriConf from "../../src-tauri/tauri.conf.json?raw";
 
 /** Declarations of every rule whose selector list contains `selector` exactly. */
 const rules = (selector: string) =>
@@ -47,5 +48,11 @@ describe("one scrollbar per screen", () => {
 
   it("keeps the content from shifting when the scrollbar appears", () => {
     expect(rules(".body > main.page")).toContain("scrollbar-gutter: stable both-edges");
+  });
+});
+
+describe("content security policy", () => {
+  it("lets the ward pictures of the local client through, without a new host", () => {
+    expect(tauriConf).toContain("img-src 'self' data: https://ddragon.leagueoflegends.com;");
   });
 });
