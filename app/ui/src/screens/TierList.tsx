@@ -1,3 +1,5 @@
+import Select from "../components/Select";
+import { RANK_OPTIONS } from "../components/rank-options";
 import Icon from "../components/Icon";
 import { useEffect, useMemo, useState } from "react";
 import { useBridge } from "../bridge";
@@ -11,7 +13,7 @@ import { ENOUGH_MATCHES } from "../components/home/format";
 import type { Bracket } from "../generated/Bracket";
 import type { Role } from "../generated/Role";
 import type { TierListResponse } from "../generated/TierListResponse";
-import { BRACKET_OPTIONS, count, ROLE_BUTTONS, ROLE_LABEL } from "../format";
+import { count, ROLE_BUTTONS, ROLE_LABEL, bracketTag } from "../format";
 import { t } from "../i18n";
 import { championName, profileErrorText } from "../profile-format";
 import type { TabProps } from "../tabs";
@@ -105,27 +107,18 @@ export default function TierList({ state, catalog, onSettings, onChampion }: Tab
             })}
           </div>
         )}
-        <label className="tl-select">
-          <span className="sr-only">{t("tierlist.bracket")}</span>
-          <select value={tier ?? ""} onChange={(e) => setBracket(e.target.value as Bracket)}>
-            {tier === null && <option value="" />}
-            {BRACKET_OPTIONS.map((o) => (
-              <option key={o.value} value={o.value}>
-                {o.label}
-              </option>
-            ))}
-          </select>
-        </label>
-        <label className="tl-select short">
-          <span className="sr-only">{t("tierlist.patch")}</span>
-          <select value={patch ?? data?.patch ?? ""} onChange={(e) => setPatch(e.target.value)} disabled={known.length === 0}>
-            {known.map((p) => (
-              <option key={p} value={p}>
-                {p}
-              </option>
-            ))}
-          </select>
-        </label>
+        <div className="tl-select">
+          <Select<Bracket | ""> label={t("tierlist.bracket")} value={tier ?? ""} onChange={(v) => v && setBracket(v)} options={RANK_OPTIONS} />
+        </div>
+        <div className="tl-select short">
+          <Select
+            label={t("tierlist.patch")}
+            value={patch ?? data?.patch ?? ""}
+            onChange={setPatch}
+            disabled={known.length === 0}
+            options={known.map((p) => ({ value: p, label: p }))}
+          />
+        </div>
         {tab === "ranked" && (
           <>
             <label className="tl-switch">
@@ -186,8 +179,8 @@ export default function TierList({ state, catalog, onSettings, onChampion }: Tab
             <TierTable rows={rows} catalog={catalog} sort={sort} onSort={(key, dir) => setSort({ key, dir })} hasPrevious={data.previousPatch !== null} onChampion={onChampion} />
           )}
           <p className="tl-foot">
-            {t("tierlist.sub", { patch: data.patch, n: count(data.matches) })}
-            {data.previousPatch === null && <>. {t("tierlist.noPrevious")}</>}
+            {t("tierlist.sub", { patch: data.patch, n: count(data.matches), bracket: tier ? bracketTag(tier, max) : "" })}
+            {data.previousPatch === null && <> {t("tierlist.noPrevious")}</>}
           </p>
         </>
       )}

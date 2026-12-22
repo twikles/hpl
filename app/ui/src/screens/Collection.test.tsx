@@ -5,7 +5,7 @@ import App from "../App";
 import { BridgeContext } from "../bridge";
 import { sampleCollection, sampleState } from "../fixtures";
 import type { CollectionView } from "../generated/CollectionView";
-import { fakeBridge, type FakeBridge } from "../testing";
+import { fakeBridge, type FakeBridge, choose, optionsOf } from "../testing";
 
 const idle = (lcu: "connected" | "disconnected" = "connected") =>
   sampleState({ lcu, phase: "idle", selection: null, stats: null, labels: null });
@@ -29,11 +29,9 @@ const names = () => cards().map((li) => li.querySelector("strong")!.textContent)
 const card = (name: string) => cards().find((li) => li.querySelector("strong")!.textContent === name)!;
 const press = (name: string | RegExp) => userEvent.click(screen.getByRole("button", { name }));
 const tick = (name: RegExp) => userEvent.click(screen.getByRole("checkbox", { name }));
-const pick = (label: string, value: string) => userEvent.selectOptions(screen.getByRole("combobox", { name: label }), value);
+const pick = (label: string, value: string) => Promise.resolve(choose(screen.getByRole("combobox", { name: label }), value));
 const options = (label: string) =>
-  within(screen.getByRole("combobox", { name: label }))
-    .getAllByRole("option")
-    .map((o) => o.textContent);
+  optionsOf(screen.getByRole("combobox", { name: label })).map((o) => o.textContent);
 const headings = () => screen.queryAllByRole("heading", { level: 2 }).map((h) => h.textContent);
 const search = () => screen.getByRole("searchbox");
 
@@ -332,6 +330,16 @@ describe("onglet Wards", () => {
     await open(bridge);
     await userEvent.click(await screen.findByRole("button", { name: "Wards" }));
   };
+
+  it("montre l'image de chaque ward, et l'icône quand le client n'en donne pas", async () => {
+    await openWards();
+    const [second, first, third] = tiles().map((li) => li.querySelector("img"));
+    // Possédées d'abord, par nom : étoilée (sans image), défaut, puis hivernale (manquante).
+    expect(first).toHaveAttribute("src", "data:image/png;base64,iVBORw0KGgo=");
+    expect(second).toBeNull();
+    expect(third).not.toBeNull();
+    expect(third!.closest("li")).toHaveClass("missing");
+  });
 
   it("possédées sur total, grille, cadenas et état écrit pour les autres", async () => {
     await openWards();

@@ -3,7 +3,7 @@ import userEvent from "@testing-library/user-event";
 import { describe, expect, it } from "vitest";
 import App from "../App";
 import { BridgeContext } from "../bridge";
-import { sampleCatalog, sampleState } from "../fixtures";
+import { sampleCatalog, sampleState, sampleTierlist } from "../fixtures";
 import type { MatchupsResponse } from "../generated/MatchupsResponse";
 import { fakeBridge, type FakeBridge } from "../testing";
 
@@ -28,6 +28,8 @@ const mk = () => {
   const bridge = fakeBridge(sampleState({ phase: "idle", selection: null, stats: null }));
   bridge.getCatalog.mockResolvedValue({ ...sampleCatalog(), championNames: { 103: "Ahri", 222: "Jinx", 412: "Thresh", 266: "Aatrox" } });
   bridge.getChampionMatchups.mockResolvedValue(response());
+  // Sans tier list, pas de duels fréquents : les appels comptés restent ceux du duel choisi.
+  bridge.getTierlist.mockResolvedValue(sampleTierlist({ entries: [] }));
   return bridge;
 };
 
@@ -148,5 +150,19 @@ describe("Matchups", () => {
     await userEvent.keyboard("thr");
     await userEvent.keyboard("{Shift>}{Enter}{/Shift}");
     expect(await screen.findByRole("button", { name: "Champion : Thresh" })).toBeInTheDocument();
+  });
+});
+
+describe("Matchups : accueil", () => {
+  it("grand titre et duels fréquents, choisis d'un clic", async () => {
+    const popular = mk();
+    popular.getTierlist.mockResolvedValue(sampleTierlist());
+    const bridge = await open(popular);
+    expect(screen.getByRole("heading", { level: 2, name: "Prépare ton duel" })).toBeInTheDocument();
+    const frequent = await screen.findByRole("list", { name: "Duels fréquents" });
+    await userEvent.click(within(frequent).getAllByRole("button", { name: /contre Jinx/ })[0]!);
+    expect(await screen.findByRole("button", { name: /^Adversaire : Jinx/ })).toBeInTheDocument();
+    expect(screen.queryByRole("list", { name: "Duels fréquents" })).not.toBeInTheDocument();
+    expect(bridge.getTierlist).toHaveBeenCalled();
   });
 });

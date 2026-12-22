@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 import { t } from "../i18n";
 import UpdateBanner from "./UpdateBanner";
+import WindowControls from "./WindowControls";
 import type { AppState } from "../generated/AppState";
 import type { GameflowPhase } from "../generated/GameflowPhase";
 import logo from "../assets/hpl-logo.svg";
@@ -40,15 +41,16 @@ export default function Header({ state, children }: Props) {
   const status = statusLabel(connected, state?.phase);
   const tip = status ? (connected ? `${conn} · ${status}` : status) : conn;
   return (
-    <header className="header">
-      <img className="wordmark" src={logo} alt="HPL" />
-      <div className="spacer" />
+    <header className="header" data-tauri-drag-region>
+      <img className="wordmark" src={logo} alt="HPL" data-tauri-drag-region />
+      <div className="spacer" data-tauri-drag-region />
       {children}
-      <div className="spacer" />
+      <div className="spacer" data-tauri-drag-region />
       <UpdateBanner />
       <span className="conn" role="img" aria-label={conn} title={tip}>
         <span className={connected ? "dot on" : "dot"} aria-hidden="true" />
       </span>
+      <WindowControls />
     </header>
   );
 }

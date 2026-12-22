@@ -40,7 +40,7 @@ describe("détail d'une partie", () => {
     show();
     const band = screen.getByRole("list", { name: "Chiffres clés" });
     expect(within(band).getAllByRole("listitem")).toHaveLength(5);
-    for (const label of ["KDA", "Participation", "Sbires", "Dégâts par minute", "Score de vision"]) {
+    for (const label of ["KDA", "Participation", "Sbires", "Dégâts aux champions", "Score de vision"]) {
       expect(band).toHaveTextContent(label);
     }
   });
@@ -128,5 +128,49 @@ describe("détail d'une partie", () => {
     const { onBack } = show();
     await userEvent.click(screen.getByRole("button", { name: "← Historique" }));
     expect(onBack).toHaveBeenCalled();
+  });
+});
+
+describe("détail d'une partie : équipement et statistiques complètes", () => {
+  it("donne les dégâts et leur part dans l'équipe en tête", () => {
+    show();
+    const band = screen.getByRole("list", { name: "Chiffres clés" });
+    expect(band).toHaveTextContent(/Dégâts aux champions · \d+,\d\s% de l'équipe/);
+  });
+
+  it("écrit le champion et le #tag sous chaque nom, mon rang en plus", () => {
+    const { match } = show();
+    const lines = [...document.querySelectorAll(".gd-under")].map((e) => e.textContent);
+    expect(lines).toHaveLength(10);
+    const first = match.participants.find((p) => p.teamId === 100)!;
+    expect(lines[0]).toContain(first.championName);
+    expect(lines[0]).toContain(`#${first.tagLine}`);
+    expect(document.querySelector("tr.me .gd-under .gd-rank")).not.toBeNull();
+  });
+
+  it("montre arbres de runes, sorts lancés et pings", async () => {
+    show();
+    await userEvent.click(screen.getByRole("tab", { name: "Équipement" }));
+    const panel = screen.getByRole("tabpanel");
+    for (const name of ["Sorts lancés", "Pings"]) expect(within(panel).getByRole("heading", { name })).toBeInTheDocument();
+    expect(panel.querySelectorAll(".gd-tree")).toHaveLength(2);
+  });
+
+  it("compte au moins 53 stats, avec la vraie plus longue série", async () => {
+    show();
+    await userEvent.click(screen.getByRole("tab", { name: "Détails" }));
+    expect(Number(screen.getByText(/\d+ stats/).textContent!.split(" ")[0])).toBeGreaterThanOrEqual(53);
+    const table = screen.getByRole("table", { name: "Toutes les stats" });
+    for (const name of ["Plus longue série", "Plus gros multi-kill"]) expect(within(table).getByRole("rowheader", { name })).toBeInTheDocument();
+  });
+
+  it("met des tirets quand la partie n'a pas ces chiffres", async () => {
+    const old = page().matches[0]!;
+    show({ participants: old.participants.map((p) => ({ ...p, extras: null, largestKillingSpree: null })) });
+    await userEvent.click(screen.getByRole("tab", { name: "Détails" }));
+    const row = within(screen.getByRole("table", { name: "Toutes les stats" })).getByRole("rowheader", { name: "Plus longue série" }).closest("tr")!;
+    expect(row.textContent).toBe("Plus longue série" + "—".repeat(10));
+    await userEvent.click(screen.getByRole("tab", { name: "Équipement" }));
+    expect(screen.queryByRole("heading", { name: "Sorts lancés" })).toBeNull();
   });
 });

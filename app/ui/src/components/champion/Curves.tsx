@@ -37,7 +37,7 @@ export function Daily({ details }: { details: ChampionDetails }) {
     return (
       <figure>
         <figcaption>
-          {t(key)} <strong>{pct(last)}</strong> <small className="muted">{t("champpage.lastDay")}</small>
+          {t(key)} <strong>{pct(last)}</strong> <small>{t("champpage.lastDay")}</small>
         </figcaption>
         <Line values={values} marks={marks} label={t("champpage.curve", { name: t(key), from: pct(values[0]!), to: pct(last) })} />
       </figure>

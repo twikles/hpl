@@ -16,6 +16,8 @@
 
 use crate::client::LcuClient;
 use crate::summoner::{riot_id_of, CURRENT_SUMMONER_PATH};
+use base64::engine::general_purpose::STANDARD;
+use base64::Engine;
 use hpl_shared::{
     Collection, CollectionChampion, CollectionIssue, CollectionSkin, CollectionView,
     CollectionWard, SkinRarity,
@@ -133,9 +135,52 @@ pub fn parse_wards(body: &Value) -> Vec<CollectionWard> {
                 id,
                 name: name.to_string(),
                 owned: owned(w),
+                image: None,
             })
         })
         .collect()
+}
+
+/// Biggest ward picture kept, so a surprising file cannot swell the copy.
+const MAX_WARD_IMAGE: usize = 200_000;
+
+/// Where each ward's picture is, only under the client's game data.
+fn ward_image_paths(body: &Value) -> HashMap<u32, String> {
+    body.as_array()
+        .into_iter()
+        .flatten()
+        .filter_map(|w| {
+            let id = u32::try_from(w.get("id")?.as_u64()?).ok()?;
+            let path = w.get("wardImagePath")?.as_str()?;
+            let inside = path.starts_with("/lol-game-data/assets/") && !path.contains("..");
+            inside.then(|| (id, path.to_string()))
+        })
+        .collect()
+}
+
+/// `data:` URL of a PNG or JPEG body; `None` for anything else.
+fn data_url(bytes: &[u8]) -> Option<String> {
+    let mime = if bytes.starts_with(b"\x89PNG") {
+        "image/png"
+    } else if bytes.starts_with(&[0xff, 0xd8, 0xff]) {
+        "image/jpeg"
+    } else {
+        return None;
+    };
+    (bytes.len() <= MAX_WARD_IMAGE)
+        .then(|| format!("data:{mime};base64,{}", STANDARD.encode(bytes)))
+}
+
+/// Wards with their pictures. Each picture is optional: the list stands without.
+async fn read_wards(client: &LcuClient, body: &Value) -> Vec<CollectionWard> {
+    let paths = ward_image_paths(body);
+    let mut wards = parse_wards(body);
+    for ward in &mut wards {
+        if let Some(path) = paths.get(&ward.id) {
+            ward.image = client.get_bytes(path).await.ok().and_then(|b| data_url(&b));
+        }
+    }
+    wards
 }
 
 /// What the game data file says of one skin.
@@ -320,13 +365,11 @@ async fn read(client: &LcuClient, summoner: &Value, now_ms: u64) -> Option<Colle
     }
     add_extras(client, &mut skins).await;
     // Optional, like the extras: the collection stands without its wards.
-    let wards = get(
-        client,
-        &format!("/lol-collections/v1/inventories/{summoner_id}/ward-skins"),
-    )
-    .await
-    .map(|v| parse_wards(&v))
-    .filter(|w| !w.is_empty());
+    let path = format!("/lol-collections/v1/inventories/{summoner_id}/ward-skins");
+    let wards = match get(client, &path).await {
+        Some(body) => Some(read_wards(client, &body).await).filter(|w| !w.is_empty()),
+        None => None,
+    };
     Some(Collection {
         captured_at_ms: now_ms,
         puuid,

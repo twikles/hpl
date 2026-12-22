@@ -12,7 +12,7 @@ import type { LadderEntry } from "../generated/LadderEntry";
 import type { LadderQueue } from "../generated/LadderQueue";
 import type { LadderResponse } from "../generated/LadderResponse";
 import type { Role } from "../generated/Role";
-import { count, pct, ROLE_LABEL } from "../format";
+import { count, initials, pct, ROLE_LABEL } from "../format";
 import { t } from "../i18n";
 import { profileErrorText, tierFr, tierKey } from "../profile-format";
 import type { TabProps } from "../tabs";
@@ -161,10 +161,12 @@ export default function Ladder({ catalog, onSearch, onNavigate, onSettings }: Ta
                       <tr key={e.puuid}>
                         <td className="num mono muted">{e.rank}</td>
                         <th scope="row">
+                          <span className="lad-zone">{region}</span>
+                          <span className="lad-avatar" aria-hidden="true">{initials(e.gameName ?? "?").slice(0, 1)}</span>
                           {name ? (
                             <button type="button" className="tl-open lad-player" aria-label={t("ladder.open", { name })} onClick={() => open(e)}>
-                              {e.gameName}
-                              <span className="muted">#{e.tagLine}</span>
+                              <strong>{e.gameName}</strong>
+                              <small className="muted">#{e.tagLine}</small>
                             </button>
                           ) : (
                             <span className="muted">{t("ladder.unnamed")}</span>

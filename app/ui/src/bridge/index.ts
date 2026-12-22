@@ -7,6 +7,7 @@ import { metaBridge, type MetaBridge } from "./meta";
 import { notesBridge, type NotesBridge } from "./notes";
 import { playerBridge, type PlayerBridge } from "./player";
 import { recapBridge, type RecapBridge } from "./recap";
+import { windowBridge, type WindowBridge } from "./window";
 
 export type { CoreBridge, UpdateInfo } from "./core";
 export type { AccountsBridge } from "./accounts";
@@ -16,12 +17,13 @@ export type { MetaBridge } from "./meta";
 export type { NotesBridge } from "./notes";
 export type { PlayerBridge } from "./player";
 export type { RecapBridge } from "./recap";
+export type { WindowBridge } from "./window";
 
 /** Pont entre l'UI et le cœur Rust (implémenté par `app/src-tauri`). */
-export type Bridge = CoreBridge & PlayerBridge & MetaBridge & AccountsBridge & RecapBridge & NotesBridge & FriendsBridge & CollectionBridge;
+export type Bridge = CoreBridge & PlayerBridge & MetaBridge & AccountsBridge & RecapBridge & NotesBridge & FriendsBridge & CollectionBridge & WindowBridge;
 
 /** Implémentation Tauri 2 : un sous-pont par domaine (`core`, `player`). */
-export const bridge: Bridge = { ...coreBridge, ...playerBridge, ...metaBridge, ...accountsBridge, ...recapBridge, ...notesBridge, ...friendsBridge, ...collectionBridge };
+export const bridge: Bridge = { ...coreBridge, ...playerBridge, ...metaBridge, ...accountsBridge, ...recapBridge, ...notesBridge, ...friendsBridge, ...collectionBridge, ...windowBridge };
 
 export const BridgeContext = createContext<Bridge>(bridge);
 export const useBridge = (): Bridge => useContext(BridgeContext);

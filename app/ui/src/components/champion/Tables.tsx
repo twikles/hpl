@@ -49,7 +49,7 @@ function RatedTable<T>({ title, rows, games, render }: TableProps<T>) {
   );
 }
 
-const SLOTS: readonly TKey[] = ["champpage.item1", "champpage.item2", "champpage.item3"];
+const SLOTS: readonly TKey[] = ["champpage.item1", "champpage.item2", "champpage.item3", "champpage.item4", "champpage.item5"];
 
 /** Colonne gauche : sorts, compétences, bottes, départ, objets, puis toutes les runes. */
 export function Tables({ details, catalog }: { details: ChampionDetails; catalog: Catalog | null }) {
@@ -74,7 +74,7 @@ export function Tables({ details, catalog }: { details: ChampionDetails; catalog
         ))}
       </div>
       <RatedTable title={t("champpage.itemSets")} rows={size === 2 ? details.itemPairs : details.itemTriples} games={games} render={items} />
-      {SLOTS.map((key, i) => (
+      {SLOTS.slice(0, Math.max(3, details.itemSlots.filter((s) => s.length > 0).length)).map((key, i) => (
         <RatedTable key={key} title={t(key)} rows={details.itemSlots[i] ?? []} games={games} render={one} />
       ))}
       <section className="cp-box">

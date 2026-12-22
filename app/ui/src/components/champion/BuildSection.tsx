@@ -1,5 +1,7 @@
 import { completeSkillPath, count, nameOr, pct } from "../../format";
+import type { Ability } from "../../generated/Ability";
 import type { Catalog } from "../../generated/Catalog";
+import type { ChampionDetails } from "../../generated/ChampionDetails";
 import type { ChampionStats } from "../../generated/ChampionStats";
 import { t } from "../../i18n";
 import SkillGrid from "../SkillGrid";
@@ -16,10 +18,17 @@ interface Props {
   stats: ChampionStats;
   catalog: Catalog | null;
   onImport?: () => void;
+  /** Sorts du champion, pour les icônes de l'ordre à monter. */
+  kit?: readonly Ability[];
+  /** Objets par emplacement (1er à 5e), pour les options de fin de build. */
+  slots?: ChampionDetails["itemSlots"];
 }
 
+/** Options montrées pour chacun des 4e et 5e objets. */
+const OPTIONS = 3;
+
 /** Onglet du build principal et son panneau : runes, sorts, compétences, objets. */
-export default function BuildSection({ stats, catalog, onImport }: Props) {
+export default function BuildSection({ stats, catalog, onImport, kit = [], slots = [] }: Props) {
   const page = stats.runes.value;
   const taken = new Set(page.perkIds);
   const tree = (id: number) => catalog?.runeTrees?.find((s) => s.id === id);
@@ -70,7 +79,17 @@ export default function BuildSection({ stats, catalog, onImport }: Props) {
           <h3>{t("build.spells")}</h3>
           <Spells ids={stats.spells.value} catalog={catalog} />
           <h3>{t("build.skills")}</h3>
-          <span className="cp-order">{stats.skillMaxOrder.join(" \u203a ")}</span>
+          <ol className="cp-order" aria-label={t("champpage.order")}>
+            {stats.skillMaxOrder.map((key) => {
+              const ability = kit.find((a) => a.key === key);
+              return (
+                <li key={key} title={ability?.name}>
+                  {ability && <img src={ability.image} alt="" width="28" height="28" />}
+                  <strong>{key}</strong>
+                </li>
+              );
+            })}
+          </ol>
           <SkillGrid prefix={path} maxOrder={stats.skillMaxOrder} />
         </div>
         <div className="cp-mid">
@@ -82,6 +101,21 @@ export default function BuildSection({ stats, catalog, onImport }: Props) {
         <div className="cp-core">
           <h3>{t("build.core")}</h3>
           <Items ids={stats.coreItems.value} catalog={catalog} arrows />
+          {(["champpage.fourth", "champpage.fifth"] as const).map((label, i) => {
+            const rows = (slots[3 + i] ?? []).slice(0, OPTIONS);
+            if (rows.length === 0) return null;
+            return (
+              <div key={label} className="cp-late" role="group" aria-label={t(label)}>
+                <h3>{t(label)}</h3>
+                {rows.map((r) => (
+                  <span key={r.value} className="cp-late-item">
+                    <Items ids={[r.value]} catalog={catalog} />
+                    <small>{pct(r.winRate)}</small>
+                  </span>
+                ))}
+              </div>
+            );
+          })}
           {onImport && (
             <button type="button" className="cp-import" onClick={onImport}>
               {t("champpage.import")}

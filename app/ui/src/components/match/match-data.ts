@@ -1,9 +1,10 @@
 import { pct } from "../../format";
 import type { MatchParticipant } from "../../generated/MatchParticipant";
+import type { ParticipantExtras } from "../../generated/ParticipantExtras";
 import type { MatchSummary } from "../../generated/MatchSummary";
 import type { PlayerScore } from "../../generated/PlayerScore";
 import { t, type TKey } from "../../i18n";
-import { kdaRatio, thousands } from "../../profile-format";
+import { duration, kdaRatio, thousands } from "../../profile-format";
 import { fold } from "../tierlist/format";
 
 /** La partie ouverte dans l'écran de détail : tout vient de l'historique déjà chargé. */
@@ -89,6 +90,11 @@ export function statGroups(m: MatchSummary): StatGroup[] {
     return v === null ? null : perMinute(v, m.durationS);
   };
 
+  /** Chiffres détaillés : tirets quand la partie ne les porte pas. */
+  const more = (f: (x: ParticipantExtras) => number) => (p: MatchParticipant): Raw => (p.extras ? f(p.extras) : null);
+  const at = (list: (x: ParticipantExtras) => number[], i: number) => more((x) => list(x)[i] ?? 0);
+  const clock = (n: number) => duration(n);
+
   const row = (
     id: string,
     label: TKey,
@@ -122,15 +128,23 @@ export function statGroups(m: MatchSummary): StatGroup[] {
       row("kda", "game.row.kda", (p) => (p.kills + p.assists) / Math.max(1, p.deaths), (_, p) => kdaRatio(p.kills, p.deaths, p.assists)),
       row("kp", "game.row.kp", (p) => share(p.kills + p.assists, team(p).kills), percent),
       row("largestSpree", "extstats.largestSpree", (p) => (hasExtended(p) ? p.largestKillingSpree : null), String),
+      row("sprees", "extstats.sprees", more((x) => x.killingSprees), String),
       row("largestMulti", "extstats.largestMulti", ext((p) => p.largestMultiKill), String),
       row("doubles", "extstats.doubles", ext((p) => p.doubleKills), String),
       row("triples", "extstats.triples", ext((p) => p.tripleKills), String),
       row("quadras", "extstats.quadras", ext((p) => p.quadraKills), String),
       row("pentas", "extstats.pentas", ext((p) => p.pentaKills), String),
       flag("firstBlood", "extstats.firstBlood", (p) => (p.firstBlood ? 2 : p.firstBloodAssist ? 1 : 0)),
+      row("ccTime", "extstats.ccTime", more((x) => x.ccTimeS), clock),
+      row("timeDead", "extstats.timeDead", more((x) => x.timeDeadS), clock, true),
+      row("longestAlive", "extstats.longestAlive", more((x) => x.longestAliveS), clock),
     ]),
     group("damage", "game.cat.damage", [
       row("damage", "game.row.damage", (p) => p.damage),
+      row("physical", "extstats.physical", more((x) => x.physicalDamage)),
+      row("magic", "extstats.magic", more((x) => x.magicDamage)),
+      row("trueDamage", "extstats.trueDamage", more((x) => x.trueDamage)),
+      row("critical", "extstats.critical", more((x) => x.largestCritical)),
       row("objectiveDamage", "extstats.objectiveDamage", ext((p) => p.objectiveDamage)),
       row("turretDamage", "extstats.turretDamage", ext((p) => p.turretDamage)),
     ]),
@@ -150,6 +164,10 @@ export function statGroups(m: MatchSummary): StatGroup[] {
       row("gold", "game.row.gold", (p) => p.gold),
       row("cs", "game.row.cs", (p) => p.cs, String),
       row("level", "game.row.level", (p) => p.championLevel, String),
+      row("goldSpent", "extstats.goldSpent", more((x) => x.goldSpent)),
+      row("items", "extstats.itemsPurchased", more((x) => x.itemsPurchased), String),
+      row("consumables", "extstats.consumables", more((x) => x.consumablesPurchased), String),
+      row("jungle", "extstats.jungleCs", more((x) => x.jungleCs), String),
     ]),
     group("objectives", "game.cat.objectives", [
       row("turrets", "extstats.turrets", ext((p) => p.turretsDestroyed), String),
@@ -157,6 +175,15 @@ export function statGroups(m: MatchSummary): StatGroup[] {
       row("dragons", "extstats.dragons", ext((p) => p.dragons), String),
       row("barons", "extstats.barons", ext((p) => p.barons), String),
       flag("firstTower", "extstats.firstTower", (p) => (p.firstTower ? 2 : 0)),
+    ]),
+    group("casts", "game.cat.casts", [
+      row("castQ", "extstats.castQ", at((x) => x.spellCasts, 0), String),
+      row("castW", "extstats.castW", at((x) => x.spellCasts, 1), String),
+      row("castE", "extstats.castE", at((x) => x.spellCasts, 2), String),
+      row("castR", "extstats.castR", at((x) => x.spellCasts, 3), String),
+      row("castD", "extstats.castD", at((x) => x.summonerCasts, 0), String),
+      row("castF", "extstats.castF", at((x) => x.summonerCasts, 1), String),
+      row("pings", "extstats.pings", more((x) => x.pings.reduce((n, v) => n + v, 0)), String),
     ]),
     group("share", "game.cat.share", [
       row("damageShare", "game.row.damageShare", (p) => share(p.damage, team(p).damage), percent),
