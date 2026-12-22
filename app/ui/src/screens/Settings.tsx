@@ -1,15 +1,17 @@
-import Icon from "../components/Icon";
-import { useEffect, useState, type FormEvent } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useAccounts } from "../account";
 import type { UpdateInfo } from "../bridge";
 import { useBridge } from "../bridge";
 import EmptyBox from "../components/page/EmptyBox";
-import PageHead from "../components/page/PageHead";
+import AccountsList from "../components/settings/AccountsList";
+import { Row, Switch, type RowDef } from "../components/settings/Rows";
 import { BRACKET_OPTIONS, bracketTag } from "../format";
 import { t } from "../i18n";
 import { parseRiotId } from "../profile-format";
+import { START_TABS, startTab } from "../start-tabs";
 import type { AppState } from "../generated/AppState";
 import type { Bracket } from "../generated/Bracket";
+import type { Catalog } from "../generated/Catalog";
 import type { FlashKey } from "../generated/FlashKey";
 import type { Settings as SettingsT } from "../generated/Settings";
 
@@ -34,18 +36,53 @@ function current(state: AppState | null | undefined): string {
   return t("settings.currentValue", { patch, bracket: bracket ? bracketTag(bracket, bracketMax) : "—" });
 }
 
-export default function Settings({ state }: { state?: AppState | null }) {
+type Page = "general" | "game";
+type CardId = "app" | "server" | "accounts" | "danger" | "import" | "stats";
+type Draft = Pick<SettingsT, "serverUrl" | "accessKey" | "myRiotId">;
+
+const PAGES = [
+  { id: "general", group: "settings.group.hpl", title: "settings.page.general", sub: "settings.page.generalSub", cards: ["app", "server", "accounts", "danger"] },
+  { id: "game", group: "settings.group.league", title: "settings.page.game", sub: "settings.page.gameSub", cards: ["import", "stats"] },
+] as const;
+
+/** Titre de la carte et nom de la sous-partie dans la navigation. */
+const CARDS = {
+  app: { title: "settings.card.app", short: "settings.card.app" },
+  server: { title: "settings.card.server", short: "settings.card.server" },
+  accounts: { title: "settings.card.accounts", short: "settings.card.accounts" },
+  danger: { title: "settings.card.danger", short: "settings.card.danger" },
+  import: { title: "settings.autoImport", short: "settings.short.import" },
+  stats: { title: "settings.card.stats", short: "settings.card.stats" },
+} as const;
+
+/** Sans accents ni casse. */
+const fold = (text: string) => text.normalize("NFD").replace(/\p{Diacritic}/gu, "").toLocaleLowerCase("fr-FR");
+
+export default function Settings({ state, catalog = null }: { state?: AppState | null; catalog?: Catalog | null }) {
   const bridge = useBridge();
-  const [form, setForm] = useState<SettingsT | null>(null);
+  const [saved, setSaved] = useState<SettingsT | null>(null);
+  // Référence à jour entre deux rendus : deux bascules rapides s'additionnent.
+  const savedRef = useRef<SettingsT | null>(null);
+  const [draft, setDraft] = useState<Draft>({ serverUrl: "", accessKey: "", myRiotId: "" });
   const [loadFailed, setLoadFailed] = useState(false);
   const [status, setStatus] = useState<Status>("idle");
+  const [page, setPage] = useState<Page>("general");
+  const [query, setQuery] = useState("");
   const [version, setVersion] = useState("");
   const [check, setCheck] = useState<"idle" | "checking" | "uptodate" | "found" | "error">("idle");
   const [found, setFound] = useState<UpdateInfo | null>(null);
   const [checkError, setCheckError] = useState("");
+  const [logs, setLogs] = useState<{ path: string } | "failed" | null>(null);
+  const [reset, setReset] = useState<"idle" | "confirm" | "failed">("idle");
   const [invite, setInvite] = useState("");
   const [inviteStep, setInviteStep] = useState<InviteStep>({ kind: "idle" });
   const revision = useAccounts()?.revision ?? 0;
+
+  const keep = (next: SettingsT) => {
+    savedRef.current = next;
+    setSaved(next);
+  };
+  const draftOf = (s: SettingsT): Draft => ({ serverUrl: s.serverUrl, accessKey: s.accessKey, myRiotId: s.myRiotId });
 
   useEffect(() => {
     let alive = true;
@@ -57,6 +94,69 @@ export default function Settings({ state }: { state?: AppState | null }) {
       alive = false;
     };
   }, [bridge]);
+
+  useEffect(() => {
+    let alive = true;
+    bridge
+      .getSettings()
+      .then((s) => {
+        if (!alive) return;
+        keep(s);
+        setDraft(draftOf(s));
+      })
+      .catch((err: unknown) => {
+        console.error("get_settings", err);
+        if (alive) setLoadFailed(true);
+      });
+    return () => {
+      alive = false;
+    };
+  }, [bridge]);
+
+  // Après un ajout, un retrait ou une bascule de compte, « Mon Riot ID » affiché est
+  // périmé : l'enregistrer ferait revivre un compte retiré. On relit ce champ seul.
+  useEffect(() => {
+    if (revision === 0) return;
+    let alive = true;
+    bridge
+      .getSettings()
+      .then((s) => {
+        if (!alive || !savedRef.current) return;
+        keep({ ...savedRef.current, myRiotId: s.myRiotId });
+        setDraft((d) => ({ ...d, myRiotId: s.myRiotId }));
+      })
+      .catch((err: unknown) => console.error("get_settings", err));
+    return () => {
+      alive = false;
+    };
+  }, [bridge, revision]);
+
+  if (!saved) {
+    return (
+      <main className="page settings" aria-label={t("settings.title")}>
+        <EmptyBox pulse={!loadFailed}>
+          <p>{loadFailed ? t("settings.loadFailed") : t("settings.loading")}</p>
+        </EmptyBox>
+      </main>
+    );
+  }
+
+  /** Enregistre `changes` par-dessus les réglages enregistrés ; les annule si l'écriture échoue. */
+  const apply = (changes: Partial<SettingsT>) => {
+    const before = savedRef.current!;
+    const next = { ...before, ...changes };
+    keep(next);
+    setStatus("saving");
+    bridge
+      .setSettings(next)
+      .then(() => setStatus("saved"))
+      .catch((err: unknown) => {
+        console.error("set_settings", err);
+        const undo = Object.fromEntries(Object.keys(changes).map((k) => [k, before[k as keyof SettingsT]]));
+        keep({ ...savedRef.current!, ...undo });
+        setStatus("error");
+      });
+  };
 
   const onCheck = () => {
     setCheck("checking");
@@ -73,54 +173,6 @@ export default function Settings({ state }: { state?: AppState | null }) {
       });
   };
 
-  useEffect(() => {
-    let alive = true;
-    bridge
-      .getSettings()
-      .then((s) => alive && setForm(s))
-      .catch((err: unknown) => {
-        console.error("get_settings", err);
-        if (alive) setLoadFailed(true);
-      });
-    return () => {
-      alive = false;
-    };
-  }, [bridge]);
-
-  // Après un ajout, un retrait ou une bascule de compte, le formulaire ouvert garde
-  // un « Mon Riot ID » périmé : l'enregistrer ferait revivre un compte retiré
-  // (la migration des anciens réglages le recrée). On relit ce champ seul, sans
-  // perdre les autres modifications en cours.
-  useEffect(() => {
-    if (revision === 0) return;
-    let alive = true;
-    bridge
-      .getSettings()
-      .then((s) => alive && setForm((f) => (f ? { ...f, myRiotId: s.myRiotId } : f)))
-      .catch((err: unknown) => console.error("get_settings", err));
-    return () => {
-      alive = false;
-    };
-  }, [bridge, revision]);
-
-  const head = <PageHead icon={<Icon name="settings" size={22} />} title={t("settings.title")} subtitle={t("page.settings.sub")} />;
-
-  if (!form) {
-    return (
-      <main className="page settings">
-        {head}
-        <EmptyBox pulse={!loadFailed}>
-          <p>{loadFailed ? t("settings.loadFailed") : t("settings.loading")}</p>
-        </EmptyBox>
-      </main>
-    );
-  }
-
-  const set = <K extends keyof SettingsT>(k: K, v: SettingsT[K]) => {
-    setForm({ ...form, [k]: v });
-    setStatus("idle");
-  };
-
   const runInvite = (confirmed: boolean) => {
     bridge
       .importInvite(invite.trim(), confirmed)
@@ -132,7 +184,10 @@ export default function Settings({ state }: { state?: AppState | null }) {
         setInvite("");
         setInviteStep({ kind: "done", server: r.serverUrl });
         // Seuls l'adresse et la clé changent : les autres modifications en cours restent.
-        return bridge.getSettings().then((s) => setForm((f) => (f ? { ...f, serverUrl: s.serverUrl, accessKey: s.accessKey } : f)));
+        return bridge.getSettings().then((s) => {
+          keep({ ...savedRef.current!, serverUrl: s.serverUrl, accessKey: s.accessKey });
+          setDraft((d) => ({ ...d, serverUrl: s.serverUrl, accessKey: s.accessKey }));
+        });
       })
       .catch((err: unknown) => {
         // Le lien (donc la clé) n'est jamais écrit dans la console.
@@ -148,222 +203,344 @@ export default function Settings({ state }: { state?: AppState | null }) {
       });
   };
 
-  const riotIdInvalid = form.myRiotId.trim() !== "" && parseRiotId(form.myRiotId) === null;
-
-  const onSubmit = (e: FormEvent) => {
-    e.preventDefault();
-    if (riotIdInvalid) return;
-    setStatus("saving");
+  const exportLogs = () => {
+    setLogs(null);
     bridge
-      .setSettings(form)
-      .then(() => setStatus("saved"))
+      .exportLogs()
+      .then((path) => setLogs({ path }))
       .catch((err: unknown) => {
-        console.error("set_settings", err);
-        setStatus("error");
+        console.error("export_logs", err);
+        setLogs("failed");
       });
   };
 
-  return (
-    <main className="page settings">
-      {head}
-      <div className="settings-grid">
-      <form onSubmit={onSubmit}>
-        <div className="fields">
-          <div className="field">
-            <label htmlFor="server-url">{t("settings.serverUrl")}</label>
+  const erase = () => {
+    bridge
+      .resetLocalData()
+      .then(() => {
+        localStorage.clear();
+        window.location.reload();
+      })
+      .catch((err: unknown) => {
+        console.error("reset_local_data", err);
+        setReset("failed");
+      });
+  };
+
+  const riotIdInvalid = draft.myRiotId.trim() !== "" && parseRiotId(draft.myRiotId) === null;
+  const toggle = (key: "launchAtStartup" | "closeToTray" | "notifications" | "autoImport", id: string, label: string, help: string): RowDef => ({
+    key,
+    label,
+    help,
+    htmlFor: id,
+    control: <Switch id={id} checked={saved[key]} onChange={(v) => apply({ [key]: v })} />,
+  });
+
+  const rows: Record<CardId, RowDef[]> = {
+    app: [
+      toggle("launchAtStartup", "startup", t("settings.startup"), t("settings.startupHelp")),
+      toggle("closeToTray", "close-to-tray", t("settings.closeToTray"), t("settings.closeToTrayHelp")),
+      {
+        key: "startTab",
+        label: t("settings.startTab"),
+        help: t("settings.startTabHelp"),
+        htmlFor: "start-tab",
+        control: (
+          <select id="start-tab" className="st-input" value={startTab(saved.startTab) ?? "home"} onChange={(e) => apply({ startTab: e.target.value })}>
+            {START_TABS.map((s) => (
+              <option key={s.id} value={s.id}>
+                {t(s.labelKey)}
+              </option>
+            ))}
+          </select>
+        ),
+      },
+      toggle("notifications", "notifications", t("notify.setting"), t("settings.notificationsHelp")),
+      {
+        key: "version",
+        label: t("settings.version", { version: version || "…" }),
+        help: t("settings.versionHelp"),
+        control: (
+          <button type="button" className="st-btn" disabled={check === "checking"} onClick={onCheck}>
+            {t("settings.checkUpdate")}
+          </button>
+        ),
+        below: (
+          <p className="st-note" role="status">
+            {check === "checking" && t("settings.checking")}
+            {check === "uptodate" && t("settings.upToDate")}
+            {check === "found" && found && t("update.available", { version: found.version })}
+            {check === "error" && checkError}
+          </p>
+        ),
+      },
+      {
+        key: "logs",
+        label: t("settings.logs"),
+        help: t("settings.logsHelp"),
+        control: (
+          <button type="button" className="st-btn" onClick={exportLogs}>
+            {t("settings.exportLogs")}
+          </button>
+        ),
+        below: (
+          <p className="st-note" role="status">
+            {logs === "failed" ? t("settings.logsFailed") : logs && t("settings.logsDone", { path: logs.path })}
+          </p>
+        ),
+      },
+    ],
+    server: [
+      {
+        key: "serverUrl",
+        label: t("settings.serverUrl"),
+        help: t("settings.serverUrlHelp"),
+        htmlFor: "server-url",
+        control: <input id="server-url" className="st-input wide" type="text" placeholder="http://192.168.1.20:8787" spellCheck={false} value={draft.serverUrl} onChange={(e) => setDraft({ ...draft, serverUrl: e.target.value })} />,
+      },
+      {
+        key: "accessKey",
+        label: t("settings.accessKey"),
+        help: t("settings.accessKeyHelp"),
+        htmlFor: "access-key",
+        control: <input id="access-key" className="st-input wide" type="password" autoComplete="off" value={draft.accessKey} onChange={(e) => setDraft({ ...draft, accessKey: e.target.value })} />,
+        below: (
+          <button type="button" className="st-btn primary" onClick={() => apply({ serverUrl: draft.serverUrl, accessKey: draft.accessKey })}>
+            {t("settings.saveServer")}
+          </button>
+        ),
+      },
+      {
+        key: "invite",
+        label: t("invite.label"),
+        help: t("settings.inviteHelp"),
+        htmlFor: "invite-link",
+        control: (
+          <>
             <input
-              id="server-url"
-              className="text-input"
-              type="text"
-              placeholder="http://192.168.1.20:8787"
-              spellCheck={false}
-              value={form.serverUrl}
-              onChange={(e) => set("serverUrl", e.target.value)}
-            />
-          </div>
-          <div className="field">
-            <label htmlFor="access-key">{t("settings.accessKey")}</label>
-            <input
-              id="access-key"
-              className="text-input"
+              id="invite-link"
+              className="st-input wide"
               type="password"
               autoComplete="off"
-              value={form.accessKey}
-              onChange={(e) => set("accessKey", e.target.value)}
+              spellCheck={false}
+              placeholder="hpl://join?…"
+              value={invite}
+              onChange={(e) => {
+                setInvite(e.target.value);
+                setInviteStep({ kind: "idle" });
+              }}
             />
-          </div>
-          <div className="field">
-            <label htmlFor="my-riot-id">{t("settings.myRiotId")}</label>
-            <div className="field-stack">
-              <input
-                id="my-riot-id"
-                className="text-input"
-                type="text"
-                placeholder={t("settings.riotIdPlaceholder")}
-                spellCheck={false}
-                autoComplete="off"
-                value={form.myRiotId}
-                aria-invalid={riotIdInvalid}
-                aria-describedby="my-riot-id-hint"
-                onChange={(e) => set("myRiotId", e.target.value)}
-              />
-              <span id="my-riot-id-hint" className="hint">
-                {riotIdInvalid
-                  ? t("search.invalid")
-                  : t("settings.riotIdHint")}
-              </span>
-            </div>
-          </div>
-          <div className="field">
-            <label htmlFor="auto-import">{t("settings.autoImport")}</label>
-            <input
-              id="auto-import"
-              type="checkbox"
-              checked={form.autoImport}
-              onChange={(e) => set("autoImport", e.target.checked)}
-            />
-          </div>
-          <div className="field">
-            <label htmlFor="notifications">{t("notify.setting")}</label>
-            <input
-              id="notifications"
-              type="checkbox"
-              checked={form.notifications}
-              onChange={(e) => set("notifications", e.target.checked)}
-            />
-          </div>
-          <div className="field">
-            <span className="field-name" id="import-parts-label">
-              {t("importparts.label")}
-            </span>
-            <div role="group" aria-labelledby="import-parts-label">
-              {(
-                [
-                  ["importRunes", "importparts.runes"],
-                  ["importSpells", "importparts.spells"],
-                  ["importItems", "importparts.items"],
-                ] as const
-              ).map(([key, label]) => (
-                <label key={key} className="check">
-                  <input type="checkbox" checked={form[key]} onChange={(e) => set(key, e.target.checked)} />
-                  {t(label)}
-                </label>
-              ))}
-            </div>
-          </div>
-          <div className="field">
-            <span className="field-name" id="flash-label">
-              {t("settings.flash")}
-            </span>
-            <div className="flash" role="group" aria-labelledby="flash-label">
-              {(["D", "F"] as FlashKey[]).map((k) => (
-                <button
-                  key={k}
-                  type="button"
-                  className="seg"
-                  aria-pressed={form.flashKey === k}
-                  onClick={() => set("flashKey", k)}
-                >
-                  {k}
+            <button type="button" className="st-btn" disabled={invite.trim() === ""} onClick={() => runInvite(false)}>
+              {t("invite.import")}
+            </button>
+          </>
+        ),
+        below: (
+          <>
+            {inviteStep.kind === "confirm" && (
+              <div className="st-confirm" role="alertdialog" aria-label={t("invite.title")}>
+                <span>{t("invite.confirm", { server: inviteStep.server })}</span>
+                <button type="button" className="st-btn primary" onClick={() => runInvite(true)}>
+                  {t("invite.replace")}
                 </button>
-              ))}
-            </div>
-          </div>
-          <div className="field">
-            <label htmlFor="stats-bracket">{t("settings.bracket")}</label>
-            <select
-              id="stats-bracket"
-              className="text-input"
-              title={t("settings.bracketTitle")}
-              value={form.statsBracket ?? AUTO}
-              onChange={(e) => set("statsBracket", e.target.value === AUTO ? null : (e.target.value as Bracket))}
-            >
-              <option value={AUTO}>{t("settings.bracketAuto")}</option>
-              {BRACKET_OPTIONS.map((o) => (
-                <option key={o.value} value={o.value}>
-                  {o.label}
-                </option>
-              ))}
-            </select>
-          </div>
-          <div className="field">
-            <span className="field-name">
-              {t("settings.current")}
-            </span>
-            <span className="field-value">
-              {current(state)}
-            </span>
-          </div>
-          <div className="field">
-            <label htmlFor="startup">{t("settings.startup")}</label>
+                <button type="button" className="st-btn" onClick={() => setInviteStep({ kind: "idle" })}>
+                  {t("invite.cancel")}
+                </button>
+              </div>
+            )}
+            <p className="st-note" role="status">
+              {inviteStep.kind === "done" && t("invite.done", { server: inviteStep.server })}
+              {inviteStep.kind === "error" && inviteStep.message}
+            </p>
+          </>
+        ),
+      },
+    ],
+    accounts: [
+      {
+        key: "riotId",
+        label: t("settings.myRiotId"),
+        help: t("settings.riotIdHint"),
+        htmlFor: "my-riot-id",
+        control: (
+          <>
             <input
-              id="startup"
-              type="checkbox"
-              checked={form.launchAtStartup}
-              onChange={(e) => set("launchAtStartup", e.target.checked)}
+              id="my-riot-id"
+              className="st-input"
+              type="text"
+              placeholder={t("settings.riotIdPlaceholder")}
+              spellCheck={false}
+              autoComplete="off"
+              value={draft.myRiotId}
+              aria-invalid={riotIdInvalid}
+              onChange={(e) => setDraft({ ...draft, myRiotId: e.target.value })}
             />
-          </div>
-        </div>
-        <div className="save-row">
-          <button type="submit" className="save" disabled={status === "saving" || riotIdInvalid}>
-            {t("settings.save")}
+            <button type="button" className="st-btn" aria-label={t("settings.saveRiotId")} disabled={riotIdInvalid} onClick={() => apply({ myRiotId: draft.myRiotId })}>
+              {t("settings.save")}
+            </button>
+          </>
+        ),
+        below: riotIdInvalid ? <p className="st-note warn">{t("search.invalid")}</p> : undefined,
+      },
+      {
+        key: "known",
+        label: t("settings.knownAccounts"),
+        help: t("settings.knownAccountsHelp"),
+        control: null,
+        below: <AccountsList catalog={catalog} />,
+      },
+    ],
+    danger: [
+      {
+        key: "reset",
+        label: t("settings.reset"),
+        help: t("settings.resetHelp"),
+        control: (
+          <button type="button" className="st-btn danger" onClick={() => setReset("confirm")}>
+            {t("settings.resetButton")}
           </button>
-          <span className="reason" role="status">
-            {status === "saved" && t("settings.saved")}
-            {status === "error" && t("settings.saveFailed")}
-          </span>
+        ),
+        below:
+          reset === "confirm" ? (
+            <div className="st-confirm" role="alertdialog" aria-label={t("settings.reset")}>
+              <span>{t("settings.resetConfirm")}</span>
+              <button type="button" className="st-btn danger" onClick={erase}>
+                {t("settings.resetYes")}
+              </button>
+              <button type="button" className="st-btn" onClick={() => setReset("idle")}>
+                {t("invite.cancel")}
+              </button>
+            </div>
+          ) : reset === "failed" ? (
+            <p className="st-note warn" role="alert">
+              {t("settings.resetFailed")}
+            </p>
+          ) : undefined,
+      },
+    ],
+    import: [
+      toggle("autoImport", "auto-import", t("settings.autoImport"), t("settings.autoImportHelp")),
+      {
+        key: "parts",
+        label: t("importparts.label"),
+        help: t("settings.partsHelp"),
+        control: null,
+        below: (
+          <div className="st-parts" role="group" aria-label={t("importparts.label")}>
+            {(
+              [
+                ["importRunes", "importparts.runes"],
+                ["importSpells", "importparts.spells"],
+                ["importItems", "importparts.items"],
+              ] as const
+            ).map(([key, label]) => (
+              <label key={key}>
+                {t(label)}
+                <Switch id={key} checked={saved[key]} onChange={(v) => apply({ [key]: v })} />
+              </label>
+            ))}
+          </div>
+        ),
+      },
+      {
+        key: "flash",
+        label: t("settings.flash"),
+        help: t("settings.flashHelp"),
+        control: (
+          <div className="st-segment" role="group" aria-label={t("settings.flash")}>
+            {(["D", "F"] as FlashKey[]).map((k) => (
+              <button key={k} type="button" aria-pressed={saved.flashKey === k} onClick={() => apply({ flashKey: k })}>
+                {k}
+              </button>
+            ))}
+          </div>
+        ),
+      },
+    ],
+    stats: [
+      {
+        key: "bracket",
+        label: t("settings.bracket"),
+        help: t("settings.bracketTitle"),
+        htmlFor: "stats-bracket",
+        control: (
+          <select id="stats-bracket" className="st-input" value={saved.statsBracket ?? AUTO} onChange={(e) => apply({ statsBracket: e.target.value === AUTO ? null : (e.target.value as Bracket) })}>
+            <option value={AUTO}>{t("settings.bracketAuto")}</option>
+            {BRACKET_OPTIONS.map((o) => (
+              <option key={o.value} value={o.value}>
+                {o.label}
+              </option>
+            ))}
+          </select>
+        ),
+      },
+      {
+        key: "current",
+        label: t("settings.current"),
+        help: t("settings.currentHelp"),
+        control: <span className="st-value">{current(state)}</span>,
+      },
+    ],
+  };
+
+  const needle = fold(query.trim());
+  const shownPage = PAGES.find((p) => p.id === page)!;
+  const cards = (needle ? PAGES.flatMap((p) => p.cards as readonly CardId[]) : (shownPage.cards as readonly CardId[]))
+    .map((id) => ({ id, rows: needle ? rows[id].filter((r) => fold(`${r.label} ${r.help ?? ""}`).includes(needle)) : rows[id] }))
+    .filter((c) => c.rows.length > 0);
+
+  const go = (next: Page, card?: CardId) => {
+    setPage(next);
+    setQuery("");
+    setReset("idle");
+    // Après le rendu de la page visée.
+    if (card) setTimeout(() => document.getElementById(`st-${card}`)?.scrollIntoView?.({ block: "start", behavior: "smooth" }), 0);
+  };
+
+  return (
+    <main className="page settings" aria-label={t("settings.title")}>
+      <div className="st-layout">
+        <nav className="st-nav" aria-label={t("settings.sections")}>
+          <input type="search" className="st-input" aria-label={t("settings.search")} placeholder={t("settings.search")} value={query} onChange={(e) => setQuery(e.target.value)} />
+          {PAGES.map((p) => (
+            <div key={p.id}>
+              <p>{t(p.group)}</p>
+              <button type="button" className="st-page" aria-current={!needle && page === p.id ? "page" : undefined} onClick={() => go(p.id)}>
+                {t(p.title)}
+              </button>
+              {!needle && page === p.id && (
+                <ul>
+                  {p.cards.map((c) => (
+                    <li key={c}>
+                      <button type="button" onClick={() => go(p.id, c)}>
+                        {t(CARDS[c].short)}
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </div>
+          ))}
+        </nav>
+        <div className="st-content">
+          <header>
+            <h1>{needle ? t("settings.results") : t(shownPage.title)}</h1>
+            <p>{needle ? t("settings.resultsSub", { query: query.trim() }) : t(shownPage.sub)}</p>
+            <span className="st-status" role="status">
+              {status === "saved" && t("settings.saved")}
+              {status === "error" && t("settings.saveFailed")}
+            </span>
+          </header>
+          {cards.length === 0 && <p className="st-note">{t("settings.noMatch")}</p>}
+          {cards.map((c) => (
+            <section key={c.id} id={`st-${c.id}`} className={c.id === "danger" ? "st-card danger" : "st-card"} aria-labelledby={`st-${c.id}-title`}>
+              <h2 id={`st-${c.id}-title`}>{t(CARDS[c.id].title)}</h2>
+              {c.rows.map((row) => (
+                <Row {...row} key={row.key} />
+              ))}
+            </section>
+          ))}
         </div>
-      </form>
-      <div className="settings-side">
-      <section className="card about" aria-label={t("invite.title")}>
-        <label htmlFor="invite-link" className="field-name">
-          {t("invite.label")}
-        </label>
-        <input
-          id="invite-link"
-          className="text-input"
-          type="password"
-          autoComplete="off"
-          spellCheck={false}
-          placeholder="hpl://join?…"
-          value={invite}
-          onChange={(e) => {
-            setInvite(e.target.value);
-            setInviteStep({ kind: "idle" });
-          }}
-        />
-        <button type="button" className="seg" disabled={invite.trim() === ""} onClick={() => runInvite(false)}>
-          {t("invite.import")}
-        </button>
-        {inviteStep.kind === "confirm" && (
-          <span className="reason" role="alertdialog" aria-label={t("invite.title")}>
-            {t("invite.confirm", { server: inviteStep.server })}
-            <button type="button" className="seg" onClick={() => runInvite(true)}>
-              {t("invite.replace")}
-            </button>
-            <button type="button" className="seg" onClick={() => setInviteStep({ kind: "idle" })}>
-              {t("invite.cancel")}
-            </button>
-          </span>
-        )}
-        <span className="reason" role="status">
-          {inviteStep.kind === "done" && t("invite.done", { server: inviteStep.server })}
-          {inviteStep.kind === "error" && inviteStep.message}
-        </span>
-      </section>
-      <section className="card about" aria-label={t("settings.updates")}>
-        <span className="field-name">{t("settings.version", { version: version || "…" })}</span>
-        <button type="button" className="seg" disabled={check === "checking"} onClick={onCheck}>
-          {t("settings.checkUpdate")}
-        </button>
-        <span className="reason" role="status">
-          {check === "checking" && t("settings.checking")}
-          {check === "uptodate" && t("settings.upToDate")}
-          {check === "found" && found && t("update.available", { version: found.version })}
-          {check === "error" && checkError}
-        </span>
-      </section>
-      </div>
       </div>
     </main>
   );

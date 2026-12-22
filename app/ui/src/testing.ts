@@ -36,6 +36,8 @@ export type FakeBridge = Bridge & {
   emitUpdate(u: UpdateInfo): void;
   emitRecap(r: Recap | null): void;
   getRecap: ReturnType<typeof vi.fn<() => Promise<Recap | null>>>;
+  exportLogs: ReturnType<typeof vi.fn<Bridge["exportLogs"]>>;
+  resetLocalData: ReturnType<typeof vi.fn<Bridge["resetLocalData"]>>;
   getVersion: ReturnType<typeof vi.fn<() => Promise<string>>>;
   checkUpdate: ReturnType<typeof vi.fn<() => Promise<UpdateInfo | null>>>;
   importInvite: ReturnType<typeof vi.fn<Bridge["importInvite"]>>;
@@ -144,6 +146,8 @@ export function fakeBridge(
     },
     getRecap: vi.fn(() => Promise.resolve<Recap | null>(null)),
     getVersion: vi.fn(() => Promise.resolve("0.1.0")),
+    exportLogs: vi.fn(() => Promise.resolve("C:/Users/moi/Downloads/hpl-journaux-1.log")),
+    resetLocalData: vi.fn(() => Promise.resolve()),
     checkUpdate: vi.fn(() => Promise.resolve(null)),
     importInvite: vi.fn(() => Promise.resolve({ status: "imported" as const, serverUrl: "http://nas:8787" })),
     installUpdate: vi.fn(() => Promise.resolve()),

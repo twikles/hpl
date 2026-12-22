@@ -6,7 +6,7 @@ use hpl_shared::{
     apply_invite, AccountOrigin, AccountsState, Invite, InviteError, InviteResult, InviteStatus,
     LinkedAccount, ProfileErrorKind, RiotId, Settings,
 };
-use tauri::{AppHandle, State};
+use tauri::{AppHandle, Manager, State};
 
 #[tauri::command]
 pub fn get_settings(core: State<'_, Core>) -> Settings {
@@ -187,6 +187,35 @@ pub fn set_active_account(
         tag_line,
     };
     update_accounts(&core, |s| s.set_active_account(&id, now_ms()))
+}
+
+/// Copie les journaux en un seul fichier dans Téléchargements et renvoie son
+/// chemin, à joindre à un signalement. Les journaux ne contiennent ni clé ni
+/// lien d'invitation.
+#[tauri::command]
+pub fn export_logs(app: AppHandle) -> Result<String, CommandError> {
+    let path = hpl_lcu::local_data::export_logs(
+        &app.path().app_log_dir()?,
+        &app.path().download_dir()?,
+        now_ms() / 1000,
+    )?;
+    Ok(path.display().to_string())
+}
+
+/// Efface les données gardées sur la machine (notes, amis, collection) et
+/// remet les réglages, comptes compris, à leurs valeurs d'origine.
+#[tauri::command]
+pub async fn reset_local_data(app: AppHandle, core: State<'_, Core>) -> Result<(), CommandError> {
+    let fresh = Settings::default();
+    let launch = fresh.launch_at_startup;
+    {
+        let mut current = core.settings.write().unwrap_or_else(|e| e.into_inner());
+        hpl_lcu::local_data::erase(&core.config_dir)?;
+        settings::save(&core.config_dir, &fresh)?;
+        *current = fresh;
+    }
+    apply_autostart(&app, launch);
+    send(&core, Command::Refresh).await
 }
 
 #[cfg(test)]

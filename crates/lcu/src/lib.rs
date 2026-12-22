@@ -9,6 +9,7 @@ pub mod end_of_game;
 pub mod friends;
 pub mod gameflow;
 pub mod importer;
+pub mod local_data;
 pub mod meta_client;
 pub mod notes;
 pub mod orchestrator;

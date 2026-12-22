@@ -241,6 +241,8 @@ const demo: Bridge = {
   isWindowVisible: async () => true,
   onWindowVisible: () => () => {},
   checkUpdate: async () => null,
+  exportLogs: async () => "C:\\Users\\Lavande\\Downloads\\hpl-journaux-1.log",
+  resetLocalData: async () => {},
   importInvite: async () => ({ status: "imported" as const, serverUrl: settings.serverUrl }),
   installUpdate: async () => {},
   getSettings: async () => settings,
