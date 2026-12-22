@@ -34,3 +34,18 @@ describe("common content widths", () => {
     expect(rules(".app main .dash-top h1")).toContain("font-size: calc(var(--ui-size) * 2.57)");
   });
 });
+
+describe("one scrollbar per screen", () => {
+  it.each([".col-filters", ".phist-scroll", ".gd-matrix-scroll", ".cp-desc"])("%s has no vertical scroll of its own", (selector) => {
+    expect(rules(selector)).not.toMatch(/max-height|overflow(-y)?:\s*(auto|scroll)|[^-]height:/);
+  });
+
+  it("lets the tier table fill the window instead of stopping at a fixed height", () => {
+    expect(rules(".tl-scroll")).not.toContain("630px");
+    expect(rules(".page.tierlist > .tl-box")).toContain("flex: 1 1 0");
+  });
+
+  it("keeps the content from shifting when the scrollbar appears", () => {
+    expect(rules(".body > main.page")).toContain("scrollbar-gutter: stable both-edges");
+  });
+});

@@ -34,9 +34,8 @@ export default function ProfileHistory(props: Props) {
   useEffect(() => {
     const target = end.current;
     if (!auto || !target || typeof IntersectionObserver === "undefined") return;
-    const watch = new IntersectionObserver((entries) => entries.some((e) => e.isIntersecting) && onMore(), {
-      root: target.parentElement,
-    });
+    // La fenêtre du navigateur : la liste n'a pas de défilement à elle.
+    const watch = new IntersectionObserver((entries) => entries.some((e) => e.isIntersecting) && onMore());
     watch.observe(target);
     return () => watch.disconnect();
   }, [auto, onMore]);

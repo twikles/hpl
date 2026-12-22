@@ -1344,7 +1344,7 @@ select.text-input { font-family: inherit; color: inherit; cursor: pointer; }
 .role-icon { flex: none; vertical-align: -2px; }
 
 /* La tier list garde ses filtres à l'écran : seul le tableau défile. */
-.page.tierlist > .tl-scroll { flex: 1 1 0; min-height: 240px; overflow: auto; }
+.page.tierlist > .tl-box { display: flex; flex-direction: column; flex: 1 1 0; min-height: 240px; overflow: hidden; }
 
 /* Classements : podium puis tableau. */
 .page > ol.lad-podium { list-style: none; margin-block: 0; padding: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 9px; }
@@ -1668,8 +1668,7 @@ img.role-pos { width: 16px; height: 16px; flex: none; filter: grayscale(1) brigh
 .page.collection > .page-empty { max-width: 91em; }
 
 .col-layout { display: grid; grid-template-columns: 18.2em minmax(0, 1fr); align-items: start; gap: 3.2em; max-width: 91em !important; }
-/* Figée : elle défile à part, sous la barre du haut, pour que son bas reste accessible. */
-.col-filters { display: flex; flex-direction: column; gap: 1.65em; min-width: 0; max-height: calc(100vh - clamp(40px, 6vh, 70px) - 1em); position: sticky; top: 0; overflow-y: auto; padding: 0.2em 0.2em 1em; }
+.col-filters { display: flex; flex-direction: column; gap: 1.65em; min-width: 0; padding: 0.2em 0.2em 1em; }
 .col-filters .label { font-size: max(10px, 0.82em); }
 .col-filters-head { display: flex; align-items: center; gap: 0.7em; margin-bottom: 0.3em; }
 .col-active { min-width: 1.9em; padding: 0.1em 0.4em; border-radius: 1em; background: var(--panel2); font-size: 0.86em; font-weight: 700; text-align: center; }
@@ -1853,7 +1852,7 @@ button.gd-name:hover { color: var(--acc); }
 .gd-matrix-head h2 { margin: 0; }
 .gd-matrix-head input { margin-left: auto; width: 220px; height: 32px; padding: 0 10px; border: 1px solid var(--field-line); border-radius: 8px; background: var(--cell); }
 /* `relative` : les textes réservés aux lecteurs d'écran restent dans le défilement interne. */
-.gd-matrix-scroll { position: relative; max-height: max(260px, calc(100vh - 420px)); overflow: auto; }
+.gd-matrix-scroll { position: relative; overflow-x: auto; }
 .gd-matrix table { width: 100%; min-width: 1000px; table-layout: fixed; border-collapse: separate; border-spacing: 0; font-size: 12px; }
 .gd-matrix :is(th, td) { height: 30px; padding: 4px 6px; border-bottom: 1px solid var(--line); text-align: center; font-weight: 400; }
 .gd-matrix thead th { position: sticky; top: 0; z-index: 2; background: var(--panel); border-top: 2px solid transparent; }
@@ -1897,8 +1896,8 @@ button.gd-name:hover { color: var(--acc); }
 .tl-help { display: inline-grid; place-items: center; width: 13px; height: 13px; margin-left: 4px; border: 1px solid var(--muted); border-radius: 50%; color: var(--muted); font-size: 9px; cursor: help; }
 .tl-search { display: flex; align-items: center; gap: 6px; width: 218px; height: 29px; margin-left: auto; padding: 0 9px; border: 1px solid var(--line); border-radius: 6px; background: var(--panel); color: var(--muted); }
 .tl-search input { flex: 1; min-width: 0; border: 0; background: transparent; color: var(--text); font: inherit; }
-.tl-box { flex: 0 1 auto; min-height: 0; border: 1px solid var(--line); border-radius: 8px; background: var(--panel); }
-.tl-scroll { max-height: 630px; overflow: auto; scrollbar-width: thin; }
+.tl-box { min-height: 0; border: 1px solid var(--line); border-radius: 8px; background: var(--panel); }
+.tl-scroll { flex: 1 1 0; min-height: 0; overflow: auto; scrollbar-width: thin; }
 .tl-box .tl-table { border-spacing: 0; table-layout: fixed; }
 .tl-box .tl-table thead th { height: 28px; padding-block: 0; text-align: left; }
 .tl-box .tl-table thead th::after { display: none; }
@@ -1942,7 +1941,7 @@ button.gd-name:hover { color: var(--acc); }
 .cp-kit button { position: relative; width: 25px; height: 26px; padding: 0; border: 0; background: var(--panel2); cursor: pointer; }
 .cp-kit img { width: 100%; height: 100%; display: block; }
 .cp-kit span { position: absolute; right: 0; bottom: 0; padding: 0 2px; background: #000b; color: #fff; font-size: 9px; font-weight: 700; }
-.cp-desc { flex: 1; margin: 0; color: var(--text2); font-size: 11px; line-height: 1.35; max-height: 45px; overflow: auto; }
+.cp-desc { flex: 1; margin: 0; color: var(--text2); font-size: 11px; line-height: 1.35; }
 .cp-filters { position: relative; display: flex; align-items: center; gap: 12px; min-height: 50px; }
 .cp-roles { display: flex; gap: 4px; }
 .cp-roles button { display: flex; flex-direction: column; align-items: center; gap: 2px; width: 40px; padding: 4px 0; border: 1px solid transparent; border-radius: 6px; background: transparent; color: var(--text2); cursor: pointer; }
@@ -2075,7 +2074,7 @@ button.gd-name:hover { color: var(--acc); }
 .pgrid .dhero { flex: none; min-height: 250px; justify-content: space-between; }
 .pcols { display: grid; grid-template-columns: minmax(0, 560fr) minmax(0, 300fr); gap: 9px; align-items: start; }
 
-.phist-scroll { height: max(420px, calc(100vh - 210px)); overflow-y: auto; padding: 5px; }
+.phist-scroll { padding: 5px; }
 .phist ul { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 5px; }
 .pmatch { display: grid; grid-template-columns: 96px 38px minmax(74px, 1fr) 42px 94px 34px; align-items: center; gap: 8px; width: 100%; min-height: 54px; padding: 3px 8px; border: 1px solid var(--line); border-radius: 9px; background: var(--panel2); text-align: left; }
 .pmatch.win { background: var(--win-bg); border-color: var(--win-line); }
@@ -2438,3 +2437,6 @@ button.gd-name:hover { color: var(--acc); }
     linear-gradient(90deg, rgba(232, 230, 239, 0.022) 1px, transparent 1px) 0 0 / 48px 48px,
     var(--page);
 }
+
+/* Une gouttière réservée des deux côtés : le contenu reste centré et ne saute pas. */
+.body > main.page { scrollbar-gutter: stable both-edges; scrollbar-width: thin; }
