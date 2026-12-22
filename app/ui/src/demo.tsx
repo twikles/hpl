@@ -124,7 +124,9 @@ const demoDetails = () =>
       pickRate: 0.08 + Math.cos(i / 4) / 100,
       banRate: 0.05 + Math.sin(i / 5) / 120,
     })),
-    byDuration: [15, 20, 25, 30, 35, 40].map((fromMin, i) => ({ fromMin, games: 80 + i * 20, winRate: [0.47, 0.5, 0.53, 0.55, 0.52, 0.49][i]! })),
+    byDuration: [15, 20, 25, 30, 35, 40].map((fromMin, i) => ({ fromMin, games: 80 + i * 20, winRate: [0.47, 0.5, 0.53, 0.55, 0.52, 0.49][i]! })),    itemSlots: [[6655], [4645], [3089], [3157, 3135, 3165], [3916, 3102, 3157]].map((ids, slot) =>
+      ids.map((value, i) => ({ value, games: 600 - slot * 100 - i * 40, winRate: 0.55 - i * 0.012 })),
+    ),
   });
 const demoMatchups = () => {
   const card = (opponentId: number, winRate: number, games: number) => ({ opponentId, winRate, games });

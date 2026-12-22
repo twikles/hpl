@@ -226,3 +226,57 @@ describe("Page champion : matchups, courbes et tableaux", () => {
     expect(screen.queryByRole("region", { name: "30 derniers jours" })).not.toBeInTheDocument();
   });
 });
+
+describe("Page champion : carte de build et duels", () => {
+  const built = () => {
+    const b = idle();
+    b.getChampionStats.mockResolvedValue(sampleStats());
+    b.getChampionDetails.mockResolvedValue(sampleDetails());
+    b.getChampionKit.mockResolvedValue(sampleKit());
+    return b;
+  };
+  const slots = [6655, 4645, 3089, 3157, 3135].map((value, i) => [{ value, games: 100 - i, winRate: 0.52 }]);
+
+  it("propose les 4e et 5e objets quand le serveur les connaît", async () => {
+    const b = built();
+    b.getChampionDetails.mockResolvedValue(sampleDetails({ itemSlots: slots }));
+    await openChampion(b, "Ahri");
+    const build = await screen.findByRole("region", { name: "Build du patch" });
+    expect(await within(build).findByRole("group", { name: "Options pour le 4e objet" })).toBeInTheDocument();
+    expect(within(build).getByRole("group", { name: "Options pour le 5e objet" })).toBeInTheDocument();
+  });
+
+  it("se passe de ces options avec un ancien serveur", async () => {
+    await openChampion(built(), "Ahri");
+    const build = await screen.findByRole("region", { name: "Build du patch" });
+    expect(within(build).queryByRole("group", { name: /Options pour le/ })).toBeNull();
+    expect(screen.queryByText("Objet 4")).toBeNull();
+  });
+
+  it("montre les icônes des compétences dans l'ordre à monter", async () => {
+    await openChampion(built(), "Ahri");
+    const order = await screen.findByRole("list", { name: "Ordre à monter" });
+    expect(order.querySelectorAll("img")).toHaveLength(3);
+  });
+
+  it("dit que la valeur des courbes est celle du dernier jour", async () => {
+    const b = idle();
+    b.getChampionDetails.mockResolvedValue(sampleDetails());
+    await openChampion(b, "Ahri");
+    const curves = await screen.findByRole("region", { name: "30 derniers jours" });
+    expect(within(curves).getAllByText(/dernier jour/)).toHaveLength(3);
+  });
+
+  it("indique la voie sur chaque carte de duel", async () => {
+    const b = idle();
+    b.getChampionMatchups.mockResolvedValue({
+      championId: 103, role: "mid", patch: "26.10", fromPreviousPatch: false, bracket: "DIAMOND", bracketMax: null, games: 400,
+      matchups: [{ opponentId: 238, games: 80, winRate: 0.56 }],
+      best: [{ opponentId: 238, games: 80, winRate: 0.56 }],
+      worst: [],
+    });
+    await openChampion(b, "Ahri");
+    const good = await screen.findByRole("list", { name: "Bon contre" });
+    for (const card of within(good).getAllByRole("listitem")) expect(card.querySelector(".cp-lane-tag")).toHaveTextContent("Mid");
+  });
+});

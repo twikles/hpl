@@ -249,7 +249,7 @@ export default function Champion({ state, catalog, championId, onNavigate, onCha
           </section>
 
           {build ? (
-            <BuildSection stats={build} catalog={catalog} onImport={mySelection && state?.stats ? () => void bridge.importNow() : undefined} />
+            <BuildSection stats={build} catalog={catalog} kit={kit ?? []} slots={details?.itemSlots ?? []} onImport={mySelection && state?.stats ? () => void bridge.importNow() : undefined} />
           ) : (
             <section className="cp-build" aria-label={t("champpage.build")}>
               <p className="muted" role="status">
