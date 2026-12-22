@@ -42,6 +42,9 @@ pub struct CollectionWard {
     /// Name in the client's language.
     pub name: String,
     pub owned: bool,
+    /// Picture read from the local client, as a `data:` URL.
+    #[serde(default)]
+    pub image: Option<String>,
 }
 
 /// A skin other than the champion's default look.

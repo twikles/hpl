@@ -213,7 +213,7 @@ const demo: Bridge = {
         params.get("wards") === "none"
           ? null
           : ["Balise par défaut", "Balise hivernale", "Balise étoilée", "Balise des marais", "Balise de brume", "Balise solaire", "Balise d'obsidienne", "Balise aux lanternes de la très longue veillée d'hiver", "Balise corail", "Balise mécanique", "Balise des sables", "Balise astrale", "Balise feuillue", "Balise de cristal"].map(
-              (name, id) => ({ id, name, owned: id % 3 !== 1 }),
+              (name, id) => ({ id, name, owned: id % 3 !== 1, image: demoCatalog().itemIcons[[3340, 1056, 2003][id % 3]!] ?? null }),
             ),
     } as Collection;
     return wait(200, {
