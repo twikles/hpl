@@ -31,6 +31,7 @@ function LastImportLine({ last }: { last: LastImport }) {
           </span>
         ))}
       </span>
+      {r.runesError && <span className="import-why">{t("runes.why", { reason: r.runesError })}</span>}
     </div>
   );
 }

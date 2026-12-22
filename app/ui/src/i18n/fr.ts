@@ -110,6 +110,7 @@ export const fr = {
   "runes.importFailed": "L'import a échoué.",
   "runes.lastImport": "⟳ dernier import {ago}",
   "runes.importSummary": "runes {runes} · sorts {spells} · objets {items}",
+  "runes.why": "Runes : {reason}.",
   "runes.partRunes": "runes",
   "runes.partSpells": "sorts",
   "runes.partItems": "objets",

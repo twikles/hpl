@@ -5,6 +5,7 @@ mod runes;
 mod spells;
 
 use crate::LcuClient;
+use crate::LcuError;
 use hpl_shared::{ChampionStats, FlashKey, ImportParts, ImportResult, PartResult, Role};
 
 pub use item_sets::import_item_set;
@@ -17,6 +18,20 @@ pub(crate) const HPL_PREFIX: &str = "HPL · ";
 /// `"HPL · Ahri Mid"`.
 pub fn page_title(champion_name: &str, role: Role) -> String {
     format!("{HPL_PREFIX}{champion_name} {}", role.label_fr())
+}
+
+/// The reason shown next to a failed rune import.
+fn rune_failure(e: &LcuError) -> String {
+    match e {
+        LcuError::Import(m) if m.starts_with("no free rune page slot") => {
+            "aucune place libre : supprime une page de runes dans le client, \
+             ou sélectionne une de tes pages pour que HPL la remplace"
+                .into()
+        }
+        LcuError::Http(code) => format!("le client League a refusé la page (code {code})"),
+        LcuError::Net(_) => "le client League n'a pas répondu".into(),
+        other => format!("échec inattendu ({other})"),
+    }
 }
 
 fn part<T, E: std::fmt::Display>(name: &str, r: Result<T, E>) -> PartResult {
@@ -40,8 +55,11 @@ pub async fn import_all(
     parts: ImportParts,
 ) -> ImportResult {
     let title = page_title(champion_name, stats.role);
+    let mut runes_error = None;
     let runes = if parts.runes {
-        part("runes", import_runes(lcu, &title, &stats.runes.value).await)
+        let done = import_runes(lcu, &title, &stats.runes.value).await;
+        runes_error = done.as_ref().err().map(rune_failure);
+        part("runes", done)
     } else {
         PartResult::Ok
     };
@@ -62,5 +80,6 @@ pub async fn import_all(
         runes,
         spells,
         items,
+        runes_error,
     }
 }

@@ -881,6 +881,7 @@ mod tests {
                 runes: PartResult::Ok,
                 spells: PartResult::Ok,
                 items: PartResult::Error,
+                runes_error: None,
             }
         }
     }

@@ -32,6 +32,10 @@ pub struct ImportResult {
     pub runes: PartResult,
     pub spells: PartResult,
     pub items: PartResult,
+    /// Pourquoi les runes ont échoué, en clair pour le joueur.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub runes_error: Option<String>,
 }
 
 #[derive(Serialize, Deserialize, Clone, Copy, Debug, PartialEq, Eq, TS)]
