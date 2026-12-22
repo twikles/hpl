@@ -1,10 +1,13 @@
 import { invoke } from "@tauri-apps/api/core";
-import type { ChampionRotation } from "../generated/ChampionRotation";
-import type { HomeResponse } from "../generated/HomeResponse";
-import type { LadderResponse } from "../generated/LadderResponse";
-import type { LiveDetails } from "../generated/LiveDetails";
-import type { LiveGame } from "../generated/LiveGame";
 import type { PatchChanges } from "../generated/PatchChanges";
+import type { LadderResponse } from "../generated/LadderResponse";
+import type { ChampionTrend } from "../generated/ChampionTrend";
+import type { ChampionStats } from "../generated/ChampionStats";
+import type { ChampionRotation } from "../generated/ChampionRotation";
+import type { MatchupsResponse } from "../generated/MatchupsResponse";
+import type { LiveDetails } from "../generated/LiveDetails";
+import type { HomeResponse } from "../generated/HomeResponse";
+import type { LiveGame } from "../generated/LiveGame";
 import type { TierListResponse } from "../generated/TierListResponse";
 
 /** Méta du patch servie par le serveur HPL. */
@@ -23,6 +26,12 @@ export interface MetaBridge {
   getLiveGame(puuid: string): Promise<LiveGame>;
   /** Rang et maîtrise des dix joueurs de la partie en cours ; `partial` si des données manquent. */
   getLivePlayers(puuid: string): Promise<LiveDetails>;
+  /** Stats d'un champion (`GET /v1/stats/{id}`) ; rejette `not_found` sans données. */
+  getChampionStats(championId: number, role: string | null, tier: string | null, max: string | null): Promise<ChampionStats>;
+  /** Courbe du champion patch par patch (`GET /v1/champion/{id}/patches`) ; rejette `not_found` si inconnu. */
+  getChampionPatches(championId: number, role: string | null, tier: string | null, max: string | null): Promise<ChampionTrend>;
+  /** Duels de voie du champion (`GET /v1/champion/{id}/matchups`) ; rejette `not_found` sans données. */
+  getChampionMatchups(championId: number, role: string | null, tier: string | null, max: string | null): Promise<MatchupsResponse>;
 }
 
 export const metaBridge: MetaBridge = {
@@ -33,4 +42,10 @@ export const metaBridge: MetaBridge = {
   getPatchChanges: () => invoke<PatchChanges>("get_patch_changes"),
   getLiveGame: (puuid) => invoke<LiveGame>("get_live_game", { puuid }),
   getLivePlayers: (puuid) => invoke<LiveDetails>("get_live_players", { puuid }),
+  getChampionStats: (championId, role, tier, max) =>
+    invoke<ChampionStats>("get_champion_stats", { championId, role, tier, max }),
+  getChampionPatches: (championId, role, tier, max) =>
+    invoke<ChampionTrend>("get_champion_patches", { championId, role, tier, max }),
+  getChampionMatchups: (championId, role, tier, max) =>
+    invoke<MatchupsResponse>("get_champion_matchups", { championId, role, tier, max }),
 };
