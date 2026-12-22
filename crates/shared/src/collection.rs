@@ -28,6 +28,10 @@ pub struct CollectionChampion {
     /// Name in the client's language (the UI prefers its own French catalog).
     pub name: String,
     pub owned: bool,
+    /// When it was acquired, when the client says so.
+    #[serde(default)]
+    #[ts(type = "number | null")]
+    pub acquired_at_ms: Option<u64>,
 }
 
 /// A skin other than the champion's default look.
@@ -51,6 +55,12 @@ pub struct CollectionSkin {
     /// Current base price in the client's shop, in RP. Not what was paid.
     #[serde(default)]
     pub price_rp: Option<u32>,
+    #[serde(default)]
+    #[ts(type = "number | null")]
+    pub acquired_at_ms: Option<u64>,
+    /// Belongs to one of the World Championship skin lines.
+    #[serde(default)]
+    pub worlds: bool,
 }
 
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Eq, TS)]

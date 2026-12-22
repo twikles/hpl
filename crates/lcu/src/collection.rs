@@ -9,6 +9,8 @@
 //! Rarity, legacy flag and skin lines are not there: they come from the
 //! client's game data files, same content as CommunityDragon's
 //! `rcp-be-lol-game-data/global/default/v1/skins.json` and `skinlines.json`.
+//! The acquisition date is `ownership.rental.purchaseDate`, kept only when
+//! plausible.
 //! Every field is read on its own: an unexpected entry is skipped, never fatal.
 
 use crate::client::LcuClient;
@@ -28,6 +30,12 @@ const SHOP_PATH: &str = "/lol-catalog/v1/items/CHAMPION_SKIN";
 const FILE: &str = "collection.json";
 /// Far above what every skin of the game takes.
 const MAX_FILE_BYTES: u64 = 4 * 1024 * 1024;
+/// Skin line ids of the World Championship (`skinlines.json`).
+const WORLDS_LINES: [u32; 16] = [
+    1, 2, 3, 4, 5, 6, 8, 75, 107, 130, 145, 158, 194, 207, 220, 232,
+];
+/// Purchase dates are Unix milliseconds; anything before the game is noise.
+const EARLIEST_PURCHASE_MS: u64 = 1_230_768_000_000;
 /// Real champions have small ids; the client also lists variants far above.
 const MAX_CHAMPION_ID: u32 = 10_000;
 
@@ -49,6 +57,17 @@ fn owned(entry: &Value) -> bool {
         .unwrap_or(false)
 }
 
+/// `ownership.rental.purchaseDate` of an owned entry.
+fn acquired_at(entry: &Value) -> Option<u64> {
+    if !owned(entry) {
+        return None;
+    }
+    entry
+        .pointer("/ownership/rental/purchaseDate")
+        .and_then(Value::as_u64)
+        .filter(|ms| *ms >= EARLIEST_PURCHASE_MS)
+}
+
 /// `champions-minimal` body.
 pub fn parse_champions(body: &Value) -> Vec<CollectionChampion> {
     let mut seen = HashSet::new();
@@ -61,6 +80,7 @@ pub fn parse_champions(body: &Value) -> Vec<CollectionChampion> {
                 id,
                 name: name_of(c).unwrap_or_default().to_string(),
                 owned: owned(c),
+                acquired_at_ms: acquired_at(c),
             })
         })
         .collect()
@@ -90,6 +110,8 @@ pub fn parse_skins(body: &Value, champions: &HashSet<u32>) -> Vec<CollectionSkin
                 line: None,
                 legacy: None,
                 price_rp: None,
+                acquired_at_ms: acquired_at(s),
+                worlds: false,
             })
         })
         .collect()
@@ -138,6 +160,14 @@ pub fn parse_skin_details(body: &Value) -> HashMap<u32, SkinDetails> {
             Some((id_of(s, "id")?, details))
         })
         .collect()
+}
+
+/// World Championship lines: known ids (winners 2011-2025 and the event line),
+/// else the winners' line name, so that coming years still count.
+pub fn is_worlds_line(id: u32, name: &str) -> bool {
+    WORLDS_LINES.contains(&id)
+        || name.starts_with("Champions du monde")
+        || name.starts_with("World Champions")
 }
 
 /// Game data `skinlines.json`: `[{id, name}]`.
@@ -244,6 +274,9 @@ async fn add_extras(client: &LcuClient, skins: &mut [CollectionSkin]) {
             skin.rarity = d.rarity;
             skin.legacy = d.legacy;
             skin.line = d.line_id.and_then(|id| lines.get(&id).cloned());
+            skin.worlds = d
+                .line_id
+                .is_some_and(|id| is_worlds_line(id, skin.line.as_deref().unwrap_or_default()));
         }
         skin.price_rp = prices.get(&skin.id).copied();
     }
@@ -452,6 +485,43 @@ mod tests {
         assert!(parse_prices(&json!({})).is_empty());
     }
 
+    #[test]
+    fn acquisition_date_only_when_the_client_gives_a_plausible_one() {
+        let at = |date: Value| json!({"owned": true, "rental": {"purchaseDate": date}});
+        let body = json!([
+            {"id": 1, "ownership": at(json!(1_600_000_000_000_u64))},
+            {"id": 2, "ownership": at(json!(0))},
+            {"id": 3, "ownership": at(json!(1_600_000_000_u64))},
+            {"id": 4, "ownership": {"owned": true}},
+            {"id": 5, "ownership": {"owned": false, "rental": {"purchaseDate": 1_600_000_000_000_u64}}},
+            {"id": 6, "ownership": at(json!("2020"))}
+        ]);
+        let dates: Vec<_> = parse_champions(&body)
+            .iter()
+            .map(|c| c.acquired_at_ms)
+            .collect();
+        assert_eq!(
+            dates,
+            [Some(1_600_000_000_000), None, None, None, None, None]
+        );
+
+        let skins = parse_skins(
+            &json!([{"id": 103001, "championId": 103, "name": "A", "ownership": at(json!(1_700_000_000_000_u64))}]),
+            &champions(),
+        );
+        assert_eq!(skins[0].acquired_at_ms, Some(1_700_000_000_000));
+    }
+
+    #[test]
+    fn worlds_lines_are_known_by_id_or_by_name() {
+        assert!(is_worlds_line(1, "whatever the locale calls it"));
+        assert!(is_worlds_line(8, "Championnat du monde"));
+        assert!(is_worlds_line(900, "Champions du monde\u{a0}: 2027"));
+        assert!(is_worlds_line(901, "World Champions: 2027"));
+        assert!(!is_worlds_line(13, "Monde des dragons"));
+        assert!(!is_worlds_line(99, "Merveilles du monde"));
+    }
+
     fn sample(puuid: &str) -> Collection {
         Collection {
             captured_at_ms: 12,
@@ -461,6 +531,7 @@ mod tests {
                 id: 103,
                 name: "Ahri".into(),
                 owned: true,
+                acquired_at_ms: None,
             }],
             skins: Vec::new(),
         }

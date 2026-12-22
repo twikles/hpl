@@ -1,4 +1,6 @@
+import { useState } from "react";
 import Browser from "../components/collection/Browser";
+import type { View } from "../components/collection/format";
 import { useCollection } from "../components/collection/useCollection";
 import Icon from "../components/Icon";
 import EmptyBox from "../components/page/EmptyBox";
@@ -7,39 +9,50 @@ import type { Collection as Data } from "../generated/Collection";
 import { t } from "../i18n";
 import type { TabProps } from "../tabs";
 
+const VIEWS: readonly View[] = ["skins", "champions"];
 const dateFmt = new Intl.DateTimeFormat("fr-FR", { dateStyle: "long", timeStyle: "short" });
 
 const account = ({ riotId }: Data) => (riotId ? `${riotId.gameName}#${riotId.tagLine}` : t("collection.thisAccount"));
 
-/** Champions et skins possédés par le compte connecté au client League. */
+/** Skins et champions possédés par le compte connecté au client League. */
 export default function Collection({ state, catalog }: TabProps) {
   const { view, failed, busy, reload } = useCollection(state === null ? null : state.lcu !== "disconnected");
+  const [shown, setShown] = useState<View>("skins");
   const collection = view?.collection ?? null;
   const retry = (
     <button type="button" className="seg wide" onClick={reload}>
       {t("common.retry")}
     </button>
   );
+  const notice = collection && (view!.issue || failed) && (
+    <div className="page-warn col-stale" role="status">
+      <p>
+        {t(view!.issue === "clientClosed" ? "collection.stale.closed" : "collection.stale.failed", {
+          name: account(collection),
+          date: dateFmt.format(collection.capturedAtMs),
+        })}
+      </p>
+      <button type="button" className="seg wide" aria-disabled={busy} onClick={busy ? undefined : reload}>
+        {t("collection.refresh")}
+      </button>
+    </div>
+  );
 
   return (
     <main className="page collection" aria-label={t("tab.collection")}>
       <PageHead icon={<Icon name="collection" size={22} />} title={t("tab.collection")} subtitle={t("page.collection.sub")}>
-        <button type="button" className="seg wide" aria-disabled={busy} onClick={busy ? undefined : reload}>
-          {t("collection.refresh")}
-        </button>
+        {collection && (
+          <div className="head-tabs" role="group" aria-label={t("collection.tabs")}>
+            {VIEWS.map((v) => (
+              <button key={v} type="button" aria-pressed={shown === v} onClick={() => setShown(v)}>
+                {t(`collection.${v}`)}
+              </button>
+            ))}
+          </div>
+        )}
       </PageHead>
       {collection ? (
-        <>
-          {(view!.issue || failed) && (
-            <p className="page-warn" role="status">
-              {t(view!.issue === "clientClosed" ? "collection.stale.closed" : "collection.stale.failed", {
-                name: account(collection),
-                date: dateFmt.format(collection.capturedAtMs),
-              })}
-            </p>
-          )}
-          <Browser collection={collection} catalog={catalog} />
-        </>
+        <Browser collection={collection} catalog={catalog} view={shown} notice={notice} />
       ) : view?.issue === "clientClosed" && !failed ? (
         <EmptyBox>
           <p role="status">{t("collection.closedEmpty")}</p>

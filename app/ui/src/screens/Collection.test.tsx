@@ -11,26 +11,33 @@ const idle = (lcu: "connected" | "disconnected" = "connected") =>
   sampleState({ lcu, phase: "idle", selection: null, stats: null, labels: null });
 const mk = () => fakeBridge(idle());
 
-function mount(bridge: FakeBridge) {
-  return render(
+async function open(bridge: FakeBridge = mk()) {
+  render(
     <BridgeContext.Provider value={bridge}>
       <App />
     </BridgeContext.Provider>,
   );
-}
-
-async function open(bridge: FakeBridge) {
-  mount(bridge);
   await userEvent.click(await screen.findByRole("button", { name: "Collection" }));
 }
+const ready = async (bridge?: FakeBridge) => {
+  await open(bridge);
+  await screen.findByRole("searchbox", { name: "Rechercher dans la collection" });
+};
 
 const cards = () => screen.queryAllByRole("listitem").filter((li) => li.classList.contains("col-card"));
 const names = () => cards().map((li) => li.querySelector("strong")!.textContent);
-const toSkins = () => userEvent.click(screen.getByRole("tab", { name: /Skins/ }));
-const press = (name: string) => userEvent.click(screen.getByRole("button", { name }));
+const card = (name: string) => cards().find((li) => li.querySelector("strong")!.textContent === name)!;
+const press = (name: string | RegExp) => userEvent.click(screen.getByRole("button", { name }));
+const tick = (name: RegExp) => userEvent.click(screen.getByRole("checkbox", { name }));
+const pick = (label: string, value: string) => userEvent.selectOptions(screen.getByRole("combobox", { name: label }), value);
+const options = (label: string) =>
+  within(screen.getByRole("combobox", { name: label }))
+    .getAllByRole("option")
+    .map((o) => o.textContent);
+const headings = () => screen.queryAllByRole("heading", { level: 2 }).map((h) => h.textContent);
 const search = () => screen.getByRole("searchbox");
 
-/** Beaucoup de skins d'Ahri, pour la pagination. */
+/** Beaucoup de skins sans date ni prix, pour le chargement progressif. */
 const many = (n: number) =>
   sampleCollection({
     skins: Array.from({ length: n }, (_, i) => ({
@@ -42,137 +49,214 @@ const many = (n: number) =>
       line: null,
       legacy: null,
       priceRp: null,
+      worlds: false,
+      acquiredAtMs: null,
     })),
   });
+const withCollection = (collection = many(3), issue: CollectionView["issue"] = null) => {
+  const bridge = mk();
+  bridge.getCollection.mockResolvedValue({ collection, issue });
+  return bridge;
+};
 
-afterEach(() => vi.useRealTimers());
+afterEach(() => {
+  vi.useRealTimers();
+  vi.unstubAllGlobals();
+});
 
-describe("Collection", () => {
-  it("s'ouvre depuis le menu avec les compteurs de progression", async () => {
-    await open(mk());
-    expect(await screen.findByRole("heading", { level: 1, name: "Collection" })).toBeInTheDocument();
-    const champions = await screen.findByRole("progressbar", { name: "Champions possédés" });
-    expect(champions).toHaveAttribute("value", "2");
-    expect(champions).toHaveAttribute("max", "4");
-    expect(screen.getByRole("progressbar", { name: "Skins possédés" })).toHaveAttribute("max", "4");
-    expect(screen.getAllByText("2 / 4")).toHaveLength(2);
+describe("Collection : en-tête et bandeau", () => {
+  it("s'ouvre sur les skins, avec la bascule Skins / Champions", async () => {
+    await ready();
+    expect(screen.getByRole("heading", { level: 1, name: "Collection" })).toBeInTheDocument();
+    const toggle = screen.getByRole("group", { name: "Contenu de la collection" });
+    expect(within(toggle).getAllByRole("button").map((b) => b.textContent)).toEqual(["Skins", "Champions"]);
+    expect(within(toggle).getByRole("button", { name: "Skins" })).toHaveAttribute("aria-pressed", "true");
   });
 
-  it("liste les champions par nom, et dit possédé ou manquant en toutes lettres", async () => {
-    await open(mk());
-    await screen.findByRole("tab", { name: /Champions/ });
-    expect(screen.getByRole("tab", { name: /Champions/ })).toHaveAttribute("aria-selected", "true");
-    expect(names()).toEqual(["Ahri", "Évelynn", "Jinx", "Thresh"]);
-    expect(cards()[0]).toHaveTextContent("Possédé");
-    expect(cards()[1]).toHaveTextContent("Manquant");
+  it("donne possédés / total, la complétion et la valeur au prix boutique", async () => {
+    await ready();
+    const banner = screen.getByRole("region", { name: "Progression" });
+    const bar = within(banner).getByRole("progressbar", { name: "Skins possédés" });
+    expect(bar).toHaveAttribute("value", "2");
+    expect(bar).toHaveAttribute("max", "4");
+    expect(banner).toHaveTextContent("2 / 4");
+    expect(banner).toHaveTextContent(/50,0\s%\scomplété/);
+    expect(banner).toHaveTextContent(/1\s350\sRP/);
+    expect(banner).toHaveTextContent("Valeur au prix boutique");
+    expect(banner).toHaveTextContent("1 sans prix");
+    await press("Champions");
+    expect(within(banner).getByRole("progressbar", { name: "Champions possédés" })).toHaveAttribute("max", "4");
+    expect(banner).not.toHaveTextContent("RP");
   });
 
-  it("passe aux skins au clic et aux flèches", async () => {
-    await open(mk());
-    await screen.findByRole("tab", { name: /Skins/ });
-    await toSkins();
-    expect(names()).toEqual(["Ahri des prés", "Ahri d'argent", "Évelynn d'été", "Jinx givrée"]);
-    expect(cards()[0]).toHaveTextContent("Épique");
-    expect(screen.getByRole("tabpanel")).toHaveAccessibleName(/Skins/);
-    await userEvent.keyboard("{ArrowLeft}");
-    expect(screen.getByRole("tab", { name: /Champions/ })).toHaveFocus();
-    expect(screen.getByRole("tab", { name: /Champions/ })).toHaveAttribute("aria-selected", "true");
-    expect(screen.getByRole("tab", { name: /Skins/ })).toHaveAttribute("tabindex", "-1");
-    await userEvent.keyboard("{End}");
-    expect(screen.getByRole("tab", { name: /Skins/ })).toHaveFocus();
-    await userEvent.keyboard("{Home}");
-    expect(screen.getByRole("tab", { name: /Champions/ })).toHaveFocus();
-    // La grille n'a rien de focalisable : le panneau l'est, pour la faire défiler au clavier.
-    expect(screen.getByRole("tabpanel")).toHaveAttribute("tabindex", "0");
+  it("sans prix boutique, aucune valeur n'est affichée", async () => {
+    await ready(withCollection());
+    expect(screen.getByRole("region", { name: "Progression" })).not.toHaveTextContent("RP");
+  });
+});
+
+describe("Collection : cartes et sections", () => {
+  it("range les skins par année d'acquisition, le plus récent d'abord", async () => {
+    await ready();
+    expect(headings()).toEqual(["Acquis en 2026", "Acquis en 2025", "Non possédés"]);
+    expect(names()).toEqual(["Jinx givrée", "Ahri des prés", "Ahri d'argent", "Évelynn d'été"]);
+    expect(screen.getByText("4 skins")).toBeInTheDocument();
   });
 
-  it("filtre les possédés et les manquants", async () => {
-    await open(mk());
-    await screen.findByRole("tab", { name: /Champions/ });
-    await press("Manquants");
-    expect(names()).toEqual(["Évelynn", "Thresh"]);
-    expect(screen.getByRole("button", { name: "Manquants" })).toHaveAttribute("aria-pressed", "true");
+  it("dit le prix, « Obtenu » ou « Manquant » en toutes lettres, et nomme la rareté", async () => {
+    await ready();
+    expect(card("Jinx givrée")).toHaveTextContent("Obtenu");
+    expect(card("Ahri des prés")).toHaveTextContent(/Possédé.*1\s350\sRP/);
+    expect(card("Ahri d'argent")).toHaveTextContent(/Manquant.*1\s820\sRP/);
+    expect(within(card("Ahri d'argent")).getByTitle("Légendaire")).toHaveTextContent("Légendaire");
+  });
+
+  it("sans date du client : pas de sections ni d'option d'année, tri par nom", async () => {
+    await ready(withCollection());
+    expect(headings()).toEqual([]);
+    expect(options("Grouper")).not.toContain("Année d'acquisition");
+    expect(options("Trier")).not.toContain("Date d'acquisition");
+    expect(names()).toEqual(["Skin 001", "Skin 002", "Skin 003"]);
+  });
+
+  it("groupe, trie, inverse le sens et change la taille", async () => {
+    await ready();
+    await pick("Grouper", "line");
+    expect(headings()).toEqual(["Argent", "Hiver", "Prairies"]);
+    await pick("Grouper", "none");
+    await pick("Trier", "name");
+    expect(names()).toEqual(["Ahri d'argent", "Ahri des prés", "Évelynn d'été", "Jinx givrée"]);
+    await press("Ordre croissant");
+    expect(names()[0]).toBe("Jinx givrée");
+    expect(screen.getByRole("button", { name: "Ordre décroissant" })).toBeInTheDocument();
+    await pick("Taille", "large");
+    expect(document.querySelector(".col-results")).toHaveClass("large");
+  });
+
+  it("montre le visuel vertical, à la demande, puis le portrait et les initiales", async () => {
+    await ready();
+    const img = () => card("Ahri des prés").querySelector("img");
+    await waitFor(() => expect(img()).toHaveAttribute("src", expect.stringContaining("/champion/loading/Ahri_1.jpg")));
+    expect(img()).toHaveAttribute("loading", "lazy");
+    fireEvent.error(img()!);
+    expect(img()!.getAttribute("src")).toMatch(/\/img\/champion\/Ahri\.png$/);
+    fireEvent.error(img()!);
+    expect(img()).toBeNull();
+    expect(card("Ahri des prés").querySelector(".col-noimg")).toHaveTextContent("A");
+  });
+
+  it("charge la suite à la demande, et repart du début quand un filtre change", async () => {
+    await ready(withCollection(many(200)));
+    expect(cards()).toHaveLength(60);
+    await press("Afficher plus");
+    expect(cards()).toHaveLength(120);
     await press("Possédés");
-    expect(names()).toEqual(["Ahri", "Jinx"]);
+    expect(cards()).toHaveLength(60);
+    await press("Afficher plus");
+    expect(cards()).toHaveLength(100);
+    expect(screen.queryByRole("button", { name: "Afficher plus" })).toBeNull();
+    // Le bouton disparu ne renvoie pas le clavier au début de la page.
+    expect(document.activeElement).toBe(screen.getByText("Tout est affiché."));
+  });
+
+  it("charge la suite toute seule quand la fin approche", async () => {
+    let reach: () => void = () => {};
+    vi.stubGlobal(
+      "IntersectionObserver",
+      class {
+        constructor(cb: (e: { isIntersecting: boolean }[]) => void) {
+          reach = () => cb([{ isIntersecting: true }]);
+        }
+        observe() {}
+        disconnect() {}
+      },
+    );
+    await ready(withCollection(many(200)));
+    act(() => reach());
+    expect(cards()).toHaveLength(120);
+  });
+});
+
+describe("Collection : filtres", () => {
+  it("chaque valeur donne son compte possédés / total", async () => {
+    await ready();
+    expect(options("Champion")).toEqual(["Tous les champions", "Ahri (1/2)", "Évelynn (0/1)", "Jinx (1/1)"]);
+    expect(options("Série")).toEqual(["Toutes les séries", "Argent (0/1)", "Hiver (1/1)", "Prairies (1/2)"]);
+    const rarity = screen.getByRole("group", { name: "Rareté" });
+    expect(within(rarity).getAllByRole("checkbox").map((c) => c.closest("label")!.textContent)).toEqual([
+      "Standard1/1",
+      "Épique1/2",
+      "Légendaire0/1",
+    ]);
+    expect(screen.getByRole("checkbox", { name: /Worlds/ }).closest("label")).toHaveTextContent("1/2");
+    const availability = screen.getByRole("group", { name: "Disponibilité" });
+    expect(within(availability).getByRole("checkbox", { name: /Courant/ }).closest("label")).toHaveTextContent("2/3");
+    expect(within(availability).getByRole("checkbox", { name: /Héritage/ }).closest("label")).toHaveTextContent("0/1");
+  });
+
+  it("les cases d'un même groupe s'additionnent, les groupes se croisent", async () => {
+    await ready();
+    await tick(/Épique/);
+    await tick(/Standard/);
+    expect(names().sort()).toEqual(["Ahri des prés", "Jinx givrée", "Évelynn d'été"].sort());
+    await tick(/Worlds/);
+    expect(names()).toEqual(["Jinx givrée"]);
+    await tick(/Héritage/);
+    expect(screen.getByText("Rien ne correspond à ces filtres.")).toBeInTheDocument();
+  });
+
+  it("compte les filtres actifs et les réinitialise tous", async () => {
+    await ready();
+    const count = () => screen.getByTestId("col-active").textContent;
+    const reset = screen.getByRole("button", { name: "Réinitialiser" });
+    expect(count()).toBe("0");
+    expect(reset).toHaveAttribute("aria-disabled", "true");
+    await press("Manquants");
+    await pick("Champion", "103");
+    await tick(/Légendaire/);
+    await userEvent.type(search(), "ahri");
+    expect(count()).toBe("4");
+    expect(names()).toEqual(["Ahri d'argent"]);
+    await userEvent.click(reset);
+    expect(count()).toBe("0");
+    expect(names()).toHaveLength(4);
+    expect(search()).toHaveValue("");
   });
 
   it("cherche sans tenir compte des accents ni de la casse, par skin ou par champion", async () => {
-    await open(mk());
-    await screen.findByRole("tab", { name: /Champions/ });
+    await ready();
     await userEvent.type(search(), "EVE");
-    expect(names()).toEqual(["Évelynn"]);
-    await toSkins();
     expect(names()).toEqual(["Évelynn d'été"]);
     await userEvent.clear(search());
     await userEvent.type(search(), "jinx");
     expect(names()).toEqual(["Jinx givrée"]);
-    await userEvent.type(search(), "zzz");
-    expect(screen.getByText("Rien ne correspond à ces filtres.")).toBeInTheDocument();
-  });
-
-  const facet = (name: string) => screen.getByRole("combobox", { name });
-  const options = (name: string) => within(facet(name)).getAllByRole("option").map((o) => o.textContent);
-  const openSkins = async (bridge = mk()) => {
-    await open(bridge);
-    await screen.findByRole("tab", { name: /Skins/ });
-    await toSkins();
-  };
-
-  it("chaque filtre de skins donne le compte possédés / total de chaque valeur", async () => {
-    await openSkins();
-    expect(options("Champion")).toEqual(["Tous", "Ahri (1/2)", "Évelynn (0/1)", "Jinx (1/1)"]);
-    expect(options("Gamme")).toEqual(["Toutes", "Argent (0/1)", "Hiver (1/1)", "Prairies (1/2)"]);
-    // La rareté va de la plus courante à la plus rare, pas par ordre alphabétique.
-    expect(options("Rareté")).toEqual(["Toutes", "Standard (1/1)", "Épique (1/2)", "Légendaire (0/1)"]);
-    expect(options("Disponibilité")).toEqual(["Toutes", "Courant (2/3)", "Héritage (0/1)"]);
-  });
-
-  it("combine les filtres de skins, qui ne touchent pas l'onglet Champions", async () => {
-    await openSkins();
-    await userEvent.selectOptions(facet("Rareté"), "epic");
-    expect(names()).toEqual(["Ahri des prés", "Évelynn d'été"]);
-    await userEvent.selectOptions(facet("Champion"), "103");
-    expect(names()).toEqual(["Ahri des prés"]);
-    await userEvent.selectOptions(facet("Champion"), "");
-    await userEvent.selectOptions(facet("Rareté"), "");
-    await userEvent.selectOptions(facet("Gamme"), "Prairies");
-    expect(names()).toEqual(["Ahri des prés", "Évelynn d'été"]);
-    await userEvent.selectOptions(facet("Gamme"), "");
-    await userEvent.selectOptions(facet("Disponibilité"), "legacy");
-    expect(names()).toEqual(["Ahri d'argent"]);
-    await userEvent.click(screen.getByRole("tab", { name: /Champions/ }));
-    expect(names()).toHaveLength(4);
-    expect(screen.queryByRole("combobox")).toBeNull();
   });
 
   it("n'affiche pas un filtre dont le client ne donne aucune valeur", async () => {
-    const bridge = mk();
-    bridge.getCollection.mockResolvedValue({ collection: many(3), issue: null });
-    await openSkins(bridge);
-    expect(facet("Champion")).toBeInTheDocument();
-    for (const name of ["Gamme", "Rareté", "Disponibilité"]) expect(screen.queryByRole("combobox", { name })).toBeNull();
+    await ready(withCollection());
+    expect(screen.getByRole("combobox", { name: "Champion" })).toBeInTheDocument();
+    expect(screen.queryByRole("combobox", { name: "Série" })).toBeNull();
+    expect(screen.queryByRole("group", { name: "Rareté" })).toBeNull();
+    expect(screen.queryByRole("group", { name: "Disponibilité" })).toBeNull();
+    expect(screen.queryByRole("checkbox", { name: /Worlds/ })).toBeNull();
   });
 
-  it("estime la valeur des skins possédés au prix boutique, en disant ce qui manque", async () => {
-    await open(mk());
-    const card = (await screen.findByText("Valeur estimée au prix boutique")).closest("div")!;
-    expect(card).toHaveTextContent(/1\s350 RP/);
-    expect(card).toHaveTextContent("1 skin possédé compté, 1 sans prix boutique");
-  });
-
-  it("sans prix boutique, aucune valeur n'est affichée", async () => {
-    const bridge = mk();
-    bridge.getCollection.mockResolvedValue({ collection: many(3), issue: null });
-    await open(bridge);
-    await screen.findByRole("tab", { name: /Skins/ });
-    expect(screen.queryByText("Valeur estimée au prix boutique")).toBeNull();
+  it("l'onglet Champions garde recherche, possession et poste seulement", async () => {
+    await ready();
+    await press("Champions");
+    expect(screen.queryByRole("combobox", { name: "Champion" })).toBeNull();
+    expect(screen.queryAllByRole("checkbox")).toEqual([]);
+    expect(headings()).toEqual(["Acquis en 2024", "Date d'acquisition inconnue", "Non possédés"]);
+    expect(names()).toEqual(["Ahri", "Jinx", "Évelynn", "Thresh"]);
+    await press("Manquants");
+    expect(names()).toEqual(["Évelynn", "Thresh"]);
   });
 
   it("filtre par poste d'après la tier list", async () => {
     const bridge = mk();
-    await open(bridge);
+    await ready(bridge);
+    await press("Champions");
     await press("Support");
-    // Tier list d'exemple : Ahri est jouée mid et support, les autres non.
     expect(names()).toEqual(["Ahri"]);
     expect(bridge.getTierlist).toHaveBeenCalledWith(null, null, null, null);
   });
@@ -180,58 +264,25 @@ describe("Collection", () => {
   it("sans serveur de stats, le filtre de poste laisse la place à une note", async () => {
     const bridge = mk();
     bridge.getTierlist.mockRejectedValue("unreachable");
-    await open(bridge);
+    await ready(bridge);
     expect(await screen.findByText(/Filtre par poste indisponible/)).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Support" })).toBeNull();
     expect(names()).toHaveLength(4);
   });
+});
 
-  it("pagine par 60 et revient à la première page quand un filtre change", async () => {
-    const bridge = mk();
-    bridge.getCollection.mockResolvedValue({ collection: many(130), issue: null });
-    await open(bridge);
-    await screen.findByRole("tab", { name: /Skins/ });
-    await toSkins();
-    expect(cards()).toHaveLength(60);
-    expect(screen.getByText("Page 1 / 3")).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Page précédente" })).toHaveAttribute("aria-disabled", "true");
-    await press("Page suivante");
-    await press("Page suivante");
-    expect(cards()).toHaveLength(10);
-    expect(names()[0]).toBe("Skin 121");
-    // Le bouton en butée reste atteignable : le clavier ne perd pas sa place.
-    const next = screen.getByRole("button", { name: "Page suivante" });
-    expect(next).toHaveAttribute("aria-disabled", "true");
-    expect(next).toHaveFocus();
-    await userEvent.keyboard("{Enter}");
-    expect(screen.getByText("Page 3 / 3")).toBeInTheDocument();
-    await press("Possédés");
-    expect(screen.getByText("Page 1 / 2")).toBeInTheDocument();
-  });
-
-  it("charge les images à la demande et se replie sur le portrait puis sur les initiales", async () => {
-    await open(mk());
-    await screen.findByRole("tab", { name: /Skins/ });
-    await toSkins();
-    const img = () => cards()[0]!.querySelector("img");
-    await waitFor(() => expect(img()).toHaveAttribute("src", expect.stringContaining("/champion/tiles/Ahri_1.jpg")));
-    expect(img()).toHaveAttribute("loading", "lazy");
-    fireEvent.error(img()!);
-    expect(img()!.getAttribute("src")).toMatch(/\/img\/champion\/Ahri\.png$/);
-    fireEvent.error(img()!);
-    expect(img()).toBeNull();
-    expect(cards()[0]!.querySelector(".col-noimg")).toHaveTextContent("A");
-  });
-
-  it("client fermé : montre la dernière collection lue, avec sa date et son compte", async () => {
+describe("Collection : états", () => {
+  it("client fermé : montre la dernière collection lue, datée, et propose de relire", async () => {
     const bridge = fakeBridge(idle("disconnected"));
     bridge.getCollection.mockResolvedValue({ collection: sampleCollection(), issue: "clientClosed" });
-    await open(bridge);
-    const note = await screen.findByRole("status", { name: "" });
-    expect(note).toHaveTextContent("Client League fermé");
+    await ready(bridge);
+    const note = screen.getByText(/Client League fermé/);
     expect(note).toHaveTextContent("Lavande#EUW");
     expect(note).toHaveTextContent("20 décembre 2026");
-    expect(names()).toHaveLength(4);
+    const before = bridge.getCollection.mock.calls.length;
+    await press("Actualiser");
+    expect(bridge.getCollection.mock.calls.length).toBe(before + 1);
+    expect(cards()).toHaveLength(4);
   });
 
   it("client fermé sans collection gardée : explique quoi faire", async () => {
@@ -239,7 +290,7 @@ describe("Collection", () => {
     bridge.getCollection.mockResolvedValue({ collection: null, issue: "clientClosed" });
     await open(bridge);
     expect(await screen.findByText(/Ouvre le client League/)).toBeInTheDocument();
-    expect(screen.queryByRole("tablist")).toBeNull();
+    expect(screen.queryByRole("searchbox", { name: "Rechercher dans la collection" })).toBeNull();
   });
 
   it("relit quand le client s'ouvre", async () => {
@@ -248,16 +299,19 @@ describe("Collection", () => {
     await open(bridge);
     await screen.findByText(/Ouvre le client League/);
     act(() => bridge.emit(idle("connected")));
-    expect(await screen.findByRole("tab", { name: /Champions/ })).toBeInTheDocument();
+    expect(await screen.findByRole("searchbox", { name: "Rechercher dans la collection" })).toBeInTheDocument();
   });
 
-  it("lecture impossible : message et nouvel essai à la demande", async () => {
+  it("lecture impossible ou commande en échec : message et nouvel essai", async () => {
     const bridge = mk();
     bridge.getCollection.mockResolvedValueOnce({ collection: null, issue: "readFailed" });
     await open(bridge);
     expect(await screen.findByRole("alert")).toHaveTextContent("ne donne pas encore ta collection");
+    bridge.getCollection.mockRejectedValueOnce("boom");
     await press("Réessayer");
-    expect(await screen.findByRole("tab", { name: /Champions/ })).toBeInTheDocument();
+    await waitFor(() => expect(screen.getByRole("alert")).toHaveTextContent("n'a pas pu être lue"));
+    await press("Réessayer");
+    expect(await screen.findByRole("searchbox", { name: "Rechercher dans la collection" })).toBeInTheDocument();
   });
 
   it("réessaie seul trois fois quand l'inventaire n'est pas prêt", async () => {
@@ -266,30 +320,8 @@ describe("Collection", () => {
     bridge.getCollection.mockResolvedValue({ collection: null, issue: "readFailed" });
     await open(bridge);
     await screen.findByRole("alert");
-    const calls = () => bridge.getCollection.mock.calls.length;
-    const first = calls();
+    const first = bridge.getCollection.mock.calls.length;
     for (let i = 0; i < 6; i++) await act(() => vi.advanceTimersByTimeAsync(10_000));
-    expect(calls()).toBe(first + 3);
-  });
-
-  it("garde l'écran utilisable quand la commande échoue", async () => {
-    const bridge = mk();
-    bridge.getCollection.mockRejectedValueOnce("boom");
-    await open(bridge);
-    expect(await screen.findByRole("alert")).toBeInTheDocument();
-    await press("Réessayer");
-    expect(await screen.findByRole("tab", { name: /Champions/ })).toBeInTheDocument();
-  });
-
-  it("« Actualiser » relit sans vider la page", async () => {
-    const bridge = mk();
-    await open(bridge);
-    await screen.findByRole("tab", { name: /Champions/ });
-    let release: (v: CollectionView) => void = () => {};
-    bridge.getCollection.mockReturnValueOnce(new Promise((r) => (release = r)));
-    await press("Actualiser");
-    expect(names()).toHaveLength(4);
-    act(() => release({ collection: sampleCollection({ champions: [{ id: 103, name: "Ahri", owned: true }] }), issue: null }));
-    await waitFor(() => expect(within(screen.getByRole("tabpanel")).getAllByRole("listitem")).toHaveLength(1));
+    expect(bridge.getCollection.mock.calls.length).toBe(first + 3);
   });
 });

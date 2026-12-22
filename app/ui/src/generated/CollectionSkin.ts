@@ -20,4 +20,8 @@ legacy: boolean | null,
 /**
  * Current base price in the client's shop, in RP. Not what was paid.
  */
-priceRp: number | null, };
+priceRp: number | null, acquiredAtMs: number | null, 
+/**
+ * Belongs to one of the World Championship skin lines.
+ */
+worlds: boolean, };
