@@ -187,7 +187,7 @@ export default function TierList({ state, catalog, onSettings, onChampion }: Tab
           )}
           <p className="tl-foot">
             {t("tierlist.sub", { patch: data.patch, n: count(data.matches) })}
-            {data.previousPatch === null && <> {t("tierlist.noPrevious")}</>}
+            {data.previousPatch === null && <>. {t("tierlist.noPrevious")}</>}
           </p>
         </>
       )}

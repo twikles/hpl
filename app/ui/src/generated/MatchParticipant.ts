@@ -102,9 +102,14 @@ quadraKills: number,
  */
 pentaKills: number, 
 /**
- * Plus longue série d'éliminations rapprochées.
+ * Plus gros multi-kill (éliminations rapprochées).
  */
 largestMultiKill: number, 
+/**
+ * Plus longue série d'éliminations sans mourir ; absente des parties
+ * gardées avant que le serveur la lise.
+ */
+largestKillingSpree: number | null, 
 /**
  * A pris le premier sang.
  */

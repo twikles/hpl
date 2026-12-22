@@ -1,13 +1,16 @@
-import { act, render, screen, within } from "@testing-library/react";
+import { act, cleanup, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import { BridgeContext } from "../bridge";
 import { sampleCatalog, sampleHistory, sampleRecap, sampleState } from "../fixtures";
 import type { AppState } from "../generated/AppState";
 import type { PlayerScore } from "../generated/PlayerScore";
 import type { TabProps } from "../tabs";
 import { fakeBridge, type FakeBridge } from "../testing";
-import Recap from "./Recap";
+import Recap, { forgetScores } from "./Recap";
+import { TABS } from "../tabs";
+
+beforeEach(forgetScores);
 
 const props = (over: Partial<AppState> = {}): TabProps => ({
   state: sampleState({ lcu: "connected", phase: "idle", selection: null, ...over }),
@@ -193,5 +196,42 @@ describe("Récap", () => {
     const card = screen.getByRole("region", { name: "Points de ligue" });
     expect(within(card).getByText("\u2192")).toHaveAttribute("aria-hidden", "true");
     expect(within(card).getByText("puis")).toHaveClass("sr-only");
+  });
+});
+
+describe("Récap : chargement et note gardée", () => {
+  it("sans catalogue : des blocs d'attente, aucun identifiant brut", async () => {
+    const bridge = fakeBridge(null);
+    render(
+      <BridgeContext.Provider value={bridge}>
+        <Recap {...props()} catalog={null} />
+      </BridgeContext.Provider>,
+    );
+    act(() => bridge.emitRecap(sampleRecap({ championId: 41, items: [1018, 3508] })));
+    const main = screen.getByRole("main");
+    expect(main.textContent).not.toMatch(/#41|1018|3508/);
+    expect(main.querySelectorAll(".skel").length).toBeGreaterThan(2);
+  });
+
+  it("une note déjà calculée reste affichée quand le serveur ne la redonne pas", async () => {
+    const recap = sampleRecap({ gameId: 4242 });
+    const bridge = fakeBridge(null);
+    withScore(bridge, "EUW1_4242");
+    setup(bridge);
+    act(() => bridge.emitRecap(recap));
+    expect(await screen.findByText("3e de la partie")).toBeInTheDocument();
+    cleanup();
+    const later = fakeBridge(null);
+    later.getHistory.mockRejectedValue("unreachable");
+    setup(later);
+    act(() => later.emitRecap(recap));
+    expect(await screen.findByText("3e de la partie")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Réessayer" })).not.toBeInTheDocument();
+  });
+});
+
+describe("Récap : catalogue", () => {
+  it("l'onglet demande le catalogue des noms et des images", () => {
+    expect(TABS.find((d) => d.id === "recap")).toMatchObject({ usesCatalog: true });
   });
 });

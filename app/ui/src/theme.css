@@ -2406,3 +2406,12 @@ button.gd-name:hover { color: var(--acc); }
 .mu-chips { animation: fade-in 260ms var(--ease) both; }
 .mu-picker { animation: rise 180ms var(--ease) both; }
 .matchups .page-empty { align-self: stretch; }
+
+/* ---- Corrections de finition ---- */
+.body > main.page { scrollbar-gutter: stable; }
+.app .sidebar button.nav-sub { display: block; width: 100%; border: 0; background: transparent; text-align: left; cursor: pointer; }
+.app .sidebar button.nav-sub:hover { color: var(--text); background: var(--acc-06); }
+.sidebar.collapsed button.nav-sub { display: none; }
+.sx-bar.none { background: var(--line); }
+.skel.recap-name { width: 120px; height: 16px; }
+.skel.recap-item { width: 100%; height: 100%; min-width: 32px; min-height: 32px; }

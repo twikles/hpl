@@ -80,7 +80,7 @@ export const TABS = [
   { id: "ladder", section: "hpl", icon: "trophy", labelKey: "tab.ladder", component: Ladder },
   { id: "matchups", section: "hpl", icon: "versus", labelKey: "tab.matchups", component: Matchups, usesCatalog: true },
   { id: "live", section: "game", icon: "live", labelKey: "tab.live", component: Live, usesPlayer: true },
-  { id: "recap", section: "game", icon: "recap", labelKey: "tab.recap", component: Recap },
+  { id: "recap", section: "game", icon: "recap", labelKey: "tab.recap", component: Recap, usesCatalog: true },
   { id: "champion", section: "hpl", icon: "champion", labelKey: "tab.champion", component: Champion, hidden: true, parent: "tierlist", usesCatalog: true },
   { id: "settings", section: "players", icon: "settings", labelKey: "tab.settings", component: Settings, usesCatalog: true },
 ] as const satisfies readonly TabDef[];

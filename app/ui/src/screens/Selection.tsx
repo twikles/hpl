@@ -121,7 +121,7 @@ export default function Selection({ state, catalog }: TabProps) {
       {draft && <Teams draft={draft} catalog={catalog} entries={entries} loading={loading} axesOf={axesOf} />}
       {!selection ? (
         <EmptyBox pulse>
-          <p>{t("selection.waiting")}</p>
+          <p>{t("selection.choose")}</p>
         </EmptyBox>
       ) : (
         <div className="sx-grid">
@@ -146,28 +146,21 @@ export default function Selection({ state, catalog }: TabProps) {
               failed={importFailed}
               onImport={onImport}
             />
+            {state.statsCached && (
+              <p className="banner" role="status">
+                {t("draft.cached")}
+              </p>
+            )}
             <Runes state={state} stats={stats} catalog={catalog} kit={kit} onRetry={onImport} />
           </div>
-          {stats ? (
-            <Loadout
-              state={state}
-              stats={stats}
-              details={details}
-              catalog={catalog}
-              flashKey={settings?.flashKey ?? null}
-              onSwap={() => save({ flashKey: settings?.flashKey === "D" ? "F" : "D" })}
-            />
-          ) : (
-            <div className="sx-loadout" aria-hidden="true">
-              {state.loading && (
-                <>
-                  <span className="skel block" />
-                  <span className="skel block" />
-                  <span className="skel block" />
-                </>
-              )}
-            </div>
-          )}
+          <Loadout
+            state={state}
+            stats={stats}
+            details={details}
+            catalog={catalog}
+            flashKey={settings?.flashKey ?? null}
+            onSwap={() => save({ flashKey: settings?.flashKey === "D" ? "F" : "D" })}
+          />
         </div>
       )}
     </main>

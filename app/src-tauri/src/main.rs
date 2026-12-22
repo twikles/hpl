@@ -93,6 +93,7 @@ fn initial_state(bracket: TierRange) -> AppState {
         patch: None,
         bracket: bracket.min,
         bracket_max: bracket.max,
+        stats_cached: false,
         draft: None,
         build_choice: Default::default(),
     }
@@ -211,6 +212,11 @@ async fn run_core(
         .ok()
         .map(|d| d.join("ddragon.json"));
     tokio::spawn(load_static_data(data_tx, cache));
+    let builds = app
+        .path()
+        .app_config_dir()
+        .ok()
+        .map(|d| d.join("builds.json"));
     let discover: Discover = Arc::new(|| -> BoxFuture<'static, Option<LcuCredentials>> {
         Box::pin(discover_credentials())
     });
@@ -225,6 +231,7 @@ async fn run_core(
         Arc::new(LcuRank),
         data,
         settings,
+        builds,
     );
     loop {
         let current = rx.borrow_and_update().clone();

@@ -152,6 +152,9 @@ pub struct AppState {
     /// Palier maximum inclus de la tranche demandée (Auto), `null` sans borne.
     #[serde(default)]
     pub bracket_max: Option<Tier>,
+    /// Les stats affichées sont les dernières reçues : le serveur ne répond pas.
+    #[serde(default)]
+    pub stats_cached: bool,
     /// Équipes et minuteur pendant la sélection ; `None` en dehors.
     #[serde(default)]
     pub draft: Option<Draft>,

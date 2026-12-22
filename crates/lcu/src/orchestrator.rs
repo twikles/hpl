@@ -5,6 +5,7 @@ use crate::champselect::{assigned_champion, derive_draft, derive_selection, ASSI
 use crate::client::{LcuClient, LcuError};
 use crate::connection::LcuEvent;
 use crate::static_data::StaticData;
+use crate::stats_cache::StatsCache;
 use crate::stats_client::{StatsError, StatsSource};
 use hpl_shared::{
     AppState, BuildChoice, ChampionStats, FlashKey, GameflowPhase, ImportParts, ImportResult,
@@ -13,6 +14,7 @@ use hpl_shared::{
 use serde_json::Value;
 use std::collections::HashSet;
 use std::future::Future;
+use std::path::PathBuf;
 use std::sync::{Arc, RwLock};
 use std::time::Duration;
 use tokio::sync::{mpsc, watch};
@@ -114,6 +116,7 @@ pub type ImporterFactory<I> = Arc<dyn Fn(LcuClient) -> I + Send + Sync>;
 /// state receiver is dropped. `data` may start empty ([`StaticData::default`])
 /// and be filled later: labels are recomputed whenever it changes.
 /// `rank` reads the player's solo/duo tier, used by the « Auto » rank bracket.
+#[allow(clippy::too_many_arguments)] // une source par dépendance, remplaçable en test
 pub fn spawn_orchestrator<S, I, R>(
     events: mpsc::Receiver<LcuEvent>,
     commands: mpsc::Receiver<Command>,
@@ -122,6 +125,7 @@ pub fn spawn_orchestrator<S, I, R>(
     rank: Arc<R>,
     mut data: watch::Receiver<Arc<StaticData>>,
     settings: Arc<RwLock<Settings>>,
+    cache: Option<PathBuf>,
 ) -> watch::Receiver<AppState>
 where
     S: StatsSource + 'static,
@@ -160,6 +164,7 @@ where
         assigned_deadline: None,
         stats,
         importer_for,
+        cache: StatsCache::open(cache),
         data: current,
         settings,
         fetch_tx,
@@ -178,6 +183,7 @@ fn initial_state(bracket: TierRange) -> AppState {
         role: None,
         stats: None,
         stats_error: None,
+        stats_cached: false,
         loading: false,
         last_import: None,
         labels: None,
@@ -196,6 +202,8 @@ type Target = (u32, Option<Role>);
 type Fetched = (u64, Result<ChampionStats, StatsError>);
 
 struct Orchestrator<S, I, R> {
+    /// Derniers builds reçus, servis quand le serveur ne répond pas.
+    cache: StatsCache,
     app: AppState,
     /// Player's solo/duo tier (last read from the client); `None` = unranked
     /// or unknown.
@@ -492,6 +500,7 @@ where
         self.retries = 0;
         self.app.stats = None;
         self.app.stats_error = None;
+        self.app.stats_cached = false;
         self.app.build_choice = BuildChoice::default();
         match target {
             None => {
@@ -573,25 +582,44 @@ where
             return; // stale: the selection moved on since this fetch started
         }
         self.app.loading = false;
+        let Some((champion, role)) = self.target else {
+            return;
+        };
+        let bracket = self.fetched_bracket.unwrap_or_else(|| self.bracket());
         match result {
             Ok(stats) => {
                 self.retries = 0;
-                self.app.labels = Some(self.data.labels_for(stats.champion_id, Some(&stats)));
-                self.app.patch = Some(stats.patch.clone());
-                self.app.stats = Some(stats);
-                self.app.stats_error = None;
-                self.maybe_auto_import();
+                self.cache.put(role, bracket, &stats);
+                self.show(stats, false);
             }
             Err(StatsError(kind)) => {
-                self.app.stats = None;
-                self.app.stats_error = Some(kind);
-                if matches!(kind, StatsErrorKind::Unreachable | StatsErrorKind::Server) {
+                let away = matches!(kind, StatsErrorKind::Unreachable | StatsErrorKind::Server);
+                if away {
                     let delay = RETRY_BACKOFF[self.retries.min(RETRY_BACKOFF.len() - 1)];
                     self.retries += 1;
                     self.next_fetch = Some(Instant::now() + delay);
                 }
+                // Serveur absent : le dernier build connu vaut mieux que rien.
+                // Un refus (clé, pas de données) n'est jamais masqué.
+                match self.cache.get(champion, role, bracket).filter(|_| away) {
+                    Some(stats) => self.show(stats, true),
+                    None => {
+                        self.app.stats = None;
+                        self.app.stats_cached = false;
+                        self.app.stats_error = Some(kind);
+                    }
+                }
             }
         }
+    }
+
+    fn show(&mut self, stats: ChampionStats, cached: bool) {
+        self.app.labels = Some(self.data.labels_for(stats.champion_id, Some(&stats)));
+        self.app.patch = Some(stats.patch.clone());
+        self.app.stats = Some(stats);
+        self.app.stats_cached = cached;
+        self.app.stats_error = None;
+        self.maybe_auto_import();
     }
 
     /// Current stats if they belong to the selected champion.
@@ -917,6 +945,7 @@ mod tests {
                 rank.clone(),
                 data_rx,
                 settings.clone(),
+                None,
             );
             H {
                 ev,
@@ -1271,6 +1300,53 @@ mod tests {
         assert_eq!(s.labels.unwrap().champion_name, "Orianna");
         assert!(!s.loading);
         assert_eq!(h.rec.imports(), vec![(61, Role::Mid, "Orianna".into())]);
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn an_unreachable_server_falls_back_to_the_last_known_build_and_retries() {
+        let h = H::new(false);
+        h.connect().await;
+        h.session(103, true).await;
+        settle().await;
+        assert!(!h.now().stats_cached);
+        h.send(LcuEvent::Session(None)).await;
+        h.stats
+            .errors
+            .lock()
+            .unwrap()
+            .insert(103, StatsErrorKind::Unreachable);
+        h.session(103, true).await;
+        settle().await;
+        let s = h.now();
+        assert_eq!(s.stats.as_ref().unwrap().champion_id, 103);
+        assert!(s.stats_cached, "said to be the last known build");
+        assert_eq!(s.stats_error, None);
+        // The known build can be imported while the server is away.
+        h.command(Command::ImportNow).await;
+        settle().await;
+        assert_eq!(h.rec.imports().len(), 1);
+        // The server comes back: the retry replaces the cached build.
+        h.stats.errors.lock().unwrap().clear();
+        sleep_ms(20_000).await;
+        assert!(!h.now().stats_cached);
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn a_refusal_is_never_hidden_by_the_cache() {
+        let h = H::new(false);
+        h.connect().await;
+        h.session(103, true).await;
+        settle().await;
+        h.send(LcuEvent::Session(None)).await;
+        h.stats
+            .errors
+            .lock()
+            .unwrap()
+            .insert(103, StatsErrorKind::Unauthorized);
+        h.session(103, true).await;
+        settle().await;
+        assert!(h.now().stats.is_none());
+        assert_eq!(h.now().stats_error, Some(StatsErrorKind::Unauthorized));
     }
 
     #[tokio::test(start_paused = true)]

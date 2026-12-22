@@ -57,7 +57,19 @@ function Timer({ draft }: { draft: Draft }) {
 function Estimate({ draft, entries }: { draft: Draft; entries: TierEntry[] }) {
   const mine = teamWinRate(draft.allies, entries);
   const theirs = teamWinRate(draft.enemies, entries);
-  if (!mine || !theirs) return null;
+  // La place est gardée même sans chiffres : les cartes ne bougent pas quand ils arrivent.
+  if (!mine || !theirs)
+    return (
+      <section className="sx-estimate" aria-label={t("draft.estimate")}>
+        <h2>{t("draft.estimateTitle")}</h2>
+        <div className="sx-versus">
+          <strong className="mine">—</strong>
+          <div className="sx-bar none" aria-hidden="true" />
+          <strong className="theirs">—</strong>
+        </div>
+        <small>{t("draft.estimateNone")}</small>
+      </section>
+    );
   const share = mine.winRate / (mine.winRate + theirs.winRate);
   return (
     <section className="sx-estimate" aria-label={t("draft.estimate")}>

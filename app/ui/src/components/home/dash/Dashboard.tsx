@@ -21,7 +21,7 @@ import { useLinkedSeasons } from "../../season/linked-seasons";
 import { useSeasonStats } from "../../season/useSeasonStats";
 import RoleIcon from "../../tierlist/RoleIcon";
 import Art from "./Art";
-import { regionLabel, seasonYear, splashOf } from "./dash-data";
+import { inSeason, regionLabel, seasonYear, splashOf } from "./dash-data";
 import { championsLine, recentSource, seasonChampions, seasonRoles, seasonSource, usableSeason } from "./dash-season";
 import DashMoments from "./DashMoments";
 import DashSpotlight from "./DashSpotlight";
@@ -65,10 +65,14 @@ export default function Dashboard({ profile, catalog, source, meta, onNavigate, 
   const puuid = profile.puuid;
   const ready = history.status === "ready" ? history : null;
 
+  const season = useSeasonStats(puuid, QUEUE_IDS[queue]);
+  const seasonStart = season.stats?.import.seasonStart;
+
   const data = useMemo(() => {
     // La file se filtre sur les parties déjà chargées : changer de file ne coûte aucun appel.
     const ids: readonly number[] | null = QUEUE_IDS[queue];
-    const played = recentMatches(ready?.matches ?? [], puuid, Infinity);
+    // La saison affichée en tête vaut pour tout l'écran : les parties d'avant n'y sont pas.
+    const played = inSeason(recentMatches(ready?.matches ?? [], puuid, Infinity), seasonStart);
     const all = played.filter((m) => ids === null || ids.includes(m.queueId));
     const window = all.slice(0, WINDOW);
     const last = window.at(-1);
@@ -85,9 +89,8 @@ export default function Dashboard({ profile, catalog, source, meta, onNavigate, 
       strong: strongPoint(picked, ready?.scores, puuid),
       tiles: buildTiles(gamesOf(picked, puuid, ready?.scores)),
     };
-  }, [ready, puuid, role, queue]);
+  }, [ready, puuid, role, queue, seasonStart]);
 
-  const season = useSeasonStats(puuid, QUEUE_IDS[queue]);
   useLinkedSeasons(useBridge(), useAccounts()?.state?.accounts ?? NO_ACCOUNTS, puuid);
   const full = usableSeason(season.stats, data.windowCount);
   // La saison n'est pas détaillée par rôle et champion à la fois : un rôle choisi ramène aux dernières parties.

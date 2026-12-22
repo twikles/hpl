@@ -121,6 +121,7 @@ export function statGroups(m: MatchSummary): StatGroup[] {
       row("assists", "game.row.assists", (p) => p.assists, String),
       row("kda", "game.row.kda", (p) => (p.kills + p.assists) / Math.max(1, p.deaths), (_, p) => kdaRatio(p.kills, p.deaths, p.assists)),
       row("kp", "game.row.kp", (p) => share(p.kills + p.assists, team(p).kills), percent),
+      row("largestSpree", "extstats.largestSpree", (p) => (hasExtended(p) ? p.largestKillingSpree : null), String),
       row("largestMulti", "extstats.largestMulti", ext((p) => p.largestMultiKill), String),
       row("doubles", "extstats.doubles", ext((p) => p.doubleKills), String),
       row("triples", "extstats.triples", ext((p) => p.tripleKills), String),
