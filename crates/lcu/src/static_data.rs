@@ -4,6 +4,7 @@
 use hpl_shared::{Ability, Catalog, ChampionStats, Labels, RuneTree};
 use serde_json::Value;
 use std::collections::HashMap;
+use std::path::Path;
 use std::time::Duration;
 
 const DEFAULT_BASE: &str = "https://ddragon.leagueoflegends.com";
@@ -35,6 +36,38 @@ struct Champion {
     name: String,
 }
 
+/// The documents as downloaded, kept on disk between two runs.
+#[derive(serde::Serialize, serde::Deserialize)]
+struct Docs {
+    version: String,
+    champion: Value,
+    runes: Value,
+    items: Value,
+    summoner: Value,
+}
+
+impl Docs {
+    fn build(&self) -> StaticData {
+        StaticData::from_json(
+            self.version.clone(),
+            &self.champion,
+            &self.runes,
+            &self.items,
+            &self.summoner,
+        )
+    }
+
+    /// Written beside, then renamed: a cut write never leaves half a file.
+    fn save(&self, path: &Path) -> std::io::Result<()> {
+        if let Some(dir) = path.parent() {
+            std::fs::create_dir_all(dir)?;
+        }
+        let tmp = path.with_extension("tmp");
+        std::fs::write(&tmp, serde_json::to_vec(self)?)?;
+        std::fs::rename(tmp, path)
+    }
+}
+
 /// fr_FR names for the UI. `Default` is an empty set (every lookup falls back),
 /// usable when Data Dragon is unreachable.
 #[derive(Debug, Clone, Default)]
@@ -57,6 +90,22 @@ impl StaticData {
     /// Loads the latest Data Dragon version. `base` overrides the Data Dragon
     /// host (tests).
     pub async fn load(base: Option<String>) -> Result<StaticData, reqwest::Error> {
+        Self::load_keeping(base, None).await
+    }
+
+    /// The set kept in `cache` by a previous run, for an immediate start.
+    /// `None` when there is no file or it cannot be read.
+    pub fn cached(cache: &Path) -> Option<StaticData> {
+        let docs: Docs = serde_json::from_slice(&std::fs::read(cache).ok()?).ok()?;
+        Some(docs.build()).filter(|d| !d.champions.is_empty())
+    }
+
+    /// Like [`StaticData::load`], keeping the documents in `cache`: they are
+    /// downloaded again only when Data Dragon has a new version.
+    pub async fn load_keeping(
+        base: Option<String>,
+        cache: Option<&Path>,
+    ) -> Result<StaticData, reqwest::Error> {
         let base = base.unwrap_or_else(|| DEFAULT_BASE.to_string());
         let base = base.trim_end_matches('/');
         let http = reqwest::Client::builder()
@@ -72,6 +121,13 @@ impl StaticData {
             .and_then(Value::as_str)
             .unwrap_or_default()
             .to_string();
+        let kept = cache
+            .and_then(|p| std::fs::read(p).ok())
+            .and_then(|b| serde_json::from_slice::<Docs>(&b).ok())
+            .filter(|d| d.version == version);
+        if let Some(docs) = kept {
+            return Ok(docs.build());
+        }
         let data = |file: &str| format!("/cdn/{version}/data/{LOCALE}/{file}");
         let (champion, runes, items, summoner) = tokio::try_join!(
             get(data("champion.json")),
@@ -79,9 +135,20 @@ impl StaticData {
             get(data("item.json")),
             get(data("summoner.json")),
         )?;
-        Ok(Self::from_json(
-            version, &champion, &runes, &items, &summoner,
-        ))
+        let docs = Docs {
+            version,
+            champion,
+            runes,
+            items,
+            summoner,
+        };
+        let built = docs.build();
+        if let Some(path) = cache.filter(|_| !built.champions.is_empty()) {
+            if let Err(e) = docs.save(path) {
+                tracing::warn!("liste de Data Dragon non gardée : {e}");
+            }
+        }
+        Ok(built)
     }
 
     /// Builds the maps from the four Data Dragon documents. Malformed entries
