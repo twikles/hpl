@@ -19,6 +19,8 @@ export interface ActiveAccount {
 export interface Accounts {
   /** `undefined` : pas encore lu. */
   state: AccountsState | undefined;
+  /** La lecture a échoué : `state` est vide faute de mieux, pas parce qu'il n'y a aucun compte. */
+  unreadable: boolean;
   active: ActiveAccount;
   /** Change à chaque basculement, ajout ou retrait : les écrans s'y rechargent. */
   revision: number;
@@ -56,6 +58,7 @@ export function activeOf(state: AccountsState | undefined): ActiveAccount {
  */
 export function useAccountsSource(bridge: Bridge, refreshKey: string): Accounts {
   const [state, setState] = useState<AccountsState | undefined>(undefined);
+  const [unreadable, setUnreadable] = useState(false);
   const [revision, setRevision] = useState(0);
   const [error, setError] = useState("");
   const [pickerOpen, setPickerOpen] = useState(false);
@@ -73,11 +76,13 @@ export function useAccountsSource(bridge: Bridge, refreshKey: string): Accounts 
       if (!alive || actions.current !== started) return;
       if (JSON.stringify(latest.current) !== JSON.stringify(next)) setRevision((r) => r + 1);
       latest.current = next;
+      setUnreadable(false);
       setState(next);
     })().catch((err: unknown) => {
       console.error("list_accounts", err);
       if (!alive || actions.current !== started || latest.current) return;
       latest.current = { accounts: [], active: null };
+      setUnreadable(true);
       setState(latest.current);
     });
     return () => {
@@ -88,6 +93,7 @@ export function useAccountsSource(bridge: Bridge, refreshKey: string): Accounts 
   const apply = useCallback((next: AccountsState) => {
     actions.current += 1;
     latest.current = next;
+    setUnreadable(false);
     setState(next);
     setRevision((r) => r + 1);
     setError("");
@@ -132,7 +138,7 @@ export function useAccountsSource(bridge: Bridge, refreshKey: string): Accounts 
   );
 
   const active = useMemo(() => activeOf(state), [state]);
-  return { state, active, revision, error, pickerOpen, setPickerOpen, switchTo, add, remove };
+  return { state, unreadable, active, revision, error, pickerOpen, setPickerOpen, switchTo, add, remove };
 }
 
 export const AccountsContext = createContext<Accounts | null>(null);

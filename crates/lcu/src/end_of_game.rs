@@ -270,7 +270,12 @@ pub async fn run_recap<S: RecapSource>(
                     }
                 }
                 GameflowPhase::EndOfGame if !queue_id.is_some_and(is_tft) => {
-                    let before = before.take().filter(|(id, _)| Some(*id) == queue_id);
+                    // The queue may be unreadable at the end: the snapshot is of
+                    // this game (dropped on the way back to the lobby).
+                    let before = before
+                        .take()
+                        .filter(|(id, _)| queue_id.is_none_or(|q| q == *id));
+                    let queue_id = queue_id.or(before.as_ref().map(|(id, _)| *id));
                     if let Some(mut recap) = read_recap(&source, queue_id).await {
                         out.send_replace(Some(recap.clone()));
                         if let Some(before) = before.filter(|_| !recap.remake) {
@@ -696,6 +701,30 @@ mod tests {
             assert_eq!(lp(&out), None);
             assert_eq!(*fake.ranked_reads.lock().unwrap(), reads);
         }
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn an_unknown_queue_at_the_end_is_the_one_of_the_game_start() {
+        let fake = Fake::default();
+        fake.blocks.lock().unwrap().push_back(Some(block()));
+        fake.ranked
+            .lock()
+            .unwrap()
+            .extend([ranked(45, 10), ranked(63, 11)]);
+        let (state, out) = start(fake.clone());
+        // The gameflow session could not be read at the end of the game.
+        for (phase, queue_id) in [
+            (GameflowPhase::InProgress, Some(420)),
+            (GameflowPhase::EndOfGame, None),
+        ] {
+            state.send_replace(AppState {
+                queue_id,
+                ..app_state(phase)
+            });
+            wait().await;
+        }
+        assert_eq!(lp(&out).unwrap().delta, 18);
+        assert_eq!(out.borrow().as_ref().unwrap().queue_id, Some(420));
     }
 
     #[tokio::test(start_paused = true)]
