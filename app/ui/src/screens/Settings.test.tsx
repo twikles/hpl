@@ -270,3 +270,13 @@ describe("Réglages : invitation", () => {
     });
   });
 });
+
+describe("Réglages : index", () => {
+  it("montre un pictogramme décoratif devant chaque page", async () => {
+    renderSettings();
+    const nav = await screen.findByRole("navigation", { name: "Rubriques des réglages" });
+    const pages = [...nav.querySelectorAll(".st-page")];
+    expect(pages).toHaveLength(2);
+    for (const page of pages) expect(page.querySelector('svg[aria-hidden="true"]')).not.toBeNull();
+  });
+});

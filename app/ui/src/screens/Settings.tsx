@@ -45,8 +45,8 @@ type CardId = "app" | "server" | "accounts" | "danger" | "import" | "stats";
 type Draft = Pick<SettingsT, "serverUrl" | "accessKey" | "myRiotId">;
 
 const PAGES = [
-  { id: "general", group: "settings.group.hpl", title: "settings.page.general", sub: "settings.page.generalSub", cards: ["app", "server", "accounts", "danger"] },
-  { id: "game", group: "settings.group.league", title: "settings.page.game", sub: "settings.page.gameSub", cards: ["import", "stats"] },
+  { id: "general", icon: "sliders", group: "settings.group.hpl", title: "settings.page.general", sub: "settings.page.generalSub", cards: ["app", "server", "accounts", "danger"] },
+  { id: "game", icon: "swords", group: "settings.group.league", title: "settings.page.game", sub: "settings.page.gameSub", cards: ["import", "stats"] },
 ] as const;
 
 /** Titre de la carte et nom de la sous-partie dans la navigation. */
@@ -505,6 +505,7 @@ export default function Settings({ state, catalog = null }: { state?: AppState |
             <div key={p.id}>
               <p>{t(p.group)}</p>
               <button type="button" className="st-page" aria-current={!needle && page === p.id ? "page" : undefined} onClick={() => go(p.id)}>
+                <Icon name={p.icon} size={16} />
                 {t(p.title)}
               </button>
               {!needle && page === p.id && (

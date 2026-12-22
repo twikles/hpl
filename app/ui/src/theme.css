@@ -2530,3 +2530,12 @@ button.gd-name:hover { color: var(--acc); }
 .matchups .mu-mark { font-size: 36px; }
 .mu-frequent .mu-chip-face + .mu-chip-face { margin-left: -16px; border: 2px solid var(--panel); }
 .mu-frequent .mu-chip-name { max-width: none; overflow: visible; }
+
+/* ---- Réglages : pictogrammes d'index, lignes de 82 px, interrupteurs 40×21 ---- */
+.st-nav .st-page { display: flex; align-items: center; gap: 10px; font-size: 14px; }
+.st-row:has(.st-text p) { min-height: 82px; }
+.st-label { font-size: 14px; }
+.st-text p { font-size: 12px; }
+.st-switch { width: 40px; height: 21px; border-radius: 11px; }
+.st-switch::after { width: 17px; height: 17px; }
+.st-switch:checked::after { transform: translateX(19px); }
