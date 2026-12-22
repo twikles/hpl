@@ -162,10 +162,19 @@ const STATIC_DATA_RETRY: [Duration; 4] = [
 /// Windows le réseau n'est souvent pas encore prêt). En attendant,
 /// l'orchestrateur tourne avec `StaticData::default()` (ids à la place des
 /// noms) et recalcule les noms dès que `data` reçoit les vraies données.
-async fn load_static_data(data: watch::Sender<Arc<StaticData>>) {
+async fn load_static_data(data: watch::Sender<Arc<StaticData>>, cache: Option<PathBuf>) {
+    // La liste gardée sert tout de suite ; la version est vérifiée ensuite.
+    if let Some(kept) = cache.as_deref().and_then(StaticData::cached) {
+        let _ = data.send(Arc::new(kept));
+    }
     let mut attempt = 0;
     loop {
-        let error = match tokio::time::timeout(STATIC_DATA_TIMEOUT, StaticData::load(None)).await {
+        let error = match tokio::time::timeout(
+            STATIC_DATA_TIMEOUT,
+            StaticData::load_keeping(None, cache.as_deref()),
+        )
+        .await
+        {
             Ok(Ok(loaded)) => {
                 tracing::info!("Data Dragon {} chargé", loaded.version);
                 let _ = data.send(Arc::new(loaded));
@@ -196,7 +205,12 @@ async fn run_core(
     ensure_crypto_provider();
     // La connexion au client démarre tout de suite ; Data Dragon arrive après.
     let data = data_tx.subscribe();
-    tokio::spawn(load_static_data(data_tx));
+    let cache = app
+        .path()
+        .app_config_dir()
+        .ok()
+        .map(|d| d.join("ddragon.json"));
+    tokio::spawn(load_static_data(data_tx, cache));
     let discover: Discover = Arc::new(|| -> BoxFuture<'static, Option<LcuCredentials>> {
         Box::pin(discover_credentials())
     });
