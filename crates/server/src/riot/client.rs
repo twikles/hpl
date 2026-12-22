@@ -217,6 +217,9 @@ const CONNECT_TIMEOUT: Duration = Duration::from_secs(10);
 /// Pause applied on a 429 that carries no usable `Retry-After`.
 const DEFAULT_RATE_LIMIT_PAUSE: Duration = Duration::from_secs(10);
 
+/// How long a keyless request waits for a Riot slot.
+const GUEST_WAIT: Duration = Duration::from_secs(5);
+
 pub struct RiotClient {
     http: reqwest::Client,
     limiter: Arc<RateLimiter>,
@@ -283,7 +286,19 @@ impl RiotClient {
     pub(super) async fn get<T: DeserializeOwned>(&self, url: &str) -> Result<T, RiotError> {
         let mut attempt = 0u32;
         loop {
-            self.limiter.acquire_as(self.priority).await;
+            match crate::guest::current() {
+                // A keyless request has its own budget and never queues
+                // ahead of anyone: a free slot soon, or nothing.
+                Some(g) => {
+                    if !(g.riot.try_spend() && self.limiter.acquire_guest(GUEST_WAIT).await) {
+                        return Err(RiotError::Http {
+                            status: StatusCode::TOO_MANY_REQUESTS.as_u16(),
+                            retry_after: None,
+                        });
+                    }
+                }
+                None => self.limiter.acquire_as(self.priority).await,
+            }
             let resp = self
                 .http
                 .get(url)

@@ -216,6 +216,10 @@ async fn http_errors_map_to_kinds() {
         StatsErrorKind::Server
     );
     assert_eq!(error_for(500, "").await, StatsErrorKind::Server);
+    assert_eq!(
+        error_for(429, r#"{"error":"rate_limited"}"#).await,
+        StatsErrorKind::RateLimited
+    );
     // A 404 that is not the hpl-server's no_data answer: wrong address
     // (another web service), so a server problem, not missing stats.
     assert_eq!(error_for(404, "Not Found").await, StatsErrorKind::Server);

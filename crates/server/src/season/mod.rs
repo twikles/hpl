@@ -20,6 +20,7 @@ use tokio::sync::Notify;
 use tokio_util::sync::CancellationToken;
 
 use crate::db::{DbError, FollowRules, JobTimes, Repo, SeasonJob, SeasonSlot};
+use crate::live::players::CallBudget;
 use crate::player::parse::parse_match;
 use crate::player::performance::breakdown;
 use crate::player::service::now_ms;
@@ -113,6 +114,17 @@ impl Season {
 
     /// Asks for `puuid`'s season to be imported and kept up to date.
     pub fn request(&self, puuid: &str, now_ms: i64) -> Result<SeasonImport, DbError> {
+        self.request_within(puuid, now_ms, None)
+    }
+
+    /// Same for a keyless caller, with `daily` the new players all of them may
+    /// still add: they also leave a quarter of the places to key holders.
+    pub fn request_within(
+        &self,
+        puuid: &str,
+        now_ms: i64,
+        daily: Option<&CallBudget>,
+    ) -> Result<SeasonImport, DbError> {
         if self.settings.max_players == 0 {
             return Ok(self.not_followed(SeasonImportState::Disabled));
         }
@@ -127,15 +139,22 @@ impl Season {
                 FollowRules {
                     now_ms,
                     season_start_s: self.settings.start_s,
-                    max_players: self.settings.max_players,
+                    max_players: match daily {
+                        Some(_) => self.settings.max_players - self.settings.max_players / 4,
+                        None => self.settings.max_players,
+                    },
                     stale_before_ms: before(now_ms, STALE_AFTER),
                     unread_before_ms: before(now_ms, UNREAD_AFTER),
                     resync_before_ms: before(now_ms, SYNC_MIN) + 1,
-                    may_create: counted || created.len() < NEW_PER_WINDOW,
+                    may_create: counted
+                        || (created.len() < NEW_PER_WINDOW && !daily.is_some_and(CallBudget::full)),
                 },
             )?;
             if slot == SeasonSlot::Created && !counted {
                 created.push_back((puuid.to_string(), now_ms));
+                if let Some(d) = daily {
+                    d.try_spend();
+                }
             }
             slot
         };

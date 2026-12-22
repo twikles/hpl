@@ -63,9 +63,26 @@ fn drop_older(calls: &mut VecDeque<Instant>, now: Instant) {
 /// 30 % (6/1 s, 30/120 s with the personal key) stays free for the player.
 const BACKGROUND_SHARE_PERCENT: u32 = 70;
 
+/// Share of every window beyond which keyless requests get nothing (90 %):
+/// what is left is for key holders. Above the background share, so a busy
+/// crawler does not shut them out.
+const GUEST_SHARE_PERCENT: u32 = 90;
+/// How often a waiting keyless request looks for a free slot.
+const GUEST_POLL: Duration = Duration::from_millis(250);
+
 /// Slots of a window available to background requests.
 fn background_cap(count: u32) -> usize {
     ((count * BACKGROUND_SHARE_PERCENT / 100) as usize).max(1)
+}
+
+/// Forgets the requests that have left a window.
+fn drop_older_than(times: &mut VecDeque<Instant>, now: Instant, window: Duration) {
+    while times
+        .front()
+        .is_some_and(|t| now.duration_since(*t) >= window)
+    {
+        times.pop_front();
+    }
 }
 
 /// Sliding-window limiter: one window per configured limit, plus a manual
@@ -145,13 +162,7 @@ impl RateLimiter {
                 let mut spacing = Duration::ZERO;
                 for (limit, times) in st.limits.iter_mut() {
                     let window = Duration::from_secs(limit.seconds);
-                    while let Some(front) = times.front() {
-                        if now.duration_since(*front) >= window {
-                            times.pop_front();
-                        } else {
-                            break;
-                        }
-                    }
+                    drop_older_than(times, now, window);
                     let cap = if interactive {
                         limit.count as usize
                     } else {
@@ -213,6 +224,41 @@ impl RateLimiter {
             };
             sleep_until(wait_until).await;
         }
+    }
+
+    /// Takes a slot for a keyless request, waiting `max_wait` at most: it
+    /// never counts as a queued player, so nobody waits behind it.
+    pub async fn acquire_guest(&self, max_wait: Duration) -> bool {
+        let deadline = Instant::now() + max_wait;
+        while !self.try_acquire_guest() {
+            if Instant::now() >= deadline {
+                return false;
+            }
+            sleep_until(Instant::now() + GUEST_POLL).await;
+        }
+        true
+    }
+
+    /// A slot if one is free now: none during a pause, while a player's
+    /// request is queued, or once a window is [`GUEST_SHARE_PERCENT`] used.
+    fn try_acquire_guest(&self) -> bool {
+        let mut st = self.lock();
+        let now = Instant::now();
+        if st.paused_until.is_some_and(|p| p > now) || st.interactive_waiting > 0 {
+            return false;
+        }
+        for (limit, times) in st.limits.iter_mut() {
+            drop_older_than(times, now, Duration::from_secs(limit.seconds));
+            if times.len() >= (limit.count * GUEST_SHARE_PERCENT / 100) as usize {
+                return false;
+            }
+        }
+        for (_, times) in st.limits.iter_mut() {
+            times.push_back(now);
+        }
+        drop_older(&mut st.interactive_calls, now);
+        st.interactive_calls.push_back(now);
+        true
     }
 
     /// Requests let through during the last hour, per priority.
@@ -283,6 +329,29 @@ mod tests {
                 interactive: 1
             }
         );
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn guests_wait_a_little_and_leave_a_tenth_of_each_window() {
+        let rl = RateLimiter::new(vec![Limit {
+            count: 10,
+            seconds: 120,
+        }]);
+        for _ in 0..9 {
+            assert!(rl.try_acquire_guest());
+        }
+        assert!(!rl.try_acquire_guest());
+        let t0 = Instant::now();
+        assert!(!rl.acquire_guest(Duration::from_secs(5)).await);
+        assert!(t0.elapsed() >= Duration::from_secs(5));
+        let t0 = Instant::now();
+        rl.acquire_as(Priority::Interactive).await;
+        assert!(t0.elapsed() < Duration::from_millis(10));
+        // A slot that frees within the wait is taken.
+        tokio::time::advance(Duration::from_secs(113)).await;
+        assert!(rl.acquire_guest(Duration::from_secs(5)).await);
+        rl.pause_for(Duration::from_secs(5));
+        assert!(!rl.try_acquire_guest());
     }
 
     #[tokio::test(start_paused = true)]

@@ -8,6 +8,23 @@ pub struct Limit {
     pub seconds: u64,
 }
 
+/// What all the callers without a key may do together (`OPEN_ACCESS=true`).
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct AnonLimits {
+    /// Requests per minute from one address (one /64 in IPv6).
+    pub source_per_minute: u32,
+    /// Requests per minute, all sources together.
+    pub total_per_minute: u32,
+    /// Riot calls per two minutes, all sources together.
+    pub riot_per_2min: u32,
+    /// Players newly added to the LP tracking per day, all sources together.
+    pub new_tracked_per_day: u32,
+    /// Players whose season import is newly asked for per day.
+    pub new_seasons_per_day: u32,
+    /// Season imports cancelled per day.
+    pub cancels_per_day: u32,
+}
+
 #[derive(Clone)]
 pub struct Config {
     pub riot_api_key: String,
@@ -18,6 +35,9 @@ pub struct Config {
     pub access_keys: Vec<String>,
     pub min_games: u32,
     pub rate_limits: Vec<Limit>,
+    /// `OPEN_ACCESS`: serve requests that carry no access key, within `anon`.
+    pub open_access: bool,
+    pub anon: AnonLimits,
     pub crawler_enabled: bool,
     pub max_pages_per_division: u32,
     pub match_lookback_days: u64,
@@ -49,6 +69,8 @@ impl std::fmt::Debug for Config {
             )
             .field("min_games", &self.min_games)
             .field("rate_limits", &self.rate_limits)
+            .field("open_access", &self.open_access)
+            .field("anon", &self.anon)
             .field("crawler_enabled", &self.crawler_enabled)
             .field("max_pages_per_division", &self.max_pages_per_division)
             .field("match_lookback_days", &self.match_lookback_days)
@@ -181,6 +203,15 @@ impl Config {
             access_keys,
             min_games: number(env, "MIN_GAMES", 100)?,
             rate_limits: parse_limits(&text(env, "RATE_LIMITS", "20:1,100:120"))?,
+            open_access: boolean(env, "OPEN_ACCESS", false)?,
+            anon: AnonLimits {
+                source_per_minute: number(env, "ANON_SOURCE_PER_MINUTE", 300)?,
+                total_per_minute: number(env, "ANON_PER_MINUTE", 900)?,
+                riot_per_2min: number(env, "ANON_RIOT_CALLS_PER_2MIN", 50)?,
+                new_tracked_per_day: number(env, "ANON_NEW_TRACKED_PER_DAY", 20)?,
+                new_seasons_per_day: number(env, "ANON_NEW_SEASONS_PER_DAY", 10)?,
+                cancels_per_day: number(env, "ANON_CANCELS_PER_DAY", 5)?,
+            },
             crawler_enabled: boolean(env, "CRAWLER_ENABLED", true)?,
             max_pages_per_division: number(env, "MAX_PAGES_PER_DIVISION", 10)?,
             match_lookback_days: number(env, "MATCH_LOOKBACK_DAYS", 7)?,

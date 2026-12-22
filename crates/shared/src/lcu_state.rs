@@ -42,6 +42,8 @@ pub enum StatsErrorKind {
     NoData,
     Unauthorized,
     Server,
+    /// Trop de demandes pour le moment (limite du serveur).
+    RateLimited,
 }
 
 #[derive(Serialize, Deserialize, Clone, Copy, Debug, PartialEq, Eq, TS)]

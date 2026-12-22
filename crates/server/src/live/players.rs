@@ -84,6 +84,12 @@ impl CallBudget {
         }
     }
 
+    /// Whether the window has no room left (records nothing).
+    pub fn full(&self) -> bool {
+        let spent = self.spent.lock().unwrap_or_else(|e| e.into_inner());
+        spent.iter().filter(|t| t.elapsed() < self.window).count() >= self.cap
+    }
+
     /// Records one call and returns `true`, or `false` when the window is full.
     pub fn try_spend(&self) -> bool {
         let mut spent = self.spent.lock().unwrap_or_else(|e| e.into_inner());
@@ -175,6 +181,10 @@ impl Spend<'_> {
             return false;
         }
         if self.game_calls.fetch_add(1, Ordering::Relaxed) >= self.state.limits.per_game {
+            return false;
+        }
+        // A keyless request out of Riot budget would only waste the window's.
+        if crate::guest::current().is_some_and(|g| g.riot.full()) {
             return false;
         }
         self.state.budget.try_spend()

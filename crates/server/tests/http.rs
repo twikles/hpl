@@ -98,6 +98,20 @@ async fn app_on(
     min_games: u32,
     seed_fn: impl Fn(&Repo),
 ) -> Router {
+    app_env(server, version, access, min_games, &[], seed_fn)
+        .await
+        .0
+}
+
+/// Same, with extra environment variables; also hands out the database.
+async fn app_env(
+    server: &MockServer,
+    version: &str,
+    access: &[&str],
+    min_games: u32,
+    extra: &[(&str, &str)],
+    seed_fn: impl Fn(&Repo),
+) -> (Router, Arc<Repo>) {
     Mock::given(method("GET"))
         .and(path("/api/versions.json"))
         .respond_with(ResponseTemplate::new(200).set_body_json(json!([version])))
@@ -110,6 +124,9 @@ async fn app_on(
     env.insert("RIOT_API_KEY".to_string(), "k".to_string());
     env.insert("ACCESS_KEYS".to_string(), access.join(","));
     env.insert("MIN_GAMES".to_string(), min_games.to_string());
+    for (k, v) in extra {
+        env.insert(k.to_string(), v.to_string());
+    }
     let cfg = Arc::new(Config::from_env_map(&env).unwrap());
     let limiter = Arc::new(RateLimiter::new(cfg.rate_limits.clone()));
     let riot = RiotClient::new(&cfg, limiter.clone())
@@ -123,7 +140,8 @@ async fn app_on(
             max_games: cfg.season_max_games,
         },
     ));
-    router(AppDeps {
+    let db = repo.clone();
+    let app = router(AppDeps {
         season,
         stats: Arc::new(StatsService::new(repo.clone(), ddragon.clone(), min_games)),
         live: Arc::new(LiveService::new(
@@ -141,7 +159,8 @@ async fn app_on(
         crawl_counters: Arc::new(CrawlCounters::default()),
         limiter,
         cfg,
-    })
+    });
+    (app, db)
 }
 
 async fn get(app: &Router, uri: &str, key: Option<&str>) -> (StatusCode, Value) {
@@ -1527,4 +1546,328 @@ async fn wrong_keys_from_one_relayed_source_are_slowed_down() {
         StatusCode::TOO_MANY_REQUESTS
     );
     assert_eq!(call("198.51.100.7", "s").await, StatusCode::OK);
+}
+
+// --- Open access: callers without a key (`OPEN_ACCESS=true`). ---
+
+/// A server with the access key `s`, open to keyless callers.
+async fn open_app(extra: &[(&str, &str)]) -> (&'static MockServer, Router, Arc<Repo>) {
+    let server: &'static MockServer = Box::leak(Box::new(MockServer::start().await));
+    mount_player(server).await;
+    let mut env = vec![("OPEN_ACCESS", "true")];
+    env.extend_from_slice(extra);
+    let (app, repo) = app_env(server, "26.10.1", &["s"], 10, &env, |r| {
+        seed(r, "26.10", 103, Role::Mid, 12);
+    })
+    .await;
+    (server, app, repo)
+}
+
+/// One request with the given headers; status, `Retry-After`, JSON body.
+async fn send(
+    app: &Router,
+    method: &str,
+    uri: &str,
+    headers: &[(&str, &str)],
+) -> (StatusCode, Option<String>, Value) {
+    let mut req = Request::builder().method(method).uri(uri);
+    for (k, v) in headers {
+        req = req.header(*k, *v);
+    }
+    let res = app
+        .clone()
+        .oneshot(req.body(Body::empty()).unwrap())
+        .await
+        .unwrap();
+    let status = res.status();
+    let retry = res
+        .headers()
+        .get("retry-after")
+        .map(|v| v.to_str().unwrap().to_string());
+    let bytes = res.into_body().collect().await.unwrap().to_bytes();
+    let body = serde_json::from_slice(&bytes).unwrap_or(Value::Null);
+    (status, retry, body)
+}
+
+async fn from(app: &Router, source: &str) -> StatusCode {
+    send(app, "GET", "/v1/meta", &[("x-forwarded-for", source)])
+        .await
+        .0
+}
+
+#[tokio::test]
+async fn keyless_callers_are_refused_unless_access_is_open() {
+    let closed = app_with("26.10.1", &["s"], 10, |_| {}).await;
+    assert_eq!(
+        get(&closed, "/v1/meta", None).await.0,
+        StatusCode::UNAUTHORIZED
+    );
+    let (_, open, _) = open_app(&[]).await;
+    assert_eq!(get(&open, "/v1/meta", None).await.0, StatusCode::OK);
+    assert_eq!(get(&open, "/v1/meta", Some("")).await.0, StatusCode::OK);
+    assert_eq!(get(&open, "/v1/meta", Some("s")).await.0, StatusCode::OK);
+    assert_eq!(get(&open, "/v1/meta", Some("x")).await.0, StatusCode::OK);
+}
+
+/// Whether `key` is taken as a real one: only key holders see the counters.
+async fn trusted(app: &Router, source: &str, key: &str) -> bool {
+    let headers = [("x-forwarded-for", source), ("x-hpl-key", key)];
+    let (st, _, v) = send(app, "GET", "/v1/meta", &headers).await;
+    assert_eq!(st, StatusCode::OK, "{v}");
+    v["crawler"]["lastMatchAt"].is_string()
+}
+
+#[tokio::test]
+async fn an_unknown_key_is_served_like_no_key_and_guessing_stays_slowed_down() {
+    let (_, app, _) = open_app(&[]).await;
+    assert!(trusted(&app, "203.0.113.5", "s").await);
+    for _ in 0..10 {
+        assert!(!trusted(&app, "203.0.113.5", "old-key").await);
+    }
+    // After ten misses the source's keys are no longer looked at for a
+    // minute: a lucky guess shows nothing, and nobody gets an error.
+    assert!(!trusted(&app, "203.0.113.5", "s").await);
+    assert!(trusted(&app, "198.51.100.7", "s").await);
+}
+
+#[tokio::test]
+async fn an_app_updated_with_old_settings_works_without_a_touch() {
+    let (_, app, _) = open_app(&[]).await;
+    for old in ["http://localhost:8787", "http://100.84.101.115:8787"] {
+        let json = format!(
+            r#"{{"serverUrl":"{old}","accessKey":"revoked-key","autoImport":true,
+                "flashKey":"F","launchAtStartup":true,"myRiotId":"Joueur 0#EUW"}}"#
+        );
+        let mut s: hpl_shared::Settings = serde_json::from_str(&json).unwrap();
+        s.migrate_accounts();
+        s.migrate_server_url();
+        assert_eq!(s.server_url, hpl_shared::DEFAULT_SERVER_URL);
+        // The app keeps sending the saved key.
+        let key = Some(s.access_key.as_str());
+        for uri in [
+            "/v1/meta",
+            "/v1/home",
+            "/v1/profile/Joueur%200/EUW",
+            "/v1/history/puuid-0",
+            "/v1/lp/puuid-0",
+            "/v1/performance/puuid-0",
+            "/v1/season/puuid-0",
+            "/v1/stats/103?role=mid",
+            "/v1/tierlist",
+        ] {
+            let (st, v) = get(&app, uri, key).await;
+            assert_eq!(st, StatusCode::OK, "{uri} {v}");
+        }
+        let header = [("x-hpl-key", s.access_key.as_str())];
+        let (st, ..) = send(&app, "POST", "/v1/season/puuid-0/import", &header).await;
+        assert_eq!(st, StatusCode::OK);
+    }
+}
+
+#[tokio::test]
+async fn keyless_requests_are_limited_per_source() {
+    let (_, app, _) = open_app(&[("ANON_SOURCE_PER_MINUTE", "2")]).await;
+    for _ in 0..2 {
+        assert_eq!(from(&app, "203.0.113.5").await, StatusCode::OK);
+    }
+    let (st, retry, v) = send(
+        &app,
+        "GET",
+        "/v1/meta",
+        &[("x-forwarded-for", "203.0.113.5")],
+    )
+    .await;
+    assert_eq!(st, StatusCode::TOO_MANY_REQUESTS);
+    assert_eq!(retry.as_deref(), Some("60"));
+    assert_eq!(v["error"], "rate_limited");
+    assert!(v["message"].is_string());
+    // Another source, and a key holder behind the same address, are served.
+    assert_eq!(from(&app, "198.51.100.7").await, StatusCode::OK);
+    let (st, ..) = send(
+        &app,
+        "GET",
+        "/v1/meta",
+        &[("x-forwarded-for", "203.0.113.5"), ("x-hpl-key", "s")],
+    )
+    .await;
+    assert_eq!(st, StatusCode::OK);
+}
+
+#[tokio::test]
+async fn only_the_address_added_by_the_relay_counts() {
+    let (_, app, _) = open_app(&[("ANON_SOURCE_PER_MINUTE", "1")]).await;
+    assert_eq!(from(&app, "1.1.1.1, 203.0.113.5").await, StatusCode::OK);
+    // A forged first value does not give a new allowance, on one line or two.
+    assert_eq!(
+        from(&app, "2.2.2.2, 203.0.113.5").await,
+        StatusCode::TOO_MANY_REQUESTS
+    );
+    let (st, ..) = send(
+        &app,
+        "GET",
+        "/v1/meta",
+        &[
+            ("x-forwarded-for", "3.3.3.3"),
+            ("x-forwarded-for", "203.0.113.5"),
+        ],
+    )
+    .await;
+    assert_eq!(st, StatusCode::TOO_MANY_REQUESTS);
+}
+
+#[tokio::test]
+async fn an_ipv6_subscriber_has_one_allowance_for_its_whole_prefix() {
+    let (_, app, _) = open_app(&[("ANON_SOURCE_PER_MINUTE", "1")]).await;
+    assert_eq!(from(&app, "2001:db8:1:2::1").await, StatusCode::OK);
+    assert_eq!(
+        from(&app, "2001:db8:1:2:aaaa:bbbb:cccc:dddd").await,
+        StatusCode::TOO_MANY_REQUESTS
+    );
+    assert_eq!(from(&app, "2001:db8:1:3::1").await, StatusCode::OK);
+}
+
+#[tokio::test]
+async fn keyless_requests_share_a_global_ceiling() {
+    let (_, app, _) = open_app(&[("ANON_PER_MINUTE", "3")]).await;
+    for n in 1..=3 {
+        assert_eq!(from(&app, &format!("203.0.113.{n}")).await, StatusCode::OK);
+    }
+    assert_eq!(
+        from(&app, "203.0.113.4").await,
+        StatusCode::TOO_MANY_REQUESTS
+    );
+    assert_eq!(get(&app, "/v1/meta", Some("s")).await.0, StatusCode::OK);
+}
+
+#[tokio::test]
+async fn oversized_keyless_requests_are_refused() {
+    let (_, app, _) = open_app(&[]).await;
+    let uri = format!("/v1/meta?pad={}", "9".repeat(600));
+    assert_eq!(get(&app, &uri, None).await.0, StatusCode::BAD_REQUEST);
+    assert_ne!(get(&app, &uri, Some("s")).await.0, StatusCode::BAD_REQUEST);
+}
+
+#[tokio::test]
+async fn keyless_callers_do_not_see_the_crawler_counters() {
+    let (_, app, _) = open_app(&[]).await;
+    for uri in ["/v1/meta", "/v1/home"] {
+        let (_, mine) = get(&app, uri, Some("s")).await;
+        assert_ne!(mine["crawler"]["pendingPlayers"], Value::Null, "{uri}");
+        assert!(mine["crawler"]["lastMatchAt"].is_string(), "{uri}");
+        assert_eq!(mine["crawler"]["matchesStored24h"], 0, "{uri}");
+        let (st, theirs) = get(&app, uri, None).await;
+        assert_eq!(st, StatusCode::OK, "{uri}");
+        assert_eq!(theirs["crawler"]["lastMatchAt"], Value::Null, "{uri}");
+        assert_eq!(theirs["crawler"]["pendingPlayers"], json!([]), "{uri}");
+        assert_eq!(
+            theirs["crawler"]["callsLastHour"],
+            json!({"crawler": 0, "players": 0}),
+            "{uri}"
+        );
+    }
+}
+
+#[tokio::test]
+async fn keyless_riot_calls_stop_at_their_budget_and_leave_key_holders_alone() {
+    let (server, app, _) = open_app(&[("ANON_RIOT_CALLS_PER_2MIN", "2")]).await;
+    let (st, v) = get(&app, "/v1/profile/Joueur%200/EUW", None).await;
+    assert_eq!(st, StatusCode::SERVICE_UNAVAILABLE);
+    assert_eq!(v["error"], "rate_limited");
+    let riot_calls = |all: Vec<wiremock::Request>| {
+        all.iter()
+            .filter(|r| r.url.path().starts_with("/riot/") || r.url.path().starts_with("/lol/"))
+            .count()
+    };
+    let spent = riot_calls(server.received_requests().await.unwrap());
+    assert!(spent <= 2, "{spent}");
+    // Nothing more reaches Riot once the budget is gone, on any route.
+    let (st, _) = get(&app, "/v1/live/abc", None).await;
+    assert_eq!(st, StatusCode::SERVICE_UNAVAILABLE);
+    assert_eq!(riot_calls(server.received_requests().await.unwrap()), spent);
+    let (st, _) = get(&app, "/v1/profile/Joueur%200/EUW", Some("s")).await;
+    assert_eq!(st, StatusCode::OK);
+}
+
+#[tokio::test]
+async fn keyless_callers_import_a_season_and_cancel_it_within_daily_caps() {
+    let (_, app, repo) = open_app(&[
+        ("ANON_NEW_SEASONS_PER_DAY", "2"),
+        ("ANON_CANCELS_PER_DAY", "1"),
+    ])
+    .await;
+    for puuid in ["a", "b"] {
+        let uri = format!("/v1/season/{puuid}/import");
+        let (st, _, v) = send(&app, "POST", &uri, &[]).await;
+        assert_eq!(st, StatusCode::OK);
+        assert_eq!(v["state"], "listing");
+    }
+    // The day's new accounts are used up; one already followed still is.
+    let (_, _, v) = send(&app, "POST", "/v1/season/c/import", &[]).await;
+    assert_eq!(v["state"], "throttled");
+    assert!(repo.season_progress("c").unwrap().is_none());
+    let (_, _, v) = send(&app, "POST", "/v1/season/a/import", &[]).await;
+    assert_eq!(v["state"], "listing");
+    let (_, v) = get(&app, "/v1/season/a", None).await;
+    assert_eq!(v["import"]["state"], "listing");
+
+    let (st, _, v) = send(&app, "DELETE", "/v1/season/a/import", &[]).await;
+    assert_eq!(st, StatusCode::OK);
+    assert_eq!(v["state"], "not_requested");
+    let (st, _, v) = send(&app, "DELETE", "/v1/season/b/import", &[]).await;
+    assert_eq!(st, StatusCode::TOO_MANY_REQUESTS);
+    assert_eq!(v["error"], "rate_limited");
+    assert!(repo.season_progress("b").unwrap().is_some());
+
+    // Key holders have no such cap.
+    let key = [("x-hpl-key", "s")];
+    let (_, _, v) = send(&app, "POST", "/v1/season/c/import", &key).await;
+    assert_eq!(v["state"], "listing");
+    let (st, ..) = send(&app, "DELETE", "/v1/season/b/import", &key).await;
+    assert_eq!(st, StatusCode::OK);
+}
+
+#[tokio::test]
+async fn keyless_imports_leave_a_quarter_of_the_places_to_key_holders() {
+    let (_, app, _) = open_app(&[("SEASON_MAX_PLAYERS", "4")]).await;
+    let mut states = Vec::new();
+    for puuid in ["a", "b", "c", "d"] {
+        let uri = format!("/v1/season/{puuid}/import");
+        states.push(send(&app, "POST", &uri, &[]).await.2["state"].clone());
+    }
+    assert_eq!(states, ["listing", "listing", "listing", "full"]);
+    let (_, _, v) = send(&app, "POST", "/v1/season/d/import", &[("x-hpl-key", "s")]).await;
+    assert_eq!(v["state"], "listing");
+}
+
+#[tokio::test]
+async fn keyless_callers_add_only_a_few_players_to_the_lp_tracking() {
+    let (_, app, repo) = open_app(&[("ANON_NEW_TRACKED_PER_DAY", "0")]).await;
+    let (st, v) = get(&app, "/v1/profile/Joueur%200/EUW", None).await;
+    assert_eq!(st, StatusCode::OK, "{v}");
+    assert!(repo.tracked_since(0).unwrap().is_empty());
+    let puuid = v["puuid"].as_str().unwrap().to_string();
+    assert!(repo.lp_history(&puuid).unwrap().is_empty());
+
+    let (_, app, repo) = open_app(&[("ANON_NEW_TRACKED_PER_DAY", "1")]).await;
+    get(&app, "/v1/profile/Joueur%200/EUW", None).await;
+    assert_eq!(repo.tracked_since(0).unwrap().len(), 1);
+}
+
+#[tokio::test]
+async fn only_the_rotation_route_is_off_the_keyless_riot_budget() {
+    let (server, app, _) = open_app(&[("ANON_RIOT_CALLS_PER_2MIN", "0")]).await;
+    Mock::given(method("GET"))
+        .and(path("/lol/platform/v3/champion-rotations"))
+        .respond_with(ResponseTemplate::new(200).set_body_json(json!({
+            "freeChampionIds": [1], "freeChampionIdsForNewPlayers": [2],
+            "maxNewPlayerLevel": 10
+        })))
+        .mount(server)
+        .await;
+    assert_eq!(get(&app, "/v1/rotation", None).await.0, StatusCode::OK);
+    // A player id spelled like the route gets no exemption.
+    for uri in ["/v1/live/rotation", "/v1/history/rotation"] {
+        let (st, v) = get(&app, uri, None).await;
+        assert_eq!(st, StatusCode::SERVICE_UNAVAILABLE, "{uri} {v}");
+    }
 }
