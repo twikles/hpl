@@ -55,7 +55,7 @@ pub struct ChampionDetails {
     pub start_items: Vec<Rated<Vec<u32>>>,
     pub item_pairs: Vec<Rated<Vec<u32>>>,
     pub item_triples: Vec<Rated<Vec<u32>>>,
-    /// Premier, deuxième et troisième objet légendaire acheté.
+    /// Du premier au cinquième objet légendaire acheté.
     pub item_slots: Vec<Vec<Rated<u32>>>,
     pub by_duration: Vec<DurationPoint>,
     /// Les 30 derniers jours avec des parties, du plus ancien au plus récent.

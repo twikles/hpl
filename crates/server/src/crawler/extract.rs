@@ -14,6 +14,9 @@ struct Purchase {
     ts: u64,
 }
 
+/// Objets légendaires retenus par partie, dans l'ordre d'achat.
+const LEGENDARY_SLOTS: usize = 5;
+
 fn ids(v: &Value, key: &str) -> Option<Vec<u32>> {
     v.as_array()?
         .iter()
@@ -136,12 +139,15 @@ fn extract_one(
         .collect();
     start_items.sort_unstable();
 
+    // Les trois premiers forment le build ; les suivants ne servent qu'aux options.
     let mut core_items: Vec<u32> = Vec::new();
     let mut core_times_min = Vec::new();
     let mut boots = None;
     for b in &purchases {
         match items.get(&b.item) {
-            Some(ItemKind::Legendary) if core_items.len() < 3 && !core_items.contains(&b.item) => {
+            Some(ItemKind::Legendary)
+                if core_items.len() < LEGENDARY_SLOTS && !core_items.contains(&b.item) =>
+            {
                 core_items.push(b.item);
                 core_times_min.push((b.ts as f64 / 60_000.0).round() as u32);
             }
