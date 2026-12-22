@@ -7,7 +7,8 @@ export default defineConfig({
   plugins: [react()],
   clearScreen: false,
   server: { port: 1420, strictPort: true },
-  build: { outDir: "dist", target: "es2022" },
+  // Jamais d'image intégrée en data: : la CSP de l'application (img-src) la bloquerait.
+  build: { outDir: "dist", target: "es2022", assetsInlineLimit: 0 },
   test: {
     environment: "jsdom",
     setupFiles: ["./src/test-setup.ts"],
