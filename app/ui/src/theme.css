@@ -116,8 +116,7 @@ h1, h2, p { margin: 0; }
   transition: opacity 900ms var(--ease), transform 1600ms var(--ease);
 }
 .backdrop img.on { opacity: 0.42; transform: scale(1); }
-.wordmark { font-family: var(--ui); font-variant-numeric: tabular-nums; font-weight: 700; font-size: 15px; letter-spacing: -0.02em; }
-.wordmark span { color: var(--acc); }
+.wordmark { display: block; flex: none; height: 40px; width: auto; }
 .sidebar { flex: 0 0 188px; display: flex; flex-direction: column; gap: 14px; padding: 16px 10px; border-right: 1px solid var(--line); }
 .sidebar.collapsed { flex-basis: 52px; align-items: center; padding-inline: 6px; }
 .nav-section { display: flex; flex-direction: column; gap: 2px; }
@@ -1126,7 +1125,6 @@ select.text-input { font-family: inherit; color: inherit; cursor: pointer; }
 
 /* ---- Coquille compacte : en-tête bas, menu à rubriques ---- */
 .header { gap: 10px; padding: 3px 14px; min-height: 36px; border-bottom: 0; background: var(--bg); }
-.wordmark { font-size: 17px; font-weight: 800; }
 .topbar-search { height: 26px; border-radius: 8px; font-size: 11px; }
 .topbar-btn { width: 26px; height: 26px; }
 .sidebar { flex-basis: 152px; gap: 4px; padding: 4px 0 6px; border-right: 0; min-height: 0; overflow-y: auto; }
@@ -1513,7 +1511,6 @@ img.role-pos { width: 16px; height: 16px; flex: none; filter: grayscale(1) brigh
 .app .sidebar .acc-card { gap: 0.7em; }
 .app .sidebar:not(.collapsed) { position: relative; padding-bottom: 2.6em; }
 .app .sidebar:not(.collapsed) .nav-toggle { position: absolute; right: 0.2em; bottom: 0; }
-.app .header .wordmark { font-size: clamp(17px, calc(var(--ui-size) * 2), 30px); }
 
 .body > main.dashboard { padding: 0 0.78vw 0 0.94vw; font-size: var(--ui-size); }
 .dashboard .dash-view { display: grid; grid-template-rows: minmax(0, 90fr) minmax(0, 832.5fr) minmax(0, 14.5fr); grid-template-columns: minmax(0, 1fr); gap: 0; min-height: 0; }

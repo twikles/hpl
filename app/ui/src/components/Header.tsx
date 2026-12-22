@@ -3,6 +3,7 @@ import { t } from "../i18n";
 import UpdateBanner from "./UpdateBanner";
 import type { AppState } from "../generated/AppState";
 import type { GameflowPhase } from "../generated/GameflowPhase";
+import logo from "../assets/hpl-logo.svg";
 
 interface Props {
   state: AppState | null;
@@ -40,9 +41,7 @@ export default function Header({ state, children }: Props) {
   const tip = status ? (connected ? `${conn} · ${status}` : status) : conn;
   return (
     <header className="header">
-      <div className="wordmark" aria-label="HPL">
-        HPL<span>_</span>
-      </div>
+      <img className="wordmark" src={logo} alt="HPL" />
       <div className="spacer" />
       {children}
       <div className="spacer" />
