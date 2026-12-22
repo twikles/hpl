@@ -13,7 +13,9 @@ use crate::stats_client::normalize_server_url;
 
 /// A first profile needs ~14 Riot calls paced by the server's rate limiter.
 const REQUEST_TIMEOUT: Duration = Duration::from_secs(45);
-const CONNECT_TIMEOUT: Duration = Duration::from_secs(3);
+// Serveur public derrière un relais : la connexion (TCP + TLS, plusieurs
+// adresses essayées à tour de rôle) demande plus que sur un réseau local.
+const CONNECT_TIMEOUT: Duration = Duration::from_secs(12);
 
 pub struct ProfileClient {
     http: reqwest::Client,

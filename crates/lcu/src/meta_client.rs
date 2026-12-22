@@ -20,7 +20,9 @@ use crate::stats_client::normalize_server_url;
 
 /// Both routes are database reads (cached 10 minutes by the server).
 const REQUEST_TIMEOUT: Duration = Duration::from_secs(20);
-const CONNECT_TIMEOUT: Duration = Duration::from_secs(3);
+// Serveur public derrière un relais : la connexion (TCP + TLS, plusieurs
+// adresses essayées à tour de rôle) demande plus que sur un réseau local.
+const CONNECT_TIMEOUT: Duration = Duration::from_secs(12);
 
 pub struct MetaClient {
     http: reqwest::Client,
