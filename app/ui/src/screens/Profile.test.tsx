@@ -1,10 +1,10 @@
-import { render, screen, within } from "@testing-library/react";
+import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it } from "vitest";
 import App from "../App";
 import { BridgeContext } from "../bridge";
 import LpChart from "../components/profile/LpChart";
-import { sampleLp, sampleProfile, sampleState } from "../fixtures";
+import { sampleHistory, sampleLp, sampleProfile, sampleState, withScores } from "../fixtures";
 import { fakeBridge, sampleAccount } from "../testing";
 
 function renderApp(bridge = fakeBridge(sampleState({ phase: "idle" })), initialTab: "home" | "profile" = "home") {
@@ -75,7 +75,7 @@ describe("Accueil : mon profil", () => {
     await userEvent.click(screen.getByRole("button", { name: "Joueur" }));
     await userEvent.type(await screen.findByLabelText("Riot ID d'un ami"), "Mira Belle#0042{enter}");
     expect(await screen.findByRole("heading", { name: /Mira Belle/ })).toBeInTheDocument();
-    for (const name of ["Solo/duo", "Flexible", "Champions les plus joués", "Courbe de LP"]) {
+    for (const name of ["Solo/duo", "Flexible", "Courbe de LP"]) {
       expect(screen.getByRole("region", { name })).toBeInTheDocument();
     }
     expect(await screen.findByRole("img", { name: /Courbe de LP : de Platine I 62 LP à Émeraude II 64 LP/ })).toBeInTheDocument();
@@ -138,5 +138,53 @@ describe("courbe de LP", () => {
     expect(screen.getByText("+302 LP")).not.toHaveClass("down");
     rerender(<LpChart points={[...pts].reverse().map((p, i) => ({ ...p, at: i }))} />);
     expect(screen.getByText("−302 LP")).toHaveClass("down");
+  });
+});
+
+describe("profil d'un joueur : disposition", () => {
+  const open = async (bridge = fakeBridge(sampleState({ phase: "idle" }))) => {
+    bridge.getHistory.mockImplementation((puuid, start) => Promise.resolve(withScores(sampleHistory(start, puuid))));
+    await openPlayer(bridge);
+    await userEvent.type(await screen.findByLabelText("Riot ID d'un ami"), "Mira Belle#0042{enter}");
+    await screen.findByRole("heading", { name: /Mira Belle/ });
+    return bridge;
+  };
+
+  it("carte avec indicateurs, historique, records, joué avec et voies", async () => {
+    await open();
+    expect(await screen.findByRole("list", { name: "Statistiques récentes" })).toBeInTheDocument();
+    const games = screen.getByRole("list", { name: "Parties" });
+    expect(within(games).getAllByRole("listitem").length).toBe(20);
+    for (const name of ["Records", "Joué avec", "Performance par champion", "Courbe de LP"]) {
+      expect(screen.getByRole("region", { name })).toBeInTheDocument();
+    }
+  });
+
+  it("charger plus ajoute les parties plus anciennes", async () => {
+    const bridge = await open();
+    await userEvent.click(await screen.findByRole("button", { name: "Charger plus" }));
+    await waitFor(() => expect(within(screen.getByRole("list", { name: "Parties" })).getAllByRole("listitem").length).toBe(28));
+    expect(bridge.getHistory).toHaveBeenLastCalledWith(expect.any(String), 20, null);
+    expect(screen.queryByRole("button", { name: "Charger plus" })).toBeNull();
+  });
+
+  it("une partie ouvre son détail, et Précédent ramène au profil", async () => {
+    await open();
+    const games = await screen.findByRole("list", { name: "Parties" });
+    await userEvent.click(within(games).getAllByRole("button")[0]!);
+    expect(await screen.findByRole("region", { name: "Résumé de la partie" })).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "Écran précédent" }));
+    expect(await screen.findByRole("heading", { name: /Mira Belle/ })).toBeInTheDocument();
+  });
+
+  it("onglet Champions : total puis champions, sans import de saison déclenché", async () => {
+    const bridge = await open();
+    await screen.findByRole("list", { name: "Parties" });
+    bridge.requestSeasonImport.mockClear();
+    await userEvent.click(screen.getByRole("button", { name: "Champions" }));
+    const table = await screen.findByRole("table", { name: "Champions joués" });
+    expect(within(table).getAllByRole("row")[1]).toHaveTextContent("Tous les champions");
+    expect(within(table).getAllByRole("row").length).toBeGreaterThan(2);
+    expect(bridge.requestSeasonImport).not.toHaveBeenCalled();
   });
 });

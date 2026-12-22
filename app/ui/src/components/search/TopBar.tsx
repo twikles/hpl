@@ -1,10 +1,11 @@
 import { useEffect, useState } from "react";
+import type { LadderEntry } from "../../generated/LadderEntry";
 import { t } from "../../i18n";
 import Icon from "../Icon";
 import { OPEN_KEY } from "./keys";
 import SearchPalette, { type PaletteProps } from "./SearchPalette";
 
-interface Props extends Omit<PaletteProps, "onClose"> {
+interface Props extends Omit<PaletteProps, "onClose" | "query" | "onQuery" | "ladder" | "onLadder"> {
   canBack: boolean;
   canForward: boolean;
   onBack(): void;
@@ -17,6 +18,9 @@ interface Props extends Omit<PaletteProps, "onClose"> {
 /** Barre du haut : précédent, suivant, recharger et la recherche (Ctrl+K). */
 export default function TopBar({ canBack, canForward, onBack, onForward, onReload, onOpen, ...palette }: Props) {
   const [open, setOpen] = useState(false);
+  // Gardés ici : la fenêtre se referme, le texte et le classement restent.
+  const [query, setQuery] = useState("");
+  const [ladder, setLadder] = useState<LadderEntry[] | null>(null);
   const show = () => {
     onOpen();
     setOpen(true);
@@ -61,7 +65,9 @@ export default function TopBar({ canBack, canForward, onBack, onForward, onReloa
         <span className="topbar-placeholder">{t("palette.open")}</span>
         <kbd aria-hidden="true">{t("palette.shortcut")}</kbd>
       </button>
-      {open && <SearchPalette {...palette} onClose={() => setOpen(false)} />}
+      {open && (
+        <SearchPalette {...palette} query={query} onQuery={setQuery} ladder={ladder} onLadder={setLadder} onClose={() => setOpen(false)} />
+      )}
     </div>
   );
 }

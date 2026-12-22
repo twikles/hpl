@@ -3,7 +3,7 @@ import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it } from "vitest";
 import App from "./App";
 import { BridgeContext } from "./bridge";
-import { sampleState } from "./fixtures";
+import { sampleState, ladderEntry, sampleLadder } from "./fixtures";
 import { fakeBridge } from "./testing";
 import type { Tab } from "./tabs";
 
@@ -39,7 +39,10 @@ describe("ouverture de la recherche", () => {
     await user.keyboard("{Control>}k{/Control}");
     expect(palette()).toBeInTheDocument();
     expect(box()).toHaveFocus();
+    // Tab fait le tour de la fenêtre (champ, puces) sans en sortir.
     await user.tab();
+    expect(palette()).toContainElement(document.activeElement as HTMLElement);
+    await user.tab({ shift: true });
     expect(box()).toHaveFocus();
     await user.keyboard("{Escape}");
     expect(palette()).toBeNull();
@@ -133,6 +136,38 @@ describe("joueurs", () => {
     await screen.findByRole("alert");
     await user.keyboard("{Control>}k{/Control}");
     expect(options()).toEqual([]);
+  });
+});
+
+describe("catégories", () => {
+  it("puces avec compteurs après saisie, sections titrées, filtre au clic et au clavier", async () => {
+    const { bridge, user } = setup("tierlist");
+    bridge.getLeaderboard.mockResolvedValue(sampleLadder({ podium: [ladderEntry(1, { gameName: "Ahrimane" })], entries: [] }));
+    await user.keyboard("{Control>}k{/Control}");
+    const chips = within(palette()!).getByRole("group", { name: "Catégorie" });
+    expect(within(chips).getByRole("button", { name: "Tout" })).toHaveAttribute("aria-pressed", "true");
+    await user.keyboard("ahr");
+    expect(await list().findByRole("group", { name: "Classés solo/duo" })).toHaveTextContent("Ahrimane#EUW");
+    expect(list().getByRole("group", { name: "Champions" })).toHaveTextContent("Build");
+    await user.click(within(chips).getByRole("button", { name: /Classés 1/ }));
+    expect(options()).toHaveLength(1);
+    expect(box()).toHaveFocus();
+    within(chips).getByRole("button", { name: /Champions 1/ }).focus();
+    await user.keyboard("{Enter}");
+    expect(palette()).toBeInTheDocument();
+    expect(options()).toHaveLength(1);
+    expect(list().queryByRole("group", { name: "Classés solo/duo" })).toBeNull();
+  });
+
+  it("le texte est conservé à la réouverture, la croix l'efface", async () => {
+    const { user } = setup("tierlist");
+    await user.keyboard("{Control>}k{/Control}");
+    await user.keyboard("ahr{Escape}");
+    await user.keyboard("{Control>}k{/Control}");
+    expect(box()).toHaveValue("ahr");
+    await user.click(within(palette()!).getByRole("button", { name: "Effacer la recherche" }));
+    expect(box()).toHaveValue("");
+    expect(box()).toHaveFocus();
   });
 });
 
