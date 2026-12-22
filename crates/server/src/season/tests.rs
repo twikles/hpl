@@ -323,7 +323,7 @@ async fn riot_errors_back_off_and_bad_matches_are_given_up() {
     );
     fake.errors.lock().unwrap().clear();
     fake.fail("EUW1_1000", 404);
-    fake.fail("EUW1_999", 500);
+    fake.fail("EUW1_999", 400);
     let mut backoffs = 0;
     for _ in 0..50 {
         match step(&fake, &s, NOW).await.unwrap() {
@@ -652,6 +652,11 @@ async fn new_players_are_limited_per_window() {
         s.request("q", NOW).unwrap().state,
         SeasonImportState::Throttled
     );
+    // Asking again for one counted in this window is not a new player.
+    assert_eq!(
+        s.request("p1", NOW).unwrap().state,
+        SeasonImportState::Listing
+    );
     // Followed players are not new.
     assert_eq!(
         s.request("p0", NOW).unwrap().state,
@@ -715,4 +720,41 @@ async fn rows_of_a_player_forgotten_meanwhile_go_at_startup() {
     repo.forget_without_season("p");
     s.align().unwrap();
     assert!(repo.season_progress("p").unwrap().is_none());
+}
+
+#[tokio::test]
+async fn server_errors_never_give_a_match_up() {
+    for status in [500, 502, 503, 504] {
+        let (fake, repo) = (Fake::default(), repo());
+        let s = season(&repo);
+        fake.set_ids("p", 1000, 1);
+        s.request("p", NOW).unwrap();
+        step(&fake, &s, NOW).await.unwrap(); // the list
+        fake.fail("EUW1_1000", status);
+        backoffs(&fake, &s, NOW).await;
+        let later = NOW + ms(SET_ASIDE_FOR);
+        backoffs(&fake, &s, later).await;
+        let p = s.status("p").unwrap();
+        assert_eq!((p.pending, p.unavailable), (1, 0), "{status}");
+    }
+}
+
+#[tokio::test]
+async fn friends_are_not_locked_out_by_the_new_player_limit() {
+    let repo = repo();
+    let s = Season::new(repo.clone(), settings(100, 2000));
+    for i in 0..40 {
+        let p = format!("p{i}");
+        // Asked several times over: counted once.
+        for _ in 0..3 {
+            assert_eq!(
+                s.request(&p, NOW).unwrap().state,
+                SeasonImportState::Listing
+            );
+        }
+    }
+    assert_eq!(
+        s.request("q", NOW).unwrap().state,
+        SeasonImportState::Throttled
+    );
 }
