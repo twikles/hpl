@@ -1710,7 +1710,7 @@ checksum = "7f24254aa9a54b5c858eaee2f5bccdb46aaf0e486a595ed5fd8f86ba55232a70"
 
 [[package]]
 name = "hpl-app"
-version = "0.14.0"
+version = "0.15.0"
 dependencies = [
  "futures-util",
  "hpl-lcu",
@@ -1734,7 +1734,7 @@ dependencies = [
 
 [[package]]
 name = "hpl-lcu"
-version = "0.14.0"
+version = "0.15.0"
 dependencies = [
  "axum",
  "axum-server",
@@ -1758,7 +1758,7 @@ dependencies = [
 
 [[package]]
 name = "hpl-server"
-version = "0.14.0"
+version = "0.15.0"
 dependencies = [
  "axum",
  "futures-util",
@@ -1779,7 +1779,7 @@ dependencies = [
 
 [[package]]
 name = "hpl-shared"
-version = "0.14.0"
+version = "0.15.0"
 dependencies = [
  "serde",
  "serde_json",
