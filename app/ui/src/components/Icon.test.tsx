@@ -19,6 +19,17 @@ function expectIcon(box: Element | null) {
   expect(box?.textContent).toBe("");
 }
 
+/** Une icône de menu ou de titre : silhouette pleine, couleur du texte, sans contour. */
+function expectSolid(box: Element | null) {
+  const svg = box?.querySelector("svg");
+  expect(svg).toHaveAttribute("viewBox", "2 2 20 20");
+  expect(svg).toHaveAttribute("fill", "currentColor");
+  expect(svg).toHaveAttribute("stroke", "none");
+  expect(svg).toHaveAttribute("aria-hidden", "true");
+  expect(svg?.querySelector("path, circle, rect")).not.toBeNull();
+  expect(box?.textContent).toBe("");
+}
+
 describe("icônes", () => {
   it("menu, barre du haut et en-tête de page : des SVG, les libellés restent", async () => {
     const bridge = fakeBridge(sampleState({ lcu: "connected", phase: "idle", selection: null, stats: null }));
@@ -30,10 +41,10 @@ describe("icônes", () => {
     await screen.findByRole("button", { name: "Historique" });
     const items = container.querySelectorAll(".nav-item");
     expect(items).toHaveLength(TABS.filter((d) => !("hidden" in d)).length);
-    items.forEach((item) => expectIcon(item.querySelector(".nav-icon")));
+    items.forEach((item) => expectSolid(item.querySelector(".nav-icon")));
     for (const name of ["Écran précédent", "Écran suivant", "Recharger l'écran"]) expectIcon(screen.getByRole("button", { name }));
     expectIcon(container.querySelector(".nav-toggle"));
-    expectIcon(container.querySelector(".dash-house"));
+    expectSolid(container.querySelector(".dash-house"));
   });
 
   it("chaque onglet et chaque voie a son dessin", () => {
