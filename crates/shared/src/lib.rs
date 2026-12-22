@@ -4,6 +4,7 @@
 
 mod catalog;
 mod champion;
+mod collection;
 mod friends;
 mod invite;
 mod ladder;
@@ -19,6 +20,7 @@ mod stats;
 
 pub use catalog::*;
 pub use champion::*;
+pub use collection::*;
 pub use friends::*;
 pub use invite::*;
 pub use ladder::*;

@@ -5,6 +5,7 @@
 //! orchestrateur) à l'interface React, avec icône de zone de notification,
 //! lancement au démarrage et instance unique.
 
+mod collection;
 mod commands;
 mod friends;
 mod notes;
@@ -15,9 +16,9 @@ mod updater;
 
 use futures_util::future::BoxFuture;
 use hpl_lcu::{
-    discover_credentials, ensure_crypto_provider, spawn_connection, spawn_orchestrator, Command,
-    Discover, FriendStore, ImporterFactory, LcuCredentials, LcuImporter, LcuRank, MetaClient,
-    NoteStore, ProfileClient, StaticData, StatsClient,
+    discover_credentials, ensure_crypto_provider, spawn_connection, spawn_orchestrator,
+    CollectionStore, Command, Discover, FriendStore, ImporterFactory, LcuCredentials, LcuImporter,
+    LcuRank, MetaClient, NoteStore, ProfileClient, StaticData, StatsClient,
 };
 use hpl_shared::{AppState, GameflowPhase, LcuState, Settings, TierRange};
 use serde::Serialize;
@@ -266,6 +267,7 @@ fn setup(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>> {
     let (data_tx, data_rx) = watch::channel(Arc::new(StaticData::default()));
     app.manage(Arc::new(NoteStore::new(config_dir.clone())));
     app.manage(Arc::new(FriendStore::new(config_dir.clone())));
+    app.manage(Arc::new(CollectionStore::new(config_dir.clone())));
     app.manage(Core {
         settings: settings.clone(),
         config_dir,
@@ -358,6 +360,7 @@ fn main() {
             commands::player::get_history,
             commands::player::get_lp,
             commands::recap::get_recap,
+            collection::get_collection,
             notes::get_player_note,
             notes::set_player_note,
             updater::check_update,

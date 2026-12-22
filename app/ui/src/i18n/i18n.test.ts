@@ -16,7 +16,7 @@ const ACCENT = /[àâäçéèêëîïôöùûüÿœæ«»]/i;
 const WORDS =
   /\b(le|la|les|des|du|un|une|pour|dans|avec|sans|et|ou|pas|mon|ton|sur|est|aucun|aucune|chargement|réessayer|erreur|joueur|partie|parties|serveur|réglages|profil)\b/i;
 /** Noms propres et sigles du jeu, identiques dans toutes les langues. */
-const ALLOWED = new Set(["du", "des", "la", "le", "les", "à", "et", "HPL", "ARAM", "URF", "Clash", "Clash ARAM", "Arena", "Challenger", "Nexus Blitz", "Bronze", "Jungle", "Top", "Mid", "ADC", "Support"]);
+const ALLOWED = new Set(["du", "des", "la", "le", "les", "à", "et", "HPL", "ARAM", "URF", "Clash", "Clash ARAM", "Arena", "Challenger", "Nexus Blitz", "FiddleSticks", "Bronze", "Jungle", "Top", "Mid", "ADC", "Support"]);
 
 /**
  * Texte à l'écran écrit en dur : littéraux de chaîne et texte JSX. Sont ignorés les

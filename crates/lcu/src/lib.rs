@@ -2,6 +2,7 @@
 
 pub mod champselect;
 pub mod client;
+pub mod collection;
 pub mod connection;
 pub mod credentials;
 pub mod end_of_game;
@@ -20,6 +21,7 @@ pub mod tls;
 
 pub use champselect::derive_selection;
 pub use client::{LcuClient, LcuError};
+pub use collection::{collection_view, CollectionStore};
 pub use connection::{spawn_connection, Discover, LcuEvent};
 pub use credentials::{discover_credentials, parse_lockfile, parse_process_args, LcuCredentials};
 pub use end_of_game::{run_recap, LcuRecapSource, RecapSource};

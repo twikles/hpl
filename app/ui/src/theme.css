@@ -1695,3 +1695,31 @@ img.role-pos { width: 16px; height: 16px; flex: none; filter: grayscale(1) brigh
 }
 /* Icône de titre : même taille sur tous les écrans, proportionnelle à la fenêtre. */
 .app .dash-top .dash-house svg { width: clamp(24px, calc(var(--ui-size) * 2.15), 36px); height: clamp(24px, calc(var(--ui-size) * 2.15), 36px); }
+
+/* ---- Collection ---- */
+.col-totals { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 9px; }
+.col-progress { display: grid; grid-template-columns: 1fr auto auto; align-items: baseline; gap: 4px 10px; padding: 10px 14px; border: 1px solid var(--line); border-radius: 11px; background: var(--panel); }
+.col-progress small { grid-column: 1 / -1; font-size: 11px; }
+.col-progress .label { grid-column: 1; }
+.col-progress strong { font-size: 18px; font-variant-numeric: tabular-nums; }
+.col-progress progress { grid-column: 1 / -1; width: 100%; height: 6px; border: 0; border-radius: 3px; overflow: hidden; appearance: none; background: var(--line2); }
+.col-progress progress::-webkit-progress-bar { background: var(--line2); }
+.col-progress progress::-webkit-progress-value { background: var(--acc); }
+.col-progress progress::-moz-progress-bar { background: var(--acc); }
+.col-tabs { display: flex; gap: 4px; border-bottom: 1px solid var(--line2); }
+.col-tabs button { min-width: 110px; min-height: 32px; border: 0; border-bottom: 2px solid transparent; background: transparent; color: var(--muted); font-size: 13px; font-weight: 700; }
+.col-tabs button:hover { color: var(--text); }
+.col-tabs button[aria-selected="true"] { border-bottom-color: var(--acc); color: var(--text); }
+.col-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(128px, 1fr)); gap: 9px; margin: 0; padding: 0; list-style: none; }
+.col-card { display: flex; flex-direction: column; gap: 3px; min-width: 0; padding: 6px 6px 8px; border: 1px solid var(--acc-35); border-radius: 11px; background: var(--panel); content-visibility: auto; contain-intrinsic-size: auto 200px; }
+.col-card.missing { border-color: var(--line); }
+.col-art { display: grid; place-items: center; aspect-ratio: 1; overflow: hidden; border-radius: 7px; background: var(--panel2); }
+.col-art img { width: 100%; height: 100%; object-fit: cover; }
+.col-card.missing .col-art { filter: grayscale(1) brightness(0.55); }
+.col-noimg { color: var(--muted); font-size: 28px; font-weight: 800; }
+.col-card strong { overflow-wrap: anywhere; font-size: 12px; line-height: 1.3; }
+.col-card small { color: var(--muted); font-size: 11px; line-height: 1.3; }
+.col-own { margin-top: auto; color: var(--acc); font-size: 11px; font-weight: 700; }
+.col-card.missing .col-own { color: var(--muted); }
+.collection .filterbar .field-pill select { max-width: 160px; }
+.collection .lad-pager .seg[aria-disabled="true"] { color: var(--muted); cursor: default; }

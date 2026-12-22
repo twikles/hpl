@@ -7,6 +7,7 @@ import { vi } from "vitest";
 import type { Bridge, UpdateInfo } from "./bridge";
 import type { Friend } from "./generated/Friend";
 import type { AccountsState } from "./generated/AccountsState";
+import type { CollectionView } from "./generated/CollectionView";
 import type { LinkedAccount } from "./generated/LinkedAccount";
 import type { AppState } from "./generated/AppState";
 import type { Catalog } from "./generated/Catalog";
@@ -25,7 +26,7 @@ import type { MyRiotId } from "./generated/MyRiotId";
 import type { PlayerProfile } from "./generated/PlayerProfile";
 import type { Recap } from "./generated/Recap";
 import type { Settings } from "./generated/Settings";
-import { sampleCatalog, sampleHistory, sampleHome, sampleLadder, sampleLp, samplePatchChanges, sampleRotation, sampleProfile, sampleSettings, sampleTierlist } from "./fixtures";
+import { sampleCatalog, sampleCollection, sampleHistory, sampleHome, sampleLadder, sampleLp, samplePatchChanges, sampleRotation, sampleProfile, sampleSettings, sampleTierlist } from "./fixtures";
 
 export type FakeBridge = Bridge & {
   /** Fenêtre cachée ou réaffichée par la coque. */
@@ -75,6 +76,7 @@ export type FakeBridge = Bridge & {
   addFriend: ReturnType<typeof vi.fn<Bridge["addFriend"]>>;
   removeFriend: ReturnType<typeof vi.fn<Bridge["removeFriend"]>>;
   getFriendGame: ReturnType<typeof vi.fn<Bridge["getFriendGame"]>>;
+  getCollection: ReturnType<typeof vi.fn<() => Promise<CollectionView>>>;
 };
 
 /** Compte lié d'exemple. */
@@ -186,6 +188,7 @@ export function fakeBridge(
       return Promise.resolve(friends);
     }),
     getFriendGame: vi.fn<Bridge["getFriendGame"]>(() => Promise.reject("not_found")),
+    getCollection: vi.fn(() => Promise.resolve<CollectionView>({ collection: sampleCollection(), issue: null })),
     listAccounts: vi.fn(() => Promise.resolve(accountsState)),
     addAccount: vi.fn((gameName: string, tagLine: string) => {
       const added = { ...sampleAccount(gameName), riotId: { gameName, tagLine }, origin: "manual" as const };
