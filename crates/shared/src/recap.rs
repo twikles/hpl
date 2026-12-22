@@ -37,4 +37,29 @@ pub struct Recap {
     pub vision_score: Option<u32>,
     pub level: Option<u32>,
     pub items: Vec<u32>,
+    /// LP de la partie (classée seulement) ; `null` tant qu'ils sont inconnus.
+    pub lp: Option<LpChange>,
+}
+
+/// Rang dans la file de la partie, à un instant donné.
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Eq, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export, export_to = "../../../app/ui/src/generated/")]
+pub struct LpRank {
+    /// `GOLD`, `MASTER`…
+    pub tier: String,
+    /// `IV` à `I` ; sans objet au sommet.
+    pub division: String,
+    pub lp: u32,
+}
+
+/// Rang avant et après la partie.
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Eq, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export, export_to = "../../../app/ui/src/generated/")]
+pub struct LpChange {
+    pub before: LpRank,
+    pub after: LpRank,
+    /// LP gagnés (négatif : perdus), promotions et rétrogradations comprises.
+    pub delta: i32,
 }

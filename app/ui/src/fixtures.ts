@@ -594,5 +594,6 @@ export const sampleRecap = (over: Partial<Recap> = {}): Recap => ({
   visionScore: 23,
   level: 16,
   items: [3157, 3020],
+  lp: null,
   ...over,
 });

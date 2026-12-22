@@ -3,10 +3,11 @@ import { useBridge, type Bridge } from "../bridge";
 import GameIcon from "../components/GameIcon";
 import ScoreChip from "../components/profile/ScoreChip";
 import { count, initials, nameOr } from "../format";
+import type { LpRank } from "../generated/LpRank";
 import type { PlayerScore } from "../generated/PlayerScore";
 import type { Recap as RecapData } from "../generated/Recap";
 import { t } from "../i18n";
-import { championImage, championName, csPerMin, duration, kdaRatio, queueName } from "../profile-format";
+import { championImage, championName, csPerMin, duration, kdaRatio, queueName, rankLabel } from "../profile-format";
 import type { TabProps } from "../tabs";
 
 const DASH = "\u2014";
@@ -122,6 +123,9 @@ function Stat({ label, value, hint }: { label: string; value: ReactNode; hint?: 
 /** Files des parties personnalisées (0, 31xx) : pas de récap garanti par le client. */
 const isCustomQueue = (queue: number | null | undefined) =>
   queue === 0 || (queue != null && queue >= 3100 && queue <= 3199);
+const rank = (r: LpRank) => t("recap.rank", { rank: rankLabel(r.tier, r.division), lp: r.lp });
+/** `+18`, `−15` (vrai signe moins), `0`. */
+const signed = (n: number) => (n > 0 ? `+${n}` : n < 0 ? `\u2212${-n}` : "0");
 
 /** Récap de la partie qui vient de finir. */
 export default function Recap({ state, catalog }: TabProps) {
@@ -164,6 +168,15 @@ export default function Recap({ state, catalog }: TabProps) {
           </p>
         </div>
       </section>
+      {recap.lp && (
+        <section className="card recap-lp" aria-label={t("recap.lp")}>
+          <h2 className="label">{t("recap.lp")}</h2>
+          <p className={`mono recap-result${recap.lp.delta > 0 ? " win" : ""}`}>{t("recap.lpDelta", { n: signed(recap.lp.delta) })}</p>
+          <p className="muted">
+            {rank(recap.lp.before)} {"\u2192"} {rank(recap.lp.after)}
+          </p>
+        </section>
+      )}
       <dl className="card recap-stats">
         <Stat
           label={t("recap.kda")}
