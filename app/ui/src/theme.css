@@ -1511,3 +1511,9 @@ button.lad-name:hover { color: var(--acc); }
 .sidebar.collapsed .nav-item { justify-content: center; padding-inline: 0; width: 100%; }
 .sidebar.collapsed { overflow-x: hidden; }
 .sidebar.collapsed .nav-section { align-self: stretch; }
+
+/* Emblèmes officiels : plus lisibles un peu plus grands que les anciens écussons. */
+img.gem { object-fit: contain; }
+.drank img.gem { width: 66px; height: 66px; right: 10px; top: 4px; }
+.lad-score img.gem { width: 40px; height: 40px; }
+.lad-tier img.gem { width: 30px; height: 30px; }
