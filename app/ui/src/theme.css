@@ -2519,3 +2519,14 @@ button.gd-name:hover { color: var(--acc); }
 .lad-table .lad-player small { margin: 0; font-size: 10.5px; }
 .lad-table .lad-tier img.gem, .lad-table .lad-tier .gem { width: 26px; height: 26px; }
 .lad-table .champ-row img { width: 28px; height: 28px; }
+
+/* ---- Matchups : bloc centré dans la hauteur, cases de 120 px ---- */
+.page.matchups { display: flex; flex-direction: column; }
+.matchups .mu-body { flex: 1; justify-content: center; gap: 22px; padding-bottom: 6vh; }
+.mu-hero { margin: 0 0 6px; font-size: calc(var(--ui-size) * 3.4); font-weight: 800; line-height: 1.02; text-align: center; letter-spacing: -0.01em; }
+.mu-hero span { display: block; color: var(--acc); }
+.matchups .mu-slot { width: 120px; height: 120px; gap: 6px; }
+.matchups .mu-face { width: 68px; height: 68px; }
+.matchups .mu-mark { font-size: 36px; }
+.mu-frequent .mu-chip-face + .mu-chip-face { margin-left: -16px; border: 2px solid var(--panel); }
+.mu-frequent .mu-chip-name { max-width: none; overflow: visible; }
