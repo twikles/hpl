@@ -102,6 +102,7 @@ const demo: Bridge = {
   getChampionStats: () => Promise.reject("not_found"),
   getChampionPatches: () => Promise.reject("not_found"),
   getChampionMatchups: () => Promise.reject("not_found"),
+  getChampionAverages: () => Promise.reject("not_found"),
   getTierlist: () => wait(300, sampleTierlist()),
   listAccounts: () => wait(100, { accounts: [{ riotId: { gameName: "Lavande", tagLine: "EUW" }, puuid: "puuid-me", region: "euw1", profileIconId: 0, summonerLevel: 312, lastUsedMs: 0, origin: "client" as const }], active: { gameName: "Lavande", tagLine: "EUW" } }),
   addAccount: () => Promise.reject("not_found"),

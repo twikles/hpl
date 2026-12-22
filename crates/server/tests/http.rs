@@ -1176,3 +1176,95 @@ async fn live_players_route_spends_at_most_twenty_calls_and_caches() {
     let (st, _) = get(&app, "/v1/live/idle/players", None).await;
     assert_eq!(st, StatusCode::UNAUTHORIZED);
 }
+
+/// `n` games of 20 minutes of champion 103 mid with `cs` creeps each.
+fn seed_figures(repo: &Repo, patch: &str, n: usize, cs: u32) {
+    for i in 0..n {
+        let mut b = build(patch, 103, Role::Mid, i);
+        b.extra = hpl_server::types::BuildExtra {
+            duration_s: Some(1200),
+            queue_id: Some(420),
+            kills: Some(5),
+            deaths: Some(3),
+            assists: Some(7),
+            cs: Some(cs),
+            gold: Some(9000),
+            damage: Some(16_000),
+            vision_score: Some(10),
+            damage_taken: Some(12_000),
+            ..Default::default()
+        };
+        repo.insert_match(
+            &b.match_id,
+            patch,
+            Tier::Diamond,
+            1_700_000_000_000,
+            std::slice::from_ref(&b),
+            &[],
+        )
+        .unwrap();
+    }
+}
+
+#[tokio::test]
+async fn averages_give_exact_figures_and_flag_small_samples() {
+    let app = app_with("26.10.1", &["s"], 4, |r| {
+        seed_figures(r, "26.10", 5, 140);
+    })
+    .await;
+    let (st, _) = get(&app, "/v1/champion/103/averages", None).await;
+    assert_eq!(st, StatusCode::UNAUTHORIZED);
+    let (st, v) = get(&app, "/v1/champion/103/averages", Some("s")).await;
+    assert_eq!(st, StatusCode::OK, "{v}");
+    assert_eq!(v["role"], "mid");
+    assert_eq!(v["patch"], "26.10");
+    assert_eq!(v["games"], 5);
+    assert_eq!(v["lowData"], false);
+    assert_eq!(v["fromPreviousPatch"], false);
+    assert_eq!(v["csPerMin"], 7.0);
+    assert_eq!(v["goldPerMin"], 450.0);
+    assert_eq!(v["kills"], 5.0);
+}
+
+#[tokio::test]
+async fn averages_fall_back_to_the_previous_patch_when_it_has_more_games() {
+    let app = app_with("26.10.1", &[], 4, |r| {
+        seed_figures(r, "26.9", 6, 100);
+        seed_figures(r, "26.10", 2, 200);
+    })
+    .await;
+    let (st, v) = get(&app, "/v1/champion/103/averages?role=mid", None).await;
+    assert_eq!(st, StatusCode::OK, "{v}");
+    assert_eq!(v["patch"], "26.9");
+    assert_eq!(v["fromPreviousPatch"], true);
+    assert_eq!(v["games"], 6);
+    assert_eq!(v["csPerMin"], 5.0);
+}
+
+#[tokio::test]
+async fn averages_without_figures_are_no_data_and_bad_input_is_refused() {
+    let app = app_with("26.10.1", &[], 4, |r| {
+        // Games stored before the figures existed.
+        seed(r, "26.10", 103, Role::Mid, 5);
+    })
+    .await;
+    for absent in [
+        "/v1/champion/103/averages",
+        "/v1/champion/999/averages",
+        "/v1/champion/103/averages?role=top",
+    ] {
+        let (st, v) = get(&app, absent, None).await;
+        assert_eq!(st, StatusCode::NOT_FOUND, "{absent}");
+        assert_eq!(v["error"], "no_data", "{absent}");
+    }
+    for bad in [
+        "/v1/champion/0/averages",
+        "/v1/champion/x/averages",
+        "/v1/champion/1/averages?role=zz",
+        "/v1/champion/1/averages?tier=NOPE",
+        "/v1/champion/1/averages?tier=GOLD&max=IRON",
+    ] {
+        let (st, _) = get(&app, bad, None).await;
+        assert_eq!(st, StatusCode::BAD_REQUEST, "{bad}");
+    }
+}
