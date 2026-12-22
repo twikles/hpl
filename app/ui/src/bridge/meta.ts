@@ -33,7 +33,7 @@ export interface MetaBridge {
   getChampionPatches(championId: number, role: string | null, tier: string | null, max: string | null): Promise<ChampionTrend>;
   /** Duels de voie du champion (`GET /v1/champion/{id}/matchups`) ; rejette `not_found` sans données. */
   getChampionMatchups(championId: number, role: string | null, tier: string | null, max: string | null): Promise<MatchupsResponse>;
-  /** Moyennes du champion dans un rôle et une tranche (`GET /v1/champion/{id}/averages`) ; rejette `not_found` sans données, `lowData` sur petit échantillon. */
+  /** Moyennes du champion (`GET /v1/champion/{id}/averages`) ; `role` `null` = le plus joué. `lowData` sur petit échantillon. Rejette `not_found` sans données, `server` si le serveur est trop ancien pour cette route. */
   getChampionAverages(championId: number, role: string | null, tier: string | null, max: string | null): Promise<RankAverages>;
 }
 

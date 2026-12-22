@@ -1,9 +1,9 @@
 //! Sums of the end-of-game figures of one champion, for the rank averages.
 
 use hpl_shared::{Role, TierRange};
-use rusqlite::params;
+use rusqlite::{params, OptionalExtension};
 
-use super::{rank_bounds, role_str, Repo, Result};
+use super::{parse_role, rank_bounds, role_str, Repo, Result};
 use crate::averages::MIN_DURATION_S;
 
 /// Totals over the counted games.
@@ -21,7 +21,43 @@ pub struct AverageSums {
     pub vision_score: u64,
 }
 
+/// A game that counts: ranked solo (420), not a remake (`?5` = shortest
+/// duration), every figure present.
+macro_rules! usable {
+    () => {
+        "queue_id = 420 AND duration_s >= ?5
+         AND kills IS NOT NULL AND deaths IS NOT NULL AND assists IS NOT NULL
+         AND cs IS NOT NULL AND gold IS NOT NULL AND damage IS NOT NULL
+         AND damage_taken IS NOT NULL AND vision_score IS NOT NULL"
+    };
+}
+
 impl Repo {
+    /// Role of `champion_id` with the most counted games on `patch` in
+    /// `range`, with that number; `None` without any.
+    pub fn average_role(
+        &self,
+        patch: &str,
+        champion_id: u32,
+        range: impl Into<TierRange>,
+    ) -> Result<Option<(Role, u64)>> {
+        let (lo, hi) = rank_bounds(range);
+        let conn = self.lock();
+        let mut st = conn.prepare_cached(concat!(
+            "SELECT role, COUNT(*) FROM builds
+             WHERE patch = ?1 AND champion_id = ?2 AND tier_rank BETWEEN ?3 AND ?4 AND ",
+            usable!(),
+            " GROUP BY role ORDER BY COUNT(*) DESC, role ASC LIMIT 1"
+        ))?;
+        let top: Option<(String, u64)> = st
+            .query_row(params![patch, champion_id, lo, hi, MIN_DURATION_S], |r| {
+                Ok((r.get(0)?, r.get(1)?))
+            })
+            .optional()?;
+        top.map(|(role, games)| Ok((parse_role(&role)?, games)))
+            .transpose()
+    }
+
     /// Solo queue games of `champion_id` in `role` on `patch` in `range` that
     /// carry every figure and are not remakes (all averages share one sample).
     /// Served by `idx_builds_tier`.
@@ -34,19 +70,16 @@ impl Repo {
     ) -> Result<AverageSums> {
         let (lo, hi) = rank_bounds(range);
         let conn = self.lock();
-        // `queue_id` 420 = ranked solo (the figures exist since it is stored).
-        let mut st = conn.prepare_cached(
+        let mut st = conn.prepare_cached(concat!(
             "SELECT COUNT(*), TOTAL(duration_s), TOTAL(kills), TOTAL(deaths), TOTAL(assists),
                TOTAL(cs), TOTAL(gold), TOTAL(damage), TOTAL(damage_taken), TOTAL(vision_score)
              FROM builds
-             WHERE patch = ?1 AND champion_id = ?2 AND role = ?3 AND tier_rank BETWEEN ?4 AND ?5
-               AND queue_id = 420 AND duration_s >= ?6
-               AND kills IS NOT NULL AND deaths IS NOT NULL AND assists IS NOT NULL
-               AND cs IS NOT NULL AND gold IS NOT NULL AND damage IS NOT NULL
-               AND damage_taken IS NOT NULL AND vision_score IS NOT NULL",
-        )?;
+             WHERE patch = ?1 AND champion_id = ?2 AND tier_rank BETWEEN ?3 AND ?4
+               AND role = ?6 AND ",
+            usable!()
+        ))?;
         let sums = st.query_row(
-            params![patch, champion_id, role_str(role), lo, hi, MIN_DURATION_S],
+            params![patch, champion_id, lo, hi, MIN_DURATION_S, role_str(role)],
             |r| {
                 // TOTAL() is a float, 0.0 without rows; the sums are whole.
                 let n = |i: usize| r.get::<_, f64>(i).map(|v| v as u64);
