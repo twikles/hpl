@@ -1505,3 +1505,26 @@ async fn champion_details_synergies_duo_and_off_meta() {
         .as_array()
         .is_some_and(|e| e.iter().all(|x| x["offMeta"].is_boolean())));
 }
+
+#[tokio::test]
+async fn wrong_keys_from_one_relayed_source_are_slowed_down() {
+    use tower::ServiceExt;
+    let app = app_with("26.10.1", &["s"], 10, |_| {}).await;
+    let call = |from: &str, key: &str| {
+        let req = axum::http::Request::get("/v1/meta")
+            .header("x-forwarded-for", from)
+            .header(hpl_shared::API_KEY_HEADER, key)
+            .body(axum::body::Body::empty())
+            .unwrap();
+        let app = app.clone();
+        async move { app.oneshot(req).await.unwrap().status() }
+    };
+    for _ in 0..10 {
+        assert_eq!(call("203.0.113.5", "x").await, StatusCode::UNAUTHORIZED);
+    }
+    assert_eq!(
+        call("203.0.113.5", "s").await,
+        StatusCode::TOO_MANY_REQUESTS
+    );
+    assert_eq!(call("198.51.100.7", "s").await, StatusCode::OK);
+}

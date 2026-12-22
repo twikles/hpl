@@ -2,6 +2,7 @@
 //! what they share (errors, dependencies, access-key check, assembly).
 
 mod champion;
+mod guard;
 mod ladder;
 mod live;
 mod meta;
@@ -10,6 +11,7 @@ mod season;
 mod stats;
 
 use std::sync::{Arc, RwLock};
+use std::time::Instant;
 
 use axum::extract::{Request, State};
 use axum::http::StatusCode;
@@ -80,6 +82,7 @@ pub struct AppDeps {
 }
 
 pub fn router(deps: AppDeps) -> Router {
+    let failures = Arc::new(guard::Failures::default());
     let v1 = Router::new()
         .merge(stats::routes())
         .merge(meta::routes())
@@ -88,7 +91,10 @@ pub fn router(deps: AppDeps) -> Router {
         .merge(live::routes())
         .merge(player::routes())
         .merge(season::routes())
-        .route_layer(middleware::from_fn_with_state(deps.clone(), require_key));
+        .route_layer(middleware::from_fn_with_state(
+            (deps.clone(), failures),
+            require_key,
+        ));
     Router::new()
         .route("/health", get(|| async { Json(json!({ "ok": true })) }))
         .nest("/v1", v1)
@@ -108,11 +114,25 @@ fn constant_time_eq(a: &[u8], b: &[u8]) -> bool {
 }
 
 async fn require_key(
-    State(deps): State<AppDeps>,
+    State((deps, failures)): State<(AppDeps, Arc<guard::Failures>)>,
     req: Request,
     next: Next,
 ) -> Result<Response, ApiError> {
     if !deps.cfg.access_keys.is_empty() {
+        let source = req
+            .headers()
+            .get("x-forwarded-for")
+            .and_then(|v| v.to_str().ok())
+            .and_then(|v| v.rsplit(',').next())
+            .map(|v| v.trim().to_string());
+        let now = Instant::now();
+        if source.as_deref().is_some_and(|s| failures.blocked(s, now)) {
+            return Ok(error_with_message(
+                StatusCode::TOO_MANY_REQUESTS,
+                "too_many_attempts",
+                "Trop d'essais avec une mauvaise clé. Réessayez dans une minute.".to_string(),
+            ));
+        }
         let given = req
             .headers()
             .get(API_KEY_HEADER)
@@ -125,6 +145,9 @@ async fn require_key(
             .iter()
             .fold(false, |acc, a| constant_time_eq(a.as_bytes(), given) | acc);
         if !ok {
+            if let Some(s) = source.as_deref() {
+                failures.record(s, now);
+            }
             return Err(ApiError::Unauthorized);
         }
     }
