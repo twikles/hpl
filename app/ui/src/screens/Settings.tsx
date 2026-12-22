@@ -1,3 +1,5 @@
+import Select from "../components/Select";
+import { RANK_OPTIONS } from "../components/rank-options";
 import { useEffect, useRef, useState } from "react";
 import { useAccounts } from "../account";
 import type { UpdateInfo } from "../bridge";
@@ -5,7 +7,9 @@ import { useBridge } from "../bridge";
 import EmptyBox from "../components/page/EmptyBox";
 import AccountsList from "../components/settings/AccountsList";
 import { Row, Switch, type RowDef } from "../components/settings/Rows";
-import { BRACKET_OPTIONS, bracketTag } from "../format";
+import { bracketTag } from "../format";
+import PageHead from "../components/page/PageHead";
+import Icon from "../components/Icon";
 import { t } from "../i18n";
 import { parseRiotId } from "../profile-format";
 import { START_TABS, startTab } from "../start-tabs";
@@ -41,8 +45,8 @@ type CardId = "app" | "server" | "accounts" | "danger" | "import" | "stats";
 type Draft = Pick<SettingsT, "serverUrl" | "accessKey" | "myRiotId">;
 
 const PAGES = [
-  { id: "general", group: "settings.group.hpl", title: "settings.page.general", sub: "settings.page.generalSub", cards: ["app", "server", "accounts", "danger"] },
-  { id: "game", group: "settings.group.league", title: "settings.page.game", sub: "settings.page.gameSub", cards: ["import", "stats"] },
+  { id: "general", icon: "sliders", group: "settings.group.hpl", title: "settings.page.general", sub: "settings.page.generalSub", cards: ["app", "server", "accounts", "danger"] },
+  { id: "game", icon: "swords", group: "settings.group.league", title: "settings.page.game", sub: "settings.page.gameSub", cards: ["import", "stats"] },
 ] as const;
 
 /** Titre de la carte et nom de la sous-partie dans la navigation. */
@@ -134,6 +138,7 @@ export default function Settings({ state, catalog = null }: { state?: AppState |
   if (!saved) {
     return (
       <main className="page settings" aria-label={t("settings.title")}>
+        <PageHead icon={<Icon name="settings" size={22} />} title={t("settings.title")} subtitle={t("page.settings.sub")} />
         <EmptyBox pulse={!loadFailed}>
           <p>{loadFailed ? t("settings.loadFailed") : t("settings.loading")}</p>
         </EmptyBox>
@@ -246,13 +251,7 @@ export default function Settings({ state, catalog = null }: { state?: AppState |
         help: t("settings.startTabHelp"),
         htmlFor: "start-tab",
         control: (
-          <select id="start-tab" className="st-input" value={startTab(saved.startTab) ?? "home"} onChange={(e) => apply({ startTab: e.target.value })}>
-            {START_TABS.map((s) => (
-              <option key={s.id} value={s.id}>
-                {t(s.labelKey)}
-              </option>
-            ))}
-          </select>
+          <Select id="start-tab" label={t("settings.startTab")} value={startTab(saved.startTab) ?? "home"} onChange={(v) => apply({ startTab: v })} options={START_TABS.map((s) => ({ value: s.id, label: t(s.labelKey) }))} />
         ),
       },
       toggle("notifications", "notifications", t("notify.setting"), t("settings.notificationsHelp")),
@@ -464,14 +463,13 @@ export default function Settings({ state, catalog = null }: { state?: AppState |
         help: t("settings.bracketTitle"),
         htmlFor: "stats-bracket",
         control: (
-          <select id="stats-bracket" className="st-input" value={saved.statsBracket ?? AUTO} onChange={(e) => apply({ statsBracket: e.target.value === AUTO ? null : (e.target.value as Bracket) })}>
-            <option value={AUTO}>{t("settings.bracketAuto")}</option>
-            {BRACKET_OPTIONS.map((o) => (
-              <option key={o.value} value={o.value}>
-                {o.label}
-              </option>
-            ))}
-          </select>
+          <Select<Bracket | typeof AUTO>
+            id="stats-bracket"
+            label={t("settings.bracketTitle")}
+            value={saved.statsBracket ?? AUTO}
+            onChange={(v) => apply({ statsBracket: v === AUTO ? null : v })}
+            options={[{ value: AUTO, label: t("settings.bracketAuto") }, ...RANK_OPTIONS]}
+          />
         ),
       },
       {
@@ -499,6 +497,7 @@ export default function Settings({ state, catalog = null }: { state?: AppState |
 
   return (
     <main className="page settings" aria-label={t("settings.title")}>
+      <PageHead icon={<Icon name="settings" size={22} />} title={t("settings.title")} subtitle={t("page.settings.sub")} />
       <div className="st-layout">
         <nav className="st-nav" aria-label={t("settings.sections")}>
           <input type="search" className="st-input" aria-label={t("settings.search")} placeholder={t("settings.search")} value={query} onChange={(e) => setQuery(e.target.value)} />
@@ -506,6 +505,7 @@ export default function Settings({ state, catalog = null }: { state?: AppState |
             <div key={p.id}>
               <p>{t(p.group)}</p>
               <button type="button" className="st-page" aria-current={!needle && page === p.id ? "page" : undefined} onClick={() => go(p.id)}>
+                <Icon name={p.icon} size={16} />
                 {t(p.title)}
               </button>
               {!needle && page === p.id && (
@@ -524,7 +524,7 @@ export default function Settings({ state, catalog = null }: { state?: AppState |
         </nav>
         <div className="st-content">
           <header>
-            <h1>{needle ? t("settings.results") : t(shownPage.title)}</h1>
+            <h2>{needle ? t("settings.results") : t(shownPage.title)}</h2>
             <p>{needle ? t("settings.resultsSub", { query: query.trim() }) : t(shownPage.sub)}</p>
             <span className="st-status" role="status">
               {status === "saved" && t("settings.saved")}

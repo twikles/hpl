@@ -55,6 +55,7 @@ pub struct FakeState {
     pub skin_data: Option<Value>,
     pub skin_lines: Option<Value>,
     pub shop: Option<Value>,
+    pub wards: Option<Value>,
     next_page_id: u64,
 }
 
@@ -142,6 +143,11 @@ impl FakeLcu {
             .route("/lol-game-data/assets/v1/skins.json", get(skin_data))
             .route("/lol-game-data/assets/v1/skinlines.json", get(skin_lines))
             .route("/lol-catalog/v1/items/CHAMPION_SKIN", get(shop))
+            .route(
+                "/lol-collections/v1/inventories/{id}/ward-skins",
+                get(ward_skins),
+            )
+            .route("/lol-game-data/assets/wards/{file}", get(ward_image))
             .route(
                 "/lol-item-sets/v1/item-sets/{id}/sets",
                 get(get_item_sets).put(put_item_sets),
@@ -364,6 +370,20 @@ async fn champions_minimal(State(s): State<Shared>, Path(id): Path<u64>) -> Resp
 async fn skins_minimal(State(s): State<Shared>, Path(id): Path<u64>) -> Response {
     let st = lock(&s);
     body_or_404(st.skins.clone().filter(|_| id == st.summoner_id))
+}
+
+async fn ward_skins(State(s): State<Shared>, Path(id): Path<u64>) -> Response {
+    let st = lock(&s);
+    body_or_404(st.wards.clone().filter(|_| id == st.summoner_id))
+}
+
+/// `ok.png` is a PNG, `page.png` is not an image, anything else is missing.
+async fn ward_image(Path(file): Path<String>) -> Response {
+    match file.as_str() {
+        "ok.png" => b"\x89PNG\r\n\x1a\nx".to_vec().into_response(),
+        "page.png" => "<html></html>".into_response(),
+        _ => StatusCode::NOT_FOUND.into_response(),
+    }
 }
 
 async fn skin_lines(State(s): State<Shared>) -> Response {

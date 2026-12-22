@@ -12,5 +12,7 @@ export default defineConfig({
   test: {
     environment: "jsdom",
     setupFiles: ["./src/test-setup.ts"],
+    // La feuille de style est lue par les tests du thème ; les autres restent vides.
+    css: { include: [/theme\.css/] },
   },
 });

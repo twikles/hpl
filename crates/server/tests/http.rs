@@ -1501,7 +1501,7 @@ async fn champion_details_synergies_duo_and_off_meta() {
     assert_eq!(status, StatusCode::OK, "{d}");
     assert_eq!(d["role"], "mid");
     assert_eq!(d["games"], 60);
-    assert!(d["itemSlots"].as_array().is_some_and(|s| s.len() == 3));
+    assert!(d["itemSlots"].as_array().is_some_and(|s| s.len() == 5));
     let (status, _) = get(&app, "/v1/champion/999/details", None).await;
     assert_eq!(status, StatusCode::NOT_FOUND);
     let (status, s) = get(&app, "/v1/champion/103/synergies", None).await;

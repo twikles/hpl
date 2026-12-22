@@ -20,7 +20,7 @@ perks: Array<Rated<number>>,
  */
 shards: Array<Array<Rated<number>>>, spells: Array<Rated<[number, number]>>, skillOrders: Array<Rated<[Skill, Skill, Skill]>>, boots: Array<Rated<number>>, startItems: Array<Rated<Array<number>>>, itemPairs: Array<Rated<Array<number>>>, itemTriples: Array<Rated<Array<number>>>, 
 /**
- * Premier, deuxième et troisième objet légendaire acheté.
+ * Du premier au cinquième objet légendaire acheté.
  */
 itemSlots: Array<Array<Rated<number>>>, byDuration: Array<DurationPoint>, 
 /**

@@ -1,3 +1,4 @@
+import Select from "../Select";
 import type { ReactNode } from "react";
 import { count } from "../../format";
 import { t } from "../../i18n";
@@ -32,19 +33,17 @@ function Check({ label, tone, icon, entry, checked, onChange }: CheckProps) {
   );
 }
 
-function Select({ label, all, value, options, onChange }: { label: string; all: string; value: string; options: [string, Tally][]; onChange(v: string): void }) {
+function Field({ label, all, value, options, onChange }: { label: string; all: string; value: string; options: [string, Tally][]; onChange(v: string): void }) {
   return (
-    <label className="col-field">
-      <span className="label">{label}</span>
-      <select aria-label={label} value={value} onChange={(e) => onChange(e.target.value)}>
-        <option value="">{all}</option>
-        {options.map(([v, entry]) => (
-          <option key={v} value={v}>
-            {t("collection.option", { label: entry.label, ratio: ratio(entry) })}
-          </option>
-        ))}
-      </select>
-    </label>
+    <div className="col-field">
+      <span className="label" aria-hidden="true">{label}</span>
+      <Select
+        label={label}
+        value={value}
+        onChange={onChange}
+        options={[{ value: "", label: all }, ...options.map(([v, entry]) => ({ value: v, label: t("collection.option", { label: entry.label, ratio: ratio(entry) }) }))]}
+      />
+    </div>
   );
 }
 
@@ -100,7 +99,7 @@ export default function FilterColumn({ view, all, filters, onChange, roles }: Pr
         ))}
       </div>
       {champions.length > 0 && (
-        <Select
+        <Field
           label={t("collection.champion")}
           all={t("collection.champion.all")}
           value={filters.champion}
@@ -109,7 +108,7 @@ export default function FilterColumn({ view, all, filters, onChange, roles }: Pr
         />
       )}
       {lines.length > 0 && (
-        <Select label={t("collection.line")} all={t("collection.line.all")} value={filters.line} options={lines} onChange={(line) => set({ line })} />
+        <Field label={t("collection.line")} all={t("collection.line.all")} value={filters.line} options={lines} onChange={(line) => set({ line })} />
       )}
       {worlds && <Check label={t("collection.worlds")} icon={<Icon name="trophy" size={14} />} entry={worlds} checked={filters.worlds} onChange={() => set({ worlds: !filters.worlds })} />}
       {rarities.size > 0 && (

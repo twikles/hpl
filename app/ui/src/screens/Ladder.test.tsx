@@ -155,3 +155,16 @@ describe("Classements", () => {
     expect(screen.queryByText(/222 joueurs/)).not.toBeInTheDocument();
   });
 });
+
+describe("Classements : ligne d'un joueur", () => {
+  it("montre la région, une vignette, puis le nom et le tag sur deux lignes", async () => {
+    const bridge = mk();
+    bridge.getLeaderboard.mockResolvedValue(sampleLadder({ entries: [ladderEntry(4, { gameName: "Lavande", tagLine: "EUW" })] }));
+    await open(bridge);
+    const row = within(await screen.findByRole("table")).getAllByRole("row")[1]!;
+    expect(row.querySelector(".lad-zone")).toHaveTextContent("EUW");
+    expect(row.querySelector(".lad-avatar")).toHaveTextContent("L");
+    expect(row.querySelector(".lad-player strong")).toHaveTextContent("Lavande");
+    expect(row.querySelector(".lad-player small")).toHaveTextContent("#EUW");
+  });
+});

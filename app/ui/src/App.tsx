@@ -1,13 +1,15 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { FiltersProvider } from "./filters";
 import { AccountsContext, useAccountsSource } from "./account";
-import { useBridge } from "./bridge";
+import { BridgeContext, useBridge } from "./bridge";
+import { trackBridge, type Activity } from "./bridge/activity";
 import Backdrop from "./components/Backdrop";
 import Header from "./components/Header";
 import type { OpenMatch } from "./components/match/match-data";
 import Sidebar from "./components/nav/Sidebar";
 import { addRecent, sameId } from "./components/search/recent";
 import TopBar from "./components/search/TopBar";
+import TopProgress from "./components/TopProgress";
 import * as navHistory from "./nav-history";
 import { splashUrl } from "./format";
 import type { AppState } from "./generated/AppState";
@@ -22,6 +24,17 @@ const isTft = (queue: number | null | undefined) =>
   queue != null && ((queue >= 1090 && queue <= 1199) || queue === 1210 || queue === 1220);
 
 export default function App({ initialTab = "home" }: { initialTab?: Tab }) {
+  const base = useBridge();
+  // Tous les écrans passent par le pont suivi : la barre du haut sait quand ils attendent.
+  const activity = useMemo(() => trackBridge(base), [base]);
+  return (
+    <BridgeContext.Provider value={activity.bridge}>
+      <Shell initialTab={initialTab} activity={activity} />
+    </BridgeContext.Provider>
+  );
+}
+
+function Shell({ initialTab, activity }: { initialTab: Tab; activity: Activity }) {
   const bridge = useBridge();
   const [state, setState] = useState<AppState | null>(null);
   const [tab, setTab] = useState<Tab>(initialTab);
@@ -202,6 +215,7 @@ export default function App({ initialTab = "home" }: { initialTab?: Tab }) {
     <AccountsContext.Provider value={accounts}>
     <FiltersProvider resetKey={switches}>
     <div className="app">
+      <TopProgress activity={activity} screenKey={`${tab}:${championId}:${friend?.gameName}:${switches}:${reloads}:${match ? "m" : ""}`} />
       <Backdrop url={inSelect ? splashUrl(state?.labels) : null} />
       <Header state={state}>
         <TopBar

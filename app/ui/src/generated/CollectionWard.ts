@@ -4,4 +4,8 @@ export type CollectionWard = { id: number,
 /**
  * Name in the client's language.
  */
-name: string, owned: boolean, };
+name: string, owned: boolean, 
+/**
+ * Picture read from the local client, as a `data:` URL.
+ */
+image: string | null, };

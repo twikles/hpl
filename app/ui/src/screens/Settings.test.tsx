@@ -4,7 +4,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import App from "../App";
 import { BridgeContext } from "../bridge";
 import { sampleSettings, sampleState } from "../fixtures";
-import { fakeBridge, type FakeBridge } from "../testing";
+import { fakeBridge, type FakeBridge, choose, optionsOf } from "../testing";
 import Settings from "./Settings";
 import type { AppState } from "../generated/AppState";
 
@@ -36,11 +36,11 @@ describe("Réglages : disposition", () => {
     const menu = await nav();
     for (const name of ["Général", "Application", "Serveur", "Comptes", "Zone sensible", "Jeu"])
       expect(within(menu).getByRole("button", { name })).toBeInTheDocument();
-    expect(screen.getByRole("heading", { level: 1, name: "Général" })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { level: 2, name: "Général" })).toBeInTheDocument();
     expect(screen.getByRole("region", { name: "Application" })).toBeInTheDocument();
     expect(screen.queryByRole("region", { name: "Import automatique" })).not.toBeInTheDocument();
     await game();
-    expect(screen.getByRole("heading", { level: 1, name: "Jeu" })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { level: 2, name: "Jeu" })).toBeInTheDocument();
     expect(screen.getByRole("region", { name: "Import automatique" })).toBeInTheDocument();
     for (const name of ["Import", "Statistiques"]) expect(within(menu).getByRole("button", { name })).toBeInTheDocument();
   });
@@ -80,7 +80,7 @@ describe("Réglages : application", () => {
 
   it("onglet à l'ouverture : la liste enregistre le choix", async () => {
     const bridge = renderSettings();
-    await userEvent.selectOptions(await screen.findByLabelText("Onglet à l'ouverture"), "tierlist");
+    choose(await screen.findByLabelText("Onglet à l'ouverture"), "tierlist");
     expect(bridge.setSettings).toHaveBeenLastCalledWith(sampleSettings({ startTab: "tierlist" }));
   });
 
@@ -190,12 +190,12 @@ describe("Réglages : jeu", () => {
     const bridge = renderSettings();
     await game();
     const select = screen.getByLabelText("Rang des stats");
-    expect(select).toHaveValue("AUTO");
-    const options = within(select).getAllByRole("option").map((o) => o.textContent);
+    expect(select).toHaveAttribute("data-value", "AUTO");
+    const options = optionsOf(select).map((o) => o.textContent);
     expect(options).toEqual(["Auto", "Tous", "Argent+", "Or+", "Platine+", "Émeraude+", "Diamant+", "Maître+"]);
-    await userEvent.selectOptions(select, "Or+");
+    choose(select, "Or+");
     expect(bridge.setSettings).toHaveBeenLastCalledWith(sampleSettings({ statsBracket: "GOLD" }));
-    await userEvent.selectOptions(select, "Auto");
+    choose(select, "Auto");
     expect(bridge.setSettings).toHaveBeenLastCalledWith(sampleSettings({ statsBracket: null }));
   });
 
@@ -268,5 +268,15 @@ describe("Réglages : invitation", () => {
       expect(screen.queryByText("Lien d'invitation invalide.")).not.toBeInTheDocument();
       expect(document.body.textContent).not.toContain("Secrete");
     });
+  });
+});
+
+describe("Réglages : index", () => {
+  it("montre un pictogramme décoratif devant chaque page", async () => {
+    renderSettings();
+    const nav = await screen.findByRole("navigation", { name: "Rubriques des réglages" });
+    const pages = [...nav.querySelectorAll(".st-page")];
+    expect(pages).toHaveLength(2);
+    for (const page of pages) expect(page.querySelector('svg[aria-hidden="true"]')).not.toBeNull();
   });
 });

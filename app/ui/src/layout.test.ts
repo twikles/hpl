@@ -1,0 +1,58 @@
+import { describe, expect, it } from "vitest";
+import css from "./theme.css?raw";
+import tauriConf from "../../src-tauri/tauri.conf.json?raw";
+
+/** Declarations of every rule whose selector list contains `selector` exactly. */
+const rules = (selector: string) =>
+  css
+    .replace(/\/\*[\s\S]*?\*\//g, "")
+    .split("}")
+    .filter((r) => r.split("{")[0]!.split(",").some((s) => s.trim() === selector))
+    .map((r) => r.split("{")[1] ?? "")
+    .join(" ");
+
+describe("common content widths", () => {
+  it("declares the three widths once", () => {
+    expect(css).toMatch(/--w-list: 1130px;/);
+    expect(css).toMatch(/--w-detail: 1620px;/);
+    expect(css).toMatch(/--w-settings: 1420px;/);
+  });
+
+  it.each(["tierlist", "champion", "ladder", "history", "matchups"])("gives %s the list width", (page) => {
+    expect(rules(`.page.${page} > *`)).toContain("max-width: var(--w-list)");
+  });
+
+  it.each([".page.recap > *", ".page.live > *", ".page.profile > *", ".page.history > .gd"])("gives %s the detail width", (selector) => {
+    expect(rules(selector)).toContain("max-width: var(--w-detail)");
+  });
+
+  it("gives the settings their own width", () => {
+    expect(rules(".page.settings > *")).toContain("max-width: var(--w-settings)");
+  });
+
+  it("gives every page header the same fixed height and title size", () => {
+    expect(rules(".app main .dash-top")).toContain("height: var(--head-h)");
+    expect(rules(".app main .dash-top h1")).toContain("font-size: calc(var(--ui-size) * 2.57)");
+  });
+});
+
+describe("one scrollbar per screen", () => {
+  it.each([".col-filters", ".phist-scroll", ".gd-matrix-scroll", ".cp-desc"])("%s has no vertical scroll of its own", (selector) => {
+    expect(rules(selector)).not.toMatch(/max-height|overflow(-y)?:\s*(auto|scroll)|[^-]height:/);
+  });
+
+  it("lets the tier table fill the window instead of stopping at a fixed height", () => {
+    expect(rules(".tl-scroll")).not.toContain("630px");
+    expect(rules(".page.tierlist > .tl-box")).toContain("flex: 1 1 0");
+  });
+
+  it("keeps the content from shifting when the scrollbar appears", () => {
+    expect(rules(".body > main.page")).toContain("scrollbar-gutter: stable both-edges");
+  });
+});
+
+describe("content security policy", () => {
+  it("lets the ward pictures of the local client through, without a new host", () => {
+    expect(tauriConf).toContain("img-src 'self' data: https://ddragon.leagueoflegends.com;");
+  });
+});

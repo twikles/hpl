@@ -124,7 +124,9 @@ const demoDetails = () =>
       pickRate: 0.08 + Math.cos(i / 4) / 100,
       banRate: 0.05 + Math.sin(i / 5) / 120,
     })),
-    byDuration: [15, 20, 25, 30, 35, 40].map((fromMin, i) => ({ fromMin, games: 80 + i * 20, winRate: [0.47, 0.5, 0.53, 0.55, 0.52, 0.49][i]! })),
+    byDuration: [15, 20, 25, 30, 35, 40].map((fromMin, i) => ({ fromMin, games: 80 + i * 20, winRate: [0.47, 0.5, 0.53, 0.55, 0.52, 0.49][i]! })),    itemSlots: [[6655], [4645], [3089], [3157, 3135, 3165], [3916, 3102, 3157]].map((ids, slot) =>
+      ids.map((value, i) => ({ value, games: 600 - slot * 100 - i * 40, winRate: 0.55 - i * 0.012 })),
+    ),
   });
 const demoMatchups = () => {
   const card = (opponentId: number, winRate: number, games: number) => ({ opponentId, winRate, games });
@@ -211,7 +213,7 @@ const demo: Bridge = {
         params.get("wards") === "none"
           ? null
           : ["Balise par défaut", "Balise hivernale", "Balise étoilée", "Balise des marais", "Balise de brume", "Balise solaire", "Balise d'obsidienne", "Balise aux lanternes de la très longue veillée d'hiver", "Balise corail", "Balise mécanique", "Balise des sables", "Balise astrale", "Balise feuillue", "Balise de cristal"].map(
-              (name, id) => ({ id, name, owned: id % 3 !== 1 }),
+              (name, id) => ({ id, name, owned: id % 3 !== 1, image: demoCatalog().itemIcons[[3340, 1056, 2003][id % 3]!] ?? null }),
             ),
     } as Collection;
     return wait(200, {
@@ -321,6 +323,9 @@ const demo: Bridge = {
   getPatchChanges: () => wait(300, samplePatchChanges()),
   // `?season=none` : serveur sans import de saison.
   requestSeasonImport: () => (params.get("season") === "none" ? Promise.reject("not_found") : wait(100, demoSeason(null).import)),
+  minimizeWindow: () => Promise.resolve(),
+  toggleMaximizeWindow: () => Promise.resolve(),
+  closeWindow: () => Promise.resolve(),
   cancelSeasonImport: () => wait(100, demoSeason(null).import),
   getSeasonStats: (_puuid, queue) => wait(200, demoSeason(queue)),
   getLiveGame: () => wait(200, sampleLiveGame()),

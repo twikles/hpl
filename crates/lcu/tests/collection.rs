@@ -148,3 +148,37 @@ async fn missing_game_data_and_shop_only_lose_the_extras() {
         .all(|s| s.rarity.is_none()));
     fake.stop().await;
 }
+
+#[tokio::test]
+async fn ward_images_come_from_the_client_and_nowhere_else() {
+    let fake = FakeLcu::start().await;
+    fill(&fake);
+    fake.state.lock().unwrap().wards = Some(json!([
+        {"id": 1, "name": "Vue", "wardImagePath": "/lol-game-data/assets/wards/ok.png"},
+        {"id": 2, "name": "Absente", "wardImagePath": "/lol-game-data/assets/wards/gone.png"},
+        {"id": 3, "name": "Pas une image", "wardImagePath": "/lol-game-data/assets/wards/page.png"},
+        {"id": 4, "name": "Hors des images", "wardImagePath": "/lol-summoner/v1/current-summoner"},
+        {"id": 5, "name": "Remontée", "wardImagePath": "/lol-game-data/assets/../../x"},
+        {"id": 6, "name": "Sans chemin"}
+    ]));
+    let (_tmp, store) = store();
+    let view = collection_view(Some(LcuClient::new(&fake.creds)), store, 1).await;
+    let images: Vec<_> = view
+        .collection
+        .unwrap()
+        .wards
+        .unwrap()
+        .into_iter()
+        .map(|w| (w.id, w.image))
+        .collect();
+    assert_eq!(
+        images[0],
+        (1, Some("data:image/png;base64,iVBORw0KGgp4".into()))
+    );
+    assert!(
+        images[1..].iter().all(|(_, image)| image.is_none()),
+        "{images:?}"
+    );
+    assert_eq!(images.len(), 6);
+    fake.stop().await;
+}

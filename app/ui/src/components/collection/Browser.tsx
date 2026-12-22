@@ -1,3 +1,4 @@
+import Select from "../Select";
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { useBridge } from "../../bridge";
 import { count } from "../../format";
@@ -36,16 +37,10 @@ function useChampionRoles() {
 
 function Menu<T extends string>({ label, value, options, onChange }: { label: string; value: T; options: readonly (readonly [T, string])[]; onChange(v: T): void }) {
   return (
-    <label className="col-menu">
+    <div className="col-menu">
       <span>{label}</span>
-      <select aria-label={label} value={value} onChange={(e) => onChange(e.target.value as T)}>
-        {options.map(([v, text]) => (
-          <option key={v} value={v}>
-            {text}
-          </option>
-        ))}
-      </select>
-    </label>
+      <Select<T> label={label} value={value} onChange={onChange} options={options.map(([v, text]) => ({ value: v, label: text }))} />
+    </div>
   );
 }
 

@@ -1,3 +1,5 @@
+import Select from "../components/Select";
+import { RANK_OPTIONS } from "../components/rank-options";
 import Icon from "../components/Icon";
 import { useEffect, useState } from "react";
 import { useBridge } from "../bridge";
@@ -21,7 +23,7 @@ import type { MatchupsResponse } from "../generated/MatchupsResponse";
 import type { RankAverages } from "../generated/RankAverages";
 import type { Role } from "../generated/Role";
 import type { TierListResponse } from "../generated/TierListResponse";
-import { BRACKET_OPTIONS, count, pct, ROLE_BUTTONS, ROLE_LABEL } from "../format";
+import { count, pct, ROLE_BUTTONS, ROLE_LABEL } from "../format";
 import { t } from "../i18n";
 import { championImage, championName, profileErrorText } from "../profile-format";
 import type { TabProps } from "../tabs";
@@ -191,17 +193,9 @@ export default function Champion({ state, catalog, championId, onNavigate, onCha
                 );
               })}
             </div>
-            <label className="tl-select">
-              <span className="sr-only">{t("tierlist.bracket")}</span>
-              <select value={tier ?? ""} onChange={(e) => setBracket(e.target.value as Bracket)}>
-                {tier === null && <option value="" />}
-                {BRACKET_OPTIONS.map((o) => (
-                  <option key={o.value} value={o.value}>
-                    {o.label}
-                  </option>
-                ))}
-              </select>
-            </label>
+            <div className="tl-select">
+              <Select<Bracket | ""> label={t("tierlist.bracket")} value={tier ?? ""} onChange={(v) => v && setBracket(v)} options={RANK_OPTIONS} />
+            </div>
             <span className="cp-patch">{t("champpage.patchChip", { patch: load.data.patch })}</span>
             <button type="button" className="cp-versus" aria-label={t("champpage.pickOpponent")} aria-expanded={finder} onClick={() => setFinder(!finder)}>
               {chosen && championImage(catalog, chosen.opponentId, "") ? <img src={championImage(catalog, chosen.opponentId, "")!} alt="" /> : "?"}
@@ -255,7 +249,7 @@ export default function Champion({ state, catalog, championId, onNavigate, onCha
           </section>
 
           {build ? (
-            <BuildSection stats={build} catalog={catalog} onImport={mySelection && state?.stats ? () => void bridge.importNow() : undefined} />
+            <BuildSection stats={build} catalog={catalog} kit={kit ?? []} slots={details?.itemSlots ?? []} onImport={mySelection && state?.stats ? () => void bridge.importNow() : undefined} />
           ) : (
             <section className="cp-build" aria-label={t("champpage.build")}>
               <p className="muted" role="status">

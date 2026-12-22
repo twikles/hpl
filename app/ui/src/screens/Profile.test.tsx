@@ -188,3 +188,25 @@ describe("profil d'un joueur : disposition", () => {
     expect(bridge.requestSeasonImport).not.toHaveBeenCalled();
   });
 });
+
+describe("Joueur : bannière haute et lignes de parties", () => {
+  it("range la recherche de Riot ID dans l'en-tête", async () => {
+    await openPlayer();
+    const search = await screen.findByRole("search");
+    expect(search.closest(".head-side")).not.toBeNull();
+  });
+
+  it("donne la durée et le ratio KDA de chaque partie", async () => {
+    const bridge = fakeBridge(sampleState({ phase: "idle" }));
+    bridge.getHistory.mockImplementation((puuid, start) => Promise.resolve(withScores(sampleHistory(start, puuid))));
+    await openPlayer(bridge);
+    await userEvent.type(await screen.findByLabelText("Riot ID d'un ami"), "Mira Belle#0042{enter}");
+    const list = await screen.findByRole("list", { name: "Parties" });
+    const rows = within(list).getAllByRole("listitem");
+    expect(rows.length).toBeGreaterThan(0);
+    for (const row of rows) {
+      expect(row.querySelector(".pmatch-time")?.textContent).toMatch(/^\d+:\d{2}$/);
+      expect(row.querySelector(".pmatch-ratio")?.textContent).toMatch(/(KDA|Parfait)/);
+    }
+  });
+});

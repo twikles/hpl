@@ -4,7 +4,7 @@ import type { LpPoint } from "../../generated/LpPoint";
 import type { MatchScores } from "../../generated/MatchScores";
 import type { MatchSummary } from "../../generated/MatchSummary";
 import { t } from "../../i18n";
-import { queueName, since } from "../../profile-format";
+import { duration, kdaRatio, queueName, since } from "../../profile-format";
 import { lpDelta } from "../home/dash/dash-data";
 import { ChampFace, Items, ScoreRing, SpellsRunes } from "../match/parts";
 import { scoreOf } from "./score-format";
@@ -34,9 +34,8 @@ export default function ProfileHistory(props: Props) {
   useEffect(() => {
     const target = end.current;
     if (!auto || !target || typeof IntersectionObserver === "undefined") return;
-    const watch = new IntersectionObserver((entries) => entries.some((e) => e.isIntersecting) && onMore(), {
-      root: target.parentElement,
-    });
+    // La fenêtre du navigateur : la liste n'a pas de défilement à elle.
+    const watch = new IntersectionObserver((entries) => entries.some((e) => e.isIntersecting) && onMore());
     watch.observe(target);
     return () => watch.disconnect();
   }, [auto, onMore]);
@@ -57,7 +56,10 @@ export default function ProfileHistory(props: Props) {
                 <li key={m.matchId}>
                   <button type="button" className={`pmatch ${outcome}`} onClick={() => onOpen(m)}>
                     <span className="pmatch-when">
-                      <strong>{m.remake ? t("match.remake") : p.win ? t("match.win") : t("match.loss")}</strong>
+                      <span className="pmatch-result">
+                        <strong>{m.remake ? t("match.remake") : p.win ? t("match.win") : t("match.loss")}</strong>{" "}
+                      <span className="pmatch-time">{duration(m.durationS)}</span>
+                      </span>
                       <small>{queueName(m.queueId)}</small>
                       <small>
                         {since(m.gameCreation, Date.now())}
@@ -73,6 +75,9 @@ export default function ProfileHistory(props: Props) {
                     <ChampFace p={p} catalog={catalog} size={38} level />
                     <span className="pmatch-kda mono">
                       {p.kills} / {p.deaths} / {p.assists}
+                      <small className="pmatch-ratio">
+                        {p.deaths === 0 ? kdaRatio(p.kills, p.deaths, p.assists) : t("ladder.kda", { n: kdaRatio(p.kills, p.deaths, p.assists) })}
+                      </small>
                     </span>
                     <SpellsRunes p={p} catalog={catalog} />
                     <Items items={p.items} catalog={catalog} />

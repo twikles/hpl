@@ -4,7 +4,7 @@ import { describe, expect, it, vi } from "vitest";
 import App from "../App";
 import { BridgeContext } from "../bridge";
 import { sampleHistory, sampleState, withScores } from "../fixtures";
-import { fakeBridge } from "../testing";
+import { fakeBridge, choose, optionsOf } from "../testing";
 
 async function openHistory(bridge = fakeBridge(sampleState())) {
   render(
@@ -137,10 +137,10 @@ describe("Historique", () => {
   it("the queue filter is sent to the server and reloads from the start", async () => {
     const bridge = await openHistory();
     await screen.findAllByText("Victoire");
-    await userEvent.selectOptions(screen.getByLabelText("File"), "solo");
+    choose(screen.getByLabelText("File"), "solo");
     await vi.waitFor(() => expect(bridge.getHistory).toHaveBeenLastCalledWith("puuid-me", 0, 420));
     await screen.findAllByText("Victoire");
-    await userEvent.selectOptions(screen.getByLabelText("File"), "all");
+    choose(screen.getByLabelText("File"), "all");
     await vi.waitFor(() => expect(bridge.getHistory).toHaveBeenLastCalledWith("puuid-me", 0, null));
   });
 
@@ -149,35 +149,35 @@ describe("Historique", () => {
     await screen.findAllByText("Victoire");
     const calls = bridge.getHistory.mock.calls.length;
     const all = rows().length;
-    await userEvent.selectOptions(screen.getByLabelText("Résultat"), "loss");
+    choose(screen.getByLabelText("Résultat"), "loss");
     const losses = rows();
     expect(losses.length).toBeGreaterThan(0);
     expect(losses.length).toBeLessThan(all);
     for (const r of losses) expect(r.closest("li")).toHaveClass("loss");
-    await userEvent.selectOptions(screen.getByLabelText("Résultat"), "win");
+    choose(screen.getByLabelText("Résultat"), "win");
     for (const r of rows()) expect(r).toHaveTextContent("Victoire");
-    const options = within(screen.getByLabelText("Champion")).getAllByRole("option");
+    const options = optionsOf(screen.getByLabelText("Champion"));
     expect(options.length).toBeGreaterThan(1);
-    await userEvent.selectOptions(screen.getByLabelText("Champion"), options[1]!);
+    choose(screen.getByLabelText("Champion"), options[1]!);
     expect(bridge.getHistory.mock.calls.length).toBe(calls);
   });
 
   it("filters on champion and result are reset when the queue changes", async () => {
     await openHistory();
     await screen.findAllByText("Victoire");
-    await userEvent.selectOptions(screen.getByLabelText("Résultat"), "loss");
-    const options = within(screen.getByLabelText("Champion")).getAllByRole("option");
-    await userEvent.selectOptions(screen.getByLabelText("Champion"), options[1]!);
-    await userEvent.selectOptions(screen.getByLabelText("File"), "flex");
+    choose(screen.getByLabelText("Résultat"), "loss");
+    const options = optionsOf(screen.getByLabelText("Champion"));
+    choose(screen.getByLabelText("Champion"), options[1]!);
+    choose(screen.getByLabelText("File"), "flex");
     await screen.findAllByText("Victoire");
-    expect(screen.getByLabelText("Résultat")).toHaveValue("all");
-    expect(screen.getByLabelText("Champion")).toHaveValue("");
+    expect(screen.getByLabelText("Résultat")).toHaveAttribute("data-value", "all");
+    expect(screen.getByLabelText("Champion")).toHaveAttribute("data-value", "");
   });
 
   it("« Normale » regroupe 400 et 430 : historique complet filtré côté écran", async () => {
     const bridge = await openHistory();
     await screen.findAllByText("Victoire");
-    await userEvent.selectOptions(screen.getByLabelText("File"), "normal");
+    choose(screen.getByLabelText("File"), "normal");
     await vi.waitFor(() => expect(bridge.getHistory).toHaveBeenLastCalledWith("puuid-me", 0, null));
     for (const r of screen.queryAllByRole("button").filter((b) => b.classList.contains("match-sum"))) {
       expect(r).toHaveTextContent("Normale");
@@ -191,7 +191,7 @@ describe("Historique", () => {
     );
     await openHistory(bridge);
     await screen.findAllByText("Victoire");
-    await userEvent.selectOptions(screen.getByLabelText("File"), "normal");
+    choose(screen.getByLabelText("File"), "normal");
     expect(await screen.findByText(/charge plus de parties/)).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Charger plus" })).toBeInTheDocument();
   });
@@ -199,14 +199,14 @@ describe("Historique", () => {
   it("champion et résultat sont remis à zéro quand un autre joueur est affiché", async () => {
     const bridge = await openHistory();
     await screen.findAllByText("Victoire");
-    await userEvent.selectOptions(screen.getByLabelText("Résultat"), "loss");
-    const options = within(screen.getByLabelText("Champion")).getAllByRole("option");
-    await userEvent.selectOptions(screen.getByLabelText("Champion"), options[1]!);
+    choose(screen.getByLabelText("Résultat"), "loss");
+    const options = optionsOf(screen.getByLabelText("Champion"));
+    choose(screen.getByLabelText("Champion"), options[1]!);
     await userEvent.type(screen.getByRole("textbox"), "Ami#EUW{Enter}");
     await vi.waitFor(() => expect(bridge.getProfile).toHaveBeenCalledWith("Ami", "EUW"));
     await vi.waitFor(() => expect(bridge.getHistory).toHaveBeenCalledWith("puuid-Ami", 0, null));
-    await vi.waitFor(() => expect(screen.getByLabelText("Résultat")).toHaveValue("all"));
-    expect(screen.getByLabelText("Champion")).toHaveValue("");
+    await vi.waitFor(() => expect(screen.getByLabelText("Résultat")).toHaveAttribute("data-value", "all"));
+    expect(screen.getByLabelText("Champion")).toHaveAttribute("data-value", "");
   });
 
   it("un filtre changé à l'Accueil se retrouve dans l'Historique (et inversement)", async () => {
@@ -218,9 +218,9 @@ describe("Historique", () => {
     );
     await userEvent.click(await screen.findByRole("button", { name: "ARAM" }));
     await userEvent.click(screen.getByRole("button", { name: "Historique" }));
-    expect(await screen.findByLabelText("File")).toHaveValue("aram");
+    expect(await screen.findByLabelText("File")).toHaveAttribute("data-value", "aram");
     await vi.waitFor(() => expect(bridge.getHistory).toHaveBeenCalledWith("puuid-me", 0, 450));
-    await userEvent.selectOptions(screen.getByLabelText("File"), "flex");
+    choose(screen.getByLabelText("File"), "flex");
     await userEvent.click(screen.getByRole("button", { name: "Tableau de bord" }));
     expect(await screen.findByRole("button", { name: "Flex" })).toHaveAttribute("aria-pressed", "true");
     expect(localStorage.getItem("hpl.filters")).toBe("flex");

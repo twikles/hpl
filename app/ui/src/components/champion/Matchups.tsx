@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { count } from "../../format";
+import { count, ROLE_LABEL } from "../../format";
 import type { Catalog } from "../../generated/Catalog";
 import type { ChampionSynergies } from "../../generated/ChampionSynergies";
 import type { MatchupsResponse } from "../../generated/MatchupsResponse";
@@ -52,6 +52,7 @@ export default function Matchups({ name, duels, synergies, catalog, onChampion }
               <Art src={splashOf(catalog, c.id, "")} />
               {!championImage(catalog, c.id, "") && <span aria-hidden="true" />}
             </span>
+            {duels && !allies && <span className="cp-lane-tag">{ROLE_LABEL[duels.role]}</span>}
             <span className="cp-card-name">{championName(catalog, c.id, "")}</span>
             <span className={c.winRate >= 0.5 ? "cp-edge up" : "cp-edge down"}>{edge(c.winRate)}</span>
             <small>{t("champpage.games", { n: count(c.games) })}</small>

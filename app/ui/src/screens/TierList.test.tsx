@@ -5,7 +5,7 @@ import App from "../App";
 import { BridgeContext } from "../bridge";
 import type { TierListResponse } from "../generated/TierListResponse";
 import { sampleDuo, sampleState, sampleTierlist } from "../fixtures";
-import { fakeBridge, type FakeBridge } from "../testing";
+import { fakeBridge, type FakeBridge, choose } from "../testing";
 
 const mk = () => fakeBridge(sampleState({ lcu: "connected", phase: "idle", selection: null, stats: null }));
 
@@ -79,17 +79,17 @@ describe("Tier list", () => {
         entries: sampleTierlist().entries.map((e) => ({ ...e, winRateDelta: 0.02 })),
       }),
     );
-    await userEvent.selectOptions(screen.getByLabelText("Tranche"), "GOLD");
-    await screen.findByText(/dans la tranche\. Pas de patch précédent/);
+    choose(screen.getByLabelText("Tranche"), "GOLD");
+    await screen.findByText(/Pas de patch précédent/);
     expect(screen.queryByText(/pt$/)).not.toBeInTheDocument();
   });
 
   it("change de tranche et de patch en relançant la requête", async () => {
     const bridge = mk();
     await open(bridge);
-    await userEvent.selectOptions(screen.getByLabelText("Tranche"), "GOLD");
+    choose(screen.getByLabelText("Tranche"), "GOLD");
     expect(bridge.getTierlist).toHaveBeenLastCalledWith(null, "GOLD", null, null);
-    await userEvent.selectOptions(screen.getByLabelText("Patch"), "26.9");
+    choose(screen.getByLabelText("Patch"), "26.9");
     expect(bridge.getTierlist).toHaveBeenLastCalledWith(null, "GOLD", null, "26.9");
   });
 
@@ -127,7 +127,7 @@ describe("Tier list", () => {
     expect(rows[0]).toHaveTextContent("Ahri");
     expect(rows[0]).toHaveTextContent(/\+3,4 pt/);
     expect(rows[0]).toHaveTextContent(/56,1\s%/);
-    await userEvent.selectOptions(screen.getByLabelText("Second rôle"), "support");
+    choose(screen.getByLabelText("Second rôle"), "support");
     expect(bridge.getDuo).toHaveBeenLastCalledWith("mid", "support", "DIAMOND", null, null);
   });
 
@@ -151,9 +151,9 @@ describe("Tier list", () => {
     await open(bridge);
     let late!: (r: TierListResponse) => void;
     bridge.getTierlist.mockImplementationOnce(() => new Promise<TierListResponse>((r) => (late = r)));
-    await userEvent.selectOptions(screen.getByLabelText("Tranche"), "GOLD");
+    choose(screen.getByLabelText("Tranche"), "GOLD");
     bridge.getTierlist.mockResolvedValueOnce(sampleTierlist({ matches: 1111, bracket: "SILVER" }));
-    await userEvent.selectOptions(screen.getByLabelText("Tranche"), "SILVER");
+    choose(screen.getByLabelText("Tranche"), "SILVER");
     expect(await screen.findByText(/1\s?111 parties/)).toBeInTheDocument();
     late(sampleTierlist({ matches: 2222, bracket: "GOLD" }));
     await new Promise((r) => setTimeout(r, 20));
@@ -215,5 +215,13 @@ describe("tier list ouverte directement", () => {
       </BridgeContext.Provider>,
     );
     expect((await screen.findAllByRole("button", { name: "Ouvrir la page de Ahri" })).length).toBeGreaterThan(0);
+  });
+});
+
+describe("note sous le tableau", () => {
+  it("nomme la tranche et termine sa phrase avant la suivante", async () => {
+    await open(mk());
+    const foot = await screen.findByText(/parties analysées/);
+    expect(foot.textContent).toMatch(/^Patch [\d.]+ · [\d\s\u202f\u00a0]+ parties analysées dans la tranche [^.]+\./);
   });
 });

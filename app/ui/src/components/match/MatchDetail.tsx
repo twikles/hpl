@@ -6,7 +6,7 @@ import type { RiotId } from "../../generated/RiotId";
 import { t, type TKey } from "../../i18n";
 import { csPerMin, duration, kdaRatio, queueName, rankLabel, since, thousands, tierKey } from "../../profile-format";
 import Loadout from "./Loadout";
-import { hasExtended, killParticipation, perMinute, UNKNOWN, type OpenMatch } from "./match-data";
+import { hasExtended, killParticipation, sideTotals, UNKNOWN, type OpenMatch } from "./match-data";
 import { champOf, ChampFace, nameOfPlayer, ScoreRing, SpellsRunes } from "./parts";
 import Scoreboard from "./Scoreboard";
 import StatMatrix from "./StatMatrix";
@@ -45,11 +45,12 @@ export default function MatchDetail({ open, catalog, rank, lp, onBack, onPlayer 
   const win = !match.remake && p.win;
   const result = match.remake ? t("match.remake") : p.win ? t("match.win") : t("match.loss");
   const kp = killParticipation(p, match);
+  const teamDamage = sideTotals(match, p.teamId).damage;
   const band: [TKey, string, string?][] = [
     ["game.band.kda", `${p.kills} / ${p.deaths} / ${p.assists}`, `${kdaRatio(p.kills, p.deaths, p.assists)} KDA`],
     ["game.band.kp", kp === null ? UNKNOWN : pct(kp)],
     ["game.band.cs", String(p.cs), t("recap.perMin", { n: csPerMin(p.cs, match.durationS) })],
-    ["game.band.damagePerMin", thousands(Math.round(perMinute(p.damage, match.durationS))), thousands(p.damage)],
+    ["game.band.damage", thousands(p.damage), teamDamage > 0 ? t("game.band.share", { pct: pct(p.damage / teamDamage) }) : undefined],
     ["game.band.vision", hasExtended(p) ? String(p.visionScore) : UNKNOWN],
   ];
   const onKey = (e: KeyboardEvent, i: number) => {
@@ -131,7 +132,7 @@ export default function MatchDetail({ open, catalog, rank, lp, onBack, onPlayer 
       </div>
       <div className="gd-panel" role="tabpanel" id="gd-panel" aria-labelledby={`gd-tab-${view}`}>
         {view === "scoreboard" ? (
-          <Scoreboard open={open} catalog={catalog} onPlayer={onPlayer} />
+          <Scoreboard open={open} catalog={catalog} rank={rank} onPlayer={onPlayer} />
         ) : view === "loadout" ? (
           <Loadout open={open} catalog={catalog} />
         ) : (
