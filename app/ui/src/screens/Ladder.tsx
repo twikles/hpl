@@ -18,7 +18,21 @@ import { profileErrorText, tierFr, tierKey } from "../profile-format";
 import type { TabProps } from "../tabs";
 
 /** Places par page du tableau (le serveur renvoie déjà la liste ; la pagination se fait ici). */
-export const PAGE_SIZE = 10;
+export const PAGE_SIZE = 50;
+
+const ratio = new Intl.NumberFormat("fr-FR", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+
+/** Couleur de la pastille selon la tranche de victoires. */
+const wrTone = (r: number) => (r < 0.5 ? "low" : r >= 0.6 ? "top" : r >= 0.57 ? "high" : r >= 0.53 ? "good" : "");
+
+/** `euw1` → `EUW`. */
+const regionName = (platform: string) => platform.replace(/\d+$/, "").toUpperCase();
+
+/** 1 2 3 … 20 : les bords, la page courante et ses voisines. `null` = coupure. */
+function pageNumbers(page: number, pages: number): (number | null)[] {
+  const keep = [...Array(pages).keys()].filter((i) => i === 0 || i === pages - 1 || Math.abs(i - page) <= 2);
+  return keep.flatMap((i, at) => (at > 0 && i - keep[at - 1]! > 1 ? [null, i] : [i]));
+}
 
 type Load = { status: "loading" } | { status: "failed"; err: unknown } | { status: "ready"; data: LadderResponse };
 
@@ -66,8 +80,11 @@ export default function Ladder({ catalog, onSearch, onNavigate, onSettings }: Ta
   const shown = data ? data.entries.slice(page * PAGE_SIZE, (page + 1) * PAGE_SIZE) : [];
   const isEmpty = data !== null && data.podium.length === 0 && data.entries.length === 0;
 
-  // Colonne des champions seulement si le serveur en connaît pour au moins un joueur affiché.
+  // Voie, KDA et champions viennent des parties stockées : colonnes seulement si un joueur en a.
   const champs = data !== null && data.entries.some((e) => e.topChampions.length > 0);
+  const lanes = data !== null && data.entries.some((e) => e.mainRole);
+  const kdas = data !== null && data.entries.some((e) => typeof e.kda === "number");
+  const region = data ? regionName(data.region) : "";
 
   return (
     <main className="page ladder" aria-label={t("ladder.title")}>
@@ -83,6 +100,11 @@ export default function Ladder({ catalog, onSearch, onNavigate, onSettings }: Ta
       {(roles || (data && !isEmpty)) && (
         <section className="filterbar">
           {roles && <RoleFilter label={t("ladder.roles")} allLabel={t("ladder.allRoles")} value={role} onChange={setRole} />}
+          {data && !isEmpty && (
+            <span className="lad-region">
+              <span className="muted">{t("ladder.region")}</span> <strong>{region}</strong>
+            </span>
+          )}
           {data && !isEmpty && (
             <span className="filterbar-info">
               {t("ladder.updated", {
@@ -116,20 +138,19 @@ export default function Ladder({ catalog, onSearch, onNavigate, onSettings }: Ta
         </EmptyBox>
       ) : (
         <>
-          {data.podium.length > 0 && <Podium entries={data.podium} catalog={catalog} onOpen={open} />}
+          {data.podium.length > 0 && <Podium entries={data.podium} region={region} catalog={catalog} onOpen={open} />}
           {data.entries.length > 0 && (
-            <div className="table-box">
-              <table className="tl-table">
+            <div className="lad-list">
+              <table className="lad-table">
                 <caption className="sr-only">{t("ladder.table")}</caption>
                 <thead>
                   <tr>
                     <th scope="col" className="num">{t("ladder.col.rank")}</th>
                     <th scope="col">{t("ladder.col.player")}</th>
-                    {roles && <th scope="col">{t("ladder.col.role")}</th>}
+                    {lanes && <th scope="col">{t("ladder.col.role")}</th>}
                     <th scope="col">{t("ladder.col.tier")}</th>
-                    <th scope="col" className="num">{t("ladder.col.lp")}</th>
-                    <th scope="col" className="num">{t("ladder.col.record")}</th>
-                    <th scope="col" className="num">{t("ladder.col.winRate")}</th>
+                    <th scope="col">{t("ladder.col.winRate")}</th>
+                    {kdas && <th scope="col" className="num">{t("ladder.col.kda")}</th>}
                     {champs && <th scope="col">{t("page.col.champions")}</th>}
                   </tr>
                 </thead>
@@ -149,12 +170,12 @@ export default function Ladder({ catalog, onSearch, onNavigate, onSettings }: Ta
                             <span className="muted">{t("ladder.unnamed")}</span>
                           )}
                         </th>
-                        {roles && (
+                        {lanes && (
                           <td>
                             {e.mainRole ? (
-                              <span className="tl-lane">
+                              <span className="lad-lane" title={ROLE_LABEL[e.mainRole]}>
                                 <RoleIcon role={e.mainRole} />
-                                <span>{ROLE_LABEL[e.mainRole]}</span>
+                                <span className="sr-only">{ROLE_LABEL[e.mainRole]}</span>
                               </span>
                             ) : (
                               "\u2014"
@@ -165,15 +186,16 @@ export default function Ladder({ catalog, onSearch, onNavigate, onSettings }: Ta
                           <span className={`lad-tier tier-${tierKey(e.tier)}`}>
                             <TierGem tier={e.tier} />
                             {tierFr(e.tier)}
+                            <strong className="mono">{count(e.lp)} LP</strong>
                           </span>
                         </td>
-                        <td className="num mono lad-lp">{count(e.lp)}</td>
-                        <td className="num mono">
-                          {e.wins} / {e.losses}
+                        <td className="mono">
+                          <span className="lad-record">
+                            {t("rank.wins", { n: e.wins })} {t("rank.losses", { n: e.losses })}
+                          </span>
+                          <span className={`wr-pill ${wrTone(e.winRate)}`}>{pct(e.winRate)}</span>
                         </td>
-                        <td className="num mono">
-                          <span className={e.winRate < 0.5 ? "wr-pill low" : "wr-pill"}>{pct(e.winRate)}</span>
-                        </td>
+                        {kdas && <td className="num mono">{typeof e.kda === "number" ? ratio.format(e.kda) : "\u2014"}</td>}
                         {champs && (
                           <td>
                             <ChampRow ids={e.topChampions} catalog={catalog} />
@@ -185,14 +207,27 @@ export default function Ladder({ catalog, onSearch, onNavigate, onSettings }: Ta
                 </tbody>
               </table>
               {pages > 1 && (
-                <nav className="lad-pager" aria-label={t("ladder.table")}>
+                <nav className="lad-pager" aria-label={t("ladder.pages")}>
                   <button type="button" className="seg" disabled={page === 0} onClick={() => setPage(page - 1)}>
                     {t("ladder.prev")}
                   </button>
-                  <span className="muted">{t("ladder.page", { page: page + 1, pages })}</span>
+                  {pageNumbers(page, pages).map((n, i) =>
+                    n === null ? (
+                      <span key={`gap-${i}`} className="muted" aria-hidden="true">
+                        {"\u2026"}
+                      </span>
+                    ) : (
+                      <button key={n} type="button" className="lad-num mono" aria-current={n === page ? "page" : undefined} aria-label={t("ladder.goto", { page: n + 1 })} onClick={() => setPage(n)}>
+                        {n + 1}
+                      </button>
+                    ),
+                  )}
                   <button type="button" className="seg" disabled={page >= pages - 1} onClick={() => setPage(page + 1)}>
                     {t("ladder.next")}
                   </button>
+                  <span className="sr-only" role="status">
+                    {t("ladder.page", { page: page + 1, pages })}
+                  </span>
                 </nav>
               )}
             </div>

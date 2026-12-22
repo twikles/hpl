@@ -26,4 +26,9 @@ mainRole: Role | null,
 /**
  * Champions les plus joués, seulement s'ils sont connus de la base.
  */
-topChampions: Array<number>, };
+topChampions: Array<number>, 
+/**
+ * (éliminations + assistances) / morts sur les parties de la file déjà
+ * stockées, seulement quand il y en a assez.
+ */
+kda: number | null, };

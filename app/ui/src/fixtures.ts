@@ -499,6 +499,7 @@ export const ladderEntry = (rank: number, over: Partial<LadderEntry> = {}): Ladd
   profileIconId: 10 + rank,
   mainRole: null,
   topChampions: [],
+  kda: null,
   ...over,
 });
 

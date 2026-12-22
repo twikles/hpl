@@ -1,16 +1,25 @@
 // Résultats de la recherche globale : calculés sur place, aucune requête.
 import type { Catalog } from "../../generated/Catalog";
+import type { LadderEntry } from "../../generated/LadderEntry";
 import type { RiotId } from "../../generated/RiotId";
 import { parseRiotId } from "../../profile-format";
 import { sameId } from "./recent";
 
-export type PlayerSource = "typed" | "friend" | "recent";
+export type PlayerSource = "typed" | "friend" | "recent" | "ladder";
 
 export type SearchResult =
-  | { kind: "player"; source: PlayerSource; id: RiotId }
+  | { kind: "player"; source: PlayerSource; id: RiotId; entry?: LadderEntry }
   | { kind: "champion"; championId: number; name: string };
 
 export const CHAMPION_LIMIT = 8;
+export const LADDER_LIMIT = 6;
+
+export const CATEGORIES = ["all", "players", "champions", "ranked"] as const;
+export type Category = (typeof CATEGORIES)[number];
+
+/** Section d'un résultat : mes joueurs, les champions, les joueurs du classement. */
+export const categoryOf = (r: SearchResult): Exclude<Category, "all"> =>
+  r.kind === "champion" ? "champions" : r.source === "ladder" ? "ranked" : "players";
 
 /** Minuscules sans accents. */
 const fold = (s: string) => s.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
@@ -32,10 +41,12 @@ interface Query {
   catalog: Catalog | null;
   recent: readonly RiotId[];
   friends?: readonly RiotId[];
+  /** Classement solo/duo déjà connu du serveur, s'il a été lu. */
+  ladder?: readonly LadderEntry[];
 }
 
-/** Joueurs (Riot ID saisi, amis, recherches récentes) puis champions. */
-export function searchResults({ query, catalog, recent, friends = [] }: Query): SearchResult[] {
+/** Joueurs (Riot ID saisi, amis, recherches récentes), champions, puis joueurs classés. */
+export function searchResults({ query, catalog, recent, friends = [], ladder = [] }: Query): SearchResult[] {
   const needle = squash(query);
   const players: Extract<SearchResult, { kind: "player" }>[] = [];
   const known: [PlayerSource, readonly RiotId[]][] = [
@@ -66,5 +77,13 @@ export function searchResults({ query, catalog, recent, friends = [] }: Query): 
     .sort((a, b) => a.score - b.score || a.name.localeCompare(b.name, "fr"))
     .slice(0, CHAMPION_LIMIT)
     .map(({ championId, name }): SearchResult => ({ kind: "champion", championId, name }));
-  return [...players, ...champions];
+  const ranked: SearchResult[] = [];
+  for (const entry of ladder) {
+    if (ranked.length === LADDER_LIMIT) break;
+    if (!entry.gameName || !entry.tagLine) continue;
+    const id = { gameName: entry.gameName, tagLine: entry.tagLine };
+    if (!squash(`${id.gameName}#${id.tagLine}`).includes(needle) || players.some((p) => sameId(p.id, id))) continue;
+    ranked.push({ kind: "player", source: "ladder", id, entry });
+  }
+  return [...players, ...champions, ...ranked];
 }

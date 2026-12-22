@@ -29,7 +29,7 @@ import { DashChampions, DashLanes, DashMatches, DashRank } from "./DashSide";
 import { StrongTile } from "./DashTiles";
 import DashTop from "./DashTop";
 
-const QUEUE_LABEL: Record<QueueKey, TKey> = {
+export const QUEUE_LABEL: Record<QueueKey, TKey> = {
   all: "dash.queue.all",
   solo: "dash.queue.solo",
   flex: "dash.queue.flex",
