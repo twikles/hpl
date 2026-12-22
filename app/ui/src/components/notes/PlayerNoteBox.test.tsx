@@ -1,4 +1,4 @@
-import { act, render, screen, within } from "@testing-library/react";
+import { act, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it } from "vitest";
 import App from "../../App";
@@ -148,14 +148,18 @@ describe("Rappel des notes", () => {
 
   it("comptes liés illisibles : aucune note, puis elles reviennent à la relecture", async () => {
     const bridge = bridgeOf();
-    bridge.listAccounts.mockRejectedValueOnce("io");
+    const { accounts, active } = await bridge.listAccounts();
+    bridge.listAccounts.mockRejectedValue("io");
     await app(bridge, "Joueur");
     await userEvent.type(screen.getByRole("textbox"), "Ami#EUW{Enter}");
     await screen.findByRole("region", { name: "Joueur" });
     expect(screen.queryByRole("button", { name: /note sur/ })).not.toBeInTheDocument();
     expect(bridge.getPlayerNote).not.toHaveBeenCalled();
-    // Le client League se ferme : la liste est relue.
+    // Le client League se ferme : la liste est relue (le compte retrouvé vide la recherche).
+    bridge.listAccounts.mockResolvedValue({ accounts, active });
     act(() => bridge.emit(sampleState({ lcu: "disconnected", phase: "idle", selection: null, stats: null })));
+    await waitFor(() => expect(screen.queryByRole("region", { name: "Joueur" })).not.toBeInTheDocument());
+    await userEvent.type(screen.getByRole("textbox"), "Ami#EUW{Enter}");
     expect(await screen.findByRole("button", { name: "Ajouter une note sur Ami#EUW" })).toBeInTheDocument();
   });
 
