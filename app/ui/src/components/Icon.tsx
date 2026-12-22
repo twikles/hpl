@@ -1,54 +1,8 @@
-// Jeu d'icônes HPL, dessiné pour l'application : grille 24, trait 1,75, bouts arrondis,
-// couleur du texte. Toujours décoratives : le libellé est porté par l'élément qui les contient.
+// Jeu d'icônes HPL, dessiné pour l'application, couleur du texte : silhouettes pleines pour le
+// menu et les titres, trait 1,75 à bouts arrondis pour les commandes. Toujours décoratives : le libellé est porté par l'élément qui les contient.
 import type { ReactNode } from "react";
 
 const ICONS = {
-  dashboard: (
-    <>
-      <rect x="3" y="3" width="8" height="10" rx="2" />
-      <rect x="13" y="3" width="8" height="6" rx="2" />
-      <rect x="13" y="11" width="8" height="10" rx="2" />
-      <rect x="3" y="15" width="8" height="6" rx="2" />
-    </>
-  ),
-  tierlist: (
-    <>
-      <rect x="3" y="4" width="4" height="4" rx="1" />
-      <rect x="3" y="10" width="4" height="4" rx="1" />
-      <rect x="3" y="16" width="4" height="4" rx="1" />
-      <path d="M11 6h10M11 12h7M11 18h4" />
-    </>
-  ),
-  trophy: <path d="M8 4h8v5a4 4 0 0 1-8 0zM8 6H4.5v1A3.5 3.5 0 0 0 8 10.5M16 6h3.5v1a3.5 3.5 0 0 1-3.5 3.5M12 13v4M9.5 17h5v3h-5zM7.5 20h9" />,
-  swords: <path d="M4 4h3l10 10M4 4v3l10 10M20 4h-3L7 14M20 4v3L10 17M13 18l5-5M15.500 15.5L20 20M6 13l5 5M8.5 15.5L4 20" />,
-  live: (
-    <>
-      <circle cx="12" cy="12" r="2.5" fill="currentColor" />
-      <path d="M8 8a5.700 5.700 0 0 0 0 8M16 8a5.700 5.700 0 0 1 0 8M5 5a10 10 0 0 0 0 14M19 5a10 10 0 0 1 0 14" />
-    </>
-  ),
-  recap: (
-    <>
-      <path d="M9 5H7a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2h-2" />
-      <rect x="9" y="3" width="6" height="4" rx="1" />
-      <path d="M8.5 14l2.500 2.500 4.500-5" />
-    </>
-  ),
-  player: (
-    <>
-      <circle cx="12" cy="8" r="4" />
-      <path d="M4 21c0-4 3.6-6.500 8-6.500s8 2.500 8 6.500" />
-    </>
-  ),
-  history: <path d="M4 12a8 8 0 1 0 2.600-5.900L4 8.500M4 4v4.500h4.500M12 8v4.500l3 2" />,
-  settings: (
-    <>
-      <circle cx="12" cy="12" r="6.500" />
-      <circle cx="12" cy="12" r="2.500" />
-      <path d="M12 2.500v3M12 18.500v3M2.500 12h3M18.500 12h3M5.300 5.300l2.100 2.100M16.600 16.600l2.100 2.100M5.300 18.700l2.100-2.100M16.600 7.400l2.100-2.100" />
-    </>
-  ),
-  champion: <path d="M5 21v-9a7 7 0 0 1 14 0v9h-4.500v-6h-5v6zM12 5V2.500M9 11h6" />,
   back: <path d="M19 12H5M11 6l-6 6 6 6" />,
   forward: <path d="M5 12h14M13 6l6 6-6 6" />,
   reload: <path d="M19.500 9.500A8 8 0 1 0 20 12M20 4v6h-6" />,
@@ -89,24 +43,73 @@ const ICONS = {
   support: <path d="M12 20s-8-4.700-8-10.500A4.300 4.300 0 0 1 12 7a4.300 4.300 0 0 1 8 2.500C20 15.300 12 20 12 20z" />,
 } satisfies Record<string, ReactNode>;
 
-export type IconName = keyof typeof ICONS;
+/** Menu et titres de page : silhouettes pleines, dans un carré 20×20 (de 2 à 22). */
+const SOLID = {
+  dashboard: <path d="M12 2.300l10.200 8.800-1.300 1.500-1.400-1.200v10.100a.500.500 0 0 1-.500.500h-4.800v-6.500h-4.400V22H5a.500.500 0 0 1-.500-.500V11.400l-1.400 1.200-1.300-1.500z" />,
+  tierlist: (
+    <>
+      <rect x="2.500" y="10.500" width="5.200" height="11" rx="1.300" />
+      <rect x="9.400" y="2.500" width="5.200" height="19" rx="1.300" />
+      <rect x="16.300" y="7" width="5.200" height="14.500" rx="1.300" />
+    </>
+  ),
+  trophy: (
+    <path
+      fillRule="evenodd"
+      d="M6.500 2.500h11v1.800h4.300v3.200a5 5 0 0 1-4.800 5 5.600 5.600 0 0 1-3.600 3v3h2.800a1 1 0 0 1 1 1v2.300H6.800v-2.300a1 1 0 0 1 1-1h2.800v-3a5.600 5.600 0 0 1-3.600-3 5 5 0 0 1-4.800-5V4.300h4.300zM4.300 6.500v1a3 3 0 0 0 2.200 2.900V6.500zM17.500 6.500v3.900a3 3 0 0 0 2.200-2.900v-1z"
+    />
+  ),
+  swords: (
+    <>
+      {[undefined, "matrix(-1 0 0 1 24 0)"].map((flip) => (
+        <path key={flip ?? "left"} transform={flip} d="M2.500 2.500h3l12.200 12.200-3 3L2.500 5.500zM19 11.600l1.600 1.600-7.400 7.400-1.600-1.600zM16.300 17.700l1.400-1.400 3.500 3.500a1 1 0 0 1-1.400 1.400z" />
+      ))}
+    </>
+  ),
+  live: (
+    <>
+      <circle cx="12" cy="12" r="2.800" />
+      {[undefined, "matrix(-1 0 0 1 24 0)"].map((flip) => (
+        <path key={flip ?? "left"} transform={flip} d="M7.400 7.400l1.420 1.420a4.500 4.500 0 0 0 0 6.360L7.400 16.600a6.500 6.500 0 0 1 0-9.200zM4.930 4.930l1.410 1.410a8 8 0 0 0 0 11.320l-1.410 1.410a10 10 0 0 1 0-14.140z" />
+      ))}
+    </>
+  ),
+  recap: (
+    <path
+      fillRule="evenodd"
+      d="M9 2h6a1 1 0 0 1 1 1v1h2.500A1.500 1.500 0 0 1 20 5.500v15a1.500 1.500 0 0 1-1.500 1.500h-13A1.500 1.500 0 0 1 4 20.500v-15A1.500 1.500 0 0 1 5.500 4H8V3a1 1 0 0 1 1-1zM9.500 4.500V6h5V4.500zM7.300 13.800l1.700-1.700 2 2 4.400-4.600 1.700 1.700-6.100 6.300z"
+    />
+  ),
+  player: (
+    <>
+      <circle cx="12" cy="7.200" r="5" />
+      <path d="M3 21.500c0-4.800 3.900-7.700 9-7.700s9 2.900 9 7.700z" />
+    </>
+  ),
+  history: <path fillRule="evenodd" d="M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20zM10.900 6h2.200v5.400l3.900 2.300-1.100 1.900-5-3z" />,
+  settings: <path fillRule="evenodd" d="M10.16 4.63L10.44 2.12L13.56 2.12L13.84 4.63L15.91 5.49L17.88 3.91L20.09 6.12L18.51 8.09L19.37 10.16L21.88 10.44L21.88 13.56L19.37 13.84L18.51 15.91L20.09 17.88L17.88 20.09L15.91 18.51L13.84 19.37L13.56 21.88L10.44 21.88L10.16 19.37L8.09 18.51L6.12 20.09L3.91 17.88L5.49 15.91L4.63 13.84L2.12 13.56L2.12 10.44L4.63 10.16L5.49 8.09L3.91 6.12L6.12 3.91L8.09 5.49zM12 8.6a3.4 3.4 0 1 0 0 6.8 3.4 3.4 0 0 0 0-6.8z" />,
+  champion: <path fillRule="evenodd" d="M12 2a9 9 0 0 1 9 9v11h-6.200v-3.500H9.200V22H3V11a9 9 0 0 1 9-9zM6.500 10v2.800h4.2V18h2.600v-5.2h4.2V10z" />,
+} satisfies Record<string, ReactNode>;
+
+export type IconName = keyof typeof ICONS | keyof typeof SOLID;
 
 export default function Icon({ name, size = 18, className }: { name: IconName; size?: number; className?: string }) {
+  const solid = name in SOLID;
   return (
     <svg
       className={className ? `icon-svg ${className}` : "icon-svg"}
-      viewBox="0 0 24 24"
+      viewBox={solid ? "2 2 20 20" : "0 0 24 24"}
       width={size}
       height={size}
-      fill="none"
-      stroke="currentColor"
+      fill={solid ? "currentColor" : "none"}
+      stroke={solid ? "none" : "currentColor"}
       strokeWidth="1.75"
       strokeLinecap="round"
       strokeLinejoin="round"
       aria-hidden="true"
       focusable="false"
     >
-      {ICONS[name]}
+      {{ ...ICONS, ...SOLID }[name]}
     </svg>
   );
 }

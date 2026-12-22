@@ -1693,3 +1693,5 @@ img.role-pos { width: 16px; height: 16px; flex: none; filter: grayscale(1) brigh
   .app .sidebar .acc-icon { width: 3.8em; height: 3.8em; }
   .app .sidebar .acc-card { gap: 0.5em; }
 }
+/* Icône de titre : même taille sur tous les écrans, proportionnelle à la fenêtre. */
+.app .dash-top .dash-house svg { width: clamp(24px, calc(var(--ui-size) * 2.15), 36px); height: clamp(24px, calc(var(--ui-size) * 2.15), 36px); }
