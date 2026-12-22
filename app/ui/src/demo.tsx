@@ -23,6 +23,7 @@ import {
   sampleLabels,
   sampleLp,
   sampleProfile,
+  sampleRecap,
   sampleSettings,
   sampleState,
   sampleStats,
@@ -53,6 +54,8 @@ const push = (over: Partial<AppState>) => {
   listeners.forEach((cb) => cb(state));
 };
 const demo: Bridge = {
+  onRecap: () => () => {},
+  getRecap: async () => (scenario === "recap" ? sampleRecap() : null),
   onState(cb) {
     listeners.add(cb);
     cb(state);
