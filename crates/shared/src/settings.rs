@@ -228,10 +228,27 @@ impl std::fmt::Debug for Settings {
     }
 }
 
+/// Adresse du serveur HPL à l'installation : publique, seule la clé protège
+/// l'accès (elle n'est jamais intégrée à l'application).
+pub const DEFAULT_SERVER_URL: &str = "https://hpl.tailba84cd.ts.net";
+/// Adresses qu'une ancienne installation peut avoir gardées sans les choisir,
+/// ou qui obligeaient à installer Tailscale.
+const FORMER_SERVER_URLS: [&str; 2] = ["http://localhost:8787", "http://100.84.101.115:8787"];
+
+impl Settings {
+    /// Remplace une ancienne adresse par l'adresse publique ; toute autre
+    /// adresse saisie est conservée.
+    pub fn migrate_server_url(&mut self) {
+        if FORMER_SERVER_URLS.contains(&self.server_url.as_str()) {
+            self.server_url = DEFAULT_SERVER_URL.to_string();
+        }
+    }
+}
+
 impl Default for Settings {
     fn default() -> Self {
         Settings {
-            server_url: "http://localhost:8787".to_string(),
+            server_url: DEFAULT_SERVER_URL.to_string(),
             access_key: String::new(),
             auto_import: true,
             flash_key: FlashKey::F,
@@ -439,9 +456,27 @@ mod tests {
     }
 
     #[test]
+    fn former_server_addresses_move_to_the_public_one() {
+        for old in ["http://localhost:8787", "http://100.84.101.115:8787"] {
+            let mut s = Settings {
+                server_url: old.into(),
+                ..Settings::default()
+            };
+            s.migrate_server_url();
+            assert_eq!(s.server_url, DEFAULT_SERVER_URL);
+        }
+        let mut s = Settings {
+            server_url: "http://nas:8787".into(),
+            ..Settings::default()
+        };
+        s.migrate_server_url();
+        assert_eq!(s.server_url, "http://nas:8787");
+    }
+
+    #[test]
     fn settings_default() {
         let d = Settings::default();
-        assert_eq!(d.server_url, "http://localhost:8787");
+        assert_eq!(d.server_url, DEFAULT_SERVER_URL);
         assert_eq!(d.access_key, "");
         assert!(d.auto_import && d.launch_at_startup);
         assert_eq!(d.flash_key, FlashKey::F);
