@@ -4,11 +4,13 @@ import type { Catalog } from "../../generated/Catalog";
 import type { MatchParticipant } from "../../generated/MatchParticipant";
 import type { RiotId } from "../../generated/RiotId";
 import { t, type TKey } from "../../i18n";
-import { championImage, championName, kdaRatio, thousands } from "../../profile-format";
+import { championImage, championName, kdaRatio, rankLabel, thousands, tierKey } from "../../profile-format";
+import type { RankedEntry } from "../../generated/RankedEntry";
+import { TierGem } from "../profile/RankCard";
 import GameIcon from "../GameIcon";
 import { ordinal } from "../profile/score-format";
 import { killParticipation, sideTotals, type OpenMatch } from "./match-data";
-import { ChampFace, Items, nameOfPlayer, ScoreRing, SpellsRunes } from "./parts";
+import { champOf, ChampFace, Items, nameOfPlayer, ScoreRing, SpellsRunes } from "./parts";
 
 const OBJECTIVES = [
   ["towers", "game.obj.towers"],
@@ -23,9 +25,11 @@ interface Props {
   open: OpenMatch;
   catalog: Catalog | null;
   onPlayer(id: RiotId): void;
+  /** Mon rang actuel dans la file de la partie ; celui des autres n'est pas connu. */
+  rank?: RankedEntry | null;
 }
 
-function Side({ team, open, catalog, onPlayer }: Props & { team: number }) {
+function Side({ team, open, catalog, onPlayer, rank }: Props & { team: number }) {
   const { match, scores, puuid } = open;
   const players = match.participants.filter((p) => p.teamId === team);
   const totals = sideTotals(match, team);
@@ -71,6 +75,16 @@ function Side({ team, open, catalog, onPlayer }: Props & { team: number }) {
                 <span className="gd-name">{nameOfPlayer(p, catalog)}</span>
               )}
               {mine && <span className="gd-you">{t("game.you")}</span>}
+              <small className="gd-under">
+                <span>{champOf(p, catalog)}</span>
+                {p.tagLine && <span>#{p.tagLine}</span>}
+                {mine && rank && (
+                  <span className={`gd-rank tier-${tierKey(rank.tier)}`}>
+                    <TierGem tier={rank.tier} />
+                    <span className="sr-only">{rankLabel(rank.tier, rank.division)}</span>
+                  </span>
+                )}
+              </small>
             </span>
           </span>
         </th>

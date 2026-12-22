@@ -95,7 +95,7 @@ pub struct PlayerProfile {
 #[serde(rename_all = "camelCase")]
 #[ts(export, export_to = "../../../app/ui/src/generated/")]
 pub struct ParticipantExtras {
-    /// Lancers de A, Z, E et R (dans l'ordre des sorts).
+    /// Lancers de Q, W, E et R.
     #[serde(default)]
     pub spell_casts: Vec<u32>,
     /// Lancers des deux sorts d'invocateur.
