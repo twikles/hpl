@@ -353,6 +353,10 @@ export function sampleMatch(n: number, now = Date.now(), puuid = ME_PUUID): Matc
     durationS,
     remake,
     participants,
+    teams: [
+      { teamId: 100, bans: [157, 222], towers: 9, inhibitors: 2, dragons: 3, barons: 1, heralds: 1, grubs: 4 },
+      { teamId: 200, bans: [412], towers: 3, inhibitors: 0, dragons: 1, barons: 0, heralds: 0, grubs: 2 },
+    ],
   };
 }
 

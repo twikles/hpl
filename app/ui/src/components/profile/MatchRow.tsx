@@ -11,11 +11,9 @@ import {
   kdaRatio,
   queueName,
   since,
-  thousands,
 } from "../../profile-format";
 import { t } from "../../i18n";
 import type { PlayerScore } from "../../generated/PlayerScore";
-import ExtendedStats from "./ExtendedStats";
 import ScoreChip from "./ScoreChip";
 import GameIcon from "../GameIcon";
 
@@ -31,9 +29,9 @@ function outcome(m: MatchSummary, p: MatchParticipant): Outcome {
   return m.remake ? "remake" : p.win ? "win" : "loss";
 }
 
-function Items({ items, catalog, small }: { items: number[]; catalog: Catalog | null; small?: boolean }) {
+function Items({ items, catalog }: { items: number[]; catalog: Catalog | null }) {
   return (
-    <span className={`items${small ? " small" : ""}`}>
+    <span className="items">
       {items.map((id, i) => {
         const name = catalog?.itemNames[id] ?? (id ? `#${id}` : "");
         return (
@@ -66,101 +64,6 @@ function Spells({ p, catalog }: { p: MatchParticipant; catalog: Catalog | null }
   );
 }
 
-function Team({
-  match,
-  team,
-  me,
-  catalog,
-  maxDamage,
-  selected,
-  onSelect,
-  scores,
-}: {
-  match: MatchSummary;
-  team: number;
-  me: string;
-  catalog: Catalog | null;
-  maxDamage: number;
-  selected: string;
-  onSelect(puuid: string): void;
-  scores?: PlayerScore[];
-}) {
-  const players = match.participants.filter((p) => p.teamId === team);
-  const won = players[0]?.win ?? false;
-  const res = match.remake ? OUTCOME_TEXT.remake : won ? OUTCOME_TEXT.win : OUTCOME_TEXT.loss;
-  return (
-    <div className={`team ${match.remake ? "remake" : won ? "win" : "loss"}`}>
-      <div className="team-head label">
-        <span>{team === 100 ? t("match.blueTeam") : t("match.redTeam")}</span>
-        <span className="team-res">{res}</span>
-      </div>
-      <table>
-        <thead className="sr-only">
-          <tr>
-            <th>{t("match.player")}</th>
-            <th>KDA</th>
-            <th>{t("match.items")}</th>
-            <th>{t("match.damage")}</th>
-            <th>{t("match.gold")}</th>
-            <th>{t("match.cs")}</th>
-            {scores && <th>{t("score.title")}</th>}
-          </tr>
-        </thead>
-        <tbody>
-          {players.map((p) => {
-            const name = championName(catalog, p.championId, p.championName);
-            return (
-              <tr key={p.puuid} className={p.puuid === me ? "me" : undefined}>
-                <td>
-                  <span className="t-player">
-                    <span className="champ-sq xs" title={name}>
-                      <GameIcon src={championImage(catalog, p.championId, p.championName)} fallback={initials(name)} />
-                    </span>
-                    <span className="t-id">
-                      <button
-                        type="button"
-                        className="t-name t-pick"
-                        aria-pressed={p.puuid === selected}
-                        onClick={() => onSelect(p.puuid)}
-                      >
-                        {p.gameName || name}
-                      </button>
-                      {p.tagLine && <span className="muted mono">#{p.tagLine}</span>}
-                    </span>
-                  </span>
-                </td>
-                <td className="mono t-kda">
-                  {p.kills}/{p.deaths}/{p.assists}
-                </td>
-                <td>
-                  <Items items={p.items} catalog={catalog} small />
-                </td>
-                <td className="mono">
-                  <span className="t-dmg">
-                    <span>{thousands(p.damage)}</span>
-                    <span className="dmg-bar" aria-hidden="true">
-                      <span
-                        style={
-                          {
-                            "--v": maxDamage ? p.damage / maxDamage : 0,
-                          } as CSSProperties
-                        }
-                      />
-                    </span>
-                  </span>
-                </td>
-                <td className="mono muted">{thousands(p.gold)}</td>
-                <td className="mono muted">{p.cs}</td>
-                {scores && <td>{scores.find((x) => x.puuid === p.puuid) ? <ScoreChip score={scores.find((x) => x.puuid === p.puuid)!} /> : null}</td>}
-              </tr>
-            );
-          })}
-        </tbody>
-      </table>
-    </div>
-  );
-}
-
 interface Props {
   match: MatchSummary;
   puuid: string;
@@ -168,12 +71,12 @@ interface Props {
   index: number;
   /** Notes des joueurs de la partie ; absentes avec un ancien serveur. */
   scores?: PlayerScore[];
+  /** Ouvre le détail de la partie. */
+  onOpen(): void;
 }
 
-/** Une partie : résumé cliquable, détail des deux équipes une fois ouvert. */
-export default function MatchRow({ match, puuid, catalog, index, scores }: Props) {
-  const [open, setOpen] = useState(false);
-  const [picked, setPicked] = useState<string | null>(null);
+/** Une partie de la liste : un bouton qui ouvre son détail. */
+export default function MatchRow({ match, puuid, catalog, index, scores, onOpen }: Props) {
   const [now, setNow] = useState(() => Date.now());
   useEffect(() => {
     const timer = setInterval(() => setNow(Date.now()), 60_000);
@@ -183,19 +86,10 @@ export default function MatchRow({ match, puuid, catalog, index, scores }: Props
   if (!p) return null;
   const o = outcome(match, p);
   const name = championName(catalog, p.championId, p.championName);
-  const maxDamage = Math.max(...match.participants.map((x) => x.damage));
   const mine = scores?.find((x) => x.puuid === puuid);
-  const shown = match.participants.find((x) => x.puuid === picked) ?? p;
-  const detailId = `detail-${match.matchId}`;
   return (
-    <li className={`match ${o}${open ? " open" : ""}`} style={{ "--i": Math.min(index, 12) } as CSSProperties}>
-      <button
-        type="button"
-        className="match-sum"
-        aria-expanded={open}
-        aria-controls={detailId}
-        onClick={() => setOpen((v) => !v)}
-      >
+    <li className={`match ${o}`} style={{ "--i": Math.min(index, 12) } as CSSProperties}>
+      <button type="button" className="match-sum" data-match={match.matchId} onClick={onOpen}>
         <span className="m-accent" aria-hidden="true" />
         <span className="m-result">
           <span className="m-out">{OUTCOME_TEXT[o]}</span>
@@ -227,16 +121,6 @@ export default function MatchRow({ match, puuid, catalog, index, scores }: Props
         <span className="m-name sr-only">{name}</span>
         <span className="chev" aria-hidden="true" />
       </button>
-      {open && (
-        <div className="match-detail" id={detailId}>
-          <Team match={match} team={100} me={puuid} catalog={catalog} maxDamage={maxDamage} selected={shown.puuid} onSelect={setPicked} scores={scores} />
-          <Team match={match} team={200} me={puuid} catalog={catalog} maxDamage={maxDamage} selected={shown.puuid} onSelect={setPicked} scores={scores} />
-          <div className="ext-wrap" aria-live="polite">
-            <div className="label">{t("extstats.for", { name: shown.gameName || championName(catalog, shown.championId, shown.championName) })}</div>
-            <ExtendedStats player={shown} catalog={catalog} />
-          </div>
-        </div>
-      )}
     </li>
   );
 }

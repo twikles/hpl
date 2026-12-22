@@ -2,6 +2,10 @@ import Icon from "../components/Icon";
 import { useEffect, useRef, useState } from "react";
 import { useBridge } from "../bridge";
 import MatchRow from "../components/profile/MatchRow";
+import MatchDetail from "../components/match/MatchDetail";
+import type { OpenMatch } from "../components/match/match-data";
+import { lpDelta } from "../components/home/dash/dash-data";
+import { useLp } from "../components/profile/useLp";
 import FilterBar from "../components/filters/FilterBar";
 import { QUEUE_IDS, useFilters } from "../filters";
 import PlayerSearch from "../components/profile/PlayerSearch";
@@ -22,6 +26,32 @@ interface Props {
   onSearch(id: RiotId): void;
   onBack(): void;
   onSettings(): void;
+  onNavigate(tab: string): void;
+  match: OpenMatch | null;
+  onMatch(match: OpenMatch | null): void;
+}
+
+/** Détail d'une partie : rang actuel et LP ne concernent que le joueur dont le profil est chargé. */
+function Detail({ open, player, catalog, onSearch, onNavigate, onMatch }: { open: OpenMatch } & Pick<Props, "player" | "catalog" | "onSearch" | "onNavigate" | "onMatch">) {
+  const lp = useLp(open.puuid);
+  const profile = player.profile?.puuid === open.puuid ? player.profile : null;
+  const queueId = open.match.queueId;
+  return (
+    <main className="page history">
+      <MatchDetail
+        key={open.match.matchId}
+        open={open}
+        catalog={catalog}
+        rank={(queueId === 420 ? profile?.solo : queueId === 440 ? profile?.flex : null) ?? null}
+        lp={lp && "points" in lp ? lpDelta(open.match, open.puuid, lp.points) : null}
+        onBack={() => onMatch(null)}
+        onPlayer={(id) => {
+          onSearch(id);
+          onNavigate("profile");
+        }}
+      />
+    </main>
+  );
 }
 
 /** Résultat du joueur dans la partie ; `null` s'il n'y figure pas ou si elle est annulée. */
@@ -56,7 +86,7 @@ function RowsSkeleton({ n }: { n: number }) {
   );
 }
 
-export default function History({ player, catalog, onSearch, onBack, onSettings }: Props) {
+export default function History({ player, catalog, onSearch, onBack, onSettings, onNavigate, match, onMatch }: Props) {
   const bridge = useBridge();
   const puuid = player.status === "ready" ? player.profile?.puuid : undefined;
   const [pages, setPages] = useState<Pages | null>(null);
@@ -66,6 +96,15 @@ export default function History({ player, catalog, onSearch, onBack, onSettings 
   const ids = QUEUE_IDS[filters.queue];
   // Une seule file : demandée au serveur ; « Normale » (plusieurs identifiants) : filtrée ici sur l'historique complet.
   const queue = ids && ids.length === 1 ? ids[0]! : null;
+  // Au retour du détail, la ligne consultée reprend le focus (et revient à l'écran).
+  const opened = useRef<string | null>(null);
+  useEffect(() => {
+    if (match) opened.current = match.match.matchId;
+    else if (opened.current) {
+      document.querySelector<HTMLElement>(`[data-match="${CSS.escape(opened.current)}"]`)?.focus();
+      opened.current = null;
+    }
+  }, [match]);
 
   const load = (who: string, start: number, q: number | null) => {
     setPages((p) =>
@@ -183,7 +222,15 @@ export default function History({ player, catalog, onSearch, onBack, onSettings 
       ) : (
         <ul className="matches">
           {shown.map((m, i) => (
-            <MatchRow key={m.matchId} match={m} puuid={current.puuid} catalog={catalog} index={i} scores={current.scores.find((x) => x.matchId === m.matchId)?.players} />
+            <MatchRow
+              key={m.matchId}
+              match={m}
+              puuid={current.puuid}
+              catalog={catalog}
+              index={i}
+              scores={current.scores.find((x) => x.matchId === m.matchId)?.players}
+              onOpen={() => onMatch({ match: m, puuid: current.puuid, scores: current.scores.find((x) => x.matchId === m.matchId)?.players })}
+            />
           ))}
         </ul>
       );
@@ -209,6 +256,11 @@ export default function History({ player, catalog, onSearch, onBack, onSettings 
         </div>
       </>
     );
+  }
+
+  // La liste chargée reste en mémoire pendant qu'une partie est ouverte.
+  if (match) {
+    return <Detail open={match} player={player} catalog={catalog} onSearch={onSearch} onNavigate={onNavigate} onMatch={onMatch} />;
   }
 
   return (

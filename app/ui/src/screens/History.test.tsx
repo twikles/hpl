@@ -16,7 +16,7 @@ async function openHistory(bridge = fakeBridge(sampleState())) {
   return bridge;
 }
 
-const rows = () => screen.getAllByRole("button", { expanded: false }).filter((b) => b.classList.contains("match-sum"));
+const rows = () => screen.getAllByRole("button").filter((b) => b.classList.contains("match-sum"));
 
 describe("Historique", () => {
   it("lists the last 20 games with result, KDA, CS and time", async () => {
@@ -57,19 +57,34 @@ describe("Historique", () => {
     expect(screen.getAllByText("MVP")).toHaveLength(2);
   });
 
-  it("expands a game to show both teams", async () => {
+  it("ouvre le détail d'une partie et revient à la liste sans la recharger", async () => {
+    const bridge = await openHistory();
+    await screen.findAllByText("Victoire");
+    await userEvent.click(rows()[0]!);
+    expect(screen.getByRole("region", { name: "Résumé de la partie" })).toHaveTextContent("Lavande");
+    expect(screen.getAllByRole("rowheader")).toHaveLength(10);
+    const calls = bridge.getHistory.mock.calls.length;
+    await userEvent.click(screen.getByRole("button", { name: "← Historique" }));
+    expect(rows()).toHaveLength(20);
+    expect(bridge.getHistory.mock.calls.length).toBe(calls);
+  });
+
+  it("au retour, le focus revient sur la partie consultée", async () => {
     await openHistory();
     await screen.findAllByText("Victoire");
-    const first = rows()[0]!;
-    await userEvent.click(first);
-    expect(first).toHaveAttribute("aria-expanded", "true");
-    const detail = document.getElementById(first.getAttribute("aria-controls")!)!;
-    expect(within(detail).getByText("Équipe bleue")).toBeInTheDocument();
-    expect(within(detail).getByText("Équipe rouge")).toBeInTheDocument();
-    expect(within(detail).getAllByRole("row").filter((r) => r.closest("tbody"))).toHaveLength(10);
-    expect(within(detail).getByText("Lavande").closest("tr")).toHaveClass("me");
-    await userEvent.click(first);
-    expect(first).toHaveAttribute("aria-expanded", "false");
+    await userEvent.click(rows()[3]!);
+    await userEvent.click(screen.getByRole("button", { name: "← Historique" }));
+    expect(rows()[3]).toHaveFocus();
+  });
+
+  it("les flèches précédent / suivant suivent le détail", async () => {
+    await openHistory();
+    await screen.findAllByText("Victoire");
+    await userEvent.click(rows()[0]!);
+    await userEvent.click(screen.getByRole("button", { name: "Écran précédent" }));
+    expect(rows()).toHaveLength(20);
+    await userEvent.click(screen.getByRole("button", { name: "Écran suivant" }));
+    expect(screen.getByRole("region", { name: "Résumé de la partie" })).toBeInTheDocument();
   });
 
   it("« Charger plus » appends the next page until the end", async () => {
@@ -164,7 +179,7 @@ describe("Historique", () => {
     await screen.findAllByText("Victoire");
     await userEvent.selectOptions(screen.getByLabelText("File"), "normal");
     await vi.waitFor(() => expect(bridge.getHistory).toHaveBeenLastCalledWith("puuid-me", 0, null));
-    for (const r of screen.queryAllByRole("button", { expanded: false }).filter((b) => b.classList.contains("match-sum"))) {
+    for (const r of screen.queryAllByRole("button").filter((b) => b.classList.contains("match-sum"))) {
       expect(r).toHaveTextContent("Normale");
     }
   });

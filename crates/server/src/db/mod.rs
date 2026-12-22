@@ -507,6 +507,7 @@ mod tests {
                 duration_s: 1,
                 remake: false,
                 participants: vec![],
+                teams: vec![],
             })
             .unwrap();
         }
@@ -545,6 +546,7 @@ mod tests {
             duration_s: 1,
             remake: false,
             participants: vec![],
+            teams: vec![],
         })
         .unwrap();
         let conn = r.conn.into_inner().unwrap();
@@ -562,6 +564,7 @@ mod tests {
             duration_s: 1800,
             remake: false,
             participants: vec![],
+            teams: vec![],
         };
         assert_eq!(r.match_summary("EUW1_1").unwrap(), None);
         r.put_match_summary(&m).unwrap();

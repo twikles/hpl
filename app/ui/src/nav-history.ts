@@ -1,4 +1,5 @@
 // Historique de navigation interne (précédent / suivant) : des fonctions pures.
+import type { OpenMatch } from "./components/match/match-data";
 import type { RiotId } from "./generated/RiotId";
 import type { Tab } from "./tabs";
 
@@ -7,6 +8,8 @@ export interface NavEntry {
   tab: Tab;
   championId: number | null;
   friend: RiotId | null;
+  /** Partie ouverte en détail (Historique) ; absente ou `null` : la liste. */
+  match?: OpenMatch | null;
 }
 
 export interface NavHistory {
@@ -18,8 +21,13 @@ export const HISTORY_MAX = 50;
 
 const playerKey = (id: RiotId | null) => (id ? `${id.gameName}#${id.tagLine}`.toLowerCase() : "");
 
+const matchKey = (o: OpenMatch | null | undefined) => (o ? `${o.match.matchId}:${o.puuid}` : "");
+
 const sameEntry = (a: NavEntry, b: NavEntry) =>
-  a.tab === b.tab && a.championId === b.championId && playerKey(a.friend) === playerKey(b.friend);
+  a.tab === b.tab &&
+  a.championId === b.championId &&
+  playerKey(a.friend) === playerKey(b.friend) &&
+  matchKey(a.match) === matchKey(b.match);
 
 export const start = (entry: NavEntry): NavHistory => ({ entries: [entry], index: 0 });
 export const current = (h: NavHistory): NavEntry => h.entries[h.index]!;

@@ -130,6 +130,8 @@ describe("Page champion", () => {
       onNavigate: () => {},
       championId,
       onChampion: () => {},
+      match: null,
+      onMatch: () => {},
     });
     const ui = (id: number) => (
       <BridgeContext.Provider value={bridge}>
