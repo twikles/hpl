@@ -584,3 +584,20 @@ async fn unexpected_item_sets_payload_is_never_overwritten() {
         fake.stop().await;
     }
 }
+
+#[tokio::test]
+async fn a_failed_rune_import_says_why() {
+    let fake = FakeLcu::start().await;
+    {
+        let mut st = fake.state.lock().unwrap();
+        st.owned_page_count = 1;
+        let mut preset = page(1, "Preset", true);
+        preset["isDeletable"] = json!(false);
+        st.pages = vec![preset];
+    }
+    let lcu = LcuClient::new(&fake.creds);
+    let done = import_all(&lcu, &stats([4, 14]), "Ahri", FlashKey::D, ImportParts::ALL).await;
+    assert_eq!(done.runes, PartResult::Error);
+    assert!(done.runes_error.unwrap().starts_with("aucune place libre"));
+    fake.stop().await;
+}

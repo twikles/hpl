@@ -2633,3 +2633,4 @@ button.gd-name:hover { color: var(--acc); }
 .app .sidebar .acc-rank { white-space: normal; line-height: 1.2; text-wrap: balance; }
 /* Survol de ligne, comme sur les autres tableaux. */
 .gd-side tbody tr:hover :is(th, td), .gd-matrix tbody tr:not(.gd-cat):hover :is(th, td) { background: var(--panel2); }
+.import-why { flex-basis: 100%; color: var(--text2); }
