@@ -93,6 +93,8 @@ fn initial_state(bracket: TierRange) -> AppState {
         patch: None,
         bracket: bracket.min,
         bracket_max: bracket.max,
+        draft: None,
+        build_choice: Default::default(),
     }
 }
 
@@ -347,6 +349,7 @@ fn main() {
             commands::selection::get_state,
             commands::selection::import_now,
             commands::selection::set_role,
+            commands::selection::choose_build,
             commands::settings::get_settings,
             commands::settings::set_settings,
             commands::settings::import_invite,

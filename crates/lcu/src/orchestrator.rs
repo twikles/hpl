@@ -1,14 +1,14 @@
 //! Orchestrator: turns LCU champ-select events into stats fetches and
 //! auto-imports, and publishes an [`AppState`] for the UI.
 
-use crate::champselect::{assigned_champion, derive_selection, ASSIGNED_STABLE};
+use crate::champselect::{assigned_champion, derive_draft, derive_selection, ASSIGNED_STABLE};
 use crate::client::{LcuClient, LcuError};
 use crate::connection::LcuEvent;
 use crate::static_data::StaticData;
 use crate::stats_client::{StatsError, StatsSource};
 use hpl_shared::{
-    AppState, ChampionStats, FlashKey, GameflowPhase, ImportParts, ImportResult, LastImport,
-    LcuState, Role, Selection, Settings, StatsErrorKind, Tier, TierRange,
+    AppState, BuildChoice, ChampionStats, FlashKey, GameflowPhase, ImportParts, ImportResult,
+    LastImport, LcuState, Role, Selection, Settings, StatsErrorKind, Tier, TierRange,
 };
 use serde_json::Value;
 use std::collections::HashSet;
@@ -89,6 +89,23 @@ pub enum Command {
     /// Refetches the current stats (e.g. after the server or rank-bracket
     /// settings changed).
     Refresh,
+    /// Shows (and imports from then on) another variant of the current build.
+    /// Choosing alone imports nothing.
+    ChooseBuild(BuildChoice),
+}
+
+/// The stats with the chosen variants in place of the recommended build. A
+/// variant that does not exist keeps the recommended one.
+pub fn chosen(stats: &ChampionStats, choice: BuildChoice) -> ChampionStats {
+    let mut out = stats.clone();
+    let index = |n: u32| (n as usize).checked_sub(1);
+    if let Some(runes) = index(choice.runes).and_then(|i| stats.rune_variants.get(i)) {
+        out.runes = runes.clone();
+    }
+    if let Some(core) = index(choice.core).and_then(|i| stats.core_variants.get(i)) {
+        out.core_items = core.clone();
+    }
+    out
 }
 
 pub type ImporterFactory<I> = Arc<dyn Fn(LcuClient) -> I + Send + Sync>;
@@ -167,6 +184,8 @@ fn initial_state(bracket: TierRange) -> AppState {
         patch: None,
         bracket: bracket.min,
         bracket_max: bracket.max,
+        draft: None,
+        build_choice: BuildChoice::default(),
     }
 }
 
@@ -378,6 +397,7 @@ where
         self.session = None;
         self.assigned = None;
         self.assigned_deadline = None;
+        self.app.draft = None;
     }
 
     /// Derives the selection from the stored session. A champion assigned
@@ -389,6 +409,7 @@ where
             return;
         };
         let mut selection = derive_selection(session);
+        self.app.draft = Some(derive_draft(session));
         match assigned_champion(session) {
             Some(champion) => {
                 if self.assigned.map(|(c, _)| c) != Some(champion) {
@@ -430,6 +451,7 @@ where
                 }
             }
             Command::Refresh => self.refetch(),
+            Command::ChooseBuild(choice) => self.app.build_choice = choice,
         }
     }
 
@@ -470,6 +492,7 @@ where
         self.retries = 0;
         self.app.stats = None;
         self.app.stats_error = None;
+        self.app.build_choice = BuildChoice::default();
         match target {
             None => {
                 self.next_fetch = None;
@@ -510,6 +533,7 @@ where
         self.generation += 1;
         self.retries = 0;
         self.app.stats_error = None;
+        self.app.build_choice = BuildChoice::default();
         self.app.loading = true;
         self.next_fetch = Some(Instant::now());
     }
@@ -605,7 +629,7 @@ where
             return;
         };
         let key = import_key(sel, stats);
-        let stats = stats.clone();
+        let stats = chosen(stats, self.app.build_choice);
         let Some(client) = self.client.clone() else {
             return;
         };
@@ -708,6 +732,7 @@ mod tests {
         brackets: Mutex<Vec<TierRange>>,
         delays: Mutex<HashMap<u32, Duration>>,
         errors: Mutex<HashMap<u32, StatsErrorKind>>,
+        variants: Mutex<bool>,
     }
 
     impl FakeStats {
@@ -770,7 +795,11 @@ mod tests {
                 None => Ok(ChampionStats {
                     bracket: bracket.min,
                     bracket_max: bracket.max,
-                    ..stats_for(champion_id, role.unwrap_or(Role::Mid))
+                    ..if *self.variants.lock().unwrap() {
+                        with_variants(champion_id)
+                    } else {
+                        stats_for(champion_id, role.unwrap_or(Role::Mid))
+                    }
                 }),
             }
         }
@@ -782,6 +811,8 @@ mod tests {
         in_flight: AtomicUsize,
         max_in_flight: AtomicUsize,
         delay_ms: AtomicUsize,
+        /// `(first rune, core items)` of each import.
+        builds: Mutex<Vec<(u32, Vec<u32>)>>,
         /// `ImportParts` received by each import.
         parts: Mutex<Vec<ImportParts>>,
     }
@@ -804,6 +835,10 @@ mod tests {
         ) -> ImportResult {
             let r = &self.0;
             r.parts.lock().unwrap().push(parts);
+            r.builds.lock().unwrap().push((
+                stats.runes.value.perk_ids[0],
+                stats.core_items.value.clone(),
+            ));
             let now = r.in_flight.fetch_add(1, Ordering::SeqCst) + 1;
             r.max_in_flight.fetch_max(now, Ordering::SeqCst);
             r.imports.lock().unwrap().push((
@@ -919,6 +954,61 @@ mod tests {
         async fn command(&self, c: Command) {
             let _ = self.cmd.send(c).await;
         }
+    }
+
+    fn with_variants(champion_id: u32) -> ChampionStats {
+        let mut stats = stats_for(champion_id, Role::Mid);
+        let mut page = stats.runes.value.clone();
+        page.perk_ids[0] = 8128;
+        stats.rune_variants = vec![rated(page)];
+        stats.core_variants = vec![rated(vec![3089, 4645, 3020])];
+        stats
+    }
+
+    #[test]
+    fn a_choice_swaps_runes_and_core_and_ignores_missing_variants() {
+        let stats = with_variants(103);
+        let pick = |runes, core| chosen(&stats, BuildChoice { runes, core });
+        assert_eq!(pick(0, 0), stats);
+        let both = pick(1, 1);
+        assert_eq!(both.runes.value.perk_ids[0], 8128);
+        assert_eq!(both.core_items.value, vec![3089, 4645, 3020]);
+        assert_eq!(pick(7, 7), stats);
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn a_chosen_variant_is_shown_and_imported_only_on_demand() {
+        let h = H::new(false);
+        *h.stats.variants.lock().unwrap() = true;
+        h.connect().await;
+        h.session(103, true).await;
+        settle().await;
+        h.command(Command::ChooseBuild(BuildChoice { runes: 1, core: 1 }))
+            .await;
+        settle().await;
+        assert_eq!(h.now().build_choice, BuildChoice { runes: 1, core: 1 });
+        assert!(h.rec.imports().is_empty(), "choosing imports nothing");
+        h.command(Command::ImportNow).await;
+        settle().await;
+        let got = h.rec.builds.lock().unwrap().clone();
+        assert_eq!(got, vec![(8128, vec![3089, 4645, 3020])]);
+        // Another champion starts from the recommended build again.
+        h.session(61, true).await;
+        settle().await;
+        assert_eq!(h.now().build_choice, BuildChoice::default());
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn the_draft_follows_the_session_and_leaves_with_it() {
+        let h = H::new(false);
+        h.connect().await;
+        h.session(103, false).await;
+        sleep_ms(100).await;
+        let draft = h.now().draft.expect("draft during champ select");
+        assert_eq!(draft.allies[0].champion_id, 103);
+        h.send(LcuEvent::Session(None)).await;
+        sleep_ms(100).await;
+        assert_eq!(h.now().draft, None);
     }
 
     fn session(champion: u32, locked: bool) -> Value {

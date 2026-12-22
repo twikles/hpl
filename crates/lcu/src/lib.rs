@@ -31,7 +31,8 @@ pub use importer::{import_all, import_item_set, import_runes, import_spells, pag
 pub use meta_client::MetaClient;
 pub use notes::{NoteError, NoteStore};
 pub use orchestrator::{
-    spawn_orchestrator, Command, Importer, ImporterFactory, LcuImporter, LcuRank, RankSource,
+    chosen, spawn_orchestrator, Command, Importer, ImporterFactory, LcuImporter, LcuRank,
+    RankSource,
 };
 pub use profile_client::ProfileClient;
 pub use ranked::fetch_solo_tier;

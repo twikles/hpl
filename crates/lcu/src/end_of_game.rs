@@ -456,6 +456,8 @@ mod tests {
             patch: None,
             bracket: hpl_shared::Bracket::Gold,
             bracket_max: None,
+            draft: None,
+            build_choice: Default::default(),
         }
     }
 

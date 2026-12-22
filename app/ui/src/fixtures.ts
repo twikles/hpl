@@ -1,3 +1,4 @@
+import type { Draft } from "./generated/Draft";
 import type { Ability } from "./generated/Ability";
 import type { ChampionDetails } from "./generated/ChampionDetails";
 import type { ChampionSynergies } from "./generated/ChampionSynergies";
@@ -131,6 +132,25 @@ export const sampleState = (over: Partial<AppState> = {}): AppState => ({
   patch: "26.24",
   bracket: "DIAMOND",
   bracketMax: null,
+  draft: null,
+  buildChoice: { runes: 0, core: 0 },
+  ...over,
+});
+
+const pick = (championId: number, role: Draft["allies"][number]["role"], over: Partial<Draft["allies"][number]> = {}) => ({
+  championId,
+  role,
+  me: false,
+  hovering: false,
+  ...over,
+});
+
+/** Sélection complète : Ahri (moi), sans aucune identité de joueur. */
+export const sampleDraft = (over: Partial<Draft> = {}): Draft => ({
+  allies: [pick(266, "top"), pick(64, "jungle"), pick(103, "mid", { me: true }), pick(222, "adc"), pick(412, "support")],
+  enemies: [pick(122, null), pick(245, null), pick(238, null), pick(51, null), pick(99, null)],
+  phase: "FINALIZATION",
+  endsAtMs: null,
   ...over,
 });
 

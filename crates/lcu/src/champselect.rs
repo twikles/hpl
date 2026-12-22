@@ -1,6 +1,6 @@
 //! Pure derivation of the local player's selection from a champ-select session.
 
-use hpl_shared::{Role, Selection};
+use hpl_shared::{Draft, DraftPick, Role, Selection};
 use serde_json::Value;
 use std::time::Duration;
 
@@ -42,6 +42,79 @@ pub fn assigned_champion(session: &Value) -> Option<u32> {
                 })
         });
     (!has_own_pick).then_some(champion)
+}
+
+/// Both teams, the timer and nothing else: names and account ids of the
+/// session are never read.
+pub fn derive_draft(session: &Value) -> Draft {
+    let me = session.get("localPlayerCellId").and_then(Value::as_i64);
+    let pending: Vec<i64> = session
+        .get("actions")
+        .and_then(Value::as_array)
+        .into_iter()
+        .flatten()
+        .filter_map(Value::as_array)
+        .flatten()
+        .filter(|a| {
+            a.get("type").and_then(Value::as_str) == Some("pick")
+                && a.get("completed").and_then(Value::as_bool) != Some(true)
+        })
+        .filter_map(|a| a.get("actorCellId").and_then(Value::as_i64))
+        .collect();
+    let team = |key: &str| -> Vec<DraftPick> {
+        session
+            .get(key)
+            .and_then(Value::as_array)
+            .into_iter()
+            .flatten()
+            .map(|p| {
+                let id = |field: &str| {
+                    p.get(field)
+                        .and_then(Value::as_u64)
+                        .and_then(|v| u32::try_from(v).ok())
+                        .unwrap_or(0)
+                };
+                let cell = p.get("cellId").and_then(Value::as_i64);
+                let locked = id("championId");
+                let champion_id = if locked != 0 {
+                    locked
+                } else {
+                    id("championPickIntent")
+                };
+                DraftPick {
+                    champion_id,
+                    role: p
+                        .get("assignedPosition")
+                        .and_then(Value::as_str)
+                        .and_then(Role::from_assigned_position),
+                    me: cell.is_some() && cell == me,
+                    hovering: champion_id != 0
+                        && (locked == 0 || cell.is_some_and(|c| pending.contains(&c))),
+                }
+            })
+            .collect()
+    };
+    let timer = |field: &str| {
+        session
+            .get("timer")
+            .and_then(|t| t.get(field))
+            .and_then(Value::as_f64)
+            .filter(|v| *v >= 0.0)
+            .map(|v| v as u64)
+    };
+    Draft {
+        allies: team("myTeam"),
+        enemies: team("theirTeam"),
+        phase: session
+            .get("timer")
+            .and_then(|t| t.get("phase"))
+            .and_then(Value::as_str)
+            .unwrap_or_default()
+            .to_string(),
+        ends_at_ms: timer("internalNowInEpochMs")
+            .zip(timer("adjustedTimeLeftInPhase"))
+            .map(|(now, left)| now + left),
+    }
 }
 
 /// Derives the local player's selection from a `/lol-champ-select/v1/session` payload.
@@ -124,6 +197,52 @@ mod tests {
             ],
             "actions": []
         })
+    }
+
+    #[test]
+    fn draft_lists_champions_and_positions_without_any_identity() {
+        let v = json!({
+            "localPlayerCellId": 1,
+            "timer": {"phase": "FINALIZATION", "adjustedTimeLeftInPhase": 20000, "internalNowInEpochMs": 1000},
+            "myTeam": [
+                {"cellId": 0, "championId": 0, "championPickIntent": 99, "assignedPosition": "top",
+                 "summonerId": 123, "puuid": "secret-puuid", "gameName": "Nom"},
+                {"cellId": 1, "championId": 103, "assignedPosition": "middle"}
+            ],
+            "theirTeam": [{"cellId": 5, "championId": 238, "assignedPosition": "", "puuid": "autre"}]
+        });
+        let d = derive_draft(&v);
+        assert_eq!(d.allies.len(), 2);
+        assert_eq!(
+            (
+                d.allies[0].champion_id,
+                d.allies[0].hovering,
+                d.allies[0].role,
+                d.allies[0].me
+            ),
+            (99, true, Some(Role::Top), false)
+        );
+        assert_eq!(
+            (
+                d.allies[1].champion_id,
+                d.allies[1].hovering,
+                d.allies[1].me
+            ),
+            (103, false, true)
+        );
+        assert_eq!((d.enemies[0].champion_id, d.enemies[0].role), (238, None));
+        assert_eq!(d.phase, "FINALIZATION");
+        assert_eq!(d.ends_at_ms, Some(21000));
+        let text = serde_json::to_string(&d).unwrap();
+        for secret in ["secret-puuid", "autre", "123", "Nom"] {
+            assert!(!text.contains(secret), "{secret} leaked");
+        }
+    }
+
+    #[test]
+    fn draft_without_timer_or_teams_is_empty() {
+        let d = derive_draft(&json!({}));
+        assert_eq!(d, Draft::default());
     }
 
     #[test]

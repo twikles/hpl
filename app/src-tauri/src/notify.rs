@@ -124,6 +124,8 @@ mod tests {
             patch: None,
             bracket: Bracket::Gold,
             bracket_max: None,
+            draft: None,
+            build_choice: Default::default(),
         }
     }
 

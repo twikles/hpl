@@ -19,6 +19,8 @@ export interface CoreBridge {
   getState(): Promise<AppState>;
   importNow(): Promise<void>;
   setRole(r: Role): Promise<void>;
+  /** Affiche une variante du build (0 = recommandé) ; n'importe rien à lui seul. */
+  chooseBuild(runes: number, coreItems: number): Promise<void>;
   getSettings(): Promise<Settings>;
   setSettings(s: Settings): Promise<void>;
   /**
@@ -68,6 +70,7 @@ export const coreBridge: CoreBridge = {
   getState: () => invoke<AppState>("get_state"),
   importNow: () => invoke<void>("import_now"),
   setRole: (role) => invoke<void>("set_role", { role }),
+  chooseBuild: (runes, coreItems) => invoke<void>("choose_build", { runes, coreItems }),
   getSettings: () => invoke<Settings>("get_settings"),
   setSettings: (settings) => invoke<void>("set_settings", { settings }),
   importInvite: (link, confirmed) => invoke<InviteResult>("import_invite", { link, confirmed }),
