@@ -6,6 +6,7 @@ mod guard;
 mod ladder;
 mod live;
 mod meta;
+mod open;
 mod player;
 mod season;
 mod stats;
@@ -82,7 +83,10 @@ pub struct AppDeps {
 }
 
 pub fn router(deps: AppDeps) -> Router {
-    let failures = Arc::new(guard::Failures::default());
+    let gates = Arc::new(Gates {
+        failures: guard::Window::failures(),
+        open: open::Gate::new(deps.cfg.anon),
+    });
     let v1 = Router::new()
         .merge(stats::routes())
         .merge(meta::routes())
@@ -92,7 +96,7 @@ pub fn router(deps: AppDeps) -> Router {
         .merge(player::routes())
         .merge(season::routes())
         .route_layer(middleware::from_fn_with_state(
-            (deps.clone(), failures),
+            (deps.clone(), gates),
             require_key,
         ));
     Router::new()
@@ -113,45 +117,65 @@ fn constant_time_eq(a: &[u8], b: &[u8]) -> bool {
     std::hint::black_box(diff) == 0
 }
 
+struct Gates {
+    failures: guard::Window,
+    open: open::Gate,
+}
+
+/// Lets key holders through as they are. With `OPEN_ACCESS`, everyone else
+/// (no key, or one this server does not know, such as a revoked one an app
+/// still sends) goes through the gate of [`open`]; otherwise it is a 401.
 async fn require_key(
-    State((deps, failures)): State<(AppDeps, Arc<guard::Failures>)>,
+    State((deps, gates)): State<(AppDeps, Arc<Gates>)>,
     req: Request,
     next: Next,
 ) -> Result<Response, ApiError> {
-    if !deps.cfg.access_keys.is_empty() {
-        let source = req
-            .headers()
-            .get("x-forwarded-for")
-            .and_then(|v| v.to_str().ok())
-            .and_then(|v| v.rsplit(',').next())
-            .map(|v| v.trim().to_string());
-        let now = Instant::now();
-        if source.as_deref().is_some_and(|s| failures.blocked(s, now)) {
-            return Ok(error_with_message(
-                StatusCode::TOO_MANY_REQUESTS,
-                "too_many_attempts",
-                "Trop d'essais avec une mauvaise clé. Réessayez dans une minute.".to_string(),
-            ));
-        }
-        let given = req
-            .headers()
-            .get(API_KEY_HEADER)
-            .map(|v| v.as_bytes())
-            .unwrap_or_default();
-        // No early exit: every configured key is compared.
-        let ok = deps
-            .cfg
-            .access_keys
+    let open = deps.cfg.open_access;
+    let keys = &deps.cfg.access_keys;
+    if keys.is_empty() {
+        return Ok(if open {
+            gates.open.serve(req, next).await
+        } else {
+            next.run(req).await
+        });
+    }
+    let given = req
+        .headers()
+        .get(API_KEY_HEADER)
+        .map(|v| v.as_bytes())
+        .unwrap_or_default();
+    // No key is not a guess: nothing to compare, count or block.
+    if open && given.is_empty() {
+        return Ok(gates.open.serve(req, next).await);
+    }
+    let source = guard::source(req.headers());
+    let now = Instant::now();
+    let blocked = source
+        .as_deref()
+        .is_some_and(|s| gates.failures.blocked(s, now));
+    if blocked && !open {
+        return Ok(error_with_message(
+            StatusCode::TOO_MANY_REQUESTS,
+            "too_many_attempts",
+            "Trop d'essais avec une mauvaise clé. Réessayez dans une minute.".to_string(),
+        ));
+    }
+    // No early exit: every configured key is compared.
+    let ok = !blocked
+        && keys
             .iter()
             .fold(false, |acc, a| constant_time_eq(a.as_bytes(), given) | acc);
-        if !ok {
-            if let Some(s) = source.as_deref() {
-                failures.record(s, now);
-            }
-            return Err(ApiError::Unauthorized);
-        }
+    if ok {
+        return Ok(next.run(req).await);
     }
-    Ok(next.run(req).await)
+    if let Some(s) = source.as_deref().filter(|_| !blocked) {
+        gates.failures.record(s, now);
+    }
+    if open {
+        Ok(gates.open.serve(req, next).await)
+    } else {
+        Err(ApiError::Unauthorized)
+    }
 }
 
 /// `{"error": code, "message": French text}` with `status`.

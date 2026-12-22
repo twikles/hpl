@@ -66,6 +66,7 @@ export const STATS_ERROR_TEXT: Record<StatsErrorKind, string> = {
   no_data: t("stats.error.noData"),
   unauthorized: t("error.unauthorized"),
   server: t("stats.error.server"),
+  rate_limited: t("profile.error.rateLimited"),
 };
 
 /** Fiabilité de l'échantillon : barre sur une échelle log (100 000 parties = plein). */

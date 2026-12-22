@@ -43,7 +43,12 @@ async fn request(
     State(deps): State<AppDeps>,
     Path(puuid): Path<String>,
 ) -> Result<Json<SeasonImport>, Response> {
-    on_season(&deps, puuid, Season::request).await
+    // Read here: the guest mark does not follow into the blocking task.
+    let guest = crate::guest::current();
+    on_season(&deps, puuid, move |s, p, now| {
+        s.request_within(p, now, guest.as_deref().map(|g| &g.seasons))
+    })
+    .await
 }
 
 async fn status(
@@ -57,6 +62,10 @@ async fn unsubscribe(
     State(deps): State<AppDeps>,
     Path(puuid): Path<String>,
 ) -> Result<Json<SeasonImport>, Response> {
+    // It drops the player's games: keyless callers do it a few times a day.
+    if crate::guest::current().is_some_and(|g| valid_puuid(&puuid) && !g.cancels.try_spend()) {
+        return Err(super::open::too_many());
+    }
     on_season(&deps, puuid, |s, p, _| s.unsubscribe(p)).await
 }
 

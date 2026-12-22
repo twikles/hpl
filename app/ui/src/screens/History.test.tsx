@@ -100,7 +100,7 @@ describe("Historique", () => {
     const bridge = fakeBridge(sampleState());
     bridge.getHistory.mockRejectedValueOnce("rate_limited");
     await openHistory(bridge);
-    expect(await screen.findByRole("alert")).toHaveTextContent("Riot limite les demandes");
+    expect(await screen.findByRole("alert")).toHaveTextContent("Trop de demandes");
     await userEvent.click(screen.getByRole("button", { name: "Réessayer" }));
     expect(await screen.findAllByText("Victoire")).not.toHaveLength(0);
   });

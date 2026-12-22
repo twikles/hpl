@@ -72,6 +72,8 @@ Valeurs possibles de `crawler.status` dans `/v1/meta` : `"ok"`, `"auth_error"` (
 
 Les variables (`PLATFORM`, `REGIONAL`, `MIN_GAMES`, `RATE_LIMITS`, `ACCESS_KEYS`, `CRAWLER_ENABLED`, …) sont documentées dans `.env.example`. Si `ACCESS_KEYS` n'est pas vide, les requêtes doivent envoyer l'en-tête `x-hpl-key`.
 
+Avec `OPEN_ACCESS=true`, une requête sans clé (ou avec une clé inconnue) est servie elle aussi, avec toutes les fonctions, dans les plafonds `ANON_*` de `.env.example` ; les porteurs d'une clé n'y sont pas soumis et ne sont pas mis en attente derrière elle. Au-delà d'un plafond : 429, ou 503 `rate_limited` pour le budget Riot. Les compteurs du crawler ne sont montrés qu'aux porteurs d'une clé. Les limites par adresse supposent un relais qui pose `X-Forwarded-For` (Tailscale Funnel) : sans lui l'en-tête se falsifie et seuls les plafonds globaux tiennent.
+
 ## Sur Windows (Docker Desktop)
 
 Pour faire tourner le serveur sur ton PC Windows (par exemple le même que celui où tu joues). Prérequis : [Docker Desktop](https://www.docker.com/products/docker-desktop/) installé et démarré (moteur WSL 2, le choix par défaut), et Git pour Windows. Dans PowerShell :

@@ -25,7 +25,7 @@ Le build peut aussi être relancé à la main : **Actions** → **CI** → **Run
 Onglet **Réglages** :
 
 - **Adresse du serveur** : l'URL de ton serveur HPL, par exemple `http://192.168.1.20:8787` (le port par défaut est `8787`, voir `crates/server/README.md`). Valeur par défaut : `http://localhost:8787`. Si tu tapes seulement `192.168.1.20:8787`, HPL ajoute `http://` tout seul (et retire un `/` final).
-- **Clé d'accès** : à remplir seulement si le serveur est configuré avec `ACCESS_KEYS`. C'est une des clés de cette liste, envoyée dans l'en-tête `x-hpl-key`. Ce n'est **pas** la clé de l'API Riot, qui reste uniquement sur le serveur.
+- **Clé d'accès** : à remplir seulement si le serveur est configuré avec `ACCESS_KEYS` sans `OPEN_ACCESS` ; avec l’accès ouvert, elle peut rester vide. C'est une des clés de cette liste, envoyée dans l'en-tête `x-hpl-key`. Ce n'est **pas** la clé de l'API Riot, qui reste uniquement sur le serveur.
 - **Import automatique**, touche du **Flash** (D ou F), **Lancer au démarrage de Windows**.
 
 Clique **Enregistrer** : les réglages s'appliquent tout de suite ; si l'adresse ou la clé a changé, la build en cours est redemandée au serveur. Ils sont stockés dans `%APPDATA%\fr.hpl.app\settings.json`.
