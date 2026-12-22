@@ -27,12 +27,12 @@ const gameWith = (puuid: string) => {
   return game;
 };
 
-function show(bridge: FakeBridge, variant?: "dash") {
+function show(bridge: FakeBridge) {
   const onSearch = vi.fn();
   const onNavigate = vi.fn();
   const view = render(
     <BridgeContext.Provider value={bridge}>
-      <Friends variant={variant} catalog={sampleCatalog()} onSearch={onSearch} onNavigate={onNavigate} />
+      <Friends catalog={sampleCatalog()} onSearch={onSearch} onNavigate={onNavigate} />
     </BridgeContext.Provider>,
   );
   return { ...view, onSearch, onNavigate };
@@ -199,76 +199,5 @@ describe("Amis", () => {
     await user.click(await screen.findByRole("button", { name: "Retirer Ami1#EUW" }));
     expect(await screen.findByRole("alert")).toHaveTextContent("n'a pas pu être enregistrée");
     expect(screen.getByRole("button", { name: "Voir le profil de Ami1#EUW" })).toBeInTheDocument();
-  });
-});
-
-describe("Amis sur le tableau de bord", () => {
-  const playing = (bridge: FakeBridge, ...ids: number[]) =>
-    bridge.getFriendGame.mockImplementation((puuid) =>
-      ids.some((n) => puuid === `puuid-Ami${n}`) ? Promise.resolve(gameWith(puuid)) : Promise.reject("not_found"),
-    );
-  const user = () => userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
-
-  it("un ami joue : la liste, les rangs et « Retirer » restent accessibles", async () => {
-    const bridge = mk(2);
-    playing(bridge, 1);
-    bridge.getProfile.mockImplementation((name) =>
-      name === "Ami2" ? Promise.reject("not_found") : Promise.resolve(sampleProfile({ puuid: `puuid-${name}` })),
-    );
-    show(bridge, "dash");
-    await screen.findByRole("region", { name: "Amis en partie" });
-    await user().click(screen.getByRole("button", { name: "Tous les amis" }));
-    const list = screen.getByRole("list", { name: "Amis suivis" });
-    expect(within(list).getAllByRole("listitem")).toHaveLength(2);
-    await wait(11 * 60_000);
-    expect(within(list).getByRole("button", { name: "Retirer Ami2#EUW" })).toBeInTheDocument();
-  });
-
-  it("plus de trois amis en partie : tous joignables", async () => {
-    const bridge = mk(5);
-    playing(bridge, 1, 2, 3, 4, 5);
-    const { onSearch } = show(bridge, "dash");
-    const live = await screen.findByRole("region", { name: "Amis en partie" });
-    await wait(1_000);
-    expect(within(live).getAllByRole("listitem")).toHaveLength(3);
-    await user().click(screen.getByRole("button", { name: "+2 en partie" }));
-    expect(screen.getAllByRole("button", { name: /^Voir la partie de/ })).toHaveLength(5);
-    await user().click(screen.getByRole("button", { name: "Voir la partie de Ami5#EUW" }));
-    expect(onSearch).toHaveBeenLastCalledWith({ gameName: "Ami5", tagLine: "EUW" });
-  });
-
-  it("l'annonce est la même zone avant et après, avec les noms", async () => {
-    const bridge = mk(2);
-    const { container } = show(bridge, "dash");
-    const zone = container.querySelector("[aria-live]")!;
-    expect(zone).toHaveTextContent("");
-    playing(bridge, 2);
-    await wait(130_000);
-    await screen.findByRole("region", { name: "Amis en partie" });
-    expect(container.querySelector("[aria-live]")).toBe(zone);
-    expect(zone).toHaveTextContent("Amis en partie : Ami2");
-  });
-
-  it("un ami qui se met à jouer n'enlève pas le focus posé dans la liste", async () => {
-    const bridge = mk(2);
-    show(bridge, "dash");
-    const name = await screen.findByRole("button", { name: "Voir le profil de Ami1#EUW" });
-    act(() => name.focus());
-    playing(bridge, 2);
-    await wait(130_000);
-    expect(name).toBeInTheDocument();
-    expect(name).toHaveFocus();
-    expect(screen.getByRole("button", { name: "Voir la partie de Ami2#EUW" })).toBeInTheDocument();
-  });
-
-  it("la partie d'un panneau qui portait le focus se termine : le focus reste sur la carte", async () => {
-    const bridge = mk(1);
-    playing(bridge, 1);
-    show(bridge, "dash");
-    const panel = await screen.findByRole("button", { name: "Voir la partie de Ami1#EUW" });
-    act(() => panel.focus());
-    playing(bridge);
-    await wait(130_000);
-    expect(screen.getByRole("region", { name: "Amis" })).toHaveFocus();
   });
 });

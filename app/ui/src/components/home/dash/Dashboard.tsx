@@ -19,12 +19,12 @@ import { useRecentWindow } from "../../profile/useRecentWindow";
 import { useLinkedSeasons } from "../../season/linked-seasons";
 import { useSeasonStats } from "../../season/useSeasonStats";
 import RoleIcon from "../../tierlist/RoleIcon";
-import Friends from "../Friends";
 import Art from "./Art";
-import { splashOf } from "./dash-data";
+import { regionLabel, seasonYear, splashOf } from "./dash-data";
 import { championsLine, recentSource, seasonChampions, seasonRoles, seasonSource, usableSeason } from "./dash-season";
 import DashMoments from "./DashMoments";
-import { DashChampions, DashLanes, DashMatches, DashProgress, DashRank } from "./DashSide";
+import DashSpotlight from "./DashSpotlight";
+import { DashChampions, DashLanes, DashMatches, DashRank } from "./DashSide";
 import { StrongTile } from "./DashTiles";
 import DashTop from "./DashTop";
 
@@ -47,14 +47,17 @@ interface Props {
   meta: ReactNode;
   onNavigate(tab: string): void;
   onSearch(id: RiotId): void;
+  /** Redemande le profil (bouton « Actualiser »). */
+  onRefresh(): void;
 }
 
 /** Tableau de bord : l'historique déjà demandé, le profil, la méta, et la saison importée pour les champions et les rôles. */
-export default function Dashboard({ profile, catalog, source, meta, onNavigate, onSearch }: Props) {
+export default function Dashboard({ profile, catalog, source, meta, onNavigate, onSearch, onRefresh }: Props) {
   const { queue, setQueue } = useFilters();
   const [role, setRole] = useState<Role | null>(null);
   const history = useRecentWindow(profile.puuid);
-  const lp = useLp(profile.puuid);
+  const [refreshes, setRefreshes] = useState(0);
+  const lp = useLp(profile.puuid, refreshes);
   const account = useActiveAccount().account;
   const puuid = profile.puuid;
   const ready = history.status === "ready" ? history : null;
@@ -89,11 +92,22 @@ export default function Dashboard({ profile, catalog, source, meta, onNavigate, 
   const champions = fullChampions ? seasonChampions(fullChampions) : data.champions;
 
   const main = data.champions.top[0] ?? profile.topChampions[0];
-  const region = (account?.region ?? "euw1").replace(/\d+$/, "").toUpperCase();
+  const region = regionLabel(account?.region);
+  const year = seasonYear(season.stats?.import.seasonStart);
+  const busy = history.status === "loading" || history.refreshing;
+  const refresh = () => {
+    if (busy) return;
+    onRefresh();
+    history.reload();
+    setRefreshes((n) => n + 1);
+  };
 
   return (
     <>
       <DashTop>
+        <button type="button" className="drefresh" aria-disabled={busy} onClick={refresh}>
+          {t("dash.refresh")}
+        </button>
         <div className="dpills" role="group" aria-label={t("history.filter.queue")}>
           {QUEUE_KEYS.map((q) => (
             <button key={q} type="button" aria-pressed={queue === q} onClick={() => setQueue(q)}>
@@ -104,6 +118,7 @@ export default function Dashboard({ profile, catalog, source, meta, onNavigate, 
         <span className="dash-count" role="status">
           {ready ? recentSource(data.count, data.scanned) : t("tiles.loading")}
         </span>
+        {year !== null && <span className="dash-season">{t("dash.season", { year })}</span>}
       </DashTop>
       <div className="dash-grid">
         <div className="dash-left">
@@ -111,7 +126,7 @@ export default function Dashboard({ profile, catalog, source, meta, onNavigate, 
             {main && <Art className="dbox-art" src={splashOf(catalog, main.championId, championName(null, main.championId, main.championName))} />}
             <div className="dhero-id">
               <span className="dhero-av">
-                <span className="dhero-region">{region}</span>
+                {region && <span className="dhero-region">{region}</span>}
                 <GameIcon src={profileIconUrl(catalog, profile.profileIconId)} fallback={<span className="dnoimg">{profile.gameName.slice(0, 1)}</span>} />
                 <span className="dhero-level" title={t("profile.levelTitle")}>
                   {profile.summonerLevel}
@@ -154,8 +169,16 @@ export default function Dashboard({ profile, catalog, source, meta, onNavigate, 
             )}
           </section>
           <div className="dash-r2">
-            <Friends variant="dash" catalog={catalog} onSearch={onSearch} onNavigate={onNavigate} />
-            <DashMoments loading={history.status === "loading"} moments={data.moments} catalog={catalog} onAll={() => onNavigate("history")} />
+            <DashSpotlight
+              matches={data.matches}
+              puuid={puuid}
+              region={region}
+              loading={history.status === "loading"}
+              catalog={catalog}
+              onSearch={onSearch}
+              onNavigate={onNavigate}
+            />
+            <DashMoments matches={data.matches} loading={history.status === "loading"} moments={data.moments} catalog={catalog} onAll={() => onNavigate("history")} />
           </div>
           <div className="dash-r3">
             {meta}
@@ -187,7 +210,6 @@ export default function Dashboard({ profile, catalog, source, meta, onNavigate, 
                 catalog={catalog}
                 onAll={() => onNavigate("history")}
               />
-              <DashProgress form={profile.recent} points={lp === null || !("points" in lp) ? null : lp.points} />
               <DashLanes roles={full ? seasonRoles(full) : data.roles} source={full ? seasonSource(full, queue) : recentSource(data.windowCount, data.scanned)} />
             </>
           ) : (

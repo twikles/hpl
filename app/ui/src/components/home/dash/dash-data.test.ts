@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { sampleMatch, ME_PUUID } from "../../../fixtures";
 import type { LpPoint } from "../../../generated/LpPoint";
-import { lpDelta } from "./dash-data";
+import { regionLabel, lpDelta, seasonYear } from "./dash-data";
 
 const solo = () => ({ ...sampleMatch(0, 1_000_000_000_000), queueId: 420, durationS: 1800 });
 const at = (ms: number, lp: number, wins: number, losses: number): LpPoint => ({ at: ms, tier: "EMERALD", division: "II", lp, wins, losses });
@@ -33,5 +33,22 @@ describe("LP d'une partie", () => {
     expect(lp([m.gameCreation - 1, 40], [end + 1, 22])).toBeNull();
     expect(lp([m.gameCreation - 1, 40], [end + 1, 40])).toBeNull();
     expect(lp([m.gameCreation - 1, 10], [end + 1, 99])).toBeNull();
+  });
+});
+
+describe("badge de région", () => {
+  it("sigle sans numéro ; région inconnue : pas de badge", () => {
+    expect(regionLabel("euw1")).toBe("EUW");
+    expect(regionLabel("KR")).toBe("KR");
+    expect(regionLabel("")).toBeNull();
+    expect(regionLabel(undefined)).toBeNull();
+  });
+});
+
+describe("saison", () => {
+  it("donne l'année du début de saison, rien sans date", () => {
+    expect(seasonYear(Date.UTC(2026, 0, 8, 12))).toBe(2026);
+    expect(seasonYear(0)).toBeNull();
+    expect(seasonYear(undefined)).toBeNull();
   });
 });

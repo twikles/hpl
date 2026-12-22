@@ -1,6 +1,7 @@
 import { t, type TKey } from "../../../i18n";
 import type { Catalog } from "../../../generated/Catalog";
-import { championImage, championName, queueName, since } from "../../../profile-format";
+import type { MatchSummary } from "../../../generated/MatchSummary";
+import { championImage, championName, duration, queueName, since } from "../../../profile-format";
 import GameIcon from "../../GameIcon";
 import type { Moment, MomentKind } from "../../profile/dashboard-format";
 import Art from "./Art";
@@ -18,19 +19,24 @@ const day = new Intl.DateTimeFormat("fr-FR", { day: "numeric", month: "short" })
 /** Le dernier fait marquant en grand, les deux précédents à côté. */
 interface Props {
   moments: Moment[];
+  matches: MatchSummary[];
   loading: boolean;
   catalog: Catalog | null;
   onAll(): void;
 }
 
-export default function DashMoments({ moments, loading, catalog, onAll }: Props) {
+export default function DashMoments({ moments, matches, loading, catalog, onAll }: Props) {
   const [first, ...rest] = moments;
+  const length = matches.find((m) => m.matchId === first?.matchId)?.durationS;
   return (
     <section className="dbox dmoments" aria-label={t("dash.moments")}>
       {first ? (
         <div className="dmoment-big">
           <Art className="dbox-art" src={splashOf(catalog, first.championId, first.championName)} />
           <span className={`dmoment-res ${first.win ? "win" : "loss"}`}>{t(first.win ? "home.res.win" : "home.res.loss")}</span>
+          {length !== undefined && <span className="dmoment-time">{duration(length)}</span>}
+          <span className="dmoment-line">
+          <GameIcon src={championImage(catalog, first.championId, first.championName)} fallback={<span className="dnoimg" />} />
           <span className="dmoment-text">
             <strong>
               {t(KIND[first.kind])}
@@ -42,6 +48,7 @@ export default function DashMoments({ moments, loading, catalog, onAll }: Props)
             <strong>
               {first.kills} / {first.deaths} / {first.assists}
             </strong>
+          </span>
           </span>
         </div>
       ) : (

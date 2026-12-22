@@ -7,6 +7,7 @@ import FriendActions from "../components/profile/FriendActions";
 import PlayerSearch from "../components/profile/PlayerSearch";
 import ProfileSkeleton from "../components/profile/ProfileSkeleton";
 import ProfileView from "../components/profile/ProfileView";
+import Friends from "../components/home/Friends";
 import EmptyBox from "../components/page/EmptyBox";
 import PageHead from "../components/page/PageHead";
 import { t } from "../i18n";
@@ -48,9 +49,12 @@ export default function Profile({ player, catalog, onSearch, onBack, onNavigate 
   if (!friend) {
     return page(
       null,
-      <EmptyBox pulse>
-        <p>{t("profile.searchPrompt")}</p>
-      </EmptyBox>,
+      <>
+        <EmptyBox pulse>
+          <p>{t("profile.searchPrompt")}</p>
+        </EmptyBox>
+        <Friends catalog={catalog} onSearch={onSearch} onNavigate={onNavigate} />
+      </>,
     );
   }
 

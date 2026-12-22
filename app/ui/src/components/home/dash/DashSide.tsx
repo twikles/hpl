@@ -1,5 +1,6 @@
 // Colonne de droite : rang, dernières parties, champions, rôles.
 import Icon from "../../Icon";
+import RoleIcon from "../../tierlist/RoleIcon";
 import { ROLE_LABEL, pct } from "../../../format";
 import type { Catalog } from "../../../generated/Catalog";
 import type { LpPoint } from "../../../generated/LpPoint";
@@ -7,13 +8,13 @@ import type { MatchScores } from "../../../generated/MatchScores";
 import type { MatchSummary } from "../../../generated/MatchSummary";
 import type { PlayerProfile } from "../../../generated/PlayerProfile";
 import { t } from "../../../i18n";
-import { championImage, championName, duration, entryGames, kdaRatio, ladder, queueName, rankLabel, since, tierKey, winRate } from "../../../profile-format";
+import { championImage, championName, duration, entryGames, kdaRatio, queueName, rankLabel, since, tierKey, winRate } from "../../../profile-format";
 import GameIcon from "../../GameIcon";
 import type { ChampionResult, RoleResult } from "../../profile/dashboard-format";
 import { TierGem } from "../../profile/RankCard";
 import { scoreOf } from "../../profile/score-format";
-import Art from "./Art";
-import { lpDelta, splashOf } from "./dash-data";
+import { lpDelta } from "./dash-data";
+import { lastSlide } from "./live-slot";
 
 /** Rang de la file choisie (Flex), sinon solo/duo ; ouvre le profil complet (courbe de LP). */
 export function DashRank({ profile, flex, onOpen }: { profile: PlayerProfile; flex: boolean; onOpen(): void }) {
@@ -34,47 +35,8 @@ export function DashRank({ profile, flex, onOpen }: { profile: PlayerProfile; fl
       ) : (
         <p className="dsmall">{t("rank.noPlacement")}</p>
       )}
-      {!flex && profile.flex && (
-        <p className="dsmall drank-flex">{t("dash.flexRank", { rank: `${rankLabel(profile.flex.tier, profile.flex.division)} · ${profile.flex.lp} LP` })}</p>
-      )}
       <TierGem tier={entry?.tier ?? null} />
       <button type="button" className="drank-open" aria-label={t("dash.rank.open")} title={t("dash.rank.open")} onClick={onOpen} />
-    </section>
-  );
-}
-
-/** Forme récente et courbe de LP solo/duo en petit ; le détail est sur le profil complet. */
-export function DashProgress({ form, points }: { form: PlayerProfile["recent"]; points: readonly LpPoint[] | null }) {
-  const values = (points ?? []).map(ladder);
-  const lo = Math.min(...values);
-  const span = Math.max(...values) - lo || 1;
-  const path = values.map((v, i) => `${i ? "L" : "M"}${((i * 118) / Math.max(1, values.length - 1)).toFixed(1)},${(28 - ((v - lo) / span) * 26).toFixed(1)}`).join(" ");
-  const first = points?.[0];
-  const last = points?.at(-1);
-  return (
-    <section className="dbox dprog" aria-labelledby="dash-progress">
-      <h2 id="dash-progress">{t("dash.progress")}</h2>
-      <p>
-        {t("rank.wins", { n: form.wins })} - {t("rank.losses", { n: form.games - form.wins })}
-        {form.games > 0 && <small> ({pct(winRate(form.wins, form.games))})</small>}
-      </p>
-      {first && last && values.length > 1 ? (
-        <svg
-          viewBox="0 0 118 30"
-          role="img"
-          aria-label={t("lp.summary", {
-            from: rankLabel(first.tier, first.division),
-            fromLp: first.lp,
-            to: rankLabel(last.tier, last.division),
-            toLp: last.lp,
-            count: values.length,
-          })}
-        >
-          <path d={path} />
-        </svg>
-      ) : (
-        <small>{points === null ? "" : t(values.length === 0 ? "lp.none" : "lp.single")}</small>
-      )}
     </section>
   );
 }
@@ -97,12 +59,14 @@ export function DashMatches({ matches, scores, puuid, lp, catalog, onOpen }: Mat
   const now = Date.now();
   return (
     <>
+      <div className="dmatch-col">
       <ul className="dmatches" aria-label={t("home.me.lastGames")}>
         {matches.slice(0, 6).map((m) => {
           const p = m.participants.find((x) => x.puuid === puuid);
           if (!p) return null;
           const score = scoreOf(scores, m.matchId, puuid);
           const delta = lpDelta(m, puuid, lp);
+          const foe = lastSlide(m, puuid)?.foe;
           return (
             <li key={m.matchId}>
               <button type="button" className={`dmatch ${p.win ? "win" : "loss"}`} onClick={onOpen}>
@@ -124,7 +88,25 @@ export function DashMatches({ matches, scores, puuid, lp, catalog, onOpen }: Mat
                   </span>
                 </span>
                 <span className="dmatch-art">
-                  <Art src={splashOf(catalog, p.championId, p.championName)} />
+                  <span className="dmatch-me">
+                    <GameIcon src={championImage(catalog, p.championId, p.championName)} fallback={<span className="dnoimg" />} />
+                    {p.role && (
+                      <span className="dmatch-role">
+                        <RoleIcon role={p.role} />
+                        <span className="sr-only">{ROLE_LABEL[p.role]}</span>
+                      </span>
+                    )}
+                  </span>
+                  {foe && (
+                    <span className="dmatch-foe" aria-hidden="true">
+                      <GameIcon src={championImage(catalog, foe.championId, foe.championName)} fallback={<span className="dnoimg" />} />
+                      {foe.role && (
+                        <span className="dmatch-role">
+                          <RoleIcon role={foe.role} />
+                        </span>
+                      )}
+                    </span>
+                  )}
                 </span>
                 <span className="dmatch-kda">
                   <strong>
@@ -156,6 +138,7 @@ export function DashMatches({ matches, scores, puuid, lp, catalog, onOpen }: Mat
       <button type="button" className="dmore" aria-label={t("dash.history")} title={t("dash.history")} onClick={onOpen}>
         <Icon name="more" size={14} />
       </button>
+      </div>
     </>
   );
 }
@@ -175,9 +158,11 @@ export function DashChampions({ top, rest, source, catalog, onAll }: ChampionsPr
   // Podium : le plus joué au milieu.
   const podium = [top[1], top[0], top[2]];
   return (
-    <section className="dbox dperf" aria-labelledby="dash-perf">
-      <h2 id="dash-perf">{t("dash.champions")}</h2>
-      <p className="dsource" title={source}>
+    <section className="dbox dperf" aria-labelledby="dash-perf" title={source}>
+      <h2 id="dash-perf">
+        <Icon name="champion" size={14} /> {t("dash.champions")}
+      </h2>
+      <p className="sr-only">
         {source}
       </p>
       {top.length === 0 ? (
@@ -220,11 +205,12 @@ export function DashChampions({ top, rest, source, catalog, onAll }: ChampionsPr
 
 export function DashLanes({ roles, source }: { roles: RoleResult[]; source: string }) {
   return (
-    <section className="dlanes-box" aria-label={t("dash.lanes")}>
+    <section className="dlanes-box" aria-label={t("dash.lanes")} title={source}>
       <ul className="dlanes">
         {roles.map((r) => (
           <li key={r.role}>
-            <small>{ROLE_LABEL[r.role]}</small>
+            <RoleIcon role={r.role} />
+            <span className="sr-only">{ROLE_LABEL[r.role]}</span>
             <strong>{r.winRate === null ? "—" : pct(r.winRate)}</strong>
             <small>
               {r.games} {t(r.games > 1 ? "games.many" : "games.one")}
@@ -232,7 +218,7 @@ export function DashLanes({ roles, source }: { roles: RoleResult[]; source: stri
           </li>
         ))}
       </ul>
-      <p className="dsource">{source}</p>
+      <p className="sr-only">{source}</p>
     </section>
   );
 }

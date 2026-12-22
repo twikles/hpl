@@ -123,20 +123,76 @@ describe("tableau de bord", () => {
     expect(await screen.findByRole("button", { name: "Historique", current: "page" })).toBeInTheDocument();
   });
 
-  it("un ami en partie a son panneau, qui ouvre la partie", async () => {
-    const b = idle();
-    b.listFriends.mockResolvedValue([{ puuid: "puuid-Ami", riotId: { gameName: "Ami", tagLine: "EUW" }, profileIconId: 1, addedAtMs: 0 }]);
+  const spotlight = () => screen.findByRole("region", { name: "Partie à la une" });
+  const oneFriend = (b: FakeBridge) => {
+    b.listFriends.mockResolvedValue([{ puuid: "puuid-live1", riotId: { gameName: "Ami", tagLine: "EUW" }, profileIconId: 1, addedAtMs: 0 }]);
     b.getFriendGame.mockResolvedValue({ ...sampleLiveGame(), startedAtMs: Date.now() - 600_000 });
+  };
+
+  it("sans ami en partie : la dernière partie à la une, et « Voir la partie » ouvre l'Historique", async () => {
+    show();
+    const card = await spotlight();
+    expect(await within(card).findByText("Victoire", { exact: false })).toBeInTheDocument();
+    expect(within(card).getByText("Lavande")).toBeInTheDocument();
+    await userEvent.click(within(card).getByRole("button", { name: "Voir la partie" }));
+    expect(await screen.findByRole("button", { name: "Historique", current: "page" })).toBeInTheDocument();
+  });
+
+  it("les flèches passent d'une partie à l'autre", async () => {
+    show();
+    const card = await spotlight();
+    await within(card).findByRole("button", { name: "Voir la partie" });
+    const first = card.textContent;
+    await userEvent.click(within(card).getByRole("button", { name: "Partie suivante" }));
+    expect(card.textContent).not.toBe(first);
+    await userEvent.click(within(card).getByRole("button", { name: "Partie précédente" }));
+    expect(card.textContent).toBe(first);
+  });
+
+  it("un ami en partie passe à la une et sa partie s'ouvre", async () => {
+    const b = idle();
+    oneFriend(b);
     show(b);
-    const card = await screen.findByRole("region", { name: "Amis en partie" });
-    await userEvent.click(within(card).getByRole("button", { name: "Voir la partie de Ami#EUW" }));
+    const card = await spotlight();
+    await userEvent.click(await within(card).findByRole("button", { name: "Voir la partie de Ami#EUW" }));
     expect(await screen.findByRole("button", { name: "En cours", current: "page" })).toBeInTheDocument();
   });
 
-  it("sans ami suivi : état vide avec un accès à la recherche", async () => {
+  it("ni liste d'amis ni « Forme et LP » sur l'Accueil", async () => {
     show();
+    await tiles();
+    expect(screen.queryByRole("region", { name: "Amis" })).toBeNull();
+    expect(screen.queryByRole("region", { name: "Forme et LP" })).toBeNull();
+    expect(screen.getByRole("region", { name: "Solo/duo" })).not.toHaveTextContent("Flex");
+  });
+
+  it("la liste d'amis reste sur l'écran Joueur", async () => {
+    show();
+    await userEvent.click(screen.getByRole("button", { name: "Joueur" }));
     const card = await screen.findByRole("region", { name: "Amis" });
     expect(await within(card).findByText(/Aucun ami suivi/)).toBeInTheDocument();
+  });
+
+  it("« Actualiser » redemande le profil et l'historique sans vider les tuiles", async () => {
+    const b = show();
+    await tiles();
+    const [profiles, pages] = [b.getProfile.mock.calls.length, b.getHistory.mock.calls.length];
+    b.getHistory.mockImplementation(() => new Promise(() => {}));
+    await userEvent.click(screen.getByRole("button", { name: "Actualiser" }));
+    expect(b.getProfile.mock.calls.length).toBe(profiles + 1);
+    expect(b.getHistory.mock.calls.length).toBe(pages + 1);
+    expect(screen.getByRole("list", { name: "Statistiques récentes" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Actualiser" })).toHaveAttribute("aria-disabled", "true");
+  });
+
+  it("badge de poste sur chaque partie, et pas de badge de région quand elle est inconnue", async () => {
+    const b = idle();
+    b.listAccounts.mockResolvedValue({ accounts: [sampleAccount("Lavande", { region: "" })], active: { gameName: "Lavande", tagLine: "EUW" } });
+    const { container } = { container: document.body };
+    show(b);
+    await tiles();
+    expect(within(await games()).getAllByText("Mid")).toHaveLength(6);
+    expect(container.querySelector(".dhero-region")).toBeNull();
   });
 
   it("la tuile méta ouvre le détail, avec un retour", async () => {
@@ -169,15 +225,6 @@ describe("tableau de bord", () => {
     await userEvent.type(field, "http://ailleurs:1234");
     await userEvent.click(screen.getByRole("button", { name: "Recharger l'écran" }));
     expect(screen.getByLabelText("Adresse du serveur")).toHaveValue("http://ailleurs:1234");
-  });
-
-  it("montre le rang flex, la forme récente et la courbe de LP", async () => {
-    show();
-    await tiles();
-    expect(screen.getByRole("region", { name: "Solo/duo" })).toHaveTextContent("Flex : Platine I");
-    const progress = screen.getByRole("region", { name: "Forme et LP" });
-    expect(progress).toHaveTextContent(/\d+ V - \d+ D/);
-    expect(await within(progress).findByRole("img", { name: /Courbe de LP/ })).toBeInTheDocument();
   });
 
   it("mon profil ouvert depuis le rang n'est ni « d'un ami » ni une recherche récente", async () => {
