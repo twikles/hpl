@@ -5,27 +5,18 @@ import type { RankedEntry } from "../../generated/RankedEntry";
 import { entryGames, rankLabel, tierFr, tierKey, winRate } from "../../profile-format";
 import AnimatedNumber from "../AnimatedNumber";
 
-/** Blason dessiné (aucune image Riot) : gemme à la couleur du palier. */
+/** Emblèmes de rang officiels de Riot (kit développeur « Ranked Emblems »), réduits à 160 px. */
+const EMBLEMS = import.meta.glob<string>("../../assets/ranks/*.png", { eager: true, query: "?url", import: "default" });
+
+/** Emblème du palier ; sans rang (ou palier inconnu), un hexagone vide en pointillés. */
 export function TierGem({ tier }: { tier: string | null }) {
-  const letter = tier ? tierFr(tier).slice(0, 1) : "–";
+  const src = tier ? EMBLEMS[`../../assets/ranks/${tier.toLowerCase()}.png`] : undefined;
+  if (src) return <img className="gem" src={src} alt="" />;
   return (
     <svg className="gem" viewBox="0 0 48 48" aria-hidden="true">
-      <defs>
-        <linearGradient id={`gem-${tier ?? "none"}`} x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0" stopColor="var(--tier-hi)" />
-          <stop offset="1" stopColor="var(--tier)" />
-        </linearGradient>
-      </defs>
-      <path
-        d="M24 3 L42 13.5 V34.5 L24 45 L6 34.5 V13.5 Z"
-        fill={tier ? `url(#gem-${tier})` : "none"}
-        stroke={tier ? "var(--tier-hi)" : "var(--line2)"}
-        strokeWidth="1.5"
-        strokeDasharray={tier ? undefined : "3 3"}
-      />
-      <path d="M24 9 L36.5 16.2 V31.8 L24 39 L11.5 31.8 V16.2 Z" fill="var(--bg-72)" opacity={tier ? 0.55 : 0} />
+      <path d="M24 3 L42 13.5 V34.5 L24 45 L6 34.5 V13.5 Z" fill="none" stroke="var(--line2)" strokeWidth="1.5" strokeDasharray="3 3" />
       <text x="24" y="29.5" textAnchor="middle" className="gem-letter">
-        {letter}
+        {tier ? tierFr(tier).slice(0, 1) : "–"}
       </text>
     </svg>
   );
