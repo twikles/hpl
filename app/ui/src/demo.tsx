@@ -285,13 +285,24 @@ createRoot(document.getElementById("root")!).render(
   </StrictMode>,
 );
 
-// Capture de l'onglet Skins de la Collection : `?tab=collection&view=skins`.
-if (params.get("view") === "skins") {
+// `?status=owned` : la vue « Possédés » de la Collection.
+if (params.get("status") === "owned") {
   const t = setInterval(() => {
-    const skins = document.querySelector<HTMLButtonElement>("#col-tab-skins");
-    if (skins) {
+    const owned = document.querySelector<HTMLButtonElement>(".col-status button:nth-child(2)");
+    if (owned) {
       clearInterval(t);
-      skins.click();
+      owned.click();
+    }
+  }, 100);
+}
+
+// Capture de l'onglet Champions de la Collection : `?tab=collection&view=champions`.
+if (params.get("view") === "champions") {
+  const t = setInterval(() => {
+    const champions = document.querySelector<HTMLButtonElement>(".collection .head-tabs button:last-child");
+    if (champions) {
+      clearInterval(t);
+      champions.click();
     }
   }, 100);
 }

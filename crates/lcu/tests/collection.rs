@@ -37,9 +37,9 @@ fn fill(fake: &FakeLcu) {
     ]));
     st.skin_data = Some(
         json!({"99007": {"id": 99007, "rarity": "kUltimate", "isLegacy": true,
-        "skinLines": [{"id": 7}]}}),
+        "skinLines": [{"id": 8}]}}),
     );
-    st.skin_lines = Some(json!([{"id": 7, "name": "Gardiens"}]));
+    st.skin_lines = Some(json!([{"id": 8, "name": "Gardiens"}]));
     st.shop = Some(json!([{"itemId": 103001, "prices": [{"currency": "RP", "cost": 1350}]}]));
 }
 
@@ -61,6 +61,7 @@ async fn open_client_is_read_and_kept() {
     assert_eq!(c.skins[1].rarity, Some(SkinRarity::Ultimate));
     assert_eq!(c.skins[1].legacy, Some(true));
     assert_eq!(c.skins[1].line.as_deref(), Some("Gardiens"));
+    assert!(c.skins[1].worlds && !c.skins[0].worlds);
     assert_eq!(c.skins[0].price_rp, Some(1350));
     assert_eq!(c.skins[1].price_rp, None);
     assert_eq!(store.load().unwrap().captured_at_ms, 77);

@@ -1,56 +1,18 @@
-import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from "react";
+import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { useBridge } from "../../bridge";
-import { count, pct } from "../../format";
+import { count } from "../../format";
 import type { Catalog } from "../../generated/Catalog";
 import type { Collection } from "../../generated/Collection";
 import type { Role } from "../../generated/Role";
 import { t } from "../../i18n";
-import EmptyBox from "../page/EmptyBox";
-import RoleFilter from "../page/RoleFilter";
-import Cards from "./Cards";
-import { facetOptions, FACETS, items, NO_PICKS, rolesByChampion, select, shopValue, type Picks, type Status, type View } from "./format";
+import Icon from "../Icon";
+import FilterColumn from "./FilterColumn";
+import { DEFAULT_DIR, filterItems, groupItems, items, NO_FILTERS, rolesByChampion, sortItems, type Filters, type GroupBy, type SortBy, type SortDir, type View } from "./format";
+import Results from "./Results";
+import Summary from "./Summary";
 
-/** Cartes par page : au-delà, plus de 1500 skins alourdiraient l'affichage. */
-const PAGE_SIZE = 60;
-const VIEWS: readonly View[] = ["champions", "skins"];
-const STATUSES: readonly Status[] = ["all", "owned", "missing"];
-/** Onglet visé par chaque touche, à partir de l'onglet courant. */
-const TAB_TARGET: Readonly<Record<string, (at: number, n: number) => number>> = {
-  ArrowRight: (at, n) => (at + 1) % n,
-  ArrowLeft: (at, n) => (at - 1 + n) % n,
-  Home: () => 0,
-  End: (_, n) => n - 1,
-};
-
-function Progress({ label, list }: { label: string; list: readonly { owned: boolean }[] }) {
-  const owned = list.filter((x) => x.owned).length;
-  return (
-    <div className="col-progress">
-      <span className="label">{label}</span>
-      <strong>{t("collection.progress", { owned: count(owned), total: count(list.length) })}</strong>
-      <span className="muted">{pct(list.length ? owned / list.length : 0)}</span>
-      <progress value={owned} max={list.length} aria-label={label} />
-    </div>
-  );
-}
-
-/** Valeur au prix boutique : seulement si le client donne des prix, et avec ses trous. */
-function ShopValue({ collection }: { collection: Collection }) {
-  const value = shopValue(collection.skins);
-  if (!value) return null;
-  return (
-    <div className="col-progress">
-      <span className="label">{t("collection.value")}</span>
-      <strong>{t("collection.rp", { n: count(value.rp) })}</strong>
-      <small className="muted">
-        {t(value.priced === 1 ? "collection.valueNoteOne" : "collection.valueNote", {
-          priced: count(value.priced),
-          unpriced: count(value.unpriced),
-        })}
-      </small>
-    </div>
-  );
-}
+type Size = "small" | "medium" | "large";
+const SIZES: readonly Size[] = ["small", "medium", "large"];
 
 /** Postes par champion d'après la tier list ; `"off"` quand le serveur n'en donne pas. */
 function useChampionRoles() {
@@ -72,134 +34,95 @@ function useChampionRoles() {
   return roles;
 }
 
-/** Compteurs, onglets, filtres et grille paginée d'une collection lue. */
-export default function Browser({ collection, catalog }: { collection: Collection; catalog: Catalog | null }) {
-  const [view, setView] = useState<View>("champions");
-  const [query, setQuery] = useState("");
-  const [status, setStatus] = useState<Status>("all");
-  const [role, setRole] = useState<Role | null>(null);
-  const [picks, setPicks] = useState<Picks>(NO_PICKS);
+function Menu<T extends string>({ label, value, options, onChange }: { label: string; value: T; options: readonly (readonly [T, string])[]; onChange(v: T): void }) {
+  return (
+    <label className="col-menu">
+      <span>{label}</span>
+      <select aria-label={label} value={value} onChange={(e) => onChange(e.target.value as T)}>
+        {options.map(([v, text]) => (
+          <option key={v} value={v}>
+            {text}
+          </option>
+        ))}
+      </select>
+    </label>
+  );
+}
+
+interface Props {
+  collection: Collection;
+  catalog: Catalog | null;
+  view: View;
+  /** Bandeau au-dessus de la progression (copie gardée). */
+  notice?: ReactNode;
+}
+
+/** Colonne de filtres, puis progression, barre d'outils et cartes. */
+export default function Browser({ collection, catalog, view, notice }: Props) {
+  const [filters, setFilters] = useState<Filters>(NO_FILTERS);
+  // `null` : le choix par défaut, qui dépend de la présence de dates.
+  const [groupChoice, setGroup] = useState<GroupBy | null>(null);
+  const [sortChoice, setSort] = useState<{ by: SortBy; dir: SortDir } | null>(null);
+  const [size, setSize] = useState<Size>("medium");
   const roles = useChampionRoles();
-  const tabs = useRef<HTMLDivElement>(null);
-  const panel = useRef<HTMLDivElement>(null);
 
   const all = useMemo(() => items(collection, view, catalog), [collection, view, catalog]);
-  const skins = useMemo(() => items(collection, "skins", catalog), [collection, catalog]);
-  const facets = useMemo(() => FACETS.map((id) => ({ id, options: facetOptions(skins, id) })), [skins]);
-  // Une valeur disparue après une relecture ne filtre plus ; l'onglet Champions les ignore toutes.
-  const applied = { ...NO_PICKS };
-  if (view === "skins") {
-    for (const f of facets) if (f.options.some((o) => o.value === picks[f.id])) applied[f.id] = picks[f.id];
+  const dated = all.some((i) => i.acquiredAt !== null);
+  const skin = view === "skins";
+
+  const groups: (readonly [GroupBy, string])[] = [["none", t("collection.group.none")]];
+  if (dated) groups.push(["year", t("collection.group.byYear")]);
+  if (skin) {
+    groups.push(["champion", t("collection.champion")]);
+    if (all.some((i) => i.line !== null)) groups.push(["line", t("collection.line")]);
+    if (all.some((i) => i.rarity !== null)) groups.push(["rarity", t("collection.rarity")]);
   }
-  const appliedKey = FACETS.map((f) => applied[f]).join("|");
+  const sorts: (readonly [SortBy, string])[] = [];
+  if (dated) sorts.push(["acquired", t("collection.sort.acquired")]);
+  sorts.push(["name", t("collection.sort.name")]);
+  if (skin) {
+    sorts.push(["champion", t("collection.champion")]);
+    if (all.some((i) => i.rarity !== null)) sorts.push(["rarity", t("collection.rarity")]);
+    if (all.some((i) => i.price !== null)) sorts.push(["price", t("collection.sort.price")]);
+  }
+
+  const fallback: GroupBy = dated ? "year" : "none";
+  const group = groups.some(([v]) => v === groupChoice) ? groupChoice! : fallback;
+  const first: SortBy = dated ? "acquired" : "name";
+  const sort = sortChoice && sorts.some(([v]) => v === sortChoice.by) ? sortChoice : { by: first, dir: DEFAULT_DIR[first] };
+
+  // Les filtres propres aux skins ne s'appliquent pas aux champions.
+  const applied = skin ? filters : { ...NO_FILTERS, query: filters.query, status: filters.status, role: filters.role };
   const roleMap = roles === "off" ? null : roles;
-  const list = useMemo(
-    () => select(all, { query, status, role, picks: applied, roles: roleMap }),
-    // `appliedKey` résume `applied`, recréé à chaque rendu.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    [all, query, status, role, appliedKey, roleMap],
-  );
-
-  // Tout changement de filtre ramène à la première page.
-  const key = [view, query, status, role, appliedKey].join("|");
-  const [pager, setPager] = useState({ key, page: 0 });
-  const pages = Math.max(1, Math.ceil(list.length / PAGE_SIZE));
-  const page = pager.key === key ? Math.min(pager.page, pages - 1) : 0;
-  const go = (next: number) => {
-    if (next < 0 || next >= pages) return;
-    setPager({ key, page: next });
-    panel.current?.scrollIntoView?.({ block: "start" });
-  };
-
-  const onTabKey = (e: KeyboardEvent) => {
-    const to = TAB_TARGET[e.key];
-    if (to === undefined) return;
-    e.preventDefault();
-    const next = VIEWS[to(VIEWS.indexOf(view), VIEWS.length)]!;
-    setView(next);
-    tabs.current?.querySelector<HTMLButtonElement>(`#col-tab-${next}`)?.focus();
-  };
+  const list = sortItems(filterItems(all, applied, roleMap), sort.by, sort.dir);
+  const key = JSON.stringify([view, applied, group, sort]);
+  const direction = t(sort.dir === "asc" ? "collection.dir.asc" : "collection.dir.desc");
 
   return (
-    <>
-      <div className="col-totals">
-        <Progress label={t("collection.ownedChampions")} list={collection.champions} />
-        <Progress label={t("collection.ownedSkins")} list={collection.skins} />
-        <ShopValue collection={collection} />
-      </div>
-      <div ref={tabs} className="col-tabs" role="tablist" aria-label={t("collection.tabs")} onKeyDown={onTabKey}>
-        {VIEWS.map((v) => (
+    <div className="col-layout">
+      <FilterColumn view={view} all={all} filters={applied} onChange={setFilters} roles={roles === null ? null : roles === "off" ? "off" : "on"} />
+      <div className={`col-results ${size}`}>
+        {notice}
+        <Summary collection={collection} view={view} />
+        <div className="col-toolbar">
+          <p aria-live="polite">
+            {t(`collection.count.${view}${list.length === 1 ? "One" : ""}`, { n: count(list.length) })}
+          </p>
+          <Menu<GroupBy> label={t("collection.group")} value={group} options={groups} onChange={setGroup} />
+          <Menu label={t("collection.sort")} value={sort.by} options={sorts} onChange={(by) => setSort({ by, dir: DEFAULT_DIR[by] })} />
+          <Menu<Size> label={t("collection.size")} value={size} options={SIZES.map((s) => [s, t(`collection.size.${s}`)] as const)} onChange={setSize} />
           <button
-            key={v}
             type="button"
-            role="tab"
-            id={`col-tab-${v}`}
-            aria-selected={view === v}
-            aria-controls="col-panel"
-            tabIndex={view === v ? 0 : -1}
-            onClick={() => setView(v)}
+            className="col-dir"
+            aria-label={direction}
+            title={direction}
+            onClick={() => setSort({ by: sort.by, dir: sort.dir === "asc" ? "desc" : "asc" })}
           >
-            {t(`collection.${v}`)}
+            <Icon name={sort.dir === "asc" ? "sortAsc" : "sortDesc"} size={16} />
           </button>
-        ))}
-      </div>
-      <section className="filterbar" aria-label={t("collection.filters")}>
-        <div className="seg-group" role="group" aria-label={t("collection.status")}>
-          {STATUSES.map((s) => (
-            <button key={s} type="button" aria-pressed={status === s} onClick={() => setStatus(s)}>
-              {t(`collection.status.${s}`)}
-            </button>
-          ))}
         </div>
-        {roles !== null && roles !== "off" && (
-          <RoleFilter label={t("collection.roles")} allLabel={t("collection.allRoles")} value={role} onChange={setRole} />
-        )}
-        {view === "skins" &&
-          facets.map(
-            ({ id, options }) =>
-              options.length > 0 && (
-                <label key={id} className="field-pill">
-                  <span className="label">{t(`collection.facet.${id}`)}</span>
-                  <select value={applied[id]} onChange={(e) => setPicks({ ...picks, [id]: e.target.value })}>
-                    <option value="">{t(`collection.facet.${id}.all`)}</option>
-                    {options.map((o) => (
-                      <option key={o.value} value={o.value}>
-                        {t("collection.option", { label: o.label, owned: count(o.owned), total: count(o.total) })}
-                      </option>
-                    ))}
-                  </select>
-                </label>
-              ),
-          )}
-        <label className="field-pill search">
-          <span className="sr-only">{t("collection.search")}</span>
-          <input type="search" value={query} placeholder={t("collection.searchPlaceholder")} onChange={(e) => setQuery(e.target.value)} />
-        </label>
-      </section>
-      <div className="page-note">
-        {roles === "off" && <p>{t("collection.rolesOff")}</p>}
-        <p aria-live="polite">{t(list.length === 1 ? "collection.resultsOne" : "collection.results", { n: count(list.length) })}</p>
+        <Results key={key} groups={groupItems(list, group, sort.by === "acquired" ? sort.dir : "desc")} skin={skin} />
       </div>
-      <div ref={panel} id="col-panel" role="tabpanel" tabIndex={0} aria-labelledby={`col-tab-${view}`}>
-        {list.length === 0 ? (
-          <EmptyBox>
-            <p>{t("collection.none")}</p>
-          </EmptyBox>
-        ) : (
-          <Cards list={list.slice(page * PAGE_SIZE, (page + 1) * PAGE_SIZE)} />
-        )}
-      </div>
-      {pages > 1 && (
-        <nav className="lad-pager" aria-label={t("collection.pager")}>
-          <button type="button" className="seg wide" aria-disabled={page === 0} onClick={() => go(page - 1)}>
-            {t("collection.previous")}
-          </button>
-          <span aria-live="polite">{t("collection.page", { page: page + 1, pages })}</span>
-          <button type="button" className="seg wide" aria-disabled={page >= pages - 1} onClick={() => go(page + 1)}>
-            {t("collection.next")}
-          </button>
-        </nav>
-      )}
-    </>
+    </div>
   );
 }

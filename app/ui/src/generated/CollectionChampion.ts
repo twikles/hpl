@@ -4,4 +4,8 @@ export type CollectionChampion = { id: number,
 /**
  * Name in the client's language (the UI prefers its own French catalog).
  */
-name: string, owned: boolean, };
+name: string, owned: boolean, 
+/**
+ * When it was acquired, when the client says so.
+ */
+acquiredAtMs: number | null, };

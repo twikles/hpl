@@ -600,16 +600,29 @@ export const sampleRecap = (over: Partial<Recap> = {}): Recap => ({
   ...over,
 });
 
+const day = (year: number, month: number) => new Date(year, month - 1, 10, 12).getTime();
+
 const skin = (
   championId: number,
   num: number,
   name: string,
-  owned: boolean,
   rarity: SkinRarity | null,
   line: string | null,
-  legacy: boolean | null,
   priceRp: number | null,
-) => ({ id: championId * 1000 + num, championId, name, owned, rarity, line, legacy, priceRp });
+  over: Partial<{ owned: boolean; legacy: boolean | null; worlds: boolean; acquiredAtMs: number | null }> = {},
+) => ({
+  id: championId * 1000 + num,
+  championId,
+  name,
+  rarity,
+  line,
+  priceRp,
+  owned: false,
+  legacy: false,
+  worlds: false,
+  acquiredAtMs: null,
+  ...over,
+});
 
 /** Collection d'exemple : 2 champions sur 4, 2 skins sur 4 (noms inventés). */
 export const sampleCollection = (over: Partial<Collection> = {}): Collection => ({
@@ -617,16 +630,16 @@ export const sampleCollection = (over: Partial<Collection> = {}): Collection => 
   puuid: "puuid-me",
   riotId: { gameName: "Lavande", tagLine: "EUW" },
   champions: [
-    { id: 103, name: "Ahri", owned: true },
-    { id: 222, name: "Jinx", owned: true },
-    { id: 412, name: "Thresh", owned: false },
-    { id: 28, name: "Évelynn", owned: false },
+    { id: 103, name: "Ahri", owned: true, acquiredAtMs: day(2024, 5) },
+    { id: 222, name: "Jinx", owned: true, acquiredAtMs: null },
+    { id: 412, name: "Thresh", owned: false, acquiredAtMs: null },
+    { id: 28, name: "Évelynn", owned: false, acquiredAtMs: null },
   ],
   skins: [
-    skin(103, 1, "Ahri des prés", true, "epic", "Prairies", false, 1350),
-    skin(103, 2, "Ahri d'argent", false, "legendary", "Argent", true, 1820),
-    skin(222, 1, "Jinx givrée", true, "standard", "Hiver", false, null),
-    skin(28, 1, "Évelynn d'été", false, "epic", "Prairies", false, 1350),
+    skin(103, 1, "Ahri des prés", "epic", "Prairies", 1350, { owned: true, acquiredAtMs: day(2025, 3) }),
+    skin(103, 2, "Ahri d'argent", "legendary", "Argent", 1820, { legacy: true, worlds: true }),
+    skin(222, 1, "Jinx givrée", "standard", "Hiver", null, { owned: true, worlds: true, acquiredAtMs: day(2026, 1) }),
+    skin(28, 1, "Évelynn d'été", "epic", "Prairies", 1350),
   ],
   ...over,
 });
