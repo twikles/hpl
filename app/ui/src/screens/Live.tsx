@@ -1,4 +1,5 @@
 import GameIcon from "../components/GameIcon";
+import PlayerNoteBox from "../components/notes/PlayerNoteBox";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useBridge } from "../bridge";
 import { BLUE, RED, bansOf, clock, rankText, team } from "../components/live/live-format";
@@ -20,7 +21,7 @@ type Load =
   | { status: "failed"; err: unknown }
   | { status: "ready"; game: LiveGame; details: LiveDetails | null; stale?: boolean };
 
-function Player({ p, details, catalog, onOpen }: { p: LiveParticipant; details: LiveDetails | null; catalog: Catalog | null; onOpen(p: LiveParticipant): void }) {
+function Player({ p, details, catalog, me, onOpen }: { p: LiveParticipant; details: LiveDetails | null; catalog: Catalog | null; me: string | undefined; onOpen(p: LiveParticipant): void }) {
   const champ = championName(catalog, p.championId, "");
   const img = championImage(catalog, p.championId, "");
   const d = details?.players.find((x) => x.puuid === p.puuid);
@@ -41,6 +42,8 @@ function Player({ p, details, catalog, onOpen }: { p: LiveParticipant; details: 
           <span className="muted">{t("live.hidden")}</span>
         )}
         <span className="muted live-spells">{spells}</span>
+        {/* Jamais sur un bot ni un joueur masqué (sans Riot ID) : pas de dé-anonymisation. */}
+        {!p.bot && name && p.puuid && p.puuid !== me && <PlayerNoteBox key={p.puuid} puuid={p.puuid} name={name} />}
       </span>
       {!p.bot && (
         <span className="live-rank mono">
@@ -57,7 +60,7 @@ function Player({ p, details, catalog, onOpen }: { p: LiveParticipant; details: 
   );
 }
 
-function Team({ id, game, details, catalog, onOpen }: { id: number; game: LiveGame; details: LiveDetails | null; catalog: Catalog | null; onOpen(p: LiveParticipant): void }) {
+function Team({ id, game, details, catalog, me, onOpen }: { id: number; game: LiveGame; details: LiveDetails | null; catalog: Catalog | null; me: string | undefined; onOpen(p: LiveParticipant): void }) {
   const label = id === BLUE ? t("match.blueTeam") : t("match.redTeam");
   const bans = bansOf(game.bans, id);
   return (
@@ -65,7 +68,7 @@ function Team({ id, game, details, catalog, onOpen }: { id: number; game: LiveGa
       <h2 className="label">{label}</h2>
       <ul className="live-list">
         {team(game.participants, id).map((p) => (
-          <Player key={p.puuid} p={p} details={details} catalog={catalog} onOpen={onOpen} />
+          <Player key={p.puuid} p={p} details={details} catalog={catalog} me={me} onOpen={onOpen} />
         ))}
       </ul>
       {bans.length > 0 && (
@@ -81,6 +84,8 @@ function Team({ id, game, details, catalog, onOpen }: { id: number; game: LiveGa
 export default function Live({ player, catalog, onSearch, onNavigate, onSettings }: TabProps) {
   const bridge = useBridge();
   const puuid = player.status === "ready" ? player.profile?.puuid : undefined;
+  // Pas de note sur soi-même (le joueur affiché, sauf si c'est un ami).
+  const me = player.friend ? undefined : puuid;
   const [load, setLoad] = useState<Load>({ status: "loading" });
   const [nonce, setNonce] = useState(0);
   // Numéro de la requête en cours : une réponse plus ancienne que la dernière est ignorée.
@@ -171,8 +176,8 @@ export default function Live({ player, catalog, onSearch, onNavigate, onSettings
           </p>
         )}
         <div className="live-teams">
-          <Team id={BLUE} game={game} details={details} catalog={catalog} onOpen={open} />
-          <Team id={RED} game={game} details={details} catalog={catalog} onOpen={open} />
+          <Team id={BLUE} game={game} details={details} catalog={catalog} me={me} onOpen={open} />
+          <Team id={RED} game={game} details={details} catalog={catalog} me={me} onOpen={open} />
         </div>
       </>
     );
