@@ -2606,3 +2606,5 @@ button.gd-name:hover { color: var(--acc); }
 .col-ward.missing img { filter: grayscale(1); opacity: 0.45; }
 /* En petite fenêtre, le rang passe à la ligne plutôt que d'être coupé. */
 .app .sidebar .acc-rank { white-space: normal; line-height: 1.2; text-wrap: balance; }
+/* Survol de ligne, comme sur les autres tableaux. */
+.gd-side tbody tr:hover :is(th, td), .gd-matrix tbody tr:not(.gd-cat):hover :is(th, td) { background: var(--panel2); }
