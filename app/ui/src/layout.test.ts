@@ -1,0 +1,36 @@
+import { describe, expect, it } from "vitest";
+import css from "./theme.css?raw";
+
+/** Declarations of every rule whose selector list contains `selector` exactly. */
+const rules = (selector: string) =>
+  css
+    .replace(/\/\*[\s\S]*?\*\//g, "")
+    .split("}")
+    .filter((r) => r.split("{")[0]!.split(",").some((s) => s.trim() === selector))
+    .map((r) => r.split("{")[1] ?? "")
+    .join(" ");
+
+describe("common content widths", () => {
+  it("declares the three widths once", () => {
+    expect(css).toMatch(/--w-list: 1130px;/);
+    expect(css).toMatch(/--w-detail: 1620px;/);
+    expect(css).toMatch(/--w-settings: 1420px;/);
+  });
+
+  it.each(["tierlist", "champion", "ladder", "history", "matchups"])("gives %s the list width", (page) => {
+    expect(rules(`.page.${page} > *`)).toContain("max-width: var(--w-list)");
+  });
+
+  it.each([".page.recap > *", ".page.live > *", ".page.profile > *", ".page.history > .gd"])("gives %s the detail width", (selector) => {
+    expect(rules(selector)).toContain("max-width: var(--w-detail)");
+  });
+
+  it("gives the settings their own width", () => {
+    expect(rules(".page.settings > *")).toContain("max-width: var(--w-settings)");
+  });
+
+  it("gives every page header the same fixed height and title size", () => {
+    expect(rules(".app main .dash-top")).toContain("height: var(--head-h)");
+    expect(rules(".app main .dash-top h1")).toContain("font-size: calc(var(--ui-size) * 2.57)");
+  });
+});

@@ -6,6 +6,8 @@ import EmptyBox from "../components/page/EmptyBox";
 import AccountsList from "../components/settings/AccountsList";
 import { Row, Switch, type RowDef } from "../components/settings/Rows";
 import { BRACKET_OPTIONS, bracketTag } from "../format";
+import PageHead from "../components/page/PageHead";
+import Icon from "../components/Icon";
 import { t } from "../i18n";
 import { parseRiotId } from "../profile-format";
 import { START_TABS, startTab } from "../start-tabs";
@@ -134,6 +136,7 @@ export default function Settings({ state, catalog = null }: { state?: AppState |
   if (!saved) {
     return (
       <main className="page settings" aria-label={t("settings.title")}>
+        <PageHead icon={<Icon name="settings" size={22} />} title={t("settings.title")} subtitle={t("page.settings.sub")} />
         <EmptyBox pulse={!loadFailed}>
           <p>{loadFailed ? t("settings.loadFailed") : t("settings.loading")}</p>
         </EmptyBox>
@@ -499,6 +502,7 @@ export default function Settings({ state, catalog = null }: { state?: AppState |
 
   return (
     <main className="page settings" aria-label={t("settings.title")}>
+      <PageHead icon={<Icon name="settings" size={22} />} title={t("settings.title")} subtitle={t("page.settings.sub")} />
       <div className="st-layout">
         <nav className="st-nav" aria-label={t("settings.sections")}>
           <input type="search" className="st-input" aria-label={t("settings.search")} placeholder={t("settings.search")} value={query} onChange={(e) => setQuery(e.target.value)} />
@@ -524,7 +528,7 @@ export default function Settings({ state, catalog = null }: { state?: AppState |
         </nav>
         <div className="st-content">
           <header>
-            <h1>{needle ? t("settings.results") : t(shownPage.title)}</h1>
+            <h2>{needle ? t("settings.results") : t(shownPage.title)}</h2>
             <p>{needle ? t("settings.resultsSub", { query: query.trim() }) : t(shownPage.sub)}</p>
             <span className="st-status" role="status">
               {status === "saved" && t("settings.saved")}
