@@ -186,3 +186,48 @@ pub struct ChampionRotation {
     #[serde(default)]
     pub max_new_player_level: u32,
 }
+
+/// `GET /v1/champion/{id}/averages` : ce que fait en moyenne un champion dans
+/// un rôle et une tranche, pour comparer une partie à celles du même rang.
+/// Parties classées solo avec chiffres de fin de partie, hors parties
+/// annulées.
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export, export_to = "../../../app/ui/src/generated/")]
+pub struct RankAverages {
+    pub champion_id: u32,
+    pub role: Role,
+    /// Patch réellement utilisé.
+    pub patch: String,
+    #[serde(default)]
+    pub from_previous_patch: bool,
+    pub bracket: Bracket,
+    #[serde(default)]
+    pub bracket_max: Option<Tier>,
+    /// Parties comptées dans les moyennes.
+    pub games: u32,
+    /// Échantillon sous le minimum de parties du serveur : à signaler.
+    #[serde(default)]
+    pub low_data: bool,
+    /// Durée moyenne d'une partie, en secondes.
+    #[serde(default)]
+    pub duration_s: f64,
+    /// Par partie.
+    #[serde(default)]
+    pub kills: f64,
+    #[serde(default)]
+    pub deaths: f64,
+    #[serde(default)]
+    pub assists: f64,
+    /// Par minute de jeu (total sur les parties / minutes totales).
+    #[serde(default)]
+    pub cs_per_min: f64,
+    #[serde(default)]
+    pub gold_per_min: f64,
+    #[serde(default)]
+    pub damage_per_min: f64,
+    #[serde(default)]
+    pub damage_taken_per_min: f64,
+    #[serde(default)]
+    pub vision_per_min: f64,
+}

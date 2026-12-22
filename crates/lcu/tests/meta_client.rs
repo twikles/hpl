@@ -299,7 +299,23 @@ async fn champion_routes_send_the_id_and_the_filters() {
         .expect(1)
         .mount(&server)
         .await;
+    Mock::given(method("GET"))
+        .and(path("/v1/champion/103/averages"))
+        .and(query_param("role", "mid"))
+        .and(header(API_KEY_HEADER, "k"))
+        .respond_with(ResponseTemplate::new(200).set_body_json(serde_json::json!({
+            "championId": 103, "role": "mid", "patch": "26.10", "bracket": "GOLD",
+            "games": 12, "csPerMin": 7.5
+        })))
+        .expect(1)
+        .mount(&server)
+        .await;
     let c = client(&server.uri(), "k");
+    let a = c
+        .champion_averages(103, Some("mid"), Some("GOLD"), None)
+        .await
+        .unwrap();
+    assert_eq!((a.games, a.cs_per_min, a.kills), (12, 7.5, 0.0));
     let t = c
         .champion_patches(103, Some("mid"), Some("GOLD"), None)
         .await
@@ -370,6 +386,10 @@ async fn champion_filters_are_checked_before_sending() {
         c.champion_matchups(1, Some("carry"), None, None)
             .await
             .unwrap_err(),
+        bad
+    );
+    assert_eq!(
+        c.champion_averages(0, None, None, None).await.unwrap_err(),
         bad
     );
     assert_eq!(

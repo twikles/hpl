@@ -314,6 +314,7 @@ fn main() {
             commands::meta::get_champion_stats,
             commands::meta::get_champion_patches,
             commands::meta::get_champion_matchups,
+            commands::meta::get_champion_averages,
             commands::meta::get_patch_changes,
             commands::player::get_my_riot_id,
             commands::player::get_catalog,
