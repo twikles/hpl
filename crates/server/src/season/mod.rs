@@ -39,8 +39,9 @@ pub const SYNC_MIN: Duration = Duration::from_secs(2 * 60);
 pub const STALE_AFTER: Duration = Duration::from_secs(30 * 86_400);
 /// Asked for but never read: given this long only.
 pub const UNREAD_AFTER: Duration = Duration::from_secs(86_400);
-/// New players accepted per [`NEW_WINDOW`], all callers together.
-pub const NEW_PER_WINDOW: usize = 10;
+/// Distinct new players accepted per [`NEW_WINDOW`], all callers together:
+/// room for a group of friends (the default maximum of followed players).
+pub const NEW_PER_WINDOW: usize = 40;
 pub const NEW_WINDOW: Duration = Duration::from_secs(3600);
 /// A match that failed [`MAX_ATTEMPTS`] times for a reason that may pass is
 /// tried again after this long.
@@ -84,8 +85,8 @@ pub struct Season {
     repo: Arc<Repo>,
     settings: SeasonSettings,
     wake: Notify,
-    /// When the latest new players were accepted (ms).
-    created: Mutex<VecDeque<i64>>,
+    /// The latest new players accepted, and when (ms).
+    created: Mutex<VecDeque<(String, i64)>>,
     /// Failed downloads since the last successful Riot call.
     failures: AtomicU32,
 }
@@ -118,7 +119,9 @@ impl Season {
         let window_start = before(now_ms, NEW_WINDOW);
         let slot = {
             let mut created = self.created.lock().unwrap_or_else(|e| e.into_inner());
-            created.retain(|at| *at > window_start);
+            created.retain(|(_, at)| *at > window_start);
+            // One already counted is not new, even if unsubscribed meanwhile.
+            let counted = created.iter().any(|(p, _)| p == puuid);
             let slot = self.repo.season_follow(
                 puuid,
                 FollowRules {
@@ -128,11 +131,11 @@ impl Season {
                     stale_before_ms: before(now_ms, STALE_AFTER),
                     unread_before_ms: before(now_ms, UNREAD_AFTER),
                     resync_before_ms: before(now_ms, SYNC_MIN) + 1,
-                    may_create: created.len() < NEW_PER_WINDOW,
+                    may_create: counted || created.len() < NEW_PER_WINDOW,
                 },
             )?;
-            if slot == SeasonSlot::Created {
-                created.push_back(now_ms);
+            if slot == SeasonSlot::Created && !counted {
+                created.push_back((puuid.to_string(), now_ms));
             }
             slot
         };
@@ -243,10 +246,10 @@ where
 }
 
 /// True when Riot answered and it is this match it cannot serve: not the key,
-/// not the quota, not an outage or the network.
+/// not the quota, not a server error (5xx) or the network.
 fn refused(e: &RiotError) -> bool {
     match e {
-        RiotError::Http { status, .. } => !matches!(status, 401 | 403 | 429 | 502..=504),
+        RiotError::Http { status, .. } => !matches!(status, 401 | 403 | 429 | 500..=599),
         // A body that is not JSON.
         RiotError::Net(e) => e.source().is_some_and(|s| s.is::<serde_json::Error>()),
     }
