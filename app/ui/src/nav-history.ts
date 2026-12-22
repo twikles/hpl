@@ -1,0 +1,36 @@
+// Historique de navigation interne (précédent / suivant) : des fonctions pures.
+import type { RiotId } from "./generated/RiotId";
+import type { Tab } from "./tabs";
+
+/** Ce qu'il faut pour réafficher un écran. */
+export interface NavEntry {
+  tab: Tab;
+  championId: number | null;
+  friend: RiotId | null;
+}
+
+export interface NavHistory {
+  entries: readonly NavEntry[];
+  index: number;
+}
+
+export const HISTORY_MAX = 50;
+
+const playerKey = (id: RiotId | null) => (id ? `${id.gameName}#${id.tagLine}`.toLowerCase() : "");
+
+const sameEntry = (a: NavEntry, b: NavEntry) =>
+  a.tab === b.tab && a.championId === b.championId && playerKey(a.friend) === playerKey(b.friend);
+
+export const start = (entry: NavEntry): NavHistory => ({ entries: [entry], index: 0 });
+export const current = (h: NavHistory): NavEntry => h.entries[h.index]!;
+export const canBack = (h: NavHistory): boolean => h.index > 0;
+export const canForward = (h: NavHistory): boolean => h.index < h.entries.length - 1;
+export const back = (h: NavHistory): NavHistory => (canBack(h) ? { ...h, index: h.index - 1 } : h);
+export const forward = (h: NavHistory): NavHistory => (canForward(h) ? { ...h, index: h.index + 1 } : h);
+
+/** Ajoute un écran (et oublie les « suivants ») ; sans effet s'il est déjà affiché. */
+export function push(h: NavHistory, entry: NavEntry): NavHistory {
+  if (sameEntry(current(h), entry)) return h;
+  const entries = [...h.entries.slice(0, h.index + 1), entry].slice(-HISTORY_MAX);
+  return { entries, index: entries.length - 1 };
+}
