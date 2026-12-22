@@ -108,6 +108,7 @@ const demo: Bridge = {
   getChampionStats: () => Promise.reject("not_found"),
   getChampionPatches: () => Promise.reject("not_found"),
   getChampionMatchups: () => Promise.reject("not_found"),
+  getChampionAverages: () => Promise.reject("not_found"),
   getTierlist: () => wait(300, sampleTierlist()),
   getPlayerNote: (puuid) =>
     wait(100, puuid === "puuid-live0" ? { text: "Très bon en début de partie.", updatedAtMs: Date.now() } : null),

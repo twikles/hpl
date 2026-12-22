@@ -3,7 +3,7 @@
 use crate::Core;
 use hpl_shared::{
     ChampionRotation, ChampionStats, ChampionTrend, HomeResponse, LadderResponse, LiveDetails,
-    LiveGame, MatchupsResponse, PatchChanges, ProfileErrorKind, TierListResponse,
+    LiveGame, MatchupsResponse, PatchChanges, ProfileErrorKind, RankAverages, TierListResponse,
 };
 use tauri::State;
 
@@ -131,6 +131,26 @@ pub async fn get_champion_matchups(
 ) -> Result<MatchupsResponse, ProfileErrorKind> {
     core.meta
         .champion_matchups(
+            champion_id,
+            role.as_deref(),
+            tier.as_deref(),
+            max.as_deref(),
+        )
+        .await
+}
+
+/// Moyennes d'un champion dans un rôle et une tranche ; `NotFound` s'il n'y a
+/// aucune partie exploitable.
+#[tauri::command]
+pub async fn get_champion_averages(
+    core: State<'_, Core>,
+    champion_id: u32,
+    role: Option<String>,
+    tier: Option<String>,
+    max: Option<String>,
+) -> Result<RankAverages, ProfileErrorKind> {
+    core.meta
+        .champion_averages(
             champion_id,
             role.as_deref(),
             tier.as_deref(),
