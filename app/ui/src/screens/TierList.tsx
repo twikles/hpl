@@ -13,7 +13,7 @@ import { ENOUGH_MATCHES } from "../components/home/format";
 import type { Bracket } from "../generated/Bracket";
 import type { Role } from "../generated/Role";
 import type { TierListResponse } from "../generated/TierListResponse";
-import { count, ROLE_BUTTONS, ROLE_LABEL } from "../format";
+import { count, ROLE_BUTTONS, ROLE_LABEL, bracketTag } from "../format";
 import { t } from "../i18n";
 import { championName, profileErrorText } from "../profile-format";
 import type { TabProps } from "../tabs";
@@ -179,7 +179,7 @@ export default function TierList({ state, catalog, onSettings, onChampion }: Tab
             <TierTable rows={rows} catalog={catalog} sort={sort} onSort={(key, dir) => setSort({ key, dir })} hasPrevious={data.previousPatch !== null} onChampion={onChampion} />
           )}
           <p className="tl-foot">
-            {t("tierlist.sub", { patch: data.patch, n: count(data.matches) })}
+            {t("tierlist.sub", { patch: data.patch, n: count(data.matches), bracket: tier ? bracketTag(tier, max) : "" })}
             {data.previousPatch === null && <> {t("tierlist.noPrevious")}</>}
           </p>
         </>

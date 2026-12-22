@@ -402,7 +402,7 @@ export const fr = {
   "tierlist.laneShare": "Le pourcentage à côté de la voie est la part de jeu du champion parmi toutes ses voies, dans cette tranche.",
   "tierlist.loading": "Chargement de la tier list…",
   "tierlist.unreachable": "Serveur injoignable : la tier list n'est pas disponible.",
-  "tierlist.sub": "Patch {patch} · {n} parties analysées dans la tranche",
+  "tierlist.sub": "Patch {patch} · {n} parties analysées dans la tranche {bracket}.",
   "tierlist.noPrevious": "Pas de patch précédent : aucun écart affiché.",
   "tierlist.fill": "Échantillon encore mince : encore {n} parties à analyser pour une méta fiable.",
   "tierlist.empty": "Pas encore assez de parties analysées pour établir une tier list.",
