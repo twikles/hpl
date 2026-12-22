@@ -150,7 +150,7 @@ describe("précédent, suivant, recharger", () => {
     await user.click(nav("Écran précédent"));
     expect(await screen.findByRole("heading", { level: 1, name: "Ahri" })).toBeInTheDocument();
     await user.click(nav("Écran précédent"));
-    tabShown("Accueil");
+    tabShown("Tableau de bord");
     expect(nav("Écran précédent")).toHaveAttribute("aria-disabled", "true");
     await user.click(nav("Écran suivant"));
     await user.click(nav("Écran suivant"));

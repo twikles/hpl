@@ -108,6 +108,8 @@ export default function App({ initialTab = "home" }: { initialTab?: Tab }) {
     setFriend(entry.friend);
   };
   const reload = () => {
+    // Les Réglages ne se rechargent pas : la saisie non enregistrée serait perdue.
+    if (tab === "settings") return;
     if (usesPlayer(tab)) player.reload();
     setReloads((n) => n + 1);
   };
