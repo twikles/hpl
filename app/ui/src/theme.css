@@ -1140,3 +1140,40 @@ select.text-input { font-family: inherit; color: inherit; cursor: pointer; }
 .live-rank .muted { display: block; }
 .live-player .gi, .live-player .tl-noimg { width: 36px; height: 36px; border-radius: 8px; flex: none; }
 .rot-champ .gi, .rot-champ .tl-noimg { width: 32px; height: 32px; border-radius: 6px; flex: none; }
+
+/* La fenêtre ne défile pas en entier : la barre latérale reste, seul l'écran défile si besoin. */
+.app { height: 100%; min-height: 0; }
+.body > main { overflow-y: auto; min-height: 0; }
+.home > * { flex: none; }
+.home { gap: 12px; padding-bottom: 12px; }
+.home [hidden] { display: none; }
+.home-switch { display: flex; gap: 8px; padding: 12px 16px 0; }
+.home-switch .seg { height: 32px; }
+.home-side { padding: 0 16px; gap: 12px; }
+.home > .home-view > .home-card, .home-view > [aria-busy] { margin: 0 16px; }
+.home .profile-grid { padding: 0 16px; gap: 12px; }
+.home .profile-grid.has-extra { grid-template-columns: 250px minmax(0, 1fr) minmax(0, 1fr); }
+.home .pcol { gap: 10px; }
+.home .card { padding: 12px 14px; }
+.home .card-head { margin-bottom: 8px; }
+.home .avatar { width: 56px; height: 56px; }
+.home .id-card { gap: 12px; }
+.home .id-card .champ-name { font-size: 22px; }
+.home .tiles-grid { grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 8px; }
+.home .tile { padding: 8px 10px; }
+.home .tile-value { font-size: 18px; }
+@media (max-width: 1240px) {
+  .home .profile-grid.has-extra { grid-template-columns: 220px minmax(0, 1fr) minmax(0, 1fr); }
+}
+.home .top-champs li { gap: 8px; padding-inline: 6px; grid-template-columns: 34px minmax(0, 1fr) auto 64px; }
+.home .top-champs .champ-sq { width: 34px; height: 34px; }
+.home .tiles-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.home .tile { gap: 2px; min-width: 0; }
+.home .tile .label { font-size: 10px; }
+.home .tile-delta .muted { display: none; }
+.home .spark { height: 22px; }
+.home .history-filters { flex-wrap: nowrap; margin-bottom: 8px; gap: 6px; }
+.home .history-filters select.text-input { min-width: 0; width: 100%; font-size: 12px; }
+.home .home-game { gap: 8px; }
+.home .home-roles .home-list li { gap: 6px; }
+.home .home-roles .home-list li > :not(:first-child) { min-width: 0; flex: none; }

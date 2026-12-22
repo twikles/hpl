@@ -14,6 +14,8 @@ function renderHome(bridge: FakeBridge) {
   );
 }
 
+const openMeta = () => userEvent.click(screen.getByRole("button", { name: "Méta et serveur" }));
+
 const home = () => fakeBridge(sampleState({ lcu: "connected", phase: "idle", selection: null, stats: null }));
 
 describe("Accueil", () => {
@@ -24,7 +26,8 @@ describe("Accueil", () => {
     expect(await screen.findByRole("heading", { name: /Lavande/ })).toBeInTheDocument();
     expect(await screen.findByRole("list", { name: "Dernières parties" })).toBeInTheDocument();
     expect(screen.getByRole("list", { name: "Dernières parties" }).children).toHaveLength(3);
-    const meta = screen.getByRole("region", { name: "Méta du patch 26.10" });
+    await openMeta();
+    const meta = await screen.findByRole("region", { name: "Méta du patch 26.10" });
     expect(await within(meta).findByText("Les plus bannis")).toBeInTheDocument();
     expect(within(meta).getByText("En hausse")).toBeInTheDocument();
     const server = screen.getByRole("region", { name: "Serveur" });
@@ -48,6 +51,7 @@ describe("Accueil", () => {
     const bridge = home();
     bridge.getHome.mockRejectedValue("unreachable");
     renderHome(bridge);
+    await openMeta();
     const server = screen.getByRole("region", { name: "Serveur" });
     expect(await within(server).findByRole("alert")).toHaveTextContent("Serveur injoignable");
     expect(within(server).getByRole("img", { name: "Serveur injoignable" })).toBeInTheDocument();
@@ -64,6 +68,7 @@ describe("Accueil", () => {
       sampleHome({ totalMatches: 0, matches: 0, topByRole: [], rising: [], falling: [], mostBanned: [] }),
     );
     renderHome(bridge);
+    await openMeta();
     const meta = screen.getByRole("region", { name: /Méta du patch/ });
     expect(await within(meta).findByText(/Encore 1\s000 parties à analyser/)).toBeInTheDocument();
   });
@@ -72,6 +77,7 @@ describe("Accueil", () => {
     const bridge = home();
     bridge.getHome.mockResolvedValue(sampleHome({ totalMatches: 50_000, matches: 400 }));
     renderHome(bridge);
+    await openMeta();
     const meta = screen.getByRole("region", { name: /Méta du patch/ });
     expect(await within(meta).findByText(/Encore 600 parties à analyser/)).toBeInTheDocument();
   });
@@ -81,6 +87,7 @@ describe("Accueil", () => {
     const base = sampleHome();
     bridge.getHome.mockResolvedValue({ ...base, crawler: { ...base.crawler, status: "futur" as never } });
     renderHome(bridge);
+    await openMeta();
     const server = screen.getByRole("region", { name: "Serveur" });
     expect(await within(server).findByText("Inconnue")).toBeInTheDocument();
   });
@@ -89,6 +96,7 @@ describe("Accueil", () => {
     const bridge = fakeBridge(null);
     renderHome(bridge);
     await screen.findByRole("main", { name: "Accueil" });
+    await openMeta();
     expect(bridge.getHome).not.toHaveBeenCalled();
     bridge.emit(sampleState({ lcu: "connected", phase: "idle", selection: null, stats: null }));
     expect(await screen.findByText("26.10", {}, { timeout: 2000 })).toBeInTheDocument();

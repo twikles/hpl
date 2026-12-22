@@ -92,8 +92,8 @@ export default function MeSection({ player, active, catalog, onSettings, onNavig
   return (
     <ProfileView profile={profile} catalog={catalog} source={source}>
       <HistoryProvider puuid={profile.puuid}>
-        <Tiles puuid={profile.puuid} />
         <RecentGames puuid={profile.puuid} catalog={catalog} onNavigate={onNavigate} />
+        <Tiles puuid={profile.puuid} />
       </HistoryProvider>
     </ProfileView>
   );
