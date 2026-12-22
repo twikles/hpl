@@ -3,6 +3,9 @@ import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 import { TABS } from "../../tabs";
 import Sidebar from "./Sidebar";
+import * as accounts from "../../account";
+import { BridgeContext } from "../../bridge";
+import { fakeBridge } from "../../testing";
 
 describe("menu latéral", () => {
   it("génère une entrée par ligne du registre, dans sa section", () => {
@@ -62,5 +65,21 @@ describe("menu latéral", () => {
     screen.getByRole("button", { name: "Replier le menu" }).focus();
     await userEvent.keyboard("{ArrowDown}");
     expect(items[0]).toHaveFocus();
+  });
+});
+
+describe("menu : rappel du compte", () => {
+  it("le nom sous « Tableau de bord » ouvre le profil", async () => {
+    const onProfile = vi.fn();
+    const account = { riotId: { gameName: "Kayle", tagLine: "1231" } };
+    vi.spyOn(accounts, "useAccounts").mockReturnValue({ active: account, state: null, pickerOpen: false, setPickerOpen: () => {}, revision: 0 } as never);
+    render(
+      <BridgeContext.Provider value={fakeBridge(null)}>
+        <Sidebar tab="home" onTab={() => {}} onProfile={onProfile} />
+      </BridgeContext.Provider>,
+    );
+    await userEvent.click(screen.getByRole("button", { name: "Ouvrir le profil de Kayle#1231" }));
+    expect(onProfile).toHaveBeenCalledWith(account.riotId);
+    vi.restoreAllMocks();
   });
 });

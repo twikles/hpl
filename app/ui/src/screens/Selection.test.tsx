@@ -213,7 +213,7 @@ describe("Sélection : équipes et estimation", () => {
     cleanup();
     renderDraft(inDraft(), (b) => b.getTierlist.mockResolvedValue(sampleTierlist({ entries: [] })));
     await screen.findByRole("list", { name: "Ton équipe" });
-    expect(screen.queryByRole("region", { name: "Estimation" })).not.toBeInTheDocument();
+    expect(screen.getByRole("region", { name: "Estimation" })).toHaveTextContent("Pas encore assez de champions pour comparer");
   });
 
   it("radar affiché avec des données suffisantes, absent sinon", async () => {
@@ -235,7 +235,7 @@ describe("Sélection : équipes et estimation", () => {
   it("équipes visibles avant d'avoir un champion", async () => {
     renderDraft(inDraft({ selection: null, stats: null, labels: null }));
     expect(await screen.findByRole("list", { name: "Ton équipe" })).toBeInTheDocument();
-    expect(screen.getByText("En attente d'une sélection de champion…")).toBeInTheDocument();
+    expect(screen.getByText("Choisis un champion pour voir les runes et le build.")).toBeInTheDocument();
   });
 });
 
@@ -291,5 +291,21 @@ describe("Sélection : builds, sorts et objets", () => {
     const rows = within(list).getAllByRole("listitem");
     expect(rows).toHaveLength(1);
     expect(rows[0]).toHaveTextContent(/30,0\s%/);
+  });
+});
+
+describe("Sélection : places réservées et serveur absent", () => {
+  it("l'estimation et la colonne de droite gardent leur place sans données", async () => {
+    renderDraft(inDraft({ stats: null, statsError: "no_data" }), (b) => b.getTierlist.mockResolvedValue(sampleTierlist({ entries: [] })));
+    expect(await screen.findByRole("region", { name: "Estimation" })).toHaveTextContent("Pas encore assez de champions pour comparer");
+    const right = screen.getByRole("region", { name: "Sorts et objets" });
+    expect(right).toHaveTextContent("Sorts");
+    expect(right).toHaveTextContent("Objets");
+    expect(screen.getByText("Import indisponible sans stats")).toBeInTheDocument();
+  });
+
+  it("le dernier build connu est signalé", async () => {
+    renderDraft(inDraft({ statsCached: true }));
+    expect(await screen.findByText("Serveur de stats injoignable : dernier build connu, nouvel essai automatique.")).toBeInTheDocument();
   });
 });

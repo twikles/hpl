@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { ME_PUUID, sampleMatch } from "../../fixtures";
+import { ME_PUUID, sampleHistory, sampleMatch } from "../../fixtures";
 import { filterGroups, hasExtended, killParticipation, sideTotals, statGroups } from "./match-data";
 
 const m = () => sampleMatch(0, 1_000_000_000_000);
@@ -78,5 +78,19 @@ describe("champs étendus", () => {
   it("un vrai zéro reste un zéro quand le corps contient les champs", () => {
     expect(row(statGroups(m()), "pentas").values).toEqual(Array(10).fill("0"));
     expect(row(statGroups(m()), "firstBlood").values).toEqual(Array(10).fill("Non"));
+  });
+});
+
+describe("série d'éliminations", () => {
+  it("la série vient de la série sans mourir, pas du multi-kill ; inconnue : un tiret", () => {
+    const match = sampleHistory(0, "puuid-me").matches[0]!;
+    match.participants.forEach((p, i) => {
+      p.largestMultiKill = 2;
+      p.largestKillingSpree = i === 0 ? 13 : null;
+    });
+    const rows = statGroups(match).flatMap((g) => g.rows);
+    const row = (id: string) => rows.find((r) => r.id === id)!;
+    expect(row("largestSpree").values.slice(0, 2)).toEqual(["13", "—"]);
+    expect(row("largestMulti").values[0]).toBe("2");
   });
 });

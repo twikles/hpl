@@ -16,6 +16,7 @@ pub mod orchestrator;
 pub mod profile_client;
 pub mod ranked;
 pub mod static_data;
+mod stats_cache;
 pub mod stats_client;
 pub mod summoner;
 pub mod tls;

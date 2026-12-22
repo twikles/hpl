@@ -30,6 +30,10 @@ bracket: Bracket,
  */
 bracketMax: Tier | null, 
 /**
+ * Les stats affichées sont les dernières reçues : le serveur ne répond pas.
+ */
+statsCached: boolean, 
+/**
  * Équipes et minuteur pendant la sélection ; `None` en dehors.
  */
 draft: Draft | null, 

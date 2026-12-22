@@ -32,7 +32,7 @@ beforeEach(() => localStorage.clear());
 describe("carte du compte", () => {
   it("montre le niveau, le Riot ID et le rang solo du compte actif", async () => {
     setup();
-    const c = await screen.findByRole("button", { name: /Lavande/ });
+    const c = await screen.findByRole("button", { name: /Lavande/, expanded: false });
     expect(c).toHaveTextContent("Niveau 312");
     expect(await within(c).findByText(/Émeraude II · 64 LP/)).toBeInTheDocument();
   });
@@ -141,7 +141,7 @@ describe("boîte de dialogue des comptes", () => {
     await userEvent.click(await card());
     await userEvent.click(within(screen.getByRole("dialog", { name: "Comptes liés" })).getByRole("button", { name: "Pivoine#EUW" }));
     expect(screen.queryByRole("dialog", { name: "Comptes liés" })).toBeNull();
-    expect(await screen.findByRole("button", { name: /Pivoine/ })).toHaveFocus();
+    expect(await screen.findByRole("button", { name: /Pivoine/, expanded: false })).toHaveFocus();
   });
 });
 
@@ -190,7 +190,7 @@ describe("changement de compte", () => {
     await act(async () => {
       pending["Lavande"]?.forEach((r) => r(sampleProfile({ solo: { ...sampleProfile().solo!, tier: "CHALLENGER", division: "I", lp: 999 } })));
     });
-    const c = await screen.findByRole("button", { name: /Pivoine/ });
+    const c = await screen.findByRole("button", { name: /Pivoine/, expanded: false });
     expect(c).toHaveTextContent("Or I · 10 LP");
     expect(c).not.toHaveTextContent("999");
   });
@@ -209,9 +209,9 @@ describe("changement de compte", () => {
     act(() => bridge.emit(sampleState({ lcu: "champ_select", phase: "idle", selection: null, stats: null })));
     await userEvent.click(await card());
     await userEvent.click(within(screen.getByRole("dialog", { name: "Comptes liés" })).getByRole("button", { name: "Pivoine#EUW" }));
-    await screen.findByRole("button", { name: /Pivoine/ });
+    await screen.findByRole("button", { name: /Pivoine/, expanded: false });
     await act(async () => release(two));
-    expect(screen.getByRole("button", { name: /Pivoine/ })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /Pivoine/, expanded: false })).toBeInTheDocument();
   });
 });
 

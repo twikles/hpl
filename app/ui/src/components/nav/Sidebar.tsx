@@ -1,6 +1,7 @@
 import { Fragment, useRef, useState, type KeyboardEvent } from "react";
 import { t } from "../../i18n";
 import type { Catalog } from "../../generated/Catalog";
+import type { RiotId } from "../../generated/RiotId";
 import { useAccounts } from "../../account";
 import AccountCard from "./AccountCard";
 import Icon from "../Icon";
@@ -11,6 +12,8 @@ interface Props {
   tab: Tab;
   onTab(t: Tab): void;
   catalog?: Catalog | null;
+  /** Ouvre le profil du compte rappelé sous le tableau de bord. */
+  onProfile?(id: RiotId): void;
 }
 
 const parentOf = (id: Tab): string | undefined => {
@@ -19,7 +22,7 @@ const parentOf = (id: Tab): string | undefined => {
 };
 
 /** Menu latéral généré depuis le registre : une ligne dans `TABS` = une entrée. */
-export default function Sidebar({ tab, onTab, catalog = null }: Props) {
+export default function Sidebar({ tab, onTab, catalog = null, onProfile }: Props) {
   const [collapsed, setCollapsed] = useState(false);
   const nav = useRef<HTMLElement>(null);
   const me = useAccounts()?.active.riotId;
@@ -65,9 +68,14 @@ export default function Sidebar({ tab, onTab, catalog = null }: Props) {
             </button>
             {/* Rappel du compte affiché par le tableau de bord. */}
             {def.id === "home" && me && (
-              <span className="nav-sub">
+              <button
+                type="button"
+                className="nav-sub"
+                aria-label={t("nav.openProfile", { name: `${me.gameName}#${me.tagLine}` })}
+                onClick={() => onProfile?.(me)}
+              >
                 {me.gameName} <small>#{me.tagLine}</small>
-              </span>
+              </button>
             )}
             </Fragment>
           ))}

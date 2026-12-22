@@ -47,3 +47,7 @@ export function splashOf(catalog: Catalog | null, id: number, key: string): stri
 export function seasonYear(start: number | undefined): number | null {
   return start ? new Date(start).getFullYear() : null;
 }
+
+/** Parties de la saison commencée à `start` (ms) ; début inconnu : toutes. */
+export const inSeason = <M extends { gameCreation: number }>(matches: M[], start: number | undefined): M[] =>
+  start ? matches.filter((m) => m.gameCreation >= start) : matches;

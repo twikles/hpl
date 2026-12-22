@@ -1,0 +1,4 @@
+{"championId":103,"role":"mid","patch":"26.10","fromPreviousPatch":false,"lowData":false,"games":500,"winRate":0.52,"pickRate":0.1,"banRate":0.05,
+"runes":{"value":{"primaryStyleId":8100,"subStyleId":8200,"perkIds":[8112,8139,8138,8135,8226,8210],"shardIds":[5008,5008,5001]},"games":10,"winRate":0.5},
+"spells":{"value":[4,14],"games":10,"winRate":0.5},"startItems":{"value":[1056],"games":10,"winRate":0.5},"coreItems":{"value":[6655],"games":10,"winRate":0.5},
+"coreTimingsMin":[11],"boots":null,"skillPath":{"value":["Q"],"games":10,"winRate":0.5},"skillMaxOrder":["Q","W","E"]}

@@ -212,6 +212,8 @@ describe("Page champion : matchups, courbes et tableaux", () => {
     await openChampion(served(), "Ahri");
     const curves = await screen.findByRole("region", { name: "30 derniers jours" });
     expect(within(curves).getAllByRole("img")).toHaveLength(3);
+    // Le chiffre à côté de chaque courbe est celui du dernier jour, et le dit.
+    expect(within(curves).getAllByText("dernier jour")).toHaveLength(3);
     const sets = await screen.findByRole("table", { name: "Ensembles d'objets" });
     expect(within(sets).getAllByRole("row")).toHaveLength(2);
     await userEvent.click(screen.getByRole("button", { name: "3 objets" }));

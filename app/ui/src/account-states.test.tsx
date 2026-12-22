@@ -40,7 +40,7 @@ describe("compte sans serveur", () => {
     bridge.getProfile.mockRejectedValue("unreachable");
     bridge.getHome.mockRejectedValue("unreachable");
     setup(bridge);
-    const card = await screen.findByRole("button", { name: /Lavande/ });
+    const card = await screen.findByRole("button", { name: /Lavande/, expanded: false });
     expect(card).toHaveTextContent("Niveau 312");
     await screen.findByText(/non actualisé/, { selector: ".acc-card *" });
     expect(card).toHaveTextContent("Émeraude II · 64 LP");
@@ -54,7 +54,7 @@ describe("compte sans serveur", () => {
     const bridge = fakeBridge(idle());
     bridge.getProfile.mockRejectedValue("unreachable");
     setup(bridge);
-    const card = await screen.findByRole("button", { name: /Lavande/ });
+    const card = await screen.findByRole("button", { name: /Lavande/, expanded: false });
     await screen.findByText(/non actualisé/, { selector: ".acc-card *" });
     expect(card).toHaveTextContent("Rang inconnu");
     expect(card).not.toHaveTextContent("Non classé");
@@ -66,7 +66,7 @@ describe("chargement du rang", () => {
     const bridge = fakeBridge(idle());
     bridge.getProfile.mockImplementation(() => new Promise(() => {}));
     setup(bridge);
-    const card = await screen.findByRole("button", { name: /Lavande/ });
+    const card = await screen.findByRole("button", { name: /Lavande/, expanded: false });
     expect(card).toHaveTextContent("Rang…");
     expect(card).not.toHaveTextContent("Rang inconnu");
     expect(card).not.toHaveTextContent("Non classé");
@@ -77,7 +77,7 @@ describe("compte complet", () => {
   it("rang actualisé, sans mention « non actualisé », et mis en cache", async () => {
     const bridge = fakeBridge(idle(), undefined, { accounts: { accounts: [sampleAccount()], active: { gameName: "Lavande", tagLine: "EUW" } } });
     setup(bridge);
-    const card = await screen.findByRole("button", { name: /Lavande/ });
+    const card = await screen.findByRole("button", { name: /Lavande/, expanded: false });
     await within(card).findByText(/Émeraude II · 64 LP/);
     expect(card).not.toHaveTextContent("non actualisé");
     expect(localStorage.getItem("hpl.rank.puuid-me")).toContain("EMERALD");

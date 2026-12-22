@@ -60,18 +60,34 @@ async function fetchScore(bridge: Bridge, recap: RecapData): Promise<PlayerScore
   return match?.players.find((p) => p.puuid === puuid) ?? null;
 }
 
+/** Notes déjà calculées, par partie : une réponse manquée plus tard ne les efface pas. */
+const knownScores = new Map<number, PlayerScore>();
+/** Pour les tests : repart sans note gardée. */
+export const forgetScores = () => knownScores.clear();
+
 type Score = { status: "loading" } | { status: "missing" } | { status: "ready"; score: PlayerScore };
 
 /** Note /100 : la partie met un moment à arriver chez Riot, d'où le bouton « Réessayer » (jamais de relance en boucle). */
 function ScoreCard({ recap }: { recap: RecapData }) {
   const bridge = useBridge();
-  const [load, setLoad] = useState<Score>({ status: "loading" });
+  const [load, setLoad] = useState<Score>(() => {
+    const kept = knownScores.get(recap.gameId);
+    return kept ? { status: "ready", score: kept } : { status: "loading" };
+  });
   const [nonce, setNonce] = useState(0);
   useEffect(() => {
     let alive = true;
+    const kept = knownScores.get(recap.gameId);
+    if (kept) {
+      setLoad({ status: "ready", score: kept });
+      return;
+    }
     setLoad({ status: "loading" });
     fetchScore(bridge, recap)
-      .then((score) => alive && setLoad(score ? { status: "ready", score } : { status: "missing" }))
+      .then((score) => {
+        if (score) knownScores.set(recap.gameId, score);
+        if (alive) setLoad(score ? { status: "ready", score } : { status: "missing" });
+      })
       .catch((err: unknown) => {
         console.error("note de la partie", err);
         if (alive) setLoad({ status: "missing" });
@@ -162,11 +178,12 @@ export default function Recap({ state, catalog }: TabProps) {
       {head}
       <section className="card recap-head">
         {recap.championId !== null && <Art className="dbox-art" src={splashOf(catalog, recap.championId, "")} />}
-        <GameIcon src={image} fallback={<span className="tl-noimg" aria-hidden="true" />} />
+        <GameIcon src={image} fallback={<span className={catalog ? "tl-noimg" : "tl-noimg skel"} aria-hidden="true" />} />
         <div>
           <p className={`recap-result${recap.win ? " win" : ""}`}>{t(result)}</p>
           <p>
-            <strong>{champion}</strong>
+            {/* Sans catalogue : un bloc d'attente, jamais le numéro du champion. */}
+            {catalog ? <strong>{champion}</strong> : <span className="skel recap-name" role="status" aria-label={t("tiles.loading")} />}
           </p>
           <p className="muted">
             {[recap.queueId === null ? null : queueName(recap.queueId), durationS === null ? null : duration(durationS)]
@@ -205,11 +222,17 @@ export default function Recap({ state, catalog }: TabProps) {
         <section className="card" aria-label={t("recap.items")}>
           <h2 className="label">{t("recap.items")}</h2>
           <ul className="recap-items">
-            {recap.items.map((id, i) => {
-              const name = nameOr(catalog?.itemNames, id);
+            {!catalog
+              ? recap.items.map((_, i) => (
+                  <li key={i} aria-hidden="true">
+                    <span className="skel recap-item" />
+                  </li>
+                ))
+              : recap.items.map((id, i) => {
+              const name = nameOr(catalog.itemNames, id);
               return (
                 <li key={`${id}-${i}`} title={name}>
-                  <GameIcon src={catalog?.itemIcons[id]} fallback={<span aria-hidden="true">{initials(name)}</span>} />
+                  <GameIcon src={catalog.itemIcons[id]} fallback={<span aria-hidden="true">{initials(name)}</span>} />
                   <span className="sr-only">{name}</span>
                 </li>
               );

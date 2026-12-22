@@ -230,7 +230,15 @@ export default function App({ initialTab = "home" }: { initialTab?: Tab }) {
         />
       </Header>
       <div className="body">
-        <Sidebar tab={tab} onTab={onTab} catalog={catalog} />
+        <Sidebar
+          tab={tab}
+          onTab={onTab}
+          catalog={catalog}
+          onProfile={(id) => {
+            onTab("profile");
+            setFriend(id);
+          }}
+        />
         {TABS.filter((def) => def.id === tab).map(({ id, component: Screen }) => (
           <Screen key={`${id}:${switches}:${reloads}`} {...screenProps} />
         ))}

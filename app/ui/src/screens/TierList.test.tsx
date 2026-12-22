@@ -80,7 +80,7 @@ describe("Tier list", () => {
       }),
     );
     await userEvent.selectOptions(screen.getByLabelText("Tranche"), "GOLD");
-    await screen.findByText(/Pas de patch précédent/);
+    await screen.findByText(/dans la tranche\. Pas de patch précédent/);
     expect(screen.queryByText(/pt$/)).not.toBeInTheDocument();
   });
 

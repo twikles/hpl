@@ -176,9 +176,13 @@ pub struct MatchParticipant {
     /// Pentakills.
     #[serde(default)]
     pub penta_kills: u32,
-    /// Plus longue série d'éliminations rapprochées.
+    /// Plus gros multi-kill (éliminations rapprochées).
     #[serde(default)]
     pub largest_multi_kill: u32,
+    /// Plus longue série d'éliminations sans mourir ; absente des parties
+    /// gardées avant que le serveur la lise.
+    #[serde(default)]
+    pub largest_killing_spree: Option<u32>,
     /// A pris le premier sang.
     #[serde(default)]
     pub first_blood: bool,

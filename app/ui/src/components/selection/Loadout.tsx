@@ -15,7 +15,7 @@ const SITUATIONAL = 15;
 
 interface Props {
   state: AppState;
-  stats: ChampionStats;
+  stats: ChampionStats | null;
   details: ChampionDetails | null;
   catalog: Catalog | null;
   flashKey: FlashKey | null;
@@ -33,7 +33,7 @@ export default function Loadout({ state, stats, details, catalog, flashKey, onSw
     itemIcons: { ...catalog?.itemIcons, ...labels?.itemIcons },
   } as Catalog;
   // Ordre D, F tel que l'import le posera.
-  const spells = [...stats.spells.value];
+  const spells = [...(stats?.spells.value ?? [])];
   const flash = spells.indexOf(FLASH);
   if (flash >= 0 && flashKey && flash !== (flashKey === "D" ? 0 : 1)) spells.reverse();
 
@@ -41,7 +41,7 @@ export default function Loadout({ state, stats, details, catalog, flashKey, onSw
   const seen = new Map<number, number>();
   for (const slot of details?.itemSlots ?? []) for (const r of slot) seen.set(r.value, (seen.get(r.value) ?? 0) + r.games);
   const share = (id: number) => (details && details.games > 0 && seen.has(id) ? pct(seen.get(id)! / details.games) : null);
-  const taken = new Set([...stats.coreItems.value, stats.boots?.value ?? 0]);
+  const taken = new Set([...(stats?.coreItems.value ?? []), stats?.boots?.value ?? 0]);
   const situational = [...seen].filter(([id]) => !taken.has(id)).sort((a, b) => b[1] - a[1]).slice(0, SITUATIONAL);
 
   const cell = (id: number, note?: string | null, extra?: string | null) => (
@@ -53,6 +53,19 @@ export default function Loadout({ state, stats, details, catalog, flashKey, onSw
       {extra && <small>{extra}</small>}
     </>
   );
+
+  // Sans stats : la colonne garde sa place et ses titres.
+  if (!stats)
+    return (
+      <section className="sx-loadout" aria-label={t("draft.loadout")}>
+        {(["build.spells", "draft.items"] as const).map((key) => (
+          <div key={key} className="sx-empty">
+            <h3>{t(key)}</h3>
+            {state.loading ? <span className="skel block" /> : <p className="muted">—</p>}
+          </div>
+        ))}
+      </section>
+    );
 
   return (
     <section className="sx-loadout" aria-label={t("draft.loadout")}>

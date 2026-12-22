@@ -85,6 +85,9 @@ fn participant(p: &Value) -> Option<MatchParticipant> {
         quadra_kills: u32_of(&p["quadraKills"]),
         penta_kills: u32_of(&p["pentaKills"]),
         largest_multi_kill: u32_of(&p["largestMultiKill"]),
+        largest_killing_spree: p["largestKillingSpree"]
+            .as_u64()
+            .map(|_| u32_of(&p["largestKillingSpree"])),
         first_blood: p["firstBloodKill"].as_bool().unwrap_or(false),
         first_blood_assist: p["firstBloodAssist"].as_bool().unwrap_or(false),
         first_tower: p["firstTowerKill"].as_bool().unwrap_or(false),
@@ -260,6 +263,7 @@ mod tests {
             ("quadraKills", 0),
             ("pentaKills", 0),
             ("largestMultiKill", 3),
+            ("largestKillingSpree", 13),
         ] {
             p[k] = json!(v);
         }
@@ -296,6 +300,7 @@ mod tests {
             (2, 1, 0, 0)
         );
         assert_eq!(p.largest_multi_kill, 3);
+        assert_eq!(p.largest_killing_spree, Some(13));
         assert!(p.first_blood && p.first_tower && !p.first_blood_assist);
         assert_eq!(p.primary_style, 8100);
         assert_eq!(p.perks, [8112, 8126, 8138, 8135, 8226, 8210]);
