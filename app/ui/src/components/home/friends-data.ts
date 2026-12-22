@@ -1,10 +1,13 @@
 // Ce que l'on sait des amis suivis, et le budget d'appels pour le savoir.
 //
-// Le quota Riot (100 appels par 2 min, partagé avec le crawler) impose :
-// - « en partie ? » : chaque ami au plus toutes les 2 min, et 10 vérifications
-//   au plus par fenêtre de 2 min (au-delà, les amis passent chacun leur tour) ;
-// - rang et dernière partie : un seul profil par fenêtre de 2 min, et chaque
-//   ami au plus une fois par heure.
+// Le quota Riot (100 appels par 2 min, partagé avec le crawler) impose, ces
+// vérifications étant automatiques :
+// - « en partie ? » : chaque ami au plus toutes les 2 min, et 5 vérifications
+//   au plus par fenêtre de 2 min (au-delà, les amis passent chacun leur tour),
+//   en priorité de fond côté serveur ;
+// - rang et dernière partie : un seul profil par fenêtre de 10 min, et chaque
+//   ami au plus une fois par heure ;
+// - rien tant que la fenêtre n'est pas visible.
 // L'état vit hors des composants (par pont) : changer d'écran ne relance rien.
 import type { Bridge } from "../../bridge";
 import type { Friend } from "../../generated/Friend";
@@ -14,11 +17,11 @@ import type { PlayerProfile } from "../../generated/PlayerProfile";
 import type { RankedEntry } from "../../generated/RankedEntry";
 
 export const PRESENCE_MS = 120_000;
-export const PRESENCE_BUDGET = 10;
-export const PROFILE_EVERY_MS = 120_000;
+export const PRESENCE_BUDGET = 5;
+export const PROFILE_EVERY_MS = 10 * 60_000;
 export const PROFILE_FRESH_MS = 3_600_000;
-/** Au-delà, une partie vue n'est plus annoncée (20 amis repassent toutes les 4 min). */
-const SHOWN_MS = 5 * 60_000;
+/** Au-delà, une partie vue n'est plus annoncée (20 amis repassent toutes les 8 min). */
+const SHOWN_MS = 10 * 60_000;
 
 export interface Presence {
   checkedAt: number;

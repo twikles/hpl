@@ -3,7 +3,8 @@ import { t } from "../../i18n";
 import type { Catalog } from "../../generated/Catalog";
 import { useAccounts } from "../../account";
 import AccountCard from "./AccountCard";
-import { CHEVRON, NAV_KEY_STEP } from "./keys";
+import Icon from "../Icon";
+import { NAV_KEY_STEP } from "./keys";
 import { SECTIONS, TABS, tabLabel, type Tab } from "../../tabs";
 
 interface Props {
@@ -58,7 +59,7 @@ export default function Sidebar({ tab, onTab, catalog = null }: Props) {
               onClick={() => onTab(def.id)}
             >
               <span className="nav-icon" aria-hidden="true">
-                {def.icon}
+                <Icon name={def.icon} />
               </span>
               <span className="nav-label">{tabLabel(def.labelKey)}</span>
             </button>
@@ -80,7 +81,7 @@ export default function Sidebar({ tab, onTab, catalog = null }: Props) {
         aria-label={collapsed ? t("nav.expand") : t("nav.collapse")}
         onClick={() => setCollapsed((c) => !c)}
       >
-        <span aria-hidden="true">{collapsed ? CHEVRON.expand : CHEVRON.collapse}</span>
+        <Icon name={collapsed ? "expand" : "collapse"} />
       </button>
     </nav>
   );

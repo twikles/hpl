@@ -19,7 +19,7 @@ import Friends from "../Friends";
 import Art from "./Art";
 import { splashOf } from "./dash-data";
 import DashMoments from "./DashMoments";
-import { DashChampions, DashLanes, DashMatches, DashRank } from "./DashSide";
+import { DashChampions, DashLanes, DashMatches, DashProgress, DashRank } from "./DashSide";
 import { StrongTile } from "./DashTiles";
 import DashTop from "./DashTop";
 
@@ -47,14 +47,16 @@ interface Props {
 export default function Dashboard({ profile, catalog, source, meta, onNavigate, onSearch }: Props) {
   const { queue, setQueue } = useFilters();
   const [role, setRole] = useState<Role | null>(null);
-  const history = useRecentWindow(profile.puuid, QUEUE_IDS[queue]);
+  const history = useRecentWindow(profile.puuid);
   const lp = useLp(profile.puuid);
   const account = useActiveAccount().account;
   const puuid = profile.puuid;
   const ready = history.status === "ready" ? history : null;
 
   const data = useMemo(() => {
-    const all = ready?.matches ?? [];
+    // La file se filtre sur les parties déjà chargées : changer de file ne coûte aucun appel.
+    const ids: readonly number[] | null = QUEUE_IDS[queue];
+    const all = (ready?.matches ?? []).filter((m) => ids === null || ids.includes(m.queueId));
     const window = recentMatches(all, puuid, WINDOW);
     const picked = role ? window.filter((m) => m.participants.find((p) => p.puuid === puuid)?.role === role) : window;
     return {
@@ -66,7 +68,7 @@ export default function Dashboard({ profile, catalog, source, meta, onNavigate, 
       strong: strongPoint(picked, ready?.scores, puuid),
       tiles: buildTiles(gamesOf(picked, puuid, ready?.scores)),
     };
-  }, [ready, puuid, role]);
+  }, [ready, puuid, role, queue]);
 
   const main = data.champions.top[0] ?? profile.topChampions[0];
   const region = (account?.region ?? "euw1").replace(/\d+$/, "").toUpperCase();
@@ -162,6 +164,7 @@ export default function Dashboard({ profile, catalog, source, meta, onNavigate, 
                 onOpen={() => onNavigate("history")}
               />
               <DashChampions top={data.champions.top} rest={data.champions.rest} catalog={catalog} onAll={() => onNavigate("history")} />
+              <DashProgress form={profile.recent} points={lp === null || !("points" in lp) ? null : lp.points} />
               <DashLanes roles={data.roles} />
             </>
           ) : (

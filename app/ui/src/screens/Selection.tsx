@@ -1,3 +1,4 @@
+import Icon from "../components/Icon";
 import { useEffect, useState } from "react";
 import { useBridge } from "../bridge";
 import BuildPanel from "../components/BuildPanel";
@@ -26,7 +27,7 @@ export default function Selection({ state }: { state: AppState | null }) {
     };
   }, [bridge]);
 
-  const head = <PageHead icon={"\u25ce"} title={t("tab.selection")} subtitle={t("page.selection.sub")} />;
+  const head = <PageHead icon={<Icon name="swords" size={22} />} title={t("tab.selection")} subtitle={t("page.selection.sub")} />;
   const idle = (text: string) => (
     <main className="page selection">
       {head}

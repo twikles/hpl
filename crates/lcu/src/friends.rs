@@ -104,15 +104,21 @@ impl FriendStore {
         Ok(friends)
     }
 
-    /// First backup name not taken yet.
+    /// First backup name not taken yet, else the oldest one (rotation).
     fn backup_path(&self) -> Result<PathBuf, FriendError> {
+        let name = |n| self.dir.join(format!("friends.corrupt-{n}.json"));
+        let mut oldest: Option<(SystemTime, PathBuf)> = None;
         for n in 1..=MAX_BACKUPS {
-            let path = self.dir.join(format!("friends.corrupt-{n}.json"));
+            let path = name(n);
             if !path.try_exists()? {
                 return Ok(path);
             }
+            let at = std::fs::metadata(&path)?.modified()?;
+            if oldest.as_ref().is_none_or(|(t, _)| at < *t) {
+                oldest = Some((at, path));
+            }
         }
-        Err(std::io::Error::other("trop de sauvegardes de la liste d'amis").into())
+        Ok(oldest.map_or_else(|| name(1), |(_, path)| path))
     }
 
     /// `None`: the file exists but cannot be understood.
@@ -272,5 +278,22 @@ mod tests {
         assert_eq!(list.len(), 1);
         let kept = std::fs::read_to_string(dir.0.join("friends.corrupt-1.json")).unwrap();
         assert_eq!(kept, "pas du json");
+    }
+
+    #[test]
+    fn adding_still_works_after_five_corrupt_backups() {
+        let dir = Dir::new();
+        for n in 0..7 {
+            dir.file("friends.json", &format!("pas du json {n}"));
+            let list = dir.store().add("p-1", id("Joueur"), 0).unwrap();
+            assert_eq!(list.len(), 1, "tour {n}");
+        }
+        let backups: Vec<String> = (1..=5)
+            .map(|n| {
+                std::fs::read_to_string(dir.0.join(format!("friends.corrupt-{n}.json"))).unwrap()
+            })
+            .collect();
+        assert!(backups.iter().any(|b| b == "pas du json 6"), "{backups:?}");
+        assert!(!dir.0.join("friends.corrupt-6.json").exists());
     }
 }

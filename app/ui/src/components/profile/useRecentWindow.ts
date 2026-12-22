@@ -11,42 +11,38 @@ export type RecentWindow =
   | { status: "ready"; matches: MatchSummary[]; scores: MatchScores[] };
 
 /**
- * Les dernières parties du joueur (file au choix), au moins `WINDOW` quand elles existent.
- * `queue` : identifiants de file (« Normale » en a deux), `null` = toutes.
+ * Les dernières parties du joueur, toutes files, au moins `WINDOW` quand elles existent :
+ * au plus deux pages, chargées une fois ; les files se filtrent ensuite sur place.
  */
-export function useRecentWindow(puuid: string, queue: readonly number[] | null): RecentWindow & { reload(): void } {
+export function useRecentWindow(puuid: string): RecentWindow & { reload(): void } {
   const bridge = useBridge();
   const src = useHistory(puuid);
   const [nonce, setNonce] = useState(0);
-  const key = `${puuid}:${queue?.join("+") ?? "all"}:${nonce}`;
+  const key = `${puuid}:${nonce}`;
   const [load, setLoad] = useState<RecentWindow & { key: string }>({ key, status: "loading" });
-  // Sans filtre, la première page vient de la source partagée.
-  const shared = queue === null ? src : null;
-  const sharedStatus = shared?.status ?? "ready";
-  const sharedPage = shared?.page ?? null;
+  // La première page vient de la source partagée.
+  const { status, page } = src;
   useEffect(() => {
-    if (sharedStatus === "loading") return void setLoad({ key, status: "loading" });
-    if (sharedStatus === "failed") return void setLoad({ key, status: "failed" });
+    if (status === "failed") return void setLoad({ key, status: "failed" });
+    if (status === "loading" || !page) return void setLoad({ key, status: "loading" });
     let alive = true;
     setLoad({ key, status: "loading" });
     (async () => {
-      // Une file « Normale » regroupe plusieurs identifiants : une requête chacun, fusionnées par date.
-      const pages = async (start: number | null) =>
-        Promise.all((queue ?? [null]).map((q) => bridge.getHistory(puuid, start ?? 0, q)));
-      const firsts = sharedPage ? [sharedPage] : await pages(0);
-      let matches = firsts.flatMap((p) => p.matches);
-      let scores = firsts.flatMap((p) => p.scores ?? []);
+      let matches = page.matches;
+      let scores = page.scores ?? [];
       // 20 parties par page : la seconde ne part que s'il en manque pour atteindre la fenêtre.
-      if (firsts.some((p) => p.hasMore) && gamesOf(matches, puuid).length < WINDOW) {
-        const more = await Promise.all(
-          (queue ?? [null]).map((q, i) => (firsts[i]?.hasMore ? bridge.getHistory(puuid, firsts[i]!.matches.length, q) : null)),
-        );
-        matches = matches.concat(more.flatMap((p) => p?.matches ?? []));
-        scores = scores.concat(more.flatMap((p) => p?.scores ?? []));
+      if (page.hasMore && gamesOf(matches, puuid).length < WINDOW) {
+        const more = await bridge.getHistory(puuid, matches.length, null);
+        // Une partie jouée entre les deux pages décale tout : pas de doublon.
+        const seen = new Set(matches.map((m) => m.matchId));
+        const added = more.matches.filter((m) => !seen.has(m.matchId));
+        const replaced = new Set(added.map((m) => m.matchId));
+        matches = matches.concat(added);
+        scores = scores.filter((s) => !replaced.has(s.matchId)).concat((more.scores ?? []).filter((s) => replaced.has(s.matchId)));
       }
-      return { matches: matches.sort((a, b) => b.gameCreation - a.gameCreation), scores };
+      return { matches: [...matches].sort((a, b) => b.gameCreation - a.gameCreation), scores };
     })()
-      .then(({ matches, scores }) => alive && setLoad({ key, status: "ready", matches, scores }))
+      .then((got) => alive && setLoad({ key, status: "ready", ...got }))
       .catch((err: unknown) => {
         console.error("get_history", err);
         if (alive) setLoad({ key, status: "failed" });
@@ -54,11 +50,11 @@ export function useRecentWindow(puuid: string, queue: readonly number[] | null):
     return () => {
       alive = false;
     };
-  }, [bridge, puuid, queue, key, sharedStatus, sharedPage]);
+  }, [bridge, puuid, key, status, page]);
   const reload = useCallback(() => {
-    if (queue === null) src.reload();
+    src.reload();
     setNonce((n) => n + 1);
-  }, [queue, src.reload]);
+  }, [src.reload]);
   const current: RecentWindow = load.key === key ? load : { status: "loading" };
   return { ...current, reload };
 }

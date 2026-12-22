@@ -1,3 +1,4 @@
+import Icon from "../components/Icon";
 import { useEffect, useMemo, useState } from "react";
 import { useBridge } from "../bridge";
 import EmptyBox from "../components/page/EmptyBox";
@@ -69,7 +70,7 @@ export default function TierList({ state, catalog, onSettings, onChampion }: Tab
 
   return (
     <main className="page tierlist" aria-label={t("tierlist.title")}>
-      <PageHead icon={"\u25a6"} title={t("tab.tierlist")} subtitle={t("page.tierlist.sub")}>
+      <PageHead icon={<Icon name="tierlist" size={22} />} title={t("tab.tierlist")} subtitle={t("page.tierlist.sub")}>
         {/* Le serveur ne calcule la tier list que sur la file solo/duo. */}
         <span className="head-tab">{t("page.tierlist.queue")}</span>
       </PageHead>

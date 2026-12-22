@@ -144,6 +144,8 @@ const demo: Bridge = {
   },
   onUpdate: () => () => {},
   getVersion: async () => "0.1.0",
+  isWindowVisible: async () => true,
+  onWindowVisible: () => () => {},
   checkUpdate: async () => null,
   importInvite: async () => ({ status: "imported" as const, serverUrl: settings.serverUrl }),
   installUpdate: async () => {},

@@ -94,27 +94,36 @@ describe("calcul des tuiles", () => {
 });
 
 const bridge = () => fakeBridge(null);
-const hook = (b: ReturnType<typeof bridge>, queue: readonly number[] | null = null, puuid = ME_PUUID) =>
-  renderHook(({ puuid, queue }) => useRecentWindow(puuid, queue), {
-    initialProps: { puuid, queue },
+const hook = (b: ReturnType<typeof bridge>, puuid = ME_PUUID) =>
+  renderHook(({ puuid }) => useRecentWindow(puuid), {
+    initialProps: { puuid },
     wrapper: ({ children }) => <BridgeContext.Provider value={b}>{children}</BridgeContext.Provider>,
   });
 
 describe("fenêtre des dernières parties", () => {
-  it("charge deux pages pour atteindre trente parties, la première une seule fois", async () => {
+  it("charge deux pages de toutes les files, la première une seule fois", async () => {
     const b = bridge();
     const { result } = hook(b);
     await waitFor(() => expect(result.current.status).toBe("ready"));
-    expect(b.getHistory.mock.calls.filter((c) => c[1] === 0 && c[2] === null)).toHaveLength(1);
-    expect(b.getHistory).toHaveBeenCalledWith(ME_PUUID, 20, null);
+    expect(b.getHistory.mock.calls.map((c) => [c[1], c[2]])).toEqual([
+      [0, null],
+      [20, null],
+    ]);
   });
 
-  it("la file Normale couvre 400 et 430, fusionnées", async () => {
+  it("une partie jouée entre les deux pages n'est pas comptée deux fois", async () => {
     const b = bridge();
-    const { result } = hook(b, [400, 430]);
+    const scoresFor = (m: ReturnType<typeof sampleMatch>) => ({ matchId: m.matchId, players: [] });
+    b.getHistory.mockImplementation((puuid, start) => {
+      // La seconde page recommence une partie plus tôt : tout a glissé d'un cran.
+      const page = sampleHistory(start ? start - 1 : 0, puuid);
+      return Promise.resolve({ ...page, scores: page.matches.map(scoresFor) });
+    });
+    const { result } = hook(b);
     await waitFor(() => expect(result.current.status).toBe("ready"));
-    expect(b.getHistory).toHaveBeenCalledWith(ME_PUUID, 0, 400);
-    expect(b.getHistory).toHaveBeenCalledWith(ME_PUUID, 0, 430);
+    const got = result.current.status === "ready" ? result.current : null;
+    expect(new Set(got!.matches.map((m) => m.matchId)).size).toBe(got!.matches.length);
+    expect(got!.scores).toHaveLength(got!.matches.length);
   });
 
   it("échec puis nouvel essai", async () => {
@@ -130,8 +139,8 @@ describe("fenêtre des dernières parties", () => {
     const b = bridge();
     const pending: Record<string, (p: HistoryPage) => void> = {};
     b.getHistory.mockImplementation((puuid) => new Promise<HistoryPage>((r) => (pending[puuid] = r)));
-    const { result, rerender } = hook(b, null, "p-old");
-    rerender({ puuid: "p-new", queue: null });
+    const { result, rerender } = hook(b, "p-old");
+    rerender({ puuid: "p-new" });
     await act(async () => pending["p-new"]!({ ...sampleHistory(0, "p-new"), hasMore: false }));
     await act(async () => pending["p-old"]!({ puuid: "p-old", start: 0, matches: [], hasMore: false, scores: [], average: null }));
     expect(result.current.status === "ready" && result.current.matches.length).toBe(20);

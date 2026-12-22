@@ -1,4 +1,5 @@
 // Les tuiles de la troisième rangée : méta du patch, rotation gratuite, point fort.
+import Icon from "../../Icon";
 import { pct, ROLE_LABEL } from "../../../format";
 import type { Catalog } from "../../../generated/Catalog";
 import type { ChampionRotation } from "../../../generated/ChampionRotation";
@@ -15,7 +16,7 @@ function Title({ label, onOpen }: { label: string; onOpen(): void }) {
   return (
     <button type="button" className="dbox-link" onClick={onOpen}>
       {label}
-      <span aria-hidden="true"> ↗</span>
+      <Icon name="open" size={12} />
     </button>
   );
 }

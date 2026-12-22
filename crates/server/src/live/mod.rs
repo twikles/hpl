@@ -5,10 +5,11 @@
 //! `GET /lol/spectator/v5/active-games/by-summoner/{encryptedPUUID}`;
 //! it answers 404 when the player is not in a game.
 //!
-//! Quota: 1 Riot call per game looked up, made as an interactive request
-//! (the service's client uses `Priority::Interactive`). Answers, including
-//! "not in a game", are cached for [`GAME_TTL`] so a screen polling the
-//! same player costs at most 3 calls a minute.
+//! Quota: 1 Riot call per game looked up. The live screen is an interactive
+//! request (`Priority::Interactive`); friend-list checks are automatic, so
+//! they use the background client and give up after [`PRESENCE_WAIT`].
+//! Answers, including "not in a game", are cached for [`GAME_TTL`] so a
+//! screen polling the same player costs at most 3 calls a minute.
 
 use std::sync::Arc;
 use std::time::Duration;
@@ -30,6 +31,8 @@ pub const GAME_TTL: Duration = Duration::from_secs(20);
 pub const MAX_CACHED_GAMES: usize = 512;
 /// How old an answer may be for a friend-list check (`?presence=true`).
 pub const PRESENCE_TTL: Duration = Duration::from_secs(2 * 60);
+/// Longest a friend-list check waits for its background slot.
+pub const PRESENCE_WAIT: Duration = Duration::from_secs(8);
 
 #[derive(Debug, thiserror::Error)]
 pub enum LiveError {
@@ -103,6 +106,8 @@ fn to_game(dto: CurrentGameDto) -> LiveGame {
 
 pub struct LiveService<R> {
     riot: R,
+    /// Client of the automatic friend checks (`None`: `riot`).
+    background: Option<R>,
     /// `None` = the player was not in a game (negative answers are cached too).
     games: BoundedTtl<Option<LiveGame>>,
     /// The same answers, kept [`PRESENCE_TTL`] for friend-list checks only.
@@ -122,10 +127,17 @@ impl<R: LiveApi> LiveService<R> {
     pub fn with_limits(riot: R, ttl: Duration, limits: DetailsLimits) -> Self {
         Self {
             riot,
+            background: None,
             games: BoundedTtl::new(ttl, MAX_CACHED_GAMES),
             presence: BoundedTtl::new(PRESENCE_TTL, MAX_CACHED_GAMES),
             details: DetailsState::new(limits),
         }
+    }
+
+    /// Client used by [`presence`](Self::presence), at background priority.
+    pub fn with_background(mut self, riot: R) -> Self {
+        self.background = Some(riot);
+        self
     }
 
     fn remember(&self, puuid: &str, game: Option<LiveGame>) {
@@ -143,7 +155,12 @@ impl<R: LiveApi> LiveService<R> {
                 .clone()
                 .map(Arc::new)
                 .ok_or(LiveError::NotInGame),
-            None => self.game(puuid).await,
+            None => {
+                let riot = self.background.as_ref().unwrap_or(&self.riot);
+                tokio::time::timeout(PRESENCE_WAIT, self.look_up(riot, puuid))
+                    .await
+                    .unwrap_or(Err(LiveError::RateLimited))
+            }
         }
     }
 
@@ -155,7 +172,11 @@ impl<R: LiveApi> LiveService<R> {
                 None => Err(LiveError::NotInGame),
             };
         }
-        match self.riot.current_game(puuid).await {
+        self.look_up(&self.riot, puuid).await
+    }
+
+    async fn look_up(&self, riot: &R, puuid: &str) -> Result<Arc<LiveGame>, LiveError> {
+        match riot.current_game(puuid).await {
             Ok(dto) => {
                 let game = to_game(dto);
                 self.remember(puuid, Some(game.clone()));
@@ -344,6 +365,46 @@ mod tests {
             Err(LiveError::RateLimited)
         ));
         assert_eq!(*fake.calls.lock().unwrap(), 2);
+    }
+
+    #[tokio::test]
+    async fn friend_checks_use_the_background_client() {
+        let (svc, player) = service(Err(404), Duration::from_secs(60));
+        let crawl = Arc::new(Fake::default());
+        *crawl.answer.lock().unwrap() = Some(Ok(dto()));
+        let svc = svc.with_background(crawl.clone());
+        assert_eq!(svc.presence("p1").await.unwrap().game_id, 77);
+        assert_eq!(
+            (*player.calls.lock().unwrap(), *crawl.calls.lock().unwrap()),
+            (0, 1)
+        );
+        // The live screen stays interactive.
+        assert!(matches!(svc.game("p2").await, Err(LiveError::NotInGame)));
+        assert_eq!(
+            (*player.calls.lock().unwrap(), *crawl.calls.lock().unwrap()),
+            (1, 1)
+        );
+    }
+
+    /// A call that never gets its slot in the limiter.
+    struct Queued;
+
+    impl LiveApi for Arc<Queued> {
+        async fn current_game(&self, _: &str) -> Result<CurrentGameDto, RiotError> {
+            std::future::pending().await
+        }
+        async fn mastery_of(&self, _: &str, _: u32) -> Result<MasteryDto, RiotError> {
+            std::future::pending().await
+        }
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn a_friend_check_gives_up_when_the_background_queue_is_full() {
+        let svc = LiveService::new(Arc::new(Queued)).with_background(Arc::new(Queued));
+        assert!(matches!(
+            svc.presence("p1").await,
+            Err(LiveError::RateLimited)
+        ));
     }
 
     #[tokio::test]

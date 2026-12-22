@@ -1,3 +1,4 @@
+import Icon from "../components/Icon";
 import type { ReactNode } from "react";
 import type { RiotId } from "../generated/RiotId";
 import type { Catalog } from "../generated/Catalog";
@@ -9,6 +10,7 @@ import ProfileView from "../components/profile/ProfileView";
 import EmptyBox from "../components/page/EmptyBox";
 import PageHead from "../components/page/PageHead";
 import { t } from "../i18n";
+import { sameId } from "../components/search/recent";
 import type { PlayerView } from "../player";
 
 interface Props {
@@ -31,7 +33,7 @@ export default function Profile({ player, catalog, onSearch, onBack, onNavigate 
 
   const page = (bar: ReactNode, content: ReactNode, busy?: boolean) => (
     <main className="page profile" aria-busy={busy || undefined}>
-      <PageHead icon={"\u263a"} title={t("tab.profile")} subtitle={t("page.profile.sub")} />
+      <PageHead icon={<Icon name="player" size={22} />} title={t("tab.profile")} subtitle={t("page.profile.sub")} />
       <div className="filterbar">
         {search}
         {bar}
@@ -39,6 +41,9 @@ export default function Profile({ player, catalog, onSearch, onBack, onNavigate 
       {content}
     </main>
   );
+
+  // Mon profil ouvert d'ici (rang du tableau de bord) reste le mien.
+  const own = Boolean(me && friend && sameId(me.riotId, friend));
 
   if (!friend) {
     return page(
@@ -80,11 +85,11 @@ export default function Profile({ player, catalog, onSearch, onBack, onNavigate 
     <ProfileView
       profile={profile}
       catalog={catalog}
-      source={t("profile.sourceFriend")}
+      source={t(!own ? "profile.sourceFriend" : me?.source === "client" ? "profile.sourceClient" : "profile.sourceMine")}
       note={
         profile.puuid && (
           <>
-            <FriendActions profile={profile} onNavigate={onNavigate} />
+            {!own && <FriendActions profile={profile} onNavigate={onNavigate} />}
             <PlayerNoteBox
               key={profile.puuid}
               className="card"

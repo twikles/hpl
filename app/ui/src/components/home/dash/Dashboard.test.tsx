@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { fireEvent, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it } from "vitest";
 import App from "../../../App";
@@ -59,17 +59,16 @@ describe("tableau de bord", () => {
     expect(screen.getByRole("region", { name: "Point fort" })).toHaveTextContent("88");
   });
 
-  it("une pastille de file recharge avec la file ; la Flex montre le rang flex", async () => {
+  it("changer de file filtre sur place, sans nouvel appel ; la Flex montre le rang flex", async () => {
     const b = show();
     await tiles();
+    const calls = b.getHistory.mock.calls.length;
     await userEvent.click(screen.getByRole("button", { name: "Flex" }));
-    await waitFor(() => expect(b.getHistory).toHaveBeenCalledWith(ME_PUUID, 0, 440));
     expect(screen.getByRole("region", { name: "Flexible" })).toHaveTextContent("Platine I");
+    await userEvent.click(screen.getByRole("button", { name: "ARAM" }));
     await userEvent.click(screen.getByRole("button", { name: "Normale" }));
-    await waitFor(() => {
-      expect(b.getHistory).toHaveBeenCalledWith(ME_PUUID, 0, 400);
-      expect(b.getHistory).toHaveBeenCalledWith(ME_PUUID, 0, 430);
-    });
+    await userEvent.click(screen.getByRole("button", { name: "Solo" }));
+    expect(b.getHistory.mock.calls.length).toBe(calls);
   });
 
   it("le filtre de rôle restreint les parties ; rôle jamais joué : message", async () => {
@@ -169,5 +168,24 @@ describe("tableau de bord", () => {
     await userEvent.type(field, "http://ailleurs:1234");
     await userEvent.click(screen.getByRole("button", { name: "Recharger l'écran" }));
     expect(screen.getByLabelText("Adresse du serveur")).toHaveValue("http://ailleurs:1234");
+  });
+
+  it("montre le rang flex, la forme récente et la courbe de LP", async () => {
+    show();
+    await tiles();
+    expect(screen.getByRole("region", { name: "Solo/duo" })).toHaveTextContent("Flex : Platine I");
+    const progress = screen.getByRole("region", { name: "Forme et LP" });
+    expect(progress).toHaveTextContent(/\d+ V - \d+ D/);
+    expect(await within(progress).findByRole("img", { name: /Courbe de LP/ })).toBeInTheDocument();
+  });
+
+  it("mon profil ouvert depuis le rang n'est ni « d'un ami » ni une recherche récente", async () => {
+    show();
+    await tiles();
+    await userEvent.click(screen.getByRole("button", { name: "Voir mon profil complet" }));
+    expect(await screen.findByRole("region", { name: "Courbe de LP" })).toBeInTheDocument();
+    expect(screen.queryByText(/Profil d'un ami/)).toBeNull();
+    expect(screen.queryByRole("button", { name: /Suivre/ })).toBeNull();
+    expect(localStorage.getItem("hpl.recentPlayers") ?? "").not.toContain("Lavande");
   });
 });

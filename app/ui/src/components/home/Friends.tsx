@@ -1,4 +1,5 @@
-import { useEffect, useReducer, useRef, useState } from "react";
+import Icon from "../Icon";
+import { useEffect, useLayoutEffect, useReducer, useRef, useState } from "react";
 import { useBridge } from "../../bridge";
 import { splashUrl } from "../../format";
 import type { Catalog } from "../../generated/Catalog";
@@ -14,6 +15,8 @@ import { forgetSnapshot, friendsMemory, readSnapshot, refreshFriends, shownPrese
 
 /** Rythme auquel on regarde s'il y a quelque chose à faire ; les budgets sont dans `friends-data`. */
 const TICK_MS = 15_000;
+/** Panneaux côte à côte sur le tableau de bord ; les autres sont dans la liste. */
+const PANELS = 3;
 
 /**
  * Props : le catalogue (images, noms) et les deux actions de `TabProps` pour
@@ -52,7 +55,11 @@ export default function Friends({ catalog, onSearch, onNavigate, variant }: Frie
   const [friends, setFriends] = useState<Friend[] | null>(null);
   const [failed, setFailed] = useState(false);
   const [, redraw] = useReducer((n: number) => n + 1, 0);
+  const [removeFailed, setRemoveFailed] = useState(false);
+  // Tableau de bord : la liste reste affichée quand on l'a demandée ou qu'on s'y trouve.
+  const [showList, setShowList] = useState(false);
   const listCard = useRef<HTMLElement>(null);
+  const lastFocused = useRef<Element | null>(null);
 
   useEffect(() => {
     let alive = true;
@@ -71,7 +78,10 @@ export default function Friends({ catalog, onSearch, onNavigate, variant }: Frie
   useEffect(() => {
     if (!friends?.length) return;
     let alive = true;
-    const stop = () => !alive || document.visibilityState !== "visible";
+    // La coque cache la fenêtre sans que `visibilityState` change : on le lui demande.
+    let windowShown = false;
+    let heard = false;
+    const stop = () => !alive || !windowShown || document.visibilityState !== "visible";
     const run = () => {
       redraw();
       void refreshFriends(bridge, friends, stop, () => alive && redraw());
@@ -79,8 +89,22 @@ export default function Friends({ catalog, onSearch, onNavigate, variant }: Frie
     run();
     const timer = setInterval(run, TICK_MS);
     document.addEventListener("visibilitychange", run);
+    const unlisten = bridge.onWindowVisible((v) => {
+      heard = true;
+      windowShown = v;
+      run();
+    });
+    bridge
+      .isWindowVisible()
+      .then((v) => {
+        if (!alive || heard) return;
+        windowShown = v;
+        run();
+      })
+      .catch((err: unknown) => console.error("is_window_visible", err));
     return () => {
       alive = false;
+      unlisten();
       clearInterval(timer);
       document.removeEventListener("visibilitychange", run);
     };
@@ -91,6 +115,7 @@ export default function Friends({ catalog, onSearch, onNavigate, variant }: Frie
     onNavigate(screen);
   };
   const remove = (f: Friend) => {
+    setRemoveFailed(false);
     bridge
       .removeFriend(f.puuid)
       .then((list) => {
@@ -99,7 +124,10 @@ export default function Friends({ catalog, onSearch, onNavigate, variant }: Frie
         // Le bouton « Retirer » disparaît : le clavier reste sur la carte.
         listCard.current?.focus();
       })
-      .catch((err: unknown) => console.error("remove_friend", err));
+      .catch((err: unknown) => {
+        console.error("remove_friend", err);
+        setRemoveFailed(true);
+      });
   };
 
   const memory = friendsMemory(bridge);
@@ -109,42 +137,30 @@ export default function Friends({ catalog, onSearch, onNavigate, variant }: Frie
     return game ? [{ friend, game }] : [];
   });
 
+  // Plus personne en partie : la prochaine fois, les panneaux reviennent.
+  const wasPlaying = useRef(false);
+  useEffect(() => {
+    if (wasPlaying.current && playing.length === 0) setShowList(false);
+    wasPlaying.current = playing.length > 0;
+  }, [playing.length]);
+  // Un élément qui disparaît avec le focus le laisse sur la carte.
+  useLayoutEffect(() => {
+    const was = lastFocused.current;
+    if (!was || was.isConnected || document.activeElement !== document.body) return;
+    lastFocused.current = null;
+    listCard.current?.focus();
+  });
+
   const announce = (
-    // Annonce vocale quand quelqu'un se met à jouer, sans relire les tuiles.
+    // Annonce vocale quand quelqu'un se met à jouer, sans relire les tuiles. La zone reste en place.
     <p className="sr-only" aria-live="polite">
-      {playing.length > 0 ? t("friends.playingCount", { n: playing.length }) : ""}
+      {playing.length > 0 ? t("friends.playingNames", { names: playing.map((p) => p.friend.riotId.gameName).join(", ") }) : ""}
     </p>
   );
-
-  if (variant === "dash" && playing.length > 0) {
-    const first = playing[0]!.game;
-    const elapsed = first.startedAtMs > 0 ? Math.max(0, Math.floor((now - first.startedAtMs) / 1000)) : 0;
-    return (
-      <section className="dbox dlive" aria-label={t("friends.playing")}>
-        <h2 className="dlive-badge">
-          ● {elapsed > 0 ? duration(elapsed) : t("friends.starting")} · {t("friends.playing")}
-        </h2>
-        <ul>
-          {playing.slice(0, 3).map(({ friend, game }) => {
-            const championId = game.participants.find((p) => p.puuid === friend.puuid)?.championId ?? 0;
-            return (
-              <li key={friend.puuid}>
-                <button type="button" aria-label={t("friends.watchFor", { name: idText(friend) })} onClick={() => open(friend, "live")}>
-                  <Art className="dbox-art" src={splashOf(catalog, championId, "")} />
-                  <span className="dlive-name">
-                    <strong>{friend.riotId.gameName}</strong>
-                    <small>{championName(catalog, championId, "")}</small>
-                  </span>
-                  <span className="dlive-watch">{t("friends.watch")}</span>
-                </button>
-              </li>
-            );
-          })}
-        </ul>
-        {announce}
-      </section>
-    );
-  }
+  const alert = removeFailed && <p role="alert">{t("friends.saveFailed")}</p>;
+  const live = variant === "dash" && playing.length > 0 && !showList;
+  const first = playing[0]?.game;
+  const elapsed = first && first.startedAtMs > 0 ? Math.max(0, Math.floor((now - first.startedAtMs) / 1000)) : 0;
 
   let body;
   if (failed) {
@@ -168,7 +184,7 @@ export default function Friends({ catalog, onSearch, onNavigate, variant }: Frie
     );
   } else {
     body = (
-      <ul className="friend-list" aria-label={t("friends.listAria")}>
+      <ul className="friend-list" aria-label={t("friends.listAria")} onFocus={() => setShowList(true)}>
         {friends.map((f) => {
           const snap = readSnapshot(f.puuid);
           const presence = shownPresence(memory, f.puuid, now);
@@ -206,6 +222,11 @@ export default function Friends({ catalog, onSearch, onNavigate, variant }: Frie
                     {presence.game ? t("friends.inGame") : presence.game === null ? t("friends.notInGame") : t("friends.unknown")}
                   </span>
                 )}
+                {variant === "dash" && presence?.game && (
+                  <button type="button" className="tl-sort" aria-label={t("friends.watchFor", { name: idText(f) })} onClick={() => open(f, "live")}>
+                    {t("friends.watch")}
+                  </button>
+                )}
                 {missing && (
                   <span className="muted">
                     {t("friends.missing")}{" "}
@@ -224,11 +245,57 @@ export default function Friends({ catalog, onSearch, onNavigate, variant }: Frie
 
   if (variant === "dash") {
     return (
-      <section ref={listCard} tabIndex={-1} className="dbox dfriends" aria-label={t("friends.title")}>
-        <h2>{t("friends.title")}</h2>
-        {body}
+      <div className="dfriends-slot">
         {announce}
-      </section>
+        <section
+          ref={listCard}
+          tabIndex={-1}
+          className={`dbox ${live ? "dlive" : "dfriends"}`}
+          aria-label={t(live ? "friends.playing" : "friends.title")}
+          onFocus={(e) => (lastFocused.current = e.target)}
+        >
+          <div className="dfriends-head">
+            {live ? (
+              <h2 className="dlive-badge">
+                <Icon name="live" size={11} /> {elapsed > 0 ? duration(elapsed) : t("friends.starting")} · {t("friends.playing")}
+              </h2>
+            ) : (
+              <h2>{t("friends.title")}</h2>
+            )}
+            {playing.length > 0 && (
+              <button type="button" className="dfriends-switch" onClick={() => setShowList(live)}>
+                {!live
+                  ? t("friends.playingCount", { n: playing.length })
+                  : playing.length > PANELS
+                    ? t("friends.more", { n: playing.length - PANELS })
+                    : t("friends.all")}
+              </button>
+            )}
+          </div>
+          {live ? (
+            <ul>
+              {playing.slice(0, PANELS).map(({ friend, game }) => {
+                const championId = game.participants.find((p) => p.puuid === friend.puuid)?.championId ?? 0;
+                return (
+                  <li key={friend.puuid}>
+                    <button type="button" aria-label={t("friends.watchFor", { name: idText(friend) })} onClick={() => open(friend, "live")}>
+                      <Art className="dbox-art" src={splashOf(catalog, championId, "")} />
+                      <span className="dlive-name">
+                        <strong>{friend.riotId.gameName}</strong>
+                        <small>{championName(catalog, championId, "")}</small>
+                      </span>
+                      <span className="dlive-watch">{t("friends.watch")}</span>
+                    </button>
+                  </li>
+                );
+              })}
+            </ul>
+          ) : (
+            body
+          )}
+          {alert}
+        </section>
+      </div>
     );
   }
 
@@ -248,6 +315,7 @@ export default function Friends({ catalog, onSearch, onNavigate, variant }: Frie
       <section ref={listCard} tabIndex={-1} className="card" aria-label={t("friends.title")}>
         <h2 className="label">{t("friends.title")}</h2>
         {body}
+        {alert}
       </section>
     </div>
   );

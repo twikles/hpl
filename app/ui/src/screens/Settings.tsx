@@ -1,3 +1,4 @@
+import Icon from "../components/Icon";
 import { useEffect, useState, type FormEvent } from "react";
 import { useAccounts } from "../account";
 import type { UpdateInfo } from "../bridge";
@@ -102,7 +103,7 @@ export default function Settings({ state }: { state?: AppState | null }) {
     };
   }, [bridge, revision]);
 
-  const head = <PageHead icon={"\u2699"} title={t("settings.title")} subtitle={t("page.settings.sub")} />;
+  const head = <PageHead icon={<Icon name="settings" size={22} />} title={t("settings.title")} subtitle={t("page.settings.sub")} />;
 
   if (!form) {
     return (

@@ -185,3 +185,14 @@ describe("précédent, suivant, recharger", () => {
     await waitFor(() => expect(bridge.getProfile).toHaveBeenCalledTimes(1));
   });
 });
+
+describe("recherche : amis suivis", () => {
+  it("Ctrl+K les propose", async () => {
+    const { bridge, user } = setup("selection");
+    bridge.listFriends.mockResolvedValue([
+      { puuid: "puuid-Mira", riotId: { gameName: "Mira", tagLine: "EUW" }, profileIconId: 1, addedAtMs: 0 },
+    ]);
+    await user.keyboard("{Control>}k{/Control}");
+    expect(await screen.findByRole("option", { name: /Mira#EUW.*Ami/ })).toBeInTheDocument();
+  });
+});

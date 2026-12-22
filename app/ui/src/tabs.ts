@@ -1,5 +1,6 @@
 // Registre des onglets : un écran = un fichier + une ligne ici.
 import type { ComponentType } from "react";
+import type { IconName } from "./components/Icon";
 import { t, type TKey } from "./i18n";
 import type { Catalog } from "./generated/Catalog";
 import type { AppState } from "./generated/AppState";
@@ -45,8 +46,8 @@ export interface TabDef {
   id: string;
   /** Section du menu latéral. */
   section: SectionId;
-  /** Pictogramme (un caractère) affiché quand le menu est replié. */
-  icon: string;
+  /** Icône du menu (seule visible quand il est replié) et de l'en-tête de l'écran. */
+  icon: IconName;
   /** Clé du libellé affiché dans la barre d'onglets. */
   labelKey: TKey;
   component: ComponentType<TabProps>;
@@ -59,16 +60,16 @@ export interface TabDef {
 }
 
 export const TABS = [
-  { id: "home", section: "hpl", icon: "⌂", labelKey: "tab.home", component: Home, usesPlayer: true },
-  { id: "selection", section: "game", icon: "◎", labelKey: "tab.selection", component: Selection },
-  { id: "profile", section: "players", icon: "☺", labelKey: "tab.profile", component: Profile, usesPlayer: true },
-  { id: "history", section: "players", icon: "≡", labelKey: "tab.history", component: History, usesPlayer: true },
-  { id: "tierlist", section: "hpl", icon: "▦", labelKey: "tab.tierlist", component: TierList },
-  { id: "ladder", section: "hpl", icon: "♛", labelKey: "tab.ladder", component: Ladder },
-  { id: "live", section: "game", icon: "◉", labelKey: "tab.live", component: Live, usesPlayer: true },
-  { id: "recap", section: "game", icon: "◆", labelKey: "tab.recap", component: Recap },
-  { id: "champion", section: "hpl", icon: "♞", labelKey: "tab.champion", component: Champion, hidden: true, parent: "tierlist" },
-  { id: "settings", section: "players", icon: "⚙", labelKey: "tab.settings", component: Settings },
+  { id: "home", section: "hpl", icon: "dashboard", labelKey: "tab.home", component: Home, usesPlayer: true },
+  { id: "selection", section: "game", icon: "swords", labelKey: "tab.selection", component: Selection },
+  { id: "profile", section: "players", icon: "player", labelKey: "tab.profile", component: Profile, usesPlayer: true },
+  { id: "history", section: "players", icon: "history", labelKey: "tab.history", component: History, usesPlayer: true },
+  { id: "tierlist", section: "hpl", icon: "tierlist", labelKey: "tab.tierlist", component: TierList },
+  { id: "ladder", section: "hpl", icon: "trophy", labelKey: "tab.ladder", component: Ladder },
+  { id: "live", section: "game", icon: "live", labelKey: "tab.live", component: Live, usesPlayer: true },
+  { id: "recap", section: "game", icon: "recap", labelKey: "tab.recap", component: Recap },
+  { id: "champion", section: "hpl", icon: "champion", labelKey: "tab.champion", component: Champion, hidden: true, parent: "tierlist" },
+  { id: "settings", section: "players", icon: "settings", labelKey: "tab.settings", component: Settings },
 ] as const satisfies readonly TabDef[];
 
 export type Tab = (typeof TABS)[number]["id"];

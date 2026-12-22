@@ -26,6 +26,9 @@ import type { Settings } from "./generated/Settings";
 import { sampleCatalog, sampleHistory, sampleHome, sampleLadder, sampleLp, samplePatchChanges, sampleRotation, sampleProfile, sampleSettings, sampleTierlist } from "./fixtures";
 
 export type FakeBridge = Bridge & {
+  /** Fenêtre cachée ou réaffichée par la coque. */
+  emitVisible(v: boolean): void;
+  isWindowVisible: ReturnType<typeof vi.fn<() => Promise<boolean>>>;
   emit(s: AppState): void;
   emitUpdate(u: UpdateInfo): void;
   emitRecap(r: Recap | null): void;
@@ -96,6 +99,7 @@ export function fakeBridge(
   // Amis suivis : même principe, la liste vit dans le faux pont.
   let friends: Friend[] = [];
   const listeners = new Set<(s: AppState) => void>();
+  const visibleListeners = new Set<(v: boolean) => void>();
   const updateListeners = new Set<(u: UpdateInfo) => void>();
   const recapListeners = new Set<(r: Recap | null) => void>();
   let current = initial;
@@ -111,6 +115,14 @@ export function fakeBridge(
     },
     emitUpdate(u) {
       updateListeners.forEach((cb) => cb(u));
+    },
+    isWindowVisible: vi.fn(() => Promise.resolve(true)),
+    onWindowVisible(cb) {
+      visibleListeners.add(cb);
+      return () => visibleListeners.delete(cb);
+    },
+    emitVisible(v) {
+      visibleListeners.forEach((cb) => cb(v));
     },
     onRecap(cb) {
       recapListeners.add(cb);

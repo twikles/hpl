@@ -1,3 +1,4 @@
+import Icon from "../components/Icon";
 import { useEffect, useState } from "react";
 import { useBridge } from "../bridge";
 import ChampRow from "../components/ladder/ChampRow";
@@ -70,7 +71,7 @@ export default function Ladder({ catalog, onSearch, onNavigate, onSettings }: Ta
 
   return (
     <main className="page ladder" aria-label={t("ladder.title")}>
-      <PageHead icon={"\u265b"} title={t("tab.ladder")} subtitle={t("page.ladder.sub")}>
+      <PageHead icon={<Icon name="trophy" size={22} />} title={t("tab.ladder")} subtitle={t("page.ladder.sub")}>
         <div className="head-tabs" role="group" aria-label={t("ladder.queues")}>
           {QUEUES.map((q) => (
             <button key={q.id} type="button" aria-pressed={queue === q.id} onClick={() => setQueue(q.id)}>

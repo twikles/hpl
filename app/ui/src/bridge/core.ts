@@ -29,6 +29,10 @@ export interface CoreBridge {
   importInvite(link: string, confirmed: boolean): Promise<InviteResult>;
   /** Version de l'application installée. */
   getVersion(): Promise<string>;
+  /** La fenêtre est-elle affichée (ni cachée dans la zone de notification, ni réduite) ? */
+  isWindowVisible(): Promise<boolean>;
+  /** Évènement `hpl://visible`. */
+  onWindowVisible(cb: (visible: boolean) => void): () => void;
   /** Évènement `hpl://update` : une mise à jour a été trouvée. */
   onUpdate(cb: (u: UpdateInfo) => void): () => void;
   /** Recherche une mise à jour ; rejette avec un message français. */
@@ -64,6 +68,8 @@ export const coreBridge: CoreBridge = {
   setSettings: (settings) => invoke<void>("set_settings", { settings }),
   importInvite: (link, confirmed) => invoke<InviteResult>("import_invite", { link, confirmed }),
   getVersion: () => getVersion(),
+  isWindowVisible: () => invoke<boolean>("is_window_visible"),
+  onWindowVisible: (cb) => subscribe<boolean>("hpl://visible", cb),
   checkUpdate: () => invoke<UpdateInfo | null>("check_update"),
   installUpdate: () => invoke<void>("install_update"),
 };

@@ -1,3 +1,4 @@
+import Icon from "../components/Icon";
 import { useEffect, useState } from "react";
 import { useBridge } from "../bridge";
 import BuildPanel from "../components/BuildPanel";
@@ -65,7 +66,7 @@ export default function Champion({ state, catalog, championId, onNavigate }: Tab
   if (championId === null) {
     return (
       <main className="page champion" aria-label={t("tab.champion")}>
-        <PageHead icon={"\u265e"} title={t("page.champion.title")} subtitle={t("page.champion.sub")} />
+        <PageHead icon={<Icon name="champion" size={22} />} title={t("page.champion.title")} subtitle={t("page.champion.sub")} />
         <EmptyBox>
           <p role="status">{t("champpage.none")}</p>
         </EmptyBox>
@@ -83,7 +84,7 @@ export default function Champion({ state, catalog, championId, onNavigate }: Tab
 
   return (
     <main className="page champion" aria-label={name}>
-      <PageHead icon={img ? <img src={img} alt="" width="36" height="36" /> : "\u265e"} title={name} subtitle={t("page.champion.sub")}>
+      <PageHead icon={img ? <img src={img} alt="" width="36" height="36" /> : <Icon name="champion" size={22} />} title={name} subtitle={t("page.champion.sub")}>
         <button type="button" className="seg" onClick={() => onNavigate("tierlist")}>
           {t("champpage.back")}
         </button>
