@@ -2604,3 +2604,5 @@ button.gd-name:hover { color: var(--acc); }
 /* ---- Collection : images des wards, grisées tant qu'on ne les a pas ---- */
 .col-ward img { width: 62%; min-height: 0; flex: 1; object-fit: contain; }
 .col-ward.missing img { filter: grayscale(1); opacity: 0.45; }
+/* En petite fenêtre, le rang passe à la ligne plutôt que d'être coupé. */
+.app .sidebar .acc-rank { white-space: normal; line-height: 1.2; text-wrap: balance; }
