@@ -1206,3 +1206,26 @@ select.text-input { font-family: inherit; color: inherit; cursor: pointer; }
 .note-error { margin: 0; }
 .note-actions { display: flex; flex-wrap: wrap; gap: 8px; }
 .note-actions .seg { min-height: 30px; }
+
+/* ---- Amis suivis ---- */
+.friends { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+.friends .label { margin: 0 0 10px; }
+.friends ul { list-style: none; margin: 0; padding: 0; }
+.friend-tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 4px; }
+.friend-tile { position: relative; min-height: 170px; display: flex; align-items: flex-end; overflow: hidden; border-radius: 8px; background: var(--panel2); }
+.friend-tile img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: top center; }
+/* Voile sous le texte : lisible quel que soit le visuel. */
+.friend-tile-text { position: relative; width: 100%; display: flex; flex-direction: column; align-items: flex-start; gap: 2px; padding: 40px 12px 12px; font-size: 13px; background: linear-gradient(180deg, transparent, var(--bg-72) 40px, var(--bg) 100%); }
+.friend-clock { position: absolute; z-index: 1; top: 8px; left: 12px; padding: 2px 8px; border-radius: 10px; background: var(--bg-72); font-size: 12px; }
+.friend-watch { margin-top: 6px; min-height: 30px; background: var(--acc); border-color: var(--acc); color: var(--on-acc); }
+.friend-watch:hover:not(:disabled) { color: var(--on-acc); }
+.friend-row { display: flex; align-items: center; gap: 10px; padding: 8px 0; font-size: 13px; }
+.friend-row + .friend-row { border-top: 1px solid var(--line); }
+.friend-row img { width: 36px; height: 36px; border-radius: 8px; }
+.friend-id, .friend-last { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.friend-id { flex: 1; align-items: flex-start; overflow-wrap: anywhere; }
+.friend-id button, .friend-last button { min-height: 24px; }
+.friend-last { align-items: flex-end; text-align: right; }
+.friend-on { color: var(--acc); font-weight: 700; }
+.friend-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.friend-actions .note-error { flex-basis: 100%; }
