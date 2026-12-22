@@ -1,3 +1,4 @@
+import GameIcon from "../components/GameIcon";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useBridge } from "../bridge";
 import { BLUE, RED, bansOf, clock, rankText, team } from "../components/live/live-format";
@@ -27,7 +28,7 @@ function Player({ p, details, catalog, onOpen }: { p: LiveParticipant; details: 
   const name = p.riotId ? `${p.riotId.gameName}#${p.riotId.tagLine}` : null;
   return (
     <li className="live-player">
-      {img ? <img src={img} alt="" width="36" height="36" /> : <span className="tl-noimg" aria-hidden="true" />}
+      <GameIcon src={img || undefined} fallback={<span className="tl-noimg" aria-hidden="true" />} />
       <span className="live-id">
         <strong>{champ}</strong>
         {p.bot ? (
@@ -47,8 +48,7 @@ function Player({ p, details, catalog, onOpen }: { p: LiveParticipant; details: 
           {d?.solo ? rankText(d.solo) : d && !details?.partial ? t("account.unranked") : "\u2014"}
           {d?.mastery && (
             <span className="muted">
-              {" "}
-              {"\u00b7"} {t("live.mastery", { level: d.mastery.level, points: count(d.mastery.points) })}
+              {t("live.mastery", { level: d.mastery.level, points: count(d.mastery.points) })}
             </span>
           )}
         </span>

@@ -1,3 +1,4 @@
+import GameIcon from "../GameIcon";
 import { useBridge } from "../../bridge";
 import type { Catalog } from "../../generated/Catalog";
 import { t } from "../../i18n";
@@ -15,7 +16,7 @@ function Champs({ ids, catalog, label }: { ids: number[]; catalog: Catalog | nul
           const img = championImage(catalog, id, "");
           return (
             <li key={id} className="rot-champ">
-              {img ? <img src={img} alt="" width="32" height="32" /> : <span className="tl-noimg" aria-hidden="true" />}
+              <GameIcon src={img || undefined} fallback={<span className="tl-noimg" aria-hidden="true" />} />
               <span>{name}</span>
             </li>
           );
