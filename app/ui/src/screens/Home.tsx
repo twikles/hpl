@@ -41,6 +41,7 @@ export default function Home({ state, player, catalog, onSettings, onNavigate }:
   const failed = load.status === "failed";
   return (
     <main className="home" aria-label={t("home.title")}>
+      <h1 className="sr-only">{t("tab.home")}</h1>
       <MeSection player={player} active={account} catalog={catalog} onSettings={onSettings} onNavigate={onNavigate} />
       <div className="home-grid home-side">
         <MetaCard home={home} failed={failed} catalog={catalog} onSettings={onSettings} onNavigate={onNavigate} />

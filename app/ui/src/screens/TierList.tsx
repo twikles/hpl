@@ -67,6 +67,7 @@ export default function TierList({ state, catalog, onSettings, onChampion }: Tab
 
   return (
     <main className="tierlist" aria-label={t("tierlist.title")}>
+      <h1 className="sr-only">{t("tab.tierlist")}</h1>
       <section className="card tl-bar" aria-label={t("tierlist.filters")}>
         <div className="tl-roles" role="group" aria-label={t("tierlist.roles")}>
           <button type="button" className="seg" aria-pressed={role === null} onClick={() => setRole(null)}>

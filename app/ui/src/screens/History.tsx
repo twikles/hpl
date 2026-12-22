@@ -213,6 +213,7 @@ export default function History({ player, catalog, onSearch, onBack, onSettings 
 
   return (
     <main className="history">
+      <h1 className="sr-only">{t("tab.history")}</h1>
       <div className="profile-bar">
         {search}
         {profile && player.status === "ready" && (

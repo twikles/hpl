@@ -268,9 +268,8 @@ h1, h2, p { margin: 0; }
   flex: 1;
   padding: 10px 14px;
   border: 1px solid var(--line2);
-  border-left: 2px solid var(--acc);
   border-radius: 6px;
-  background: linear-gradient(90deg, var(--acc-06), var(--panel) 40%);
+  background: var(--panel);
   box-shadow: var(--card);
   font-size: 13px;
   color: var(--text2);

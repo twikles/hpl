@@ -62,6 +62,7 @@ export default function Ladder({ catalog, onSearch, onNavigate, onSettings }: Ta
 
   return (
     <main className="ladder" aria-label={t("ladder.title")}>
+      <h1 className="sr-only">{t("tab.ladder")}</h1>
       <section className="card tl-bar">
         <div className="tl-roles" role="group" aria-label={t("ladder.queues")}>
           {QUEUES.map((q) => (
