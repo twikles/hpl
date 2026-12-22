@@ -23,4 +23,8 @@ winRateDelta: number | null,
 /**
  * Écart de pickrate avec le patch précédent ; `null` comme ci-dessus.
  */
-pickRateDelta: number | null, };
+pickRateDelta: number | null, 
+/**
+ * Couple champion/rôle trop peu joué pour le classement, ajouté à la demande.
+ */
+offMeta: boolean, };

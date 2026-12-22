@@ -554,6 +554,38 @@ pub struct Catalog {
     pub rune_names: HashMap<u32, String>,
     #[ts(type = "Record<number, string>")]
     pub rune_icons: HashMap<u32, String>,
+    /// Arbres de runes, dans l'ordre du jeu.
+    #[serde(default)]
+    pub rune_trees: Vec<RuneTree>,
+    /// Prix total des objets, en or.
+    #[serde(default)]
+    #[ts(type = "Record<number, number>")]
+    pub item_gold: HashMap<u32, u32>,
+    /// Description des objets (statistiques et passifs), texte sans balises.
+    #[serde(default)]
+    #[ts(type = "Record<number, string>")]
+    pub item_texts: HashMap<u32, String>,
+}
+
+/// Un arbre de runes : ses lignes, la première étant les runes clés.
+#[derive(Serialize, Deserialize, Clone, Debug, Default, PartialEq, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export, export_to = "../../../app/ui/src/generated/")]
+pub struct RuneTree {
+    pub id: u32,
+    pub slots: Vec<Vec<u32>>,
+}
+
+/// Une capacité d'un champion (Data Dragon).
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export, export_to = "../../../app/ui/src/generated/")]
+pub struct Ability {
+    /// `P`, `Q`, `W`, `E` ou `R`.
+    pub key: String,
+    pub name: String,
+    pub description: String,
+    pub image: String,
 }
 
 #[cfg(test)]

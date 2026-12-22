@@ -9,7 +9,10 @@ use axum::extract::{Path, Query, State};
 use axum::response::{IntoResponse, Response};
 use axum::routing::get;
 use axum::{Json, Router};
-use hpl_shared::{ChampionTrend, MatchupsResponse, RankAverages, Role};
+use hpl_shared::{
+    ChampionDetails, ChampionSynergies, ChampionTrend, DayPoint, DuoResponse, MatchupsResponse,
+    RankAverages, Role, Synergy, TierRange,
+};
 
 use super::meta::{known_patches, parse_range, previous_of};
 use super::{ApiError, AppDeps};
@@ -26,6 +29,9 @@ pub struct ChampionCaches {
     pub trends: TtlCache<ChampionTrend>,
     pub matchups: TtlCache<MatchupsResponse>,
     pub averages: TtlCache<RankAverages>,
+    pub details: TtlCache<ChampionDetails>,
+    pub synergies: TtlCache<ChampionSynergies>,
+    pub duos: TtlCache<DuoResponse>,
 }
 
 pub fn routes() -> Router<AppDeps> {
@@ -33,6 +39,8 @@ pub fn routes() -> Router<AppDeps> {
         .route("/champion/{id}/patches", get(patches))
         .route("/champion/{id}/matchups", get(matchups))
         .route("/champion/{id}/averages", get(averages_of))
+        .route("/champion/{id}/details", get(details_of))
+        .route("/champion/{id}/synergies", get(synergies_of))
 }
 
 fn parse_champion(id: &str) -> Result<u32, Response> {
@@ -289,4 +297,204 @@ async fn averages_of(
     let resp = Arc::new(resp);
     deps.stats.champions.averages.put(key, resp.clone());
     Ok(Json((*resp).clone()))
+}
+
+/// Days shown on the daily curves.
+const DAYS: u32 = 30;
+
+/// The patch and role a champion page reads: the current patch, or the previous
+/// one when this one has too few games of the champion (rule of [`matchups`]).
+struct Pool {
+    patch: String,
+    role: Role,
+    from_previous_patch: bool,
+    rows: Vec<crate::types::BuildRow>,
+}
+
+fn pool(
+    repo: &crate::db::Repo,
+    current: Option<String>,
+    champion_id: u32,
+    role: Option<Role>,
+    range: TierRange,
+    min_games: u32,
+) -> Result<Option<Pool>, ApiError> {
+    let known = known_patches(repo)?;
+    let patch = match current {
+        Some(c) if known.contains(&c) => c,
+        _ => match known.first() {
+            Some(p) => p.clone(),
+            None => return Ok(None),
+        },
+    };
+    let previous = previous_of(&patch, &known);
+    let role = match role {
+        Some(r) => r,
+        None => {
+            let found = match repo.most_played_role(&patch, champion_id, range)? {
+                Some(r) => Some(r),
+                None => previous
+                    .as_deref()
+                    .map(|p| repo.most_played_role(p, champion_id, range))
+                    .transpose()?
+                    .flatten(),
+            };
+            match found {
+                Some(r) => r,
+                None => return Ok(None),
+            }
+        }
+    };
+    let mut rows = repo.builds_for(&patch, champion_id, Some(role), range)?;
+    let (mut used, mut from_previous) = (patch, false);
+    if rows.len() < min_games as usize {
+        if let Some(prev) = previous {
+            let before = repo.builds_for(&prev, champion_id, Some(role), range)?;
+            if before.len() > rows.len() {
+                rows = before;
+                used = prev;
+                from_previous = true;
+            }
+        }
+    }
+    Ok((!rows.is_empty()).then_some(Pool {
+        patch: used,
+        role,
+        from_previous_patch: from_previous,
+        rows,
+    }))
+}
+
+fn no_data() -> Response {
+    (
+        axum::http::StatusCode::NOT_FOUND,
+        Json(serde_json::json!({ "error": "no_data" })),
+    )
+        .into_response()
+}
+
+/// Shared shape of the two routes below: parse, cache, read off the async
+/// workers, `404 no_data` when the champion has no stored game.
+async fn champion_answer<T, F, C>(
+    deps: AppDeps,
+    id: String,
+    q: HashMap<String, String>,
+    cache: C,
+    read: F,
+) -> Result<Json<T>, Response>
+where
+    T: Clone + Send + Sync + 'static,
+    C: Fn(&ChampionCaches) -> &TtlCache<T>,
+    F: FnOnce(&crate::db::Repo, u32, Pool, TierRange) -> Result<T, ApiError> + Send + 'static,
+{
+    let champion_id = parse_champion(&id)?;
+    let role = parse_role(&q)?;
+    let range = parse_range(&q)?;
+    let current = deps
+        .ddragon
+        .current_patch()
+        .await
+        .ok()
+        .filter(|p| !p.is_empty());
+    let key = format!("{current:?}|{champion_id}|{role:?}|{range:?}");
+    if let Some(hit) = cache(&deps.stats.champions).get(&key) {
+        return Ok(Json((*hit).clone()));
+    }
+    let repo = deps.repo.clone();
+    let min_games = deps.cfg.min_games;
+    let out = tokio::task::spawn_blocking(move || {
+        match pool(&repo, current, champion_id, role, range, min_games)? {
+            Some(p) => read(&repo, champion_id, p, range).map(Some),
+            None => Ok(None),
+        }
+    })
+    .await
+    .map_err(|e| ApiError::from(e).into_response())?
+    .map_err(IntoResponse::into_response)?;
+    let out = Arc::new(out.ok_or_else(no_data)?);
+    cache(&deps.stats.champions).put(key, out.clone());
+    Ok(Json((*out).clone()))
+}
+
+/// `GET /v1/champion/{id}/details?role=&tier=&max=`.
+async fn details_of(
+    State(deps): State<AppDeps>,
+    Path(id): Path<String>,
+    Query(q): Query<HashMap<String, String>>,
+) -> Result<Json<ChampionDetails>, Response> {
+    champion_answer(
+        deps,
+        id,
+        q,
+        |c| &c.details,
+        |repo, champion_id, pool, range| {
+            let daily = repo
+                .day_counts(champion_id, pool.role, range, DAYS)?
+                .into_iter()
+                .map(|d| {
+                    let per = |n: u64, of: u64| n as f64 / of.max(1) as f64;
+                    DayPoint {
+                        day: d.day * 86_400_000,
+                        patch: d.patch,
+                        games: u32::try_from(d.games).unwrap_or(u32::MAX),
+                        win_rate: per(d.wins, d.games),
+                        pick_rate: per(d.games, d.matches),
+                        ban_rate: per(d.bans, d.matches),
+                    }
+                })
+                .collect();
+            Ok(ChampionDetails {
+                champion_id,
+                role: Some(pool.role),
+                patch: pool.patch,
+                from_previous_patch: pool.from_previous_patch,
+                bracket: range.min,
+                bracket_max: range.max,
+                daily,
+                ..crate::details::tables(&pool.rows)
+            })
+        },
+    )
+    .await
+}
+
+/// `GET /v1/champion/{id}/synergies?role=&tier=&max=`: best allies.
+async fn synergies_of(
+    State(deps): State<AppDeps>,
+    Path(id): Path<String>,
+    Query(q): Query<HashMap<String, String>>,
+) -> Result<Json<ChampionSynergies>, Response> {
+    champion_answer(
+        deps,
+        id,
+        q,
+        |c| &c.synergies,
+        |repo, champion_id, pool, range| {
+            let mut partners: Vec<Synergy> = repo
+                .ally_counts(&pool.patch, champion_id, pool.role, range)?
+                .into_iter()
+                .filter(|p| p.games >= crate::matchups::MIN_PAIR_GAMES)
+                .map(|p| Synergy {
+                    champion_id: p.second,
+                    role: p.second_role,
+                    games: u32::try_from(p.games).unwrap_or(u32::MAX),
+                    win_rate: p.wins as f64 / p.games as f64,
+                })
+                .collect();
+            partners.sort_by(|a, b| {
+                b.win_rate
+                    .total_cmp(&a.win_rate)
+                    .then(b.games.cmp(&a.games))
+                    .then(a.champion_id.cmp(&b.champion_id))
+            });
+            Ok(ChampionSynergies {
+                champion_id,
+                role: pool.role,
+                patch: pool.patch,
+                from_previous_patch: pool.from_previous_patch,
+                partners,
+            })
+        },
+    )
+    .await
 }

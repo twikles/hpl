@@ -1,0 +1,194 @@
+//! Tables of a champion's build page, computed from its stored builds.
+
+use std::collections::BTreeMap;
+
+use hpl_shared::{ChampionDetails, DurationPoint, Rated};
+
+use crate::types::BuildRow;
+
+/// Longest list returned.
+pub const TOP: usize = 8;
+
+/// `(games, wins)` per distinct value, most played first (ties: smallest value).
+fn count<T: Ord + Clone>(values: impl Iterator<Item = (T, bool)>) -> Vec<Rated<T>> {
+    let mut groups: BTreeMap<T, (u32, u32)> = BTreeMap::new();
+    for (value, win) in values {
+        let g = groups.entry(value).or_default();
+        g.0 += 1;
+        g.1 += u32::from(win);
+    }
+    let mut out: Vec<Rated<T>> = groups
+        .into_iter()
+        .map(|(value, (games, wins))| Rated {
+            value,
+            games,
+            win_rate: f64::from(wins) / f64::from(games),
+        })
+        .collect();
+    out.sort_by_key(|r| std::cmp::Reverse(r.games)); // stable: ties keep value order
+    out
+}
+
+fn top<T: Ord + Clone>(values: impl Iterator<Item = (T, bool)>) -> Vec<Rated<T>> {
+    let mut all = count(values);
+    all.truncate(TOP);
+    all
+}
+
+/// Lower bound of the duration bucket, in minutes.
+fn bucket(seconds: u32) -> u32 {
+    (seconds / 60 / 5 * 5).clamp(15, 40)
+}
+
+/// Fills every table that only needs the champion's own builds.
+pub fn tables(rows: &[BuildRow]) -> ChampionDetails {
+    let core = |n: usize| {
+        top(rows
+            .iter()
+            .filter(move |r| r.core_items.len() >= n)
+            .map(move |r| (r.core_items[..n].to_vec(), r.win)))
+    };
+    let skill = |o: [hpl_shared::Skill; 3]| o.map(|s| format!("{s:?}")).concat();
+    let orders: BTreeMap<String, [hpl_shared::Skill; 3]> = rows
+        .iter()
+        .map(|r| (skill(r.skill_max_order), r.skill_max_order))
+        .collect();
+    let mut durations: BTreeMap<u32, (u32, u32)> = BTreeMap::new();
+    for r in rows {
+        if let Some(d) = r.extra.duration_s {
+            let g = durations.entry(bucket(d)).or_default();
+            g.0 += 1;
+            g.1 += u32::from(r.win);
+        }
+    }
+    ChampionDetails {
+        games: u32::try_from(rows.len()).unwrap_or(u32::MAX),
+        perks: count(
+            rows.iter()
+                .flat_map(|r| r.perk_ids.iter().map(move |p| (*p, r.win))),
+        ),
+        shards: (0..3)
+            .map(|i| {
+                count(
+                    rows.iter()
+                        .filter_map(|r| Some((*r.shard_ids.get(i)?, r.win))),
+                )
+            })
+            .collect(),
+        spells: top(rows.iter().map(|r| (r.spells, r.win))),
+        skill_orders: top(rows.iter().map(|r| (skill(r.skill_max_order), r.win)))
+            .into_iter()
+            .map(|g| Rated {
+                value: orders[&g.value],
+                games: g.games,
+                win_rate: g.win_rate,
+            })
+            .collect(),
+        boots: top(rows.iter().filter_map(|r| Some((r.boots?, r.win)))),
+        start_items: top(rows
+            .iter()
+            .filter(|r| !r.start_items.is_empty())
+            .map(|r| (r.start_items.clone(), r.win))),
+        item_pairs: core(2),
+        item_triples: core(3),
+        item_slots: (0..3)
+            .map(|i| {
+                top(rows
+                    .iter()
+                    .filter_map(|r| Some((*r.core_items.get(i)?, r.win))))
+            })
+            .collect(),
+        by_duration: durations
+            .into_iter()
+            .map(|(from_min, (games, wins))| DurationPoint {
+                from_min,
+                games,
+                win_rate: f64::from(wins) / f64::from(games),
+            })
+            .collect(),
+        ..ChampionDetails::default()
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use hpl_shared::{Role, Skill::*};
+
+    fn row(win: bool, core: &[u32], boots: u32, minutes: u32) -> BuildRow {
+        BuildRow {
+            match_id: "m".into(),
+            patch: "26.10".into(),
+            champion_id: 103,
+            role: Role::Mid,
+            win,
+            primary_style_id: 8100,
+            sub_style_id: 8200,
+            perk_ids: vec![1, 2, 3, 4, 5, 6],
+            shard_ids: vec![5008, 5008, 5011],
+            spells: [4, 14],
+            start_items: vec![1056, 2003],
+            core_items: core.to_vec(),
+            core_times_min: vec![],
+            boots: Some(boots),
+            skill_path: vec![Q, W, E],
+            skill_max_order: [Q, E, W],
+            extra: crate::types::BuildExtra {
+                duration_s: Some(minutes * 60),
+                ..Default::default()
+            },
+        }
+    }
+
+    #[test]
+    fn counts_items_by_slot_and_by_set() {
+        let rows = [
+            row(true, &[10, 20, 30], 3020, 18),
+            row(false, &[10, 20, 31], 3020, 27),
+            row(true, &[11, 20], 3111, 52),
+        ];
+        let t = tables(&rows);
+        assert_eq!(t.games, 3);
+        assert_eq!(t.item_slots.len(), 3);
+        assert_eq!(
+            (t.item_slots[0][0].value, t.item_slots[0][0].games),
+            (10, 2)
+        );
+        assert!((t.item_slots[0][0].win_rate - 0.5).abs() < 1e-9);
+        // A set needs all its items: the third game has no triple.
+        assert_eq!(t.item_pairs[0].value, vec![10, 20]);
+        assert_eq!(t.item_triples.len(), 2);
+        assert_eq!((t.boots[0].value, t.boots[0].games), (3020, 2));
+        assert_eq!((t.spells[0].value, t.spells[0].games), ([4, 14], 3));
+        assert_eq!(t.skill_orders[0].value, [Q, E, W]);
+        assert_eq!(t.start_items[0].value, vec![1056, 2003]);
+    }
+
+    #[test]
+    fn counts_each_rune_and_each_shard_row() {
+        let mut other = row(false, &[], 3020, 30);
+        other.perk_ids[0] = 9;
+        let t = tables(&[row(true, &[], 3020, 30), other]);
+        let perk = |id| t.perks.iter().find(|p| p.value == id).map(|p| p.games);
+        assert_eq!((perk(2), perk(1), perk(9)), (Some(2), Some(1), Some(1)));
+        assert_eq!(t.shards.len(), 3);
+        assert_eq!((t.shards[2][0].value, t.shards[2][0].games), (5011, 2));
+    }
+
+    #[test]
+    fn groups_games_by_duration() {
+        let t = tables(&[
+            row(true, &[], 1, 14),
+            row(false, &[], 1, 19),
+            row(true, &[], 1, 26),
+            row(true, &[], 1, 55),
+        ]);
+        let got: Vec<(u32, u32)> = t
+            .by_duration
+            .iter()
+            .map(|p| (p.from_min, p.games))
+            .collect();
+        assert_eq!(got, [(15, 2), (25, 1), (40, 1)]);
+        assert!((t.by_duration[0].win_rate - 0.5).abs() < 1e-9);
+    }
+}

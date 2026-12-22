@@ -5,6 +5,7 @@ pub mod config;
 pub mod crawler;
 pub mod db;
 pub mod ddragon;
+pub mod details;
 pub mod home;
 pub mod http;
 pub mod ladder;

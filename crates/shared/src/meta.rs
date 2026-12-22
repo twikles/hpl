@@ -38,6 +38,9 @@ pub struct TierEntry {
     /// Écart de pickrate avec le patch précédent ; `null` comme ci-dessus.
     #[serde(default)]
     pub pick_rate_delta: Option<f64>,
+    /// Couple champion/rôle trop peu joué pour le classement, ajouté à la demande.
+    #[serde(default)]
+    pub off_meta: bool,
 }
 
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq, TS)]
