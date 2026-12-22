@@ -114,4 +114,15 @@ describe("pont Tauri : évènements", () => {
     await Promise.resolve();
     expect(unlisten).toHaveBeenCalledTimes(1);
   });
+
+  it("commandes champion : championId + filtres", async () => {
+    await bridge.getChampionStats(103, "mid", "GOLD", null);
+    await bridge.getChampionPatches(103, null, null, null);
+    await bridge.getChampionMatchups(103, "mid", "GOLD", "PLATINUM");
+    expect(invoke.mock.calls).toEqual([
+      ["get_champion_stats", { championId: 103, role: "mid", tier: "GOLD", max: null }],
+      ["get_champion_patches", { championId: 103, role: null, tier: null, max: null }],
+      ["get_champion_matchups", { championId: 103, role: "mid", tier: "GOLD", max: "PLATINUM" }],
+    ]);
+  });
 });

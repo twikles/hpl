@@ -268,3 +268,121 @@ async fn live_players_reads_the_details() {
     assert!(d.partial);
     assert_eq!(d.players[0].mastery.unwrap().points, 0);
 }
+
+fn trend() -> serde_json::Value {
+    serde_json::json!({
+        "championId": 103, "role": "mid", "bracket": "GOLD", "bracketMax": null,
+        "points": [{"patch": "26.9", "games": 50, "winRate": 0.51, "pickRate": 0.04,
+                    "banRate": 0.02, "lowData": false}]
+    })
+}
+
+#[tokio::test]
+async fn champion_routes_send_the_id_and_the_filters() {
+    let server = MockServer::start().await;
+    Mock::given(method("GET"))
+        .and(path("/v1/champion/103/patches"))
+        .and(query_param("role", "mid"))
+        .and(query_param("tier", "GOLD"))
+        .and(header(API_KEY_HEADER, "k"))
+        .respond_with(ResponseTemplate::new(200).set_body_json(trend()))
+        .expect(1)
+        .mount(&server)
+        .await;
+    Mock::given(method("GET"))
+        .and(path("/v1/champion/103/matchups"))
+        .and(query_param("max", "PLATINUM"))
+        .respond_with(ResponseTemplate::new(200).set_body_json(serde_json::json!({
+            "championId": 103, "role": "mid", "patch": "26.10", "bracket": "GOLD",
+            "bracketMax": "PLATINUM", "games": 0, "matchups": []
+        })))
+        .expect(1)
+        .mount(&server)
+        .await;
+    let c = client(&server.uri(), "k");
+    let t = c
+        .champion_patches(103, Some("mid"), Some("GOLD"), None)
+        .await
+        .unwrap();
+    assert_eq!(t.points.len(), 1);
+    assert!(c
+        .champion_matchups(103, None, Some("GOLD"), Some("PLATINUM"))
+        .await
+        .is_ok());
+}
+
+#[tokio::test]
+async fn champion_stats_reads_the_stats_route_and_no_data_is_not_found() {
+    let server = MockServer::start().await;
+    Mock::given(method("GET"))
+        .and(path("/v1/stats/999"))
+        .respond_with(ResponseTemplate::new(404).set_body_string(r#"{"error":"no_data"}"#))
+        .expect(1)
+        .mount(&server)
+        .await;
+    Mock::given(method("GET"))
+        .and(path("/v1/champion/999/patches"))
+        .respond_with(ResponseTemplate::new(404).set_body_string(r#"{"error":"no_data"}"#))
+        .expect(1)
+        .mount(&server)
+        .await;
+    let c = client(&server.uri(), "");
+    assert_eq!(
+        c.champion_stats(999, None, None, None).await.unwrap_err(),
+        ProfileErrorKind::NotFound
+    );
+    assert_eq!(
+        c.champion_patches(999, None, None, None).await.unwrap_err(),
+        ProfileErrorKind::NotFound
+    );
+    // A bare 404 (another service at that address) stays a server error.
+    server.reset().await;
+    Mock::given(method("GET"))
+        .respond_with(ResponseTemplate::new(404))
+        .mount(&server)
+        .await;
+    assert_eq!(
+        c.champion_stats(999, None, None, None).await.unwrap_err(),
+        ProfileErrorKind::Server
+    );
+}
+
+#[tokio::test]
+async fn champion_filters_are_checked_before_sending() {
+    let server = MockServer::start().await;
+    Mock::given(method("GET"))
+        .respond_with(ResponseTemplate::new(200))
+        .mount(&server)
+        .await;
+    let c = client(&server.uri(), "");
+    let bad = ProfileErrorKind::InvalidRiotId;
+    assert_eq!(
+        c.champion_stats(0, None, None, None).await.unwrap_err(),
+        bad
+    );
+    assert_eq!(
+        c.champion_patches(1, Some("../x"), None, None)
+            .await
+            .unwrap_err(),
+        bad
+    );
+    assert_eq!(
+        c.champion_matchups(1, Some("carry"), None, None)
+            .await
+            .unwrap_err(),
+        bad
+    );
+    assert_eq!(
+        c.champion_stats(1, None, Some("NOPE"), None)
+            .await
+            .unwrap_err(),
+        bad
+    );
+    assert_eq!(
+        c.champion_stats(1, None, None, Some("a&b=c"))
+            .await
+            .unwrap_err(),
+        bad
+    );
+    assert!(server.received_requests().await.unwrap().is_empty());
+}

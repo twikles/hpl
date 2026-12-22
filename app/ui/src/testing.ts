@@ -120,6 +120,9 @@ export function fakeBridge(
     getLiveGame: vi.fn(() => Promise.reject("not_found")),
     getLivePlayers: vi.fn(() => Promise.reject("not_found")),
     getLeaderboard: vi.fn(() => Promise.resolve(sampleLadder())),
+    getChampionStats: vi.fn(() => Promise.reject("not_found")),
+    getChampionPatches: vi.fn(() => Promise.reject("not_found")),
+    getChampionMatchups: vi.fn(() => Promise.reject("not_found")),
     getTierlist: vi.fn(() => Promise.resolve(sampleTierlist())),
     listAccounts: vi.fn(() => Promise.resolve(accountsState)),
     addAccount: vi.fn((gameName: string, tagLine: string) => {
