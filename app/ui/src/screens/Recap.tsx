@@ -173,7 +173,8 @@ export default function Recap({ state, catalog }: TabProps) {
           <h2 className="label">{t("recap.lp")}</h2>
           <p className={`mono recap-result${recap.lp.delta > 0 ? " win" : ""}`}>{t("recap.lpDelta", { n: signed(recap.lp.delta) })}</p>
           <p className="muted">
-            {rank(recap.lp.before)} {"\u2192"} {rank(recap.lp.after)}
+            {rank(recap.lp.before)} <span aria-hidden="true">{"\u2192"}</span>
+            <span className="sr-only">{t("recap.then")}</span> {rank(recap.lp.after)}
           </p>
         </section>
       )}

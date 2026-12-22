@@ -209,15 +209,18 @@ async fn read_standing<S: RecapSource>(source: &S, queue_id: Option<u32>) -> Opt
     Some((id, standing(&body, queue)?))
 }
 
-/// Reads the standing until it differs from `before` (a game always adds a win
-/// or a loss). `None` when it never does, or when a new game starts meanwhile:
-/// better no figure than a wrong « 0 ».
+/// Reads the standing until the rank or the LP move. The client may count the
+/// win or loss before that, so a counted game with unmoved LP (a real 0, at the
+/// bottom of a tier) is only believed once the whole wait is over. `None` when
+/// nothing changes, or when a new game starts meanwhile: better no figure than
+/// a wrong « 0 ».
 async fn read_lp<S: RecapSource>(
     source: &S,
     (queue_id, before): &Before,
     state: &watch::Receiver<AppState>,
 ) -> Option<LpChange> {
     let queue = ranked_queue(*queue_id)?;
+    let mut last = None;
     for attempt in 0..LP_ATTEMPTS {
         if attempt > 0 {
             tokio::time::sleep(LP_RETRY).await;
@@ -230,11 +233,12 @@ async fn read_lp<S: RecapSource>(
         }
         let after = source.ranked_stats().await;
         match after.and_then(|body| standing(&body, queue)) {
-            Some(after) if after != *before => return lp_change(before, &after),
-            _ => {}
+            Some(after) if after.rank != before.rank => return lp_change(before, &after),
+            Some(after) => last = Some(after),
+            None => {}
         }
     }
-    None
+    lp_change(before, &last.filter(|after| after != before)?)
 }
 
 /// Follows the gameflow: entering `EndOfGame` publishes the recap on `out`
@@ -607,6 +611,30 @@ mod tests {
             (45, 63, 18)
         );
         assert_eq!(*fake.ranked_reads.lock().unwrap(), 4);
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn wins_applied_before_the_lp_are_not_taken_for_a_zero() {
+        let fake = Fake::default();
+        // The client counts the win two reads before it moves the LP.
+        let answers = vec![
+            ranked(45, 10),
+            ranked(45, 10),
+            ranked(45, 11),
+            ranked(45, 11),
+            ranked(63, 11),
+        ];
+        let (_state, out) = play(&fake, answers).await;
+        assert_eq!(lp(&out).unwrap().delta, 18);
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn a_counted_game_whose_lp_never_move_is_a_zero_once_the_wait_is_over() {
+        let fake = Fake::default();
+        let answers = vec![ranked(0, 10), ranked(0, 10), ranked(0, 11)];
+        let (_state, out) = play(&fake, answers).await;
+        assert_eq!(lp(&out).unwrap().delta, 0);
+        assert_eq!(*fake.ranked_reads.lock().unwrap(), 2 + LP_ATTEMPTS);
     }
 
     #[tokio::test(start_paused = true)]
