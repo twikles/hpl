@@ -14,6 +14,7 @@ import type { AppState } from "./generated/AppState";
 import type { MyRiotId } from "./generated/MyRiotId";
 import type { RiotId } from "./generated/RiotId";
 import { useCatalog, usePlayer } from "./player";
+import { startTab } from "./start-tabs";
 import { TABS, usesCatalog, usesPlayer, type Tab } from "./tabs";
 
 /** Files TFT (1090 normale, 1100 classée, 1130, 1160…) : pas de récap, pas de bascule. */
@@ -62,6 +63,23 @@ export default function App({ initialTab = "home" }: { initialTab?: Tab }) {
     if (usesCatalog(tab)) setCatalogUsed(true);
   }, [tab]);
   const catalog = useCatalog(bridge, playerUsed || searchUsed || catalogUsed);
+  // Onglet d'ouverture choisi dans les réglages, tant que rien d'autre n'a été demandé.
+  useEffect(() => {
+    if (initialTab !== "home") return;
+    let alive = true;
+    bridge
+      .getSettings()
+      .then((s) => {
+        const wanted = startTab(s.startTab);
+        if (!alive || !wanted || wanted === "home") return;
+        setTab((current) => (current === "home" ? wanted : current));
+        if (usesPlayer(wanted)) setPlayerUsed(true);
+      })
+      .catch((err: unknown) => console.error("get_settings", err));
+    return () => {
+      alive = false;
+    };
+  }, [bridge, initialTab]);
   // L'historique suit l'écran affiché, après rendu : « chercher puis ouvrir » ne fait qu'une entrée.
   const [history, setHistory] = useState(() => navHistory.start({ tab: initialTab, championId: null, friend: null }));
   useEffect(() => {

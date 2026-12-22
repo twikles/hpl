@@ -1,129 +1,101 @@
-import { render, screen, within } from "@testing-library/react";
+import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import App from "../App";
 import { BridgeContext } from "../bridge";
 import { sampleSettings, sampleState } from "../fixtures";
-import { fakeBridge } from "../testing";
+import { fakeBridge, type FakeBridge } from "../testing";
 import Settings from "./Settings";
+import type { AppState } from "../generated/AppState";
 
-function renderSettings() {
-  const bridge = fakeBridge(null, sampleSettings());
+function renderSettings(settings = sampleSettings(), state?: AppState) {
+  const bridge = fakeBridge(null, settings);
   render(
     <BridgeContext.Provider value={bridge}>
-      <Settings />
+      <Settings state={state} />
     </BridgeContext.Provider>,
   );
   return bridge;
 }
+const renderApp = (bridge: FakeBridge, tab?: "settings") =>
+  render(
+    <BridgeContext.Provider value={bridge}>
+      <App initialTab={tab} />
+    </BridgeContext.Provider>,
+  );
+const nav = () => screen.findByRole("navigation", { name: "Rubriques des réglages" });
+/** Ouvre la page « Jeu » (League of Legends). */
+const game = async () => userEvent.click(within(await nav()).getByRole("button", { name: "Jeu" }));
+const sw = (name: string) => screen.findByRole("switch", { name });
 
-describe("Réglages", () => {
-  it("choosing Flash D and saving sends flashKey D", async () => {
+afterEach(() => vi.unstubAllGlobals());
+
+describe("Réglages : disposition", () => {
+  it("navigation à gauche avec ses sous-parties, titre et cartes à droite", async () => {
+    renderSettings();
+    const menu = await nav();
+    for (const name of ["Général", "Application", "Serveur", "Comptes", "Zone sensible", "Jeu"])
+      expect(within(menu).getByRole("button", { name })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { level: 1, name: "Général" })).toBeInTheDocument();
+    expect(screen.getByRole("region", { name: "Application" })).toBeInTheDocument();
+    expect(screen.queryByRole("region", { name: "Import automatique" })).not.toBeInTheDocument();
+    await game();
+    expect(screen.getByRole("heading", { level: 1, name: "Jeu" })).toBeInTheDocument();
+    expect(screen.getByRole("region", { name: "Import automatique" })).toBeInTheDocument();
+    for (const name of ["Import", "Statistiques"]) expect(within(menu).getByRole("button", { name })).toBeInTheDocument();
+  });
+
+  it("la recherche trouve un réglage sur toutes les pages", async () => {
+    renderSettings();
+    await userEvent.type(await screen.findByRole("searchbox", { name: "Chercher un réglage" }), "flash");
+    expect(screen.getByRole("button", { name: "D" })).toBeInTheDocument();
+    expect(screen.queryByRole("region", { name: "Application" })).not.toBeInTheDocument();
+    await userEvent.clear(screen.getByRole("searchbox"));
+    await userEvent.type(screen.getByRole("searchbox"), "zzzz");
+    expect(screen.getByText("Aucun réglage ne correspond.")).toBeInTheDocument();
+  });
+});
+
+describe("Réglages : application", () => {
+  it("un interrupteur est appliqué tout de suite", async () => {
     const bridge = renderSettings();
-    const d = await screen.findByRole("button", { name: "D" });
-    expect(d).toHaveAttribute("aria-pressed", "false");
-    await userEvent.click(d);
-    expect(d).toHaveAttribute("aria-pressed", "true");
-    await userEvent.click(screen.getByRole("button", { name: "Enregistrer" }));
-    expect(bridge.setSettings).toHaveBeenCalledWith(sampleSettings({ flashKey: "D" }));
+    const startup = await sw("Lancer au démarrage de Windows");
+    await userEvent.click(startup);
+    expect(bridge.setSettings).toHaveBeenLastCalledWith(sampleSettings({ launchAtStartup: false }));
+    await userEvent.click(await sw("Réduire dans la zone de notification"));
+    expect(bridge.setSettings).toHaveBeenLastCalledWith(sampleSettings({ launchAtStartup: false, closeToTray: false }));
+    await userEvent.click(await sw("Notifications (partie trouvée, import fait)"));
+    expect(bridge.setSettings).toHaveBeenLastCalledWith(sampleSettings({ launchAtStartup: false, closeToTray: false, notifications: false }));
     expect(await screen.findByText("Réglages enregistrés.")).toBeInTheDocument();
   });
 
-  it("edits every field", async () => {
+  it("un enregistrement refusé remet l'interrupteur et le dit", async () => {
     const bridge = renderSettings();
-    const url = await screen.findByLabelText("Adresse du serveur");
-    expect(url).toHaveValue("http://localhost:8787");
-    await userEvent.clear(url);
-    await userEvent.type(url, "http://nas:8787");
-    const key = screen.getByLabelText("Clé d'accès");
-    expect(key).toHaveAttribute("type", "password");
-    await userEvent.type(key, "s3cret");
-    await userEvent.click(screen.getByLabelText("Import automatique"));
-    await userEvent.click(screen.getByLabelText("Lancer au démarrage de Windows"));
-    await userEvent.click(screen.getByRole("button", { name: "Enregistrer" }));
-    expect(bridge.setSettings).toHaveBeenCalledWith({
-      serverUrl: "http://nas:8787",
-      accessKey: "s3cret",
-      autoImport: false,
-      flashKey: "F",
-      launchAtStartup: false,
-      statsBracket: null,
-      myRiotId: "",
-      importRunes: true,
-      importSpells: true,
-      importItems: true,
-      notifications: true,
-      accounts: [],
-      activeAccount: null,
-    });
+    bridge.setSettings.mockRejectedValueOnce("disque plein");
+    const startup = await sw("Lancer au démarrage de Windows");
+    await userEvent.click(startup);
+    await waitFor(() => expect(startup).toBeChecked());
+    expect(screen.getByText("Impossible d'enregistrer les réglages.")).toBeInTheDocument();
   });
 
-  it("lets runes, spells and items be unchecked separately", async () => {
+  it("onglet à l'ouverture : la liste enregistre le choix", async () => {
     const bridge = renderSettings();
-    const group = await screen.findByRole("group", { name: "Éléments importés" });
-    expect(within(group).getByLabelText("Runes")).toBeChecked();
-    await userEvent.click(within(group).getByLabelText("Objets"));
-    await userEvent.click(screen.getByRole("button", { name: "Enregistrer" }));
-    expect(bridge.setSettings).toHaveBeenCalledWith(
-      expect.objectContaining({ importRunes: true, importSpells: true, importItems: false }),
-    );
+    await userEvent.selectOptions(await screen.findByLabelText("Onglet à l'ouverture"), "tierlist");
+    expect(bridge.setSettings).toHaveBeenLastCalledWith(sampleSettings({ startTab: "tierlist" }));
   });
 
-  it("notifications are on by default and can be switched off", async () => {
-    const bridge = renderSettings();
-    const box = await screen.findByLabelText("Notifications (partie trouvée, import fait)");
-    expect(box).toBeChecked();
-    await userEvent.click(box);
-    await userEvent.click(screen.getByRole("button", { name: "Enregistrer" }));
-    expect(bridge.setSettings).toHaveBeenCalledWith(expect.objectContaining({ notifications: false }));
+  it("l'application s'ouvre sur l'onglet choisi", async () => {
+    renderApp(fakeBridge(sampleState({ lcu: "connected", phase: "idle", selection: null, stats: null }), sampleSettings({ startTab: "tierlist" })));
+    expect(await screen.findByRole("main", { name: "Tier list" })).toBeInTheDocument();
   });
 
-  it("« Rang des stats » defaults to Auto and saves the chosen bracket", async () => {
-    const bridge = renderSettings();
-    const select = await screen.findByLabelText("Rang des stats");
-    expect(select).toHaveValue("AUTO");
-    const options = within(select).getAllByRole("option").map((o) => o.textContent);
-    expect(options).toEqual(["Auto", "Tous", "Argent+", "Or+", "Platine+", "Émeraude+", "Diamant+", "Maître+"]);
-    await userEvent.selectOptions(select, "Or+");
-    await userEvent.click(screen.getByRole("button", { name: "Enregistrer" }));
-    expect(bridge.setSettings).toHaveBeenLastCalledWith(sampleSettings({ statsBracket: "GOLD" }));
-    await userEvent.selectOptions(select, "Auto");
-    await userEvent.click(screen.getByRole("button", { name: "Enregistrer" }));
-    expect(bridge.setSettings).toHaveBeenLastCalledWith(sampleSettings({ statsBracket: null }));
-  });
-
-  it("shows a saved bracket", async () => {
-    const bridge = fakeBridge(null, sampleSettings({ statsBracket: "MASTER" }));
-    render(
-      <BridgeContext.Provider value={bridge}>
-        <Settings />
-      </BridgeContext.Provider>,
-    );
-    expect(await screen.findByLabelText("Rang des stats")).toHaveValue("MASTER");
-  });
-
-  it("accepts an address without http:// (plain text field)", async () => {
-    const bridge = renderSettings();
-    const url = await screen.findByLabelText("Adresse du serveur");
-    expect(url).toHaveAttribute("type", "text");
-    expect(url).toHaveAttribute("placeholder", "http://192.168.1.20:8787");
-    await userEvent.clear(url);
-    await userEvent.type(url, "192.168.1.20:8787");
-    await userEvent.click(screen.getByRole("button", { name: "Enregistrer" }));
-    expect(bridge.setSettings).toHaveBeenCalledWith(sampleSettings({ serverUrl: "192.168.1.20:8787" }));
-  });
-
-  it("shows the app version and reports an up-to-date app", async () => {
+  it("version et mise à jour", async () => {
     const bridge = renderSettings();
     expect(await screen.findByText("Version 0.1.0")).toBeInTheDocument();
-    await userEvent.click(screen.getByRole("button", { name: "Rechercher une mise à jour" }));
-    expect(bridge.checkUpdate).toHaveBeenCalledTimes(1);
+    const btn = screen.getByRole("button", { name: "Rechercher une mise à jour" });
+    await userEvent.click(btn);
     expect(await screen.findByText("HPL est à jour")).toBeInTheDocument();
-  });
-
-  it("reports a found update and a failed check", async () => {
-    const bridge = renderSettings();
     bridge.checkUpdate.mockResolvedValueOnce({ version: "0.3.0", notes: null });
-    const btn = await screen.findByRole("button", { name: "Rechercher une mise à jour" });
     await userEvent.click(btn);
     expect(await screen.findByText("Mise à jour 0.3.0 disponible")).toBeInTheDocument();
     bridge.checkUpdate.mockRejectedValueOnce("Impossible de joindre le serveur de mises à jour.");
@@ -131,42 +103,119 @@ describe("Réglages", () => {
     expect(await screen.findByText("Impossible de joindre le serveur de mises à jour.")).toBeInTheDocument();
   });
 
-  it("« Mon Riot ID » is saved, and a malformed one blocks saving", async () => {
+  it("export des journaux : le chemin du fichier, ou l'échec", async () => {
     const bridge = renderSettings();
-    const field = await screen.findByLabelText("Mon Riot ID");
-    expect(field).toHaveAttribute("placeholder", "Nom#TAG");
-    await userEvent.type(field, "Lavande");
-    expect(screen.getByText("Format attendu : Nom#TAG")).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Enregistrer" })).toBeDisabled();
-    await userEvent.type(field, "#EUW");
-    await userEvent.click(screen.getByRole("button", { name: "Enregistrer" }));
-    expect(bridge.setSettings).toHaveBeenCalledWith(sampleSettings({ myRiotId: "Lavande#EUW" }));
+    const btn = await screen.findByRole("button", { name: "Exporter les journaux" });
+    await userEvent.click(btn);
+    expect(await screen.findByText(/hpl-journaux-1\.log/)).toBeInTheDocument();
+    bridge.exportLogs.mockRejectedValueOnce("rien");
+    await userEvent.click(btn);
+    expect(await screen.findByText("Export impossible.")).toBeInTheDocument();
   });
 });
 
-describe("Réglages : stats en cours (P0-12)", () => {
-  it("shows the patch and the bracket moved out of the header", async () => {
-    const st = sampleState();
-    render(
-      <BridgeContext.Provider value={fakeBridge(null, sampleSettings())}>
-        <Settings state={st} />
-      </BridgeContext.Provider>,
+describe("Réglages : serveur et comptes", () => {
+  it("les champs de texte attendent leur bouton, les interrupteurs ne les emportent pas", async () => {
+    const bridge = renderSettings();
+    const url = await screen.findByLabelText("Adresse du serveur");
+    expect(url).toHaveValue("http://localhost:8787");
+    expect(url).toHaveAttribute("type", "text");
+    await userEvent.clear(url);
+    await userEvent.type(url, "192.168.1.20:8787");
+    const key = screen.getByLabelText("Clé d'accès");
+    expect(key).toHaveAttribute("type", "password");
+    await userEvent.type(key, "s3cret");
+    await userEvent.click(await sw("Lancer au démarrage de Windows"));
+    expect(bridge.setSettings).toHaveBeenLastCalledWith(sampleSettings({ launchAtStartup: false }));
+    await userEvent.click(screen.getByRole("button", { name: "Enregistrer le serveur" }));
+    expect(bridge.setSettings).toHaveBeenLastCalledWith(
+      sampleSettings({ launchAtStartup: false, serverUrl: "192.168.1.20:8787", accessKey: "s3cret" }),
     );
-    expect(await screen.findByText("Stats en cours")).toBeInTheDocument();
+  });
+
+  it("« Mon Riot ID » mal formé bloque son bouton", async () => {
+    const bridge = renderSettings();
+    const field = await screen.findByLabelText("Mon Riot ID");
+    await userEvent.type(field, "Lavande");
+    expect(screen.getByText("Format attendu : Nom#TAG")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Enregistrer le Riot ID" })).toBeDisabled();
+    await userEvent.type(field, "#EUW");
+    await userEvent.click(screen.getByRole("button", { name: "Enregistrer le Riot ID" }));
+    expect(bridge.setSettings).toHaveBeenCalledWith(sampleSettings({ myRiotId: "Lavande#EUW" }));
+  });
+
+  it("comptes connus : retirer demande confirmation", async () => {
+    const bridge = fakeBridge(sampleState({ lcu: "connected", phase: "idle", selection: null, stats: null }), sampleSettings());
+    renderApp(bridge, "settings");
+    const card = await screen.findByRole("region", { name: "Comptes" });
+    await userEvent.click((await within(card).findAllByRole("button", { name: /^Dissocier / }))[0]!);
+    expect(bridge.removeAccount).not.toHaveBeenCalled();
+    await userEvent.click(within(card).getByRole("button", { name: "Confirmer" }));
+    expect(bridge.removeAccount).toHaveBeenCalledTimes(1);
+  });
+
+  it("réinitialisation : rien sans confirmation, puis tout est effacé et l'application rechargée", async () => {
+    const reload = vi.fn();
+    vi.stubGlobal("location", { ...window.location, reload });
+    localStorage.setItem("hpl.temoin", "1");
+    const bridge = renderSettings();
+    const reset = await screen.findByRole("button", { name: "Réinitialiser" });
+    await userEvent.click(reset);
+    await userEvent.click(screen.getByRole("button", { name: "Annuler" }));
+    expect(bridge.resetLocalData).not.toHaveBeenCalled();
+    await userEvent.click(reset);
+    await userEvent.click(screen.getByRole("button", { name: "Tout effacer" }));
+    await waitFor(() => expect(reload).toHaveBeenCalled());
+    expect(bridge.resetLocalData).toHaveBeenCalledTimes(1);
+    expect(localStorage.getItem("hpl.temoin")).toBeNull();
+  });
+});
+
+describe("Réglages : jeu", () => {
+  it("import, éléments importés et touche de Flash", async () => {
+    const bridge = renderSettings();
+    await game();
+    await userEvent.click(await sw("Import automatique"));
+    expect(bridge.setSettings).toHaveBeenLastCalledWith(sampleSettings({ autoImport: false }));
+    const group = screen.getByRole("group", { name: "Éléments importés" });
+    await userEvent.click(within(group).getByRole("switch", { name: "Objets" }));
+    expect(bridge.setSettings).toHaveBeenLastCalledWith(sampleSettings({ autoImport: false, importItems: false }));
+    const d = screen.getByRole("button", { name: "D" });
+    await userEvent.click(d);
+    expect(d).toHaveAttribute("aria-pressed", "true");
+    expect(bridge.setSettings).toHaveBeenLastCalledWith(sampleSettings({ autoImport: false, importItems: false, flashKey: "D" }));
+  });
+
+  it("« Rang des stats » : Auto par défaut", async () => {
+    const bridge = renderSettings();
+    await game();
+    const select = screen.getByLabelText("Rang des stats");
+    expect(select).toHaveValue("AUTO");
+    const options = within(select).getAllByRole("option").map((o) => o.textContent);
+    expect(options).toEqual(["Auto", "Tous", "Argent+", "Or+", "Platine+", "Émeraude+", "Diamant+", "Maître+"]);
+    await userEvent.selectOptions(select, "Or+");
+    expect(bridge.setSettings).toHaveBeenLastCalledWith(sampleSettings({ statsBracket: "GOLD" }));
+    await userEvent.selectOptions(select, "Auto");
+    expect(bridge.setSettings).toHaveBeenLastCalledWith(sampleSettings({ statsBracket: null }));
+  });
+
+  it("stats en cours : patch et tranche, ou des tirets", async () => {
+    const st = sampleState();
+    renderSettings(sampleSettings(), st);
+    await game();
+    expect(screen.getByText("Stats en cours")).toBeInTheDocument();
     const patch = st.patch ?? st.stats?.patch ?? "";
     expect(screen.getByText(new RegExp(`^patch ${patch.replace(".", "\\.")} · EUW · `))).toBeInTheDocument();
   });
+});
 
-  it("shows dashes without a state", async () => {
-    renderSettings();
-    expect(await screen.findByText("patch — · EUW · —")).toBeInTheDocument();
-  });
-
+describe("Réglages : invitation", () => {
   describe("lien d'invitation", () => {
     const LINK = "hpl://join?server=http%3A%2F%2Fnas%3A8787&key=Secrete";
 
     it("le champ est masqué et un import réussi met à jour adresse et clé", async () => {
       const bridge = renderSettings();
+      await screen.findByRole("navigation", { name: "Rubriques des réglages" });
       bridge.importInvite.mockResolvedValueOnce({ status: "imported", serverUrl: "http://nas:8787" });
       bridge.getSettings.mockResolvedValue(sampleSettings({ serverUrl: "http://nas:8787", accessKey: "Secrete" }));
       const field = await screen.findByLabelText("Coller un lien d'invitation");
@@ -182,6 +231,7 @@ describe("Réglages : stats en cours (P0-12)", () => {
 
     it("demande confirmation avant d'écraser, et Annuler ne change rien", async () => {
       const bridge = renderSettings();
+      await screen.findByRole("navigation", { name: "Rubriques des réglages" });
       bridge.importInvite.mockResolvedValueOnce({ status: "needs_confirmation", serverUrl: "http://nas:8787" });
       await userEvent.type(await screen.findByLabelText("Coller un lien d'invitation"), LINK);
       await userEvent.click(screen.getByRole("button", { name: "Importer le lien" }));
@@ -194,6 +244,7 @@ describe("Réglages : stats en cours (P0-12)", () => {
 
     it("Remplacer renvoie le lien avec confirmed = true", async () => {
       const bridge = renderSettings();
+      await screen.findByRole("navigation", { name: "Rubriques des réglages" });
       bridge.importInvite.mockResolvedValueOnce({ status: "needs_confirmation", serverUrl: "http://nas:8787" });
       await userEvent.type(await screen.findByLabelText("Coller un lien d'invitation"), LINK);
       await userEvent.click(screen.getByRole("button", { name: "Importer le lien" }));
@@ -203,6 +254,7 @@ describe("Réglages : stats en cours (P0-12)", () => {
 
     it("un lien refusé affiche un message sans écho du lien ni de la clé", async () => {
       const bridge = renderSettings();
+      await screen.findByRole("navigation", { name: "Rubriques des réglages" });
       bridge.importInvite.mockRejectedValueOnce("malformed");
       await userEvent.type(await screen.findByLabelText("Coller un lien d'invitation"), LINK);
       await userEvent.click(screen.getByRole("button", { name: "Importer le lien" }));

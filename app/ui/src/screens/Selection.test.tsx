@@ -18,7 +18,11 @@ function renderApp(state: AppState | null, settings = sampleSettings(), initialT
 }
 
 /** Patch et tranche : affichés dans les Réglages depuis P0-12. */
-const current = (text: string) => screen.findByText((c) => c.endsWith(text) && c.startsWith("patch "));
+/** « Stats en cours » est sur la page Jeu des réglages. */
+const current = async (text: string) => {
+  await userEvent.click(await screen.findByRole("button", { name: "Jeu" }));
+  return screen.findByText((c) => c.endsWith(text) && c.startsWith("patch "));
+};
 
 const importButton = () => screen.getByRole("button", { name: "Importer runes, sorts et objets" });
 

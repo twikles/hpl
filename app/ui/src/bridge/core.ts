@@ -27,6 +27,10 @@ export interface CoreBridge {
    * `needs_confirmation`. Rejette avec un code (`unknown_scheme`, `malformed`, `bad_server`, `bad_key`, `too_long`, `save_failed`).
    */
   importInvite(link: string, confirmed: boolean): Promise<InviteResult>;
+  /** Copie les journaux dans Téléchargements ; renvoie le chemin du fichier. */
+  exportLogs(): Promise<string>;
+  /** Efface notes, amis, collection, comptes et réglages de cette machine. */
+  resetLocalData(): Promise<void>;
   /** Version de l'application installée. */
   getVersion(): Promise<string>;
   /** La fenêtre est-elle affichée (ni cachée dans la zone de notification, ni réduite) ? */
@@ -68,6 +72,8 @@ export const coreBridge: CoreBridge = {
   setSettings: (settings) => invoke<void>("set_settings", { settings }),
   importInvite: (link, confirmed) => invoke<InviteResult>("import_invite", { link, confirmed }),
   getVersion: () => getVersion(),
+  exportLogs: () => invoke<string>("export_logs"),
+  resetLocalData: () => invoke<void>("reset_local_data"),
   isWindowVisible: () => invoke<boolean>("is_window_visible"),
   onWindowVisible: (cb) => subscribe<boolean>("hpl://visible", cb),
   checkUpdate: () => invoke<UpdateInfo | null>("check_update"),

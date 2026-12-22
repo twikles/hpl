@@ -51,10 +51,21 @@ pub struct Settings {
     /// Compte actif (un des `accounts`), `None` si aucun.
     #[serde(default)]
     pub active_account: Option<RiotId>,
+    /// Fermer la fenêtre la cache dans la zone de notification au lieu de
+    /// quitter. Absent des réglages anciens (= oui, comme avant).
+    #[serde(default = "default_true")]
+    pub close_to_tray: bool,
+    /// Onglet affiché à l'ouverture (identifiant du menu).
+    #[serde(default = "default_start_tab")]
+    pub start_tab: String,
 }
 
 fn default_true() -> bool {
     true
+}
+
+fn default_start_tab() -> String {
+    "home".to_string()
 }
 
 /// Which parts of a build an import writes (see `Settings::import_parts`).
@@ -233,6 +244,8 @@ impl Default for Settings {
             notifications: true,
             accounts: Vec::new(),
             active_account: None,
+            close_to_tray: true,
+            start_tab: default_start_tab(),
         }
     }
 }
@@ -241,6 +254,19 @@ impl Default for Settings {
 mod tests {
     use super::*;
     use crate::API_KEY_HEADER;
+
+    #[test]
+    fn closing_goes_to_the_tray_and_the_app_opens_on_the_dashboard_by_default() {
+        let old = r#"{"serverUrl":"http://nas:8787","accessKey":"k","autoImport":false,
+            "flashKey":"D","launchAtStartup":false}"#;
+        for s in [
+            serde_json::from_str::<Settings>(old).unwrap(),
+            Settings::default(),
+        ] {
+            assert!(s.close_to_tray);
+            assert_eq!(s.start_tab, "home");
+        }
+    }
 
     #[test]
     fn settings_without_stats_bracket_still_load() {

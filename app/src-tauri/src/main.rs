@@ -59,6 +59,10 @@ pub enum CommandError {
     CoreStopped,
     #[error(transparent)]
     Settings(#[from] SettingsError),
+    #[error("fichiers locaux inaccessibles : {0}")]
+    Files(#[from] std::io::Error),
+    #[error("dossier introuvable : {0}")]
+    Path(#[from] tauri::Error),
 }
 
 impl Serialize for CommandError {
@@ -105,6 +109,16 @@ fn shown(visible: tauri::Result<bool>, minimized: tauri::Result<bool>) -> bool {
 fn is_window_visible(app: AppHandle) -> bool {
     app.get_webview_window(MAIN_WINDOW)
         .is_some_and(|w| shown(w.is_visible(), w.is_minimized()))
+}
+
+/// Réglage « réduire dans la zone de notification » ; oui tant que le cœur
+/// n'est pas prêt.
+fn closes_to_tray(app: &AppHandle) -> bool {
+    let Some(core) = app.try_state::<Core>() else {
+        return true;
+    };
+    let settings = core.settings.read().unwrap_or_else(|e| e.into_inner());
+    settings.close_to_tray
 }
 
 fn show_main(app: &AppHandle) {
@@ -311,11 +325,15 @@ fn main() {
         .plugin(tauri_plugin_updater::Builder::new().build())
         .setup(setup)
         .on_window_event(|window, event| match event {
-            // Fermer la fenêtre la cache : HPL reste dans la zone de notification.
+            // Fermer la fenêtre la cache (réglage par défaut) ou quitte HPL.
             WindowEvent::CloseRequested { api, .. } => {
                 api.prevent_close();
-                let _ = window.hide();
-                let _ = window.emit(VISIBLE_EVENT, false);
+                if closes_to_tray(window.app_handle()) {
+                    let _ = window.hide();
+                    let _ = window.emit(VISIBLE_EVENT, false);
+                } else {
+                    window.app_handle().exit(0);
+                }
             }
             // Réduction et restauration passent par ces évènements.
             WindowEvent::Resized(_) | WindowEvent::Focused(_) => {
@@ -336,6 +354,8 @@ fn main() {
             commands::settings::add_account,
             commands::settings::remove_account,
             commands::settings::set_active_account,
+            commands::settings::export_logs,
+            commands::settings::reset_local_data,
             commands::meta::get_home,
             commands::meta::get_tierlist,
             commands::meta::get_live_game,
