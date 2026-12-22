@@ -32,6 +32,10 @@ Clique **Enregistrer** : les réglages s'appliquent tout de suite ; si l'adresse
 
 Si le serveur est injoignable, l'écran Sélection affiche « Serveur de stats injoignable. Vérifie l'adresse dans Réglages. » HPL réessaie tout seul (après 5 s, 15 s, 30 s, puis toutes les minutes) tant que le champion ne change pas ; le bouton **Réessayer** relance la demande tout de suite.
 
+## Notes personnelles
+
+Sur l'écran **Joueur** et en **Partie en cours**, tu peux noter quelques mots sur un joueur ; ils réapparaissent quand tu le recroises. Tout reste sur ton PC, dans `%APPDATA%\fr.hpl.app\notes.json` (500 notes de 500 caractères au plus). Si ce fichier devient illisible, HPL en garde une copie (`notes.corrupt-N.json`) avant d'en écrire un nouveau.
+
 ## Journaux
 
 HPL écrit un journal par jour dans `%LOCALAPPDATA%\fr.hpl.app\logs\` (fichiers `hpl.AAAA-MM-JJ.log`, les 7 derniers sont gardés). C'est le premier endroit où regarder si quelque chose ne marche pas. La clé d'accès n'y apparaît jamais.
@@ -71,3 +75,7 @@ L'installateur sort dans `target/release/bundle/nsis/` (à la racine du workspac
 9. **Nom de page long.** Joue un champion au nom long dans un rôle long (ex. `HPL · Nunu et Willump Support`).
    La page de runes et le set d'objets sont créés ; vérifie que le nom affiché dans le client n'est pas refusé (sinon noter la longueur maximale acceptée).
 10. **ARAM / modes sans action de choix.** En ARAM (ou un mode où le champion est attribué sans action de choix), l'import automatique ne se déclenche pas : c'est attendu. Le bouton **Importer runes, sorts et objets** fonctionne, lui.
+11. **Fin de partie classée.** HPL ouvert avant la sélection, joue une classée jusqu'au bout.
+   L'écran **Récap** s'ouvre (si tu étais sur Accueil ou Sélection) ; compare ses chiffres à ceux du client. Les LP gagnés ou perdus s'ajoutent en moins de 30 s, la note après quelques minutes (**Réessayer**). Les formes du client n'ont jamais été vérifiées sur une vraie partie : noter tout « inconnu ».
+12. **Note sur un joueur.** Écris une note sur un joueur, quitte HPL, relance-le et rouvre ce joueur.
+   La note est toujours là. Aucune note n'est proposée sur tes propres comptes.
