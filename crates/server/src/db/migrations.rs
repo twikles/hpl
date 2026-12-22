@@ -2,6 +2,14 @@
 //! last applied migration; each migration is one function in [`MIGRATIONS`]
 //! (index + 1 = version) and runs in its own transaction. Never edit a
 //! released migration: add a new function at the end of the list.
+//!
+//! A database newer than the binary is refused, unless it says an older binary
+//! can still use it (so a rollback after an update keeps the server running).
+//! A migration that only ADDS things (new tables, indexes; nothing this list
+//! already created changes) may record it, in its own transaction, as the one
+//! row of `schema_compat(version, min_version)`: `version` is its own number,
+//! `min_version` the oldest latest version a binary may know. A later
+//! migration that does not rewrite that row is refused by every older binary.
 
 use rusqlite::{params, Connection, OptionalExtension};
 
@@ -26,8 +34,12 @@ pub(super) const LATEST: i64 = MIGRATIONS.len() as i64;
 /// Applies every migration newer than the database's `user_version`.
 pub(super) fn run(conn: &mut Connection) -> Result<()> {
     let current: i64 = conn.query_row("PRAGMA user_version", [], |r| r.get(0))?;
-    // Downgrade to an older binary: refuse, touching nothing.
+    // Downgrade to an older binary: refuse, touching nothing, unless the
+    // newer schema declares this binary able to use it.
     if current > LATEST {
+        if declared_compatible(conn, current)? {
+            return Ok(());
+        }
         return Err(DbError::SchemaTooNew {
             found: current,
             max: LATEST,
@@ -45,6 +57,27 @@ pub(super) fn run(conn: &mut Connection) -> Result<()> {
         tx.commit()?;
     }
     Ok(())
+}
+
+/// True when `schema_compat` speaks of this very version and admits a binary
+/// whose latest migration is [`LATEST`].
+fn declared_compatible(conn: &Connection, found: i64) -> Result<bool> {
+    let declares: bool = conn.query_row(
+        "SELECT EXISTS(SELECT 1 FROM sqlite_master WHERE type='table' AND name='schema_compat')",
+        [],
+        |r| r.get(0),
+    )?;
+    if !declares {
+        return Ok(false);
+    }
+    Ok(conn
+        .query_row(
+            "SELECT 1 FROM schema_compat WHERE version = ?1 AND min_version <= ?2",
+            params![found, LATEST],
+            |_| Ok(()),
+        )
+        .optional()?
+        .is_some())
 }
 
 /// Version 1: base tables. Idempotent on purpose: databases created before
@@ -457,5 +490,61 @@ mod tests {
             .query_row("SELECT COUNT(*) FROM forgotten_puuids", [], |r| r.get(0))
             .unwrap();
         assert_eq!(n, 0);
+    }
+
+    /// A database as a later release leaves it: one more table, a higher
+    /// version and, when `declared` is set, its compatibility record.
+    fn newer_database(found: i64, declared: Option<(i64, i64)>) -> Connection {
+        let mut conn = Connection::open_in_memory().unwrap();
+        run(&mut conn).unwrap();
+        conn.execute_batch(&format!(
+            "CREATE TABLE later(x INTEGER);
+             INSERT INTO tracked_players VALUES('p', 1);
+             PRAGMA user_version = {found};"
+        ))
+        .unwrap();
+        if let Some((version, min_version)) = declared {
+            conn.execute_batch(&format!(
+                "CREATE TABLE schema_compat(version INTEGER NOT NULL, min_version INTEGER NOT NULL);
+                 INSERT INTO schema_compat VALUES({version}, {min_version});"
+            ))
+            .unwrap();
+        }
+        conn
+    }
+
+    #[test]
+    fn a_newer_database_that_declares_this_binary_compatible_is_opened_untouched() {
+        let next = LATEST + 1;
+        let mut conn = newer_database(next, Some((next, LATEST)));
+        run(&mut conn).unwrap();
+        let version: i64 = conn
+            .query_row("PRAGMA user_version", [], |r| r.get(0))
+            .unwrap();
+        assert_eq!(version, next);
+        // Through the repository too: reads and writes work.
+        let repo = super::super::Repo::from_connection(conn).unwrap();
+        repo.touch_tracked("q", 2).unwrap();
+        assert_eq!(repo.tracked_since(0).unwrap(), ["p", "q"]);
+    }
+
+    #[test]
+    fn a_newer_database_is_never_accepted_without_a_matching_declaration() {
+        let next = LATEST + 1;
+        for (found, declared) in [
+            // Nothing declared.
+            (next, None),
+            // Declared for an earlier version: a later migration said nothing.
+            (next + 1, Some((next, LATEST))),
+            // This binary is older than the oldest one declared able to use it.
+            (next, Some((next, LATEST + 1))),
+        ] {
+            let mut conn = newer_database(found, declared);
+            let err = run(&mut conn).unwrap_err();
+            assert!(
+                matches!(err, DbError::SchemaTooNew { found: f, max } if f == found && max == LATEST),
+                "{found} {declared:?} : {err}"
+            );
+        }
     }
 }
