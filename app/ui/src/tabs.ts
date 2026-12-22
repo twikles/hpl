@@ -11,6 +11,7 @@ import Champion from "./screens/Champion";
 import Ladder from "./screens/Ladder";
 import History from "./screens/History";
 import Profile from "./screens/Profile";
+import Recap from "./screens/Recap";
 import Selection from "./screens/Selection";
 import Settings from "./screens/Settings";
 import TierList from "./screens/TierList";
@@ -67,6 +68,7 @@ export const TABS = [
   { id: "tierlist", section: "meta", icon: "▦", labelKey: "tab.tierlist", component: TierList },
   { id: "ladder", section: "meta", icon: "♛", labelKey: "tab.ladder", component: Ladder },
   { id: "live", section: "game", icon: "◉", labelKey: "tab.live", component: Live, usesPlayer: true },
+  { id: "recap", section: "game", icon: "◆", labelKey: "tab.recap", component: Recap },
   { id: "champion", section: "meta", icon: "♞", labelKey: "tab.champion", component: Champion, hidden: true, parent: "tierlist" },
   { id: "settings", section: "app", icon: "⚙", labelKey: "tab.settings", component: Settings },
 ] as const satisfies readonly TabDef[];

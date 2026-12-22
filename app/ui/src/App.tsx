@@ -90,6 +90,17 @@ export default function App({ initialTab = "home" }: { initialTab?: Tab }) {
     // Seul le changement de phase déclenche la bascule ; `onTab` et `tab` sont ceux de ce rendu.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [inChampSelect]);
+  // Fin de partie : le Récap s'ouvre seulement depuis les écrans où la bascule
+  // automatique laisse l'application (Accueil, Sélection), jamais depuis un écran choisi.
+  const inEndOfGame = state === null || typeof state.phase !== "string" ? null : state.phase === "endOfGame";
+  const wasEndOfGame = useRef<boolean | null>(null);
+  useEffect(() => {
+    if (inEndOfGame === null) return;
+    const was = wasEndOfGame.current;
+    wasEndOfGame.current = inEndOfGame;
+    if (inEndOfGame && !was && (tab === "home" || tab === "selection")) onTab("recap");
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [inEndOfGame]);
 
   const screenProps = {
     state,

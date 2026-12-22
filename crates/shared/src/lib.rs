@@ -10,6 +10,7 @@ mod lcu_state;
 mod live;
 mod meta;
 mod profile;
+mod recap;
 mod settings;
 mod stats;
 
@@ -21,5 +22,6 @@ pub use lcu_state::*;
 pub use live::*;
 pub use meta::*;
 pub use profile::*;
+pub use recap::*;
 pub use settings::*;
 pub use stats::*;

@@ -267,6 +267,7 @@ fn setup(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>> {
 
     tray::setup(app)?;
     notify::spawn(app.handle().clone());
+    commands::recap::spawn(app.handle().clone());
     if updater::show_on_startup(std::env::args(), AUTOSTART_ARG, after_update) {
         show_main(app.handle());
     }
@@ -320,6 +321,7 @@ fn main() {
             commands::player::get_profile,
             commands::player::get_history,
             commands::player::get_lp,
+            commands::recap::get_recap,
             updater::check_update,
             updater::install_update
         ])

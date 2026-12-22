@@ -4,6 +4,7 @@ pub mod champselect;
 pub mod client;
 pub mod connection;
 pub mod credentials;
+pub mod end_of_game;
 pub mod gameflow;
 pub mod importer;
 pub mod meta_client;
@@ -19,6 +20,7 @@ pub use champselect::derive_selection;
 pub use client::{LcuClient, LcuError};
 pub use connection::{spawn_connection, Discover, LcuEvent};
 pub use credentials::{discover_credentials, parse_lockfile, parse_process_args, LcuCredentials};
+pub use end_of_game::{run_recap, LcuRecapSource, RecapSource};
 pub use importer::{import_all, import_item_set, import_runes, import_spells, page_title};
 pub use meta_client::MetaClient;
 pub use orchestrator::{
