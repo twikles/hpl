@@ -26,26 +26,34 @@ const MIGRATIONS: &[Migration] = &[
     v5_patch_stats,
     v6_ladder,
     v7_forgotten_puuids,
+    v8_season,
 ];
 
 /// Latest schema version.
+#[cfg(test)]
 pub(super) const LATEST: i64 = MIGRATIONS.len() as i64;
 
 /// Applies every migration newer than the database's `user_version`.
 pub(super) fn run(conn: &mut Connection) -> Result<()> {
+    run_with(conn, MIGRATIONS)
+}
+
+/// [`run`] as a binary knowing only `migrations` would do it.
+fn run_with(conn: &mut Connection, migrations: &[Migration]) -> Result<()> {
+    let latest = migrations.len() as i64;
     let current: i64 = conn.query_row("PRAGMA user_version", [], |r| r.get(0))?;
     // Downgrade to an older binary: refuse, touching nothing, unless the
     // newer schema declares this binary able to use it.
-    if current > LATEST {
-        if declared_compatible(conn, current)? {
+    if current > latest {
+        if declared_compatible(conn, current, latest)? {
             return Ok(());
         }
         return Err(DbError::SchemaTooNew {
             found: current,
-            max: LATEST,
+            max: latest,
         });
     }
-    for (i, migration) in MIGRATIONS.iter().enumerate() {
+    for (i, migration) in migrations.iter().enumerate() {
         let version = i as i64 + 1;
         if version <= current {
             continue;
@@ -60,8 +68,8 @@ pub(super) fn run(conn: &mut Connection) -> Result<()> {
 }
 
 /// True when `schema_compat` speaks of this very version and admits a binary
-/// whose latest migration is [`LATEST`].
-fn declared_compatible(conn: &Connection, found: i64) -> Result<bool> {
+/// whose latest migration is `latest`.
+fn declared_compatible(conn: &Connection, found: i64, latest: i64) -> Result<bool> {
     let declares: bool = conn.query_row(
         "SELECT EXISTS(SELECT 1 FROM sqlite_master WHERE type='table' AND name='schema_compat')",
         [],
@@ -73,7 +81,7 @@ fn declared_compatible(conn: &Connection, found: i64) -> Result<bool> {
     Ok(conn
         .query_row(
             "SELECT 1 FROM schema_compat WHERE version = ?1 AND min_version <= ?2",
-            params![found, LATEST],
+            params![found, latest],
             |_| Ok(()),
         )
         .optional()?
@@ -234,6 +242,57 @@ fn v7_forgotten_puuids(conn: &Connection) -> Result<()> {
            puuid TEXT PRIMARY KEY,
            forgotten_at INTEGER NOT NULL
          );",
+    )?;
+    Ok(())
+}
+
+/// Version 8: season import. `season_players`: who asked, and where the
+/// listing of their match ids stands. `season_games`: one compact row per
+/// (player, game), independent of `match_summaries` and its retention; a row
+/// with `state = 0` is a game still to download (the queue survives restarts).
+fn v8_season(conn: &Connection) -> Result<()> {
+    conn.execute_batch(
+        "CREATE TABLE IF NOT EXISTS season_players(
+           puuid TEXT PRIMARY KEY,
+           requested_at INTEGER NOT NULL,
+           season_start INTEGER NOT NULL,
+           since INTEGER NOT NULL,
+           list_offset INTEGER NOT NULL DEFAULT 0,
+           list_began INTEGER NULL,
+           synced_at INTEGER NULL,
+           refresh INTEGER NOT NULL DEFAULT 0,
+           served INTEGER NOT NULL DEFAULT 0,
+           consulted INTEGER NOT NULL DEFAULT 0,
+           truncated INTEGER NOT NULL DEFAULT 0
+         );
+         CREATE TABLE IF NOT EXISTS season_games(
+           puuid TEXT NOT NULL,
+           match_id TEXT NOT NULL,
+           state INTEGER NOT NULL DEFAULT 0,
+           attempts INTEGER NOT NULL DEFAULT 0,
+           retry_at INTEGER NOT NULL DEFAULT 0,
+           queue_id INTEGER NULL,
+           duration_s INTEGER NULL,
+           champion_id INTEGER NULL,
+           champion_name TEXT NULL,
+           role TEXT NULL,
+           win INTEGER NULL,
+           remake INTEGER NULL,
+           kills INTEGER NULL,
+           deaths INTEGER NULL,
+           assists INTEGER NULL,
+           cs INTEGER NULL,
+           PRIMARY KEY(puuid, match_id)
+         ) WITHOUT ROWID;
+         CREATE INDEX IF NOT EXISTS idx_season_games_pending
+           ON season_games(puuid) WHERE state = 0;
+         -- Only tables added: a binary that knows version 7 can still use this.
+         CREATE TABLE IF NOT EXISTS schema_compat(
+           version INTEGER NOT NULL,
+           min_version INTEGER NOT NULL
+         );
+         DELETE FROM schema_compat;
+         INSERT INTO schema_compat VALUES(8, 7);",
     )?;
     Ok(())
 }
@@ -485,7 +544,6 @@ mod tests {
             .query_row("PRAGMA user_version", [], |r| r.get(0))
             .unwrap();
         assert_eq!(version, LATEST);
-        assert_eq!(LATEST, 7);
         let n: i64 = conn
             .query_row("SELECT COUNT(*) FROM forgotten_puuids", [], |r| r.get(0))
             .unwrap();
@@ -498,7 +556,8 @@ mod tests {
         let mut conn = Connection::open_in_memory().unwrap();
         run(&mut conn).unwrap();
         conn.execute_batch(&format!(
-            "CREATE TABLE later(x INTEGER);
+            "DROP TABLE schema_compat;
+             CREATE TABLE later(x INTEGER);
              INSERT INTO tracked_players VALUES('p', 1);
              PRAGMA user_version = {found};"
         ))
@@ -546,5 +605,49 @@ mod tests {
                 "{found} {declared:?} : {err}"
             );
         }
+    }
+
+    #[test]
+    fn v8_adds_the_season_tables_to_a_v7_database_and_keeps_its_data() {
+        let mut conn = Connection::open_in_memory().unwrap();
+        for m in &MIGRATIONS[..7] {
+            m(&conn).unwrap();
+        }
+        conn.execute_batch(
+            "PRAGMA user_version = 7;
+             INSERT INTO match_summaries VALUES('EUW1_1', 5, '{}');
+             INSERT INTO tracked_players VALUES('p', 1);",
+        )
+        .unwrap();
+        run(&mut conn).unwrap();
+        let count = |t: &str| -> i64 {
+            conn.query_row(&format!("SELECT COUNT(*) FROM {t}"), [], |r| r.get(0))
+                .unwrap()
+        };
+        assert_eq!(LATEST, 8);
+        assert_eq!((count("season_players"), count("season_games")), (0, 0));
+        assert_eq!((count("match_summaries"), count("tracked_players")), (1, 1));
+        let version: i64 = conn
+            .query_row("PRAGMA user_version", [], |r| r.get(0))
+            .unwrap();
+        assert_eq!(version, 8);
+    }
+
+    #[test]
+    fn the_previous_binary_still_starts_on_a_v8_database() {
+        let mut conn = Connection::open_in_memory().unwrap();
+        run(&mut conn).unwrap();
+        conn.execute_batch("INSERT INTO tracked_players VALUES('p', 1)")
+            .unwrap();
+        // The binary of the previous delivery knows migrations 1 to 7 only.
+        run_with(&mut conn, &MIGRATIONS[..7]).unwrap();
+        let declared: (i64, i64) = conn
+            .query_row("SELECT version, min_version FROM schema_compat", [], |r| {
+                Ok((r.get(0)?, r.get(1)?))
+            })
+            .unwrap();
+        assert_eq!(declared, (8, 7));
+        // Anything older than it is still refused.
+        assert!(run_with(&mut conn, &MIGRATIONS[..6]).is_err());
     }
 }
