@@ -1148,6 +1148,7 @@ select.text-input { font-family: inherit; color: inherit; cursor: pointer; }
 .recap-head .gi, .recap-head .tl-noimg { width: 64px; height: 64px; border-radius: 12px; flex: none; }
 .recap-result { font-size: 26px; font-weight: 700; color: var(--muted); }
 .recap-result.win { color: var(--acc); }
+.recap-lp .recap-result { font-size: 22px; }
 .recap-stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(max(180px, 28%), 1fr)); gap: 16px; margin: 0; }
 .recap-stat dd { margin: 4px 0 0; font-size: 22px; font-weight: 600; }
 .recap-stat dd.recap-hint { font-size: 12px; font-weight: 500; }

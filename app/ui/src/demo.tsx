@@ -56,7 +56,9 @@ const push = (over: Partial<AppState>) => {
 };
 const demo: Bridge = {
   onRecap: () => () => {},
-  getRecap: async () => (scenario === "recap" ? sampleRecap() : null),
+  getRecap: async () => (scenario === "recap"
+      ? sampleRecap({ lp: { before: { tier: "EMERALD", division: "II", lp: 46 }, after: { tier: "EMERALD", division: "II", lp: 64 }, delta: 18 } })
+      : null),
   onState(cb) {
     listeners.add(cb);
     cb(state);

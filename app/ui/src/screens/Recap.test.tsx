@@ -177,10 +177,19 @@ describe("Récap", () => {
     expect(screen.queryByRole("region", { name: "Points de ligue" })).not.toBeInTheDocument();
     act(() => bridge.emitRecap(sampleRecap({ lp: { before: gold("II", 90), after: gold("I", 8), delta: 18 } })));
     const card = screen.getByRole("region", { name: "Points de ligue" });
-    expect(card.textContent).toContain("+18\u00a0PL");
-    expect(card.textContent).toContain("Or II · 90\u00a0PL \u2192 Or I · 8\u00a0PL");
+    expect(card.textContent).toContain("+18\u00a0LP");
+    expect(card.textContent).toContain("Or II · 90\u00a0LP \u2192puis Or I · 8\u00a0LP");
     expect(within(card).getByText(/^\+18/)).toHaveClass("win");
     act(() => bridge.emitRecap(sampleRecap({ lp: { before: gold("I", 20), after: gold("I", 5), delta: -15 } })));
     expect(within(screen.getByRole("region", { name: "Points de ligue" })).getByText(/^\u221215/)).not.toHaveClass("win");
+  });
+
+  it("accessibilité : la flèche entre les deux rangs se lit « puis »", async () => {
+    const bridge = setup();
+    const gold = (lp: number) => ({ tier: "GOLD", division: "II", lp });
+    act(() => bridge.emitRecap(sampleRecap({ lp: { before: gold(40), after: gold(58), delta: 18 } })));
+    const card = screen.getByRole("region", { name: "Points de ligue" });
+    expect(within(card).getByText("\u2192")).toHaveAttribute("aria-hidden", "true");
+    expect(within(card).getByText("puis")).toHaveClass("sr-only");
   });
 });
