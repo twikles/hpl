@@ -1283,7 +1283,7 @@ select.text-input { font-family: inherit; color: inherit; cursor: pointer; }
 
 /* ---- Habillage commun des écrans (mêmes en-tête, blocs et couleurs que le tableau de bord) ---- */
 .body > main.page { display: flex; flex-direction: column; gap: 8px; padding: 6px 10px 12px; border: 1px solid var(--line); border-radius: 14px 0 0 0; background: var(--page); font-size: 12px; }
-.page > * { width: 100%; max-width: 1180px; margin-inline: auto; flex-shrink: 0; }
+.page > * { width: 100%; max-width: var(--w-list); margin-inline: auto; flex-shrink: 0; }
 .head-side { display: flex; align-items: center; justify-content: flex-end; gap: 8px; margin-left: auto; }
 .head-side .dpills { margin-left: 0; }
 .head-side .seg { height: 28px; }
@@ -1483,14 +1483,10 @@ img.role-pos { width: 16px; height: 16px; flex: none; filter: grayscale(1) brigh
 .app .sidebar:not(.collapsed) { position: relative; padding-bottom: 2.6em; }
 .app .sidebar:not(.collapsed) .nav-toggle { position: absolute; right: 0.2em; bottom: 0; }
 
-.body > main.dashboard { padding: 0 0.78vw 0 0.94vw; font-size: var(--ui-size); }
-.dashboard .dash-view { display: grid; grid-template-rows: minmax(0, 90fr) minmax(0, 832.5fr) minmax(0, 14.5fr); grid-template-columns: minmax(0, 1fr); gap: 0; min-height: 0; }
+.body > main.dashboard { padding: var(--head-pad) 0.78vw 0 0.94vw; font-size: var(--ui-size); }
+.dashboard .dash-view { display: grid; grid-template-rows: var(--head-h) minmax(0, 832.5fr) minmax(0, 14.5fr); grid-template-columns: minmax(0, 1fr); gap: 0; min-height: 0; }
 .dashboard .dash-view[hidden] { display: none; }
-.dashboard .dash-view > .dash-top { gap: 0; min-height: 0; padding: 0.5em 0 0 0.8em; }
 .dashboard .dash-view > .dash-state, .dashboard .dash-view > .dash-r3 { min-height: 0; }
-.dashboard .dash-top h1 { margin-left: 0.45em; font-size: 2.57em; }
-.dashboard .dash-top .dash-house svg { width: 2.15em; height: 2.15em; }
-.dashboard .dash-top p { width: 19em; margin-left: 2.7em; padding-left: 1.5em; font-size: 0.86em; }
 .drefresh { display: inline-flex; align-items: center; justify-content: center; gap: 0.6em; margin-left: auto; min-width: 8.2em; min-height: 2.5em; padding: 0 0.9em; border: 1px solid var(--line); border-radius: 0.55em; background: var(--panel); color: var(--text); font-size: 0.86em; font-weight: 700; }
 .drefresh::before { content: ""; width: 0.6em; height: 0.6em; border-radius: 50%; background: #f5cf6b; }
 .drefresh[aria-disabled="true"] { color: var(--muted); cursor: default; }
@@ -1661,19 +1657,12 @@ img.role-pos { width: 16px; height: 16px; flex: none; filter: grayscale(1) brigh
   .app .sidebar .acc-icon { width: 3.8em; height: 3.8em; }
   .app .sidebar .acc-card { gap: 0.5em; }
 }
-/* Icône de titre : même taille sur tous les écrans, proportionnelle à la fenêtre. */
-.app .dash-top .dash-house svg { width: clamp(24px, calc(var(--ui-size) * 2.15), 36px); height: clamp(24px, calc(var(--ui-size) * 2.15), 36px); }
 
 /* ---- Collection ----
    Mesures prises à 1909×1027, même échelle que le tableau de bord : 1em = 14px à cette taille
    (`--ui-size`), l'en-tête tient dans 101em, les filtres (18,2em) et les cartes dans 91em. */
-.body > main.page.collection { font-size: var(--ui-size); gap: 2.3em; padding: 2.1em 1.4em 0; }
+.body > main.page.collection { font-size: var(--ui-size); gap: 1.4em; padding-inline: 1.4em; padding-bottom: 0; }
 .page.collection > * { max-width: 101em; }
-.page.collection > .dash-top { gap: 1em; min-height: 2.6em; }
-.page.collection > .dash-top h1 { font-size: 2.57em; }
-.page.collection > .dash-top .dash-house { font-size: 1em; }
-.app .page.collection > .dash-top .dash-house svg { width: 2.4em; height: 2.4em; }
-.page.collection > .dash-top p { max-width: 23em; margin-left: 1.4em; padding-left: 1.3em; font-size: 0.86em; }
 .collection .head-tabs { gap: 0.65em; }
 .collection .head-tabs button { min-width: 6.8em; min-height: 2.6em; font-size: 0.93em; }
 .page.collection > .page-empty { max-width: 91em; }
@@ -1893,7 +1882,6 @@ button.gd-name:hover { color: var(--acc); }
 .tl-tabs, .head-side .tl-tabs { display: flex; gap: 8px; }
 .tl-tabs button { height: 26px; padding: 0 14px; border: 1px solid var(--line); border-radius: 5px; background: transparent; color: var(--text2); font: inherit; font-weight: 600; cursor: pointer; }
 .tl-tabs button[aria-selected="true"], .tl-tabs button[aria-pressed="true"] { background: #242736; color: var(--acc); }
-.page.tierlist > * { max-width: 930px; }
 .tl-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; min-height: 29px; }
 .tl-roles { display: flex; gap: 1px; padding: 0 2px; border: 1px solid var(--line); border-radius: 6px; background: var(--panel); }
 .tl-roles button { width: 29px; height: 27px; display: grid; place-items: center; border: 0; border-radius: 5px; background: transparent; color: var(--muted); cursor: pointer; }
@@ -1946,7 +1934,6 @@ button.gd-name:hover { color: var(--acc); }
 .duo-syn { color: var(--acc); font-weight: 700; }
 .duo-syn.top { color: #fcce81; }
 
-.page.champion > * { max-width: 932px; }
 .cp-id { display: flex; align-items: center; gap: 12px; min-height: 55px; }
 .cp-portrait { flex: none; width: 50px; height: 50px; border-radius: 8px; }
 .cp-id h2 { margin: 0; font-size: 16px; white-space: nowrap; }
@@ -2145,7 +2132,7 @@ button.gd-name:hover { color: var(--acc); }
   .pmatch { grid-template-columns: 88px 38px minmax(64px, 1fr) 42px 94px 34px; }
 }
 /* Réglages : navigation à gauche, cartes de lignes à droite. */
-.st-layout { display: grid; grid-template-columns: 210px minmax(0, 720px); gap: 28px; justify-content: center; align-items: start; }
+.st-layout { display: grid; grid-template-columns: 250px minmax(0, 1fr); gap: 28px; align-items: start; }
 .st-nav { position: sticky; top: 0; display: flex; flex-direction: column; gap: 14px; }
 .st-nav p { margin: 0 0 4px; color: var(--muted); font-size: 10px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; }
 .st-nav button { display: block; width: 100%; padding: 6px 10px; border: 0; border-radius: 6px; background: transparent; color: var(--text2); font: inherit; text-align: left; cursor: pointer; }
@@ -2156,7 +2143,7 @@ button.gd-name:hover { color: var(--acc); }
 .st-nav li button { padding-block: 4px; font-size: 11.5px; }
 .st-content { display: flex; flex-direction: column; gap: 14px; min-width: 0; padding-bottom: 20px; }
 .st-content header { position: relative; }
-.st-content h1 { margin: 0; font-size: 22px; }
+.st-content header h2 { margin: 0; font-size: 22px; }
 .st-content header p { margin: 4px 0 0; color: var(--muted); }
 .st-status { position: absolute; right: 0; top: 6px; color: var(--acc); font-size: 11px; }
 .st-card { padding: 4px 16px; border: 1px solid var(--line); border-radius: 10px; background: var(--panel); scroll-margin-top: 8px; }
@@ -2410,3 +2397,21 @@ button.gd-name:hover { color: var(--acc); }
 .mu-chips { animation: fade-in 260ms var(--ease) both; }
 .mu-picker { animation: rise 180ms var(--ease) both; }
 .matchups .page-empty { align-self: stretch; }
+
+/* ---- Finition commune : largeurs ---- */
+:root { --w-list: 1130px; --w-detail: 1620px; --w-settings: 1420px; }
+.page.tierlist > *, .page.champion > *, .page.ladder > *, .page.history > *, .page.matchups > * { max-width: var(--w-list); }
+.page.recap > *, .page.live > *, .page.profile > *, .page.history > .gd { max-width: var(--w-detail); }
+.page.settings > * { max-width: var(--w-settings); }
+
+/* ---- Finition commune : en-tête de page ----
+   Une hauteur fixe et des tailles liées à la fenêtre : le titre tombe au même endroit partout. */
+:root { --head-h: calc(var(--ui-size) * 5); --head-pad: calc(var(--ui-size) * 1.07); }
+.body > main.page { padding-top: var(--head-pad); }
+.app main .dash-top { display: flex; flex: none; align-items: center; gap: 0; height: var(--head-h); min-height: 0; padding: 0; font-size: var(--ui-size); }
+.app main .dash-house { flex: none; font-size: 1em; }
+.app main .dash-top .dash-house svg { width: 2.15em; height: 2.15em; }
+.app main .dash-top .dash-house img { width: 2.3em; height: 2.3em; }
+.app main .dash-top h1 { overflow: hidden; margin-left: calc(var(--ui-size) * 0.9); font-size: calc(var(--ui-size) * 2.57); line-height: 1.2; text-overflow: ellipsis; white-space: nowrap; }
+.app main .dash-top p { flex: 0 1 auto; width: auto; max-width: 19em; margin-left: 2.3em; padding-left: 1.5em; font-size: 0.86em; line-height: 1.35; }
+.app main .dash-top .head-side { flex: none; }

@@ -36,11 +36,11 @@ describe("Réglages : disposition", () => {
     const menu = await nav();
     for (const name of ["Général", "Application", "Serveur", "Comptes", "Zone sensible", "Jeu"])
       expect(within(menu).getByRole("button", { name })).toBeInTheDocument();
-    expect(screen.getByRole("heading", { level: 1, name: "Général" })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { level: 2, name: "Général" })).toBeInTheDocument();
     expect(screen.getByRole("region", { name: "Application" })).toBeInTheDocument();
     expect(screen.queryByRole("region", { name: "Import automatique" })).not.toBeInTheDocument();
     await game();
-    expect(screen.getByRole("heading", { level: 1, name: "Jeu" })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { level: 2, name: "Jeu" })).toBeInTheDocument();
     expect(screen.getByRole("region", { name: "Import automatique" })).toBeInTheDocument();
     for (const name of ["Import", "Statistiques"]) expect(within(menu).getByRole("button", { name })).toBeInTheDocument();
   });
