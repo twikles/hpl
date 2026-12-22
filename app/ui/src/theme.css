@@ -2541,3 +2541,29 @@ button.gd-name:hover { color: var(--acc); }
 .st-switch:checked::after { transform: translateX(19px); }
 .palette-forget { align-self: flex-end; border: 0; padding: 2px 8px; background: transparent; color: var(--muted); font-size: 11px; font-weight: 700; }
 .palette-forget:hover, .palette-forget:focus-visible { color: var(--acc); }
+
+/* ---- Page champion : portrait 61, bandeau 82, runes 33, objets 40 ---- */
+.cp-portrait { width: 61px; height: 61px; border-radius: 10px; }
+.cp-id { min-height: 66px; }
+.cp-kit button { width: 32px; height: 33px; }
+.cp-band { min-height: 82px; }
+.cp-band dl { align-items: center; padding: 16px 0; }
+.cp-band dd { font-size: 23px; line-height: 32px; }
+.cp-band.g-s { border-bottom-color: #b79cf0; }
+.cp-band.g-a { border-bottom-color: #6fd6e0; }
+.cp-band.g-b { border-bottom-color: #b6e48c; }
+.cp-band.g-c, .cp-band.g-d { border-bottom-color: var(--line2); }
+.cp-panel { grid-template-columns: auto minmax(0, 1fr) auto minmax(0, 1.2fr); gap: 18px; }
+.cp-rune { width: 33px; height: 33px; }
+.cp-shard { width: 16px; height: 16px; }
+.cp-item > button, .cp-spell { width: 40px; height: 40px; }
+.cp-order { display: flex; align-items: center; gap: 8px; margin: 0 0 6px; padding: 0; list-style: none; }
+.cp-order li { display: flex; flex-direction: column; align-items: center; gap: 2px; font-size: 11px; }
+.cp-order li + li::before { content: none; }
+.cp-order img { width: 28px; height: 28px; border-radius: 5px; }
+.cp-late h3 { margin-top: 10px; }
+.cp-late { display: flex; flex-wrap: wrap; gap: 8px; }
+.cp-late h3 { flex-basis: 100%; margin-bottom: 0; }
+.cp-late-item { display: flex; flex-direction: column; align-items: center; gap: 2px; }
+.cp-late-item small, .cp-curves small { color: var(--muted); font-size: 10px; }
+.cp-lane-tag { padding: 0 6px; border-radius: 6px; background: var(--panel2); color: var(--text2); font-size: 9px; font-weight: 700; text-transform: uppercase; }
