@@ -217,3 +217,11 @@ describe("tier list ouverte directement", () => {
     expect((await screen.findAllByRole("button", { name: "Ouvrir la page de Ahri" })).length).toBeGreaterThan(0);
   });
 });
+
+describe("note sous le tableau", () => {
+  it("nomme la tranche et termine sa phrase avant la suivante", async () => {
+    await open(mk());
+    const foot = await screen.findByText(/parties analysées/);
+    expect(foot.textContent).toMatch(/^Patch [\d.]+ · [\d\s\u202f\u00a0]+ parties analysées dans la tranche [^.]+\./);
+  });
+});

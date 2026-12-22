@@ -2468,3 +2468,30 @@ button.gd-name:hover { color: var(--acc); }
 .top-progress { position: fixed; top: 0; left: 0; right: 0; z-index: 60; height: 2px; overflow: hidden; pointer-events: none; }
 .top-progress::after { content: ""; position: absolute; top: 0; bottom: 0; width: 35%; background: linear-gradient(90deg, transparent, var(--acc), transparent); animation: sweep 1.1s ease-in-out infinite; }
 @media (prefers-reduced-motion: reduce) { .top-progress::after { left: 0; width: 100%; opacity: 0.6; } }
+
+/* ---- Tier list : lignes de 48 px, vignettes 64×36, colonnes centrées ---- */
+.tl-bar { min-height: 34px; }
+.page .tl-roles button { width: 34px; height: 32px; }
+.page .tl-roles img.role-pos { width: 18px; height: 18px; }
+.page .tl-select { height: 34px; }
+.page .tl-select .sel-button { min-height: 32px; }
+.page .tl-search { height: 34px; }
+.tl-box .tl-table tbody :is(th, td) { height: 48px; font-size: 13px; }
+.tl-box .tl-table thead th { height: 32px; font-size: 11px; }
+.tl-box .tl-table:not(.duo) :is(th, td) { text-align: center; }
+.tl-table:not(.duo) .c-rank { width: 10.5%; padding: 0 0 0 1.5%; }
+.tl-box .tl-table:not(.duo) .c-champ { width: 27.5%; padding-left: 0; text-align: left; }
+.tl-table:not(.duo) .c-lane { width: 12%; padding: 0; }
+.tl-table:not(.duo) .c-grade { width: 12.5%; padding: 0; }
+.tl-table:not(.duo) .c-wr { width: 12.5%; padding: 0; }
+.tl-table:not(.duo) .c-pick { width: 12.5%; padding: 0; }
+.tl-table:not(.duo) .c-games { width: 12.5%; padding: 0 0 0 2.5%; }
+.tl-box .tl-champ img, .tl-table .c-champ img, .tl-table .c-champ .tl-noimg { width: 64px; height: 36px; margin-right: 12px; }
+.tl-table .tl-open { font-size: 17px; }
+.tl-table tbody .c-games { font-size: 13px; }
+.tl-wr { display: block; font-size: 15px; line-height: 1.15; }
+.tl-wr + .tl-delta { display: block; margin: 0; line-height: 1.2; }
+.tl-lane img.role-pos { width: 18px; height: 18px; }
+.tl-table .tl-grade { width: 29px; height: 32px; clip-path: polygon(0 0, 100% 0, 100% 64%, 50% 100%, 0 64%); padding-bottom: 3px; font-size: 13px; }
+/* La carte Duo n'a que quelques lignes : elle s'arrête à son contenu. */
+.page.tierlist > .tl-box:has(.duo) { flex: 0 1 auto; min-height: 0; }
