@@ -9,7 +9,7 @@ import { count, initials } from "../../format";
 import { championImage, profileIconUrl, tierFr } from "../../profile-format";
 import { MOVE_STEP, PALETTE_KEY } from "./keys";
 import { CATEGORIES, categoryOf, searchResults, type Category, type PlayerSource, type SearchResult } from "./rank";
-import { readRecent } from "./recent";
+import { clearRecent, readRecent } from "./recent";
 import GameIcon from "../GameIcon";
 import Icon from "../Icon";
 
@@ -55,7 +55,7 @@ export default function SearchPalette({ catalog, friends, onPlayer, onChampion, 
   const bridge = useBridge();
   const [at, setAt] = useState(0);
   const [category, setCategory] = useState<Category>("all");
-  const [recent] = useState(readRecent);
+  const [recent, setRecent] = useState(readRecent);
   const input = useRef<HTMLInputElement>(null);
   const list = useRef<HTMLDivElement>(null);
   const all = useMemo(
@@ -254,6 +254,20 @@ export default function SearchPalette({ catalog, friends, onPlayer, onChampion, 
             </button>
           ))}
         </div>
+        {!typed && recent.length > 0 && (
+          <button
+            type="button"
+            className="palette-forget"
+            onClick={() => {
+              clearRecent();
+              setRecent([]);
+              setAt(0);
+              input.current?.focus();
+            }}
+          >
+            {t("palette.forget")}
+          </button>
+        )}
         <div ref={list} id="palette-list" className="palette-list" role="listbox" aria-label={t("palette.results")}>
           {(["players", "champions", "ranked"] as const).map((section) => {
             const rows = results.map((r, i) => [r, i] as const).filter(([r]) => categoryOf(r) === section);

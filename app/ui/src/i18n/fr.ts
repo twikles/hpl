@@ -978,6 +978,7 @@ export const fr = {
   "palette.cat.ranked": "Classés",
   "palette.section.ranked": "Classés solo/duo",
   "palette.build": "Build",
+  "palette.forget": "Effacer les recherches récentes",
   "palette.clear": "Effacer la recherche",
   "profile.games": "Parties",
   "profile.more": "Charger plus",
