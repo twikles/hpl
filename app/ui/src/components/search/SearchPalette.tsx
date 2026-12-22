@@ -19,6 +19,7 @@ export interface PaletteProps {
   friends?: readonly RiotId[];
   onPlayer(id: RiotId): void;
   onChampion(championId: number): void;
+  onMatchups(championId: number): void;
   onClose(): void;
   /** Texte saisi, gardé d'une ouverture à l'autre. */
   query: string;
@@ -50,7 +51,7 @@ const keyOf = (r: SearchResult) =>
   r.kind === "champion" ? `c${r.championId}` : `p${r.id.gameName}#${r.id.tagLine}`.toLowerCase();
 
 /** Fenêtre de recherche : une liste au clavier ; aucun appel Riot avant la validation. */
-export default function SearchPalette({ catalog, friends, onPlayer, onChampion, onClose, query, onQuery, ladder, onLadder }: PaletteProps) {
+export default function SearchPalette({ catalog, friends, onPlayer, onChampion, onMatchups, onClose, query, onQuery, ladder, onLadder }: PaletteProps) {
   const bridge = useBridge();
   const [at, setAt] = useState(0);
   const [category, setCategory] = useState<Category>("all");
@@ -95,12 +96,13 @@ export default function SearchPalette({ catalog, friends, onPlayer, onChampion, 
     list.current?.querySelector('[aria-selected="true"]')?.scrollIntoView?.({ block: "nearest" });
   }, [selected]);
 
-  const choose = (r: SearchResult | undefined) => {
+  const choose = (r: SearchResult | undefined, matchups = false) => {
     if (!r) return;
     // Un résultat choisi termine la recherche ; fermée sans choisir, elle garde son texte.
     onQuery("");
     onClose();
     if (r.kind === "player") onPlayer(r.id);
+    else if (matchups) onMatchups(r.championId);
     else onChampion(r.championId);
   };
   const write = (q: string) => {
@@ -117,7 +119,7 @@ export default function SearchPalette({ catalog, friends, onPlayer, onChampion, 
       if (results.length > 0) setAt((selected + step + results.length) % results.length);
     } else if (key === PALETTE_KEY.choose && inField) {
       e.preventDefault();
-      choose(results[selected]);
+      choose(results[selected], e.shiftKey);
     } else if (key === PALETTE_KEY.close) {
       e.preventDefault();
       onClose();
@@ -167,7 +169,20 @@ export default function SearchPalette({ catalog, friends, onPlayer, onChampion, 
             {tierFr(entry.tier)} · {count(entry.lp)} LP
           </span>
         ) : r.kind === "champion" ? (
-          <span className="palette-build">{t("palette.build")}</span>
+          <>
+            <span className="palette-build">{t("palette.build")}</span>
+            {/* Une option ne contient pas de bouton : au clavier, Maj+Entrée. */}
+            <span
+              className="palette-build palette-matchups"
+              title={t("palette.matchupsHint")}
+              onClick={(e) => {
+                e.stopPropagation();
+                choose(r, true);
+              }}
+            >
+              {t("palette.matchups")}
+            </span>
+          </>
         ) : (
           <span className="muted">{t(SOURCE[r.source])}</span>
         )}

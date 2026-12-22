@@ -6,6 +6,7 @@
 //! (`/lol-summoner/v1/current-summoner`,
 //! `/lol-champions/v1/inventories/{summonerId}/champions-minimal` and
 //! `…/skins-minimal`, `/lol-catalog/v1/items/CHAMPION_SKIN` for shop prices).
+//! Ward skins: `/lol-collections/v1/inventories/{summonerId}/ward-skins`.
 //! Rarity, legacy flag and skin lines are not there: they come from the
 //! client's game data files, same content as CommunityDragon's
 //! `rcp-be-lol-game-data/global/default/v1/skins.json` and `skinlines.json`.
@@ -16,7 +17,8 @@
 use crate::client::LcuClient;
 use crate::summoner::{riot_id_of, CURRENT_SUMMONER_PATH};
 use hpl_shared::{
-    Collection, CollectionChampion, CollectionIssue, CollectionSkin, CollectionView, SkinRarity,
+    Collection, CollectionChampion, CollectionIssue, CollectionSkin, CollectionView,
+    CollectionWard, SkinRarity,
 };
 use serde_json::Value;
 use std::collections::{HashMap, HashSet};
@@ -112,6 +114,25 @@ pub fn parse_skins(body: &Value, champions: &HashSet<u32>) -> Vec<CollectionSkin
                 price_rp: None,
                 acquired_at_ms: acquired_at(s),
                 worlds: false,
+            })
+        })
+        .collect()
+}
+
+/// `ward-skins` body (`/lol-collections/v1/inventories/{summonerId}/ward-skins`).
+/// Id 0 is the default ward, a real one.
+pub fn parse_wards(body: &Value) -> Vec<CollectionWard> {
+    let mut seen = HashSet::new();
+    body.as_array()
+        .into_iter()
+        .flatten()
+        .filter_map(|w| {
+            let id = u32::try_from(w.get("id")?.as_u64()?).ok()?;
+            let name = name_of(w).filter(|n| !n.is_empty())?;
+            seen.insert(id).then(|| CollectionWard {
+                id,
+                name: name.to_string(),
+                owned: owned(w),
             })
         })
         .collect()
@@ -298,12 +319,21 @@ async fn read(client: &LcuClient, summoner: &Value, now_ms: u64) -> Option<Colle
         return None;
     }
     add_extras(client, &mut skins).await;
+    // Optional, like the extras: the collection stands without its wards.
+    let wards = get(
+        client,
+        &format!("/lol-collections/v1/inventories/{summoner_id}/ward-skins"),
+    )
+    .await
+    .map(|v| parse_wards(&v))
+    .filter(|w| !w.is_empty());
     Some(Collection {
         captured_at_ms: now_ms,
         puuid,
         riot_id: riot_id_of(summoner),
         champions,
         skins,
+        wards,
     })
 }
 
@@ -440,6 +470,46 @@ mod tests {
     }
 
     #[test]
+    fn wards_are_read_field_by_field() {
+        let body = json!([
+            {"id": 0, "name": "Balise par défaut", "ownership": {"owned": true}},
+            {"id": 12, "name": "Balise hivernale", "ownership": {"owned": false}},
+            {"id": 12, "name": "Doublon", "ownership": {"owned": true}},
+            {"id": 13, "name": "", "ownership": {"owned": true}},
+            {"name": "Sans id"},
+            {"id": 14, "name": "Sans ownership"},
+            "n'importe quoi"
+        ]);
+        let wards = parse_wards(&body);
+        let shown: Vec<_> = wards
+            .iter()
+            .map(|w| (w.id, w.name.as_str(), w.owned))
+            .collect();
+        assert_eq!(
+            shown,
+            [
+                (0, "Balise par défaut", true),
+                (12, "Balise hivernale", false),
+                (14, "Sans ownership", false),
+            ]
+        );
+        assert!(parse_wards(&json!({"errorCode": "RPC_ERROR"})).is_empty());
+    }
+
+    #[test]
+    fn a_copy_kept_before_wards_still_loads() {
+        let tmp = TempDir::new();
+        let store = CollectionStore::new(tmp.0.clone());
+        std::fs::create_dir_all(&tmp.0).unwrap();
+        std::fs::write(
+            tmp.0.join("collection.json"),
+            r#"{"capturedAtMs":1,"puuid":"pp","champions":[],"skins":[]}"#,
+        )
+        .unwrap();
+        assert_eq!(store.load().unwrap().wards, None);
+    }
+
+    #[test]
     fn details_come_from_the_game_data_file() {
         let body = json!({
             "1001": {"id": 1001, "rarity": "kNoRarity", "isLegacy": false, "skinLines": [{"id": 110}]},
@@ -534,6 +604,7 @@ mod tests {
                 acquired_at_ms: None,
             }],
             skins: Vec::new(),
+            wards: None,
         }
     }
 
