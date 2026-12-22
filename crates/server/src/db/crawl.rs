@@ -15,6 +15,12 @@ fn now_ms() -> i64 {
         .map_or(0, |d| d.as_millis() as i64)
 }
 
+/// Bans of one champion on a patch within a rank range. `CROSS JOIN` makes SQLite
+/// keep this order: its own choice went through the matches of the rank first.
+const BAN_COUNT_SQL: &str =
+    "SELECT COUNT(*) FROM bans b CROSS JOIN matches m ON m.match_id = b.match_id
+     WHERE m.patch = ?1 AND b.champion_id = ?2 AND m.tier_rank BETWEEN ?3 AND ?4";
+
 impl Repo {
     pub fn upsert_players(&self, p: &[(String, String)]) -> Result<()> {
         let mut conn = self.lock();
@@ -256,12 +262,11 @@ impl Repo {
         bracket: impl Into<TierRange>,
     ) -> Result<u64> {
         let (lo, hi) = rank_bounds(bracket);
-        Ok(self.lock().query_row(
-            "SELECT COUNT(*) FROM bans b JOIN matches m ON m.match_id = b.match_id
-             WHERE m.patch = ?1 AND b.champion_id = ?2 AND m.tier_rank BETWEEN ?3 AND ?4",
-            params![patch, champion_id, lo, hi],
-            |r| r.get(0),
-        )?)
+        Ok(self
+            .lock()
+            .query_row(BAN_COUNT_SQL, params![patch, champion_id, lo, hi], |r| {
+                r.get(0)
+            })?)
     }
 
     pub fn most_played_role(
@@ -449,11 +454,13 @@ mod tests {
     fn plan(r: &Repo, sql: &str) -> String {
         let conn = r.lock();
         let mut st = conn.prepare(&format!("EXPLAIN QUERY PLAN {sql}")).unwrap();
-        st.query_map([], |row| row.get::<_, String>(3))
-            .unwrap()
-            .map(|x| x.unwrap())
-            .collect::<Vec<_>>()
-            .join(" | ")
+        // Unbound parameters are NULL: the plan does not depend on their value.
+        let mut rows = st.raw_query();
+        let mut out = Vec::new();
+        while let Some(row) = rows.next().unwrap() {
+            out.push(row.get::<_, String>(3).unwrap());
+        }
+        out.join(" | ")
     }
 
     #[test]
@@ -511,6 +518,13 @@ mod tests {
         let r = Repo::open(":memory:").unwrap();
         let ban = plan(&r, "SELECT COUNT(*) FROM bans WHERE champion_id = 7");
         assert!(ban.contains("idx_bans_champion"), "{ban}");
+        // Read from the champion's bans, then each match by its key: the other
+        // order reads all those bans again for every match of the rank (22 s).
+        let count = plan(&r, BAN_COUNT_SQL);
+        assert!(
+            count.starts_with("SEARCH b USING INDEX idx_bans_champion"),
+            "{count}"
+        );
         let seen = plan(
             &r,
             "SELECT match_id FROM matches WHERE seen_at < 5 ORDER BY seen_at LIMIT 8",
