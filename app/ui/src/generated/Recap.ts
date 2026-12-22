@@ -17,7 +17,11 @@ win: boolean | null,
 /**
  * Reddition anticipée : ni victoire ni défaite.
  */
-remake: boolean, durationS: number | null, championId: number | null, 
+remake: boolean, 
+/**
+ * Partie personnalisée ou d'entraînement : pas de note.
+ */
+custom: boolean, durationS: number | null, championId: number | null, 
 /**
  * Riot ID du joueur tel que donné par le client (vide si absent).
  */

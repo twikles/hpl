@@ -580,6 +580,7 @@ export const sampleRecap = (over: Partial<Recap> = {}): Recap => ({
   queueId: 420,
   win: true,
   remake: false,
+  custom: false,
   durationS: 1835,
   championId: 99,
   gameName: "Lavande",

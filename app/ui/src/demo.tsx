@@ -44,6 +44,7 @@ const states: Record<string, AppState> = {
   disconnected: sampleState({ lcu: "disconnected", selection: null, stats: null, labels: null }),
   waiting: sampleState({ lcu: "connected", selection: null, stats: null, labels: null }),
   idle: sampleState({ lcu: "connected", phase: "idle", selection: null, stats: null, labels: null }),
+  recap: sampleState({ lcu: "connected", phase: "idle", selection: null, stats: null, labels: null }),
 };
 
 let settings = sampleSettings();
