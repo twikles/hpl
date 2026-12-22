@@ -22,6 +22,7 @@ interface Props {
   onSort(key: SortKey, dir: SortDir): void;
   /** Le patch précédent existe : sinon aucun écart n'est affiché. */
   hasPrevious: boolean;
+  onChampion(id: number): void;
 }
 
 function Delta({ value }: { value: number | null | undefined }) {
@@ -35,7 +36,7 @@ function Delta({ value }: { value: number | null | undefined }) {
   );
 }
 
-export default function TierTable({ rows, catalog, sort, onSort, hasPrevious }: Props) {
+export default function TierTable({ rows, catalog, sort, onSort, hasPrevious, onChampion }: Props) {
   return (
     <div className="tl-scroll">
       <table className="tl-table">
@@ -73,7 +74,9 @@ export default function TierTable({ rows, catalog, sort, onSort, hasPrevious }: 
                 <th scope="row" className="tl-champ">
                   {img ? <img src={img} alt="" width="28" height="28" /> : <span className="tl-noimg" aria-hidden="true" />}
                   <span>
-                    <span className="tl-name">{name}</span>
+                    <button type="button" className="tl-name tl-open" aria-label={t("tierlist.openChampion", { name })} onClick={() => onChampion(e.championId)}>
+                      {name}
+                    </button>
                     <span className="muted tl-lane" title={t("tierlist.laneShare")}>
                       {ROLE_LABEL[e.role]}
                       {roleShare !== null && <> {"\u00b7"} {pct(roleShare)}</>}
