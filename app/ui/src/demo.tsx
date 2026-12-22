@@ -15,6 +15,10 @@ import type { SeasonStats } from "./generated/SeasonStats";
 import type { Tab } from "./tabs";
 import {
   sampleCatalog,
+  sampleDetails,
+  sampleDuo,
+  sampleKit,
+  sampleSynergies,
   sampleHistory,
   sampleHome,
   sampleLadder,
@@ -66,7 +70,49 @@ const demoCatalog = () => {
     c.championImages[Number(id)] = `https://ddragon.leagueoflegends.com/cdn/16.24.1/img/champion/${key}.png`;
     c.championNames[Number(id)] = demoCollection.champions.find((x) => x.id === Number(id))!.name;
   }
+  c.runeTrees = demoTrees;
+  for (const [id, path] of Object.entries(demoRuneIcons)) c.runeIcons[Number(id)] = PERKS + path;
+  for (const id of [1056, 2003, ...Object.keys(c.itemIcons).map(Number)]) c.itemIcons[id] = `${DD}/item/${id}.png`;
+  c.itemNames[1056] = "Anneau de Doran";
+  c.itemNames[2003] = "Potion de soin";
   return c;
+};
+const DD = "https://ddragon.leagueoflegends.com/cdn/16.24.1/img";
+const demoTrees = [
+  { id: 8100, slots: [[8112, 8128, 9923], [8126, 8139, 8143], [8137, 8140, 8141], [8135, 8105, 8106]] },
+  { id: 8200, slots: [[8214, 8229, 8230], [8224, 8226, 8275], [8210, 8234, 8233], [8237, 8232, 8236]] },
+];
+const PERKS = "https://ddragon.leagueoflegends.com/cdn/img/perk-images/";
+const D = "Styles/Domination/";
+const R = "Styles/Sorcery/";
+const demoRuneIcons: Record<number, string> = {
+  8100: "Styles/7200_Domination.png", 8200: "Styles/7202_Sorcery.png",
+  8112: D + "Electrocute/Electrocute.png", 8128: D + "DarkHarvest/DarkHarvest.png", 9923: D + "HailOfBlades/HailOfBlades.png",
+  8126: D + "CheapShot/CheapShot.png", 8139: D + "TasteOfBlood/GreenTerror_TasteOfBlood.png", 8143: D + "SuddenImpact/SuddenImpact.png",
+  8137: D + "SixthSense/SixthSense.png", 8140: D + "GrislyMementos/GrislyMementos.png", 8141: D + "DeepWard/DeepWard.png",
+  8135: D + "TreasureHunter/TreasureHunter.png", 8105: D + "RelentlessHunter/RelentlessHunter.png", 8106: D + "UltimateHunter/UltimateHunter.png",
+  8214: R + "SummonAery/SummonAery.png", 8229: R + "ArcaneComet/ArcaneComet.png", 8230: R + "PhaseRush/PhaseRush.png",
+  8224: R + "NullifyingOrb/Axiom_Arcanist.png", 8226: R + "ManaflowBand/ManaflowBand.png", 8275: R + "NimbusCloak/6361.png",
+  8210: R + "Transcendence/Transcendence.png", 8234: R + "Celerity/CelerityTemp.png", 8233: R + "AbsoluteFocus/AbsoluteFocus.png",
+  8237: R + "Scorch/Scorch.png", 8232: R + "Waterwalking/Waterwalking.png", 8236: R + "GatheringStorm/GatheringStorm.png",
+};
+const demoDetails = () =>
+  sampleDetails({
+    daily: Array.from({ length: 24 }, (_, i) => ({
+      day: Date.UTC(2026, 10, 27 + i),
+      patch: i < 14 ? "26.9" : "26.10",
+      games: 120 + ((i * 37) % 80),
+      winRate: 0.51 + Math.sin(i / 3) / 60 + (i > 13 ? 0.01 : 0),
+      pickRate: 0.08 + Math.cos(i / 4) / 100,
+      banRate: 0.05 + Math.sin(i / 5) / 120,
+    })),
+    byDuration: [15, 20, 25, 30, 35, 40].map((fromMin, i) => ({ fromMin, games: 80 + i * 20, winRate: [0.47, 0.5, 0.53, 0.55, 0.52, 0.49][i]! })),
+  });
+const demoMatchups = () => {
+  const card = (opponentId: number, winRate: number, games: number) => ({ opponentId, winRate, games });
+  const best = [card(238, 0.57, 212), card(157, 0.552, 390), card(245, 0.541, 161), card(99, 0.531, 244), card(122, 0.522, 77)];
+  const worst = [card(61, 0.441, 301), card(51, 0.462, 65), card(266, 0.47, 88), card(222, 0.481, 54), card(64, 0.49, 58)];
+  return { championId: 103, role: "mid" as const, patch: "26.10", fromPreviousPatch: false, bracket: "DIAMOND" as const, bracketMax: null, games: 1650, matchups: [...best, ...[...worst].reverse()], best, worst };
 };
 const ROLES = ["mid", "mid", "top", "mid", "adc", "support", "jungle", "support", "mid", "adc", "top", "jungle"] as const;
 const demoTierlist = () => {
@@ -246,10 +292,15 @@ const demo: Bridge = {
   getLiveGame: () => wait(200, sampleLiveGame()),
   getLivePlayers: () => wait(300, sampleLiveDetails()),
   getLeaderboard: () => wait(300, demoLadder()),
-  getChampionStats: () => Promise.reject("not_found"),
+  getChampionStats: () => wait(200, sampleStats()),
+  getChampionDetails: () => wait(200, demoDetails()),
+  getChampionSynergies: () => wait(200, sampleSynergies()),
+  getDuo: () => wait(200, sampleDuo()),
+  getChampionKit: () => wait(100, sampleKit().map((a) => ({ ...a, image: a.key === "P" ? `${DD}/champion/Ahri.png` : `${DD}/spell/Ahri${a.key}.png` }))),
   getChampionPatches: () => Promise.reject("not_found"),
-  getChampionMatchups: () => Promise.reject("not_found"),
-  getChampionAverages: () => Promise.reject("not_found"),
+  getChampionMatchups: () => wait(200, demoMatchups()),
+  getChampionAverages: () =>
+    wait(200, { championId: 103, role: "mid" as const, patch: "26.10", fromPreviousPatch: false, bracket: "DIAMOND" as const, bracketMax: null, games: 1650, lowData: false, durationS: 1830, kills: 6.4, deaths: 4.9, assists: 7.2, csPerMin: 7.1, goldPerMin: 412, damagePerMin: 760, damageTakenPerMin: 610, visionPerMin: 0.82 }),
   getTierlist: () => wait(300, demoTierlist()),
   getPlayerNote: (puuid) =>
     wait(100, puuid === "puuid-live0" ? { text: "Très bon en début de partie.", updatedAtMs: Date.now() } : null),

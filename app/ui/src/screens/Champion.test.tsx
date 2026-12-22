@@ -6,7 +6,7 @@ import Champion from "./Champion";
 import { sampleState as mkState } from "../fixtures";
 import type { PlayerView } from "../player";
 import { BridgeContext } from "../bridge";
-import { sampleCatalog, sampleState, sampleTierlist, samplePatchChanges } from "../fixtures";
+import { sampleCatalog, sampleDetails, sampleKit, sampleState, sampleStats, sampleSynergies, sampleTierlist, samplePatchChanges } from "../fixtures";
 import type { PatchChanges } from "../generated/PatchChanges";
 import { fakeBridge, type FakeBridge } from "../testing";
 
@@ -29,24 +29,32 @@ async function openChampion(bridge: FakeBridge, name: string, beforeOpen?: () =>
 }
 
 describe("Page champion", () => {
-  it("s'ouvre depuis la tier list : voies avec % de jeu, taux et écart au patch précédent", async () => {
+  it("bande de stats du rôle le plus joué : tier, rang, taux et parties", async () => {
     await openChampion(idle(), "Ahri");
-    const main = await screen.findByRole("main", { name: "Ahri" });
-    const lanes = await within(main).findByRole("region", { name: "Voies" });
-    const items = within(lanes).getAllByRole("listitem");
-    // 900 parties mid + 100 support : 90 % / 10 %.
-    expect(items).toHaveLength(2);
-    expect(items[0]).toHaveTextContent(/Mid · 90,0\s%/);
-    expect(items[0]).toHaveTextContent(/Victoires 54,0\s%/);
-    expect(items[0]).toHaveTextContent(/pt vs patch précédent/);
-    expect(items[1]).toHaveTextContent(/Support · 10,0\s%/);
+    const band = await screen.findByRole("region", { name: "Chiffres du champion" });
+    for (const label of ["Tier", "Rang", "Victoires", "Jeu", "Bans", "Parties"]) expect(within(band).getByText(label)).toBeInTheDocument();
+    expect(band).toHaveTextContent("1/2");
+    expect(band).toHaveTextContent(/54,0/);
   });
 
-  it("pas de patch précédent : aucun écart affiché", async () => {
+  it("rôles avec leur part de jeu ; en choisir un relit ses chiffres", async () => {
     const b = idle();
-    await openChampion(b, "Ahri", () => b.getTierlist.mockResolvedValueOnce(sampleTierlist({ previousPatch: null })));
-    const lanes = await screen.findByRole("region", { name: "Voies" });
-    expect(lanes).not.toHaveTextContent(/vs patch précédent/);
+    await openChampion(b, "Ahri");
+    const roles = await screen.findByRole("group", { name: "Rôle" });
+    expect(within(roles).getByRole("button", { name: /Mid/ })).toHaveTextContent(/90,0\s%/);
+    expect(within(roles).getByRole("button", { name: /Support/ })).toHaveTextContent(/10,0\s%/);
+    expect(within(roles).getByRole("button", { name: /Top/ })).toBeDisabled();
+    await userEvent.click(within(roles).getByRole("button", { name: /Support/ }));
+    expect(b.getChampionStats).toHaveBeenLastCalledWith(103, "support", "DIAMOND", null);
+    expect(b.getChampionDetails).toHaveBeenLastCalledWith(103, "support", "DIAMOND", null);
+  });
+
+  it("les sorts du champion, avec la description de celui qu'on survole", async () => {
+    const b = idle();
+    b.getChampionKit.mockResolvedValue(sampleKit());
+    await openChampion(b, "Ahri");
+    await userEvent.hover(await screen.findByRole("button", { name: "Q : Orbe" }));
+    expect(screen.getByText("Description de Q.")).toBeInTheDocument();
   });
 
   it("le retour ramène à la tier list", async () => {
@@ -71,25 +79,27 @@ describe("Page champion", () => {
     const b = idle();
     b.getPatchChanges.mockRejectedValue("not_found");
     await openChampion(b, "Ahri");
-    await screen.findByRole("region", { name: "Voies" });
+    await screen.findByRole("region", { name: "Chiffres du champion" });
     expect(screen.queryByRole("region", { name: /Changements du patch/ })).not.toBeInTheDocument();
   });
 
-  it("build et « Importer ce build » seulement pour le champion en sélection", async () => {
+  it("build du serveur pour n'importe quel champion ; bulle d'objet avec prix et texte", async () => {
     const b = fakeBridge(sampleState({ lcu: "connected", phase: "idle" }));
-    await openChampion(b, "Ahri");
-    const build = await screen.findByRole("region", { name: "Build du patch" });
-    const button = within(build).getByRole("button", { name: "Importer ce build" });
-    await userEvent.click(button);
-    expect(b.importNow).toHaveBeenCalled();
-  });
-
-  it("autre champion que celui de la sélection : explication, pas d'import", async () => {
-    const b = fakeBridge(sampleState({ lcu: "connected", phase: "idle" }));
+    b.getChampionStats.mockResolvedValue(sampleStats());
     await openChampion(b, "Orianna");
     const build = await screen.findByRole("region", { name: "Build du patch" });
-    expect(within(build).getByText(/pendant la sélection de ce champion/)).toBeInTheDocument();
     expect(within(build).queryByRole("button", { name: "Importer ce build" })).not.toBeInTheDocument();
+    await userEvent.hover(within(build).getAllByRole("button", { name: "Compagnon de Luden" })[0]!);
+    const tip = screen.getByRole("tooltip");
+    expect(tip).toHaveTextContent("2 850");
+    expect(tip).toHaveTextContent("600 mana");
+  });
+
+  it("« Importer ce build » seulement pour le champion en sélection", async () => {
+    const b = fakeBridge(sampleState({ lcu: "connected", phase: "idle" }));
+    await openChampion(b, "Ahri");
+    await userEvent.click(await screen.findByRole("button", { name: "Importer ce build" }));
+    expect(b.importNow).toHaveBeenCalled();
   });
 
   it("aucune partie pour ce champion : état vide", async () => {
@@ -148,41 +158,70 @@ describe("Page champion", () => {
   });
 });
 
-describe("Page champion : matchups et courbe", () => {
-  it("affiche les duels et les patchs servis", async () => {
+describe("Page champion : matchups, courbes et tableaux", () => {
+  const duels = {
+    championId: 103,
+    role: "mid" as const,
+    patch: "26.10",
+    fromPreviousPatch: false,
+    bracket: "DIAMOND" as const,
+    bracketMax: null,
+    games: 400,
+    matchups: [
+      { opponentId: 238, games: 80, winRate: 0.56 },
+      { opponentId: 61, games: 120, winRate: 0.45 },
+    ],
+    best: [{ opponentId: 238, games: 80, winRate: 0.56 }],
+    worst: [{ opponentId: 61, games: 120, winRate: 0.45 }],
+  };
+  const served = () => {
     const b = idle();
-    b.getChampionMatchups.mockResolvedValue({
-      championId: 103,
-      role: "mid",
-      patch: "26.10",
-      fromPreviousPatch: false,
-      bracket: "DIAMOND",
-      bracketMax: null,
-      games: 400,
-      matchups: [],
-      best: [{ opponentId: 238, games: 80, winRate: 0.56 }],
-      worst: [],
-    });
-    b.getChampionPatches.mockResolvedValue({
-      championId: 103,
-      role: null,
-      bracket: "DIAMOND",
-      bracketMax: null,
-      points: [{ patch: "26.9", games: 0, winRate: 0, pickRate: 0, banRate: 0.2, lowData: true }],
-    });
-    await openChampion(b, "Ahri");
-    const duels = await screen.findByRole("region", { name: "Matchups" });
-    expect(duels).toHaveTextContent(/56,0\s%/);
-    expect(duels).toHaveTextContent("Aucun duel de ce côté.");
-    const trend = await screen.findByRole("region", { name: "Évolution par patch" });
-    const row = within(trend).getByRole("row", { name: /26\.9/ });
-    expect(row).toHaveTextContent("échantillon faible");
-    expect(row).toHaveTextContent("—");
+    b.getChampionMatchups.mockResolvedValue(duels);
+    b.getChampionSynergies.mockResolvedValue(sampleSynergies());
+    b.getChampionDetails.mockResolvedValue(sampleDetails());
+    return b;
+  };
+
+  it("bon contre et mauvais contre, écart en points, puis la liste complète", async () => {
+    await openChampion(served(), "Ahri");
+    const sec = await screen.findByRole("region", { name: "Matchups" });
+    expect(await within(sec).findByRole("list", { name: "Bon contre" })).toHaveTextContent(/\+6,0\s%/);
+    expect(within(sec).getByRole("list", { name: "Mauvais contre" })).toHaveTextContent(/-5,0\s%/);
+    await userEvent.click(within(sec).getByRole("button", { name: "Liste complète" }));
+    expect(within(within(sec).getByRole("list", { name: "Tous les matchups" })).getAllByRole("listitem")).toHaveLength(2);
   });
 
-  it("sans donnée : message pour les duels, pas de courbe", async () => {
+  it("synergies : bon avec et mauvais avec", async () => {
+    await openChampion(served(), "Ahri");
+    const sec = await screen.findByRole("region", { name: "Matchups" });
+    await userEvent.click(within(sec).getByRole("button", { name: "Synergies" }));
+    expect(await within(sec).findByRole("list", { name: "Bon avec" })).toHaveTextContent("Lee Sin");
+    expect(within(sec).getByRole("list", { name: "Mauvais avec" })).toHaveTextContent("Thresh");
+  });
+
+  it("la case « ? » : adversaires cherchables, avec le duel choisi", async () => {
+    await openChampion(served(), "Ahri");
+    await userEvent.click(await screen.findByRole("button", { name: "Choisir un adversaire" }));
+    await userEvent.type(screen.getByRole("searchbox", { name: "Chercher un adversaire" }), "ori");
+    await userEvent.click(within(screen.getByRole("dialog", { name: "Adversaires" })).getByRole("button", { name: /Orianna.*120 parties/ }));
+    expect(screen.getByRole("status", { name: "Duel choisi" })).toHaveTextContent(/45,0\s%/);
+  });
+
+  it("courbes par jour, tableaux de build et winrate par durée", async () => {
+    await openChampion(served(), "Ahri");
+    const curves = await screen.findByRole("region", { name: "30 derniers jours" });
+    expect(within(curves).getAllByRole("img")).toHaveLength(3);
+    const sets = await screen.findByRole("table", { name: "Ensembles d'objets" });
+    expect(within(sets).getAllByRole("row")).toHaveLength(2);
+    await userEvent.click(screen.getByRole("button", { name: "3 objets" }));
+    // Quatre parties seulement : ligne grisée.
+    expect(within(screen.getByRole("table", { name: "Ensembles d'objets" })).getAllByRole("row")[1]).toHaveClass("thin");
+    expect(screen.getByRole("img", { name: /Victoires selon la durée/ })).toBeInTheDocument();
+  });
+
+  it("sans donnée : messages, pas de courbe", async () => {
     await openChampion(idle(), "Ahri");
     expect(await screen.findByText(/Pas encore assez de parties pour comparer/)).toBeInTheDocument();
-    expect(screen.queryByRole("region", { name: "Évolution par patch" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("region", { name: "30 derniers jours" })).not.toBeInTheDocument();
   });
 });

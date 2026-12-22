@@ -1,21 +1,27 @@
 import Icon from "../components/Icon";
 import { useEffect, useState } from "react";
 import { useBridge } from "../bridge";
-import BuildPanel from "../components/BuildPanel";
-import ChampionData from "../components/ChampionData";
+import BuildSection from "../components/champion/BuildSection";
+import { ByDuration, Daily } from "../components/champion/Curves";
+import Matchups, { edge } from "../components/champion/Matchups";
+import { Averages, Tables } from "../components/champion/Tables";
 import { statLabel } from "../components/home/stat-labels";
-import Art from "../components/home/dash/Art";
-import { splashOf } from "../components/home/dash/dash-data";
 import EmptyBox from "../components/page/EmptyBox";
 import Grade from "../components/page/Grade";
 import PageHead from "../components/page/PageHead";
 import RoleIcon from "../components/tierlist/RoleIcon";
-import { deltaPoints } from "../components/home/format";
 import { roleShares } from "../components/tierlist/format";
+import type { Ability } from "../generated/Ability";
+import type { Bracket } from "../generated/Bracket";
 import type { ChampionChange } from "../generated/ChampionChange";
-import type { TierEntry } from "../generated/TierEntry";
+import type { ChampionDetails } from "../generated/ChampionDetails";
+import type { ChampionStats } from "../generated/ChampionStats";
+import type { ChampionSynergies } from "../generated/ChampionSynergies";
+import type { MatchupsResponse } from "../generated/MatchupsResponse";
+import type { RankAverages } from "../generated/RankAverages";
+import type { Role } from "../generated/Role";
 import type { TierListResponse } from "../generated/TierListResponse";
-import { count, pct, ROLE_LABEL } from "../format";
+import { BRACKET_OPTIONS, count, pct, ROLE_BUTTONS, ROLE_LABEL } from "../format";
 import { t } from "../i18n";
 import { championImage, championName, profileErrorText } from "../profile-format";
 import type { TabProps } from "../tabs";
@@ -24,14 +30,38 @@ type Load = { status: "loading" } | { status: "failed"; err: unknown } | { statu
 
 const num = new Intl.NumberFormat("fr-FR", { maximumFractionDigits: 2 });
 
-/** Page d'un champion : chiffres par voie (tier list), changements du patch, build pendant la sélection. */
-export default function Champion({ state, catalog, championId, onNavigate }: TabProps) {
+/** `undefined` : en cours ; `null` : aucune donnée, route absente ou serveur en erreur. */
+function useFetched<T>(run: (() => Promise<T>) | null, deps: readonly unknown[]): T | null | undefined {
+  const [value, setValue] = useState<{ key: string; data: T | null }>();
+  const key = JSON.stringify(deps);
+  useEffect(() => {
+    if (!run) return;
+    let alive = true;
+    run()
+      .then((data) => alive && setValue({ key, data }))
+      .catch(() => alive && setValue({ key, data: null }));
+    return () => {
+      alive = false;
+    };
+    // `key` résume les entrées de `run`.
+  }, [key, run === null]);
+  return value && value.key === key ? value.data : undefined;
+}
+
+/** Page d'un champion : identité, filtres, chiffres, build, duels, courbes et tableaux. */
+export default function Champion({ state, catalog, championId, onNavigate, onChampion }: TabProps) {
   const bridge = useBridge();
   const [load, setLoad] = useState<Load>({ status: "loading" });
   const [changes, setChanges] = useState<{ patch: string; change: ChampionChange | null } | null>(null);
+  const [picked, setPicked] = useState<{ champion: number; role: Role } | null>(null);
+  const [bracket, setBracket] = useState<Bracket | null>(null);
+  const [hovered, setHovered] = useState<Ability | null>(null);
+  const [finder, setFinder] = useState(false);
+  const [query, setQuery] = useState("");
+  const [versus, setVersus] = useState<{ champion: number; id: number } | null>(null);
   const ready = state !== null && championId !== null;
-  const tier = state?.bracket ?? null;
-  const max = state?.bracketMax ?? null;
+  const tier = bracket ?? state?.bracket ?? null;
+  const max = bracket ? null : (state?.bracketMax ?? null);
 
   useEffect(() => {
     if (!ready) return;
@@ -63,6 +93,17 @@ export default function Champion({ state, catalog, championId, onNavigate }: Tab
     };
   }, [bridge, championId]);
 
+  const mine = load.status === "ready" ? load.data.entries.filter((e) => e.championId === championId).sort((a, b) => b.games - a.games) : [];
+  const role: Role | null = (picked && picked.champion === championId ? picked.role : null) ?? mine[0]?.role ?? null;
+  const on = ready && role !== null ? championId : null;
+  const at = [championId, role, tier, max];
+  const stats = useFetched<ChampionStats>(on === null ? null : () => bridge.getChampionStats(on, role!, tier, max), at);
+  const details = useFetched<ChampionDetails>(on === null ? null : () => bridge.getChampionDetails(on, role, tier, max), at);
+  const duels = useFetched<MatchupsResponse>(on === null ? null : () => bridge.getChampionMatchups(on, role, tier, max), at);
+  const allies = useFetched<ChampionSynergies>(on === null ? null : () => bridge.getChampionSynergies(on, role, tier, max), at);
+  const averages = useFetched<RankAverages>(on === null ? null : () => bridge.getChampionAverages(on, role!, tier, max), at);
+  const kit = useFetched<Ability[]>(championId === null ? null : () => bridge.getChampionKit(championId), [championId]);
+
   if (championId === null) {
     return (
       <main className="page champion" aria-label={t("tab.champion")}>
@@ -75,20 +116,52 @@ export default function Champion({ state, catalog, championId, onNavigate }: Tab
   }
   const name = championName(catalog, championId, "");
   const img = championImage(catalog, championId, "");
-  const entries: TierEntry[] =
-    load.status === "ready" ? load.data.entries.filter((e) => e.championId === championId).sort((a, b) => b.games - a.games) : [];
   const shares = load.status === "ready" ? roleShares(load.data.entries) : new Map<string, number>();
-  const hasPrevious = load.status === "ready" && load.data.previousPatch !== null;
-  // Le build vient de la sélection en cours : il n'existe que pour le champion sélectionné.
-  const stats = state?.stats && state.stats.championId === championId ? state.stats : null;
+  const entry = mine.find((e) => e.role === role);
+  const rivals = load.status === "ready" ? load.data.entries.filter((e) => e.role === role && !e.offMeta).sort((a, b) => b.score - a.score) : [];
+  const rank = entry ? rivals.findIndex((e) => e.championId === championId) + 1 : 0;
+  const mySelection = state?.selection?.championId === championId;
+  // Build du serveur ; à défaut, celui de la sélection en cours pour ce champion.
+  const build = stats ?? (state?.stats?.championId === championId ? state.stats : null);
+  const opponents = duels?.matchups ?? [];
+  const needle = query.trim().toLocaleLowerCase("fr-FR");
+  const chosen = versus?.champion === championId ? opponents.find((m) => m.opponentId === versus.id) : undefined;
+  const band: [string, string][] = [
+    [t("champpage.rank"), rank > 0 ? `${rank}/${rivals.length}` : "\u2014"],
+    [t("champpage.winRate"), entry ? pct(entry.winRate) : "\u2014"],
+    [t("champpage.pickRate"), entry ? pct(entry.pickRate) : "\u2014"],
+    [t("champpage.banRate"), entry ? pct(entry.banRate) : "\u2014"],
+    [t("champpage.sample"), entry ? count(entry.games) : "\u2014"],
+  ];
 
   return (
     <main className="page champion" aria-label={name}>
-      <PageHead icon={img ? <img src={img} alt="" width="36" height="36" /> : <Icon name="champion" size={22} />} title={name} subtitle={t("page.champion.sub")}>
-        <button type="button" className="seg" onClick={() => onNavigate("tierlist")}>
-          {t("champpage.back")}
-        </button>
+      <PageHead icon={<Icon name="champion" size={22} />} title={name} subtitle={t("page.champion.sub")}>
+        <span className="tl-tabs">
+          <button type="button" aria-pressed="true">
+            {t("champpage.tabBuild")}
+          </button>
+          <button type="button" onClick={() => onNavigate("tierlist")}>
+            {t("champpage.back")}
+          </button>
+        </span>
       </PageHead>
+
+      <div className="cp-id">
+        {img ? <img className="cp-portrait" src={img} alt="" width="50" height="50" /> : <span className="cp-portrait tl-noimg" aria-hidden="true" />}
+        <h2>
+          <em>{name}</em> {t("champpage.heading")}
+        </h2>
+        <div className="cp-kit">
+          {(kit ?? []).map((a) => (
+            <button key={a.key} type="button" aria-label={`${a.key} : ${a.name}`} onMouseEnter={() => setHovered(a)} onMouseLeave={() => setHovered(null)} onFocus={() => setHovered(a)} onBlur={() => setHovered(null)}>
+              <img src={a.image} alt="" width="25" height="25" />
+              <span aria-hidden="true">{a.key}</span>
+            </button>
+          ))}
+        </div>
+        <p className="cp-desc">{hovered && kit?.some((a) => a.key === hovered.key) ? hovered.description : t("champpage.intro", { name })}</p>
+      </div>
 
       {load.status === "loading" ? (
         <EmptyBox pulse>
@@ -98,39 +171,113 @@ export default function Champion({ state, catalog, championId, onNavigate }: Tab
         <EmptyBox>
           <p role="alert">{load.err === "unreachable" ? t("champpage.unreachable") : profileErrorText(load.err)}</p>
         </EmptyBox>
-      ) : entries.length === 0 ? (
+      ) : mine.length === 0 ? (
         <EmptyBox>
           <p role="status">{t("champpage.noData")}</p>
         </EmptyBox>
       ) : (
-        <section className="dbox champ-hero" aria-label={t("champpage.lanes")}>
-          <Art className="dbox-art" src={splashOf(catalog, championId, "")} />
-          <ul className="champ-lanes">
-            {entries.map((e) => {
-              const share = shares.get(`${e.championId}:${e.role}`);
-              return (
-                <li key={e.role} className="champ-lane">
-                  <strong>
-                    <RoleIcon role={e.role} />{" "}
-                    {t("champpage.lane", { role: ROLE_LABEL[e.role], share: share === undefined ? "\u2014" : pct(share) })}
-                  </strong>
-                  <span>
-                    <Grade grade={e.grade} /> <span className="muted">{t("champpage.games", { n: count(e.games) })}</span>
-                  </span>
-                  <span className="mono champ-wr">
-                    {t("champpage.winRate")} {pct(e.winRate)}
-                    {hasPrevious && e.winRateDelta != null && e.winRateDelta !== 0 && (
-                      <span className="muted"> {"\u00b7"} {t("champpage.vsPrevious", { delta: deltaPoints(e.winRateDelta) })}</span>
-                    )}
-                  </span>
-                  <span className="mono muted">
-                    {t("champpage.pickRate")} {pct(e.pickRate)} {"\u00b7"} {t("champpage.banRate")} {pct(e.banRate)}
-                  </span>
-                </li>
-              );
-            })}
-          </ul>
-        </section>
+        <>
+          <div className="cp-filters">
+            <div className="cp-roles" role="group" aria-label={t("champpage.role")}>
+              {ROLE_BUTTONS.map(({ role: r }) => {
+                const share = shares.get(`${championId}:${r}`);
+                const played = mine.some((e) => e.role === r);
+                return (
+                  <button key={r} type="button" aria-pressed={role === r} disabled={!played} title={ROLE_LABEL[r]} onClick={() => setPicked({ champion: championId, role: r })}>
+                    <RoleIcon role={r} />
+                    <span className="sr-only">{ROLE_LABEL[r]}</span>
+                    <small>{played && share !== undefined ? pct(share) : "\u2014"}</small>
+                  </button>
+                );
+              })}
+            </div>
+            <label className="tl-select">
+              <span className="sr-only">{t("tierlist.bracket")}</span>
+              <select value={tier ?? ""} onChange={(e) => setBracket(e.target.value as Bracket)}>
+                {tier === null && <option value="" />}
+                {BRACKET_OPTIONS.map((o) => (
+                  <option key={o.value} value={o.value}>
+                    {o.label}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <span className="cp-patch">{t("champpage.patchChip", { patch: load.data.patch })}</span>
+            <button type="button" className="cp-versus" aria-label={t("champpage.pickOpponent")} aria-expanded={finder} onClick={() => setFinder(!finder)}>
+              {chosen && championImage(catalog, chosen.opponentId, "") ? <img src={championImage(catalog, chosen.opponentId, "")!} alt="" /> : "?"}
+            </button>
+            {finder && (
+              <div className="cp-finder" role="dialog" aria-label={t("champpage.opponents")} onKeyDown={(e) => e.key === "Escape" && setFinder(false)}>
+                <input type="search" aria-label={t("champpage.findOpponent")} placeholder={t("champpage.findOpponent")} value={query} onChange={(e) => setQuery(e.target.value)} autoFocus />
+                <ul>
+                  {opponents
+                    .filter((m) => championName(catalog, m.opponentId, "").toLocaleLowerCase("fr-FR").includes(needle))
+                    .map((m) => (
+                      <li key={m.opponentId}>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setVersus({ champion: championId, id: m.opponentId });
+                            setFinder(false);
+                          }}
+                        >
+                          <span>{championName(catalog, m.opponentId, "")}</span> <small>{t("champpage.games", { n: count(m.games) })}</small>
+                        </button>
+                      </li>
+                    ))}
+                </ul>
+                {opponents.length === 0 && <p className="muted">{t("champpage.noDuels")}</p>}
+              </div>
+            )}
+          </div>
+          {chosen && (
+            <p className="cp-duel" role="status" aria-label={t("champpage.chosen")}>
+              {t("champpage.versus", { name: championName(catalog, chosen.opponentId, ""), winRate: pct(chosen.winRate), edge: edge(chosen.winRate), n: count(chosen.games) })}
+              <button type="button" onClick={() => setVersus(null)}>
+                {t("champpage.clear")}
+              </button>
+            </p>
+          )}
+
+          <section className={`cp-band g-${entry?.grade.toLowerCase().replace("+", "plus") ?? "none"}`} aria-label={t("champpage.figures")}>
+            <dl>
+              <div>
+                <dd>{entry ? <Grade grade={entry.grade} /> : "\u2014"}</dd>
+                <dt>{t("tierlist.col.grade")}</dt>
+              </div>
+              {band.map(([label, value]) => (
+                <div key={label}>
+                  <dd>{value}</dd>
+                  <dt>{label}</dt>
+                </div>
+              ))}
+            </dl>
+          </section>
+
+          {build ? (
+            <BuildSection stats={build} catalog={catalog} onImport={mySelection && state?.stats ? () => void bridge.importNow() : undefined} />
+          ) : (
+            <section className="cp-build" aria-label={t("champpage.build")}>
+              <p className="muted" role="status">
+                {stats === undefined ? t("champpage.loading") : t("champpage.noBuild")}
+              </p>
+            </section>
+          )}
+
+          <Matchups name={name} duels={duels} synergies={allies} catalog={catalog} onChampion={onChampion} />
+
+          {details && <Daily details={details} />}
+
+          {(details || averages) && (
+            <div className="cp-cols">
+              <div>{details && <Tables details={details} catalog={catalog} />}</div>
+              <div>
+                {details && <ByDuration details={details} />}
+                {averages && <Averages data={averages} />}
+              </div>
+            </div>
+          )}
+        </>
       )}
 
       {changes && (
@@ -154,20 +301,6 @@ export default function Champion({ state, catalog, championId, onNavigate }: Tab
           )}
         </section>
       )}
-
-      <section className="card" aria-label={t("champpage.build")}>
-        {stats ? (
-          <>
-            <BuildPanel stats={stats} labels={state?.labels ?? null} viewKey={`${stats.championId}:${stats.role}`} />
-            <button type="button" className="seg wide" onClick={() => void bridge.importNow()}>
-              {t("champpage.import")}
-            </button>
-          </>
-        ) : (
-          <p className="muted">{t("champpage.buildOnlyInSelect")}</p>
-        )}
-      </section>
-      <ChampionData championId={championId} tier={tier} max={max} catalog={catalog} />
     </main>
   );
 }

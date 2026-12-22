@@ -1,4 +1,8 @@
 import { invoke } from "@tauri-apps/api/core";
+import type { Ability } from "../generated/Ability";
+import type { ChampionDetails } from "../generated/ChampionDetails";
+import type { ChampionSynergies } from "../generated/ChampionSynergies";
+import type { DuoResponse } from "../generated/DuoResponse";
 import type { PatchChanges } from "../generated/PatchChanges";
 import type { LadderResponse } from "../generated/LadderResponse";
 import type { ChampionTrend } from "../generated/ChampionTrend";
@@ -18,8 +22,16 @@ export interface MetaBridge {
   /** Accueil en un appel (`GET /v1/home`) ; `null` = tranche automatique. Rejette si le serveur est injoignable. */
   getHome(tier: string | null, max: string | null): Promise<HomeResponse>;
   /** Tier list (`GET /v1/tierlist`) ; chaque filtre `null` = défaut du serveur. Rejette si le serveur est injoignable. */
-  getTierlist(role: string | null, tier: string | null, max: string | null, patch: string | null): Promise<TierListResponse>;
+  getTierlist(role: string | null, tier: string | null, max: string | null, patch: string | null, offMeta?: boolean): Promise<TierListResponse>;
   /** Classement Challenger/Grandmaster/Maître (`GET /v1/leaderboard`) ; `queue` : `solo` ou `flex`. Rejette si le serveur est injoignable. */
+  /** Tableaux de build (`GET /v1/champion/{id}/details`) ; rejette `not_found` sans données ou serveur trop ancien. */
+  getChampionDetails(championId: number, role: string | null, tier: string | null, max: string | null): Promise<ChampionDetails>;
+  /** Meilleurs alliés (`GET /v1/champion/{id}/synergies`). */
+  getChampionSynergies(championId: number, role: string | null, tier: string | null, max: string | null): Promise<ChampionSynergies>;
+  /** Paires de deux rôles alliés (`GET /v1/duo`). */
+  getDuo(first: string, second: string, tier: string | null, max: string | null, patch: string | null): Promise<DuoResponse>;
+  /** Passif et sorts (Data Dragon) ; liste vide tant qu'il n'est pas chargé. */
+  getChampionKit(championId: number): Promise<Ability[]>;
   getLeaderboard(queue: string | null, role: string | null, region: string | null): Promise<LadderResponse>;
   /** Rotation gratuite de la semaine (`GET /v1/rotation`). Rejette avec un `ProfileErrorKind` (`not_found` : serveur trop ancien). */
   getRotation(): Promise<ChampionRotation>;
@@ -47,7 +59,11 @@ export interface MetaBridge {
 
 export const metaBridge: MetaBridge = {
   getHome: (tier, max) => invoke<HomeResponse>("get_home", { tier, max }),
-  getTierlist: (role, tier, max, patch) => invoke<TierListResponse>("get_tierlist", { role, tier, max, patch }),
+  getTierlist: (role, tier, max, patch, offMeta = false) => invoke<TierListResponse>("get_tierlist", { role, tier, max, patch, offMeta }),
+  getChampionDetails: (championId, role, tier, max) => invoke<ChampionDetails>("get_champion_details", { championId, role, tier, max }),
+  getChampionSynergies: (championId, role, tier, max) => invoke<ChampionSynergies>("get_champion_synergies", { championId, role, tier, max }),
+  getDuo: (first, second, tier, max, patch) => invoke<DuoResponse>("get_duo", { first, second, tier, max, patch }),
+  getChampionKit: (championId) => invoke<Ability[]>("get_champion_kit", { championId }),
   getLeaderboard: (queue, role, region) => invoke<LadderResponse>("get_leaderboard", { queue, role, region }),
   getRotation: () => invoke<ChampionRotation>("get_rotation"),
   requestSeasonImport: (puuid) => invoke<SeasonImport>("request_season_import", { puuid }),
