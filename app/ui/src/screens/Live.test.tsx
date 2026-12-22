@@ -126,6 +126,20 @@ describe("Partie en cours", () => {
     vis.mockRestore();
   });
 
+  it("fenêtre cachée par la coque : aucune actualisation tant qu'elle n'est pas réaffichée", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    const bridge = mk();
+    await open(bridge);
+    await screen.findByRole("region", { name: "Équipe bleue" });
+    const n = bridge.getLiveGame.mock.calls.length;
+    act(() => bridge.emitVisible(false));
+    await act(async () => void vi.advanceTimersByTime(REFRESH_MS * 3));
+    expect(bridge.getLiveGame.mock.calls.length).toBe(n);
+    act(() => bridge.emitVisible(true));
+    await act(async () => void vi.advanceTimersByTime(REFRESH_MS));
+    expect(bridge.getLiveGame.mock.calls.length).toBe(n + 1);
+  });
+
   it("arrête l'actualisation en quittant l'écran", async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true });
     const bridge = mk();

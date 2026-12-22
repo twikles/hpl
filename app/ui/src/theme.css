@@ -1224,7 +1224,7 @@ select.text-input { font-family: inherit; color: inherit; cursor: pointer; }
 .dlive .dfriends-head { position: absolute; z-index: 1; left: 10px; right: 10px; top: 9px; pointer-events: none; }
 .dfriends-switch { pointer-events: auto; min-height: 24px; padding: 2px 9px; border: 1px solid var(--line2); border-radius: 9px; background: rgba(11, 12, 17, 0.85); font-size: 10px; font-weight: 700; }
 .dprog { flex: none; display: grid; grid-template-columns: minmax(0, 1fr) 118px; align-items: center; gap: 2px 8px; padding: 7px 12px; }
-.dprog h2 { grid-column: 1 / -1; }
+.dprog > :nth-child(3) { grid-area: 1 / 2 / span 2; }
 .dprog p { margin: 0; font-size: 11px; }
 .dprog svg { width: 118px; height: 30px; overflow: visible; }
 .dprog path { stroke: var(--acc); stroke-width: 1.5; fill: none; vector-effect: non-scaling-stroke; }
@@ -1310,7 +1310,7 @@ select.text-input { font-family: inherit; color: inherit; cursor: pointer; }
 .dmore { flex: none; height: 14px; border: 0; padding: 0; background: transparent; color: var(--muted); line-height: 10px; }
 .dmatches-wait { flex: 1; }
 
-.dperf { flex: 1 1 0; display: flex; flex-direction: column; justify-content: flex-start; gap: 4px; padding: 6px 9px; text-align: center; }
+.dperf { flex: 1 1 0; display: flex; flex-direction: column; justify-content: flex-start; gap: 2px; padding: 5px 9px; text-align: center; }
 .dpodium { display: grid; grid-template-columns: 1fr 1.15fr 1fr; align-items: end; min-height: 0; }
 .dpodium div { display: flex; flex-direction: column; align-items: center; min-width: 0; }
 .dpodium img, .dpodium .dnoimg { width: 30px; height: 30px; border-radius: 8px; }
@@ -1320,6 +1320,8 @@ select.text-input { font-family: inherit; color: inherit; cursor: pointer; }
 .dminis { display: flex; justify-content: center; align-items: center; gap: 5px; }
 .dminis img, .dminis .dnoimg { display: block; width: 19px; height: 19px; border-radius: 5px; }
 .dminis button { min-height: 24px; padding: 2px 9px; border: 0; border-radius: 5px; background: #222430; font-weight: 700; font-size: 10px; }
+.dsource { margin: 0 -5px; overflow: hidden; text-align: center; text-overflow: ellipsis; white-space: nowrap; color: var(--muted); font-size: 10px; line-height: 1.25; }
+.dlanes-box { flex: none; }
 .dlanes { flex: none; list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(5, 1fr); text-align: center; }
 .dlanes li { display: flex; flex-direction: column; line-height: 1.25; }
 .dlanes small { color: var(--muted); font-size: 10px; }

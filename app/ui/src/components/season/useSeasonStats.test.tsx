@@ -31,6 +31,7 @@ const wrap = (bridge: FakeBridge) =>
   function Wrapper({ children }: { children: ReactNode }) {
     return <BridgeContext.Provider value={bridge}>{children}</BridgeContext.Provider>;
   };
+const SOLO = [420];
 const tick = (ms = 0) => act(() => vi.advanceTimersByTimeAsync(ms));
 
 describe("useSeasonStats", () => {
@@ -43,7 +44,7 @@ describe("useSeasonStats", () => {
       .mockResolvedValueOnce(stats("a", "listing", 0))
       .mockResolvedValueOnce(stats("a", "importing", 4))
       .mockResolvedValue(stats("a", "complete", 10));
-    const { result } = renderHook(() => useSeasonStats("a", 420), { wrapper: wrap(bridge) });
+    const { result } = renderHook(() => useSeasonStats("a", SOLO), { wrapper: wrap(bridge) });
     await tick();
     expect(bridge.requestSeasonImport).toHaveBeenCalledWith("a");
     expect(bridge.getSeasonStats).toHaveBeenCalledWith("a", 420);
@@ -134,5 +135,49 @@ describe("useSeasonStats", () => {
     expect(result.current.stats?.import.state).toBe(refusal);
     expect(bridge.getSeasonStats).toHaveBeenCalledTimes(1);
   });
-});
 
+  it("changer de file ne redemande pas l'import, et garde le bilan déjà lu", async () => {
+    const bridge = serverBridge();
+    bridge.getSeasonStats.mockImplementation((_p, queue) => Promise.resolve(stats("a", "complete", queue === 420 ? 7 : 10)));
+    const { result, rerender } = renderHook(({ queues }) => useSeasonStats("a", queues), {
+      wrapper: wrap(bridge),
+      initialProps: { queues: null as readonly number[] | null },
+    });
+    await tick();
+    rerender({ queues: [420] });
+    expect(result.current.stats).toBeNull();
+    await tick();
+    expect(result.current.stats?.games).toBe(7);
+    rerender({ queues: null });
+    expect(result.current.stats?.games).toBe(10);
+    await tick();
+    expect(bridge.requestSeasonImport).toHaveBeenCalledTimes(1);
+  });
+
+  it("additionne les files demandées ensemble (400 et 430)", async () => {
+    const bridge = serverBridge();
+    const champ = (championId: number, games: number, wins: number, k: number) => ({
+      championId, championName: `C${championId}`, games, wins, losses: games - wins, kda: 0, avgKills: k, avgDeaths: 2, avgAssists: 4, csPerMin: 6,
+    });
+    const role = (games: number, wins: number) => ({ role: "mid" as const, games, wins, share: 1 });
+    bridge.getSeasonStats.mockImplementation((_p, queue) =>
+      Promise.resolve(
+        queue === 400
+          ? { ...stats("a", "complete", 3), wins: 2, champions: [champ(1, 3, 2, 8)], roles: [role(3, 2)] }
+          : { ...stats("a", "complete", 5), wins: 1, champions: [champ(2, 4, 1, 5), champ(1, 1, 0, 0)], roles: [role(5, 1)] },
+      ),
+    );
+    const queues = [400, 430];
+    const { result } = renderHook(() => useSeasonStats("a", queues), { wrapper: wrap(bridge) });
+    await tick();
+    const got = result.current.stats!;
+    expect([got.games, got.wins, got.losses]).toEqual([8, 3, 5]);
+    // À égalité de parties (4 et 4), le plus de victoires d'abord.
+    expect(got.champions.map((c) => [c.championId, c.games, c.wins, c.losses, c.avgKills])).toEqual([
+      [1, 4, 2, 2, 6],
+      [2, 4, 1, 3, 5],
+    ]);
+    expect(got.champions[0]!.kda).toBe(5);
+    expect(got.roles).toEqual([{ role: "mid", games: 8, wins: 3, share: 1 }]);
+  });
+});

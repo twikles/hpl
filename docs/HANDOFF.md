@@ -1,8 +1,11 @@
 # HPL — notes de passation (à lire en premier)
 
 Projet perso de l'utilisateur (français, répondre en français) : compagnon League of
-Legends « HPL », pour lui puis quelques amis proches. Inspiré des fonctionnalités de
-dpm.lol/op.gg, jamais de leur nom, look ni données. Pas d'overlay. Le ton attendu :
+Legends « HPL », pour lui puis quelques amis proches. **Décision de l'utilisateur
+(2026-12-22)** : refaire les fonctions et l'ergonomie de dpm.lol, toujours sans copier son logo,
+ses visuels, ses textes ni son code (ni ses données). S'ajoutent **en dernier** (phase 11 de la
+roadmap) : suivi des pros, enregistrement vidéo, collection de skins, overlays en jeu, dans les
+limites de Riot, sans lecture mémoire ni automatisation. Le ton attendu :
 direct, simple, pas de process lourd ni de long suspense (« c'est pas un projet aussi
 sérieux »). L'utilisateur ne veut pas faire de manips techniques : faire un maximum
 soi-même, sinon donner UNE commande à coller.
@@ -17,7 +20,7 @@ soi-même, sinon donner UNE commande à coller.
   item sets) + orchestrateur de sélection de champion.
 - `app/src-tauri` : appli Tauri 2 Windows (tray, autostart, instance unique, updater).
 - `app/ui` : React + Vite + TS (palette « Lavande », police Manrope (P0-11), défaites
-  jamais en rouge).
+  en rouge : choix de l'utilisateur, l'ancienne règle « jamais en rouge » est annulée).
 Docs utiles : `docs/ROADMAP.md`, `docs/BACKLOG.md`, `docs/RELEASE.md`, `crates/server/README.md`.
 
 ## Clés et secrets (ne JAMAIS les écrire ailleurs que dans le `.env` du serveur)
@@ -45,8 +48,14 @@ Docs utiles : `docs/ROADMAP.md`, `docs/BACKLOG.md`, `docs/RELEASE.md`, `crates/s
   « HPL - mise à jour du serveur » et arrêter le serveur Docker local (sinon deux crawlers
   se partagent la même clé Riot).
 
+- **Saison (22/12)** : le serveur importe en fond toute la saison des comptes liés ; le tableau de
+  bord s'en sert pour « Performance par champion » et les rôles, et nomme toujours sa source
+  (saison, ou N dernières parties). `SEASON_START` est à changer à chaque nouvelle saison
+  (`crates/server/README.md`). La base passe en version 8 : le serveur tolérant aux schémas plus
+  récents (348869d), déjà installé, permet le retour arrière.
+
 ## Roadmap (docs/ROADMAP.md)
-Phase 3 partie en cours (sans overlay), phase 4 tier list/page champion, phase 5 ARAM/Arena,
+Overlays, pros, vidéo et skins : phase 11, après tout le reste. Phase 3 partie en cours, phase 4 tier list/page champion, phase 5 ARAM/Arena,
 phase 6 après-partie. Idée validée en attente : récolte d'une 2ᵉ région (Corée) avec la même
 clé, après la phase 2, avec choix de région dans l'appli.
 
@@ -55,7 +64,8 @@ Agents en parallèle qui codent, relecture par d'autres agents (challenge), corr
 revérifiées, puis fusion dans `main` (l'utilisateur autorise de tout pousser sur main).
 Gates : `cargo fmt --all --check`, `cargo clippy --workspace --all-targets -- -D warnings`,
 `cargo test --workspace`, dans `app/ui` : `npm test`, `npm run build`, TS générés à jour.
-Ne pas copier dpm.lol/op.gg. Pas d'API non officielle, pas de lecture mémoire, pas d'overlay.
+Reprendre les fonctions et l'ergonomie de dpm.lol, sans copier logo, visuels, textes ni code. Pas
+d'API non officielle, pas de lecture mémoire, pas d'automatisation ; overlays seulement en phase 11.
 
 ## Pièges connus
 - Cloudflare DNS/WARP sur le PC de l'utilisateur cassait la résolution DNS dans Docker :

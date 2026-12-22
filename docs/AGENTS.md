@@ -77,12 +77,15 @@ lui-même avant de lancer le lot.
   boucle sur N joueurs sans plafond explicite. Une tâche de fond a un budget écrit en
   constante et testé.
 - **Conformité** : API Riot officielle (developer.riotgames.com) et endpoints LCU via
-  lockfile/WebSocket seulement. Pas d'overlay, pas de lecture mémoire, pas de clic
+  lockfile/WebSocket seulement. Pas d'overlay avant la phase 11 (dernière, dans les limites
+  Riot), jamais de lecture mémoire, pas de clic
   automatique en jeu ni en sélection, pas de dé-anonymisation, pas de scraping. Aucun
   nom, texte, visuel ou donnée d'un site concurrent (pas même dans les commentaires,
   fixtures ou noms de variables).
-- UI : textes via `t()` (après P0-05), palette Lavande, défaites jamais en rouge, nombres
-  au format français (espaces insécables).
+- UI : textes via `t()` (après P0-05), palette Lavande, nombres au format français
+  (espaces insécables). Défaites **en rouge** : choix de l'utilisateur (décembre 2026), qui
+  remplace l'ancienne règle inverse ; le résultat reste aussi dit en toutes lettres, jamais par
+  la couleur seule.
 - Base : toute modification de schéma = une migration numérotée + test de migration
   depuis l'état précédent ; une purge se fait par lots.
 - Pages de runes créées : préfixe `HPL · `.
@@ -150,7 +153,7 @@ Pour chaque branche, avant fusion dans `main` :
    quand des données anciennes existent ; compat appli ancienne ↔ serveur nouveau
    (l'appli installée n'est pas mise à jour en même temps que le serveur).
 9. **UI** — textes traduits, états vide / chargement / erreur, accessibilité de base
-   (libellés, contraste), pas de rouge pour les défaites.
+   (libellés, contraste), défaites en rouge et dites en toutes lettres.
 10. **Gates** relancés par l'architecte sur la branche rebasée, puis fusion, puis case
     cochée dans `ROADMAP.md` (et `BACKLOG.md` si l'élément y figure).
 

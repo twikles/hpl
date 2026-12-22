@@ -8,6 +8,7 @@ import type { LiveGame } from "../../generated/LiveGame";
 import { t } from "../../i18n";
 import { championImage, championName, duration, profileIconUrl, rankLabel, since } from "../../profile-format";
 import type { TabProps } from "../../tabs";
+import { watchWindow } from "../../window-visible";
 import GameIcon from "../GameIcon";
 import Art from "./dash/Art";
 import { splashOf } from "./dash/dash-data";
@@ -78,35 +79,18 @@ export default function Friends({ catalog, onSearch, onNavigate, variant }: Frie
   useEffect(() => {
     if (!friends?.length) return;
     let alive = true;
-    // La coque cache la fenêtre sans que `visibilityState` change : on le lui demande.
-    let windowShown = false;
-    let heard = false;
-    const stop = () => !alive || !windowShown || document.visibilityState !== "visible";
+    const stop = () => !alive || !view.shown();
     const run = () => {
       redraw();
       void refreshFriends(bridge, friends, stop, () => alive && redraw());
     };
+    const view = watchWindow(bridge, run);
     run();
     const timer = setInterval(run, TICK_MS);
-    document.addEventListener("visibilitychange", run);
-    const unlisten = bridge.onWindowVisible((v) => {
-      heard = true;
-      windowShown = v;
-      run();
-    });
-    bridge
-      .isWindowVisible()
-      .then((v) => {
-        if (!alive || heard) return;
-        windowShown = v;
-        run();
-      })
-      .catch((err: unknown) => console.error("is_window_visible", err));
     return () => {
       alive = false;
-      unlisten();
+      view.stop();
       clearInterval(timer);
-      document.removeEventListener("visibilitychange", run);
     };
   }, [bridge, friends]);
 
