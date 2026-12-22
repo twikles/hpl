@@ -25,6 +25,7 @@ pub fn normalize(mut settings: Settings) -> Settings {
 pub fn load(dir: &Path) -> Settings {
     let mut settings = read(dir);
     settings.migrate_accounts();
+    settings.migrate_server_url();
     settings
 }
 
