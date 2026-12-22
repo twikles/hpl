@@ -3,6 +3,7 @@
 // Chaque tâche ajoute ses clés dans un bloc préfixé, en fin de fichier.
 export const fr = {
   // Commun
+  "common.loading": "Chargement",
   "common.retry": "Réessayer",
   "common.openSettings": "Ouvrir les Réglages",
   "error.unauthorized": "Clé d'accès refusée par le serveur.",
