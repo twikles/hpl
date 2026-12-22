@@ -1,7 +1,7 @@
 //! match-v5 body → [`MatchSummary`] (what the history shows, ~3 KB instead
 //! of ~30 KB of raw JSON).
 
-use hpl_shared::{MatchParticipant, MatchSummary, MatchTeam, Role};
+use hpl_shared::{MatchParticipant, MatchSummary, MatchTeam, ParticipantExtras, Role};
 use serde_json::Value;
 
 fn u32_of(v: &Value) -> u32 {
@@ -91,8 +91,45 @@ fn participant(p: &Value) -> Option<MatchParticipant> {
         primary_style: style(0).map_or(0, |s| u32_of(&s["style"])),
         perks: perks_of(styles),
         stat_shards: stat_shards_of(&p["perks"]["statPerks"]),
+        extras: extras_of(p),
     })
 }
+
+/// `None` for bodies without spell casts: their zeros would mean nothing.
+fn extras_of(p: &Value) -> Option<ParticipantExtras> {
+    p.get("spell1Casts")?;
+    let n = |name: &str| u32_of(&p[name]);
+    Some(ParticipantExtras {
+        spell_casts: (1..=4).map(|i| n(&format!("spell{i}Casts"))).collect(),
+        summoner_casts: vec![n("summoner1Casts"), n("summoner2Casts")],
+        pings: PING_FIELDS.iter().map(|&name| n(name)).collect(),
+        largest_killing_spree: n("largestKillingSpree"),
+        killing_sprees: n("killingSprees"),
+        largest_critical: n("largestCriticalStrike"),
+        physical_damage: n("physicalDamageDealtToChampions"),
+        magic_damage: n("magicDamageDealtToChampions"),
+        true_damage: n("trueDamageDealtToChampions"),
+        cc_time_s: n("timeCCingOthers"),
+        time_dead_s: n("totalTimeSpentDead"),
+        longest_alive_s: n("longestTimeSpentLiving"),
+        gold_spent: n("goldSpent"),
+        items_purchased: n("itemsPurchased"),
+        consumables_purchased: n("consumablesPurchased"),
+        jungle_cs: n("neutralMinionsKilled"),
+    })
+}
+
+/// Order of [`ParticipantExtras::pings`].
+const PING_FIELDS: [&str; 8] = [
+    "allInPings",
+    "assistMePings",
+    "enemyMissingPings",
+    "onMyWayPings",
+    "needVisionPings",
+    "getBackPings",
+    "dangerPings",
+    "pushPings",
+];
 
 fn team(t: &Value) -> Option<MatchTeam> {
     let team_id = u32_of(&t["teamId"]);
@@ -300,6 +337,44 @@ mod tests {
         assert_eq!(p.primary_style, 8100);
         assert_eq!(p.perks, [8112, 8126, 8138, 8135, 8226, 8210]);
         assert_eq!(p.stat_shards, [5008, 5008, 5002]);
+    }
+
+    #[test]
+    fn reads_casts_pings_and_the_other_figures_when_present() {
+        let mut m = full();
+        let p = &mut m["info"]["participants"][5];
+        for (k, v) in [
+            ("spell1Casts", 90),
+            ("spell2Casts", 40),
+            ("spell3Casts", 60),
+            ("spell4Casts", 8),
+            ("summoner1Casts", 4),
+            ("summoner2Casts", 3),
+            ("enemyMissingPings", 7),
+            ("onMyWayPings", 5),
+            ("largestKillingSpree", 13),
+            ("killingSprees", 2),
+            ("physicalDamageDealtToChampions", 1_000),
+            ("magicDamageDealtToChampions", 20_000),
+            ("trueDamageDealtToChampions", 500),
+            ("totalTimeSpentDead", 95),
+            ("goldSpent", 11_000),
+        ] {
+            p[k] = json!(v);
+        }
+        let s = parse_match(&m).unwrap();
+        let x = s.participant("puuid-5").unwrap().extras.as_ref().unwrap();
+        assert_eq!(x.spell_casts, [90, 40, 60, 8]);
+        assert_eq!(x.summoner_casts, [4, 3]);
+        assert_eq!((x.pings[2], x.pings[3]), (7, 5));
+        assert_eq!((x.largest_killing_spree, x.killing_sprees), (13, 2));
+        assert_eq!(
+            (x.magic_damage, x.time_dead_s, x.gold_spent),
+            (20_000, 95, 11_000)
+        );
+        // A body without spell casts says nothing about these figures.
+        let old = parse_match(&full()).unwrap();
+        assert_eq!(old.participant("puuid-5").unwrap().extras, None);
     }
 
     #[test]
