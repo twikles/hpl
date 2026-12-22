@@ -201,13 +201,13 @@ describe("Historique", () => {
         <App />
       </BridgeContext.Provider>,
     );
-    await userEvent.selectOptions(await screen.findByLabelText("File"), "aram");
-    await vi.waitFor(() => expect(bridge.getHistory).toHaveBeenCalledWith("puuid-me", 0, 450));
+    await userEvent.click(await screen.findByRole("button", { name: "ARAM" }));
     await userEvent.click(screen.getByRole("button", { name: "Historique" }));
     expect(await screen.findByLabelText("File")).toHaveValue("aram");
+    await vi.waitFor(() => expect(bridge.getHistory).toHaveBeenCalledWith("puuid-me", 0, 450));
     await userEvent.selectOptions(screen.getByLabelText("File"), "flex");
-    await userEvent.click(screen.getByRole("button", { name: "Accueil" }));
-    expect(await screen.findByLabelText("File")).toHaveValue("flex");
+    await userEvent.click(screen.getByRole("button", { name: "Tableau de bord" }));
+    expect(await screen.findByRole("button", { name: "Flex" })).toHaveAttribute("aria-pressed", "true");
     expect(localStorage.getItem("hpl.filters")).toBe("flex");
   });
 });

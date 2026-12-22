@@ -1,9 +1,12 @@
+import Icon from "../components/Icon";
 import { useEffect, useRef, useState } from "react";
 import { useBridge } from "../bridge";
 import MatchRow from "../components/profile/MatchRow";
 import FilterBar from "../components/filters/FilterBar";
 import { QUEUE_IDS, useFilters } from "../filters";
 import PlayerSearch from "../components/profile/PlayerSearch";
+import EmptyBox from "../components/page/EmptyBox";
+import PageHead from "../components/page/PageHead";
 import Skel from "../components/Skeleton";
 import { t } from "../i18n";
 import type { Catalog } from "../generated/Catalog";
@@ -133,26 +136,21 @@ export default function History({ player, catalog, onSearch, onBack, onSettings 
   let body;
   if (player.status === "no_id") {
     body = (
-      <div className="empty">
-        <div className="empty-inner">
-          <span className="pulse" aria-hidden="true" />
-          <p>{t("history.noId")}</p>
-          <button type="button" className="seg wide" onClick={onSettings}>
-            {t("common.openSettings")}
-          </button>
-        </div>
-      </div>
+      <EmptyBox pulse>
+        <p>{t("history.noId")}</p>
+        <button type="button" className="seg wide" onClick={onSettings}>
+          {t("common.openSettings")}
+        </button>
+      </EmptyBox>
     );
   } else if (player.status === "error") {
     body = (
-      <div className="empty">
-        <div className="empty-inner notice-row">
-          <p role="alert">{player.error}</p>
-          <button type="button" className="seg wide" onClick={player.reload}>
-            {t("common.retry")}
-          </button>
-        </div>
-      </div>
+      <EmptyBox>
+        <p role="alert">{player.error}</p>
+        <button type="button" className="seg wide" onClick={player.reload}>
+          {t("common.retry")}
+        </button>
+      </EmptyBox>
     );
   } else if (!current || (current.loading && current.matches.length === 0)) {
     body = (
@@ -165,21 +163,23 @@ export default function History({ player, catalog, onSearch, onBack, onSettings 
     );
   } else if (current.error && current.matches.length === 0) {
     body = (
-      <div className="empty">
-        <div className="empty-inner notice-row">
-          <p role="alert">{current.error}</p>
-          <button type="button" className="seg wide" onClick={() => load(current.puuid, 0, current.queue)}>
-            {t("common.retry")}
-          </button>
-        </div>
-      </div>
+      <EmptyBox>
+        <p role="alert">{current.error}</p>
+        <button type="button" className="seg wide" onClick={() => load(current.puuid, 0, current.queue)}>
+          {t("common.retry")}
+        </button>
+      </EmptyBox>
     );
   } else if (current.matches.length === 0) {
-    body = <p className="empty">{t("history.empty")}</p>;
+    body = (
+      <EmptyBox>
+        <p>{t("history.empty")}</p>
+      </EmptyBox>
+    );
   } else {
     const rows =
       shown.length === 0 ? (
-        <p className="empty">{ids && ids.length > 1 && current.hasMore ? t("history.filter.noneMore") : t("history.filter.none")}</p>
+        <p className="page-empty">{ids && ids.length > 1 && current.hasMore ? t("history.filter.noneMore") : t("history.filter.none")}</p>
       ) : (
         <ul className="matches">
           {shown.map((m, i) => (
@@ -212,20 +212,20 @@ export default function History({ player, catalog, onSearch, onBack, onSettings 
   }
 
   return (
-    <main className="history">
-      <h1 className="sr-only">{t("tab.history")}</h1>
-      <div className="profile-bar">
-        {search}
+    <main className="page history">
+      <PageHead icon={<Icon name="history" size={22} />} title={t("tab.history")} subtitle={t("page.history.sub")}>
         {profile && player.status === "ready" && (
           <span className="history-who">
-            <span className="label">{t("history.title")}</span>
             <span className="mono">
               {profile.gameName}#{profile.tagLine}
             </span>
           </span>
         )}
+      </PageHead>
+      <div className="filterbar">
+        {search}
+        {player.status === "ready" && <FilterBar champions={champions} />}
       </div>
-      {player.status === "ready" && <FilterBar champions={champions} />}
       <div className="history-body">{body}</div>
     </main>
   );

@@ -1,8 +1,15 @@
+import Icon from "../components/Icon";
 import { useEffect, useState } from "react";
 import { useBridge } from "../bridge";
 import BuildPanel from "../components/BuildPanel";
 import ChampionData from "../components/ChampionData";
 import { statLabel } from "../components/home/stat-labels";
+import Art from "../components/home/dash/Art";
+import { splashOf } from "../components/home/dash/dash-data";
+import EmptyBox from "../components/page/EmptyBox";
+import Grade from "../components/page/Grade";
+import PageHead from "../components/page/PageHead";
+import RoleIcon from "../components/tierlist/RoleIcon";
 import { deltaPoints } from "../components/home/format";
 import { roleShares } from "../components/tierlist/format";
 import type { ChampionChange } from "../generated/ChampionChange";
@@ -58,10 +65,11 @@ export default function Champion({ state, catalog, championId, onNavigate }: Tab
 
   if (championId === null) {
     return (
-      <main className="champion" aria-label={t("tab.champion")}>
-        <p role="status" className="card">
-          {t("champpage.none")}
-        </p>
+      <main className="page champion" aria-label={t("tab.champion")}>
+        <PageHead icon={<Icon name="champion" size={22} />} title={t("page.champion.title")} subtitle={t("page.champion.sub")} />
+        <EmptyBox>
+          <p role="status">{t("champpage.none")}</p>
+        </EmptyBox>
       </main>
     );
   }
@@ -75,41 +83,41 @@ export default function Champion({ state, catalog, championId, onNavigate }: Tab
   const stats = state?.stats && state.stats.championId === championId ? state.stats : null;
 
   return (
-    <main className="champion" aria-label={name}>
-      <div className="card champ-head">
+    <main className="page champion" aria-label={name}>
+      <PageHead icon={img ? <img src={img} alt="" width="36" height="36" /> : <Icon name="champion" size={22} />} title={name} subtitle={t("page.champion.sub")}>
         <button type="button" className="seg" onClick={() => onNavigate("tierlist")}>
           {t("champpage.back")}
         </button>
-        {img && <img src={img} alt="" width="56" height="56" />}
-        <h1>{name}</h1>
-      </div>
+      </PageHead>
 
       {load.status === "loading" ? (
-        <p role="status" className="muted">
-          {t("champpage.loading")}
-        </p>
+        <EmptyBox pulse>
+          <p role="status">{t("champpage.loading")}</p>
+        </EmptyBox>
       ) : load.status === "failed" ? (
-        <p role="alert" className="card">
-          {load.err === "unreachable" ? t("champpage.unreachable") : profileErrorText(load.err)}
-        </p>
+        <EmptyBox>
+          <p role="alert">{load.err === "unreachable" ? t("champpage.unreachable") : profileErrorText(load.err)}</p>
+        </EmptyBox>
       ) : entries.length === 0 ? (
-        <p role="status" className="card">
-          {t("champpage.noData")}
-        </p>
+        <EmptyBox>
+          <p role="status">{t("champpage.noData")}</p>
+        </EmptyBox>
       ) : (
-        <section className="card" aria-label={t("champpage.lanes")}>
+        <section className="dbox champ-hero" aria-label={t("champpage.lanes")}>
+          <Art className="dbox-art" src={splashOf(catalog, championId, "")} />
           <ul className="champ-lanes">
             {entries.map((e) => {
               const share = shares.get(`${e.championId}:${e.role}`);
               return (
                 <li key={e.role} className="champ-lane">
                   <strong>
+                    <RoleIcon role={e.role} />{" "}
                     {t("champpage.lane", { role: ROLE_LABEL[e.role], share: share === undefined ? "\u2014" : pct(share) })}
                   </strong>
                   <span>
-                    <span className="tl-grade">{e.grade}</span> <span className="muted">{t("champpage.games", { n: count(e.games) })}</span>
+                    <Grade grade={e.grade} /> <span className="muted">{t("champpage.games", { n: count(e.games) })}</span>
                   </span>
-                  <span className="mono">
+                  <span className="mono champ-wr">
                     {t("champpage.winRate")} {pct(e.winRate)}
                     {hasPrevious && e.winRateDelta != null && e.winRateDelta !== 0 && (
                       <span className="muted"> {"\u00b7"} {t("champpage.vsPrevious", { delta: deltaPoints(e.winRateDelta) })}</span>

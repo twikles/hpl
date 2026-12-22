@@ -1,7 +1,10 @@
+import Icon from "../components/Icon";
 import { useEffect, useState, type FormEvent } from "react";
 import { useAccounts } from "../account";
 import type { UpdateInfo } from "../bridge";
 import { useBridge } from "../bridge";
+import EmptyBox from "../components/page/EmptyBox";
+import PageHead from "../components/page/PageHead";
 import { BRACKET_OPTIONS, bracketTag } from "../format";
 import { t } from "../i18n";
 import { parseRiotId } from "../profile-format";
@@ -100,10 +103,15 @@ export default function Settings({ state }: { state?: AppState | null }) {
     };
   }, [bridge, revision]);
 
+  const head = <PageHead icon={<Icon name="settings" size={22} />} title={t("settings.title")} subtitle={t("page.settings.sub")} />;
+
   if (!form) {
     return (
-      <main className="settings">
-        <p className="empty">{loadFailed ? t("settings.loadFailed") : t("settings.loading")}</p>
+      <main className="page settings">
+        {head}
+        <EmptyBox pulse={!loadFailed}>
+          <p>{loadFailed ? t("settings.loadFailed") : t("settings.loading")}</p>
+        </EmptyBox>
       </main>
     );
   }
@@ -156,9 +164,10 @@ export default function Settings({ state }: { state?: AppState | null }) {
   };
 
   return (
-    <main className="settings">
+    <main className="page settings">
+      {head}
+      <div className="settings-grid">
       <form onSubmit={onSubmit}>
-        <h1>{t("settings.title")}</h1>
         <div className="fields">
           <div className="field">
             <label htmlFor="server-url">{t("settings.serverUrl")}</label>
@@ -305,7 +314,8 @@ export default function Settings({ state }: { state?: AppState | null }) {
           </span>
         </div>
       </form>
-      <section className="about" aria-label={t("invite.title")}>
+      <div className="settings-side">
+      <section className="card about" aria-label={t("invite.title")}>
         <label htmlFor="invite-link" className="field-name">
           {t("invite.label")}
         </label>
@@ -341,7 +351,7 @@ export default function Settings({ state }: { state?: AppState | null }) {
           {inviteStep.kind === "error" && inviteStep.message}
         </span>
       </section>
-      <section className="about" aria-label={t("settings.updates")}>
+      <section className="card about" aria-label={t("settings.updates")}>
         <span className="field-name">{t("settings.version", { version: version || "…" })}</span>
         <button type="button" className="seg" disabled={check === "checking"} onClick={onCheck}>
           {t("settings.checkUpdate")}
@@ -353,6 +363,8 @@ export default function Settings({ state }: { state?: AppState | null }) {
           {check === "error" && checkError}
         </span>
       </section>
+      </div>
+      </div>
     </main>
   );
 }

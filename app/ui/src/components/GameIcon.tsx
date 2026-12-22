@@ -1,4 +1,4 @@
-import { useEffect, useState, type ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 
 interface Props {
   /** URL Data Dragon ; absente ou en erreur → `fallback`. */
@@ -9,12 +9,11 @@ interface Props {
 
 /** Icône Data Dragon décorative (le nom est toujours affiché à côté). */
 export default function GameIcon({ src, fallback, className }: Props) {
-  const [failed, setFailed] = useState(false);
-  const [ready, setReady] = useState(false);
-  useEffect(() => {
-    setFailed(false);
-    setReady(false);
-  }, [src]);
+  // L'état est lié à l'URL : un effet de remise à zéro effacerait le `load` d'une image en cache.
+  const [failedSrc, setFailed] = useState<string | null>(null);
+  const [readySrc, setReady] = useState<string | null>(null);
+  const failed = failedSrc === src;
+  const ready = readySrc === src;
   if (!src || failed) return <>{fallback}</>;
   return (
     <img
@@ -24,8 +23,8 @@ export default function GameIcon({ src, fallback, className }: Props) {
       aria-hidden="true"
       draggable={false}
       decoding="async"
-      onLoad={() => setReady(true)}
-      onError={() => setFailed(true)}
+      onLoad={() => setReady(src)}
+      onError={() => setFailed(src)}
     />
   );
 }

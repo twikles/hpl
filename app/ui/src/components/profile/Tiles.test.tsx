@@ -1,12 +1,11 @@
-import { render, screen, waitFor, within } from "@testing-library/react";
-import userEvent from "@testing-library/user-event";
+import { act, render, renderHook, screen, waitFor, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 import { BridgeContext } from "../../bridge";
-import { ME_PUUID, sampleHistory, sampleMatch, withScores } from "../../fixtures";
+import { ME_PUUID, sampleMatch, sampleHistory, withScores } from "../../fixtures";
 import type { HistoryPage } from "../../generated/HistoryPage";
 import { fakeBridge } from "../../testing";
-import { FiltersProvider } from "../../filters";
-import Tiles from "./Tiles";
+import TileGrid from "./Tiles";
+import { useRecentWindow } from "./useRecentWindow";
 import { average, buildTiles, gamesOf, perGame, type Game } from "./tiles-format";
 
 const game = (over: Partial<Game> = {}): Game => ({
@@ -15,6 +14,8 @@ const game = (over: Partial<Game> = {}): Game => ({
   assists: 5,
   cs: 200,
   damage: 20000,
+  gold: 9000,
+  vision: 30,
   durationS: 1200,
   teamKills: 20,
   teamDamage: 80000,
@@ -30,6 +31,16 @@ describe("calcul des tuiles", () => {
     expect(perGame("csMin", g)).toBeCloseTo(10);
     expect(perGame("dmgMin", g)).toBeCloseTo(1000);
     expect(perGame("kda", g)).toBeCloseTo(5);
+  });
+
+  it("or/min et vision/min ; vision inconnue sur une partie stockée sans données de vision", () => {
+    expect(perGame("goldMin", game())).toBeCloseTo(450);
+    expect(perGame("visionMin", game())).toBeCloseTo(1.5);
+    expect(perGame("visionMin", game({ vision: null }))).toBeNull();
+    const m = sampleMatch(0);
+    expect(gamesOf([m], ME_PUUID)[0]!.vision).toBe(m.participants.find((p) => p.puuid === ME_PUUID)!.visionScore);
+    const old = { ...m, participants: m.participants.map((p) => ({ ...p, visionScore: 0, wardsPlaced: 0, wardsKilled: 0, controlWardsPlaced: 0 })) };
+    expect(gamesOf([old], ME_PUUID)[0]!.vision).toBeNull();
   });
 
   it("KDA à 0 mort : le dénominateur vaut 1, jamais de division par zéro", () => {
@@ -82,127 +93,75 @@ describe("calcul des tuiles", () => {
   });
 });
 
-const wrap = (bridge: ReturnType<typeof fakeBridge>, puuid = ME_PUUID) =>
-  render(
-    <BridgeContext.Provider value={bridge}>
-      <FiltersProvider resetKey={0}>
-        <Tiles puuid={puuid} />
-      </FiltersProvider>
-    </BridgeContext.Provider>,
-  );
 const bridge = () => fakeBridge(null);
-
-describe("tuiles", () => {
-  it("affiche cinq tuiles sur 28 parties (deux pages) avec valeurs en texte", async () => {
-    const b = bridge();
-    wrap(b);
-    const list = await screen.findByRole("list");
-    expect(within(list).getAllByRole("listitem")).toHaveLength(5);
-    expect(b.getHistory.mock.calls.filter((c) => c[1] === 0 && c[2] === null)).toHaveLength(1);
-    expect(b.getHistory).toHaveBeenCalledWith(ME_PUUID, 0, null);
-    expect(b.getHistory).toHaveBeenCalledWith(ME_PUUID, 20, null);
-    expect(within(list).getByText(/CS par minute, de la plus ancienne à la plus récente/)).toBeInTheDocument();
-    expect(within(list).getAllByText(/tes 5 dernières, vs ta moyenne des 2\d précédentes/).length).toBeGreaterThan(0);
+const hook = (b: ReturnType<typeof bridge>, puuid = ME_PUUID) =>
+  renderHook(({ puuid }) => useRecentWindow(puuid), {
+    initialProps: { puuid },
+    wrapper: ({ children }) => <BridgeContext.Provider value={b}>{children}</BridgeContext.Provider>,
   });
 
-  it("le filtre de file relance la requête avec la file choisie", async () => {
+describe("fenêtre des dernières parties", () => {
+  it("charge deux pages de toutes les files, la première une seule fois", async () => {
     const b = bridge();
-    wrap(b);
-    await screen.findByRole("list");
-    await userEvent.selectOptions(screen.getByLabelText("File"), "aram");
-    await waitFor(() => expect(b.getHistory).toHaveBeenCalledWith(ME_PUUID, 0, 450));
-    expect(screen.getByLabelText("File")).toHaveValue("aram");
+    const { result } = hook(b);
+    await waitFor(() => expect(result.current.status).toBe("ready"));
+    expect(b.getHistory.mock.calls.map((c) => [c[1], c[2]])).toEqual([
+      [0, null],
+      [20, null],
+    ]);
   });
 
-  it("la file Normale couvre 400 et 430, fusionnées", async () => {
+  it("une partie jouée entre les deux pages n'est pas comptée deux fois", async () => {
     const b = bridge();
-    wrap(b);
-    await screen.findByRole("list");
-    await userEvent.selectOptions(screen.getByLabelText("File"), "normal");
-    await waitFor(() => {
-      expect(b.getHistory).toHaveBeenCalledWith(ME_PUUID, 0, 400);
-      expect(b.getHistory).toHaveBeenCalledWith(ME_PUUID, 0, 430);
+    const scoresFor = (m: ReturnType<typeof sampleMatch>) => ({ matchId: m.matchId, players: [] });
+    b.getHistory.mockImplementation((puuid, start) => {
+      // La seconde page recommence une partie plus tôt : tout a glissé d'un cran.
+      const page = sampleHistory(start ? start - 1 : 0, puuid);
+      return Promise.resolve({ ...page, scores: page.matches.map(scoresFor) });
     });
+    const { result } = hook(b);
+    await waitFor(() => expect(result.current.status).toBe("ready"));
+    const got = result.current.status === "ready" ? result.current : null;
+    expect(new Set(got!.matches.map((m) => m.matchId)).size).toBe(got!.matches.length);
+    expect(got!.scores).toHaveLength(got!.matches.length);
   });
 
-  it("file avec moins de 3 parties : message, filtre conservé", async () => {
-    const b = bridge();
-    b.getHistory.mockImplementation((puuid, _s, queue) =>
-      Promise.resolve<HistoryPage>(
-        queue === 450 ? { puuid, start: 0, matches: [sampleMatch(0)], hasMore: false, scores: [], average: null } : sampleHistory(0, puuid),
-      ),
-    );
-    wrap(b);
-    await screen.findByRole("list");
-    await userEvent.selectOptions(screen.getByLabelText("File"), "aram");
-    expect(await screen.findByText(/Pas assez de parties dans cette file/)).toBeInTheDocument();
-    expect(screen.getByLabelText("File")).toBeInTheDocument();
-  });
-
-  it("section masquée sans filtre quand il y a moins de 3 parties", async () => {
-    const b = bridge();
-    b.getHistory.mockResolvedValue({ puuid: ME_PUUID, start: 0, matches: [sampleMatch(0)], hasMore: false, scores: [], average: null });
-    const { container } = wrap(b);
-    await waitFor(() => expect(b.getHistory).toHaveBeenCalled());
-    await waitFor(() => expect(container).toBeEmptyDOMElement());
-  });
-
-  it("le filtre résultat s'applique aux tuiles : seules les défaites comptent, filtre conservé", async () => {
-    const b = bridge();
-    wrap(b);
-    await screen.findByRole("list");
-    await userEvent.selectOptions(screen.getByLabelText("Résultat"), "loss");
-    const list = await screen.findByRole("list");
-    expect(within(list).getAllByRole("listitem").length).toBeGreaterThan(0);
-    expect(screen.getByLabelText("Résultat")).toHaveValue("loss");
-  });
-
-  it("historique en échec : alerte puis nouvel essai", async () => {
+  it("échec puis nouvel essai", async () => {
     const b = bridge();
     b.getHistory.mockRejectedValueOnce("unreachable");
-    wrap(b);
-    expect(await screen.findByRole("alert")).toHaveTextContent("Statistiques indisponibles");
-    await userEvent.click(screen.getByRole("button", { name: "Réessayer" }));
-    expect(await screen.findByRole("list")).toBeInTheDocument();
+    const { result } = hook(b);
+    await waitFor(() => expect(result.current.status).toBe("failed"));
+    act(() => result.current.reload());
+    await waitFor(() => expect(result.current.status).toBe("ready"));
   });
 
   it("ignore la réponse d'un compte quitté", async () => {
     const b = bridge();
     const pending: Record<string, (p: HistoryPage) => void> = {};
     b.getHistory.mockImplementation((puuid) => new Promise<HistoryPage>((r) => (pending[puuid] = r)));
-    const { rerender } = wrap(b, "p-old");
-    rerender(
-      <BridgeContext.Provider value={b}>
-        <FiltersProvider resetKey={0}>
-          <Tiles puuid="p-new" />
-        </FiltersProvider>
-      </BridgeContext.Provider>,
-    );
-    pending["p-new"]!({ ...sampleHistory(0, "p-new"), hasMore: false });
-    expect(await screen.findByRole("list")).toBeInTheDocument();
-    pending["p-old"]!({ puuid: "p-old", start: 0, matches: [], hasMore: false, scores: [], average: null });
-    await new Promise((r) => setTimeout(r, 20));
-    expect(screen.getByRole("list")).toBeInTheDocument();
+    const { result, rerender } = hook(b, "p-old");
+    rerender({ puuid: "p-new" });
+    await act(async () => pending["p-new"]!({ ...sampleHistory(0, "p-new"), hasMore: false }));
+    await act(async () => pending["p-old"]!({ puuid: "p-old", start: 0, matches: [], hasMore: false, scores: [], average: null }));
+    expect(result.current.status === "ready" && result.current.matches.length).toBe(20);
+  });
+});
+
+describe("tuiles", () => {
+  const grid = (history: HistoryPage) => render(<TileGrid tiles={buildTiles(gamesOf(history.matches, ME_PUUID, history.scores))} />);
+
+  it("huit tuiles avec valeurs, écart et série en texte", () => {
+    grid(withScores(sampleHistory(0, ME_PUUID)));
+    const list = screen.getByRole("list", { name: "Statistiques récentes" });
+    expect(within(list).getAllByRole("listitem")).toHaveLength(8);
+    for (const name of ["Score HPL", "Or/min", "Vision/min"]) expect(within(list).getByText(name)).toBeInTheDocument();
+    expect(within(list).getByText(/CS par minute, de la plus ancienne à la plus récente/)).toBeInTheDocument();
+    expect(within(list).getAllByText(/tes 5 dernières, vs ta moyenne des \d+ précédentes/).length).toBeGreaterThan(0);
   });
 
-  it("tuile score de performance avec notes ; absente avec un ancien serveur", async () => {
-    const b = bridge();
-    b.getHistory.mockImplementation((puuid, start) => Promise.resolve(withScores(sampleHistory(start, puuid))));
-    wrap(b);
-    const list = await screen.findByRole("list");
-    expect(within(list).getAllByRole("listitem")).toHaveLength(6);
-    expect(within(list).getByText("Score de performance")).toBeInTheDocument();
-  });
-
-  it("ancien serveur sans champ scores : aucune tuile score", async () => {
-    const b = bridge();
-    b.getHistory.mockImplementation((puuid, start) => {
-      const { scores: _s, average: _a, ...old } = sampleHistory(start, puuid);
-      return Promise.resolve(old as HistoryPage);
-    });
-    wrap(b);
-    const list = await screen.findByRole("list");
-    expect(within(list).getAllByRole("listitem")).toHaveLength(5);
-    expect(within(list).queryByText("Score de performance")).not.toBeInTheDocument();
+  it("ancien serveur sans champ scores : le score reste à sa place, sans chiffre", () => {
+    const { scores: _s, average: _a, ...old } = sampleHistory(0, ME_PUUID);
+    grid(old as HistoryPage);
+    expect(screen.getByText("Score HPL").closest("li")).toHaveTextContent("—");
   });
 });

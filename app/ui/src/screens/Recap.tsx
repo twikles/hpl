@@ -1,7 +1,12 @@
+import Icon from "../components/Icon";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { useBridge, type Bridge } from "../bridge";
 import GameIcon from "../components/GameIcon";
 import ScoreChip from "../components/profile/ScoreChip";
+import Art from "../components/home/dash/Art";
+import { splashOf } from "../components/home/dash/dash-data";
+import EmptyBox from "../components/page/EmptyBox";
+import PageHead from "../components/page/PageHead";
 import { count, initials, nameOr } from "../format";
 import type { LpRank } from "../generated/LpRank";
 import type { PlayerScore } from "../generated/PlayerScore";
@@ -131,16 +136,17 @@ const signed = (n: number) => (n > 0 ? `+${n}` : n < 0 ? `\u2212${-n}` : "0");
 export default function Recap({ state, catalog }: TabProps) {
   const bridge = useBridge();
   const recap = useRecap(bridge);
+  const head = <PageHead icon={<Icon name="recap" size={22} />} title={t("recap.title")} subtitle={t("page.recap.sub")} />;
 
   if (!recap) {
     const empty =
       state?.phase !== "endOfGame" ? "recap.none" : isCustomQueue(state.queueId) ? "recap.custom" : "recap.waiting";
     return (
-      <main className="empty" aria-label={t("recap.title")}>
-        <div className="empty-inner">
-          <h1 className="sr-only">{t("recap.title")}</h1>
+      <main className="page recap" aria-label={t("recap.title")}>
+        {head}
+        <EmptyBox>
           <p>{t(empty)}</p>
-        </div>
+        </EmptyBox>
       </main>
     );
   }
@@ -152,9 +158,10 @@ export default function Recap({ state, catalog }: TabProps) {
   const result = recap.remake ? "recap.remake" : recap.win === null ? "recap.unknown" : recap.win ? "match.win" : "match.loss";
 
   return (
-    <main className="recap" aria-label={t("recap.title")}>
-      <h1 className="sr-only">{t("recap.title")}</h1>
+    <main className="page recap" aria-label={t("recap.title")}>
+      {head}
       <section className="card recap-head">
+        {recap.championId !== null && <Art className="dbox-art" src={splashOf(catalog, recap.championId, "")} />}
         <GameIcon src={image} fallback={<span className="tl-noimg" aria-hidden="true" />} />
         <div>
           <p className={`recap-result${recap.win ? " win" : ""}`}>{t(result)}</p>

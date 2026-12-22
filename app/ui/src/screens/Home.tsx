@@ -1,19 +1,21 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useActiveAccount } from "../account";
 import { useBridge } from "../bridge";
+import { MetaTile, RotationTile } from "../components/home/dash/DashTiles";
 import MeSection from "../components/home/MeSection";
 import MetaCard from "../components/home/MetaCard";
 import PatchChangesCard from "../components/home/PatchChangesCard";
 import RotationCard from "../components/home/RotationCard";
 import ServerCard from "../components/home/ServerCard";
+import { useServerCard } from "../components/home/useServerCard";
 import type { HomeResponse } from "../generated/HomeResponse";
 import { t } from "../i18n";
 import type { TabProps } from "../tabs";
 
 type HomeLoad = { status: "loading" } | { status: "failed" } | { status: "ready"; home: HomeResponse };
 
-/** Accueil : mon profil en tête, puis (plus petites) la méta du patch et l'état du serveur. */
-export default function Home({ state, player, catalog, onSettings, onNavigate }: TabProps) {
+/** Accueil : le tableau de bord, et le détail de la méta derrière sa tuile. */
+export default function Home({ state, player, catalog, onSettings, onNavigate, onSearch }: TabProps) {
   const bridge = useBridge();
   const account = useActiveAccount();
   const [nonce, setNonce] = useState(0);
@@ -37,36 +39,56 @@ export default function Home({ state, player, catalog, onSettings, onNavigate }:
       alive = false;
     };
   }, [bridge, ready, tier, max, nonce]);
-  // Deux vues pour que chacune tienne dans la fenêtre sans défiler.
-  const [view, setView] = useState<"me" | "meta">("me");
+  const rotation = useServerCard(() => bridge.getRotation());
+  // La tuile « Méta du patch » ouvre le détail (méta, changements, rotation, serveur).
+  const [view, setView] = useState<"dash" | "meta">("dash");
+  const back = useRef<HTMLButtonElement>(null);
+  useEffect(() => {
+    if (view === "meta") back.current?.focus();
+  }, [view]);
   const home = load.status === "ready" ? load.home : null;
   const failed = load.status === "failed";
+  const openMeta = () => setView("meta");
+  const meta = (
+    <>
+      <MetaTile home={home} failed={failed} catalog={catalog} onOpen={openMeta} />
+      <RotationTile rotation={rotation} catalog={catalog} onOpen={openMeta} />
+    </>
+  );
   return (
-    <main className="home" aria-label={t("home.title")}>
-      <h1 className="sr-only">{t("tab.home")}</h1>
-      <div className="home-switch" role="group" aria-label={t("home.view.aria")}>
-        {(["me", "meta"] as const).map((v) => (
-          <button key={v} type="button" className="seg wide" aria-pressed={view === v} onClick={() => setView(v)}>
-            {t(`home.view.${v}`)}
-          </button>
-        ))}
-      </div>
-      <div className="home-view" hidden={view !== "me"}>
-        <MeSection player={player} active={account} catalog={catalog} onSettings={onSettings} onNavigate={onNavigate} />
-      </div>
-      <div className="home-grid home-side" hidden={view !== "meta"}>
-        <MetaCard home={home} failed={failed} catalog={catalog} onSettings={onSettings} onNavigate={onNavigate} />
-        <PatchChangesCard catalog={catalog} />
-        <RotationCard catalog={catalog} onNavigate={onNavigate} />
-        <ServerCard
-          home={home}
-          failed={failed}
+    <main className="dashboard" aria-label={t("tab.home")}>
+      <div className="dash-view" hidden={view !== "dash"}>
+        <MeSection
+          player={player}
+          active={account}
+          catalog={catalog}
+          meta={meta}
           onSettings={onSettings}
-          onRetry={() => {
-            setLoad({ status: "loading" });
-            setNonce((n) => n + 1);
-          }}
+          onNavigate={onNavigate}
+          onSearch={onSearch}
         />
+      </div>
+      <div className="dash-detail" hidden={view !== "meta"}>
+        <div className="dash-top">
+          <button ref={back} type="button" className="seg" onClick={() => setView("dash")}>
+            {t("dash.back")}
+          </button>
+          <h1>{t("home.meta.title")}</h1>
+        </div>
+        <div className="home-grid">
+          <MetaCard home={home} failed={failed} catalog={catalog} onSettings={onSettings} onNavigate={onNavigate} />
+          <PatchChangesCard catalog={catalog} />
+          <RotationCard catalog={catalog} onNavigate={onNavigate} />
+          <ServerCard
+            home={home}
+            failed={failed}
+            onSettings={onSettings}
+            onRetry={() => {
+              setLoad({ status: "loading" });
+              setNonce((n) => n + 1);
+            }}
+          />
+        </div>
       </div>
     </main>
   );

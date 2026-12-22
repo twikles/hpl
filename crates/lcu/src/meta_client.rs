@@ -165,6 +165,16 @@ impl MetaClient {
         self.get(&["v1", "live", puuid], &[]).await
     }
 
+    /// Same for a friend-list check: the server may answer from a
+    /// two-minute cache (an older server ignores the flag).
+    pub async fn friend_live_game(&self, puuid: &str) -> Result<LiveGame, ProfileErrorKind> {
+        if !valid_puuid(puuid) {
+            return Err(ProfileErrorKind::InvalidRiotId);
+        }
+        self.get(&["v1", "live", puuid], &[("presence", Some("true"))])
+            .await
+    }
+
     /// Rank and mastery of the ten players of that game (the server caps its
     /// Riot calls; `partial` tells when some are missing).
     pub async fn live_players(&self, puuid: &str) -> Result<LiveDetails, ProfileErrorKind> {

@@ -47,6 +47,50 @@ const states: Record<string, AppState> = {
   recap: sampleState({ lcu: "connected", phase: "idle", selection: null, stats: null, labels: null }),
 };
 
+// Plus de champions qu'en fixtures : tableaux et podium remplis pour les captures.
+const DEMO_CHAMPS: [number, string, string][] = [
+  [103, "Ahri", "Ahri"], [61, "Orianna", "Orianna"], [266, "Aatrox", "Aatrox"], [157, "Yasuo", "Yasuo"],
+  [222, "Jinx", "Jinx"], [412, "Thresh", "Thresh"], [64, "Lee Sin", "LeeSin"], [99, "Lux", "Lux"],
+  [238, "Zed", "Zed"], [51, "Caitlyn", "Caitlyn"], [122, "Darius", "Darius"], [245, "Ekko", "Ekko"],
+];
+const demoCatalog = () => {
+  const c = JSON.parse(JSON.stringify(sampleCatalog()).replaceAll("26.24.1", "16.24.1")) as ReturnType<typeof sampleCatalog>;
+  for (const [id, name, key] of DEMO_CHAMPS) {
+    c.championNames[id] = name;
+    c.championImages[id] = `https://ddragon.leagueoflegends.com/cdn/16.24.1/img/champion/${key}.png`;
+  }
+  return c;
+};
+const ROLES = ["mid", "mid", "top", "mid", "adc", "support", "jungle", "support", "mid", "adc", "top", "jungle"] as const;
+const demoTierlist = () => {
+  const base = sampleTierlist();
+  const grades = ["S", "S", "A", "A", "A", "B", "B", "B", "C", "C", "C", "D"] as const;
+  return {
+    ...base,
+    entries: DEMO_CHAMPS.map(([championId], i) => ({
+      ...base.entries[0]!,
+      championId,
+      role: ROLES[i]!,
+      grade: grades[i]!,
+      score: 1 - i * 0.07,
+      games: 1900 - i * 130,
+      winRate: 0.536 - i * 0.0045,
+      pickRate: 0.14 - i * 0.009,
+      banRate: 0.02 + ((i * 7) % 11) / 100,
+      winRateDelta: ((i % 5) - 2) / 200,
+    })),
+  };
+};
+const demoLadder = () => {
+  const base = sampleLadder({ roleFilterAvailable: true });
+  const fill = (e: (typeof base.entries)[number], i: number) => ({
+    ...e,
+    mainRole: ROLES[i % ROLES.length]!,
+    topChampions: [0, 1, 2, 3].map((k) => DEMO_CHAMPS[(i + k * 3) % DEMO_CHAMPS.length]![0]),
+  });
+  return { ...base, podium: base.podium.map(fill), entries: base.entries.map((e, i) => fill(e, i + 3)) };
+};
+
 let settings = sampleSettings();
 let state = states[scenario] ?? states.selection!;
 const listeners = new Set<(s: AppState) => void>();
@@ -55,6 +99,25 @@ const push = (over: Partial<AppState>) => {
   listeners.forEach((cb) => cb(state));
 };
 const demo: Bridge = {
+  listFriends: async () =>
+    (params.get("friends") === "none" ? [] : [["Mira", "puuid-live1"], ["Kestrel", "puuid-live2"], ["Sable", "puuid-live3"]]).map(([name, puuid]) => ({
+      puuid: puuid!,
+      riotId: { gameName: name!, tagLine: "EUW" },
+      profileIconId: 10,
+      addedAtMs: 0,
+    })),
+  addFriend: async () => [],
+  removeFriend: async () => [],
+  getFriendGame: (puuid) => {
+    const game = sampleLiveGame();
+    if (params.get("live") !== "1") return Promise.reject("not_found");
+    const champion = { "puuid-live1": 157, "puuid-live2": 103, "puuid-live3": 222 }[puuid] ?? 103;
+    return Promise.resolve({
+      ...game,
+      startedAtMs: Date.now() - 850_000,
+      participants: [{ ...game.participants[0]!, puuid, championId: champion }],
+    });
+  },
   onRecap: () => () => {},
   getRecap: async () => (scenario === "recap"
       ? sampleRecap({ lp: { before: { tier: "EMERALD", division: "II", lp: 46 }, after: { tier: "EMERALD", division: "II", lp: 64 }, delta: 18 } })
@@ -81,6 +144,8 @@ const demo: Bridge = {
   },
   onUpdate: () => () => {},
   getVersion: async () => "0.1.0",
+  isWindowVisible: async () => true,
+  onWindowVisible: () => () => {},
   checkUpdate: async () => null,
   importInvite: async () => ({ status: "imported" as const, serverUrl: settings.serverUrl }),
   installUpdate: async () => {},
@@ -90,26 +155,45 @@ const demo: Bridge = {
   },
   getMyRiotId: async () =>
     profileMode === "noid" ? null : { riotId: { gameName: "Lavande", tagLine: "EUW" }, source: "client" as const },
-  getCatalog: async () => sampleCatalog(),
+  // Version Data Dragon réellement publiée, pour que les portraits s'affichent.
+  getCatalog: async () => demoCatalog(),
   getProfile: (gameName, tagLine) => {
     if (profileMode === "loading") return new Promise(() => {});
     if (profileMode === "error") return wait(400, null).then(() => Promise.reject("not_found"));
     const friend = { gameName, tagLine, puuid: `puuid-${gameName}`, solo: null };
     return wait(500, sampleProfile(gameName === "Lavande" ? {} : friend));
   },
-  getHistory: (puuid, start, _queue) => wait(start ? 800 : 400, sampleHistory(start, puuid)),
+  getHistory: (puuid, start, _queue) => {
+    // Notes et multikills d'exemple : le tableau de bord les affiche.
+    const page = sampleHistory(start, puuid);
+    if (start === 0) {
+      page.matches[1]!.participants.find((p) => p.puuid === puuid)!.tripleKills = 1;
+      page.matches[3]!.participants.find((p) => p.puuid === puuid)!.pentaKills = 1;
+      page.matches[5]!.participants.find((p) => p.puuid === puuid)!.firstBlood = true;
+    }
+    const points = [82, 100, 69, 39, 73, 52];
+    page.scores = page.matches.map((m, i) => {
+      const pts = points[i % points.length]!;
+      const axes = { combat: 62, survival: 55, vision: 80 + (i % 5) * 4, objectives: 48, farm: 58 };
+      return {
+        matchId: m.matchId,
+        players: [{ puuid, score: pts / 10, points: pts, rank: pts > 90 ? 1 : 2 + (i % 8), axes, bestOfTeam: pts > 90, badge: pts > 90 ? ("mvp" as const) : null }],
+      };
+    });
+    return wait(start ? 800 : 400, page);
+  },
   getLp: (puuid) => wait(300, puuid === "puuid-me" ? sampleLp(puuid) : { puuid, points: [] }),
   getHome: () => wait(300, sampleHome()),
   getRotation: () => wait(300, sampleRotation()),
   getPatchChanges: () => wait(300, samplePatchChanges()),
   getLiveGame: () => wait(200, sampleLiveGame()),
   getLivePlayers: () => wait(300, sampleLiveDetails()),
-  getLeaderboard: () => wait(300, sampleLadder()),
+  getLeaderboard: () => wait(300, demoLadder()),
   getChampionStats: () => Promise.reject("not_found"),
   getChampionPatches: () => Promise.reject("not_found"),
   getChampionMatchups: () => Promise.reject("not_found"),
   getChampionAverages: () => Promise.reject("not_found"),
-  getTierlist: () => wait(300, sampleTierlist()),
+  getTierlist: () => wait(300, demoTierlist()),
   getPlayerNote: (puuid) =>
     wait(100, puuid === "puuid-live0" ? { text: "Très bon en début de partie.", updatedAtMs: Date.now() } : null),
   setPlayerNote: (_puuid, text) => wait(100, text ? { text, updatedAtMs: Date.now() } : null),
