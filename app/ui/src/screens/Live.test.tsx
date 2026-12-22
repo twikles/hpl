@@ -21,7 +21,7 @@ async function open(bridge: FakeBridge) {
       <App />
     </BridgeContext.Provider>,
   );
-  await userEvent.click(await screen.findByRole("button", { name: "Partie en cours" }));
+  await userEvent.click(await screen.findByRole("button", { name: "En cours" }));
 }
 
 afterEach(() => vi.useRealTimers());
@@ -131,7 +131,7 @@ describe("Partie en cours", () => {
     const bridge = mk();
     await open(bridge);
     await screen.findByRole("region", { name: "Équipe bleue" });
-    await userEvent.click(screen.getByRole("button", { name: "Accueil" }));
+    await userEvent.click(screen.getByRole("button", { name: "Tableau de bord" }));
     const n = bridge.getLiveGame.mock.calls.length;
     await act(async () => void vi.advanceTimersByTime(REFRESH_MS * 3));
     expect(bridge.getLiveGame.mock.calls.length).toBe(n);

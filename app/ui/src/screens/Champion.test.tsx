@@ -112,8 +112,8 @@ describe("Page champion", () => {
   it("Sidebar : la tier list reste l'entrée active pendant la page champion", async () => {
     await openChampion(idle(), "Ahri");
     await screen.findByRole("main", { name: "Ahri" });
-    expect(screen.getByRole("button", { name: "Tier list" })).toHaveAttribute("aria-current", "page");
-    expect(screen.getByRole("button", { name: "Accueil" })).not.toHaveAttribute("aria-current");
+    expect(screen.getByRole("button", { name: "Tier list & Builds" })).toHaveAttribute("aria-current", "page");
+    expect(screen.getByRole("button", { name: "Tableau de bord" })).not.toHaveAttribute("aria-current");
   });
 
   it("réponse tardive des changements après un changement de champion : ignorée", async () => {

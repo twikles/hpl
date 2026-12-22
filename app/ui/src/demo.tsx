@@ -55,10 +55,25 @@ const push = (over: Partial<AppState>) => {
   listeners.forEach((cb) => cb(state));
 };
 const demo: Bridge = {
-  listFriends: async () => [{ puuid: "puuid-Ami", riotId: { gameName: "Ami", tagLine: "EUW" }, profileIconId: 10, addedAtMs: 0 }],
+  listFriends: async () =>
+    (params.get("friends") === "none" ? [] : [["Mira", "puuid-live1"], ["Kestrel", "puuid-live2"], ["Sable", "puuid-live3"]]).map(([name, puuid]) => ({
+      puuid: puuid!,
+      riotId: { gameName: name!, tagLine: "EUW" },
+      profileIconId: 10,
+      addedAtMs: 0,
+    })),
   addFriend: async () => [],
   removeFriend: async () => [],
-  getFriendGame: () => Promise.reject("not_found"),
+  getFriendGame: (puuid) => {
+    const game = sampleLiveGame();
+    if (params.get("live") !== "1") return Promise.reject("not_found");
+    const champion = { "puuid-live1": 157, "puuid-live2": 103, "puuid-live3": 222 }[puuid] ?? 103;
+    return Promise.resolve({
+      ...game,
+      startedAtMs: Date.now() - 850_000,
+      participants: [{ ...game.participants[0]!, puuid, championId: champion }],
+    });
+  },
   onRecap: () => () => {},
   getRecap: async () => (scenario === "recap"
       ? sampleRecap({ lp: { before: { tier: "EMERALD", division: "II", lp: 46 }, after: { tier: "EMERALD", division: "II", lp: 64 }, delta: 18 } })
@@ -94,14 +109,33 @@ const demo: Bridge = {
   },
   getMyRiotId: async () =>
     profileMode === "noid" ? null : { riotId: { gameName: "Lavande", tagLine: "EUW" }, source: "client" as const },
-  getCatalog: async () => sampleCatalog(),
+  // Version Data Dragon réellement publiée, pour que les portraits s'affichent.
+  getCatalog: async () => JSON.parse(JSON.stringify(sampleCatalog()).replaceAll("26.24.1", "16.24.1")) as ReturnType<typeof sampleCatalog>,
   getProfile: (gameName, tagLine) => {
     if (profileMode === "loading") return new Promise(() => {});
     if (profileMode === "error") return wait(400, null).then(() => Promise.reject("not_found"));
     const friend = { gameName, tagLine, puuid: `puuid-${gameName}`, solo: null };
     return wait(500, sampleProfile(gameName === "Lavande" ? {} : friend));
   },
-  getHistory: (puuid, start, _queue) => wait(start ? 800 : 400, sampleHistory(start, puuid)),
+  getHistory: (puuid, start, _queue) => {
+    // Notes et multikills d'exemple : le tableau de bord les affiche.
+    const page = sampleHistory(start, puuid);
+    if (start === 0) {
+      page.matches[1]!.participants.find((p) => p.puuid === puuid)!.tripleKills = 1;
+      page.matches[3]!.participants.find((p) => p.puuid === puuid)!.pentaKills = 1;
+      page.matches[5]!.participants.find((p) => p.puuid === puuid)!.firstBlood = true;
+    }
+    const points = [82, 100, 69, 39, 73, 52];
+    page.scores = page.matches.map((m, i) => {
+      const pts = points[i % points.length]!;
+      const axes = { combat: 62, survival: 55, vision: 80 + (i % 5) * 4, objectives: 48, farm: 58 };
+      return {
+        matchId: m.matchId,
+        players: [{ puuid, score: pts / 10, points: pts, rank: pts > 90 ? 1 : 2 + (i % 8), axes, bestOfTeam: pts > 90, badge: pts > 90 ? ("mvp" as const) : null }],
+      };
+    });
+    return wait(start ? 800 : 400, page);
+  },
   getLp: (puuid) => wait(300, puuid === "puuid-me" ? sampleLp(puuid) : { puuid, points: [] }),
   getHome: () => wait(300, sampleHome()),
   getRotation: () => wait(300, sampleRotation()),

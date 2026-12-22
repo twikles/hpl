@@ -8,6 +8,8 @@ import { t } from "../../i18n";
 import { championImage, championName, duration, profileIconUrl, rankLabel, since } from "../../profile-format";
 import type { TabProps } from "../../tabs";
 import GameIcon from "../GameIcon";
+import Art from "./dash/Art";
+import { splashOf } from "./dash/dash-data";
 import { forgetSnapshot, friendsMemory, readSnapshot, refreshFriends, shownPresence } from "./friends-data";
 
 /** Rythme auquel on regarde s'il y a quelque chose à faire ; les budgets sont dans `friends-data`. */
@@ -17,7 +19,10 @@ const TICK_MS = 15_000;
  * Props : le catalogue (images, noms) et les deux actions de `TabProps` pour
  * ouvrir le profil (`onSearch` + « profile ») ou la partie (« live ») d'un ami.
  */
-export type FriendsProps = Pick<TabProps, "catalog" | "onSearch" | "onNavigate">;
+export type FriendsProps = Pick<TabProps, "catalog" | "onSearch" | "onNavigate"> & {
+  /** Tableau de bord : panneaux biseautés des amis en partie, sinon la liste compacte. */
+  variant?: "dash";
+};
 
 const idText = (f: Friend) => `${f.riotId.gameName}#${f.riotId.tagLine}`;
 
@@ -42,7 +47,7 @@ function Tile({ friend, game, catalog, onWatch }: { friend: Friend; game: LiveGa
 }
 
 /** Amis suivis : qui joue en ce moment, rang et dernière partie. */
-export default function Friends({ catalog, onSearch, onNavigate }: FriendsProps) {
+export default function Friends({ catalog, onSearch, onNavigate, variant }: FriendsProps) {
   const bridge = useBridge();
   const [friends, setFriends] = useState<Friend[] | null>(null);
   const [failed, setFailed] = useState(false);
@@ -104,6 +109,43 @@ export default function Friends({ catalog, onSearch, onNavigate }: FriendsProps)
     return game ? [{ friend, game }] : [];
   });
 
+  const announce = (
+    // Annonce vocale quand quelqu'un se met à jouer, sans relire les tuiles.
+    <p className="sr-only" aria-live="polite">
+      {playing.length > 0 ? t("friends.playingCount", { n: playing.length }) : ""}
+    </p>
+  );
+
+  if (variant === "dash" && playing.length > 0) {
+    const first = playing[0]!.game;
+    const elapsed = first.startedAtMs > 0 ? Math.max(0, Math.floor((now - first.startedAtMs) / 1000)) : 0;
+    return (
+      <section className="dbox dlive" aria-label={t("friends.playing")}>
+        <h2 className="dlive-badge">
+          ● {elapsed > 0 ? duration(elapsed) : t("friends.starting")} · {t("friends.playing")}
+        </h2>
+        <ul>
+          {playing.slice(0, 3).map(({ friend, game }) => {
+            const championId = game.participants.find((p) => p.puuid === friend.puuid)?.championId ?? 0;
+            return (
+              <li key={friend.puuid}>
+                <button type="button" aria-label={t("friends.watchFor", { name: idText(friend) })} onClick={() => open(friend, "live")}>
+                  <Art className="dbox-art" src={splashOf(catalog, championId, "")} />
+                  <span className="dlive-name">
+                    <strong>{friend.riotId.gameName}</strong>
+                    <small>{championName(catalog, championId, "")}</small>
+                  </span>
+                  <span className="dlive-watch">{t("friends.watch")}</span>
+                </button>
+              </li>
+            );
+          })}
+        </ul>
+        {announce}
+      </section>
+    );
+  }
+
   let body;
   if (failed) {
     body = <p role="alert">{t("friends.unreadable")}</p>;
@@ -114,7 +156,16 @@ export default function Friends({ catalog, onSearch, onNavigate }: FriendsProps)
       </p>
     );
   } else if (friends.length === 0) {
-    body = <p className="muted">{t("friends.empty")}</p>;
+    body = (
+      <>
+        <p className="muted">{t("friends.empty")}</p>
+        {variant === "dash" && (
+          <button type="button" className="seg" onClick={() => onNavigate("profile")}>
+            {t("dash.friends.search")}
+          </button>
+        )}
+      </>
+    );
   } else {
     body = (
       <ul className="friend-list" aria-label={t("friends.listAria")}>
@@ -171,6 +222,16 @@ export default function Friends({ catalog, onSearch, onNavigate }: FriendsProps)
     );
   }
 
+  if (variant === "dash") {
+    return (
+      <section ref={listCard} tabIndex={-1} className="dbox dfriends" aria-label={t("friends.title")}>
+        <h2>{t("friends.title")}</h2>
+        {body}
+        {announce}
+      </section>
+    );
+  }
+
   return (
     <div className="friends">
       {playing.length > 0 && (
@@ -183,10 +244,7 @@ export default function Friends({ catalog, onSearch, onNavigate }: FriendsProps)
           </ul>
         </section>
       )}
-      {/* Annonce vocale quand quelqu'un se met à jouer, sans relire les tuiles. */}
-      <p className="sr-only" aria-live="polite">
-        {playing.length > 0 ? t("friends.playingCount", { n: playing.length }) : ""}
-      </p>
+      {announce}
       <section ref={listCard} tabIndex={-1} className="card" aria-label={t("friends.title")}>
         <h2 className="label">{t("friends.title")}</h2>
         {body}

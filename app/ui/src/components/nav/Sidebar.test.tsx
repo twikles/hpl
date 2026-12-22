@@ -10,8 +10,9 @@ describe("menu latéral", () => {
     const items = screen.getAllByRole("button").filter((b) => b.classList.contains("nav-item"));
     expect(items).toHaveLength(TABS.filter((d) => !("hidden" in d && d.hidden)).length);
     expect(screen.queryByRole("button", { name: "Champion" })).toBeNull();
-    const me = screen.getByRole("group", { name: "Moi" });
-    expect(within(me).getAllByRole("button").map((b) => b.getAttribute("aria-label"))).toEqual(["Accueil", "Joueur", "Historique"]);
+    const names = (group: string) => within(screen.getByRole("group", { name: group })).getAllByRole("button").map((b) => b.getAttribute("aria-label"));
+    expect(names("HPL")).toEqual(["Tableau de bord", "Tier list & Builds", "Classements"]);
+    expect(names("Joueurs")).toEqual(["Joueur", "Historique", "Réglages"]);
     expect(within(screen.getByRole("group", { name: "Partie" })).getByRole("button", { name: "Sélection" })).toBeInTheDocument();
   });
 
@@ -29,11 +30,7 @@ describe("menu latéral", () => {
   it("se parcourt aux flèches haut/bas et s'active avec Entrée", async () => {
     const onTab = vi.fn();
     render(<Sidebar tab="selection" onTab={onTab} />);
-    screen.getByRole("button", { name: "Joueur" }).focus();
-    await userEvent.keyboard("{ArrowDown}");
-    expect(screen.getByRole("button", { name: "Historique" })).toHaveFocus();
-    await userEvent.keyboard("{ArrowDown}");
-    expect(screen.getByRole("button", { name: "Tier list" })).toHaveFocus();
+    screen.getByRole("button", { name: "Tier list & Builds" }).focus();
     await userEvent.keyboard("{ArrowDown}");
     expect(screen.getByRole("button", { name: "Classements" })).toHaveFocus();
     await userEvent.keyboard("{ArrowDown}");

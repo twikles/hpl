@@ -26,17 +26,17 @@ const go = (bridge: FakeBridge, over: Partial<AppState>) => act(() => bridge.emi
 describe("bascule automatique", () => {
   it("ouvre sur l'Accueil, passe à la Sélection en champSelect puis revient", async () => {
     const bridge = setup();
-    expect(await screen.findByRole("main", { name: "Accueil" })).toBeInTheDocument();
+    expect(await screen.findByRole("main", { name: "Tableau de bord" })).toBeInTheDocument();
     const seen: (string | null | undefined)[] = [];
     for (const phase of ["lobby", "matchmaking", "readyCheck"] as const) {
       go(bridge, { phase });
       seen.push(current());
     }
-    expect(seen).toEqual(["Accueil", "Accueil", "Accueil"]);
+    expect(seen).toEqual(["Tableau de bord", "Tableau de bord", "Tableau de bord"]);
     go(bridge, { phase: "champSelect", lcu: "champ_select" });
     expect(current()).toBe("Sélection");
     go(bridge, { phase: "inProgress" });
-    expect(current()).toBe("Accueil");
+    expect(current()).toBe("Tableau de bord");
     // Fin de partie : le Récap s'ouvre, et reste au retour au salon.
     go(bridge, { phase: "endOfGame" });
     expect(current()).toBe("Récap");
@@ -74,7 +74,7 @@ describe("bascule automatique", () => {
   it("une phase inconnue ne bouge rien", async () => {
     const bridge = setup();
     go(bridge, { phase: { other: "GameStart" } });
-    expect(current()).toBe("Accueil");
+    expect(current()).toBe("Tableau de bord");
   });
 
   it("une phase inconnue pendant la sélection n'en sort pas, puis idle ramène à l'Accueil", async () => {
@@ -85,14 +85,14 @@ describe("bascule automatique", () => {
     go(bridge, { phase: "champSelect", lcu: "champ_select" });
     expect(current()).toBe("Sélection");
     go(bridge, { phase: "idle" });
-    expect(current()).toBe("Accueil");
+    expect(current()).toBe("Tableau de bord");
   });
 
   it("retour arrière rapide champSelect, idle, champSelect", async () => {
     const bridge = setup();
     go(bridge, { phase: "champSelect", lcu: "champ_select" });
     go(bridge, { phase: "idle" });
-    expect(current()).toBe("Accueil");
+    expect(current()).toBe("Tableau de bord");
     go(bridge, { phase: "champSelect", lcu: "champ_select" });
     expect(current()).toBe("Sélection");
   });
@@ -121,7 +121,7 @@ describe("bascule automatique", () => {
     expect(current()).toBe("Récap");
   });
 
-  it.each(["Joueur", "Historique", "Tier list", "Partie en cours"])(
+  it.each(["Joueur", "Historique", "Tier list & Builds", "En cours"])(
     "la fin de partie ne vole pas l'écran %s",
     async (name) => {
       const bridge = setup();
@@ -137,7 +137,7 @@ describe("bascule automatique", () => {
     for (const queueId of [1090, 1100, 1160, 1220]) {
       go(bridge, { phase: "inProgress", queueId });
       go(bridge, { phase: "endOfGame", queueId });
-      expect(current()).toBe("Accueil");
+      expect(current()).toBe("Tableau de bord");
     }
     go(bridge, { phase: "inProgress", queueId: 420 });
     go(bridge, { phase: "endOfGame", queueId: 420 });

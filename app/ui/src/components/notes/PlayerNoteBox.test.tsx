@@ -106,7 +106,7 @@ describe("Rappel des notes", () => {
     bridge.getLiveGame.mockResolvedValue(sampleLiveGame());
     bridge.getLivePlayers.mockResolvedValue(sampleLiveDetails());
     bridge.getPlayerNote.mockImplementation((puuid) => Promise.resolve(stored(`note ${puuid}`)));
-    await app(bridge, "Partie en cours");
+    await app(bridge, "En cours");
     const blue = await screen.findByRole("region", { name: "Équipe bleue" });
     expect(await within(blue).findByText("note puuid-live0")).toBeInTheDocument();
     const asked = bridge.getPlayerNote.mock.calls.map(([p]) => p);
@@ -129,7 +129,7 @@ describe("Rappel des notes", () => {
     await app(bridge, "Joueur");
     await userEvent.type(screen.getByRole("textbox"), "Ami#EUW{Enter}");
     await screen.findByRole("button", { name: "Ajouter une note sur Ami#EUW" });
-    await userEvent.click(screen.getByRole("button", { name: "Partie en cours" }));
+    await userEvent.click(screen.getByRole("button", { name: "En cours" }));
     await screen.findByRole("button", { name: "Ajouter une note sur Joueur1#EUW" });
     expect(bridge.getLiveGame).toHaveBeenCalledWith("puuid-Ami");
     const asked = bridge.getPlayerNote.mock.calls.map(([p]) => p);
@@ -167,14 +167,14 @@ describe("Rappel des notes", () => {
     const bridge = bridgeOf();
     bridge.getLiveGame.mockResolvedValue(sampleLiveGame());
     bridge.getLivePlayers.mockResolvedValue(sampleLiveDetails());
-    await app(bridge, "Partie en cours");
+    await app(bridge, "En cours");
     const field = () => screen.findByRole("textbox", { name: "Note sur Joueur1#EUW" });
     await userEvent.click(await screen.findByRole("button", { name: "Ajouter une note sur Joueur1#EUW" }));
     await userEvent.type(await field(), "brouillon");
     await userEvent.click(screen.getByRole("button", { name: "Actualiser" }));
     expect(await field()).toHaveValue("brouillon");
     await userEvent.click(screen.getByRole("button", { name: "Joueur" }));
-    await userEvent.click(screen.getByRole("button", { name: "Partie en cours" }));
+    await userEvent.click(screen.getByRole("button", { name: "En cours" }));
     expect(await field()).toHaveValue("brouillon");
     expect(bridge.setPlayerNote).not.toHaveBeenCalled();
   });

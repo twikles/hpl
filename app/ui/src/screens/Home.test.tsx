@@ -14,7 +14,11 @@ function renderHome(bridge: FakeBridge) {
   );
 }
 
-const openMeta = () => userEvent.click(screen.getByRole("button", { name: "Méta et serveur" }));
+// Les tuiles sont remplacées quand le profil arrive : attendre le tableau de bord avant de cliquer.
+const openMeta = async () => {
+  await screen.findByRole("list", { name: "Statistiques récentes" });
+  await userEvent.click(screen.getByRole("button", { name: "Méta du patch" }));
+};
 
 const home = () => fakeBridge(sampleState({ lcu: "connected", phase: "idle", selection: null, stats: null }));
 
@@ -22,10 +26,10 @@ describe("Accueil", () => {
   it("s'ouvre par défaut et montre les trois cartes (état complet)", async () => {
     const bridge = home();
     renderHome(bridge);
-    expect(await screen.findByRole("main", { name: "Accueil" })).toBeInTheDocument();
+    expect(await screen.findByRole("main", { name: "Tableau de bord" })).toBeInTheDocument();
     expect(await screen.findByRole("heading", { name: /Lavande/ })).toBeInTheDocument();
     expect(await screen.findByRole("list", { name: "Dernières parties" })).toBeInTheDocument();
-    expect(screen.getByRole("list", { name: "Dernières parties" }).children).toHaveLength(3);
+    expect(screen.getByRole("list", { name: "Dernières parties" }).children).toHaveLength(6);
     await openMeta();
     const meta = await screen.findByRole("region", { name: "Méta du patch 26.10" });
     expect(await within(meta).findByText("Les plus bannis")).toBeInTheDocument();
@@ -95,7 +99,7 @@ describe("Accueil", () => {
   it("n'appelle pas le serveur avant d'avoir l'état de l'application", async () => {
     const bridge = fakeBridge(null);
     renderHome(bridge);
-    await screen.findByRole("main", { name: "Accueil" });
+    await screen.findByRole("main", { name: "Tableau de bord" });
     await openMeta();
     expect(bridge.getHome).not.toHaveBeenCalled();
     bridge.emit(sampleState({ lcu: "connected", phase: "idle", selection: null, stats: null }));
