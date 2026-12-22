@@ -54,7 +54,9 @@ const withScore = (bridge: FakeBridge, matchId: string) =>
 
 describe("Récap", () => {
   it("vide hors partie, puis rempli par l'évènement, puis vidé", async () => {
-    const bridge = setup();
+    const bridge = fakeBridge(null);
+    bridge.getHistory.mockImplementation((puuid, start) => Promise.resolve({ ...sampleHistory(start, puuid), matches: [] }));
+    setup(bridge);
     expect(await screen.findByText("Le récap s'affiche à la fin d'une partie.")).toBeInTheDocument();
     act(() => bridge.emitRecap(sampleRecap()));
     expect(screen.getByText("Victoire")).toBeInTheDocument();
@@ -233,5 +235,25 @@ describe("Récap : chargement et note gardée", () => {
 describe("Récap : catalogue", () => {
   it("l'onglet demande le catalogue des noms et des images", () => {
     expect(TABS.find((d) => d.id === "recap")).toMatchObject({ usesCatalog: true });
+  });
+});
+
+describe("Récap : détail de la dernière partie", () => {
+  const found = () => sampleHistory(0, "puuid-me").matches[0]!;
+  const gameOf = (matchId: string) => Number(matchId.split("_")[1]);
+
+  it("la partie retrouvée s'affiche en détail complet, sans bouton de retour", async () => {
+    const match = found();
+    const bridge = fakeBridge(null);
+    bridge.getRecap.mockResolvedValue(sampleRecap({ gameId: gameOf(match.matchId) }));
+    setup(bridge);
+    expect(await screen.findByRole("region", { name: "Résumé de la partie" })).toBeInTheDocument();
+    expect(screen.getByRole("tab", { name: "Tableau des scores" })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /Retour/ })).not.toBeInTheDocument();
+  });
+
+  it("sans fin de partie récente : la dernière partie de l'historique", async () => {
+    setup();
+    expect(await screen.findByRole("region", { name: "Résumé de la partie" })).toBeInTheDocument();
   });
 });

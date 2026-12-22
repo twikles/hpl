@@ -17,7 +17,7 @@ function renderHome(bridge: FakeBridge) {
 // Les tuiles sont remplacées quand le profil arrive : attendre le tableau de bord avant de cliquer.
 const openMeta = async () => {
   await screen.findByRole("list", { name: "Statistiques récentes" });
-  await userEvent.click(screen.getByRole("button", { name: "Méta du patch" }));
+  await userEvent.click(screen.getByRole("button", { name: "Rotation gratuite" }));
 };
 
 const home = () => fakeBridge(sampleState({ lcu: "connected", phase: "idle", selection: null, stats: null }));

@@ -1,9 +1,7 @@
-// Les tuiles de la troisième rangée : méta du patch, rotation gratuite, point fort.
+// Les tuiles de la troisième rangée : rotation gratuite, point fort.
 import Icon from "../../Icon";
-import { pct, ROLE_LABEL } from "../../../format";
 import type { Catalog } from "../../../generated/Catalog";
 import type { ChampionRotation } from "../../../generated/ChampionRotation";
-import type { HomeResponse } from "../../../generated/HomeResponse";
 import { t, type TKey } from "../../../i18n";
 import { championImage, championName } from "../../../profile-format";
 import GameIcon from "../../GameIcon";
@@ -18,49 +16,6 @@ function Title({ label, onOpen }: { label: string; onOpen(): void }) {
       {label}
       <Icon name="open" size={12} />
     </button>
-  );
-}
-
-interface MetaProps {
-  home: HomeResponse | null;
-  failed: boolean;
-  catalog: Catalog | null;
-  onOpen(): void;
-}
-
-/** Le meilleur champion de chaque rôle, les trois plus forts. */
-export function MetaTile({ home, failed, catalog, onOpen }: MetaProps) {
-  const best = (home?.topByRole ?? [])
-    .flatMap((r) => r.entries.slice(0, 1).map((e) => ({ ...e, role: r.role })))
-    .sort((a, b) => b.winRate - a.winRate)
-    .slice(0, 3);
-  return (
-    <div className="dbox dmeta">
-      {best[0] && <Art className="dbox-art dim" src={splashOf(catalog, best[0].championId, "")} />}
-      {failed ? (
-        <p className="dbox-note">{t("dash.meta.unreachable")}</p>
-      ) : !home ? (
-        <p className="dbox-note">{t("home.loading")}</p>
-      ) : best.length === 0 ? (
-        <p className="dbox-note">{t("dash.meta.empty")}</p>
-      ) : (
-        <ul>
-          {best.map((e) => {
-            const name = championName(catalog, e.championId, "");
-            return (
-              <li key={`${e.championId}-${e.role}`}>
-                <GameIcon src={championImage(catalog, e.championId, "")} fallback={<span className="dnoimg" />} />
-                <span>
-                  {name} · {ROLE_LABEL[e.role]}
-                </span>
-                <em>{pct(e.winRate)}</em>
-              </li>
-            );
-          })}
-        </ul>
-      )}
-      <Title label={t("home.meta.title")} onOpen={onOpen} />
-    </div>
   );
 }
 

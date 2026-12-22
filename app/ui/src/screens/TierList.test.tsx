@@ -201,7 +201,7 @@ describe("Tier list", () => {
       </BridgeContext.Provider>,
     );
     await screen.findByRole("list", { name: "Statistiques récentes" });
-    await userEvent.click(screen.getByRole("button", { name: "Méta du patch" }));
+    await userEvent.click(screen.getByRole("button", { name: "Rotation gratuite" }));
     await userEvent.click(await screen.findByRole("button", { name: "Voir la tier list" }));
     expect(await screen.findByRole("table")).toBeInTheDocument();
   });

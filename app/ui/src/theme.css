@@ -1187,7 +1187,7 @@ select.text-input { font-family: inherit; color: inherit; cursor: pointer; }
 .dbox-more, .dbox-link { min-height: 24px; border: 0; padding: 0 2px; background: transparent; font-weight: 600; text-align: left; }
 .dbox-more { align-self: flex-start; }
 
-.dash-r3 { flex: 201 1 0; display: grid; grid-template-columns: 1.6fr 1.6fr 0.75fr; grid-template-rows: minmax(0, 1fr); gap: 9px; min-height: 0; }
+.dash-r3 { flex: 201 1 0; display: grid; grid-template-columns: 3.2fr 0.75fr; grid-template-rows: minmax(0, 1fr); gap: 9px; min-height: 0; }
 .dash-r3.short { flex: none; grid-template-columns: 1fr 1fr; grid-template-rows: 200px; }
 .dmeta, .drot { display: flex; flex-direction: column; justify-content: space-between; gap: 6px; padding: 10px 10px 4px; }
 .dmeta::before, .drot::before { content: ""; position: absolute; inset: 0; z-index: -1; background: linear-gradient(0deg, rgba(0, 0, 0, 0.85), transparent 55%); }
@@ -1571,7 +1571,7 @@ img.role-pos { width: 16px; height: 16px; flex: none; filter: grayscale(1) brigh
 .dashboard .dmoment-list li strong { font-size: 0.93em; }
 .dashboard .dbox-more { font-size: 0.86em; }
 
-.dashboard .dash-r3 { grid-template-columns: minmax(0, 466.5fr) minmax(0, 467fr) minmax(0, 227fr); gap: 1.03em; }
+.dashboard .dash-r3 { grid-template-columns: minmax(0, 933.5fr) minmax(0, 227fr); gap: 1.03em; }
 .dashboard .dash-r3.short { grid-template-columns: 1fr 1fr; }
 .dashboard .dmeta, .dashboard .drot { padding: 1em 1.15em 0.9em; }
 .dashboard .dmeta li { font-size: 0.93em; }
@@ -2415,3 +2415,19 @@ button.gd-name:hover { color: var(--acc); }
 .sx-bar.none { background: var(--line); }
 .skel.recap-name { width: 120px; height: 16px; }
 .skel.recap-item { width: 100%; height: 100%; min-width: 32px; min-height: 32px; }
+
+.nav-live { width: 7px; height: 7px; margin-left: auto; border-radius: 50%; background: var(--acc); animation: dot-breathe 1.6s ease-in-out infinite; }
+.page.selection.waiting > * { max-width: 720px; }
+.page.live > .page-empty { max-width: 720px; }
+.sx-shortcuts { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; }
+.sx-shortcuts .seg { padding: 6px 12px; }
+.sx-bar span { background: var(--acc); }
+.sx-bar { background: #c25a68; }
+.sx-bar.none { background: var(--line); }
+
+/* Trois colonnes jusqu'au bas de la fenêtre, chacune avec son défilement. */
+@media (min-width: 1341px) and (min-height: 760px) {
+  .body > main.page.selection:not(.waiting) { overflow: hidden; }
+  .page.selection > .sx-grid { flex: 1 1 0; min-height: 0; grid-template-rows: minmax(0, 1fr); align-items: stretch; }
+  .sx-grid > * { min-height: 0; overflow-y: auto; scrollbar-width: thin; }
+}

@@ -2,6 +2,8 @@ import Icon from "../components/Icon";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { useBridge, type Bridge } from "../bridge";
 import GameIcon from "../components/GameIcon";
+import MatchDetail from "../components/match/MatchDetail";
+import type { OpenMatch } from "../components/match/match-data";
 import ScoreChip from "../components/profile/ScoreChip";
 import Art from "../components/home/dash/Art";
 import { splashOf } from "../components/home/dash/dash-data";
@@ -9,6 +11,7 @@ import EmptyBox from "../components/page/EmptyBox";
 import PageHead from "../components/page/PageHead";
 import { count, initials, nameOr } from "../format";
 import type { LpRank } from "../generated/LpRank";
+import type { RiotId } from "../generated/RiotId";
 import type { PlayerScore } from "../generated/PlayerScore";
 import type { Recap as RecapData } from "../generated/Recap";
 import { t } from "../i18n";
@@ -26,8 +29,9 @@ const unknown = () => (
 const figure = (n: number | null) => (n === null ? unknown() : count(n));
 
 /** Dernier récap connu : la réponse de `getRecap` ne remplace jamais un évènement. */
-function useRecap(bridge: Bridge): RecapData | null {
-  const [recap, setRecap] = useState<RecapData | null>(null);
+function useRecap(bridge: Bridge): RecapData | null | undefined {
+  // `undefined` : pas encore de réponse ; `null` : aucune fin de partie en attente.
+  const [recap, setRecap] = useState<RecapData | null | undefined>(undefined);
   useEffect(() => {
     let gotEvent = false;
     let alive = true;
@@ -38,7 +42,10 @@ function useRecap(bridge: Bridge): RecapData | null {
     bridge
       .getRecap()
       .then((r) => alive && !gotEvent && setRecap(r))
-      .catch((err: unknown) => console.error("get_recap indisponible", err));
+      .catch((err: unknown) => {
+        console.error("get_recap indisponible", err);
+        if (alive && !gotEvent) setRecap(null);
+      });
     return () => {
       alive = false;
       stop();
@@ -47,63 +54,83 @@ function useRecap(bridge: Bridge): RecapData | null {
   return recap;
 }
 
-/** Note de la partie : Riot ID, puis son dernier historique (le puuid du client local n'est pas celui de l'API). */
-async function fetchScore(bridge: Bridge, recap: RecapData): Promise<PlayerScore | null> {
-  const id =
-    recap.gameName && recap.tagLine
-      ? { gameName: recap.gameName, tagLine: recap.tagLine }
-      : (await bridge.getMyRiotId())?.riotId;
-  if (!id) return null;
-  const { puuid } = await bridge.getProfile(id.gameName, id.tagLine);
-  const page = await bridge.getHistory(puuid, 0, null, recap.gameId);
-  const match = page.scores.find((s) => s.matchId.endsWith(`_${recap.gameId}`));
-  return match?.players.find((p) => p.puuid === puuid) ?? null;
-}
-
-/** Notes déjà calculées, par partie : une réponse manquée plus tard ne les efface pas. */
+/** Parties et notes déjà retrouvées : une réponse manquée plus tard ne les efface pas. */
+const knownMatches = new Map<number, OpenMatch>();
 const knownScores = new Map<number, PlayerScore>();
-/** Pour les tests : repart sans note gardée. */
-export const forgetScores = () => knownScores.clear();
+/** Pour les tests : repart sans rien de gardé. */
+export const forgetScores = () => {
+  knownScores.clear();
+  knownMatches.clear();
+};
 
 type Score = { status: "loading" } | { status: "missing" } | { status: "ready"; score: PlayerScore };
+/** Clé de la « dernière partie de l'historique », quand aucune fin de partie n'est connue. */
+const LATEST = 0;
 
-/** Note /100 : la partie met un moment à arriver chez Riot, d'où le bouton « Réessayer » (jamais de relance en boucle). */
-function ScoreCard({ recap }: { recap: RecapData }) {
-  const bridge = useBridge();
-  const [load, setLoad] = useState<Score>(() => {
-    const kept = knownScores.get(recap.gameId);
-    return kept ? { status: "ready", score: kept } : { status: "loading" };
-  });
+/** Riot ID, puis son dernier historique (le puuid du client local n'est pas celui de l'API). */
+async function lookUp(bridge: Bridge, recap: RecapData | null): Promise<{ open?: OpenMatch; score?: PlayerScore }> {
+  const id =
+    recap?.gameName && recap.tagLine
+      ? { gameName: recap.gameName, tagLine: recap.tagLine }
+      : (await bridge.getMyRiotId())?.riotId;
+  if (!id) return {};
+  const { puuid } = await bridge.getProfile(id.gameName, id.tagLine);
+  const page = await bridge.getHistory(puuid, 0, null, recap?.gameId);
+  const match = recap ? page.matches.find((m) => m.matchId.endsWith(`_${recap.gameId}`)) : page.matches[0];
+  const players = page.scores.find((s) =>
+    recap ? s.matchId.endsWith(`_${recap.gameId}`) : s.matchId === match?.matchId,
+  )?.players;
+  return {
+    open: match && { match, puuid, scores: players },
+    score: players?.find((p) => p.puuid === puuid),
+  };
+}
+
+/**
+ * Une seule lecture de l'historique pour le détail et la note ; la partie met un
+ * moment à arriver chez Riot, d'où « Réessayer » (jamais de relance en boucle).
+ * `key` `null` : rien à chercher.
+ */
+function useGame(bridge: Bridge, recap: RecapData | null, key: number | null) {
+  const [found, setFound] = useState<{ key: number; open?: OpenMatch; score: Score } | null>(null);
   const [nonce, setNonce] = useState(0);
   useEffect(() => {
+    if (key === null || (key !== LATEST && knownScores.has(key) && knownMatches.has(key))) return;
     let alive = true;
-    const kept = knownScores.get(recap.gameId);
-    if (kept) {
-      setLoad({ status: "ready", score: kept });
-      return;
-    }
-    setLoad({ status: "loading" });
-    fetchScore(bridge, recap)
-      .then((score) => {
-        if (score) knownScores.set(recap.gameId, score);
-        if (alive) setLoad(score ? { status: "ready", score } : { status: "missing" });
+    setFound({ key, score: { status: "loading" } });
+    lookUp(bridge, recap)
+      .then(({ open, score }) => {
+        if (open) knownMatches.set(key, open);
+        if (score && key !== LATEST) knownScores.set(key, score);
+        if (alive) setFound({ key, open, score: score ? { status: "ready", score } : { status: "missing" } });
       })
       .catch((err: unknown) => {
-        console.error("note de la partie", err);
-        if (alive) setLoad({ status: "missing" });
+        console.error("dernière partie", err);
+        if (alive) setFound({ key, score: { status: "missing" } });
       });
     return () => {
       alive = false;
     };
     // Une autre partie relance la demande, pas un simple nouvel objet pour la même.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [bridge, recap.gameId, nonce]);
+  }, [bridge, key, nonce]);
+  const current = found?.key === key ? found : null;
+  const kept = key === null ? undefined : knownScores.get(key);
+  const score: Score = kept ? { status: "ready", score: kept } : (current?.score ?? { status: "loading" });
+  return {
+    open: key === null ? null : (current?.open ?? knownMatches.get(key) ?? null),
+    score,
+    retry: () => setNonce((n) => n + 1),
+  };
+}
 
+/** Note /100 de la partie. */
+function ScoreCard({ load, onRetry }: { load: Score; onRetry(): void }) {
   const status = useRef<HTMLDivElement>(null);
   const retry = () => {
     // Le bouton disparaît avec la réponse : le focus passe à la zone qui l'annonce.
     status.current?.focus();
-    setNonce((n) => n + 1);
+    onRetry();
   };
 
   return (
@@ -149,10 +176,35 @@ const rank = (r: LpRank) => t("recap.rank", { rank: rankLabel(r.tier, r.division
 const signed = (n: number) => (n > 0 ? `+${n}` : n < 0 ? `\u2212${-n}` : "0");
 
 /** Récap de la partie qui vient de finir. */
-export default function Recap({ state, catalog }: TabProps) {
+export default function Recap({ state, catalog, onSearch, onNavigate }: TabProps) {
   const bridge = useBridge();
-  const recap = useRecap(bridge);
+  const known = useRecap(bridge);
+  const recap = known ?? null;
+  // Partie personnalisée ou annulée : rien à chercher. En fin de partie sans chiffres, pas l'ancienne partie.
+  const skip = known === undefined || (recap ? recap.custom || recap.remake : state?.phase === "endOfGame");
+  const { open: last, score, retry } = useGame(bridge, recap, skip ? null : (recap?.gameId ?? LATEST));
   const head = <PageHead icon={<Icon name="recap" size={22} />} title={t("recap.title")} subtitle={t("page.recap.sub")} />;
+
+  // Le détail complet dès que la partie est dans l'historique ; en attendant, les chiffres du client.
+  if (last) {
+    const openPlayer = (id: RiotId) => {
+      onSearch(id);
+      onNavigate("profile");
+    };
+    return (
+      <main className="page recap detail" aria-label={t("recap.title")}>
+        {head}
+        <MatchDetail
+          key={last.match.matchId}
+          open={last}
+          catalog={catalog}
+          rank={null}
+          lp={recap?.lp?.delta ?? null}
+          onPlayer={openPlayer}
+        />
+      </main>
+    );
+  }
 
   if (!recap) {
     const empty =
@@ -243,7 +295,7 @@ export default function Recap({ state, catalog }: TabProps) {
       {recap.custom ? (
         <p className="card muted">{t("recap.scoreCustom")}</p>
       ) : (
-        !recap.remake && <ScoreCard recap={recap} />
+        !recap.remake && <ScoreCard load={score} onRetry={retry} />
       )}
     </main>
   );

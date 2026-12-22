@@ -1,6 +1,6 @@
 import { act, cleanup, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it } from "vitest";
 import App from "../App";
 import { BridgeContext } from "../bridge";
 import { sampleDetails, sampleDraft, sampleLabels, sampleSettings, sampleState, sampleStats, sampleTierlist, tierEntry } from "../fixtures";
@@ -307,5 +307,24 @@ describe("Sélection : places réservées et serveur absent", () => {
   it("le dernier build connu est signalé", async () => {
     renderDraft(inDraft({ statsCached: true }));
     expect(await screen.findByText("Serveur de stats injoignable : dernier build connu, nouvel essai automatique.")).toBeInTheDocument();
+  });
+});
+
+describe("Sélection et En cours : repères hors partie", () => {
+  beforeEach(() => localStorage.clear());
+
+  it("le menu signale la sélection en cours", async () => {
+    renderDraft(inDraft());
+    expect(await screen.findByRole("img", { name: "Sélection en cours" })).toBeInTheDocument();
+  });
+
+  it("hors sélection : la dernière sélection et la tier list sont à portée", async () => {
+    const bridge = renderDraft(inDraft());
+    await screen.findByRole("list", { name: "Builds" });
+    act(() => bridge.emit(sampleState({ lcu: "connected", phase: "idle", selection: null, stats: null, labels: null })));
+    await userEvent.click(screen.getByRole("button", { name: "Sélection" }));
+    expect(await screen.findByRole("button", { name: "Revoir la dernière sélection : Ahri" })).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "Ouvrir la tier list" }));
+    expect(await screen.findByRole("main", { name: /Tier list/ })).toBeInTheDocument();
   });
 });

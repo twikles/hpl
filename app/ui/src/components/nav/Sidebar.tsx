@@ -14,6 +14,8 @@ interface Props {
   catalog?: Catalog | null;
   /** Ouvre le profil du compte rappelé sous le tableau de bord. */
   onProfile?(id: RiotId): void;
+  /** Une sélection des champions est en cours. */
+  selecting?: boolean;
 }
 
 const parentOf = (id: Tab): string | undefined => {
@@ -22,7 +24,7 @@ const parentOf = (id: Tab): string | undefined => {
 };
 
 /** Menu latéral généré depuis le registre : une ligne dans `TABS` = une entrée. */
-export default function Sidebar({ tab, onTab, catalog = null, onProfile }: Props) {
+export default function Sidebar({ tab, onTab, catalog = null, onProfile, selecting = false }: Props) {
   const [collapsed, setCollapsed] = useState(false);
   const nav = useRef<HTMLElement>(null);
   const me = useAccounts()?.active.riotId;
@@ -65,6 +67,7 @@ export default function Sidebar({ tab, onTab, catalog = null, onProfile }: Props
                 <Icon name={def.icon} />
               </span>
               <span className="nav-label">{tabLabel(def.labelKey)}</span>
+              {selecting && def.id === "selection" && <span className="nav-live" role="img" aria-label={t("nav.selecting")} />}
             </button>
             {/* Rappel du compte affiché par le tableau de bord. */}
             {def.id === "home" && me && (
