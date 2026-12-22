@@ -12,17 +12,20 @@ use std::sync::Mutex;
 use std::time::{SystemTime, UNIX_EPOCH};
 
 const FILE: &str = "notes.json";
-/// Where an unreadable file is moved before the first write replaces it.
-const CORRUPT_FILE: &str = "notes.corrupt.json";
-/// Longest note, in characters.
-pub const MAX_NOTE_CHARS: usize = 500;
+/// Unreadable content is kept as `notes.corrupt-N.json`; no backup is ever
+/// overwritten.
+const MAX_BACKUPS: u32 = 1000;
+/// Longest note, in UTF-16 units: what a `textarea` `maxLength` counts.
+pub const MAX_NOTE_UNITS: usize = 500;
 /// Most players with a note.
 pub const MAX_NOTES: usize = 500;
 /// A bigger file cannot come from HPL (the bounds above give about 1 MiB).
 const MAX_FILE_BYTES: u64 = 4 * 1024 * 1024;
 const MAX_PUUID_LEN: usize = 128;
 
-type Notes = BTreeMap<String, PlayerNote>;
+/// Entries stay raw: one that cannot be read does not hide the others, and is
+/// written back untouched.
+type Notes = BTreeMap<String, serde_json::Value>;
 
 #[derive(thiserror::Error, Debug)]
 pub enum NoteError {
@@ -32,6 +35,9 @@ pub enum NoteError {
     TooLong,
     #[error("nombre maximal de notes atteint")]
     Full,
+    /// The stored note cannot be read: this is not "no note".
+    #[error("notes illisibles")]
+    Corrupt,
     #[error("lecture ou écriture des notes impossible : {0}")]
     Io(#[from] std::io::Error),
 }
@@ -43,6 +49,7 @@ impl NoteError {
             NoteError::InvalidPlayer => "invalid_player",
             NoteError::TooLong => "too_long",
             NoteError::Full => "full",
+            NoteError::Corrupt => "corrupt",
             NoteError::Io(_) => "io",
         }
     }
@@ -71,10 +78,13 @@ impl NoteStore {
     pub fn get(&self, puuid: &str) -> Result<Option<PlayerNote>, NoteError> {
         check_puuid(puuid)?;
         let _guard = self.lock.lock().unwrap_or_else(|e| e.into_inner());
-        Ok(match self.read()? {
-            Content::Notes(mut notes) => notes.remove(puuid),
-            Content::Corrupt => None,
-        })
+        match self.read()? {
+            Content::Notes(mut notes) => notes
+                .remove(puuid)
+                .map(|v| serde_json::from_value(v).map_err(|_| NoteError::Corrupt))
+                .transpose(),
+            Content::Corrupt => Err(NoteError::Corrupt),
+        }
     }
 
     /// Writes the note on this player; a blank text removes it. Returns what
@@ -82,7 +92,7 @@ impl NoteStore {
     pub fn set(&self, puuid: &str, text: &str) -> Result<Option<PlayerNote>, NoteError> {
         check_puuid(puuid)?;
         let text = clean(text);
-        if text.chars().count() > MAX_NOTE_CHARS {
+        if text.encode_utf16().count() > MAX_NOTE_UNITS {
             return Err(NoteError::TooLong);
         }
         let _guard = self.lock.lock().unwrap_or_else(|e| e.into_inner());
@@ -92,6 +102,10 @@ impl NoteStore {
             Content::Notes(n) => (n, false),
             Content::Corrupt => (Notes::new(), true),
         };
+        // The entry about to be replaced or removed cannot be read.
+        let bad_entry = notes
+            .get(puuid)
+            .is_some_and(|v| serde_json::from_value::<PlayerNote>(v.clone()).is_err());
         let note = if text.is_empty() {
             if notes.remove(puuid).is_none() {
                 return Ok(None);
@@ -105,14 +119,28 @@ impl NoteStore {
                 text,
                 updated_at_ms: now_ms(),
             };
-            notes.insert(puuid.to_string(), note.clone());
+            let value = serde_json::to_value(&note).map_err(std::io::Error::from)?;
+            notes.insert(puuid.to_string(), value);
             Some(note)
         };
         if corrupt {
-            std::fs::rename(self.dir.join(FILE), self.dir.join(CORRUPT_FILE))?;
+            std::fs::rename(self.dir.join(FILE), self.backup_path()?)?;
+        } else if bad_entry {
+            std::fs::copy(self.dir.join(FILE), self.backup_path()?)?;
         }
         self.write(&notes)?;
         Ok(note)
+    }
+
+    /// First backup name not taken yet.
+    fn backup_path(&self) -> Result<PathBuf, NoteError> {
+        for n in 1..=MAX_BACKUPS {
+            let path = self.dir.join(format!("notes.corrupt-{n}.json"));
+            if !path.try_exists()? {
+                return Ok(path);
+            }
+        }
+        Err(std::io::Error::other("trop de sauvegardes de notes illisibles").into())
     }
 
     fn read(&self) -> Result<Content, NoteError> {
@@ -127,7 +155,9 @@ impl NoteStore {
             tracing::warn!("{FILE} trop gros, ignoré");
             return Ok(Content::Corrupt);
         }
-        Ok(match serde_json::from_slice(&bytes) {
+        // Some Windows editors add a byte order mark.
+        let json = bytes.strip_prefix(b"\xEF\xBB\xBF").unwrap_or(&bytes);
+        Ok(match serde_json::from_slice(json) {
             Ok(notes) => Content::Notes(notes),
             Err(e) => {
                 // Position only: the message could quote a note.
@@ -165,10 +195,10 @@ fn check_puuid(puuid: &str) -> Result<(), NoteError> {
     }
 }
 
-/// Trims and drops control characters other than line breaks.
+/// Trims and drops control characters other than line breaks and tabs.
 fn clean(text: &str) -> String {
     text.chars()
-        .filter(|c| *c == '\n' || !c.is_control())
+        .filter(|c| matches!(c, '\n' | '\t') || !c.is_control())
         .collect::<String>()
         .trim()
         .to_string()
@@ -215,11 +245,11 @@ mod tests {
         let dir = Dir::new();
         assert_eq!(dir.store().get("p-1").unwrap(), None);
         dir.store()
-            .set("p-1", "  joue agressif\n\u{7}tôt  ")
+            .set("p-1", "  joue agressif\r\n\u{7}\ttôt  ")
             .unwrap();
         assert_eq!(
             text(dir.store().get("p-1").unwrap()).as_deref(),
-            Some("joue agressif\ntôt")
+            Some("joue agressif\n\ttôt")
         );
         dir.store().set("p-1", "calme").unwrap();
         assert_eq!(
@@ -248,18 +278,18 @@ mod tests {
     }
 
     #[test]
-    fn length_is_bounded_in_characters() {
+    fn length_is_bounded_in_utf16_units_like_the_ui() {
         let dir = Dir::new();
         let store = dir.store();
-        store.set("p", &"é".repeat(MAX_NOTE_CHARS)).unwrap();
-        assert!(matches!(
-            store.set("p", &"é".repeat(MAX_NOTE_CHARS + 1)),
-            Err(NoteError::TooLong)
-        ));
-        assert_eq!(
-            store.get("p").unwrap().unwrap().text.chars().count(),
-            MAX_NOTE_CHARS
-        );
+        store.set("p", &"é".repeat(MAX_NOTE_UNITS)).unwrap();
+        // An emoji outside the BMP counts for two.
+        store.set("p", &"🎯".repeat(MAX_NOTE_UNITS / 2)).unwrap();
+        for long in [
+            "é".repeat(MAX_NOTE_UNITS + 1),
+            "🎯".repeat(MAX_NOTE_UNITS / 2 + 1),
+        ] {
+            assert!(matches!(store.set("p", &long), Err(NoteError::TooLong)));
+        }
     }
 
     #[test]
@@ -271,7 +301,7 @@ mod tests {
                     text: "x".into(),
                     updated_at_ms: 1,
                 };
-                (format!("p{i}"), note)
+                (format!("p{i}"), serde_json::to_value(note).unwrap())
             })
             .collect();
         dir.file(FILE, &serde_json::to_string(&full).unwrap());
@@ -283,17 +313,79 @@ mod tests {
     }
 
     #[test]
-    fn a_corrupt_file_reads_as_empty_and_is_kept_aside() {
+    fn a_corrupt_file_is_not_no_note_and_every_backup_is_kept() {
         let dir = Dir::new();
-        dir.file(FILE, "{ pas du json");
         let store = dir.store();
-        assert_eq!(store.get("p").unwrap(), None);
-        store.set("p", "neuve").unwrap();
-        assert_eq!(text(store.get("p").unwrap()).as_deref(), Some("neuve"));
-        assert_eq!(
-            std::fs::read_to_string(dir.0.join(CORRUPT_FILE)).unwrap(),
-            "{ pas du json"
-        );
+        for (n, bad) in [(1, "{ pas du json"), (2, "[encore")] {
+            dir.file(FILE, bad);
+            assert!(matches!(store.get("p"), Err(NoteError::Corrupt)));
+            assert_eq!(store.set("p", "").unwrap(), None);
+            store.set("p", "neuve").unwrap();
+            assert_eq!(text(store.get("p").unwrap()).as_deref(), Some("neuve"));
+            let backup = dir.0.join(format!("notes.corrupt-{n}.json"));
+            assert_eq!(std::fs::read_to_string(backup).unwrap(), bad);
+        }
+        assert!(dir.0.join("notes.corrupt-1.json").exists());
+    }
+
+    #[test]
+    fn one_bad_entry_or_a_bom_does_not_lose_the_other_notes() {
+        let dir = Dir::new();
+        let content = "\u{feff}{\"ok\":{\"text\":\"a\",\"updatedAtMs\":1},\"bad\":{\"text\":5}}";
+        dir.file(FILE, content);
+        let store = dir.store();
+        assert_eq!(text(store.get("ok").unwrap()).as_deref(), Some("a"));
+        assert!(matches!(store.get("bad"), Err(NoteError::Corrupt)));
+        // Writing another note keeps the unreadable entry as it was.
+        store.set("new", "b").unwrap();
+        assert!(matches!(store.get("bad"), Err(NoteError::Corrupt)));
+        assert!(!dir.0.join("notes.corrupt-1.json").exists());
+        // Replacing it keeps a copy of the file first.
+        store.set("bad", "c").unwrap();
+        assert_eq!(text(store.get("bad").unwrap()).as_deref(), Some("c"));
+        assert_eq!(text(store.get("ok").unwrap()).as_deref(), Some("a"));
+        let backup = std::fs::read_to_string(dir.0.join("notes.corrupt-1.json")).unwrap();
+        assert!(backup.contains("\"text\": 5"), "{backup}");
+    }
+
+    #[test]
+    fn concurrent_writes_lose_nothing() {
+        let dir = Dir::new();
+        let store = dir.store();
+        let start = std::sync::Barrier::new(8);
+        std::thread::scope(|scope| {
+            for t in 0..8 {
+                let (store, start) = (&store, &start);
+                scope.spawn(move || {
+                    start.wait();
+                    for i in 0..10 {
+                        store.set(&format!("p{t}-{i}"), "x").unwrap();
+                    }
+                });
+            }
+        });
+        for t in 0..8 {
+            for i in 0..10 {
+                assert!(
+                    store.get(&format!("p{t}-{i}")).unwrap().is_some(),
+                    "{t}-{i}"
+                );
+            }
+        }
+    }
+
+    #[test]
+    fn a_write_replaces_the_file_instead_of_rewriting_it() {
+        let dir = Dir::new();
+        let store = dir.store();
+        store.set("p", "avant").unwrap();
+        // A second name for the same file: an in-place write would change it too.
+        let witness = dir.0.join("witness");
+        std::fs::hard_link(dir.0.join(FILE), &witness).unwrap();
+        let before = std::fs::read_to_string(&witness).unwrap();
+        store.set("p", "après").unwrap();
+        assert_eq!(std::fs::read_to_string(&witness).unwrap(), before);
+        assert_eq!(text(store.get("p").unwrap()).as_deref(), Some("après"));
     }
 
     #[test]

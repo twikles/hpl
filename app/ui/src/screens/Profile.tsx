@@ -85,9 +85,12 @@ export default function Profile({ player, catalog, onSearch, onBack, onNavigate 
         source={t("profile.sourceFriend")}
         note={
           profile.puuid && (
-            <section className="card" aria-label={t("notes.title")}>
-              <PlayerNoteBox key={profile.puuid} puuid={profile.puuid} name={`${profile.gameName}#${profile.tagLine}`} />
-            </section>
+            <PlayerNoteBox
+              key={profile.puuid}
+              className="card"
+              puuid={profile.puuid}
+              riotId={{ gameName: profile.gameName, tagLine: profile.tagLine }}
+            />
           )
         }
       />
