@@ -140,6 +140,7 @@ describe("Page champion", () => {
       onNavigate: () => {},
       championId,
       onChampion: () => {},
+      onMatchups: () => {},
       match: null,
       onMatch: () => {},
     });

@@ -659,6 +659,11 @@ export const sampleCollection = (over: Partial<Collection> = {}): Collection => 
     skin(222, 1, "Jinx givrée", "standard", "Hiver", null, { owned: true, worlds: true, acquiredAtMs: day(2026, 1) }),
     skin(28, 1, "Évelynn d'été", "epic", "Prairies", 1350),
   ],
+  wards: [
+    { id: 0, name: "Balise par défaut", owned: true },
+    { id: 12, name: "Balise hivernale", owned: false },
+    { id: 14, name: "Balise étoilée", owned: true },
+  ],
   ...over,
 });
 

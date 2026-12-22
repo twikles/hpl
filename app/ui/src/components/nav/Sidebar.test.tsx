@@ -11,7 +11,7 @@ describe("menu latéral", () => {
     expect(items).toHaveLength(TABS.filter((d) => !("hidden" in d && d.hidden)).length);
     expect(screen.queryByRole("button", { name: "Champion" })).toBeNull();
     const names = (group: string) => within(screen.getByRole("group", { name: group })).getAllByRole("button").map((b) => b.getAttribute("aria-label"));
-    expect(names("HPL")).toEqual(["Tableau de bord", "Tier list & Builds", "Classements"]);
+    expect(names("HPL")).toEqual(["Tableau de bord", "Tier list & Builds", "Classements", "Matchups"]);
     expect(names("Joueurs")).toEqual(["Joueur", "Historique", "Collection", "Réglages"]);
     expect(within(screen.getByRole("group", { name: "Partie" })).getByRole("button", { name: "Sélection" })).toBeInTheDocument();
   });
@@ -33,6 +33,8 @@ describe("menu latéral", () => {
     screen.getByRole("button", { name: "Tier list & Builds" }).focus();
     await userEvent.keyboard("{ArrowDown}");
     expect(screen.getByRole("button", { name: "Classements" })).toHaveFocus();
+    await userEvent.keyboard("{ArrowDown}");
+    expect(screen.getByRole("button", { name: "Matchups" })).toHaveFocus();
     await userEvent.keyboard("{ArrowDown}");
     expect(screen.getByRole("button", { name: "Sélection" })).toHaveFocus();
     await userEvent.keyboard("{Enter}");

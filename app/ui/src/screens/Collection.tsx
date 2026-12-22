@@ -1,5 +1,6 @@
 import { useState } from "react";
 import Browser from "../components/collection/Browser";
+import Wards from "../components/collection/Wards";
 import type { View } from "../components/collection/format";
 import { useCollection } from "../components/collection/useCollection";
 import Icon from "../components/Icon";
@@ -9,7 +10,8 @@ import type { Collection as Data } from "../generated/Collection";
 import { t } from "../i18n";
 import type { TabProps } from "../tabs";
 
-const VIEWS: readonly View[] = ["skins", "champions"];
+type Shown = View | "wards";
+const VIEWS: readonly Shown[] = ["skins", "champions", "wards"];
 const dateFmt = new Intl.DateTimeFormat("fr-FR", { dateStyle: "long", timeStyle: "short" });
 
 const account = ({ riotId }: Data) => (riotId ? `${riotId.gameName}#${riotId.tagLine}` : t("collection.thisAccount"));
@@ -17,7 +19,7 @@ const account = ({ riotId }: Data) => (riotId ? `${riotId.gameName}#${riotId.tag
 /** Skins et champions possédés par le compte connecté au client League. */
 export default function Collection({ state, catalog }: TabProps) {
   const { view, failed, busy, reload } = useCollection(state === null ? null : state.lcu !== "disconnected");
-  const [shown, setShown] = useState<View>("skins");
+  const [shown, setShown] = useState<Shown>("skins");
   const collection = view?.collection ?? null;
   const retry = (
     <button type="button" className="seg wide" onClick={reload}>
@@ -52,7 +54,11 @@ export default function Collection({ state, catalog }: TabProps) {
         )}
       </PageHead>
       {collection ? (
-        <Browser collection={collection} catalog={catalog} view={shown} notice={notice} />
+        shown === "wards" ? (
+          <Wards collection={collection} notice={notice} />
+        ) : (
+          <Browser collection={collection} catalog={catalog} view={shown} notice={notice} />
+        )
       ) : view?.issue === "clientClosed" && !failed ? (
         <EmptyBox>
           <p role="status">{t("collection.closedEmpty")}</p>
