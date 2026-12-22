@@ -27,3 +27,11 @@ export function addRecent({ gameName, tagLine }: RiotId): void {
     // Stockage indisponible : les recherches récentes sont facultatives.
   }
 }
+
+export function clearRecent(): void {
+  try {
+    localStorage.removeItem(KEY);
+  } catch {
+    // Stockage indisponible : il n'y a alors rien à effacer.
+  }
+}

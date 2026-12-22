@@ -231,3 +231,17 @@ describe("recherche : amis suivis", () => {
     expect(await screen.findByRole("option", { name: /Mira#EUW.*Ami/ })).toBeInTheDocument();
   });
 });
+
+describe("recherches récentes", () => {
+  it("les liste à l'ouverture et les efface sur demande", async () => {
+    localStorage.setItem("hpl.recentPlayers", JSON.stringify([{ gameName: "Copain", tagLine: "EUW" }]));
+    const { user } = setup("tierlist");
+    await user.keyboard("{Control>}k{/Control}");
+    expect(list().getByRole("option", { name: /Copain#EUW/ })).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Effacer les recherches récentes" }));
+    expect(list().queryByRole("option", { name: /Copain#EUW/ })).toBeNull();
+    expect(localStorage.getItem("hpl.recentPlayers")).toBeNull();
+    expect(screen.queryByRole("button", { name: "Effacer les recherches récentes" })).toBeNull();
+    expect(box()).toHaveFocus();
+  });
+});
