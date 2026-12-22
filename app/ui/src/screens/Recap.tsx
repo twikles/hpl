@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { useBridge, type Bridge } from "../bridge";
 import GameIcon from "../components/GameIcon";
 import ScoreChip from "../components/profile/ScoreChip";
@@ -10,7 +10,14 @@ import { championImage, championName, csPerMin, duration, kdaRatio, queueName } 
 import type { TabProps } from "../tabs";
 
 const DASH = "\u2014";
-const figure = (n: number | null) => (n === null ? DASH : count(n));
+/** Chiffre absent : un tiret à l'œil, « inconnu » au lecteur d'écran. */
+const unknown = () => (
+  <>
+    <span aria-hidden="true">{DASH}</span>
+    <span className="sr-only">{t("recap.figureUnknown")}</span>
+  </>
+);
+const figure = (n: number | null) => (n === null ? unknown() : count(n));
 
 /** Dernier récap connu : la réponse de `getRecap` ne remplace jamais un évènement. */
 function useRecap(bridge: Bridge): RecapData | null {
@@ -42,7 +49,7 @@ async function fetchScore(bridge: Bridge, recap: RecapData): Promise<PlayerScore
       : (await bridge.getMyRiotId())?.riotId;
   if (!id) return null;
   const { puuid } = await bridge.getProfile(id.gameName, id.tagLine);
-  const page = await bridge.getHistory(puuid, 0, null);
+  const page = await bridge.getHistory(puuid, 0, null, recap.gameId);
   const match = page.scores.find((s) => s.matchId.endsWith(`_${recap.gameId}`));
   return match?.players.find((p) => p.puuid === puuid) ?? null;
 }
@@ -70,35 +77,39 @@ function ScoreCard({ recap }: { recap: RecapData }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [bridge, recap.gameId, nonce]);
 
+  const status = useRef<HTMLDivElement>(null);
+  const retry = () => {
+    // Le bouton disparaît avec la réponse : le focus passe à la zone qui l'annonce.
+    status.current?.focus();
+    setNonce((n) => n + 1);
+  };
+
   return (
     <section className="card recap-score" aria-label={t("recap.score")}>
       <h2 className="label">{t("recap.score")}</h2>
-      {load.status === "loading" && (
-        <p role="status" className="muted">
-          {t("recap.scoreLoading")}
-        </p>
-      )}
-      {load.status === "ready" && (
-        <p className="recap-score-value">
-          <ScoreChip score={load.score} />
-          <span className="muted">{t("recap.scoreRank", { rank: load.score.rank })}</span>
-        </p>
-      )}
-      {load.status === "missing" && (
-        <>
-          <p role="status" className="muted">
-            {t("recap.scoreMissing")}
+      {/* Toujours présente : un lecteur d'écran n'annonce que les changements d'une zone déjà là. */}
+      <div role="status" tabIndex={-1} ref={status}>
+        {load.status === "loading" && <p className="muted">{t("recap.scoreLoading")}</p>}
+        {load.status === "ready" && (
+          <p className="recap-score-value">
+            <ScoreChip score={load.score} />
+            <span className="muted">
+              {load.score.rank === 1 ? t("recap.scoreRankFirst") : t("recap.scoreRank", { rank: load.score.rank })}
+            </span>
           </p>
-          <button type="button" className="seg wide" onClick={() => setNonce((n) => n + 1)}>
-            {t("recap.retry")}
-          </button>
-        </>
+        )}
+        {load.status === "missing" && <p className="muted">{t("recap.scoreMissing")}</p>}
+      </div>
+      {load.status === "missing" && (
+        <button type="button" className="seg wide" onClick={retry}>
+          {t("recap.retry")}
+        </button>
       )}
     </section>
   );
 }
 
-function Stat({ label, value, hint }: { label: string; value: string; hint?: string }) {
+function Stat({ label, value, hint }: { label: string; value: ReactNode; hint?: string }) {
   return (
     <div className="recap-stat">
       <dt className="label">{label}</dt>
@@ -108,16 +119,23 @@ function Stat({ label, value, hint }: { label: string; value: string; hint?: str
   );
 }
 
+/** Files des parties personnalisées (0, 31xx) : pas de récap garanti par le client. */
+const isCustomQueue = (queue: number | null | undefined) =>
+  queue === 0 || (queue != null && queue >= 3100 && queue <= 3199);
+
 /** Récap de la partie qui vient de finir. */
 export default function Recap({ state, catalog }: TabProps) {
   const bridge = useBridge();
   const recap = useRecap(bridge);
 
   if (!recap) {
+    const empty =
+      state?.phase !== "endOfGame" ? "recap.none" : isCustomQueue(state.queueId) ? "recap.custom" : "recap.waiting";
     return (
       <main className="empty" aria-label={t("recap.title")}>
         <div className="empty-inner">
-          <p>{state?.phase === "endOfGame" ? t("recap.waiting") : t("recap.none")}</p>
+          <h1 className="sr-only">{t("recap.title")}</h1>
+          <p>{t(empty)}</p>
         </div>
       </main>
     );
@@ -131,9 +149,7 @@ export default function Recap({ state, catalog }: TabProps) {
 
   return (
     <main className="recap" aria-label={t("recap.title")}>
-      <div className="tl-bar card">
-        <h1 className="label">{t("recap.title")}</h1>
-      </div>
+      <h1 className="sr-only">{t("recap.title")}</h1>
       <section className="card recap-head">
         <GameIcon src={image} fallback={<span className="tl-noimg" aria-hidden="true" />} />
         <div>
@@ -151,7 +167,7 @@ export default function Recap({ state, catalog }: TabProps) {
       <dl className="card recap-stats">
         <Stat
           label={t("recap.kda")}
-          value={hasKda ? `${kills} / ${deaths} / ${assists}` : DASH}
+          value={hasKda ? `${kills} / ${deaths} / ${assists}` : unknown()}
           hint={hasKda ? t("recap.ratio", { ratio: kdaRatio(kills, deaths, assists) }) : undefined}
         />
         <Stat
@@ -180,7 +196,11 @@ export default function Recap({ state, catalog }: TabProps) {
           </ul>
         </section>
       )}
-      {!recap.remake && <ScoreCard recap={recap} />}
+      {recap.custom ? (
+        <p className="card muted">{t("recap.scoreCustom")}</p>
+      ) : (
+        !recap.remake && <ScoreCard recap={recap} />
+      )}
     </main>
   );
 }

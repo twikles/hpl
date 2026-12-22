@@ -509,4 +509,8 @@ export const fr = {
   "recap.scoreRank": "{rank}e de la partie",
   "recap.scoreMissing": "La note n'est pas encore disponible : la partie met quelques minutes à arriver.",
   "recap.retry": "Réessayer",
+  "recap.figureUnknown": "inconnu",
+  "recap.scoreRankFirst": "1er de la partie",
+  "recap.custom": "Le client n'a pas donné de récap pour cette partie personnalisée ou d'entraînement.",
+  "recap.scoreCustom": "Pas de note pour une partie personnalisée ou d'entraînement.",
 } as const;

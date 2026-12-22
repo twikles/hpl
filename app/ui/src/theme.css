@@ -1143,13 +1143,12 @@ select.text-input { font-family: inherit; color: inherit; cursor: pointer; }
 
 /* ---- Récap de fin de partie ---- */
 .recap { display: flex; flex-direction: column; gap: 16px; padding: 16px; }
-.recap .tl-bar h1 { margin: 0; }
 .recap p { margin: 0; }
 .recap-head { display: flex; align-items: center; gap: 16px; }
 .recap-head .gi, .recap-head .tl-noimg { width: 64px; height: 64px; border-radius: 12px; flex: none; }
 .recap-result { font-size: 26px; font-weight: 700; color: var(--muted); }
 .recap-result.win { color: var(--acc); }
-.recap-stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 16px; margin: 0; }
+.recap-stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(max(180px, 28%), 1fr)); gap: 16px; margin: 0; }
 .recap-stat dd { margin: 4px 0 0; font-size: 22px; font-weight: 600; }
 .recap-stat dd.recap-hint { font-size: 12px; font-weight: 500; }
 .recap-items { list-style: none; margin: 8px 0 0; padding: 0; display: flex; flex-wrap: wrap; gap: 8px; }

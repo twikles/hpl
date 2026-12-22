@@ -19,6 +19,8 @@ pub struct Recap {
     pub win: Option<bool>,
     /// Reddition anticipée : ni victoire ni défaite.
     pub remake: bool,
+    /// Partie personnalisée ou d'entraînement : pas de note.
+    pub custom: bool,
     pub duration_s: Option<u32>,
     pub champion_id: Option<u32>,
     /// Riot ID du joueur tel que donné par le client (vide si absent).

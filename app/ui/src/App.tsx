@@ -12,6 +12,10 @@ import type { RiotId } from "./generated/RiotId";
 import { useCatalog, usePlayer } from "./player";
 import { TABS, usesPlayer, type Tab } from "./tabs";
 
+/** Files TFT (1090 normale, 1100 classée, 1130, 1160…) : pas de récap, pas de bascule. */
+const isTft = (queue: number | null | undefined) =>
+  queue != null && ((queue >= 1090 && queue <= 1199) || queue === 1210 || queue === 1220);
+
 export default function App({ initialTab = "home" }: { initialTab?: Tab }) {
   const bridge = useBridge();
   const [state, setState] = useState<AppState | null>(null);
@@ -98,7 +102,7 @@ export default function App({ initialTab = "home" }: { initialTab?: Tab }) {
     if (inEndOfGame === null) return;
     const was = wasEndOfGame.current;
     wasEndOfGame.current = inEndOfGame;
-    if (inEndOfGame && !was && (tab === "home" || tab === "selection")) onTab("recap");
+    if (inEndOfGame && !was && !isTft(state?.queueId) && (tab === "home" || tab === "selection")) onTab("recap");
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [inEndOfGame]);
 

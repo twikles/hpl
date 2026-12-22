@@ -96,6 +96,8 @@ describe("Récap", () => {
     expect(screen.getByText("78")).toBeInTheDocument();
     expect(bridge.getProfile).toHaveBeenCalledWith("Lavande", "EUW");
     expect(bridge.getHistory).toHaveBeenCalledTimes(1);
+    // La partie attendue est donnée au serveur, pour qu'il ne réponde pas avec son cache.
+    expect(bridge.getHistory).toHaveBeenCalledWith("puuid-me", 0, null, 7000000001);
   });
 
   it("partie pas encore chez Riot : message, puis Réessayer", async () => {
@@ -108,5 +110,63 @@ describe("Récap", () => {
     withScore(bridge, "EUW1_7000000001");
     await userEvent.click(screen.getByRole("button", { name: "Réessayer" }));
     expect(await screen.findByText("78")).toBeInTheDocument();
+  });
+
+  it("la réponse tardive de getRecap n'écrase pas l'évènement", async () => {
+    const bridge = fakeBridge(null);
+    let answer!: (r: null) => void;
+    bridge.getRecap.mockImplementation(() => new Promise((resolve) => (answer = resolve)));
+    setup(bridge);
+    act(() => bridge.emitRecap(sampleRecap()));
+    await act(async () => answer(null));
+    expect(screen.getByText("Victoire")).toBeInTheDocument();
+  });
+
+  it("premier de la partie : « 1er », pas « 1e »", async () => {
+    const bridge = fakeBridge(null);
+    bridge.getHistory.mockImplementation((puuid, start) =>
+      Promise.resolve({ ...sampleHistory(start, puuid), scores: [{ matchId: "EUW1_7000000001", players: [{ ...score, rank: 1 }] }] }),
+    );
+    bridge.getRecap.mockResolvedValue(sampleRecap());
+    setup(bridge);
+    expect(await screen.findByText("1er de la partie")).toBeInTheDocument();
+  });
+
+  it("partie personnalisée ou d'entraînement : message adapté, aucune demande de note", async () => {
+    const bridge = setup(fakeBridge(null), { phase: "endOfGame", queueId: 3140 });
+    expect(await screen.findByText(/pas donné de récap pour cette partie personnalisée/)).toBeInTheDocument();
+    act(() => bridge.emitRecap(sampleRecap({ custom: true })));
+    expect(screen.getByText("Pas de note pour une partie personnalisée ou d'entraînement.")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Réessayer" })).not.toBeInTheDocument();
+    expect(bridge.getHistory).not.toHaveBeenCalled();
+  });
+
+  it("accessibilité : un titre de page même sans récap", async () => {
+    setup();
+    expect(await screen.findByRole("heading", { level: 1, name: "Récap de la partie" })).toBeInTheDocument();
+  });
+
+  it("accessibilité : la note est annoncée, et « Réessayer » garde le focus", async () => {
+    const bridge = fakeBridge(null);
+    withScore(bridge, "EUW1_1");
+    bridge.getRecap.mockResolvedValue(sampleRecap());
+    setup(bridge);
+    const button = await screen.findByRole("button", { name: "Réessayer" });
+    withScore(bridge, "EUW1_7000000001");
+    button.focus();
+    await userEvent.keyboard("{Enter}");
+    const note = await screen.findByText("3e de la partie");
+    expect(note.closest('[role="status"]')).not.toBeNull();
+    expect(screen.getByRole("region", { name: "Note de la partie" })).toContainElement(document.activeElement as HTMLElement);
+    expect(document.activeElement).not.toBe(document.body);
+  });
+
+  it("accessibilité : un chiffre absent se lit « inconnu »", async () => {
+    const bridge = fakeBridge(null);
+    bridge.getRecap.mockResolvedValue(sampleRecap({ gold: null }));
+    setup(bridge);
+    await screen.findByText("Victoire");
+    expect(within(stat("Or")).getByText("inconnu")).toHaveClass("sr-only");
+    expect(within(stat("Or")).getByText("\u2014")).toHaveAttribute("aria-hidden", "true");
   });
 });

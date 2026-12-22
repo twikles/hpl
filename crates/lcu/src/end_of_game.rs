@@ -13,14 +13,13 @@
 //!   `NUM_DEATHS`, …) and `gameLength` in seconds (sample value 2673):
 //!   <https://gist.github.com/xadamxk/8b3c795d98773d0879eb1b02742bee0e> (old).
 //!
-//! Every field is therefore optional, and an absent figure stays absent.
+//! Every field is therefore optional and read on its own, and an absent figure
+//! stays absent (never turned into zero).
 
 use crate::client::LcuClient;
 use crate::credentials::discover_credentials;
 use hpl_shared::{AppState, GameflowPhase, Recap};
-use serde::Deserialize;
 use serde_json::Value;
-use std::collections::HashMap;
 use std::future::Future;
 use std::time::Duration;
 use tokio::sync::watch;
@@ -30,101 +29,106 @@ pub const EOG_STATS_PATH: &str = "/lol-end-of-game/v1/eog-stats-block";
 const EOG_ATTEMPTS: u32 = 5;
 const EOG_RETRY: Duration = Duration::from_secs(2);
 
-#[derive(Deserialize, Default)]
-#[serde(rename_all = "camelCase", default)]
-struct Block {
-    game_id: Option<u64>,
-    game_length: Option<u64>,
-    game_ended_in_early_surrender: Option<bool>,
-    summoner_id: Option<u64>,
-    local_player: Option<Player>,
-    teams: Option<Vec<Team>>,
+/// A non-negative integer, whether the client sends `1835`, `1835.0` or
+/// `"1835"`. Anything else (`-1`, `null`, a fraction) is absent.
+fn number(v: &Value) -> Option<u64> {
+    if let Some(n) = v.as_u64() {
+        return Some(n);
+    }
+    let f = match v {
+        Value::String(s) => {
+            let s = s.trim();
+            if let Ok(n) = s.parse::<u64>() {
+                return Some(n);
+            }
+            s.parse::<f64>().ok()?
+        }
+        _ => v.as_f64()?,
+    };
+    (f >= 0.0 && f.fract() == 0.0 && f < u64::MAX as f64).then_some(f as u64)
 }
 
-#[derive(Deserialize, Default)]
-#[serde(rename_all = "camelCase", default)]
-struct Team {
-    is_player_team: Option<bool>,
-    is_winning_team: Option<bool>,
-    players: Option<Vec<Player>>,
+fn small(v: &Value) -> Option<u32> {
+    u32::try_from(number(v)?).ok()
 }
 
-#[derive(Deserialize, Default, Clone)]
-#[serde(rename_all = "camelCase", default)]
-struct Player {
-    is_local_player: Option<bool>,
-    summoner_id: Option<u64>,
-    champion_id: Option<u32>,
-    riot_id_game_name: Option<String>,
-    riot_id_tag_line: Option<String>,
-    items: Option<Vec<u32>>,
-    stats: Option<HashMap<String, Value>>,
+fn list(v: &Value) -> &[Value] {
+    v.as_array().map_or(&[], Vec::as_slice)
 }
 
 /// The local player: `localPlayer`, else the flagged entry of `teams`, else
 /// the entry with the block's own `summonerId`.
-fn local_player(block: &Block) -> Option<Player> {
+fn local_player(body: &Value) -> Option<&Value> {
     let players = || {
-        block
-            .teams
+        list(&body["teams"])
             .iter()
-            .flatten()
-            .flat_map(|t| t.players.iter().flatten())
+            .flat_map(|t| list(&t["players"]))
     };
-    block
-        .local_player
-        .clone()
-        .filter(|p| p.stats.is_some())
-        .or_else(|| players().find(|p| p.is_local_player == Some(true)).cloned())
+    Some(&body["localPlayer"])
+        .filter(|p| p["stats"].is_object())
+        .or_else(|| players().find(|p| p["isLocalPlayer"] == true))
         .or_else(|| {
-            let me = block.summoner_id.filter(|id| *id != 0)?;
-            players().find(|p| p.summoner_id == Some(me)).cloned()
+            let me = number(&body["summonerId"]).filter(|id| *id != 0)?;
+            players().find(|p| number(&p["summonerId"]) == Some(me))
         })
 }
 
-/// Recap of an `eog-stats-block` body. `None` when it has no game id or no
-/// local player (nothing worth showing).
+/// TFT queues (1090 normal, 1100 ranked, 1130, 1160…): the end-of-game block
+/// is a Summoner's Rift one, TFT has no recap.
+fn is_tft(queue_id: u32) -> bool {
+    matches!(queue_id, 1090..=1199 | 1210 | 1220)
+}
+
+/// Custom games (queue 0 or 31xx) and the practice tool.
+fn is_custom(body: &Value, queue_id: Option<u32>) -> bool {
+    let kind = body["gameType"].as_str().unwrap_or_default();
+    matches!(queue_id, Some(0 | 3100..=3199))
+        || kind.starts_with("CUSTOM")
+        || kind.starts_with("PRACTICE")
+        || body["gameMode"] == "PRACTICETOOL"
+}
+
+/// Recap of an `eog-stats-block` body, read field by field: one odd value never
+/// loses the others. `None` without a game id or a local player.
 pub fn parse_recap(body: &Value, queue_id: Option<u32>) -> Option<Recap> {
-    let block = Block::deserialize(body).ok()?;
-    let game_id = block.game_id.filter(|id| *id != 0)?;
-    let me = local_player(&block)?;
-    let stats = me.stats.unwrap_or_default();
-    let stat = |key: &str| {
-        let n = stats.get(key)?.as_f64()?;
-        (n >= 0.0 && n <= f64::from(u32::MAX)).then_some(n as u32)
-    };
-    let remake = block.game_ended_in_early_surrender == Some(true);
-    let team_won = block
-        .teams
+    let game_id = number(&body["gameId"]).filter(|id| *id != 0)?;
+    let me = local_player(body)?;
+    // A counter the block leaves out stays unknown, even though the client may
+    // omit zeroes: that cannot be checked without a captured payload.
+    let stat = |key: &str| small(&me["stats"][key]);
+    let remake = body["gameEndedInEarlySurrender"] == true;
+    let teams = list(&body["teams"]);
+    let team_won = teams
         .iter()
-        .flatten()
-        .find(|t| t.is_player_team == Some(true))
-        .and_then(|t| t.is_winning_team);
+        .find(|t| t["isPlayerTeam"] == true)
+        .and_then(|t| t["isWinningTeam"].as_bool());
     let flagged_win = || match (stat("WIN"), stat("LOSE")) {
         (Some(1), _) => Some(true),
         (_, Some(1)) => Some(false),
         _ => None,
     };
+    let mut win = team_won.or_else(flagged_win);
+    // Arena has places, not a losing side: only a first place is certain.
+    let arena =
+        matches!(queue_id, Some(1700 | 1710)) || body["gameMode"] == "CHERRY" || teams.len() > 2;
+    if remake || (arena && win != Some(true)) {
+        win = None;
+    }
     let cs = match (stat("MINIONS_KILLED"), stat("NEUTRAL_MINIONS_KILLED")) {
         (None, None) => None,
         (a, b) => Some(a.unwrap_or(0).saturating_add(b.unwrap_or(0))),
     };
+    let text = |key: &str| me[key].as_str().unwrap_or_default().to_string();
     Some(Recap {
         game_id,
         queue_id,
-        win: if remake {
-            None
-        } else {
-            team_won.or_else(flagged_win)
-        },
+        win,
         remake,
-        duration_s: block
-            .game_length
-            .and_then(|s| u32::try_from(s).ok())
-            .filter(|s| *s > 0),
-        champion_id: me.champion_id.filter(|id| *id != 0),
-        game_name: me.riot_id_game_name.unwrap_or_default(),
-        tag_line: me.riot_id_tag_line.unwrap_or_default(),
+        custom: is_custom(body, queue_id),
+        duration_s: small(&body["gameLength"]).filter(|s| *s > 0),
+        champion_id: small(&me["championId"]).filter(|id| *id != 0),
+        game_name: text("riotIdGameName"),
+        tag_line: text("riotIdTagLine"),
         kills: stat("CHAMPIONS_KILLED"),
         deaths: stat("NUM_DEATHS"),
         assists: stat("ASSISTS"),
@@ -133,10 +137,9 @@ pub fn parse_recap(body: &Value, queue_id: Option<u32>) -> Option<Recap> {
         damage: stat("TOTAL_DAMAGE_DEALT_TO_CHAMPIONS"),
         vision_score: stat("VISION_SCORE"),
         level: stat("LEVEL"),
-        items: me
-            .items
-            .unwrap_or_default()
-            .into_iter()
+        items: list(&me["items"])
+            .iter()
+            .filter_map(small)
             .filter(|id| *id != 0)
             .collect(),
     })
@@ -200,7 +203,7 @@ pub async fn run_recap<S: RecapSource>(
                 GameflowPhase::ChampSelect | GameflowPhase::InProgress => {
                     out.send_if_modified(|r| r.take().is_some());
                 }
-                GameflowPhase::EndOfGame => {
+                GameflowPhase::EndOfGame if !queue_id.is_some_and(is_tft) => {
                     if let Some(recap) = read_recap(&source, queue_id).await {
                         out.send_replace(Some(recap));
                     }
@@ -257,6 +260,7 @@ mod tests {
                 queue_id: Some(420),
                 win: Some(true),
                 remake: false,
+                custom: false,
                 duration_s: Some(1835),
                 champion_id: Some(99),
                 game_name: "Lavande".into(),
@@ -406,5 +410,82 @@ mod tests {
         wait().await;
         assert!(out.borrow().is_none());
         assert_eq!(*fake.reads.lock().unwrap(), 1 + EOG_ATTEMPTS);
+    }
+
+    #[test]
+    fn each_odd_value_is_read_or_dropped_on_its_own() {
+        let mut b = block();
+        b["gameId"] = json!("7000000001");
+        b["gameLength"] = json!(1835.0);
+        b["localPlayer"]["championId"] = json!(-1);
+        b["localPlayer"]["items"] = json!([3157, null, "3020", -5, 1.5]);
+        b["localPlayer"]["riotIdTagLine"] = json!(12);
+        b["localPlayer"]["stats"]["GOLD_EARNED"] = json!("13250");
+        b["localPlayer"]["stats"]["VISION_SCORE"] = json!(null);
+        let r = parse_recap(&b, None).unwrap();
+        assert_eq!(r.game_id, 7_000_000_001);
+        assert_eq!(r.duration_s, Some(1835));
+        assert_eq!(r.champion_id, None);
+        assert_eq!(r.items, [3157, 3020]);
+        assert_eq!(
+            (r.gold, r.vision_score, r.kills),
+            (Some(13250), None, Some(8))
+        );
+        assert_eq!((r.game_name.as_str(), r.tag_line.as_str()), ("Lavande", ""));
+        let by_text = json!({"gameId": 5, "summonerId": "42", "teams": [null, {"players": [
+            null, {"summonerId": 42.0, "championId": 3}
+        ]}]});
+        assert_eq!(parse_recap(&by_text, None).unwrap().champion_id, Some(3));
+    }
+
+    #[test]
+    fn arena_never_claims_a_defeat() {
+        let mut lost = block();
+        lost["teams"][1]["isWinningTeam"] = json!(false);
+        assert_eq!(parse_recap(&lost, Some(420)).unwrap().win, Some(false));
+        for queue in [1700, 1710] {
+            assert_eq!(parse_recap(&lost, Some(queue)).unwrap().win, None);
+            assert_eq!(parse_recap(&block(), Some(queue)).unwrap().win, Some(true));
+        }
+        let mut by_mode = lost.clone();
+        by_mode["gameMode"] = json!("CHERRY");
+        assert_eq!(parse_recap(&by_mode, None).unwrap().win, None);
+        let mut many = lost;
+        many["teams"].as_array_mut().unwrap().push(json!({}));
+        assert_eq!(parse_recap(&many, None).unwrap().win, None);
+    }
+
+    #[test]
+    fn custom_and_practice_games_are_flagged() {
+        let custom = |body: &Value, queue| parse_recap(body, queue).unwrap().custom;
+        assert!(!custom(&block(), Some(420)));
+        assert!(!custom(&block(), None));
+        assert!(custom(&block(), Some(0)));
+        assert!(custom(&block(), Some(3140)));
+        for (key, value) in [
+            ("gameType", "CUSTOM_GAME"),
+            ("gameType", "PRACTICE_GAME"),
+            ("gameMode", "PRACTICETOOL"),
+        ] {
+            let mut b = block();
+            b[key] = json!(value);
+            assert!(custom(&b, None), "{value}");
+        }
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn tft_is_never_read() {
+        for queue in [1090, 1100, 1160, 1220] {
+            let fake = Fake::default();
+            fake.blocks.lock().unwrap().push_back(Some(block()));
+            let (state, out) = start(fake.clone());
+            state.send_replace(AppState {
+                queue_id: Some(queue),
+                ..app_state(GameflowPhase::EndOfGame)
+            });
+            wait().await;
+            assert!(out.borrow().is_none());
+            assert_eq!(*fake.reads.lock().unwrap(), 0);
+        }
     }
 }

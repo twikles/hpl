@@ -106,8 +106,10 @@ async fn history(
         return Err(bad_request("Paramètres start/count invalides."));
     }
     let queue = parse_queue(&q)?;
+    // A game the app knows just ended; anything unreadable is ignored.
+    let expect = q.get("expect").and_then(|v| v.parse::<u64>().ok());
     deps.players
-        .history(&puuid, start, count, queue)
+        .history(&puuid, start, count, queue, expect)
         .await
         .map(Json)
         .map_err(|e| player_error(e, None))

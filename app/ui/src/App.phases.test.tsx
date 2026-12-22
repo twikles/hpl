@@ -120,4 +120,27 @@ describe("bascule automatique", () => {
     go(bridge, { phase: "endOfGame" });
     expect(current()).toBe("Récap");
   });
+
+  it.each(["Joueur", "Historique", "Tier list", "Partie en cours"])(
+    "la fin de partie ne vole pas l'écran %s",
+    async (name) => {
+      const bridge = setup();
+      go(bridge, { phase: "inProgress" });
+      await userEvent.click(screen.getByRole("button", { name }));
+      go(bridge, { phase: "endOfGame" });
+      expect(current()).toBe(name);
+    },
+  );
+
+  it("une partie TFT ne bascule pas sur le Récap", () => {
+    const bridge = setup();
+    for (const queueId of [1090, 1100, 1160, 1220]) {
+      go(bridge, { phase: "inProgress", queueId });
+      go(bridge, { phase: "endOfGame", queueId });
+      expect(current()).toBe("Accueil");
+    }
+    go(bridge, { phase: "inProgress", queueId: 420 });
+    go(bridge, { phase: "endOfGame", queueId: 420 });
+    expect(current()).toBe("Récap");
+  });
 });
