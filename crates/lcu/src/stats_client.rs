@@ -86,6 +86,7 @@ fn kind_for_status(status: u16, body: &str) -> StatsErrorKind {
             _ => StatsErrorKind::Server,
         },
         401 => StatsErrorKind::Unauthorized,
+        429 => StatsErrorKind::RateLimited,
         // 400, 503 (server unavailable), 5xx, anything unexpected.
         _ => StatsErrorKind::Server,
     }
