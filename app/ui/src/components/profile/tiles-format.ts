@@ -9,7 +9,7 @@ export const RECENT = 5;
 /** En dessous, les tuiles sont masquées : une moyenne sur 2 parties ne dit rien. */
 export const MIN_GAMES = 3;
 
-export type MetricId = "score" | "kda" | "kp" | "csMin" | "dmgMin" | "dmgShare";
+export type MetricId = "score" | "kda" | "kp" | "csMin" | "dmgMin" | "dmgShare" | "goldMin" | "visionMin";
 
 /** Chiffres bruts d'une partie pour le joueur, avec ceux de son équipe. */
 export interface Game {
@@ -18,6 +18,9 @@ export interface Game {
   assists: number;
   cs: number;
   damage: number;
+  gold: number;
+  /** Score de vision ; `null` sur une partie stockée avant l'ajout de la vision. */
+  vision: number | null;
   durationS: number;
   teamKills: number;
   teamDamage: number;
@@ -32,6 +35,8 @@ export function gamesOf(matches: readonly MatchSummary[], puuid: string, scores?
     if (m.remake || m.durationS <= 0) continue;
     const me = m.participants.find((p) => p.puuid === puuid);
     if (!me) continue;
+    // Sur un ancien corps de partie, les dix valent 0 : ce n'est pas « aucune vision » (même règle que le serveur).
+    const hasVision = m.participants.some((p) => p.visionScore > 0 || p.wardsPlaced > 0 || p.wardsKilled > 0 || p.controlWardsPlaced > 0);
     const team = m.participants.filter((p) => p.teamId === me.teamId);
     out.push({
       kills: me.kills,
@@ -39,6 +44,8 @@ export function gamesOf(matches: readonly MatchSummary[], puuid: string, scores?
       assists: me.assists,
       cs: me.cs,
       damage: me.damage,
+      gold: me.gold,
+      vision: hasVision ? me.visionScore : null,
       durationS: m.durationS,
       teamKills: team.reduce((s, p) => s + p.kills, 0),
       teamDamage: team.reduce((s, p) => s + p.damage, 0),
@@ -63,6 +70,10 @@ export function perGame(id: MetricId, g: Game): number | null {
       return (g.damage * 60) / g.durationS;
     case "dmgShare":
       return g.teamDamage > 0 ? g.damage / g.teamDamage : null;
+    case "goldMin":
+      return (g.gold * 60) / g.durationS;
+    case "visionMin":
+      return g.vision === null ? null : (g.vision * 60) / g.durationS;
   }
 }
 
@@ -88,7 +99,7 @@ export interface Tile {
   series: number[];
 }
 
-export const METRICS: readonly MetricId[] = ["score", "kda", "kp", "csMin", "dmgMin", "dmgShare"];
+export const METRICS: readonly MetricId[] = ["score", "kda", "kp", "csMin", "dmgMin", "dmgShare", "goldMin", "visionMin"];
 
 /** Tuiles de la fenêtre ; vide sous `MIN_GAMES`. */
 export function buildTiles(all: readonly Game[]): Tile[] {

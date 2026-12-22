@@ -1,4 +1,7 @@
+import Icon from "../components/Icon";
 import GameIcon from "../components/GameIcon";
+import EmptyBox from "../components/page/EmptyBox";
+import PageHead from "../components/page/PageHead";
 import PlayerNoteBox from "../components/notes/PlayerNoteBox";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useBridge } from "../bridge";
@@ -64,7 +67,7 @@ function Team({ id, game, details, catalog, onOpen }: { id: number; game: LiveGa
   const label = id === BLUE ? t("match.blueTeam") : t("match.redTeam");
   const bans = bansOf(game.bans, id);
   return (
-    <section className="card live-team" aria-label={label}>
+    <section className={`card live-team ${id === BLUE ? "blue" : "red"}`} aria-label={label}>
       <h2 className="label">{label}</h2>
       <ul className="live-list">
         {team(game.participants, id).map((p) => (
@@ -133,35 +136,45 @@ export default function Live({ player, catalog, onSearch, onNavigate, onSettings
   let body;
   if (player.status === "no_id") {
     body = (
-      <div className="home-empty">
+      <EmptyBox pulse>
         <p>{t("live.noId")}</p>
         <button type="button" className="seg wide" onClick={onSettings}>
           {t("common.openSettings")}
         </button>
-      </div>
+      </EmptyBox>
     );
   } else if (player.status === "error") {
-    body = <p role="alert">{player.error}</p>;
+    body = (
+      <EmptyBox>
+        <p role="alert">{player.error}</p>
+      </EmptyBox>
+    );
   } else if (!puuid || load.status === "loading") {
     body = (
-      <p role="status" className="muted">
-        {t("live.loading")}
-      </p>
+      <EmptyBox pulse>
+        <p role="status">{t("live.loading")}</p>
+      </EmptyBox>
     );
   } else if (load.status === "none") {
     body = (
-      <p role="status" className="card">
-        {t("live.notInGame")}
-      </p>
+      <EmptyBox>
+        <p role="status">{t("live.notInGame")}</p>
+      </EmptyBox>
     );
   } else if (load.status === "failed") {
-    body = <p role="alert">{load.err === "unreachable" ? t("live.unreachable") : profileErrorText(load.err)}</p>;
+    body = (
+      <EmptyBox>
+        <p role="alert">{load.err === "unreachable" ? t("live.unreachable") : profileErrorText(load.err)}</p>
+      </EmptyBox>
+    );
   } else {
     const { game, details } = load;
     body = (
       <>
-        <p className="muted">
-          {queueName(game.queueId)} {"\u00b7"} {clock(game.lengthS)}
+        <p className="page-note">
+          <strong>
+            {queueName(game.queueId)} {"\u00b7"} {clock(game.lengthS)}
+          </strong>
         </p>
         {load.stale && (
           <p role="status" className="muted">
@@ -169,7 +182,7 @@ export default function Live({ player, catalog, onSearch, onNavigate, onSettings
           </p>
         )}
         {(!details || details.partial) && (
-          <p role="status" className="home-fill">
+          <p role="status" className="page-warn">
             {t("live.partial")}
           </p>
         )}
@@ -181,15 +194,14 @@ export default function Live({ player, catalog, onSearch, onNavigate, onSettings
     );
   }
   return (
-    <main className="live" aria-label={t("live.title")}>
-      <div className="tl-bar card">
-        <h1 className="label">{t("live.title")}</h1>
+    <main className="page live" aria-label={t("live.title")}>
+      <PageHead icon={<Icon name="live" size={22} />} title={t("live.title")} subtitle={t("page.live.sub")}>
         {puuid && (
           <button type="button" className="seg" onClick={() => (load.status === "ready" ? refresh(puuid, false) : setNonce((n) => n + 1))}>
             {t("live.refresh")}
           </button>
         )}
-      </div>
+      </PageHead>
       {body}
     </main>
   );

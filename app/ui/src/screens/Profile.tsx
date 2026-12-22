@@ -1,10 +1,16 @@
+import Icon from "../components/Icon";
+import type { ReactNode } from "react";
 import type { RiotId } from "../generated/RiotId";
 import type { Catalog } from "../generated/Catalog";
 import PlayerNoteBox from "../components/notes/PlayerNoteBox";
+import FriendActions from "../components/profile/FriendActions";
 import PlayerSearch from "../components/profile/PlayerSearch";
 import ProfileSkeleton from "../components/profile/ProfileSkeleton";
 import ProfileView from "../components/profile/ProfileView";
+import EmptyBox from "../components/page/EmptyBox";
+import PageHead from "../components/page/PageHead";
 import { t } from "../i18n";
+import { sameId } from "../components/search/recent";
 import type { PlayerView } from "../player";
 
 interface Props {
@@ -25,75 +31,74 @@ export default function Profile({ player, catalog, onSearch, onBack, onNavigate 
   };
   const search = <PlayerSearch friend={friend} onSearch={onSearch} onBack={back} canGoBack={Boolean(me)} />;
 
+  const page = (bar: ReactNode, content: ReactNode, busy?: boolean) => (
+    <main className="page profile" aria-busy={busy || undefined}>
+      <PageHead icon={<Icon name="player" size={22} />} title={t("tab.profile")} subtitle={t("page.profile.sub")} />
+      <div className="filterbar">
+        {search}
+        {bar}
+      </div>
+      {content}
+    </main>
+  );
+
+  // Mon profil ouvert d'ici (rang du tableau de bord) reste le mien.
+  const own = Boolean(me && friend && sameId(me.riotId, friend));
+
   if (!friend) {
-    return (
-      <main className="profile">
-        <div className="profile-bar">{search}</div>
-        <div className="empty">
-          <div className="empty-inner">
-            <span className="pulse" aria-hidden="true" />
-            <p>{t("profile.searchPrompt")}</p>
-          </div>
-        </div>
-      </main>
+    return page(
+      null,
+      <EmptyBox pulse>
+        <p>{t("profile.searchPrompt")}</p>
+      </EmptyBox>,
     );
   }
 
   if (status === "error") {
-    return (
-      <main className="profile">
-        <div className="profile-bar">{search}</div>
-        <div className="empty">
-          <div className="empty-inner notice-row">
-            <p role="alert">{player.error}</p>
-            <button type="button" className="seg wide" onClick={player.reload}>
-              {t("common.retry")}
-            </button>
-          </div>
-        </div>
-      </main>
+    return page(
+      null,
+      <EmptyBox>
+        <p role="alert">{player.error}</p>
+        <button type="button" className="seg wide" onClick={player.reload}>
+          {t("common.retry")}
+        </button>
+      </EmptyBox>,
     );
   }
 
   if (!profile) {
-    return (
-      <main className="profile" aria-busy="true">
-        <div className="profile-bar">
-          {search}
-          <span className="loading-line" role="status">
-            {t("profile.loading")}
-          </span>
-        </div>
-        <ProfileSkeleton />
-      </main>
+    return page(
+      <span className="loading-line" role="status">
+        {t("profile.loading")}
+      </span>,
+      <ProfileSkeleton />,
+      true,
     );
   }
 
-  return (
-    <main className="profile">
-      <div className="profile-bar">
-        {search}
-        {status === "loading" && (
-          <span className="loading-line" role="status">
-            {t("profile.refreshing")}
-          </span>
-        )}
-      </div>
-      <ProfileView
-        profile={profile}
-        catalog={catalog}
-        source={t("profile.sourceFriend")}
-        note={
-          profile.puuid && (
+  return page(
+    status === "loading" && (
+      <span className="loading-line" role="status">
+        {t("profile.refreshing")}
+      </span>
+    ),
+    <ProfileView
+      profile={profile}
+      catalog={catalog}
+      source={t(!own ? "profile.sourceFriend" : me?.source === "client" ? "profile.sourceClient" : "profile.sourceMine")}
+      note={
+        profile.puuid && (
+          <>
+            {!own && <FriendActions profile={profile} onNavigate={onNavigate} />}
             <PlayerNoteBox
               key={profile.puuid}
               className="card"
               puuid={profile.puuid}
               riotId={{ gameName: profile.gameName, tagLine: profile.tagLine }}
             />
-          )
-        }
-      />
-    </main>
+          </>
+        )
+      }
+    />,
   );
 }

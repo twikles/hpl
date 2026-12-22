@@ -222,7 +222,7 @@ export default function MatchRow({ match, puuid, catalog, index, scores }: Props
           <span>{p.cs} CS</span>
           <span className="muted">{csPerMin(p.cs, match.durationS)}/min</span>
         </span>
-        {mine && <ScoreChip score={mine} />}
+        <span className="m-score">{mine && <ScoreChip score={mine} />}</span>
         <Items items={p.items} catalog={catalog} />
         <span className="m-name sr-only">{name}</span>
         <span className="chev" aria-hidden="true" />

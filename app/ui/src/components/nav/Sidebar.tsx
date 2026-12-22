@@ -1,8 +1,10 @@
-import { useRef, useState, type KeyboardEvent } from "react";
+import { Fragment, useRef, useState, type KeyboardEvent } from "react";
 import { t } from "../../i18n";
 import type { Catalog } from "../../generated/Catalog";
+import { useAccounts } from "../../account";
 import AccountCard from "./AccountCard";
-import { CHEVRON, NAV_KEY_STEP } from "./keys";
+import Icon from "../Icon";
+import { NAV_KEY_STEP } from "./keys";
 import { SECTIONS, TABS, tabLabel, type Tab } from "../../tabs";
 
 interface Props {
@@ -20,6 +22,7 @@ const parentOf = (id: Tab): string | undefined => {
 export default function Sidebar({ tab, onTab, catalog = null }: Props) {
   const [collapsed, setCollapsed] = useState(false);
   const nav = useRef<HTMLElement>(null);
+  const me = useAccounts()?.active.riotId;
   const groups = SECTIONS.map((s) => ({ ...s, tabs: TABS.filter((def) => def.section === s.id && !("hidden" in def && def.hidden)) })).filter(
     (g) => g.tabs.length > 0,
   );
@@ -46,8 +49,8 @@ export default function Sidebar({ tab, onTab, catalog = null }: Props) {
         <div key={g.id} className="nav-section" role="group" aria-label={t(g.labelKey)}>
           <div className="nav-title">{t(g.labelKey)}</div>
           {g.tabs.map((def) => (
+            <Fragment key={def.id}>
             <button
-              key={def.id}
               type="button"
               className="nav-item"
               aria-current={tab === def.id || parentOf(tab) === def.id ? "page" : undefined}
@@ -56,10 +59,17 @@ export default function Sidebar({ tab, onTab, catalog = null }: Props) {
               onClick={() => onTab(def.id)}
             >
               <span className="nav-icon" aria-hidden="true">
-                {def.icon}
+                <Icon name={def.icon} />
               </span>
               <span className="nav-label">{tabLabel(def.labelKey)}</span>
             </button>
+            {/* Rappel du compte affiché par le tableau de bord. */}
+            {def.id === "home" && me && (
+              <span className="nav-sub">
+                {me.gameName} <small>#{me.tagLine}</small>
+              </span>
+            )}
+            </Fragment>
           ))}
         </div>
       ))}
@@ -71,7 +81,7 @@ export default function Sidebar({ tab, onTab, catalog = null }: Props) {
         aria-label={collapsed ? t("nav.expand") : t("nav.collapse")}
         onClick={() => setCollapsed((c) => !c)}
       >
-        <span aria-hidden="true">{collapsed ? CHEVRON.expand : CHEVRON.collapse}</span>
+        <Icon name={collapsed ? "expand" : "collapse"} />
       </button>
     </nav>
   );

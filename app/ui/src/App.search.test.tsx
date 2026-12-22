@@ -1,0 +1,198 @@
+import { act, render, screen, waitFor, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { beforeEach, describe, expect, it } from "vitest";
+import App from "./App";
+import { BridgeContext } from "./bridge";
+import { sampleState } from "./fixtures";
+import { fakeBridge } from "./testing";
+import type { Tab } from "./tabs";
+
+const idle = () => sampleState({ lcu: "connected", selection: null, stats: null, phase: "idle" });
+
+function setup(initialTab: Tab = "home") {
+  const bridge = fakeBridge(idle());
+  const user = userEvent.setup();
+  render(
+    <BridgeContext.Provider value={bridge}>
+      <App initialTab={initialTab} />
+    </BridgeContext.Provider>,
+  );
+  return { bridge, user };
+}
+
+const palette = () => screen.queryByRole("dialog", { name: "Recherche" });
+const box = () => screen.getByRole("combobox", { name: "Recherche un joueur ou un champion" });
+const list = () => within(screen.getByRole("listbox", { name: "Résultats" }));
+const options = () => list().queryAllByRole("option").map((o) => o.textContent);
+const tabShown = (name: string) =>
+  expect(screen.getByRole("button", { name, current: "page" })).toBeInTheDocument();
+const nav = (name: string) => screen.getByRole("button", { name });
+
+beforeEach(() => localStorage.clear());
+
+describe("ouverture de la recherche", () => {
+  it("opens with Ctrl+K, focuses the field and closes with Escape, restoring focus", async () => {
+    const { user } = setup("tierlist");
+    const opener = screen.getByRole("button", { name: /Recherche un joueur, un champion/ });
+    opener.focus();
+    expect(palette()).toBeNull();
+    await user.keyboard("{Control>}k{/Control}");
+    expect(palette()).toBeInTheDocument();
+    expect(box()).toHaveFocus();
+    await user.tab();
+    expect(box()).toHaveFocus();
+    await user.keyboard("{Escape}");
+    expect(palette()).toBeNull();
+    expect(opener).toHaveFocus();
+  });
+
+  it("also opens with Cmd+K and from the field at the top", async () => {
+    const { user } = setup();
+    await user.keyboard("{Meta>}k{/Meta}");
+    expect(palette()).toBeInTheDocument();
+    await user.keyboard("{Escape}");
+    await user.click(screen.getByRole("button", { name: /Recherche un joueur, un champion/ }));
+    expect(box()).toHaveFocus();
+  });
+
+  it("keeps the focus in the field when clicking elsewhere in the dialog, closes on the veil", async () => {
+    const { user } = setup();
+    await user.keyboard("{Control>}k{/Control}");
+    await user.click(within(palette()!).getByRole("status"));
+    expect(box()).toHaveFocus();
+    await user.click(palette()!.parentElement!);
+    expect(palette()).toBeNull();
+  });
+
+  it("does nothing on a plain k", async () => {
+    const { user } = setup();
+    await user.keyboard("k");
+    expect(palette()).toBeNull();
+  });
+});
+
+describe("champions", () => {
+  it("opens the champion page with Enter, without any player request", async () => {
+    const { bridge, user } = setup();
+    await waitFor(() => expect(bridge.getProfile).toHaveBeenCalled());
+    bridge.getProfile.mockClear();
+    await user.keyboard("{Control>}k{/Control}");
+    await user.keyboard("ahr");
+    expect(await list().findByRole("option", { name: /Ahri/ })).toHaveAttribute("aria-selected", "true");
+    await user.keyboard("{Enter}");
+    expect(palette()).toBeNull();
+    expect(await screen.findByRole("heading", { level: 1, name: "Ahri" })).toBeInTheDocument();
+    expect(bridge.getProfile).not.toHaveBeenCalled();
+  });
+
+  it("moves the selection with the arrows and announces it to the field", async () => {
+    const { user } = setup();
+    await user.keyboard("{Control>}k{/Control}");
+    await user.keyboard("a");
+    await waitFor(() => expect(options().length).toBeGreaterThan(1));
+    const all = list().getAllByRole("option");
+    expect(box()).toHaveAttribute("aria-activedescendant", all[0]!.id);
+    await user.keyboard("{ArrowDown}");
+    expect(all[1]).toHaveAttribute("aria-selected", "true");
+    expect(box()).toHaveAttribute("aria-activedescendant", all[1]!.id);
+    await user.keyboard("{ArrowUp}{ArrowUp}");
+    expect(all[all.length - 1]).toHaveAttribute("aria-selected", "true");
+  });
+
+  it("says when nothing matches", async () => {
+    const { user } = setup();
+    await user.keyboard("{Control>}k{/Control}");
+    await user.keyboard("zzzz");
+    expect(within(palette()!).getByRole("status")).toHaveTextContent("Aucun champion");
+    await user.keyboard("{Enter}");
+    expect(palette()).toBeInTheDocument();
+  });
+});
+
+describe("joueurs", () => {
+  it("never requests while typing, one request on Enter, then lists the player as recent", async () => {
+    const { bridge, user } = setup("tierlist");
+    await user.keyboard("{Control>}k{/Control}");
+    await user.keyboard("Copain#EUW");
+    // La carte du compte lit déjà mon rang : on ne compte que le joueur saisi.
+    const asked = () => bridge.getProfile.mock.calls.filter(([g]) => g === "Copain" || g === "Cop").length;
+    expect(asked()).toBe(0);
+    expect(options()).toHaveLength(1);
+    await user.keyboard("{Enter}");
+    await waitFor(() => tabShown("Joueur"));
+    await waitFor(() => expect(asked()).toBe(1));
+    await user.keyboard("{Control>}k{/Control}");
+    await waitFor(() => expect(list().getByRole("option", { name: /Copain#EUW/ })).toBeInTheDocument());
+  });
+
+  it("does not keep a Riot ID the server did not find", async () => {
+    const { bridge, user } = setup("tierlist");
+    bridge.getProfile.mockImplementation(() => Promise.reject("not_found"));
+    await user.keyboard("{Control>}k{/Control}");
+    await user.keyboard("Fantome#EUW{Enter}");
+    await screen.findByRole("alert");
+    await user.keyboard("{Control>}k{/Control}");
+    expect(options()).toEqual([]);
+  });
+});
+
+describe("précédent, suivant, recharger", () => {
+  it("walks the internal history, players and champions included", async () => {
+    const { user } = setup();
+    expect(nav("Écran précédent")).toHaveAttribute("aria-disabled", "true");
+    expect(nav("Écran suivant")).toHaveAttribute("aria-disabled", "true");
+    await user.keyboard("{Control>}k{/Control}");
+    await user.keyboard("ahr{Enter}");
+    await user.keyboard("{Control>}k{/Control}");
+    await user.keyboard("Copain#EUW{Enter}");
+    expect(await screen.findByRole("heading", { name: /Copain/ })).toBeInTheDocument();
+
+    await user.click(nav("Écran précédent"));
+    expect(await screen.findByRole("heading", { level: 1, name: "Ahri" })).toBeInTheDocument();
+    await user.click(nav("Écran précédent"));
+    tabShown("Tableau de bord");
+    expect(nav("Écran précédent")).toHaveAttribute("aria-disabled", "true");
+    await user.click(nav("Écran suivant"));
+    await user.click(nav("Écran suivant"));
+    tabShown("Joueur");
+    expect(await screen.findByRole("heading", { name: /Copain/ })).toBeInTheDocument();
+    expect(nav("Écran suivant")).toHaveAttribute("aria-disabled", "true");
+  });
+
+  it("records a double step (search then open) as a single entry", async () => {
+    const { user } = setup("ladder");
+    const [name] = await screen.findAllByRole("button", { name: /^Ouvrir le profil de/ });
+    await user.click(name!);
+    tabShown("Joueur");
+    await user.click(nav("Écran précédent"));
+    tabShown("Classements");
+    expect(nav("Écran précédent")).toHaveAttribute("aria-disabled", "true");
+  });
+
+  it("reloads the current screen", async () => {
+    const { bridge, user } = setup("tierlist");
+    await waitFor(() => expect(bridge.getTierlist).toHaveBeenCalledTimes(1));
+    await user.click(nav("Recharger l'écran"));
+    await waitFor(() => expect(bridge.getTierlist).toHaveBeenCalledTimes(2));
+  });
+
+  it("reloads the player profile on a player screen", async () => {
+    const { bridge, user } = setup();
+    await waitFor(() => expect(bridge.getProfile).toHaveBeenCalled());
+    await act(async () => {});
+    bridge.getProfile.mockClear();
+    await user.click(nav("Recharger l'écran"));
+    await waitFor(() => expect(bridge.getProfile).toHaveBeenCalledTimes(1));
+  });
+});
+
+describe("recherche : amis suivis", () => {
+  it("Ctrl+K les propose", async () => {
+    const { bridge, user } = setup("selection");
+    bridge.listFriends.mockResolvedValue([
+      { puuid: "puuid-Mira", riotId: { gameName: "Mira", tagLine: "EUW" }, profileIconId: 1, addedAtMs: 0 },
+    ]);
+    await user.keyboard("{Control>}k{/Control}");
+    expect(await screen.findByRole("option", { name: /Mira#EUW.*Ami/ })).toBeInTheDocument();
+  });
+});

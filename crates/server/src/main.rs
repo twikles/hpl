@@ -200,9 +200,13 @@ async fn main() {
         Arc::new(RwLock::new(CrawlerStatus::Idle))
     };
 
-    let live = Arc::new(LiveService::new(
-        RiotClient::new(&cfg, limiter.clone()).with_priority(Priority::Interactive),
-    ));
+    let live = Arc::new(
+        LiveService::new(
+            RiotClient::new(&cfg, limiter.clone()).with_priority(Priority::Interactive),
+        )
+        // Friend-list checks are automatic: they wait behind the players.
+        .with_background(RiotClient::new(&cfg, limiter.clone())),
+    );
     let port = cfg.port;
     let app = router(AppDeps {
         stats,

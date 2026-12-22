@@ -6,6 +6,7 @@
 //! lancement au démarrage et instance unique.
 
 mod commands;
+mod friends;
 mod notes;
 mod notify;
 mod settings;
@@ -15,8 +16,8 @@ mod updater;
 use futures_util::future::BoxFuture;
 use hpl_lcu::{
     discover_credentials, ensure_crypto_provider, spawn_connection, spawn_orchestrator, Command,
-    Discover, ImporterFactory, LcuCredentials, LcuImporter, LcuRank, MetaClient, NoteStore,
-    ProfileClient, StaticData, StatsClient,
+    Discover, FriendStore, ImporterFactory, LcuCredentials, LcuImporter, LcuRank, MetaClient,
+    NoteStore, ProfileClient, StaticData, StatsClient,
 };
 use hpl_shared::{AppState, GameflowPhase, LcuState, Settings, TierRange};
 use serde::Serialize;
@@ -90,11 +91,27 @@ fn initial_state(bracket: TierRange) -> AppState {
     }
 }
 
+/// Évènement : la fenêtre principale devient visible ou cesse de l'être.
+const VISIBLE_EVENT: &str = "hpl://visible";
+
+/// Affichée : ni cachée ni réduite. Dans le doute, non (rien à sonder).
+fn shown(visible: tauri::Result<bool>, minimized: tauri::Result<bool>) -> bool {
+    visible.unwrap_or(false) && !minimized.unwrap_or(false)
+}
+
+/// Pour l'UI qui démarre : la webview ne voit pas la fenêtre cachée par la coque.
+#[tauri::command]
+fn is_window_visible(app: AppHandle) -> bool {
+    app.get_webview_window(MAIN_WINDOW)
+        .is_some_and(|w| shown(w.is_visible(), w.is_minimized()))
+}
+
 fn show_main(app: &AppHandle) {
     if let Some(w) = app.get_webview_window(MAIN_WINDOW) {
         let _ = w.unminimize();
         let _ = w.show();
         let _ = w.set_focus();
+        let _ = app.emit(VISIBLE_EVENT, true);
     }
 }
 
@@ -248,6 +265,7 @@ fn setup(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>> {
     let (state_tx, state_rx) = watch::channel(initial_state(bracket));
     let (data_tx, data_rx) = watch::channel(Arc::new(StaticData::default()));
     app.manage(Arc::new(NoteStore::new(config_dir.clone())));
+    app.manage(Arc::new(FriendStore::new(config_dir.clone())));
     app.manage(Core {
         settings: settings.clone(),
         config_dir,
@@ -290,14 +308,22 @@ fn main() {
         .plugin(tauri_plugin_notification::init())
         .plugin(tauri_plugin_updater::Builder::new().build())
         .setup(setup)
-        .on_window_event(|window, event| {
+        .on_window_event(|window, event| match event {
             // Fermer la fenêtre la cache : HPL reste dans la zone de notification.
-            if let WindowEvent::CloseRequested { api, .. } = event {
+            WindowEvent::CloseRequested { api, .. } => {
                 api.prevent_close();
                 let _ = window.hide();
+                let _ = window.emit(VISIBLE_EVENT, false);
             }
+            // Réduction et restauration passent par ces évènements.
+            WindowEvent::Resized(_) | WindowEvent::Focused(_) => {
+                let visible = shown(window.is_visible(), window.is_minimized());
+                let _ = window.emit(VISIBLE_EVENT, visible);
+            }
+            _ => {}
         })
         .invoke_handler(tauri::generate_handler![
+            is_window_visible,
             commands::selection::get_state,
             commands::selection::import_now,
             commands::selection::set_role,
@@ -312,6 +338,10 @@ fn main() {
             commands::meta::get_tierlist,
             commands::meta::get_live_game,
             commands::meta::get_live_players,
+            commands::meta::get_friend_game,
+            friends::list_friends,
+            friends::add_friend,
+            friends::remove_friend,
             commands::meta::get_leaderboard,
             commands::meta::get_rotation,
             commands::meta::get_champion_stats,

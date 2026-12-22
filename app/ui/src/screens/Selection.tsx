@@ -1,8 +1,11 @@
+import Icon from "../components/Icon";
 import { useEffect, useState } from "react";
 import { useBridge } from "../bridge";
 import BuildPanel from "../components/BuildPanel";
 import ChampionPanel from "../components/ChampionPanel";
 import RunesPanel from "../components/RunesPanel";
+import EmptyBox from "../components/page/EmptyBox";
+import PageHead from "../components/page/PageHead";
 import { t } from "../i18n";
 import type { AppState } from "../generated/AppState";
 import type { Settings } from "../generated/Settings";
@@ -24,26 +27,17 @@ export default function Selection({ state }: { state: AppState | null }) {
     };
   }, [bridge]);
 
-  if (!state || state.lcu === "disconnected") {
-    return (
-      <main className="empty">
-        <div className="empty-inner">
-          <span className="pulse" aria-hidden="true" />
-          <p>{t("selection.launch")}</p>
-        </div>
-      </main>
-    );
-  }
-  if (state.lcu !== "champ_select" || !state.selection) {
-    return (
-      <main className="empty">
-        <div className="empty-inner">
-          <span className="pulse" aria-hidden="true" />
-          <p>{t("selection.waiting")}</p>
-        </div>
-      </main>
-    );
-  }
+  const head = <PageHead icon={<Icon name="swords" size={22} />} title={t("tab.selection")} subtitle={t("page.selection.sub")} />;
+  const idle = (text: string) => (
+    <main className="page selection">
+      {head}
+      <EmptyBox pulse>
+        <p>{text}</p>
+      </EmptyBox>
+    </main>
+  );
+  if (!state || state.lcu === "disconnected") return idle(t("selection.launch"));
+  if (state.lcu !== "champ_select" || !state.selection) return idle(t("selection.waiting"));
 
   const onImport = () => {
     setImporting(true);
@@ -68,7 +62,9 @@ export default function Selection({ state }: { state: AppState | null }) {
   };
 
   return (
-    <main className="selection">
+    <main className="page selection">
+      {head}
+      <div className="sel-grid">
       <ChampionPanel
         state={state}
         selection={state.selection}
@@ -90,6 +86,7 @@ export default function Selection({ state }: { state: AppState | null }) {
         loading={state.loading}
         viewKey={`${state.selection.championId}-${state.role ?? "-"}`}
       />
+      </div>
     </main>
   );
 }

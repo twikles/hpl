@@ -77,7 +77,7 @@ export default function ChampionPanel({ state, selection, onRole }: Props) {
       <div className="champ swap" key={selection.championId}>
         <Portrait src={labels?.championImage ?? ""} name={name} />
         <div>
-          <h1 className="champ-name">{name}</h1>
+          <h2 className="champ-name">{name}</h2>
           <div className="champ-sub">
             {selection.role ? t("champion.assigned", { role: ROLE_LABEL[selection.role] }) : t("champion.noRole")}
           </div>

@@ -1,8 +1,11 @@
 import type { Catalog } from "../../generated/Catalog";
 import type { LadderEntry } from "../../generated/LadderEntry";
-import { count, pct } from "../../format";
+import { count, pct, ROLE_LABEL } from "../../format";
 import { t } from "../../i18n";
-import { profileIconUrl, tierFr } from "../../profile-format";
+import { profileIconUrl, tierFr, tierKey } from "../../profile-format";
+import { TierGem } from "../profile/RankCard";
+import RoleIcon from "../tierlist/RoleIcon";
+import ChampRow from "./ChampRow";
 
 export const nameOf = (e: LadderEntry): string | null => (e.gameName ? `${e.gameName}#${e.tagLine ?? ""}` : null);
 
@@ -12,7 +15,7 @@ interface Props {
   onOpen(e: LadderEntry): void;
 }
 
-/** Les trois premiers, dans l'ordre 1-2-3 pour les lecteurs d'écran ; le premier est mis au centre par CSS. */
+/** Les trois premiers, de gauche à droite (l'ordre de lecture est l'ordre affiché). */
 export default function Podium({ entries, catalog, onOpen }: Props) {
   return (
     <ol className="lad-podium" aria-label={t("ladder.podium")}>
@@ -20,25 +23,38 @@ export default function Podium({ entries, catalog, onOpen }: Props) {
         const name = nameOf(e);
         const icon = e.profileIconId !== null ? profileIconUrl(catalog, e.profileIconId) : undefined;
         return (
-          <li key={e.puuid} className={`lad-place p${e.rank}`} value={e.rank}>
-            <span className="lad-rank mono" aria-label={t("ladder.place", { n: e.rank })}>
-              {e.rank}
-            </span>
-            {icon ? <img src={icon} alt="" width="48" height="48" /> : <span className="lad-noicon" aria-hidden="true" />}
-            {name ? (
-              <button type="button" className="lad-name" aria-label={t("ladder.open", { name })} onClick={() => onOpen(e)}>
-                {name}
-              </button>
-            ) : (
-              <span className="muted">{t("ladder.unnamed")}</span>
-            )}
-            <span className="mono">
-              {tierFr(e.tier)} {"\u00b7"} {count(e.lp)} LP
-            </span>
+          <li key={e.puuid} className={`lad-place p${e.rank} tier-${tierKey(e.tier)}`} value={e.rank}>
+            <div className="lad-head">
+              <span className="lad-rank mono" aria-label={t("ladder.place", { n: e.rank })}>
+                {e.rank}
+              </span>
+              {icon ? <img src={icon} alt="" width="44" height="44" /> : <span className="lad-noicon" aria-hidden="true" />}
+              {name ? (
+                <button type="button" className="lad-name" aria-label={t("ladder.open", { name })} onClick={() => onOpen(e)}>
+                  {e.gameName}
+                  <span>#{e.tagLine}</span>
+                </button>
+              ) : (
+                <span className="muted lad-name">{t("ladder.unnamed")}</span>
+              )}
+              {e.mainRole && (
+                <span className="lad-role" title={ROLE_LABEL[e.mainRole]}>
+                  <RoleIcon role={e.mainRole} />
+                  <span className="sr-only">{ROLE_LABEL[e.mainRole]}</span>
+                </span>
+              )}
+            </div>
+            <div className="lad-score">
+              <TierGem tier={e.tier} />
+              <strong className="mono">{count(e.lp)} LP</strong>
+            </div>
             <span className="mono muted">
-              {e.wins}V {e.losses}D {"\u00b7"} {pct(e.winRate)}
+              {tierFr(e.tier)} {"\u00b7"} {e.wins}V {e.losses}D {"\u00b7"} {pct(e.winRate)}
             </span>
-            <span className="muted">{t("ladder.games", { n: count(e.games) })}</span>
+            <div className="lad-foot">
+              <span className="muted">{t("ladder.games", { n: count(e.games) })}</span>
+              <ChampRow ids={e.topChampions} catalog={catalog} />
+            </div>
           </li>
         );
       })}

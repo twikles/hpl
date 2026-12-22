@@ -23,21 +23,16 @@ async function openPlayer(bridge = fakeBridge(sampleState({ phase: "idle" }))) {
 }
 
 describe("Accueil : mon profil", () => {
-  it("shows my identity, ranks, LP curve and top champions", async () => {
+  it("shows my identity, rank and champions", async () => {
     const bridge = renderApp();
     expect(await screen.findByRole("heading", { name: /Lavande/ })).toBeInTheDocument();
     expect(bridge.getProfile).toHaveBeenCalledWith("Lavande", "EUW");
     expect(screen.getByText("Niveau 312 · Client League")).toBeInTheDocument();
     const solo = screen.getByRole("region", { name: "Solo/duo" });
     expect(within(solo).getByText("Émeraude II")).toBeInTheDocument();
-    expect(within(solo).getByText("49 D")).toHaveClass("loss");
-    expect(screen.getByRole("region", { name: "Flexible" })).toHaveTextContent("Platine I");
-    expect(await screen.findByRole("img", { name: /Courbe de LP : de Platine I 62 LP à Émeraude II 64 LP/ })).toBeInTheDocument();
-    expect(bridge.getLp).toHaveBeenCalledWith("puuid-me");
-    const champs = screen.getByRole("region", { name: "Champions les plus joués" });
-    expect(within(champs).getByText("Ahri")).toBeInTheDocument();
-    expect(within(champs).getByText("Wukong")).toBeInTheDocument();
-    expect(within(champs).getByText("8 parties")).toBeInTheDocument();
+    expect(solo).toHaveTextContent("64 LP");
+    expect(solo).toHaveTextContent("58 V - 49 D");
+    expect(await screen.findByRole("region", { name: "Performance par champion" })).toHaveTextContent("Ahri");
   });
 
   it("shows skeletons while loading", async () => {
@@ -49,9 +44,9 @@ describe("Accueil : mon profil", () => {
 
   it("an unranked queue says so", async () => {
     const bridge = fakeBridge(sampleState({ phase: "idle" }));
-    bridge.getProfile.mockResolvedValue(sampleProfile({ flex: null }));
+    bridge.getProfile.mockResolvedValue(sampleProfile({ solo: null }));
     renderApp(bridge);
-    expect(await screen.findByRole("region", { name: "Flexible : non classé" })).toHaveTextContent("Non classé");
+    expect(await screen.findByRole("region", { name: "Solo/duo : non classé" })).toHaveTextContent("Non classé");
   });
 
   it("uses the linked account even when the client is closed", async () => {
@@ -74,17 +69,16 @@ describe("Accueil : mon profil", () => {
     expect(await screen.findByLabelText("Mon Riot ID")).toBeInTheDocument();
   });
 
-  it("the Home profile and the Player screen share the same profile view", async () => {
+  it("the Player screen shows the full profile of a searched player", async () => {
     const bridge = renderApp();
     await screen.findByRole("heading", { name: /Lavande/ });
     await userEvent.click(screen.getByRole("button", { name: "Joueur" }));
     await userEvent.type(await screen.findByLabelText("Riot ID d'un ami"), "Mira Belle#0042{enter}");
-    const friend = await screen.findByRole("heading", { name: /Mira Belle/ });
-    expect(friend).toBeInTheDocument();
-    // Mêmes sections que sur l'Accueil.
+    expect(await screen.findByRole("heading", { name: /Mira Belle/ })).toBeInTheDocument();
     for (const name of ["Solo/duo", "Flexible", "Champions les plus joués", "Courbe de LP"]) {
       expect(screen.getByRole("region", { name })).toBeInTheDocument();
     }
+    expect(await screen.findByRole("img", { name: /Courbe de LP : de Platine I 62 LP à Émeraude II 64 LP/ })).toBeInTheDocument();
     expect(bridge.getProfile).toHaveBeenLastCalledWith("Mira Belle", "0042");
   });
 });
@@ -110,7 +104,7 @@ describe("Joueur : recherche", () => {
     expect(screen.getByText(/Profil d'un ami/)).toBeInTheDocument();
     await userEvent.click(screen.getByRole("button", { name: "← Mon profil" }));
     expect(await screen.findByRole("heading", { name: /Lavande/ })).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Accueil", current: "page" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Tableau de bord", current: "page" })).toBeInTheDocument();
   });
 
   it("an unknown friend shows a French error and can be retried", async () => {
@@ -126,7 +120,7 @@ describe("Joueur : recherche", () => {
     await openPlayer();
     await userEvent.type(await screen.findByLabelText("Riot ID d'un ami"), "Mira Belle#0042{enter}");
     await screen.findByRole("heading", { name: /Mira Belle/ });
-    await userEvent.click(screen.getByRole("button", { name: "Accueil" }));
+    await userEvent.click(screen.getByRole("button", { name: "Tableau de bord" }));
     expect(await screen.findByRole("heading", { name: /Lavande/ })).toBeInTheDocument();
   });
 });

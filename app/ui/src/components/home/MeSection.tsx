@@ -1,20 +1,24 @@
+import type { ReactNode } from "react";
 import { readRankCache, useAccounts, type ActiveAccount } from "../../account";
 import type { Catalog } from "../../generated/Catalog";
+import type { RiotId } from "../../generated/RiotId";
 import { t } from "../../i18n";
 import type { PlayerView } from "../../player";
 import { rankLabel } from "../../profile-format";
 import { HistoryProvider } from "../profile/history-source";
 import ProfileSkeleton from "../profile/ProfileSkeleton";
-import ProfileView from "../profile/ProfileView";
-import RecentGames from "../profile/RecentGames";
-import Tiles from "../profile/Tiles";
+import Dashboard from "./dash/Dashboard";
+import DashTop from "./dash/DashTop";
 
 interface Props {
   player: PlayerView;
   active: ActiveAccount;
   catalog: Catalog | null;
+  /** Tuiles méta et rotation. */
+  meta: ReactNode;
   onSettings(): void;
   onNavigate(tab: string): void;
+  onSearch(id: RiotId): void;
 }
 
 /** Aucun compte lié : ouvrir le client League, ou saisir un Riot ID dans la carte du compte. */
@@ -75,26 +79,30 @@ function Offline({ player, active }: { player: PlayerView; active: ActiveAccount
   );
 }
 
-/** Tête de l'Accueil : le profil du compte actif (même contenu que l'écran Joueur) et ses dernières parties. */
-export default function MeSection({ player, active, catalog, onSettings, onNavigate }: Props) {
-  if (active.riotId === null || player.status === "no_id") return <NoAccount onSettings={onSettings} />;
-  if (player.status === "error") return <Offline player={player} active={active} />;
+/** Cœur de l'Accueil : le tableau de bord du compte actif, sinon l'état qui l'empêche. */
+export default function MeSection({ player, active, catalog, meta, onSettings, onNavigate, onSearch }: Props) {
+  const state = (card: ReactNode) => (
+    <>
+      <DashTop />
+      <div className="dash-state">{card}</div>
+      <div className="dash-r3 short">{meta}</div>
+    </>
+  );
+  if (active.riotId === null || player.status === "no_id") return state(<NoAccount onSettings={onSettings} />);
+  if (player.status === "error") return state(<Offline player={player} active={active} />);
   const profile = player.profile;
   if (!profile) {
-    return (
+    return state(
       <div aria-busy="true" role="status">
         <span className="sr-only">{t("profile.loading")}</span>
         <ProfileSkeleton />
-      </div>
+      </div>,
     );
   }
   const source = player.me?.source === "client" ? t("profile.sourceClient") : t("profile.sourceMine");
   return (
-    <ProfileView profile={profile} catalog={catalog} source={source}>
-      <HistoryProvider puuid={profile.puuid}>
-        <RecentGames puuid={profile.puuid} catalog={catalog} onNavigate={onNavigate} />
-        <Tiles puuid={profile.puuid} />
-      </HistoryProvider>
-    </ProfileView>
+    <HistoryProvider puuid={profile.puuid}>
+      <Dashboard key={profile.puuid} profile={profile} catalog={catalog} source={source} meta={meta} onNavigate={onNavigate} onSearch={onSearch} />
+    </HistoryProvider>
   );
 }

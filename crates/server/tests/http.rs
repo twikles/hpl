@@ -1105,6 +1105,12 @@ async fn live_route_errors() {
     // "Not in a game" is cached: the mock allows one call only.
     let (st, _) = get(&app, "/v1/live/idle", Some("s")).await;
     assert_eq!(st, StatusCode::NOT_FOUND);
+    // A friend check shares that answer.
+    let (st, v) = get(&app, "/v1/live/idle?presence=true", Some("s")).await;
+    assert_eq!(
+        (st, v["error"].as_str()),
+        (StatusCode::NOT_FOUND, Some("not_in_game"))
+    );
     let (st, v) = get(&app, "/v1/live/busy", Some("s")).await;
     assert_eq!(
         (st, v["error"].as_str()),

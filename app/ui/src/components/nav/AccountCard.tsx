@@ -143,8 +143,9 @@ export default function AccountCard({ catalog }: { catalog: Catalog | null }) {
           {account ? (
             <>
               <span className="acc-name">{account.riotId.gameName}</span>
-              <span className="muted mono">{t("account.level", { level: account.summonerLevel })}</span>
-              <span className="mono">
+              <span className="muted">#{account.riotId.tagLine}</span>
+              <span className="sr-only">{t("account.level", { level: account.summonerLevel })}</span>
+              <span className="acc-rank">
                 {rankText(rank, load)}
                 {load === "failed" && <span className="muted"> · {t("account.stale")}</span>}
               </span>

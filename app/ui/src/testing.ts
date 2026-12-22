@@ -5,6 +5,7 @@ import type { RankAverages } from "./generated/RankAverages";
 // Outils de test : un faux Bridge piloté à la main.
 import { vi } from "vitest";
 import type { Bridge, UpdateInfo } from "./bridge";
+import type { Friend } from "./generated/Friend";
 import type { AccountsState } from "./generated/AccountsState";
 import type { LinkedAccount } from "./generated/LinkedAccount";
 import type { AppState } from "./generated/AppState";
@@ -25,6 +26,9 @@ import type { Settings } from "./generated/Settings";
 import { sampleCatalog, sampleHistory, sampleHome, sampleLadder, sampleLp, samplePatchChanges, sampleRotation, sampleProfile, sampleSettings, sampleTierlist } from "./fixtures";
 
 export type FakeBridge = Bridge & {
+  /** Fenêtre cachée ou réaffichée par la coque. */
+  emitVisible(v: boolean): void;
+  isWindowVisible: ReturnType<typeof vi.fn<() => Promise<boolean>>>;
   emit(s: AppState): void;
   emitUpdate(u: UpdateInfo): void;
   emitRecap(r: Recap | null): void;
@@ -62,6 +66,10 @@ export type FakeBridge = Bridge & {
   setActiveAccount: ReturnType<typeof vi.fn<(gameName: string, tagLine: string) => Promise<AccountsState>>>;
   getPlayerNote: ReturnType<typeof vi.fn<Bridge["getPlayerNote"]>>;
   setPlayerNote: ReturnType<typeof vi.fn<Bridge["setPlayerNote"]>>;
+  listFriends: ReturnType<typeof vi.fn<Bridge["listFriends"]>>;
+  addFriend: ReturnType<typeof vi.fn<Bridge["addFriend"]>>;
+  removeFriend: ReturnType<typeof vi.fn<Bridge["removeFriend"]>>;
+  getFriendGame: ReturnType<typeof vi.fn<Bridge["getFriendGame"]>>;
 };
 
 /** Compte lié d'exemple. */
@@ -88,7 +96,10 @@ export function fakeBridge(
     active: { gameName: "Lavande", tagLine: "EUW" },
   };
   const sameId = (a: { gameName: string; tagLine: string }, g: string, tg: string) => a.gameName === g && a.tagLine === tg;
+  // Amis suivis : même principe, la liste vit dans le faux pont.
+  let friends: Friend[] = [];
   const listeners = new Set<(s: AppState) => void>();
+  const visibleListeners = new Set<(v: boolean) => void>();
   const updateListeners = new Set<(u: UpdateInfo) => void>();
   const recapListeners = new Set<(r: Recap | null) => void>();
   let current = initial;
@@ -104,6 +115,14 @@ export function fakeBridge(
     },
     emitUpdate(u) {
       updateListeners.forEach((cb) => cb(u));
+    },
+    isWindowVisible: vi.fn(() => Promise.resolve(true)),
+    onWindowVisible(cb) {
+      visibleListeners.add(cb);
+      return () => visibleListeners.delete(cb);
+    },
+    emitVisible(v) {
+      visibleListeners.forEach((cb) => cb(v));
     },
     onRecap(cb) {
       recapListeners.add(cb);
@@ -149,6 +168,16 @@ export function fakeBridge(
     getTierlist: vi.fn(() => Promise.resolve(sampleTierlist())),
     getPlayerNote: vi.fn((_puuid: string) => Promise.resolve(null)),
     setPlayerNote: vi.fn((_puuid: string, text: string) => Promise.resolve(text ? { text, updatedAtMs: 1 } : null)),
+    listFriends: vi.fn(() => Promise.resolve(friends)),
+    addFriend: vi.fn<Bridge["addFriend"]>((puuid, riotId, profileIconId) => {
+      friends = [...friends.filter((f) => f.puuid !== puuid), { puuid, riotId, profileIconId, addedAtMs: 1 }];
+      return Promise.resolve(friends);
+    }),
+    removeFriend: vi.fn<Bridge["removeFriend"]>((puuid) => {
+      friends = friends.filter((f) => f.puuid !== puuid);
+      return Promise.resolve(friends);
+    }),
+    getFriendGame: vi.fn<Bridge["getFriendGame"]>(() => Promise.reject("not_found")),
     listAccounts: vi.fn(() => Promise.resolve(accountsState)),
     addAccount: vi.fn((gameName: string, tagLine: string) => {
       const added = { ...sampleAccount(gameName), riotId: { gameName, tagLine }, origin: "manual" as const };

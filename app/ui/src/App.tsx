@@ -5,6 +5,9 @@ import { useBridge } from "./bridge";
 import Backdrop from "./components/Backdrop";
 import Header from "./components/Header";
 import Sidebar from "./components/nav/Sidebar";
+import { addRecent, sameId } from "./components/search/recent";
+import TopBar from "./components/search/TopBar";
+import * as navHistory from "./nav-history";
 import { splashUrl } from "./format";
 import type { AppState } from "./generated/AppState";
 import type { MyRiotId } from "./generated/MyRiotId";
@@ -47,7 +50,23 @@ export default function App({ initialTab = "home" }: { initialTab?: Tab }) {
     prevKey.current = activeKey;
   }, [accounts.state, activeKey]);
   const player = usePlayer(bridge, friend, playerUsed, accountMe);
-  const catalog = useCatalog(bridge, playerUsed);
+  const [searchUsed, setSearchUsed] = useState(false);
+  // Amis suivis, relus à chaque ouverture de la recherche (ils y passent en premier).
+  const [followed, setFollowed] = useState<RiotId[]>([]);
+  const catalog = useCatalog(bridge, playerUsed || searchUsed);
+  // L'historique suit l'écran affiché, après rendu : « chercher puis ouvrir » ne fait qu'une entrée.
+  const [history, setHistory] = useState(() => navHistory.start({ tab: initialTab, championId: null, friend: null }));
+  useEffect(() => {
+    setHistory((h) => navHistory.push(h, { tab, championId, friend }));
+  }, [tab, championId, friend]);
+  const [reloads, setReloads] = useState(0);
+  // Seul un joueur que le serveur a trouvé entre dans les recherches récentes.
+  useEffect(() => {
+    const p = player.profile;
+    // Mon propre profil n'est pas une recherche.
+    if (player.me && friend && sameId(player.me.riotId, friend)) return;
+    if (player.status === "ready" && friend && p && sameId(p, friend)) addRecent(p);
+  }, [player.status, player.profile, player.me, friend]);
 
   useEffect(() => {
     // Un évènement `hpl://state` est toujours plus récent que la réponse de
@@ -81,6 +100,22 @@ export default function App({ initialTab = "home" }: { initialTab?: Tab }) {
     // Revenir sur Profil depuis Réglages relit « Mon Riot ID ».
     if (usesPlayer(t) && tab === "settings" && !friend) player.reload();
     setTab(t);
+  };
+  // Précédent / suivant : réaffiche l'entrée telle quelle, sans les effets de `onTab`.
+  const go = (h: typeof history) => {
+    const entry = navHistory.current(h);
+    if (usesPlayer(entry.tab)) setPlayerUsed(true);
+    if (usesPlayer(entry.tab) && tab === "settings" && !entry.friend) player.reload();
+    setHistory(h);
+    setTab(entry.tab);
+    setChampionId(entry.championId);
+    setFriend(entry.friend);
+  };
+  const reload = () => {
+    // Les Réglages ne se rechargent pas : la saisie non enregistrée serait perdue.
+    if (tab === "settings") return;
+    if (usesPlayer(tab)) player.reload();
+    setReloads((n) => n + 1);
   };
   // `null` : phase inconnue (`other`) ou état absent : ni entrée ni sortie.
   const inChampSelect = state === null || typeof state.phase !== "string" ? null : state.phase === "champSelect";
@@ -130,11 +165,35 @@ export default function App({ initialTab = "home" }: { initialTab?: Tab }) {
     <FiltersProvider resetKey={switches}>
     <div className="app">
       <Backdrop url={inSelect ? splashUrl(state?.labels) : null} />
-      <Header state={state} />
+      <Header state={state}>
+        <TopBar
+          catalog={catalog}
+          canBack={navHistory.canBack(history)}
+          canForward={navHistory.canForward(history)}
+          onBack={() => go(navHistory.back(history))}
+          onForward={() => go(navHistory.forward(history))}
+          onReload={reload}
+          friends={followed}
+          onOpen={() => {
+            setSearchUsed(true);
+            bridge
+              .listFriends()
+              .then((list) => setFollowed(list.map((f) => f.riotId)))
+              .catch((err: unknown) => console.error("list_friends", err));
+          }}
+          onPlayer={(id) => {
+            // Même joueur redemandé (après une erreur par exemple) : on relance la requête.
+            if (friend && sameId(friend, id)) player.reload();
+            onTab("profile");
+            setFriend(id);
+          }}
+          onChampion={screenProps.onChampion}
+        />
+      </Header>
       <div className="body">
         <Sidebar tab={tab} onTab={onTab} catalog={catalog} />
         {TABS.filter((def) => def.id === tab).map(({ id, component: Screen }) => (
-          <Screen key={`${id}:${switches}`} {...screenProps} />
+          <Screen key={`${id}:${switches}:${reloads}`} {...screenProps} />
         ))}
       </div>
     </div>
