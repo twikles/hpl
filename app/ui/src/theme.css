@@ -2579,3 +2579,24 @@ button.gd-name:hover { color: var(--acc); }
 .page.profile .dash-top h1 { flex: none; }
 .page.profile .dash-top p { min-width: 0; }
 @media (max-width: 1599px) { .page.profile .dash-top p { display: none; } }
+
+/* ---- Détail d'une partie : lignes de 65 px, arbres de runes, lancers et pings ---- */
+.gd-side tbody :is(th, td) { height: 65px; }
+.gd-under { display: flex; align-items: center; gap: 6px; overflow: hidden; color: var(--muted); font-size: 10.5px; font-weight: 500; white-space: nowrap; }
+.gd-under .gd-rank { display: inline-flex; padding: 0; border: 0; background: transparent; }
+.gd-under .gem { width: 18px; height: 18px; }
+.gd-runes { display: flex; flex-wrap: wrap; gap: 24px; align-items: flex-start; }
+.gd-tree { display: flex; flex-direction: column; align-items: center; gap: 6px; }
+.gd-runes .gd-runerow { display: flex; flex-direction: row; justify-content: center; gap: 6px; margin: 0; padding: 0; list-style: none; }
+.gd-runerow li { opacity: 0.28; filter: grayscale(1); }
+.gd-runerow li.on { opacity: 1; filter: none; }
+.gd-runerow .gd-pic { width: 30px; height: 30px; border-radius: 50%; }
+.gd-bars, .gd-pings { display: flex; flex-direction: column; gap: 6px; margin: 0; padding: 0; list-style: none; font-size: 12px; }
+.gd-bars li { display: grid; grid-template-columns: 48px minmax(0, 1fr) 40px; align-items: center; gap: 10px; }
+.gd-bars strong, .gd-pings strong { text-align: right; }
+.gd-bars .gd-bar { display: block; height: 6px; border-radius: 3px; background: var(--line2); overflow: hidden; }
+.gd-bars .fill { display: block; width: calc(var(--v) * 100%); height: 100%; background: var(--acc); }
+.gd-pings li { display: flex; justify-content: space-between; gap: 12px; }
+.gd-id { flex-wrap: wrap; row-gap: 1px; }
+.gd-under { flex-basis: 100%; }
+.match-sum .loadout, .match-sum .items { justify-self: start; padding: 4px; border-radius: 7px; background: #0007; }

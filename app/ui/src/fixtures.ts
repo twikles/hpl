@@ -365,6 +365,24 @@ function participant(i: number, n: number, team: number, win: boolean, me: boole
     primaryStyle: 8100,
     perks: [8112, 8126, 8138, 8135, 8226, 8210],
     statShards: [5008, 5008, 5011],
+    extras: {
+      spellCasts: [90 + seed, 40 + seed, 60 + seed, 6 + (seed % 5)],
+      summonerCasts: [4, 3],
+      pings: [1, 0, seed % 7, seed % 5, 0, 2, 1, 0],
+      largestKillingSpree: (seed % 6) + 2,
+      killingSprees: seed % 3,
+      largestCritical: seed * 30,
+      physicalDamage: 4000 + seed * 700,
+      magicDamage: 6000 + seed * 500,
+      trueDamage: seed * 100,
+      ccTimeS: seed * 3,
+      timeDeadS: 40 + seed * 7,
+      longestAliveS: 300 + seed * 20,
+      goldSpent: 9000 + seed * 400,
+      itemsPurchased: 14 + (seed % 6),
+      consumablesPurchased: seed % 5,
+      jungleCs: seed % 4,
+    },
   };
 }
 
