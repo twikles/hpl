@@ -214,6 +214,28 @@ pub struct MatchSummary {
     /// Partie annulée (reddition anticipée) : ni victoire ni défaite.
     pub remake: bool,
     pub participants: Vec<MatchParticipant>,
+    /// Bans et objectifs par équipe ; vide pour une partie stockée avant ce champ.
+    #[serde(default)]
+    pub teams: Vec<MatchTeam>,
+}
+
+/// Bans et objectifs pris par une équipe (`info.teams` de match-v5).
+#[derive(Serialize, Deserialize, Clone, Debug, Default, PartialEq, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export, export_to = "../../../app/ui/src/generated/")]
+pub struct MatchTeam {
+    /// 100 (bleu) ou 200 (rouge).
+    pub team_id: u32,
+    /// Champions bannis, dans l'ordre (les bans vides sont omis).
+    pub bans: Vec<u32>,
+    pub towers: u32,
+    pub inhibitors: u32,
+    pub dragons: u32,
+    pub barons: u32,
+    /// Hérauts de la Faille.
+    pub heralds: u32,
+    /// Larves du Néant.
+    pub grubs: u32,
 }
 
 impl MatchSummary {

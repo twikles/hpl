@@ -12,7 +12,7 @@ import { championImage, championName, duration, entryGames, kdaRatio, queueName,
 import GameIcon from "../../GameIcon";
 import type { ChampionResult, RoleResult } from "../../profile/dashboard-format";
 import { TierGem } from "../../profile/RankCard";
-import { scoreOf } from "../../profile/score-format";
+import { ordinal, scoreOf, scoreTone } from "../../profile/score-format";
 import { lpDelta } from "./dash-data";
 import { lastSlide } from "./live-slot";
 
@@ -43,8 +43,6 @@ export function DashRank({ profile, flex, onOpen }: { profile: PlayerProfile; fl
 
 /** Nom court dans la colonne étroite : « Solo/Duo », « Flex ». */
 const shortQueue = (id: number) => (id === 420 ? t("dash.queue.soloDuo") : id === 440 ? t("dash.queue.flex") : queueName(id));
-const ordinal = (n: number) => t(n === 1 ? "dash.rank.first" : "dash.rank.nth", { n });
-const scoreTone = (points: number) => (points >= 90 ? "top" : points >= 80 ? "high" : points >= 50 ? "mid" : "low");
 
 interface MatchesProps {
   matches: MatchSummary[];
@@ -52,10 +50,13 @@ interface MatchesProps {
   puuid: string;
   lp: readonly LpPoint[];
   catalog: Catalog | null;
-  onOpen(): void;
+  /** Une partie de la liste. */
+  onOpen(match: MatchSummary): void;
+  /** Tout l'historique. */
+  onAll(): void;
 }
 
-export function DashMatches({ matches, scores, puuid, lp, catalog, onOpen }: MatchesProps) {
+export function DashMatches({ matches, scores, puuid, lp, catalog, onOpen, onAll }: MatchesProps) {
   const now = Date.now();
   return (
     <>
@@ -69,7 +70,7 @@ export function DashMatches({ matches, scores, puuid, lp, catalog, onOpen }: Mat
           const foe = lastSlide(m, puuid)?.foe;
           return (
             <li key={m.matchId}>
-              <button type="button" className={`dmatch ${p.win ? "win" : "loss"}`} onClick={onOpen}>
+              <button type="button" className={`dmatch ${p.win ? "win" : "loss"}`} onClick={() => onOpen(m)}>
                 <span className="dmatch-when">
                   <span>
                     {delta === null ? (
@@ -135,7 +136,7 @@ export function DashMatches({ matches, scores, puuid, lp, catalog, onOpen }: Mat
         })}
       </ul>
       {matches.length === 0 && <p className="dbox-empty dbox">{t("history.empty")}</p>}
-      <button type="button" className="dmore" aria-label={t("dash.history")} title={t("dash.history")} onClick={onOpen}>
+      <button type="button" className="dmore" aria-label={t("dash.history")} title={t("dash.history")} onClick={onAll}>
         <Icon name="more" size={14} />
       </button>
       </div>

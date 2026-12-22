@@ -15,7 +15,7 @@ import type { TabProps } from "../tabs";
 type HomeLoad = { status: "loading" } | { status: "failed" } | { status: "ready"; home: HomeResponse };
 
 /** Accueil : le tableau de bord, et le détail de la méta derrière sa tuile. */
-export default function Home({ state, player, catalog, onSettings, onNavigate, onSearch }: TabProps) {
+export default function Home({ state, player, catalog, onSettings, onNavigate, onSearch, onMatch }: TabProps) {
   const bridge = useBridge();
   const account = useActiveAccount();
   const [nonce, setNonce] = useState(0);
@@ -66,6 +66,7 @@ export default function Home({ state, player, catalog, onSettings, onNavigate, o
           onSettings={onSettings}
           onNavigate={onNavigate}
           onSearch={onSearch}
+          onMatch={onMatch}
         />
       </div>
       <div className="dash-detail" hidden={view !== "meta"}>

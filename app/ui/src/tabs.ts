@@ -1,6 +1,7 @@
 // Registre des onglets : un écran = un fichier + une ligne ici.
 import type { ComponentType } from "react";
 import type { IconName } from "./components/Icon";
+import type { OpenMatch } from "./components/match/match-data";
 import { t, type TKey } from "./i18n";
 import type { Catalog } from "./generated/Catalog";
 import type { AppState } from "./generated/AppState";
@@ -32,6 +33,10 @@ export interface TabProps {
   championId: number | null;
   /** Ouvre la page d'un champion. */
   onChampion(id: number): void;
+  /** Partie ouverte en détail ; `null` : aucune. */
+  match: OpenMatch | null;
+  /** Ouvre le détail d'une partie (dans l'Historique), ou le referme. */
+  onMatch(match: OpenMatch | null): void;
 }
 
 /** Sections du menu latéral, dans l'ordre ; une section sans écran livré n'apparaît pas. */

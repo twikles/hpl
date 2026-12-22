@@ -4,6 +4,7 @@ import type { Catalog } from "../../generated/Catalog";
 import type { RiotId } from "../../generated/RiotId";
 import { t } from "../../i18n";
 import type { PlayerView } from "../../player";
+import type { OpenMatch } from "../match/match-data";
 import { rankLabel } from "../../profile-format";
 import { HistoryProvider } from "../profile/history-source";
 import ProfileSkeleton from "../profile/ProfileSkeleton";
@@ -19,6 +20,7 @@ interface Props {
   onSettings(): void;
   onNavigate(tab: string): void;
   onSearch(id: RiotId): void;
+  onMatch(match: OpenMatch): void;
 }
 
 /** Aucun compte lié : ouvrir le client League, ou saisir un Riot ID dans la carte du compte. */
@@ -80,7 +82,7 @@ function Offline({ player, active }: { player: PlayerView; active: ActiveAccount
 }
 
 /** Cœur de l'Accueil : le tableau de bord du compte actif, sinon l'état qui l'empêche. */
-export default function MeSection({ player, active, catalog, meta, onSettings, onNavigate, onSearch }: Props) {
+export default function MeSection({ player, active, catalog, meta, onSettings, onNavigate, onSearch, onMatch }: Props) {
   const state = (card: ReactNode) => (
     <>
       <DashTop />
@@ -102,7 +104,7 @@ export default function MeSection({ player, active, catalog, meta, onSettings, o
   const source = player.me?.source === "client" ? t("profile.sourceClient") : t("profile.sourceMine");
   return (
     <HistoryProvider puuid={profile.puuid}>
-      <Dashboard key={profile.puuid} profile={profile} catalog={catalog} source={source} meta={meta} onNavigate={onNavigate} onSearch={onSearch} onRefresh={player.reload} />
+      <Dashboard key={profile.puuid} profile={profile} catalog={catalog} source={source} meta={meta} onNavigate={onNavigate} onSearch={onSearch} onMatch={onMatch} onRefresh={player.reload} />
     </HistoryProvider>
   );
 }

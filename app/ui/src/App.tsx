@@ -4,6 +4,7 @@ import { AccountsContext, useAccountsSource } from "./account";
 import { useBridge } from "./bridge";
 import Backdrop from "./components/Backdrop";
 import Header from "./components/Header";
+import type { OpenMatch } from "./components/match/match-data";
 import Sidebar from "./components/nav/Sidebar";
 import { addRecent, sameId } from "./components/search/recent";
 import TopBar from "./components/search/TopBar";
@@ -27,6 +28,7 @@ export default function App({ initialTab = "home" }: { initialTab?: Tab }) {
   const [playerUsed, setPlayerUsed] = useState(usesPlayer(initialTab));
   const [championId, setChampionId] = useState<number | null>(null);
   const [friend, setFriend] = useState<RiotId | null>(null);
+  const [match, setMatch] = useState<OpenMatch | null>(null);
   // Comptes liés : le compte client est lié à la connexion, d'où la relecture quand l'état du client change.
   const accounts = useAccountsSource(bridge, state?.lcu ?? "unknown");
   const accountMe = useMemo<MyRiotId | null | undefined>(() => {
@@ -46,6 +48,7 @@ export default function App({ initialTab = "home" }: { initialTab?: Tab }) {
     if (prevKey.current !== undefined && prevKey.current !== activeKey) {
       setSwitches((n) => n + 1);
       setFriend(null);
+      setMatch(null);
     }
     prevKey.current = activeKey;
   }, [accounts.state, activeKey]);
@@ -62,8 +65,8 @@ export default function App({ initialTab = "home" }: { initialTab?: Tab }) {
   // L'historique suit l'écran affiché, après rendu : « chercher puis ouvrir » ne fait qu'une entrée.
   const [history, setHistory] = useState(() => navHistory.start({ tab: initialTab, championId: null, friend: null }));
   useEffect(() => {
-    setHistory((h) => navHistory.push(h, { tab, championId, friend }));
-  }, [tab, championId, friend]);
+    setHistory((h) => navHistory.push(h, { tab, championId, friend, match }));
+  }, [tab, championId, friend, match]);
   const [reloads, setReloads] = useState(0);
   // Seul un joueur que le serveur a trouvé entre dans les recherches récentes.
   useEffect(() => {
@@ -99,6 +102,8 @@ export default function App({ initialTab = "home" }: { initialTab?: Tab }) {
   // en sortir ramène à l'Accueil seulement si on est encore sur la Sélection, pour
   // ne pas arracher quelqu'un qui est parti lire son Profil ou ses Réglages.
   const onTab = (t: Tab) => {
+    // Changer d'écran referme la partie ouverte : « Historique » montre la liste.
+    setMatch(null);
     // L'Accueil montre toujours mon profil : l'ami cherché n'y suit pas.
     if (t === "home") setFriend(null);
     if (usesPlayer(t)) setPlayerUsed(true);
@@ -115,6 +120,7 @@ export default function App({ initialTab = "home" }: { initialTab?: Tab }) {
     setTab(entry.tab);
     setChampionId(entry.championId);
     setFriend(entry.friend);
+    setMatch(entry.match ?? null);
   };
   const reload = () => {
     // Les Réglages ne se rechargent pas : la saisie non enregistrée serait perdue.
@@ -157,6 +163,11 @@ export default function App({ initialTab = "home" }: { initialTab?: Tab }) {
     onChampion: (id: number) => {
       setChampionId(id);
       onTab("champion");
+    },
+    match,
+    onMatch: (m: OpenMatch | null) => {
+      if (m && tab !== "history") onTab("history");
+      setMatch(m);
     },
     onNavigate: (id: string) => {
       const known = TABS.find((def) => def.id === id);

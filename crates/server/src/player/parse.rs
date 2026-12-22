@@ -1,7 +1,7 @@
 //! match-v5 body → [`MatchSummary`] (what the history shows, ~3 KB instead
 //! of ~30 KB of raw JSON).
 
-use hpl_shared::{MatchParticipant, MatchSummary, Role};
+use hpl_shared::{MatchParticipant, MatchSummary, MatchTeam, Role};
 use serde_json::Value;
 
 fn u32_of(v: &Value) -> u32 {
@@ -94,6 +94,28 @@ fn participant(p: &Value) -> Option<MatchParticipant> {
     })
 }
 
+fn team(t: &Value) -> Option<MatchTeam> {
+    let team_id = u32_of(&t["teamId"]);
+    let kills = |name: &str| u32_of(&t["objectives"][name]["kills"]);
+    (team_id != 0).then(|| MatchTeam {
+        team_id,
+        // "No ban" is -1, which `u32_of` turns into 0.
+        bans: t["bans"]
+            .as_array()
+            .into_iter()
+            .flatten()
+            .map(|b| u32_of(&b["championId"]))
+            .filter(|&id| id != 0)
+            .collect(),
+        towers: kills("tower"),
+        inhibitors: kills("inhibitor"),
+        dragons: kills("dragon"),
+        barons: kills("baron"),
+        heralds: kills("riftHerald"),
+        grubs: kills("horde"),
+    })
+}
+
 /// `None` when the body has no match id or no readable participant.
 pub fn parse_match(m: &Value) -> Option<MatchSummary> {
     let match_id = m["metadata"]["matchId"].as_str()?.to_string();
@@ -125,6 +147,12 @@ pub fn parse_match(m: &Value) -> Option<MatchSummary> {
         duration_s: u32::try_from(duration_s).unwrap_or(u32::MAX),
         remake,
         participants,
+        teams: info["teams"]
+            .as_array()
+            .into_iter()
+            .flatten()
+            .filter_map(team)
+            .collect(),
     })
 }
 
@@ -135,6 +163,48 @@ mod tests {
 
     pub(crate) fn full() -> Value {
         serde_json::from_str(include_str!("../../tests/fixtures/match_full.json")).unwrap()
+    }
+
+    #[test]
+    fn parses_team_bans_and_objectives() {
+        let mut m = full();
+        m["info"]["teams"] = json!([
+            {"teamId": 100, "bans": [{"championId": 157, "pickTurn": 1}, {"championId": -1, "pickTurn": 2}],
+             "objectives": {"tower": {"kills": 9}, "inhibitor": {"kills": 2}, "dragon": {"kills": 3},
+                            "baron": {"kills": 1}, "riftHerald": {"kills": 1}, "horde": {"kills": 4}}},
+            {"teamId": 200, "bans": [], "objectives": {"tower": {"kills": 1}}}
+        ]);
+        let s = parse_match(&m).unwrap();
+        assert_eq!(s.teams.len(), 2);
+        let blue = &s.teams[0];
+        assert_eq!(blue.team_id, 100);
+        // "No ban" (-1) is dropped.
+        assert_eq!(blue.bans, [157]);
+        assert_eq!(
+            (
+                blue.towers,
+                blue.inhibitors,
+                blue.dragons,
+                blue.barons,
+                blue.heralds,
+                blue.grubs
+            ),
+            (9, 2, 3, 1, 1, 4)
+        );
+        assert_eq!((s.teams[1].towers, s.teams[1].dragons), (1, 0));
+    }
+
+    #[test]
+    fn missing_teams_stay_empty_and_old_summaries_still_load() {
+        let mut m = full();
+        m["info"].as_object_mut().unwrap().remove("teams");
+        let s = parse_match(&m).unwrap();
+        assert!(s.teams.is_empty());
+        // A body stored before the field existed.
+        let mut old = serde_json::to_value(&s).unwrap();
+        old.as_object_mut().unwrap().remove("teams");
+        let back: MatchSummary = serde_json::from_value(old).unwrap();
+        assert!(back.teams.is_empty());
     }
 
     #[test]

@@ -19,6 +19,8 @@ const props = (over: Partial<AppState> = {}): TabProps => ({
   onNavigate: vi.fn(),
   championId: null,
   onChampion: vi.fn(),
+  match: null,
+  onMatch: vi.fn(),
 });
 
 function setup(bridge: FakeBridge = fakeBridge(null), over: Partial<AppState> = {}) {

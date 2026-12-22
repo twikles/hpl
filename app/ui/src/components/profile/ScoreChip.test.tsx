@@ -1,5 +1,4 @@
 import { render, screen } from "@testing-library/react";
-import userEvent from "@testing-library/user-event";
 import { describe, expect, it } from "vitest";
 import { ME_PUUID, sampleCatalog, sampleHistory, withScores } from "../../fixtures";
 import MatchRow from "./MatchRow";
@@ -18,14 +17,14 @@ describe("note par partie", () => {
     const m = h.matches[0]!;
     const { rerender } = render(
       <ul>
-        <MatchRow match={m} puuid={ME_PUUID} catalog={sampleCatalog()} index={0} scores={h.scores[0]!.players} />
+        <MatchRow match={m} puuid={ME_PUUID} catalog={sampleCatalog()} index={0} onOpen={() => {}} scores={h.scores[0]!.players} />
       </ul>,
     );
     expect(screen.getByText("Note 60 sur 100")).toBeInTheDocument();
     expect(screen.getByText("MVP")).toBeInTheDocument();
     rerender(
       <ul>
-        <MatchRow match={m} puuid={ME_PUUID} catalog={sampleCatalog()} index={0} />
+        <MatchRow match={m} puuid={ME_PUUID} catalog={sampleCatalog()} index={0} onOpen={() => {}} />
       </ul>,
     );
     expect(screen.queryByText("MVP")).not.toBeInTheDocument();
@@ -37,22 +36,11 @@ describe("note par partie", () => {
     const players = h.scores[0]!.players.map((p) => (p.puuid === ME_PUUID ? { ...p, badge: "ace" as const } : p));
     render(
       <ul>
-        <MatchRow match={h.matches[0]!} puuid={ME_PUUID} catalog={sampleCatalog()} index={0} scores={players} />
+        <MatchRow match={h.matches[0]!} puuid={ME_PUUID} catalog={sampleCatalog()} index={0} onOpen={() => {}} scores={players} />
       </ul>,
     );
     expect(screen.getByText("ACE")).toBeInTheDocument();
     expect(screen.queryByText("MVP")).not.toBeInTheDocument();
   });
 
-  it("détail de la partie : colonne « Note » pour chaque joueur", async () => {
-    const h = withScores(sampleHistory(0, ME_PUUID));
-    render(
-      <ul>
-        <MatchRow match={h.matches[0]!} puuid={ME_PUUID} catalog={sampleCatalog()} index={0} scores={h.scores[0]!.players} />
-      </ul>,
-    );
-    await userEvent.click(screen.getByRole("button", { expanded: false }));
-    expect(screen.getAllByRole("columnheader", { name: "Note", hidden: true })).toHaveLength(2);
-    expect(screen.getAllByText(/^Note \d+ sur 100$/)).toHaveLength(1 + 10);
-  });
 });

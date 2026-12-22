@@ -11,6 +11,7 @@ import type { Role } from "../../../generated/Role";
 import { t, type TKey } from "../../../i18n";
 import { championName, profileIconUrl } from "../../../profile-format";
 import GameIcon from "../../GameIcon";
+import type { OpenMatch } from "../../match/match-data";
 import { bestMoments, championResults, recentMatches, roleResults, strongPoint } from "../../profile/dashboard-format";
 import TileGrid from "../../profile/Tiles";
 import { buildTiles, gamesOf, MIN_GAMES, WINDOW } from "../../profile/tiles-format";
@@ -47,12 +48,14 @@ interface Props {
   meta: ReactNode;
   onNavigate(tab: string): void;
   onSearch(id: RiotId): void;
+  /** Ouvre le détail d'une partie. */
+  onMatch(match: OpenMatch): void;
   /** Redemande le profil (bouton « Actualiser »). */
   onRefresh(): void;
 }
 
 /** Tableau de bord : l'historique déjà demandé, le profil, la méta, et la saison importée pour les champions et les rôles. */
-export default function Dashboard({ profile, catalog, source, meta, onNavigate, onSearch, onRefresh }: Props) {
+export default function Dashboard({ profile, catalog, source, meta, onNavigate, onSearch, onRefresh, onMatch }: Props) {
   const { queue, setQueue } = useFilters();
   const [role, setRole] = useState<Role | null>(null);
   const history = useRecentWindow(profile.puuid);
@@ -202,7 +205,8 @@ export default function Dashboard({ profile, catalog, source, meta, onNavigate, 
                 puuid={puuid}
                 lp={lp && "points" in lp ? lp.points : []}
                 catalog={catalog}
-                onOpen={() => onNavigate("history")}
+                onOpen={(m) => onMatch({ match: m, puuid, scores: ready.scores.find((x) => x.matchId === m.matchId)?.players })}
+                onAll={() => onNavigate("history")}
               />
               <DashChampions
                 {...champions}

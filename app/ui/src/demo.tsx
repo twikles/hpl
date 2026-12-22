@@ -225,7 +225,12 @@ const demo: Bridge = {
       const axes = { combat: 62, survival: 55, vision: 80 + (i % 5) * 4, objectives: 48, farm: 58 };
       return {
         matchId: m.matchId,
-        players: [{ puuid, score: pts / 10, points: pts, rank: pts > 90 ? 1 : 2 + (i % 8), axes, bestOfTeam: pts > 90, badge: pts > 90 ? ("mvp" as const) : null }],
+        players: m.participants.map((p, k) => {
+          const mine = p.puuid === puuid;
+          const n = mine ? pts : 34 + ((k * 13 + i * 7) % 55);
+          const badge = mine && pts > 90 ? ("mvp" as const) : k === 7 ? ("ace" as const) : null;
+          return { puuid: p.puuid, score: n / 10, points: n, rank: mine && pts > 90 ? 1 : k + 1, axes, bestOfTeam: mine && pts > 90, badge };
+        }),
       };
     });
     return wait(start ? 800 : 400, page);
