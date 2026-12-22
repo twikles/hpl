@@ -126,3 +126,13 @@ describe("pont Tauri : évènements", () => {
     ]);
   });
 });
+
+describe("récap de fin de partie", () => {
+  it("get_recap sans argument, évènement hpl://recap", async () => {
+    listen.mockResolvedValue(() => {});
+    await bridge.getRecap();
+    bridge.onRecap(() => {});
+    expect(invoke.mock.calls).toEqual([["get_recap"]]);
+    expect(listen).toHaveBeenCalledWith("hpl://recap", expect.any(Function));
+  });
+});

@@ -23,6 +23,7 @@ import {
   sampleLabels,
   sampleLp,
   sampleProfile,
+  sampleRecap,
   sampleSettings,
   sampleState,
   sampleStats,
@@ -43,6 +44,7 @@ const states: Record<string, AppState> = {
   disconnected: sampleState({ lcu: "disconnected", selection: null, stats: null, labels: null }),
   waiting: sampleState({ lcu: "connected", selection: null, stats: null, labels: null }),
   idle: sampleState({ lcu: "connected", phase: "idle", selection: null, stats: null, labels: null }),
+  recap: sampleState({ lcu: "connected", phase: "idle", selection: null, stats: null, labels: null }),
 };
 
 let settings = sampleSettings();
@@ -53,6 +55,10 @@ const push = (over: Partial<AppState>) => {
   listeners.forEach((cb) => cb(state));
 };
 const demo: Bridge = {
+  onRecap: () => () => {},
+  getRecap: async () => (scenario === "recap"
+      ? sampleRecap({ lp: { before: { tier: "EMERALD", division: "II", lp: 46 }, after: { tier: "EMERALD", division: "II", lp: 64 }, delta: 18 } })
+      : null),
   onState(cb) {
     listeners.add(cb);
     cb(state);

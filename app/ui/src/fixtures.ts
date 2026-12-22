@@ -1,3 +1,4 @@
+import type { Recap } from "./generated/Recap";
 // Données d'exemple réalistes, partagées par les tests et la page de démo (`demo.html`).
 // Non importé par `main.tsx` : absent du build de production.
 import type { AppState } from "./generated/AppState";
@@ -571,5 +572,28 @@ export const sampleLiveDetails = (over: Partial<LiveDetails> = {}): LiveDetails 
     flex: null,
     mastery: { level: 7, points: 123_456 },
   })),
+  ...over,
+});
+
+export const sampleRecap = (over: Partial<Recap> = {}): Recap => ({
+  gameId: 7000000001,
+  queueId: 420,
+  win: true,
+  remake: false,
+  custom: false,
+  durationS: 1835,
+  championId: 99,
+  gameName: "Lavande",
+  tagLine: "EUW",
+  kills: 8,
+  deaths: 2,
+  assists: 11,
+  cs: 192,
+  gold: 13250,
+  damage: 28100,
+  visionScore: 23,
+  level: 16,
+  items: [3157, 3020],
+  lp: null,
   ...over,
 });

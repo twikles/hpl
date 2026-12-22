@@ -1,0 +1,195 @@
+import { act, render, screen, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { describe, expect, it, vi } from "vitest";
+import { BridgeContext } from "../bridge";
+import { sampleCatalog, sampleHistory, sampleRecap, sampleState } from "../fixtures";
+import type { AppState } from "../generated/AppState";
+import type { PlayerScore } from "../generated/PlayerScore";
+import type { TabProps } from "../tabs";
+import { fakeBridge, type FakeBridge } from "../testing";
+import Recap from "./Recap";
+
+const props = (over: Partial<AppState> = {}): TabProps => ({
+  state: sampleState({ lcu: "connected", phase: "idle", selection: null, ...over }),
+  player: null as never,
+  catalog: sampleCatalog(),
+  onSearch: vi.fn(),
+  onBack: vi.fn(),
+  onSettings: vi.fn(),
+  onNavigate: vi.fn(),
+  championId: null,
+  onChampion: vi.fn(),
+});
+
+function setup(bridge: FakeBridge = fakeBridge(null), over: Partial<AppState> = {}) {
+  render(
+    <BridgeContext.Provider value={bridge}>
+      <Recap {...props(over)} />
+    </BridgeContext.Provider>,
+  );
+  return bridge;
+}
+
+const stat = (label: string) => screen.getByText(label, { selector: "dt" }).parentElement!;
+
+const score: PlayerScore = {
+  puuid: "puuid-me",
+  score: 7.8,
+  points: 78,
+  rank: 3,
+  axes: { combat: null, survival: null, vision: null, objectives: null, farm: null },
+  bestOfTeam: false,
+  badge: null,
+};
+
+const withScore = (bridge: FakeBridge, matchId: string) =>
+  bridge.getHistory.mockImplementation((puuid, start) =>
+    Promise.resolve({ ...sampleHistory(start, puuid), scores: [{ matchId, players: [score] }] }),
+  );
+
+describe("Récap", () => {
+  it("vide hors partie, puis rempli par l'évènement, puis vidé", async () => {
+    const bridge = setup();
+    expect(await screen.findByText("Le récap s'affiche à la fin d'une partie.")).toBeInTheDocument();
+    act(() => bridge.emitRecap(sampleRecap()));
+    expect(screen.getByText("Victoire")).toBeInTheDocument();
+    expect(screen.getByText("Classée solo/duo · 30:35")).toBeInTheDocument();
+    expect(within(stat("Éliminations / morts / assistances")).getByText("8 / 2 / 11")).toBeInTheDocument();
+    expect(within(stat("Éliminations / morts / assistances")).getByText("KDA 9,50")).toBeInTheDocument();
+    expect(within(stat("Sbires")).getByText("6,3 par minute")).toBeInTheDocument();
+    expect(within(stat("Or")).getByText(/13.250/)).toBeInTheDocument();
+    expect(within(screen.getByRole("region", { name: "Objets" })).getAllByRole("listitem")).toHaveLength(2);
+    act(() => bridge.emitRecap(null));
+    expect(screen.getByText("Le récap s'affiche à la fin d'une partie.")).toBeInTheDocument();
+  });
+
+  it("en fin de partie sans chiffres, le dit sans inventer", async () => {
+    setup(fakeBridge(null), { phase: "endOfGame" });
+    expect(await screen.findByText("Les chiffres de la partie ne sont pas encore disponibles.")).toBeInTheDocument();
+  });
+
+  it("un chiffre absent reste un tiret, jamais zéro", async () => {
+    const bridge = fakeBridge(null);
+    bridge.getRecap.mockResolvedValue(sampleRecap({ win: null, gold: null, cs: null, kills: null }));
+    setup(bridge);
+    expect(await screen.findByText("Résultat inconnu")).toBeInTheDocument();
+    for (const label of ["Or", "Sbires", "Éliminations / morts / assistances"]) {
+      expect(within(stat(label)).getByText("\u2014")).toBeInTheDocument();
+    }
+  });
+
+  it("défaite en couleur neutre, partie annulée sans note", async () => {
+    const bridge = setup();
+    act(() => bridge.emitRecap(sampleRecap({ win: false })));
+    expect(screen.getByText("Défaite")).not.toHaveClass("win");
+    act(() => bridge.emitRecap(sampleRecap({ win: null, remake: true, gameId: 2 })));
+    expect(screen.getByText("Partie annulée")).toBeInTheDocument();
+    expect(screen.queryByRole("region", { name: "Note de la partie" })).not.toBeInTheDocument();
+  });
+
+  it("affiche la note de la partie retrouvée dans l'historique", async () => {
+    const bridge = fakeBridge(null);
+    withScore(bridge, "EUW1_7000000001");
+    bridge.getRecap.mockResolvedValue(sampleRecap());
+    setup(bridge);
+    expect(await screen.findByText("3e de la partie")).toBeInTheDocument();
+    expect(screen.getByText("78")).toBeInTheDocument();
+    expect(bridge.getProfile).toHaveBeenCalledWith("Lavande", "EUW");
+    expect(bridge.getHistory).toHaveBeenCalledTimes(1);
+    // La partie attendue est donnée au serveur, pour qu'il ne réponde pas avec son cache.
+    expect(bridge.getHistory).toHaveBeenCalledWith("puuid-me", 0, null, 7000000001);
+  });
+
+  it("partie pas encore chez Riot : message, puis Réessayer", async () => {
+    const bridge = fakeBridge(null);
+    withScore(bridge, "EUW1_17000000001"); // un autre id qui finit par les mêmes chiffres
+    bridge.getRecap.mockResolvedValue(sampleRecap());
+    setup(bridge);
+    expect(await screen.findByText(/La note n'est pas encore disponible/)).toBeInTheDocument();
+    expect(bridge.getHistory).toHaveBeenCalledTimes(1);
+    withScore(bridge, "EUW1_7000000001");
+    await userEvent.click(screen.getByRole("button", { name: "Réessayer" }));
+    expect(await screen.findByText("78")).toBeInTheDocument();
+  });
+
+  it("la réponse tardive de getRecap n'écrase pas l'évènement", async () => {
+    const bridge = fakeBridge(null);
+    let answer!: (r: null) => void;
+    bridge.getRecap.mockImplementation(() => new Promise((resolve) => (answer = resolve)));
+    setup(bridge);
+    act(() => bridge.emitRecap(sampleRecap()));
+    await act(async () => answer(null));
+    expect(screen.getByText("Victoire")).toBeInTheDocument();
+  });
+
+  it("premier de la partie : « 1er », pas « 1e »", async () => {
+    const bridge = fakeBridge(null);
+    bridge.getHistory.mockImplementation((puuid, start) =>
+      Promise.resolve({ ...sampleHistory(start, puuid), scores: [{ matchId: "EUW1_7000000001", players: [{ ...score, rank: 1 }] }] }),
+    );
+    bridge.getRecap.mockResolvedValue(sampleRecap());
+    setup(bridge);
+    expect(await screen.findByText("1er de la partie")).toBeInTheDocument();
+  });
+
+  it("partie personnalisée ou d'entraînement : message adapté, aucune demande de note", async () => {
+    const bridge = setup(fakeBridge(null), { phase: "endOfGame", queueId: 3140 });
+    expect(await screen.findByText(/pas donné de récap pour cette partie personnalisée/)).toBeInTheDocument();
+    act(() => bridge.emitRecap(sampleRecap({ custom: true })));
+    expect(screen.getByText("Pas de note pour une partie personnalisée ou d'entraînement.")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Réessayer" })).not.toBeInTheDocument();
+    expect(bridge.getHistory).not.toHaveBeenCalled();
+  });
+
+  it("accessibilité : un titre de page même sans récap", async () => {
+    setup();
+    expect(await screen.findByRole("heading", { level: 1, name: "Récap de la partie" })).toBeInTheDocument();
+  });
+
+  it("accessibilité : la note est annoncée, et « Réessayer » garde le focus", async () => {
+    const bridge = fakeBridge(null);
+    withScore(bridge, "EUW1_1");
+    bridge.getRecap.mockResolvedValue(sampleRecap());
+    setup(bridge);
+    const button = await screen.findByRole("button", { name: "Réessayer" });
+    withScore(bridge, "EUW1_7000000001");
+    button.focus();
+    await userEvent.keyboard("{Enter}");
+    const note = await screen.findByText("3e de la partie");
+    expect(note.closest('[role="status"]')).not.toBeNull();
+    expect(screen.getByRole("region", { name: "Note de la partie" })).toContainElement(document.activeElement as HTMLElement);
+    expect(document.activeElement).not.toBe(document.body);
+  });
+
+  it("accessibilité : un chiffre absent se lit « inconnu »", async () => {
+    const bridge = fakeBridge(null);
+    bridge.getRecap.mockResolvedValue(sampleRecap({ gold: null }));
+    setup(bridge);
+    await screen.findByText("Victoire");
+    expect(within(stat("Or")).getByText("inconnu")).toHaveClass("sr-only");
+    expect(within(stat("Or")).getByText("\u2014")).toHaveAttribute("aria-hidden", "true");
+  });
+
+  it("montre les LP gagnés ou perdus avec le rang avant et après, sans rouge ni accent sur une perte", async () => {
+    const bridge = setup();
+    const gold = (division: string, lp: number) => ({ tier: "GOLD", division, lp });
+    act(() => bridge.emitRecap(sampleRecap()));
+    expect(screen.queryByRole("region", { name: "Points de ligue" })).not.toBeInTheDocument();
+    act(() => bridge.emitRecap(sampleRecap({ lp: { before: gold("II", 90), after: gold("I", 8), delta: 18 } })));
+    const card = screen.getByRole("region", { name: "Points de ligue" });
+    expect(card.textContent).toContain("+18\u00a0LP");
+    expect(card.textContent).toContain("Or II · 90\u00a0LP \u2192puis Or I · 8\u00a0LP");
+    expect(within(card).getByText(/^\+18/)).toHaveClass("win");
+    act(() => bridge.emitRecap(sampleRecap({ lp: { before: gold("I", 20), after: gold("I", 5), delta: -15 } })));
+    expect(within(screen.getByRole("region", { name: "Points de ligue" })).getByText(/^\u221215/)).not.toHaveClass("win");
+  });
+
+  it("accessibilité : la flèche entre les deux rangs se lit « puis »", async () => {
+    const bridge = setup();
+    const gold = (lp: number) => ({ tier: "GOLD", division: "II", lp });
+    act(() => bridge.emitRecap(sampleRecap({ lp: { before: gold(40), after: gold(58), delta: 18 } })));
+    const card = screen.getByRole("region", { name: "Points de ligue" });
+    expect(within(card).getByText("\u2192")).toHaveAttribute("aria-hidden", "true");
+    expect(within(card).getByText("puis")).toHaveClass("sr-only");
+  });
+});

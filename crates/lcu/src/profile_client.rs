@@ -129,10 +129,25 @@ impl ProfileClient {
         count: u32,
         queue: Option<u32>,
     ) -> Result<HistoryPage, ProfileErrorKind> {
+        self.history_expecting(puuid, start, count, queue, None)
+            .await
+    }
+
+    /// History right after the game `expect`: the server does not answer from
+    /// a cache that lacks it (bounded on its side).
+    pub async fn history_expecting(
+        &self,
+        puuid: &str,
+        start: u32,
+        count: u32,
+        queue: Option<u32>,
+        expect: Option<u64>,
+    ) -> Result<HistoryPage, ProfileErrorKind> {
         let queue = queue.map_or(String::new(), |q| format!("&queue={q}"));
+        let expect = expect.map_or(String::new(), |g| format!("&expect={g}"));
         self.get(
             &["v1", "history", puuid],
-            &format!("start={start}&count={count}{queue}"),
+            &format!("start={start}&count={count}{queue}{expect}"),
         )
         .await
     }
