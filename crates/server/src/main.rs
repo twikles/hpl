@@ -247,24 +247,34 @@ async fn main() {
     tracing::info!("HPL serveur à l'écoute sur 0.0.0.0:{port}");
 
     let token = cancel.clone();
-    let served = axum::serve(listener, app)
-        .with_graceful_shutdown(async move {
-            shutdown_signal().await;
-            tracing::info!("arrêt demandé");
-            token.cancel();
-        })
-        .await;
-    if let Err(e) = served {
-        tracing::error!("erreur serveur HTTP : {e}");
+    let server = axum::serve(listener, app).with_graceful_shutdown(async move {
+        shutdown_signal().await;
+        tracing::info!("arrêt demandé");
+        token.cancel();
+    });
+    // Arrêt borné : une requête ou une tâche qui attend Riot ne doit pas
+    // retenir le redémarrage jusqu'à ce que systemd tue le service.
+    let drain = async {
+        if let Err(e) = server.await {
+            tracing::error!("erreur serveur HTTP : {e}");
+        }
+        cancel.cancel();
+        if let Some(t) = crawler_task {
+            let _ = t.await;
+        }
+        if let Some(t) = ladder_task {
+            let _ = t.await;
+        }
+        let _ = lp_task.await;
+        let _ = season_task.await;
+    };
+    let deadline = async {
+        cancel.cancelled().await;
+        tokio::time::sleep(std::time::Duration::from_secs(10)).await;
+    };
+    tokio::select! {
+        () = drain => {}
+        () = deadline => tracing::warn!("arrêt forcé après 10 s"),
     }
-    cancel.cancel();
-    if let Some(t) = crawler_task {
-        let _ = t.await;
-    }
-    if let Some(t) = ladder_task {
-        let _ = t.await;
-    }
-    let _ = lp_task.await;
-    let _ = season_task.await;
     tracing::info!("arrêt terminé");
 }
