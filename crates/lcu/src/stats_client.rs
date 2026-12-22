@@ -5,8 +5,10 @@ use std::future::Future;
 use std::sync::{Arc, RwLock};
 use std::time::Duration;
 
-const REQUEST_TIMEOUT: Duration = Duration::from_secs(5);
-const CONNECT_TIMEOUT: Duration = Duration::from_secs(2);
+const REQUEST_TIMEOUT: Duration = Duration::from_secs(20);
+// Serveur public derrière un relais : la connexion (TCP + TLS, plusieurs
+// adresses essayées à tour de rôle) demande plus que sur un réseau local.
+const CONNECT_TIMEOUT: Duration = Duration::from_secs(12);
 
 #[derive(thiserror::Error, Debug, Clone, Copy, PartialEq, Eq)]
 #[error("{0:?}")]
