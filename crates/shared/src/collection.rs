@@ -34,6 +34,16 @@ pub struct CollectionChampion {
     pub acquired_at_ms: Option<u64>,
 }
 
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Eq, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export, export_to = "../../../app/ui/src/generated/")]
+pub struct CollectionWard {
+    pub id: u32,
+    /// Name in the client's language.
+    pub name: String,
+    pub owned: bool,
+}
+
 /// A skin other than the champion's default look.
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Eq, TS)]
 #[serde(rename_all = "camelCase")]
@@ -75,6 +85,10 @@ pub struct Collection {
     pub riot_id: Option<RiotId>,
     pub champions: Vec<CollectionChampion>,
     pub skins: Vec<CollectionSkin>,
+    /// Ward skins; `None` when the client did not give the list (or for a copy
+    /// kept before they were read).
+    #[serde(default)]
+    pub wards: Option<Vec<CollectionWard>>,
 }
 
 /// Why the collection shown is not a fresh read.

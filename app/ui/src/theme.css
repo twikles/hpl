@@ -2342,3 +2342,67 @@ button.gd-name:hover { color: var(--acc); }
   .sx-card { max-height: 180px; }
   .sx-grid { grid-template-columns: 340px minmax(0, 1fr) 300px; }
 }
+/* Collection : wards. */
+.col-wards { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 0.72em; margin: 0; padding: 0; list-style: none; }
+.col-ward { position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 0.6em; aspect-ratio: 1; padding: 0.8em; border: 1px solid var(--line2); border-radius: 0.72em; background: var(--panel); color: var(--acc); text-align: center; }
+.col-ward strong { color: var(--text); font-size: 0.93em; line-height: 1.25; overflow-wrap: anywhere; }
+.col-ward.missing { background: transparent; color: var(--muted); }
+.col-ward.missing strong { color: var(--muted); }
+
+/* Matchups. */
+.mu-body { display: flex; flex-direction: column; align-items: center; gap: 20px; width: min(760px, 100%); margin: 0 auto; }
+.mu-slots { display: flex; align-items: center; justify-content: center; gap: 36px; }
+.mu-slot { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; width: 150px; height: 150px; border: 1px solid var(--line2); border-radius: 14px; background: var(--panel); color: var(--text); font-size: 13px; font-weight: 700; }
+.mu-slot.empty { border-style: dashed; border-color: var(--acc-35); color: var(--text2); }
+.mu-slot:hover { border-color: var(--acc); }
+.mu-mark { color: var(--acc); font-size: 44px; line-height: 1; }
+.mu-face { display: block; width: 84px; height: 84px; border-radius: 12px; overflow: hidden; background: var(--line); }
+.mu-face, .mu-chip-face, .mu-picker-list button > span:first-child { display: grid; place-items: center; overflow: hidden; }
+.mu-face img, .mu-chip-face img, .mu-picker-list img { width: 100%; height: 100%; object-fit: cover; }
+.mu-versus { color: var(--acc); }
+.mu-duel { display: flex; flex-direction: column; align-items: center; gap: 10px; width: 100%; padding: 16px 20px; border: 1px solid var(--line2); border-radius: 12px; background: var(--panel); }
+.mu-duel p { margin: 0; }
+.mu-rates { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 24px; width: 100%; }
+.mu-rates p { display: flex; flex-direction: column; align-items: center; gap: 2px; color: var(--text2); }
+.mu-rates strong { font-size: 26px; font-variant-numeric: tabular-nums; }
+.mu-rates p.up { color: var(--acc); }
+.mu-rates .mu-mid strong { color: var(--text); font-size: 13px; }
+.mu-rates small { color: var(--muted); font-size: 11px; }
+.mu-bar { display: block; width: 100%; height: 6px; border-radius: 3px; overflow: hidden; background: var(--line2); }
+.mu-bar span { display: block; height: 100%; background: var(--acc); }
+.mu-chips { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; margin: 0; padding: 0; list-style: none; }
+.mu-chips button { display: flex; align-items: center; gap: 8px; min-height: 36px; padding: 4px 12px 4px 4px; border: 1px solid var(--line2); border-radius: 18px; background: var(--panel); color: var(--text); font-size: 12px; font-weight: 700; }
+.mu-chips button[aria-pressed="true"] { border-color: var(--acc); background: var(--panel2); }
+.mu-chips small { color: var(--muted); font-weight: 600; }
+.mu-chip-face { width: 28px; height: 28px; border-radius: 50%; background: var(--line); font-size: 10px; }
+.mu-note { text-align: center; }
+.mu-picker { height: min(620px, 100%); }
+.mu-picker-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.mu-picker-search { height: 36px; flex: none; padding: 0 10px; border: 1px solid var(--field-line); border-radius: 8px; background: var(--panel); color: var(--text); font: inherit; }
+.mu-picker-list { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 4px; margin: 0; padding: 0; overflow-y: auto; min-height: 0; list-style: none; }
+.mu-picker-list button { display: flex; align-items: center; gap: 8px; width: 100%; min-height: 40px; padding: 4px 6px; border: 0; border-radius: 8px; background: transparent; color: var(--text); font-size: 12px; text-align: left; }
+.mu-picker-list button:hover, .mu-picker-list button:focus-visible { background: var(--panel2); }
+.mu-picker-list button > span:first-child { flex: none; width: 30px; height: 30px; border-radius: 6px; background: var(--line); font-size: 10px; }
+.palette-matchups:hover { border-color: var(--acc); background: var(--panel); }
+
+/* Wards et Matchups : survols, apparitions et troncatures (l'animation réduite les coupe). */
+.col-unread { width: 100%; max-width: 76em !important; align-self: center; }
+.col-ward { transition: border-color 160ms var(--ease), transform 160ms var(--ease); }
+.col-ward:hover { border-color: var(--acc); transform: translateY(-2px); }
+.col-ward strong { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
+.col-wards { animation: fade-in 260ms var(--ease) both; }
+.mu-slot, .mu-chips button, .mu-picker-list button, .palette-matchups { transition: border-color 160ms var(--ease), background-color 160ms var(--ease), transform 160ms var(--ease); }
+.mu-slot:hover { transform: translateY(-2px); background: var(--panel2); }
+.mu-chips button:hover { border-color: var(--acc-35); background: var(--panel2); }
+.mu-chips button[aria-pressed="true"] { border-color: var(--acc); background: var(--acc-35); }
+.mu-chips button[aria-pressed="true"] small { color: var(--text); }
+.mu-slot-name, .mu-chip-name, .mu-picker-list button > span:last-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.mu-slot-name { max-width: 130px; }
+.mu-chip-name { max-width: 9em; }
+.mu-picker-list button > span:last-child { min-width: 0; }
+.mu-picker-list button:focus-visible { outline-offset: -2px; }
+.mu-duel { animation: swap-in 240ms var(--ease) both; }
+.mu-bar span { transform-origin: left; animation: grow 500ms var(--ease) both; }
+.mu-chips { animation: fade-in 260ms var(--ease) both; }
+.mu-picker { animation: rise 180ms var(--ease) both; }
+.matchups .page-empty { align-self: stretch; }

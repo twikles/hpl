@@ -182,6 +182,10 @@ export default function App({ initialTab = "home" }: { initialTab?: Tab }) {
       setChampionId(id);
       onTab("champion");
     },
+    onMatchups: (id: number) => {
+      setChampionId(id);
+      onTab("matchups");
+    },
     match,
     onMatch: (m: OpenMatch | null) => {
       if (m && tab !== "history") onTab("history");
@@ -222,6 +226,7 @@ export default function App({ initialTab = "home" }: { initialTab?: Tab }) {
             setFriend(id);
           }}
           onChampion={screenProps.onChampion}
+          onMatchups={screenProps.onMatchups}
         />
       </Header>
       <div className="body">

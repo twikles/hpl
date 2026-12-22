@@ -18,7 +18,7 @@ const props = (over: Partial<AppState> = {}): TabProps => ({
   onSettings: vi.fn(),
   onNavigate: vi.fn(),
   championId: null,
-  onChampion: vi.fn(),
+  onChampion: vi.fn(), onMatchups: vi.fn(),
   match: null,
   onMatch: vi.fn(),
 });

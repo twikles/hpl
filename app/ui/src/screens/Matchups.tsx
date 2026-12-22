@@ -1,0 +1,194 @@
+import { useEffect, useRef, useState } from "react";
+import { useBridge } from "../bridge";
+import { edge } from "../components/champion/Matchups";
+import GameIcon from "../components/GameIcon";
+import Icon from "../components/Icon";
+import ChampionPicker from "../components/matchups/ChampionPicker";
+import EmptyBox from "../components/page/EmptyBox";
+import PageHead from "../components/page/PageHead";
+import RoleFilter from "../components/page/RoleFilter";
+import Skel from "../components/Skeleton";
+import { count, initials, pct, ROLE_LABEL } from "../format";
+import type { MatchupsResponse } from "../generated/MatchupsResponse";
+import type { Role } from "../generated/Role";
+import { t } from "../i18n";
+import { championImage, championName } from "../profile-format";
+import type { TabProps } from "../tabs";
+
+/** Adversaires proposés en puces sous le duel. */
+const CHIPS = 12;
+type Slot = "mine" | "theirs";
+
+/** `undefined` : en cours ; `null` : aucune donnée ; `"failed"` : le serveur n'a pas répondu. */
+function useDuels(championId: number | null, role: Role | null, tier: string | null, max: string | null) {
+  const bridge = useBridge();
+  const [value, setValue] = useState<{ key: string; data: MatchupsResponse | null | "failed" }>();
+  const [attempt, setAttempt] = useState(0);
+  const key = `${championId}/${role}/${tier}/${max}/${attempt}`;
+  useEffect(() => {
+    if (championId === null || tier === null) return;
+    let alive = true;
+    bridge
+      .getChampionMatchups(championId, role, tier, max)
+      .then((data) => alive && setValue({ key, data }))
+      .catch((err: unknown) => {
+        console.error("get_champion_matchups", err);
+        if (alive) setValue({ key, data: err === "not_found" ? null : "failed" });
+      });
+    return () => {
+      alive = false;
+    };
+  }, [bridge, key]);
+  return { duels: value && value.key === key ? value.data : undefined, retry: () => setAttempt((n) => n + 1) };
+}
+
+/** Duel de voie entre deux champions, avec nos chiffres et leur échantillon. */
+export default function Matchups({ state, catalog, championId, onMatchups }: TabProps) {
+  const [other, setOther] = useState<number | null>(null);
+  const [role, setRole] = useState<Role | null>(null);
+  const [picking, setPicking] = useState<Slot | null>(null);
+  const slots = { mine: useRef<HTMLButtonElement>(null), theirs: useRef<HTMLButtonElement>(null) };
+  const theirs = other === championId ? null : other;
+  const { duels, retry } = useDuels(championId, role, state?.bracket ?? null, state?.bracketMax ?? null);
+  const nameOf = (id: number) => championName(catalog, id, "");
+  const face = (id: number, size: string) => (
+    <span className={size} aria-hidden="true">
+      <GameIcon src={championImage(catalog, id, "")} fallback={initials(nameOf(id))} />
+    </span>
+  );
+
+  const close = () => {
+    if (picking) slots[picking].current?.focus();
+    setPicking(null);
+  };
+  const pick = (id: number) => {
+    if (picking === "mine") onMatchups(id);
+    else setOther(id);
+    close();
+  };
+
+  const slot = (which: Slot, id: number | null) => (
+    <button
+      ref={slots[which]}
+      type="button"
+      className={id === null ? "mu-slot empty" : "mu-slot"}
+      aria-label={t("matchups.slot", { slot: t(`matchups.${which}`), name: id === null ? t("matchups.empty") : nameOf(id) })}
+      aria-haspopup="dialog"
+      title={id === null ? undefined : nameOf(id)}
+      onClick={() => setPicking(which)}
+    >
+      {id === null ? <span className="mu-mark">{"?"}</span> : face(id, "mu-face")}
+      <span className="mu-slot-name">{id === null ? t(`matchups.${which}`) : nameOf(id)}</span>
+    </button>
+  );
+
+  const found = typeof duels === "object" && duels !== null ? duels.matchups.find((m) => m.opponentId === theirs) : undefined;
+  const duel = () => {
+    if (championId === null) return <p className="muted mu-note">{t("matchups.chooseBoth")}</p>;
+    if (duels === undefined)
+      return (
+        <div className="mu-duel mu-loading">
+          <p className="sr-only" role="status">
+            {t("matchups.loading")}
+          </p>
+          <Skel w="70%" h={30} r={6} />
+          <Skel w="100%" h={6} r={3} />
+          <Skel w="40%" />
+        </div>
+      );
+    if (duels === "failed")
+      return (
+        <EmptyBox>
+          <p role="alert">{t("matchups.failed")}</p>
+          <button type="button" className="seg wide" onClick={retry}>
+            {t("common.retry")}
+          </button>
+        </EmptyBox>
+      );
+    if (duels === null)
+      return (
+        <EmptyBox>
+          <p role="status">{t("matchups.none")}</p>
+        </EmptyBox>
+      );
+    const chips = duels.matchups.slice(0, CHIPS);
+    return (
+      <>
+        {theirs !== null && (
+          <section key={theirs} className="mu-duel" aria-label={t("matchups.duel", { a: nameOf(championId), b: nameOf(theirs) })}>
+            {found ? (
+              <>
+                <div className="mu-rates">
+                  <p className={found.winRate >= 0.5 ? "up" : undefined}>
+                    <strong>{pct(found.winRate)}</strong>
+                    <small>{t("matchups.winRate")}</small>
+                  </p>
+                  <p className="mu-mid">
+                    <strong>{t("matchups.games", { n: count(found.games) })}</strong>
+                    <small>{edge(found.winRate)}</small>
+                  </p>
+                  <p className={found.winRate < 0.5 ? "up" : undefined}>
+                    <strong>{pct(1 - found.winRate)}</strong>
+                    <small>{t("matchups.winRate")}</small>
+                  </p>
+                </div>
+                <span className="mu-bar" aria-hidden="true">
+                  <span style={{ width: `${found.winRate * 100}%` }} />
+                </span>
+              </>
+            ) : (
+              <p>{t("matchups.few")}</p>
+            )}
+            <small className="muted">
+              {ROLE_LABEL[duels.role]}
+              {" · "}
+              {t("matchups.context", { games: count(duels.games), patch: duels.patch })}
+            </small>
+            {duels.fromPreviousPatch && <small className="muted">{t("matchups.previous")}</small>}
+          </section>
+        )}
+        {chips.length > 0 ? (
+          <ul className="mu-chips" aria-label={t("matchups.known")}>
+            {chips.map((m) => (
+              <li key={m.opponentId}>
+                <button type="button" title={nameOf(m.opponentId)} aria-pressed={m.opponentId === theirs} onClick={() => setOther(m.opponentId)}>
+                  {face(m.opponentId, "mu-chip-face")}
+                  <span className="mu-chip-name">{nameOf(m.opponentId)}</span>
+                  <small>{t("matchups.games", { n: count(m.games) })}</small>
+                </button>
+              </li>
+            ))}
+          </ul>
+        ) : (
+          theirs === null && <p className="muted mu-note">{t("matchups.none")}</p>
+        )}
+      </>
+    );
+  };
+
+  return (
+    <main className="page matchups" aria-label={t("tab.matchups")}>
+      <PageHead icon={<Icon name="versus" size={22} />} title={t("matchups.title")} subtitle={t("matchups.sub")} />
+      <div className="mu-body">
+        <div className="mu-slots">
+          {slot("mine", championId)}
+          <span className="mu-versus" aria-hidden="true">
+            <Icon name="swords" size={34} />
+          </span>
+          {slot("theirs", theirs)}
+        </div>
+        <RoleFilter label={t("matchups.roles")} allLabel={t("matchups.autoRole")} value={role} onChange={setRole} />
+        {duel()}
+      </div>
+      {picking && (
+        <ChampionPicker
+          title={t(`matchups.pick.${picking}`)}
+          catalog={catalog}
+          exclude={picking === "mine" ? theirs : championId}
+          onPick={pick}
+          onClose={close}
+        />
+      )}
+    </main>
+  );
+}

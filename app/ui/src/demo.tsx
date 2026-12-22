@@ -206,6 +206,13 @@ const demo: Bridge = {
       riotId: { gameName: "Lavande", tagLine: "EUW" },
       champions: demoCollection.champions,
       skins: demoCollection.skins,
+      // `?wards=none` : liste non lue.
+      wards:
+        params.get("wards") === "none"
+          ? null
+          : ["Balise par défaut", "Balise hivernale", "Balise étoilée", "Balise des marais", "Balise de brume", "Balise solaire", "Balise d'obsidienne", "Balise aux lanternes de la très longue veillée d'hiver", "Balise corail", "Balise mécanique", "Balise des sables", "Balise astrale", "Balise feuillue", "Balise de cristal"].map(
+              (name, id) => ({ id, name, owned: id % 3 !== 1 }),
+            ),
     } as Collection;
     return wait(200, {
       collection: mode === "none" ? null : collection,
@@ -333,7 +340,16 @@ const demo: Bridge = {
   getDuo: () => wait(200, sampleDuo()),
   getChampionKit: () => wait(100, sampleKit().map((a) => ({ ...a, image: a.key === "P" ? `${DD}/champion/Ahri.png` : `${DD}/spell/Ahri${a.key}.png` }))),
   getChampionPatches: () => Promise.reject("not_found"),
-  getChampionMatchups: () => wait(200, demoMatchups()),
+  // `?duels=slow|none|fail` : chargement, aucune donnée, serveur en erreur.
+  getChampionMatchups: (championId) => {
+    const mode = params.get("duels");
+    if (mode === "slow") return new Promise<never>(() => {});
+    if (mode === "none") return Promise.reject("not_found");
+    if (mode === "fail") return Promise.reject("unreachable");
+    const all = demoMatchups();
+    const other = (m: { opponentId: number }) => m.opponentId !== championId;
+    return wait(200, { ...all, championId, matchups: all.matchups.filter(other), best: all.best.filter(other), worst: all.worst.filter(other) });
+  },
   getChampionAverages: () =>
     wait(200, { championId: 103, role: "mid" as const, patch: "26.10", fromPreviousPatch: false, bracket: "DIAMOND" as const, bracketMax: null, games: 1650, lowData: false, durationS: 1830, kills: 6.4, deaths: 4.9, assists: 7.2, csPerMin: 7.1, goldPerMin: 412, damagePerMin: 760, damageTakenPerMin: 610, visionPerMin: 0.82 }),
   getTierlist: () => wait(300, demoTierlist()),

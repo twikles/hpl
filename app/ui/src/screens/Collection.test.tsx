@@ -69,7 +69,7 @@ describe("Collection : en-tête et bandeau", () => {
     await ready();
     expect(screen.getByRole("heading", { level: 1, name: "Collection" })).toBeInTheDocument();
     const toggle = screen.getByRole("group", { name: "Contenu de la collection" });
-    expect(within(toggle).getAllByRole("button").map((b) => b.textContent)).toEqual(["Skins", "Champions"]);
+    expect(within(toggle).getAllByRole("button").map((b) => b.textContent)).toEqual(["Skins", "Champions", "Wards"]);
     expect(within(toggle).getByRole("button", { name: "Skins" })).toHaveAttribute("aria-pressed", "true");
   });
 
@@ -323,5 +323,40 @@ describe("Collection : états", () => {
     const first = bridge.getCollection.mock.calls.length;
     for (let i = 0; i < 6; i++) await act(() => vi.advanceTimersByTimeAsync(10_000));
     expect(bridge.getCollection.mock.calls.length).toBe(first + 3);
+  });
+});
+
+describe("onglet Wards", () => {
+  const tiles = () => within(screen.getByRole("list", { name: "Wards" })).getAllByRole("listitem");
+  const openWards = async (bridge?: FakeBridge) => {
+    await open(bridge);
+    await userEvent.click(await screen.findByRole("button", { name: "Wards" }));
+  };
+
+  it("possédées sur total, grille, cadenas et état écrit pour les autres", async () => {
+    await openWards();
+    expect(screen.getByRole("status")).toHaveTextContent("2 / 3");
+    expect(tiles().map((li) => li.querySelector("strong")!.textContent)).toEqual(["Balise étoilée", "Balise par défaut", "Balise hivernale"]);
+    const locked = tiles()[2]!;
+    expect(locked).toHaveClass("missing");
+    expect(locked).toHaveTextContent("Non possédée");
+    expect(tiles()[0]).not.toHaveClass("missing");
+  });
+
+  it("recherche sans accents et segment possédées / manquantes", async () => {
+    await openWards();
+    await userEvent.type(screen.getByRole("searchbox", { name: "Rechercher une ward" }), "etoil");
+    expect(tiles()).toHaveLength(1);
+    await userEvent.clear(screen.getByRole("searchbox"));
+    await userEvent.click(screen.getByRole("button", { name: "Manquantes" }));
+    expect(tiles().map((li) => li.querySelector("strong")!.textContent)).toEqual(["Balise hivernale"]);
+    await userEvent.type(screen.getByRole("searchbox"), "zzz");
+    expect(screen.getByText("Aucune ward ne correspond.")).toBeInTheDocument();
+  });
+
+  it("liste non lue : on le dit, sans afficher zéro", async () => {
+    await openWards(withCollection(sampleCollection({ wards: null })));
+    expect(screen.getByText(/n'a pas encore été lue/)).toBeInTheDocument();
+    expect(screen.queryByText("0 / 0")).not.toBeInTheDocument();
   });
 });
