@@ -55,6 +55,8 @@ export type FakeBridge = Bridge & {
   addAccount: ReturnType<typeof vi.fn<(gameName: string, tagLine: string) => Promise<AccountsState>>>;
   removeAccount: ReturnType<typeof vi.fn<(gameName: string, tagLine: string) => Promise<AccountsState>>>;
   setActiveAccount: ReturnType<typeof vi.fn<(gameName: string, tagLine: string) => Promise<AccountsState>>>;
+  getPlayerNote: ReturnType<typeof vi.fn<Bridge["getPlayerNote"]>>;
+  setPlayerNote: ReturnType<typeof vi.fn<Bridge["setPlayerNote"]>>;
 };
 
 /** Compte lié d'exemple. */
@@ -130,6 +132,8 @@ export function fakeBridge(
     getChampionPatches: vi.fn(() => Promise.reject("not_found")),
     getChampionMatchups: vi.fn(() => Promise.reject("not_found")),
     getTierlist: vi.fn(() => Promise.resolve(sampleTierlist())),
+    getPlayerNote: vi.fn((_puuid: string) => Promise.resolve(null)),
+    setPlayerNote: vi.fn((_puuid: string, text: string) => Promise.resolve(text ? { text, updatedAtMs: 1 } : null)),
     listAccounts: vi.fn(() => Promise.resolve(accountsState)),
     addAccount: vi.fn((gameName: string, tagLine: string) => {
       const added = { ...sampleAccount(gameName), riotId: { gameName, tagLine }, origin: "manual" as const };

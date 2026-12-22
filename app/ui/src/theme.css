@@ -1140,3 +1140,14 @@ select.text-input { font-family: inherit; color: inherit; cursor: pointer; }
 .live-rank .muted { display: block; }
 .live-player .gi, .live-player .tl-noimg { width: 36px; height: 36px; border-radius: 8px; flex: none; }
 .rot-champ .gi, .rot-champ .tl-noimg { width: 32px; height: 32px; border-radius: 6px; flex: none; }
+
+/* Notes personnelles sur un joueur. */
+.note { display: flex; flex-direction: column; gap: 6px; font-size: 13px; }
+.note-text { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; color: var(--text2); }
+.note-text .label { display: block; }
+.note-toggle { align-self: flex-start; }
+.note textarea { width: 100%; box-sizing: border-box; resize: vertical; padding: 8px 10px; font: inherit; color: var(--text); background: var(--panel2); border: 1px solid var(--line2); border-radius: 8px; }
+.note-help, .note-error { font-size: 12px; }
+.note-error { margin: 0; }
+.note-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.note-actions .seg { min-height: 30px; }
