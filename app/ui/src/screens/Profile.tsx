@@ -39,6 +39,9 @@ export default function Profile({ player, catalog, onSearch, onBack, onNavigate,
   const page = (bar: ReactNode, content: ReactNode, busy?: boolean) => (
     <main className="page profile" aria-busy={busy || undefined}>
       <PageHead icon={<Icon name="player" size={22} />} title={t("tab.profile")} subtitle={t("page.profile.sub")}>
+        {/* Dans l'en-tête : la bannière du joueur reste en haut de l'écran. */}
+        {search}
+        {bar}
         {friend && profile && (
           <>
             <button
@@ -61,10 +64,6 @@ export default function Profile({ player, catalog, onSearch, onBack, onNavigate,
           </>
         )}
       </PageHead>
-      <div className="filterbar">
-        {search}
-        {bar}
-      </div>
       {content}
     </main>
   );

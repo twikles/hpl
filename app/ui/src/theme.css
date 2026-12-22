@@ -2567,3 +2567,15 @@ button.gd-name:hover { color: var(--acc); }
 .cp-late-item { display: flex; flex-direction: column; align-items: center; gap: 2px; }
 .cp-late-item small, .cp-curves small { color: var(--muted); font-size: 10px; }
 .cp-lane-tag { padding: 0 6px; border-radius: 6px; background: var(--panel2); color: var(--text2); font-size: 9px; font-weight: 700; text-transform: uppercase; }
+
+/* ---- Joueur : recherche dans l'en-tête, lignes plus détaillées ---- */
+.page.profile .head-side { flex-wrap: wrap; justify-content: flex-end; min-width: 0; }
+.page.profile .head-side .player-search { flex-wrap: nowrap; }
+.page.profile .head-side .player-search .text-input { width: clamp(120px, 14vw, 220px); height: 34px; }
+.page.profile .head-side .player-search .save { height: 34px; }
+.pmatch-kda small { display: block; color: #b6b4c4; font-size: 10px; }
+.pmatch .gd-loadout, .pmatch .gd-items { padding: 3px; border-radius: 7px; background: #0007; }
+.pmatch-time { color: #b6b4c4; font-size: 10px; font-variant-numeric: tabular-nums; }
+.page.profile .dash-top h1 { flex: none; }
+.page.profile .dash-top p { min-width: 0; }
+@media (max-width: 1599px) { .page.profile .dash-top p { display: none; } }
