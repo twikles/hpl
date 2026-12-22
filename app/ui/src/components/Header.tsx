@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import { t } from "../i18n";
 import UpdateBanner from "./UpdateBanner";
 import type { AppState } from "../generated/AppState";
@@ -5,6 +6,8 @@ import type { GameflowPhase } from "../generated/GameflowPhase";
 
 interface Props {
   state: AppState | null;
+  /** Barre de recherche et de navigation, au centre. */
+  children?: ReactNode;
 }
 
 /** Libellé du statut du client ; `null` pour une phase non modélisée. */
@@ -29,7 +32,7 @@ export function statusLabel(connected: boolean, phase: GameflowPhase | undefined
   }
 }
 
-export default function Header({ state }: Props) {
+export default function Header({ state, children }: Props) {
   const connected = state !== null && state.lcu !== "disconnected";
   // Simple pastille : le détail (patch, tranche) est dans les Réglages.
   const conn = connected ? t("header.connected") : t("status.closed");
@@ -40,6 +43,8 @@ export default function Header({ state }: Props) {
       <div className="wordmark" aria-label="HPL">
         HPL<span>_</span>
       </div>
+      <div className="spacer" />
+      {children}
       <div className="spacer" />
       <UpdateBanner />
       <span className="conn" role="img" aria-label={conn} title={tip}>
