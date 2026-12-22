@@ -4,7 +4,7 @@ use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
 use ts_rs::TS;
 
-use crate::{Bracket, ChampionStats, Role, Tier};
+use crate::{Bracket, BuildChoice, ChampionStats, Draft, Role, Tier};
 
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq, TS)]
 #[serde(rename_all = "camelCase")]
@@ -150,6 +150,12 @@ pub struct AppState {
     /// Palier maximum inclus de la tranche demandée (Auto), `null` sans borne.
     #[serde(default)]
     pub bracket_max: Option<Tier>,
+    /// Équipes et minuteur pendant la sélection ; `None` en dehors.
+    #[serde(default)]
+    pub draft: Option<Draft>,
+    /// Build choisi à l'écran pour le champion en cours.
+    #[serde(default)]
+    pub build_choice: BuildChoice,
 }
 
 #[cfg(test)]

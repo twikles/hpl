@@ -1,0 +1,44 @@
+//! Sélection des champions vue par l'interface. Rien qui identifie un joueur :
+//! seulement des champions, des positions et le temps restant.
+
+use serde::{Deserialize, Serialize};
+use ts_rs::TS;
+
+use crate::Role;
+
+/// Un emplacement d'équipe.
+#[derive(Serialize, Deserialize, Clone, Copy, Debug, Default, PartialEq, Eq, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export, export_to = "../../../app/ui/src/generated/")]
+pub struct DraftPick {
+    /// 0 tant qu'aucun champion n'est visible.
+    pub champion_id: u32,
+    /// Position attribuée par le client (alliés seulement).
+    pub role: Option<Role>,
+    /// Le joueur local.
+    pub me: bool,
+    /// Champion seulement survolé, pas encore choisi.
+    pub hovering: bool,
+}
+
+#[derive(Serialize, Deserialize, Clone, Debug, Default, PartialEq, Eq, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export, export_to = "../../../app/ui/src/generated/")]
+pub struct Draft {
+    pub allies: Vec<DraftPick>,
+    pub enemies: Vec<DraftPick>,
+    /// Phase du minuteur du client (`BAN_PICK`, `FINALIZATION`, `GAME_STARTING`…).
+    pub phase: String,
+    /// Fin de la phase (ms depuis l'époque) ; `None` si le client ne le dit pas.
+    #[ts(type = "number | null")]
+    pub ends_at_ms: Option<u64>,
+}
+
+/// Build choisi à l'écran : 0 = recommandé, `n` = n-ième variante.
+#[derive(Serialize, Deserialize, Clone, Copy, Debug, Default, PartialEq, Eq, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export, export_to = "../../../app/ui/src/generated/")]
+pub struct BuildChoice {
+    pub runes: u32,
+    pub core: u32,
+}

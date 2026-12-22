@@ -82,7 +82,7 @@ describe("icônes Data Dragon", () => {
     const { container, unmount } = renderApp(sampleState());
     const runes = screen.getByRole("region", { name: "Runes" });
     expect(runes.querySelector(`img[src="${sampleLabels().runeIcons[8112]}"]`)).not.toBeNull();
-    const build = screen.getByRole("region", { name: "Build" });
+    const build = screen.getByRole("region", { name: "Sorts et objets" });
     expect(build.querySelector(`img[src="${sampleLabels().itemIcons[6655]}"]`)).not.toBeNull();
     expect(build.querySelector(`img[src="${sampleLabels().spellIcons[4]}"]`)).not.toBeNull();
     expect(container.querySelector(".backdrop img")).toHaveAttribute("src", sampleLabels().championSplash);
@@ -90,9 +90,10 @@ describe("icônes Data Dragon", () => {
 
     const labels = { ...sampleLabels(), runeIcons: {}, itemIcons: {}, spellIcons: {} };
     renderApp(sampleState({ labels }));
-    const build2 = screen.getByRole("region", { name: "Build" });
+    const build2 = screen.getByRole("region", { name: "Sorts et objets" });
     expect(within(build2).getByText("AD")).toBeInTheDocument(); // Anneau de Doran
-    expect(screen.getByRole("region", { name: "Runes" }).querySelectorAll("svg").length).toBe(6);
+    // Sans image : une pastille par rune, le nom reste lu.
+    expect(screen.getByRole("region", { name: "Runes" }).querySelectorAll(".sx-rune.on .sx-dot").length).toBe(6);
   });
 });
 

@@ -3,9 +3,9 @@ import userEvent from "@testing-library/user-event";
 import { describe, expect, it } from "vitest";
 import App from "../App";
 import { BridgeContext } from "../bridge";
-import { sampleLabels, sampleSettings, sampleState } from "../fixtures";
+import { sampleDetails, sampleDraft, sampleLabels, sampleSettings, sampleState, sampleStats, sampleTierlist, tierEntry } from "../fixtures";
 import type { AppState } from "../generated/AppState";
-import { fakeBridge } from "../testing";
+import { fakeBridge, type FakeBridge } from "../testing";
 
 function renderApp(state: AppState | null, settings = sampleSettings(), initialTab: "selection" | "settings" = "selection") {
   const bridge = fakeBridge(state, settings);
@@ -154,5 +154,142 @@ describe("Sélection", () => {
       }),
     );
     expect(screen.getByText("runes ✓ · sorts ✓ · objets ✗")).toBeInTheDocument();
+  });
+});
+
+const inDraft = (over: Partial<AppState> = {}) => sampleState({ draft: sampleDraft(), ...over });
+const ids = [266, 64, 103, 222, 412, 122, 245, 238, 51, 99];
+const roleOf = ["top", "jungle", "mid", "adc", "support", "top", "jungle", "mid", "adc", "support"] as const;
+function renderDraft(state: AppState, prepare: (b: FakeBridge) => void = () => {}) {
+  const bridge = fakeBridge(state, sampleSettings());
+  bridge.getTierlist.mockResolvedValue(
+    sampleTierlist({ entries: ids.map((id, i) => tierEntry(id, roleOf[i]!, { winRate: i < 5 ? 0.53 : 0.49, games: 900, grade: "S" })) }),
+  );
+  prepare(bridge);
+  render(
+    <BridgeContext.Provider value={bridge}>
+      <App initialTab="selection" />
+    </BridgeContext.Provider>,
+  );
+  return bridge;
+}
+
+describe("Sélection : équipes et estimation", () => {
+  it("cinq cartes par équipe avec champion, tier et position, sans nom de joueur", async () => {
+    renderDraft(inDraft());
+    const mine = await screen.findByRole("list", { name: "Ton équipe" });
+    const theirs = screen.getByRole("list", { name: "Équipe adverse" });
+    expect(within(mine).getAllByRole("listitem")).toHaveLength(5);
+    expect(within(theirs).getAllByRole("listitem")).toHaveLength(5);
+    expect(await within(mine).findByText("Ahri")).toBeInTheDocument();
+    expect(within(mine).getAllByText("S").length).toBe(5);
+    expect(within(mine).getByText("Jungle")).toBeInTheDocument();
+    expect(within(theirs).queryByText("Jungle")).not.toBeInTheDocument();
+    expect(screen.getByRole("main").textContent).not.toContain("Lavande");
+  });
+
+  it("emplacement vide et champion survolé sont dits", async () => {
+    const draft = sampleDraft();
+    draft.enemies[0] = { championId: 0, role: null, me: false, hovering: false };
+    draft.allies[0] = { ...draft.allies[0]!, hovering: true };
+    renderDraft(inDraft({ draft }));
+    expect(await screen.findByText("Pas encore choisi")).toBeInTheDocument();
+    expect(screen.getByText("survolé")).toBeInTheDocument();
+  });
+
+  it("compte à rebours jusqu'au lancement", async () => {
+    renderDraft(inDraft({ draft: sampleDraft({ endsAtMs: Date.now() + 30_000 }) }));
+    const timer = await screen.findByRole("timer");
+    expect(timer).toHaveTextContent("La partie commence dans");
+    expect(timer).toHaveTextContent(/(29|30) s/);
+  });
+
+  it("estimation : winrate moyen des deux équipes, seulement avec assez de champions", async () => {
+    renderDraft(inDraft());
+    const est = await screen.findByRole("region", { name: "Estimation" });
+    expect(est).toHaveTextContent(/53,0\s%/);
+    expect(est).toHaveTextContent(/49,0\s%/);
+    expect(est).toHaveTextContent("winrate moyen des champions choisis");
+    cleanup();
+    renderDraft(inDraft(), (b) => b.getTierlist.mockResolvedValue(sampleTierlist({ entries: [] })));
+    await screen.findByRole("list", { name: "Ton équipe" });
+    expect(screen.queryByRole("region", { name: "Estimation" })).not.toBeInTheDocument();
+  });
+
+  it("radar affiché avec des données suffisantes, absent sinon", async () => {
+    renderDraft(inDraft(), (b) => {
+      b.getChampionDetails.mockResolvedValue(sampleDetails({ byDuration: [15, 30, 40].map((fromMin) => ({ fromMin, games: 100, winRate: 0.5 })) }));
+      b.getChampionAverages.mockResolvedValue({
+        championId: 1, role: "mid", patch: "26.10", fromPreviousPatch: false, bracket: "DIAMOND", bracketMax: null,
+        games: 800, lowData: false, durationS: 1800, kills: 5, deaths: 5, assists: 5,
+        csPerMin: 7, goldPerMin: 400, damagePerMin: 700, damageTakenPerMin: 600, visionPerMin: 1,
+      });
+    });
+    expect(await screen.findByRole("img", { name: /Profil des équipes/ })).toBeInTheDocument();
+    cleanup();
+    renderDraft(inDraft());
+    await screen.findByRole("list", { name: "Ton équipe" });
+    expect(screen.queryByRole("img", { name: /Profil des équipes/ })).not.toBeInTheDocument();
+  });
+
+  it("équipes visibles avant d'avoir un champion", async () => {
+    renderDraft(inDraft({ selection: null, stats: null, labels: null }));
+    expect(await screen.findByRole("list", { name: "Ton équipe" })).toBeInTheDocument();
+    expect(screen.getByText("En attente d'une sélection de champion…")).toBeInTheDocument();
+  });
+});
+
+describe("Sélection : builds, sorts et objets", () => {
+  const variants = () => {
+    const s = sampleStats();
+    s.runeVariants = [{ ...s.runes, value: { ...s.runes.value, perkIds: [8128, 8139, 8138, 8106, 8210, 8237] }, games: 900 }];
+    s.coreVariants = [{ value: [3089, 6655, 4645], games: 700, winRate: 0.49 }];
+    return s;
+  };
+
+  it("choisir une variante la demande au cœur sans rien importer", async () => {
+    const bridge = renderDraft(inDraft({ stats: variants() }));
+    const list = await screen.findByRole("list", { name: "Builds" });
+    const rows = within(list).getAllByRole("button");
+    expect(rows).toHaveLength(3);
+    expect(rows[0]).toHaveAttribute("aria-pressed", "true");
+    await userEvent.click(rows[1]!);
+    expect(bridge.chooseBuild).toHaveBeenLastCalledWith(0, 1);
+    await userEvent.click(rows[2]!);
+    expect(bridge.chooseBuild).toHaveBeenLastCalledWith(1, 0);
+    expect(bridge.importNow).not.toHaveBeenCalled();
+  });
+
+  it("la variante choisie par le cœur est celle affichée", async () => {
+    renderDraft(inDraft({ stats: variants(), buildChoice: { runes: 0, core: 1 } }));
+    const rows = within(await screen.findByRole("list", { name: "Builds" })).getAllByRole("button");
+    expect(rows[1]).toHaveAttribute("aria-pressed", "true");
+    const order = screen.getByRole("list", { name: "Build principal" });
+    expect(within(order).getAllByRole("listitem")[0]).toHaveTextContent("Coiffe de Rabadon");
+  });
+
+  it("« Importé » seulement pour ce que le dernier import a posé", async () => {
+    renderDraft(inDraft({ lastImport: { atMs: Date.now(), result: { runes: "ok", spells: "ok", items: "error" } } }));
+    await screen.findByRole("list", { name: "Builds" });
+    expect(screen.getAllByText("Importé")).toHaveLength(2);
+  });
+
+  it("inverser D et F change le réglage du Flash", async () => {
+    const bridge = renderDraft(inDraft());
+    await userEvent.click(await screen.findByRole("button", { name: "Inverser D et F" }));
+    expect(bridge.setSettings).toHaveBeenLastCalledWith(sampleSettings({ flashKey: "D" }));
+    expect(bridge.importNow).not.toHaveBeenCalled();
+  });
+
+  it("objets situationnels avec leur fréquence, hors build principal", async () => {
+    renderDraft(inDraft(), (b) =>
+      b.getChampionDetails.mockResolvedValue(
+        sampleDetails({ games: 1000, itemSlots: [[{ value: 6655, games: 600, winRate: 0.5 }], [{ value: 3157, games: 250, winRate: 0.5 }], [{ value: 3157, games: 50, winRate: 0.5 }]] }),
+      ),
+    );
+    const list = await screen.findByRole("list", { name: "Situationnels" });
+    const rows = within(list).getAllByRole("listitem");
+    expect(rows).toHaveLength(1);
+    expect(rows[0]).toHaveTextContent(/30,0\s%/);
   });
 });

@@ -44,6 +44,7 @@ export type FakeBridge = Bridge & {
   installUpdate: ReturnType<typeof vi.fn<() => Promise<void>>>;
   getState: ReturnType<typeof vi.fn<() => Promise<AppState>>>;
   importNow: ReturnType<typeof vi.fn<() => Promise<void>>>;
+  chooseBuild: ReturnType<typeof vi.fn<Bridge["chooseBuild"]>>;
   setRole: ReturnType<typeof vi.fn<Bridge["setRole"]>>;
   getSettings: ReturnType<typeof vi.fn<() => Promise<Settings>>>;
   setSettings: ReturnType<typeof vi.fn<Bridge["setSettings"]>>;
@@ -158,6 +159,7 @@ export function fakeBridge(
     getState: vi.fn(() => (current ? Promise.resolve(current) : new Promise<AppState>(() => {}))),
     importNow: vi.fn(() => Promise.resolve()),
     setRole: vi.fn(() => Promise.resolve()),
+    chooseBuild: vi.fn(() => Promise.resolve()),
     getSettings: vi.fn(() => Promise.resolve(settings)),
     setSettings: vi.fn(() => Promise.resolve()),
     // Profil : moi = Lavande#EUW (client League), données d'exemple.

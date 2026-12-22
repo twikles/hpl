@@ -34,6 +34,7 @@ import {
   sampleSettings,
   sampleState,
   sampleStats,
+  sampleDraft,
 } from "./fixtures";
 import type { AppState } from "./generated/AppState";
 
@@ -42,12 +43,29 @@ const scenario = params.get("scenario") ?? "selection";
 const tab = (params.get("tab") ?? "selection") as Tab;
 const profileMode = params.get("profile") ?? "ok";
 const wait = <T,>(ms: number, v: T) => new Promise<T>((r) => setTimeout(() => r(v), ms));
+// Sélection fictive : champions et positions seulement ; `?left=` règle le compte à rebours.
+const demoStats = () => {
+  const s = sampleStats();
+  s.runeVariants = [{ ...s.runes, value: { ...s.runes.value, primaryStyleId: 8100, perkIds: [8128, 8139, 8138, 8135, 8226, 8237] }, games: 912, winRate: 0.487 }];
+  s.coreVariants = [{ value: [3089, 6655, 4645], games: 1210, winRate: 0.544 }];
+  return s;
+};
+// Les libellés des fixtures portent une version d'images inexistante sur le CDN.
+const demoLabels = () => JSON.parse(JSON.stringify(sampleLabels()).replaceAll("26.24.1", "16.24.1")) as ReturnType<typeof sampleLabels>;
+const demoDraft = () => sampleDraft({ endsAtMs: Date.now() + Number(params.get("left") ?? 24) * 1000 });
 const states: Record<string, AppState> = {
   selection: sampleState({
+    draft: demoDraft(),
+    stats: demoStats(),
+    labels: demoLabels(),
     lastImport: { atMs: Date.now() - 2000, result: { runes: "ok", spells: "ok", items: "ok" } },
   }),
-  loading: sampleState({ stats: null, loading: true }),
-  nodata: sampleState({ stats: null, statsError: "no_data" }),
+  loading: sampleState({ stats: null, loading: true, draft: demoDraft() }),
+  nodata: sampleState({ stats: null, statsError: "no_data", draft: demoDraft() }),
+  early: sampleState({
+    selection: null, stats: null, labels: null,
+    draft: sampleDraft({ phase: "BAN_PICK", endsAtMs: Date.now() + 27000, allies: sampleDraft().allies.map((p, i) => ({ ...p, championId: i === 1 ? 64 : 0, hovering: i === 1 })), enemies: sampleDraft().enemies.map((p) => ({ ...p, championId: 0 })) }),
+  }),
   disconnected: sampleState({ lcu: "disconnected", selection: null, stats: null, labels: null }),
   waiting: sampleState({ lcu: "connected", selection: null, stats: null, labels: null }),
   idle: sampleState({ lcu: "connected", phase: "idle", selection: null, stats: null, labels: null }),
@@ -301,7 +319,16 @@ const demo: Bridge = {
   getLivePlayers: () => wait(300, sampleLiveDetails()),
   getLeaderboard: () => wait(300, demoLadder()),
   getChampionStats: () => wait(200, sampleStats()),
-  getChampionDetails: () => wait(200, demoDetails()),
+  getChampionDetails: () => {
+    const d = demoDetails();
+    const byDuration = [
+      { fromMin: 15, games: 320, winRate: 0.47 + Math.random() * 0.08 },
+      { fromMin: 25, games: 800, winRate: 0.48 + Math.random() * 0.06 },
+      { fromMin: 35, games: 240, winRate: 0.46 + Math.random() * 0.1 },
+    ];
+    return wait(200, { ...d, byDuration });
+  },
+  chooseBuild: async (runes, core) => push({ buildChoice: { runes, core } }),
   getChampionSynergies: () => wait(200, sampleSynergies()),
   getDuo: () => wait(200, sampleDuo()),
   getChampionKit: () => wait(100, sampleKit().map((a) => ({ ...a, image: a.key === "P" ? `${DD}/champion/Ahri.png` : `${DD}/spell/Ahri${a.key}.png` }))),
