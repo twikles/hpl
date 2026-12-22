@@ -1,3 +1,6 @@
+import type { ChampionStats } from "./generated/ChampionStats";
+import type { ChampionTrend } from "./generated/ChampionTrend";
+import type { MatchupsResponse } from "./generated/MatchupsResponse";
 // Outils de test : un faux Bridge piloté à la main.
 import { vi } from "vitest";
 import type { Bridge, UpdateInfo } from "./bridge";
@@ -44,6 +47,9 @@ export type FakeBridge = Bridge & {
   getPatchChanges: ReturnType<typeof vi.fn<() => Promise<PatchChanges>>>;
   getLiveGame: ReturnType<typeof vi.fn<(puuid: string) => Promise<LiveGame>>>;
   getLivePlayers: ReturnType<typeof vi.fn<(puuid: string) => Promise<LiveDetails>>>;
+  getChampionStats: ReturnType<typeof vi.fn<(championId: number, role: string | null, tier: string | null, max: string | null) => Promise<ChampionStats>>>;
+  getChampionPatches: ReturnType<typeof vi.fn<(championId: number, role: string | null, tier: string | null, max: string | null) => Promise<ChampionTrend>>>;
+  getChampionMatchups: ReturnType<typeof vi.fn<(championId: number, role: string | null, tier: string | null, max: string | null) => Promise<MatchupsResponse>>>;
   getHome: ReturnType<typeof vi.fn<(tier: string | null, max: string | null) => Promise<HomeResponse>>>;
   listAccounts: ReturnType<typeof vi.fn<() => Promise<AccountsState>>>;
   addAccount: ReturnType<typeof vi.fn<(gameName: string, tagLine: string) => Promise<AccountsState>>>;

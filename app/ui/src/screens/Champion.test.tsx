@@ -145,3 +145,42 @@ describe("Page champion", () => {
     expect(screen.getByRole("region", { name: "Changements du patch 26.10" })).toHaveTextContent("mystere");
   });
 });
+
+describe("Page champion : matchups et courbe", () => {
+  it("affiche les duels et les patchs servis", async () => {
+    const b = idle();
+    b.getChampionMatchups.mockResolvedValue({
+      championId: 103,
+      role: "mid",
+      patch: "26.10",
+      fromPreviousPatch: false,
+      bracket: "DIAMOND",
+      bracketMax: null,
+      games: 400,
+      matchups: [],
+      best: [{ opponentId: 238, games: 80, winRate: 0.56 }],
+      worst: [],
+    });
+    b.getChampionPatches.mockResolvedValue({
+      championId: 103,
+      role: null,
+      bracket: "DIAMOND",
+      bracketMax: null,
+      points: [{ patch: "26.9", games: 0, winRate: 0, pickRate: 0, banRate: 0.2, lowData: true }],
+    });
+    await openChampion(b, "Ahri");
+    const duels = await screen.findByRole("region", { name: "Matchups" });
+    expect(duels).toHaveTextContent(/56,0\s%/);
+    expect(duels).toHaveTextContent("Aucun duel de ce côté.");
+    const trend = await screen.findByRole("region", { name: "Évolution par patch" });
+    const row = within(trend).getByRole("row", { name: /26\.9/ });
+    expect(row).toHaveTextContent("échantillon faible");
+    expect(row).toHaveTextContent("—");
+  });
+
+  it("sans donnée : message pour les duels, pas de courbe", async () => {
+    await openChampion(idle(), "Ahri");
+    expect(await screen.findByText(/Pas encore assez de parties pour comparer/)).toBeInTheDocument();
+    expect(screen.queryByRole("region", { name: "Évolution par patch" })).not.toBeInTheDocument();
+  });
+});
