@@ -85,7 +85,7 @@ async fn tierlist_passes_every_filter() {
         .await;
     let c = client(&server.uri(), "");
     assert_eq!(
-        c.tierlist(Some("mid"), Some("DIAMOND"), None, Some("26.9"))
+        c.tierlist(Some("mid"), Some("DIAMOND"), None, Some("26.9"), false)
             .await
             .unwrap(),
         tierlist()
@@ -112,7 +112,7 @@ async fn errors_map_to_kinds() {
     );
     // A filter the server rejects is a server-side problem, not a bad Riot ID.
     assert_eq!(
-        c.tierlist(None, Some("NOPE"), None, None)
+        c.tierlist(None, Some("NOPE"), None, None, false)
             .await
             .unwrap_err(),
         ProfileErrorKind::Server
@@ -496,5 +496,61 @@ async fn season_import_is_cancelled_with_a_delete() {
     assert_eq!(
         c.cancel_season_import("a/b").await,
         Err(ProfileErrorKind::InvalidRiotId)
+    );
+}
+
+#[tokio::test]
+async fn details_synergies_duo_and_off_meta_reach_their_routes() {
+    let server = MockServer::start().await;
+    for (route, body) in [
+        (
+            "/v1/champion/103/details",
+            serde_json::json!({
+            "championId": 103, "role": "mid", "patch": "26.10", "bracket": "GOLD", "games": 1,
+            "perks": [], "shards": [], "spells": [], "skillOrders": [], "boots": [], "startItems": [],
+            "itemPairs": [], "itemTriples": [], "itemSlots": [], "byDuration": [], "daily": []}),
+        ),
+        (
+            "/v1/champion/103/synergies",
+            serde_json::json!({
+            "championId": 103, "role": "mid", "patch": "26.10", "partners": []}),
+        ),
+        (
+            "/v1/duo",
+            serde_json::json!({
+            "patch": "26.10", "bracket": "GOLD", "first": "mid", "second": "jungle", "pairs": []}),
+        ),
+        (
+            "/v1/tierlist",
+            serde_json::json!({
+            "patch": "26.10", "bracket": "GOLD", "matches": 0, "entries": []}),
+        ),
+    ] {
+        let mut mock = Mock::given(method("GET")).and(path(route));
+        if route == "/v1/tierlist" {
+            mock = mock.and(query_param("offmeta", "1"));
+        }
+        mock.respond_with(ResponseTemplate::new(200).set_body_json(body))
+            .expect(1)
+            .mount(&server)
+            .await;
+    }
+    let c = client(&server.uri(), "");
+    assert_eq!(
+        c.champion_details(103, None, Some("GOLD"), None)
+            .await
+            .unwrap()
+            .games,
+        1
+    );
+    assert!(c
+        .champion_synergies(103, Some("mid"), None, None)
+        .await
+        .is_ok());
+    assert!(c.duo("mid", "jungle", None, None, None).await.is_ok());
+    assert!(c.tierlist(None, None, None, None, true).await.is_ok());
+    assert_eq!(
+        c.duo("mid", "mid", None, None, None).await.unwrap_err(),
+        ProfileErrorKind::InvalidRiotId
     );
 }

@@ -15,6 +15,7 @@ mod ladder;
 mod lp;
 mod matchups_rows;
 mod migrations;
+mod pairs_rows;
 mod patch_stats;
 mod season;
 mod summaries;
@@ -24,6 +25,7 @@ pub use averages_rows::AverageSums;
 pub use forget::ForgetReport;
 pub use ladder::{LadderName, LadderRow};
 pub use matchups_rows::DuelCount;
+pub use pairs_rows::{DayCount, PairCount};
 pub use season::{FollowRules, JobTimes, SeasonJob, SeasonProgress, SeasonSlot};
 pub use tierlist_rows::{PatchFigures, RoleCount};
 

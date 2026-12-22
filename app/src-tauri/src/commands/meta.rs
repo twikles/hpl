@@ -2,9 +2,9 @@
 
 use crate::Core;
 use hpl_shared::{
-    ChampionRotation, ChampionStats, ChampionTrend, HomeResponse, LadderResponse, LiveDetails,
-    LiveGame, MatchupsResponse, PatchChanges, ProfileErrorKind, RankAverages, SeasonImport,
-    SeasonStats, TierListResponse,
+    Ability, ChampionDetails, ChampionRotation, ChampionStats, ChampionSynergies, ChampionTrend,
+    DuoResponse, HomeResponse, LadderResponse, LiveDetails, LiveGame, MatchupsResponse,
+    PatchChanges, ProfileErrorKind, RankAverages, SeasonImport, SeasonStats, TierListResponse,
 };
 use tauri::State;
 
@@ -27,6 +27,7 @@ pub async fn get_tierlist(
     tier: Option<String>,
     max: Option<String>,
     patch: Option<String>,
+    off_meta: Option<bool>,
 ) -> Result<TierListResponse, ProfileErrorKind> {
     core.meta
         .tierlist(
@@ -34,6 +35,7 @@ pub async fn get_tierlist(
             tier.as_deref(),
             max.as_deref(),
             patch.as_deref(),
+            off_meta.unwrap_or(false),
         )
         .await
 }
@@ -196,4 +198,76 @@ pub async fn get_season_stats(
     queue: Option<u32>,
 ) -> Result<SeasonStats, ProfileErrorKind> {
     core.meta.season_stats(&puuid, queue).await
+}
+
+/// Tableaux de build d'un champion ; `NotFound` sans partie collectée.
+#[tauri::command]
+pub async fn get_champion_details(
+    core: State<'_, Core>,
+    champion_id: u32,
+    role: Option<String>,
+    tier: Option<String>,
+    max: Option<String>,
+) -> Result<ChampionDetails, ProfileErrorKind> {
+    core.meta
+        .champion_details(
+            champion_id,
+            role.as_deref(),
+            tier.as_deref(),
+            max.as_deref(),
+        )
+        .await
+}
+
+/// Meilleurs alliés d'un champion.
+#[tauri::command]
+pub async fn get_champion_synergies(
+    core: State<'_, Core>,
+    champion_id: u32,
+    role: Option<String>,
+    tier: Option<String>,
+    max: Option<String>,
+) -> Result<ChampionSynergies, ProfileErrorKind> {
+    core.meta
+        .champion_synergies(
+            champion_id,
+            role.as_deref(),
+            tier.as_deref(),
+            max.as_deref(),
+        )
+        .await
+}
+
+/// Paires de champions sur deux rôles alliés.
+#[tauri::command]
+pub async fn get_duo(
+    core: State<'_, Core>,
+    first: String,
+    second: String,
+    tier: Option<String>,
+    max: Option<String>,
+    patch: Option<String>,
+) -> Result<DuoResponse, ProfileErrorKind> {
+    core.meta
+        .duo(
+            &first,
+            &second,
+            tier.as_deref(),
+            max.as_deref(),
+            patch.as_deref(),
+        )
+        .await
+}
+
+/// Passif et sorts d'un champion (Data Dragon) ; vide tant qu'il n'est pas chargé.
+#[tauri::command]
+pub async fn get_champion_kit(
+    core: State<'_, Core>,
+    champion_id: u32,
+) -> Result<Vec<Ability>, ProfileErrorKind> {
+    let data = core.static_data.borrow().clone();
+    data.champion_kit(None, champion_id).await.map_err(|e| {
+        tracing::debug!("champion kit failed: {e}");
+        ProfileErrorKind::Unreachable
+    })
 }

@@ -116,6 +116,7 @@ pub fn compute(
                     score: score(c.wins, c.games, pick_rate),
                     win_rate_delta: before.map(|(w, _)| win_rate - w),
                     pick_rate_delta: before.map(|(_, p)| pick_rate - p),
+                    off_meta: false,
                 }
             })
             .collect();
@@ -129,6 +130,41 @@ pub fn compute(
             e.grade = grade_at(i, len);
         }
         out.extend(list);
+    }
+    out
+}
+
+/// Same list, plus the pairs played at least `off_min` times but under
+/// `min_games`, marked `off_meta`; they never move the grades of the others.
+pub fn compute_with_off_meta(
+    current: &PatchFigures,
+    previous: Option<&PatchFigures>,
+    min_games: u32,
+    off_min: u32,
+) -> Vec<TierEntry> {
+    let mut out = compute(current, previous, min_games);
+    let ranked: std::collections::HashSet<(u32, Role)> =
+        out.iter().map(|e| (e.champion_id, e.role)).collect();
+    for role in ROLES {
+        let scores: Vec<(f64, TierGrade)> = out
+            .iter()
+            .filter(|e| e.role == role && !e.off_meta)
+            .map(|e| (e.score, e.grade))
+            .collect();
+        let extra: Vec<TierEntry> = compute(current, previous, off_min)
+            .into_iter()
+            .filter(|e| e.role == role && !ranked.contains(&(e.champion_id, e.role)))
+            .map(|mut e| {
+                // The grade of the first ranked pair it would not beat, `D` below all.
+                e.grade = scores
+                    .iter()
+                    .find(|(score, _)| *score <= e.score)
+                    .map_or(TierGrade::D, |(_, grade)| *grade);
+                e.off_meta = true;
+                e
+            })
+            .collect();
+        out.extend(extra);
     }
     out
 }
@@ -309,5 +345,30 @@ mod tests {
         c.put("b".into(), Arc::new(2));
         assert_eq!(*c.get("b").unwrap(), 2);
         assert_eq!(c.entries.lock().unwrap().len(), 1);
+    }
+
+    #[test]
+    fn off_meta_adds_thin_pairs_without_moving_the_grades() {
+        let pick = |champion_id, games, wins| crate::db::RoleCount {
+            champion_id,
+            role: Role::Mid,
+            games,
+            wins,
+        };
+        let cur = figures(
+            1000,
+            vec![
+                pick(1, 500, 260),
+                pick(2, 300, 150),
+                pick(3, 20, 18),
+                pick(4, 3, 3),
+            ],
+        );
+        let base = compute(&cur, None, 100);
+        let all = compute_with_off_meta(&cur, None, 100, 10);
+        let flags: Vec<(u32, bool)> = all.iter().map(|e| (e.champion_id, e.off_meta)).collect();
+        assert_eq!(flags, [(1, false), (2, false), (3, true)]);
+        assert_eq!(all[0].grade, base[0].grade);
+        assert_eq!(all[1].grade, base[1].grade);
     }
 }

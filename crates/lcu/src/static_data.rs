@@ -1,7 +1,7 @@
 //! Data Dragon static data (fr_FR): champion, rune, item and summoner spell
 //! names and image URLs.
 
-use hpl_shared::{Catalog, ChampionStats, Labels};
+use hpl_shared::{Ability, Catalog, ChampionStats, Labels, RuneTree};
 use serde_json::Value;
 use std::collections::HashMap;
 use std::time::Duration;
@@ -48,6 +48,9 @@ pub struct StaticData {
     rune_icons: HashMap<u32, String>,
     /// Spell key → image file name (`SummonerFlash.png`).
     spell_images: HashMap<u32, String>,
+    rune_trees: Vec<RuneTree>,
+    item_gold: HashMap<u32, u32>,
+    item_texts: HashMap<u32, String>,
 }
 
 impl StaticData {
@@ -149,6 +152,40 @@ impl StaticData {
             }
         }
 
+        let rune_trees = runes_reforged
+            .as_array()
+            .into_iter()
+            .flatten()
+            .filter_map(|style| {
+                Some(RuneTree {
+                    id: id_of(style)?,
+                    slots: style["slots"]
+                        .as_array()?
+                        .iter()
+                        .map(|slot| {
+                            slot["runes"]
+                                .as_array()
+                                .into_iter()
+                                .flatten()
+                                .filter_map(id_of)
+                                .collect()
+                        })
+                        .collect(),
+                })
+            })
+            .collect();
+        let item_numbers = entries(item)
+            .into_iter()
+            .filter_map(|(id, v)| Some((id.parse::<u32>().ok()?, v)))
+            .collect::<Vec<_>>();
+        let item_gold = item_numbers
+            .iter()
+            .filter_map(|(id, v)| Some((*id, u32::try_from(v["gold"]["total"].as_u64()?).ok()?)))
+            .collect();
+        let item_texts = item_numbers
+            .iter()
+            .filter_map(|(id, v)| Some((*id, plain_text(v["description"].as_str()?))))
+            .collect();
         let items = entries(item)
             .into_iter()
             .filter_map(|(id, v)| Some((id.parse().ok()?, name_of(&v)?)))
@@ -174,7 +211,41 @@ impl StaticData {
             spells,
             rune_icons,
             spell_images,
+            rune_trees,
+            item_gold,
+            item_texts,
         }
+    }
+
+    /// Passive and spells of one champion, read from Data Dragon on demand (a
+    /// static file, not the Riot API). Empty for an unknown champion or before
+    /// the static data has loaded.
+    pub async fn champion_kit(
+        &self,
+        base: Option<String>,
+        champion_id: u32,
+    ) -> Result<Vec<Ability>, reqwest::Error> {
+        let Some(champion) = self.champions.get(&champion_id) else {
+            return Ok(Vec::new());
+        };
+        let base = base.unwrap_or_else(|| DEFAULT_BASE.to_string());
+        let url = format!(
+            "{}/cdn/{}/data/{LOCALE}/champion/{}.json",
+            base.trim_end_matches('/'),
+            self.version,
+            champion.key
+        );
+        let http = reqwest::Client::builder()
+            .timeout(REQUEST_TIMEOUT)
+            .build()?;
+        let doc: Value = http
+            .get(url)
+            .send()
+            .await?
+            .error_for_status()?
+            .json()
+            .await?;
+        Ok(kit_from_json(&self.version, &champion.key, &doc))
     }
 
     /// `"26.10.1"` → `"26.10"`.
@@ -230,6 +301,9 @@ impl StaticData {
                 .iter()
                 .map(|(id, path)| (*id, format!("{IMAGE_BASE}/cdn/img/{path}")))
                 .collect(),
+            rune_trees: self.rune_trees.clone(),
+            item_gold: self.item_gold.clone(),
+            item_texts: self.item_texts.clone(),
         }
     }
 
@@ -316,6 +390,53 @@ impl StaticData {
     }
 }
 
+/// Passive then Q, W, E, R from a `champion/{key}.json` document.
+fn kit_from_json(version: &str, key: &str, doc: &Value) -> Vec<Ability> {
+    let champion = &doc["data"][key];
+    let ability = |slot: &str, v: &Value, folder: &str| {
+        Some(Ability {
+            key: slot.to_string(),
+            name: v["name"].as_str()?.to_string(),
+            description: plain_text(v["description"].as_str().unwrap_or_default()),
+            image: format!(
+                "{IMAGE_BASE}/cdn/{version}/img/{folder}/{}",
+                v["image"]["full"].as_str()?
+            ),
+        })
+    };
+    let passive = ability("P", &champion["passive"], "passive");
+    let spells = ["Q", "W", "E", "R"]
+        .into_iter()
+        .enumerate()
+        .filter_map(|(i, slot)| ability(slot, &champion["spells"][i], "spell"));
+    passive.into_iter().chain(spells).collect()
+}
+
+/// Data Dragon markup to text: `<br>` and `<li>` start a line, other tags go.
+fn plain_text(html: &str) -> String {
+    let mut out = String::new();
+    let mut rest = html;
+    while let Some(open) = rest.find('<') {
+        out.push_str(&rest[..open]);
+        let Some(close) = rest[open..].find('>') else {
+            rest = &rest[open..];
+            break;
+        };
+        let tag = &rest[open + 1..open + close];
+        if tag.starts_with("br") || tag.starts_with("li") || tag == "/stats" {
+            out.push('\n');
+        }
+        rest = &rest[open + close + 1..];
+    }
+    out.push_str(rest);
+    let out = out.replace("&nbsp;", " ").replace("&amp;", "&");
+    out.lines()
+        .map(str::trim)
+        .filter(|l| !l.is_empty())
+        .collect::<Vec<_>>()
+        .join("\n")
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -335,5 +456,45 @@ mod tests {
         // Only the built-in stat shards.
         assert_eq!(d.runes.len(), SHARDS_FR.len());
         assert_eq!(d.patch(), "1.2");
+    }
+
+    #[test]
+    fn catalog_carries_rune_trees_item_prices_and_plain_item_texts() {
+        let d = StaticData::from_json(
+            "16.1.1".into(),
+            &json!({"data": {}}),
+            &json!([{"id": 8100, "name": "Domination", "slots": [
+                {"runes": [{"id": 8112, "name": "a"}, {"id": 8128, "name": "b"}]},
+                {"runes": [{"id": 8126, "name": "c"}]}]}]),
+            &json!({"data": {"1056": {"name": "Anneau", "gold": {"total": 400},
+                "description": "<mainText><stats><attention>18</attention> puissance<br><attention>90</attention> PV</stats><br><br><passive>Focus</passive> : mana &amp; plus</mainText>"}}}),
+            &json!({"data": {}}),
+        );
+        let c = d.catalog();
+        assert_eq!(c.rune_trees.len(), 1);
+        assert_eq!(c.rune_trees[0].slots, vec![vec![8112, 8128], vec![8126]]);
+        assert_eq!(c.item_gold[&1056], 400);
+        assert_eq!(
+            c.item_texts[&1056],
+            "18 puissance\n90 PV\nFocus : mana & plus"
+        );
+    }
+
+    #[test]
+    fn champion_kit_lists_the_passive_then_the_four_spells() {
+        let doc = json!({"data": {"Ahri": {
+            "passive": {"name": "Essence", "description": "Soigne.<br>Vite.", "image": {"full": "Ahri_P.png"}},
+            "spells": [
+                {"name": "Orbe", "description": "q", "image": {"full": "AhriQ.png"}},
+                {"name": "Feu", "description": "w", "image": {"full": "AhriW.png"}},
+                {"name": "Charme", "description": "e", "image": {"full": "AhriE.png"}},
+                {"name": "Assaut", "description": "r", "image": {"full": "AhriR.png"}}]}}});
+        let kit = kit_from_json("16.1.1", "Ahri", &doc);
+        let keys: Vec<&str> = kit.iter().map(|a| a.key.as_str()).collect();
+        assert_eq!(keys, ["P", "Q", "W", "E", "R"]);
+        assert_eq!(kit[0].description, "Soigne.\nVite.");
+        assert!(kit[0].image.ends_with("/cdn/16.1.1/img/passive/Ahri_P.png"));
+        assert!(kit[1].image.ends_with("/cdn/16.1.1/img/spell/AhriQ.png"));
+        assert!(kit_from_json("16.1.1", "Nobody", &doc).is_empty());
     }
 }

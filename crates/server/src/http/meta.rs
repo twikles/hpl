@@ -8,17 +8,24 @@ use axum::response::{IntoResponse, Response};
 use axum::routing::get;
 use axum::{Json, Router};
 use hpl_shared::{
-    Bracket, ChampionRotation, HomeResponse, PatchChanges, Role, Tier, TierListResponse, TierRange,
+    Bracket, ChampionRotation, DuoPair, DuoResponse, HomeResponse, PatchChanges, Role, Tier,
+    TierListResponse, TierRange,
 };
 
 use super::stats::{CrawlSnapshot, HomeCached};
 use super::{ApiError, AppDeps};
 use crate::db::Repo;
-use crate::tierlist::compute;
+use crate::tierlist::{compute, compute_with_off_meta};
+
+/// Fewest games for a pair to show up as off-meta.
+const OFF_META_MIN: u32 = 10;
+/// Longest duo list returned.
+const DUO_MAX: usize = 100;
 
 pub fn routes() -> Router<AppDeps> {
     Router::new()
         .route("/tierlist", get(tierlist))
+        .route("/duo", get(duo))
         .route("/home", get(home))
         .route("/patch-changes", get(patch_changes))
         .route("/rotation", get(rotation))
@@ -68,6 +75,92 @@ pub(super) fn parse_range(q: &HashMap<String, String>) -> Result<TierRange, Resp
     Ok(TierRange { min, max })
 }
 
+/// `GET /v1/duo?first=&second=&tier=&max=&patch=`: pairs of two allied roles.
+async fn duo(
+    State(deps): State<AppDeps>,
+    Query(q): Query<HashMap<String, String>>,
+) -> Result<Json<DuoResponse>, Response> {
+    let bad = || ApiError::BadRequest.into_response();
+    let role = |key: &str| {
+        q.get(key)
+            .and_then(|r| serde_json::from_value::<Role>(serde_json::Value::String(r.clone())).ok())
+            .ok_or_else(bad)
+    };
+    let (first, second) = (role("first")?, role("second")?);
+    if first == second {
+        return Err(bad());
+    }
+    let range = parse_range(&q)?;
+    let wanted = q.get("patch").cloned();
+    let current = deps
+        .ddragon
+        .current_patch()
+        .await
+        .ok()
+        .filter(|p| !p.is_empty());
+    let key = format!("{current:?}|{wanted:?}|{first:?}|{second:?}|{range:?}");
+    if let Some(hit) = deps.stats.champions.duos.get(&key) {
+        return Ok(Json((*hit).clone()));
+    }
+    let repo = deps.repo.clone();
+    let min_games = u64::from(deps.cfg.min_games);
+    let out = tokio::task::spawn_blocking(move || {
+        let known = known_patches(&repo)?;
+        let patch = match wanted.or(current) {
+            Some(p) if known.contains(&p) => p,
+            _ => known.first().cloned().unwrap_or_default(),
+        };
+        // Win rate of each champion in its role, to measure what the pair adds.
+        let alone = |role| -> Result<HashMap<u32, f64>, ApiError> {
+            Ok(repo
+                .patch_figures(&patch, range, Some(role))?
+                .picks
+                .iter()
+                .filter(|c| c.games >= min_games.min(c.games.max(1)))
+                .map(|c| (c.champion_id, c.wins as f64 / c.games.max(1) as f64))
+                .collect())
+        };
+        let (a, b) = (alone(first)?, alone(second)?);
+        let mut pairs: Vec<DuoPair> = repo
+            .duo_counts(&patch, first, second, range)?
+            .into_iter()
+            .filter(|p| p.games >= crate::matchups::MIN_PAIR_GAMES)
+            .filter_map(|p| {
+                let win_rate = p.wins as f64 / p.games as f64;
+                let base = (a.get(&p.first)? + b.get(&p.second)?) / 2.0;
+                Some(DuoPair {
+                    first: p.first,
+                    second: p.second,
+                    games: u32::try_from(p.games).unwrap_or(u32::MAX),
+                    win_rate,
+                    synergy: win_rate - base,
+                })
+            })
+            .collect();
+        pairs.sort_by(|x, y| {
+            y.synergy
+                .total_cmp(&x.synergy)
+                .then(y.games.cmp(&x.games))
+                .then((x.first, x.second).cmp(&(y.first, y.second)))
+        });
+        pairs.truncate(DUO_MAX);
+        Ok::<_, ApiError>(DuoResponse {
+            patch,
+            bracket: range.min,
+            bracket_max: range.max,
+            first,
+            second,
+            pairs,
+        })
+    })
+    .await
+    .map_err(|e| ApiError::from(e).into_response())?
+    .map_err(IntoResponse::into_response)?;
+    let out = Arc::new(out);
+    deps.stats.champions.duos.put(key, out.clone());
+    Ok(Json((*out).clone()))
+}
+
 async fn tierlist(
     State(deps): State<AppDeps>,
     Query(q): Query<HashMap<String, String>>,
@@ -90,7 +183,12 @@ async fn tierlist(
         .await
         .ok()
         .filter(|p| !p.is_empty());
-    let key = format!("{current:?}|{wanted:?}|{role:?}|{range:?}");
+    let off_meta = match q.get("offmeta").map(String::as_str) {
+        None | Some("0") => false,
+        Some("1") => true,
+        Some(_) => return Err(bad()),
+    };
+    let key = format!("{current:?}|{wanted:?}|{role:?}|{range:?}|{off_meta}");
     if let Some(hit) = deps.stats.tierlists.get(&key) {
         return Ok(Json((*hit).clone()));
     }
@@ -116,7 +214,11 @@ async fn tierlist(
             None => None,
         };
         Ok::<_, ApiError>(Some(TierListResponse {
-            entries: compute(&cur, prev.as_ref(), min_games),
+            entries: if off_meta {
+                compute_with_off_meta(&cur, prev.as_ref(), min_games, OFF_META_MIN.min(min_games))
+            } else {
+                compute(&cur, prev.as_ref(), min_games)
+            },
             matches: cur.matches,
             patch,
             previous_patch: previous,

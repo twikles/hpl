@@ -1470,3 +1470,38 @@ async fn season_import_can_be_cancelled() {
     let (_, v) = get(&app, "/v1/season/abc/import", key).await;
     assert_eq!(v["state"], "not_requested");
 }
+
+#[tokio::test]
+async fn champion_details_synergies_duo_and_off_meta() {
+    let app = app_with("26.10.1", &[], 20, |r| {
+        seed(r, "26.10", 103, Role::Mid, 60);
+        seed(r, "26.10", 64, Role::Jungle, 60);
+    })
+    .await;
+    let (status, d) = get(&app, "/v1/champion/103/details", None).await;
+    assert_eq!(status, StatusCode::OK, "{d}");
+    assert_eq!(d["role"], "mid");
+    assert_eq!(d["games"], 60);
+    assert!(d["itemSlots"].as_array().is_some_and(|s| s.len() == 3));
+    let (status, _) = get(&app, "/v1/champion/999/details", None).await;
+    assert_eq!(status, StatusCode::NOT_FOUND);
+    let (status, s) = get(&app, "/v1/champion/103/synergies", None).await;
+    assert_eq!(status, StatusCode::OK, "{s}");
+    assert!(s["partners"].is_array());
+    let (status, duo) = get(&app, "/v1/duo?first=mid&second=jungle", None).await;
+    assert_eq!(status, StatusCode::OK, "{duo}");
+    assert_eq!(duo["first"], "mid");
+    for bad in [
+        "/v1/duo?first=mid&second=mid",
+        "/v1/duo?first=mid",
+        "/v1/tierlist?offmeta=yes",
+    ] {
+        let (status, _) = get(&app, bad, None).await;
+        assert_eq!(status, StatusCode::BAD_REQUEST, "{bad}");
+    }
+    let (status, t) = get(&app, "/v1/tierlist?offmeta=1", None).await;
+    assert_eq!(status, StatusCode::OK);
+    assert!(t["entries"]
+        .as_array()
+        .is_some_and(|e| e.iter().all(|x| x["offMeta"].is_boolean())));
+}

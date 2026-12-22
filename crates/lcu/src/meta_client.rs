@@ -6,9 +6,10 @@
 //! server...); a `400` (a filter the server does not know) is a `Server` error.
 
 use hpl_shared::{
-    Bracket, ChampionRotation, ChampionStats, ChampionTrend, HomeResponse, LadderResponse,
-    LiveDetails, LiveGame, MatchupsResponse, PatchChanges, ProfileErrorKind, RankAverages, Role,
-    SeasonImport, SeasonStats, Settings, Tier, TierListResponse, API_KEY_HEADER,
+    Bracket, ChampionDetails, ChampionRotation, ChampionStats, ChampionSynergies, ChampionTrend,
+    DuoResponse, HomeResponse, LadderResponse, LiveDetails, LiveGame, MatchupsResponse,
+    PatchChanges, ProfileErrorKind, RankAverages, Role, SeasonImport, SeasonStats, Settings, Tier,
+    TierListResponse, API_KEY_HEADER,
 };
 use serde::de::DeserializeOwned;
 use std::sync::{Arc, RwLock};
@@ -248,6 +249,7 @@ impl MetaClient {
         tier: Option<&str>,
         max: Option<&str>,
         patch: Option<&str>,
+        off_meta: bool,
     ) -> Result<TierListResponse, ProfileErrorKind> {
         self.get(
             &["v1", "tierlist"],
@@ -256,6 +258,7 @@ impl MetaClient {
                 ("tier", tier),
                 ("max", max),
                 ("patch", patch),
+                ("offmeta", off_meta.then_some("1")),
             ],
         )
         .await
@@ -307,6 +310,68 @@ impl MetaClient {
         self.get(
             &["v1", "champion", &id, "patches"],
             &[("role", role), ("tier", tier), ("max", max)],
+        )
+        .await
+    }
+
+    /// A champion's build tables (`GET /v1/champion/{id}/details`).
+    pub async fn champion_details(
+        &self,
+        champion_id: u32,
+        role: Option<&str>,
+        tier: Option<&str>,
+        max: Option<&str>,
+    ) -> Result<ChampionDetails, ProfileErrorKind> {
+        champion_filters(champion_id, role, tier, max)?;
+        let id = champion_id.to_string();
+        self.get(
+            &["v1", "champion", &id, "details"],
+            &[("role", role), ("tier", tier), ("max", max)],
+        )
+        .await
+    }
+
+    /// A champion's best allies (`GET /v1/champion/{id}/synergies`).
+    pub async fn champion_synergies(
+        &self,
+        champion_id: u32,
+        role: Option<&str>,
+        tier: Option<&str>,
+        max: Option<&str>,
+    ) -> Result<ChampionSynergies, ProfileErrorKind> {
+        champion_filters(champion_id, role, tier, max)?;
+        let id = champion_id.to_string();
+        self.get(
+            &["v1", "champion", &id, "synergies"],
+            &[("role", role), ("tier", tier), ("max", max)],
+        )
+        .await
+    }
+
+    /// Pairs of two allied roles (`GET /v1/duo`).
+    pub async fn duo(
+        &self,
+        first: &str,
+        second: &str,
+        tier: Option<&str>,
+        max: Option<&str>,
+        patch: Option<&str>,
+    ) -> Result<DuoResponse, ProfileErrorKind> {
+        // Same checks as the champion routes, on any valid champion id.
+        champion_filters(1, Some(first), tier, max)?;
+        champion_filters(1, Some(second), None, None)?;
+        if first == second {
+            return Err(ProfileErrorKind::InvalidRiotId);
+        }
+        self.get(
+            &["v1", "duo"],
+            &[
+                ("first", Some(first)),
+                ("second", Some(second)),
+                ("tier", tier),
+                ("max", max),
+                ("patch", patch),
+            ],
         )
         .await
     }
