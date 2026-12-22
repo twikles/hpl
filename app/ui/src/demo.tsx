@@ -15,6 +15,8 @@ import {
   sampleHistory,
   sampleHome,
   sampleLadder,
+  sampleLiveGame,
+  sampleLiveDetails,
   samplePatchChanges,
   sampleRotation,
   sampleTierlist,
@@ -40,6 +42,7 @@ const states: Record<string, AppState> = {
   nodata: sampleState({ stats: null, statsError: "no_data" }),
   disconnected: sampleState({ lcu: "disconnected", selection: null, stats: null, labels: null }),
   waiting: sampleState({ lcu: "connected", selection: null, stats: null, labels: null }),
+  idle: sampleState({ lcu: "connected", phase: "idle", selection: null, stats: null, labels: null }),
 };
 
 let settings = sampleSettings();
@@ -93,17 +96,17 @@ const demo: Bridge = {
   getHome: () => wait(300, sampleHome()),
   getRotation: () => wait(300, sampleRotation()),
   getPatchChanges: () => wait(300, samplePatchChanges()),
-  getLiveGame: () => Promise.reject("not_found"),
-  getLivePlayers: () => Promise.reject("not_found"),
+  getLiveGame: () => wait(200, sampleLiveGame()),
+  getLivePlayers: () => wait(300, sampleLiveDetails()),
   getLeaderboard: () => wait(300, sampleLadder()),
   getChampionStats: () => Promise.reject("not_found"),
   getChampionPatches: () => Promise.reject("not_found"),
   getChampionMatchups: () => Promise.reject("not_found"),
   getTierlist: () => wait(300, sampleTierlist()),
-  listAccounts: () => wait(100, { accounts: [], active: null }),
+  listAccounts: () => wait(100, { accounts: [{ riotId: { gameName: "Lavande", tagLine: "EUW" }, puuid: "puuid-me", region: "euw1", profileIconId: 0, summonerLevel: 312, lastUsedMs: 0, origin: "client" as const }], active: { gameName: "Lavande", tagLine: "EUW" } }),
   addAccount: () => Promise.reject("not_found"),
-  removeAccount: () => wait(100, { accounts: [], active: null }),
-  setActiveAccount: () => wait(100, { accounts: [], active: null }),
+  removeAccount: () => wait(100, { accounts: [{ riotId: { gameName: "Lavande", tagLine: "EUW" }, puuid: "puuid-me", region: "euw1", profileIconId: 0, summonerLevel: 312, lastUsedMs: 0, origin: "client" as const }], active: { gameName: "Lavande", tagLine: "EUW" } }),
+  setActiveAccount: () => wait(100, { accounts: [{ riotId: { gameName: "Lavande", tagLine: "EUW" }, puuid: "puuid-me", region: "euw1", profileIconId: 0, summonerLevel: 312, lastUsedMs: 0, origin: "client" as const }], active: { gameName: "Lavande", tagLine: "EUW" } }),
 };
 
 const CHAMPS = [
