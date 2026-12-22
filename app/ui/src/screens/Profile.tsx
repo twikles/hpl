@@ -1,6 +1,7 @@
 import type { RiotId } from "../generated/RiotId";
 import type { Catalog } from "../generated/Catalog";
 import PlayerNoteBox from "../components/notes/PlayerNoteBox";
+import FriendActions from "../components/profile/FriendActions";
 import PlayerSearch from "../components/profile/PlayerSearch";
 import ProfileSkeleton from "../components/profile/ProfileSkeleton";
 import ProfileView from "../components/profile/ProfileView";
@@ -85,12 +86,15 @@ export default function Profile({ player, catalog, onSearch, onBack, onNavigate 
         source={t("profile.sourceFriend")}
         note={
           profile.puuid && (
-            <PlayerNoteBox
-              key={profile.puuid}
-              className="card"
-              puuid={profile.puuid}
-              riotId={{ gameName: profile.gameName, tagLine: profile.tagLine }}
-            />
+            <>
+              <FriendActions profile={profile} onNavigate={onNavigate} />
+              <PlayerNoteBox
+                key={profile.puuid}
+                className="card"
+                puuid={profile.puuid}
+                riotId={{ gameName: profile.gameName, tagLine: profile.tagLine }}
+              />
+            </>
           )
         }
       />

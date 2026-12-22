@@ -4,6 +4,7 @@
 
 mod catalog;
 mod champion;
+mod friends;
 mod invite;
 mod ladder;
 mod lcu_state;
@@ -17,6 +18,7 @@ mod stats;
 
 pub use catalog::*;
 pub use champion::*;
+pub use friends::*;
 pub use invite::*;
 pub use ladder::*;
 pub use lcu_state::*;
