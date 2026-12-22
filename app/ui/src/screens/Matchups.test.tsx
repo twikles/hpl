@@ -1,0 +1,152 @@
+import { render, screen, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { describe, expect, it } from "vitest";
+import App from "../App";
+import { BridgeContext } from "../bridge";
+import { sampleCatalog, sampleState } from "../fixtures";
+import type { MatchupsResponse } from "../generated/MatchupsResponse";
+import { fakeBridge, type FakeBridge } from "../testing";
+
+const response = (over: Partial<MatchupsResponse> = {}): MatchupsResponse => ({
+  championId: 103,
+  role: "mid",
+  patch: "26.24",
+  fromPreviousPatch: false,
+  bracket: "EMERALD",
+  bracketMax: null,
+  games: 4200,
+  matchups: [
+    { opponentId: 222, games: 310, winRate: 0.56 },
+    { opponentId: 412, games: 90, winRate: 0.44 },
+  ],
+  best: [{ opponentId: 222, games: 310, winRate: 0.56 }],
+  worst: [{ opponentId: 412, games: 90, winRate: 0.44 }],
+  ...over,
+}) as MatchupsResponse;
+
+const mk = () => {
+  const bridge = fakeBridge(sampleState({ phase: "idle", selection: null, stats: null }));
+  bridge.getCatalog.mockResolvedValue({ ...sampleCatalog(), championNames: { 103: "Ahri", 222: "Jinx", 412: "Thresh", 266: "Aatrox" } });
+  bridge.getChampionMatchups.mockResolvedValue(response());
+  return bridge;
+};
+
+async function open(bridge: FakeBridge = mk()) {
+  render(
+    <BridgeContext.Provider value={bridge}>
+      <App />
+    </BridgeContext.Provider>,
+  );
+  await userEvent.click(await screen.findByRole("button", { name: "Matchups" }));
+  return bridge;
+}
+
+const pick = async (slot: "Champion" | "Adversaire", name: string) => {
+  await userEvent.click(screen.getByRole("button", { name: new RegExp(`^${slot} :`) }));
+  const dialog = screen.getByRole("dialog", { name: `Choisir : ${slot.toLowerCase()}` });
+  await userEvent.click(await within(dialog).findByRole("button", { name: new RegExp(`^${name}`) }));
+};
+
+describe("Matchups", () => {
+  it("deux cases vides au départ, rien n'est demandé", async () => {
+    const bridge = await open();
+    expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("Matchups");
+    expect(screen.getByRole("button", { name: "Champion : à choisir" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Adversaire : à choisir" })).toBeInTheDocument();
+    expect(bridge.getChampionMatchups).not.toHaveBeenCalled();
+  });
+
+  it("liste cherchable, Échap la ferme", async () => {
+    await open();
+    await userEvent.click(screen.getByRole("button", { name: "Champion : à choisir" }));
+    const dialog = screen.getByRole("dialog");
+    expect(within(dialog).getByRole("searchbox")).toHaveFocus();
+    await userEvent.type(within(dialog).getByRole("searchbox"), "aat");
+    expect(within(dialog).getAllByRole("listitem")).toHaveLength(1);
+    await userEvent.keyboard("{Escape}");
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(screen.getByRole("button", { name: "Champion : à choisir" })).toHaveFocus();
+  });
+
+  it("duel : les deux taux, l'échantillon, le patch ; puces vers les adversaires connus", async () => {
+    const bridge = await open();
+    await pick("Champion", "Ahri");
+    expect(bridge.getChampionMatchups).toHaveBeenLastCalledWith(103, null, sampleState().bracket, null);
+    const chips = await screen.findByRole("list", { name: "Duels connus" });
+    await userEvent.click(within(chips).getByRole("button", { name: /Jinx/ }));
+    const duel = screen.getByRole("region", { name: "Ahri contre Jinx" });
+    expect(duel).toHaveTextContent("56,0 %");
+    expect(duel).toHaveTextContent("44,0 %");
+    expect(duel).toHaveTextContent("310 parties");
+    expect(duel).toHaveTextContent("26.24");
+  });
+
+  it("duel sans assez de parties : aucun chiffre inventé", async () => {
+    await open();
+    await pick("Champion", "Ahri");
+    await pick("Adversaire", "Aatrox");
+    const duel = await screen.findByRole("region", { name: "Ahri contre Aatrox" });
+    expect(duel).toHaveTextContent("Pas assez de parties");
+    expect(duel).not.toHaveTextContent("%");
+  });
+
+  it("changer de voie redemande les duels", async () => {
+    const bridge = await open();
+    await pick("Champion", "Ahri");
+    await screen.findByRole("list", { name: "Duels connus" });
+    await userEvent.click(screen.getByRole("button", { name: "Top" }));
+    expect(bridge.getChampionMatchups).toHaveBeenLastCalledWith(103, "top", sampleState().bracket, null);
+  });
+
+  it("aucune donnée pour ce champion", async () => {
+    const bridge = mk();
+    bridge.getChampionMatchups.mockRejectedValue("not_found");
+    await open(bridge);
+    await pick("Champion", "Ahri");
+    expect(await screen.findByText(/Aucun duel/)).toBeInTheDocument();
+  });
+
+  it("chargement : squelette et état annoncé", async () => {
+    const bridge = mk();
+    bridge.getChampionMatchups.mockReturnValue(new Promise<MatchupsResponse>(() => {}));
+    await open(bridge);
+    await pick("Champion", "Ahri");
+    expect(screen.getByRole("status")).toHaveTextContent("Lecture des duels");
+    expect(document.querySelector(".mu-loading .skel")).not.toBeNull();
+  });
+
+  it("serveur en erreur : on le dit et on peut réessayer", async () => {
+    const bridge = mk();
+    bridge.getChampionMatchups.mockRejectedValueOnce("unreachable");
+    await open(bridge);
+    await pick("Champion", "Ahri");
+    expect(await screen.findByRole("alert")).toHaveTextContent("Impossible de lire les duels");
+    await userEvent.click(screen.getByRole("button", { name: "Réessayer" }));
+    expect(await screen.findByRole("list", { name: "Duels connus" })).toBeInTheDocument();
+  });
+
+  it("catalogue absent : la liste l'explique", async () => {
+    const bridge = mk();
+    bridge.getCatalog.mockResolvedValue({ ...sampleCatalog(), championNames: {} });
+    await open(bridge);
+    await userEvent.click(screen.getByRole("button", { name: "Champion : à choisir" }));
+    expect(within(screen.getByRole("dialog")).getByRole("status")).toHaveTextContent("pas encore chargée");
+  });
+
+  it("depuis la recherche : le bouton Matchups ouvre la page avec le champion", async () => {
+    const bridge = mk();
+    render(
+      <BridgeContext.Provider value={bridge}>
+        <App />
+      </BridgeContext.Provider>,
+    );
+    await userEvent.keyboard("{Control>}k{/Control}");
+    await userEvent.keyboard("ahr");
+    await userEvent.click(await screen.findByText("Matchups", { selector: ".palette-matchups" }));
+    expect(await screen.findByRole("button", { name: "Champion : Ahri" })).toBeInTheDocument();
+    await userEvent.keyboard("{Control>}k{/Control}");
+    await userEvent.keyboard("thr");
+    await userEvent.keyboard("{Shift>}{Enter}{/Shift}");
+    expect(await screen.findByRole("button", { name: "Champion : Thresh" })).toBeInTheDocument();
+  });
+});

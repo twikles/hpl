@@ -11,6 +11,7 @@ import Home from "./screens/Home";
 import Live from "./screens/Live";
 import Champion from "./screens/Champion";
 import Collection from "./screens/Collection";
+import Matchups from "./screens/Matchups";
 import Ladder from "./screens/Ladder";
 import History from "./screens/History";
 import Profile from "./screens/Profile";
@@ -33,6 +34,8 @@ export interface TabProps {
   championId: number | null;
   /** Ouvre la page d'un champion. */
   onChampion(id: number): void;
+  /** Ouvre la page Matchups sur ce champion. */
+  onMatchups(championId: number): void;
   /** Partie ouverte en détail ; `null` : aucune. */
   match: OpenMatch | null;
   /** Ouvre le détail d'une partie (dans l'Historique), ou le referme. */
@@ -75,6 +78,7 @@ export const TABS = [
   { id: "collection", section: "players", icon: "collection", labelKey: "tab.collection", component: Collection, usesCatalog: true },
   { id: "tierlist", section: "hpl", icon: "tierlist", labelKey: "tab.tierlist", component: TierList, usesCatalog: true },
   { id: "ladder", section: "hpl", icon: "trophy", labelKey: "tab.ladder", component: Ladder },
+  { id: "matchups", section: "hpl", icon: "versus", labelKey: "tab.matchups", component: Matchups, usesCatalog: true },
   { id: "live", section: "game", icon: "live", labelKey: "tab.live", component: Live, usesPlayer: true },
   { id: "recap", section: "game", icon: "recap", labelKey: "tab.recap", component: Recap },
   { id: "champion", section: "hpl", icon: "champion", labelKey: "tab.champion", component: Champion, hidden: true, parent: "tierlist", usesCatalog: true },
