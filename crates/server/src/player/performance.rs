@@ -21,38 +21,38 @@ fn per(total: u32, games: u32) -> f32 {
     total as f32 / games as f32
 }
 
-/// `matches` newest first; remakes, matches of another queue than `queue`
-/// and matches without `puuid` are left out, then at most `limit` games are
-/// counted (the only place that filters). Champions and roles are sorted by
-/// games, then wins, then name / role order, so the result is stable.
-pub fn performance(
-    puuid: &str,
-    matches: &[MatchSummary],
-    queue: Option<u32>,
-    limit: usize,
-) -> PlayerPerformance {
+/// What one player did in one game, as the breakdown counts it.
+pub struct GameLine {
+    pub champion_id: u32,
+    pub champion_name: String,
+    pub role: Option<Role>,
+    pub win: bool,
+    pub kills: u32,
+    pub deaths: u32,
+    pub assists: u32,
+    pub cs: u32,
+    pub duration_s: u32,
+}
+
+/// Champions and roles of `lines` (all counted), sorted by games, then wins,
+/// then name / role order, so the result is stable.
+pub fn breakdown(
+    lines: impl Iterator<Item = GameLine>,
+) -> (u32, Vec<ChampionPerformance>, Vec<RolePerformance>) {
     let mut champs: HashMap<u32, Acc> = HashMap::new();
     let mut roles: HashMap<Role, (u32, u32)> = HashMap::new();
     let mut games = 0;
-    for m in matches
-        .iter()
-        .filter(|m| !m.remake && queue.is_none_or(|q| m.queue_id == q))
-        .filter(|m| m.participant(puuid).is_some())
-        .take(limit)
-    {
-        let Some(p) = m.participant(puuid) else {
-            continue;
-        };
+    for p in lines {
         games += 1;
         let a = champs.entry(p.champion_id).or_default();
-        a.name.clone_from(&p.champion_name);
+        a.name = p.champion_name;
         a.games += 1;
         a.wins += u32::from(p.win);
         a.kills += p.kills;
         a.deaths += p.deaths;
         a.assists += p.assists;
         a.cs += p.cs;
-        a.seconds += m.duration_s;
+        a.seconds += p.duration_s;
         if let Some(r) = p.role {
             let e = roles.entry(r).or_default();
             e.0 += 1;
@@ -109,6 +109,37 @@ pub fn performance(
             .then(b.wins.cmp(&a.wins))
             .then(order(a.role).cmp(&order(b.role)))
     });
+    (games, champions, roles)
+}
+
+/// `matches` newest first; remakes, matches of another queue than `queue`
+/// and matches without `puuid` are left out, then at most `limit` games are
+/// counted (the only place that filters).
+pub fn performance(
+    puuid: &str,
+    matches: &[MatchSummary],
+    queue: Option<u32>,
+    limit: usize,
+) -> PlayerPerformance {
+    let lines = matches
+        .iter()
+        .filter(|m| !m.remake && queue.is_none_or(|q| m.queue_id == q))
+        .filter_map(|m| {
+            let p = m.participant(puuid)?;
+            Some(GameLine {
+                champion_id: p.champion_id,
+                champion_name: p.champion_name.clone(),
+                role: p.role,
+                win: p.win,
+                kills: p.kills,
+                deaths: p.deaths,
+                assists: p.assists,
+                cs: p.cs,
+                duration_s: m.duration_s,
+            })
+        })
+        .take(limit);
+    let (games, champions, roles) = breakdown(lines);
     PlayerPerformance {
         puuid: puuid.to_string(),
         games,

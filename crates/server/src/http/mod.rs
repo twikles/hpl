@@ -6,6 +6,7 @@ mod ladder;
 mod live;
 mod meta;
 mod player;
+mod season;
 mod stats;
 
 use std::sync::{Arc, RwLock};
@@ -75,6 +76,7 @@ pub struct AppDeps {
     pub players: Arc<dyn PlayerQueries>,
     pub rotation: Arc<dyn RotationQueries>,
     pub live: Arc<dyn crate::live::LiveQueries>,
+    pub season: Arc<crate::season::Season>,
 }
 
 pub fn router(deps: AppDeps) -> Router {
@@ -85,6 +87,7 @@ pub fn router(deps: AppDeps) -> Router {
         .merge(ladder::routes())
         .merge(live::routes())
         .merge(player::routes())
+        .merge(season::routes())
         .route_layer(middleware::from_fn_with_state(deps.clone(), require_key));
     Router::new()
         .route("/health", get(|| async { Json(json!({ "ok": true })) }))

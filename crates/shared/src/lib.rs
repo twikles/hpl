@@ -12,6 +12,7 @@ mod meta;
 mod notes;
 mod profile;
 mod recap;
+mod season;
 mod settings;
 mod stats;
 
@@ -25,5 +26,6 @@ pub use meta::*;
 pub use notes::*;
 pub use profile::*;
 pub use recap::*;
+pub use season::*;
 pub use settings::*;
 pub use stats::*;

@@ -8,7 +8,7 @@
 use hpl_shared::{
     Bracket, ChampionRotation, ChampionStats, ChampionTrend, HomeResponse, LadderResponse,
     LiveDetails, LiveGame, MatchupsResponse, PatchChanges, ProfileErrorKind, RankAverages, Role,
-    Settings, Tier, TierListResponse, API_KEY_HEADER,
+    SeasonImport, SeasonStats, Settings, Tier, TierListResponse, API_KEY_HEADER,
 };
 use serde::de::DeserializeOwned;
 use std::sync::{Arc, RwLock};
@@ -109,10 +109,19 @@ impl MetaClient {
         segments: &[&str],
         query: &[(&str, Option<&str>)],
     ) -> Result<T, ProfileErrorKind> {
+        self.send(reqwest::Method::GET, segments, query).await
+    }
+
+    async fn send<T: DeserializeOwned>(
+        &self,
+        method: reqwest::Method,
+        segments: &[&str],
+        query: &[(&str, Option<&str>)],
+    ) -> Result<T, ProfileErrorKind> {
         let (url, key) = self
             .url(segments, query)
             .ok_or(ProfileErrorKind::Unreachable)?;
-        let mut req = self.http.get(url);
+        let mut req = self.http.request(method, url);
         if !key.is_empty() {
             req = req.header(API_KEY_HEADER, key);
         }
@@ -154,6 +163,54 @@ impl MetaClient {
         max: Option<&str>,
     ) -> Result<HomeResponse, ProfileErrorKind> {
         self.get(&["v1", "home"], &[("tier", tier), ("max", max)])
+            .await
+    }
+
+    /// Asks the server to import the player's whole season in the background
+    /// and to keep it up to date; returns where the import stands.
+    pub async fn request_season_import(
+        &self,
+        puuid: &str,
+    ) -> Result<SeasonImport, ProfileErrorKind> {
+        if !valid_puuid(puuid) {
+            return Err(ProfileErrorKind::InvalidRiotId);
+        }
+        self.send(
+            reqwest::Method::POST,
+            &["v1", "season", puuid, "import"],
+            &[],
+        )
+        .await
+    }
+
+    /// Stops the server following this player and drops its games.
+    pub async fn cancel_season_import(
+        &self,
+        puuid: &str,
+    ) -> Result<SeasonImport, ProfileErrorKind> {
+        if !valid_puuid(puuid) {
+            return Err(ProfileErrorKind::InvalidRiotId);
+        }
+        self.send(
+            reqwest::Method::DELETE,
+            &["v1", "season", puuid, "import"],
+            &[],
+        )
+        .await
+    }
+
+    /// Champions, roles, record and KDA over the games imported so far, with
+    /// the import's progress; `queue` is a match-v5 queue id.
+    pub async fn season_stats(
+        &self,
+        puuid: &str,
+        queue: Option<u32>,
+    ) -> Result<SeasonStats, ProfileErrorKind> {
+        if !valid_puuid(puuid) {
+            return Err(ProfileErrorKind::InvalidRiotId);
+        }
+        let queue = queue.map(|q| q.to_string());
+        self.get(&["v1", "season", puuid], &[("queue", queue.as_deref())])
             .await
     }
 

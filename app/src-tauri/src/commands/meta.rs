@@ -3,7 +3,8 @@
 use crate::Core;
 use hpl_shared::{
     ChampionRotation, ChampionStats, ChampionTrend, HomeResponse, LadderResponse, LiveDetails,
-    LiveGame, MatchupsResponse, PatchChanges, ProfileErrorKind, RankAverages, TierListResponse,
+    LiveGame, MatchupsResponse, PatchChanges, ProfileErrorKind, RankAverages, SeasonImport,
+    SeasonStats, TierListResponse,
 };
 use tauri::State;
 
@@ -157,4 +158,32 @@ pub async fn get_champion_averages(
             max.as_deref(),
         )
         .await
+}
+
+/// Demande l'import de la saison d'un joueur (comptes liés, amis).
+#[tauri::command]
+pub async fn request_season_import(
+    core: State<'_, Core>,
+    puuid: String,
+) -> Result<SeasonImport, ProfileErrorKind> {
+    core.meta.request_season_import(&puuid).await
+}
+
+/// Ne plus suivre la saison de ce joueur (libère sa place sur le serveur).
+#[tauri::command]
+pub async fn cancel_season_import(
+    core: State<'_, Core>,
+    puuid: String,
+) -> Result<SeasonImport, ProfileErrorKind> {
+    core.meta.cancel_season_import(&puuid).await
+}
+
+/// Bilan de saison (champions, rôles, V/D, KDA) et progression de l'import.
+#[tauri::command]
+pub async fn get_season_stats(
+    core: State<'_, Core>,
+    puuid: String,
+    queue: Option<u32>,
+) -> Result<SeasonStats, ProfileErrorKind> {
+    core.meta.season_stats(&puuid, queue).await
 }

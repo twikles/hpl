@@ -14,6 +14,35 @@ Chaque partie garde le rang du joueur exploré dont elle vient (approximation : 
 
 - `GET /v1/champion/{championId}/averages?role=&tier=&max=` : moyennes par partie (éliminations, morts, assistances, durée) et par minute (sbires, or, dégâts, vision) sur les parties classées solo stockées, hors parties annulées ; aucun appel Riot. Sans `role`, le rôle le plus joué. Sous `MIN_GAMES` parties : `lowData: true`, ou le patch précédent s'il en a plus (`fromPreviousPatch: true`). Rien d'exploitable : 404 `{"error":"no_data"}`.
 
+### Saison d'un joueur
+
+Stats par champion et par rôle sur **toute la saison**, pour les joueurs qui le demandent (comptes liés, amis).
+
+- `POST /v1/season/{puuid}/import` : demande l'import (ou le rafraîchit) et renvoie la progression : `state` (`listing`, `importing`, `complete`, `not_requested`, `full` = plus de place, `disabled`), `seasonStart`, `total`, `imported`, `pending`, `unavailable`, `truncated`, `syncedAt`.
+- `GET /v1/season/{puuid}/import` : la même progression, sans rien demander.
+- `DELETE /v1/season/{puuid}/import` : ne plus suivre ce joueur ; ses lignes sont effacées et la place libérée.
+- `GET /v1/season/{puuid}?queue=420` : bilan des parties déjà importées (annulées exclues) : parties, victoires, défaites, KDA, champions, rôles, et la progression dans `import`. Sans `queue`, seules les files de la Faille comptent (400, 420, 430, 440, 490) ; `queue` accepte les mêmes files que l'historique, sinon 400. Aucun appel Riot.
+
+**Places.** Seul `POST` garde un joueur suivi : une simple lecture ne prolonge rien. Demandé mais jamais lu, il perd sa place après 1 jour ; sinon après 30 jours sans nouvelle demande. Au plus 10 nouveaux joueurs par heure (`state: "throttled"` au-delà), tous appelants confondus ; le compteur repart à zéro au redémarrage.
+
+**Fonctionnement.** Une tâche de fond liste toutes les parties depuis le début de saison (match-v5, 100 ids par appel), puis les télécharge une à une, les plus récentes d'abord, les joueurs à tour de rôle. Elle cherche les nouvelles parties toutes les 30 min (ou à la demande, si la dernière lecture a plus de 2 min). La file d'attente est en base : un redémarrage reprend où il en était, sans retélécharger. Une partie déjà en cache (historique) ou partagée avec un autre joueur suivi ne coûte pas d'appel. Une partie en échec passe derrière les autres ; après 3 échecs elle est abandonnée si Riot la refuse (404 tout de suite, réponse illisible, autre refus), mise de côté 6 h si la cause peut passer (clé, panne, réseau).
+
+**Quota.** Les demandes des joueurs passent d'abord, et crawler + import restent sous 70 % des fenêtres. Seul, l'import fait environ 35 requêtes par minute ; quand le crawler tourne, au plus une sur trois, environ 12. Une saison de 500 parties prend donc environ 15 min (45 avec le crawler), 1000 parties 30 min (1 h 30 avec le crawler).
+
+**Réglages** (`.env`) :
+
+| Variable | Défaut | Rôle |
+|---|---|---|
+| `SEASON_START` | `2026-01-08` | Début de saison (`AAAA-MM-JJ`, minuit UTC). Le 8 janvier 2026 est la sortie du patch 26.1 d'après la presse spécialisée (pas de page Riot trouvée). **À mettre à jour à chaque nouvelle saison** : les parties de l'ancienne sont alors effacées et la nouvelle est listée. |
+| `SEASON_MAX_PLAYERS` | `40` | Joueurs suivis en même temps (0 désactive l'import). |
+| `SEASON_MAX_MATCHES` | `2000` | Parties gardées par joueur, les plus récentes. |
+
+**Conservation.** Une ligne compacte par joueur et par partie (champion, rôle, résultat, KDA, sbires ; aucun nom), indépendante de `SUMMARY_KEEP_DAYS`. Environ 13 Mo au maximum avec les réglages par défaut. Après 180 jours sans demande, les lignes d'un joueur sont effacées (1 jour s'il n'a jamais été lu), même avec `SEASON_MAX_PLAYERS=0`. `forget` et `purge-all` les effacent aussi.
+
+**Retour arrière.** La base de la version 8 déclare qu'un serveur en version 7 « tolérante » (celui qui lit `schema_compat`) peut l'ouvrir ; il ignore les tables de saison. Déployer ce serveur-là avant celui-ci. Un `forget` fait avec l'ancien binaire est rattrapé au démarrage suivant ; un `purge-all` fait avec lui n'efface pas les tables de saison.
+
+**Côté appli.** Le hook `useSeasonStats(puuid, queue)` (`app/ui/src/components/season/useSeasonStats.ts`) demande l'import, puis relit toutes les 10 s tant qu'il avance (abandon après 5 échecs de suite ou 10 min sans progression). Il rend `{ stats, error }` ; `stats.import` porte la progression (`imported / total`). Le total est provisoire tant que `state` vaut `listing`. Un serveur plus ancien répond par une erreur, affichée dans `error`.
+
 ### Cache et quota Riot
 
 Profil et historique restent 2 min en cache. Quota Riot atteint : 503 `{"error":"rate_limited"}`. Les requêtes des joueurs passent avant le crawler : le crawler s'étale régulièrement sur chaque fenêtre de `RATE_LIMITS` (70 % au plus, soit ~70 appels sur 100 par 2 min) et attend tant qu'une requête d'un joueur patiente ; les 30 % restants sont réservés aux joueurs. Un profil coûte au plus 3 appels + 10 corps de match.
