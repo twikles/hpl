@@ -13,7 +13,7 @@ import type { AppState } from "./generated/AppState";
 import type { MyRiotId } from "./generated/MyRiotId";
 import type { RiotId } from "./generated/RiotId";
 import { useCatalog, usePlayer } from "./player";
-import { TABS, usesPlayer, type Tab } from "./tabs";
+import { TABS, usesCatalog, usesPlayer, type Tab } from "./tabs";
 
 /** Files TFT (1090 normale, 1100 classée, 1130, 1160…) : pas de récap, pas de bascule. */
 const isTft = (queue: number | null | undefined) =>
@@ -53,7 +53,12 @@ export default function App({ initialTab = "home" }: { initialTab?: Tab }) {
   const [searchUsed, setSearchUsed] = useState(false);
   // Amis suivis, relus à chaque ouverture de la recherche (ils y passent en premier).
   const [followed, setFollowed] = useState<RiotId[]>([]);
-  const catalog = useCatalog(bridge, playerUsed || searchUsed);
+  // Collection : noms et images seulement, sans rien lire du joueur.
+  const [catalogUsed, setCatalogUsed] = useState(usesCatalog(initialTab));
+  useEffect(() => {
+    if (usesCatalog(tab)) setCatalogUsed(true);
+  }, [tab]);
+  const catalog = useCatalog(bridge, playerUsed || searchUsed || catalogUsed);
   // L'historique suit l'écran affiché, après rendu : « chercher puis ouvrir » ne fait qu'une entrée.
   const [history, setHistory] = useState(() => navHistory.start({ tab: initialTab, championId: null, friend: null }));
   useEffect(() => {

@@ -4,6 +4,8 @@ import type { Recap } from "./generated/Recap";
 import type { AppState } from "./generated/AppState";
 import type { Catalog } from "./generated/Catalog";
 import type { ChampionStats } from "./generated/ChampionStats";
+import type { Collection } from "./generated/Collection";
+import type { SkinRarity } from "./generated/SkinRarity";
 import type { HistoryPage } from "./generated/HistoryPage";
 import type { Labels } from "./generated/Labels";
 import type { LpHistory } from "./generated/LpHistory";
@@ -595,5 +597,36 @@ export const sampleRecap = (over: Partial<Recap> = {}): Recap => ({
   level: 16,
   items: [3157, 3020],
   lp: null,
+  ...over,
+});
+
+const skin = (
+  championId: number,
+  num: number,
+  name: string,
+  owned: boolean,
+  rarity: SkinRarity | null,
+  line: string | null,
+  legacy: boolean | null,
+  priceRp: number | null,
+) => ({ id: championId * 1000 + num, championId, name, owned, rarity, line, legacy, priceRp });
+
+/** Collection d'exemple : 2 champions sur 4, 2 skins sur 4 (noms inventés). */
+export const sampleCollection = (over: Partial<Collection> = {}): Collection => ({
+  capturedAtMs: new Date(2026, 11, 20, 18, 5).getTime(),
+  puuid: "puuid-me",
+  riotId: { gameName: "Lavande", tagLine: "EUW" },
+  champions: [
+    { id: 103, name: "Ahri", owned: true },
+    { id: 222, name: "Jinx", owned: true },
+    { id: 412, name: "Thresh", owned: false },
+    { id: 28, name: "Évelynn", owned: false },
+  ],
+  skins: [
+    skin(103, 1, "Ahri des prés", true, "epic", "Prairies", false, 1350),
+    skin(103, 2, "Ahri d'argent", false, "legendary", "Argent", true, 1820),
+    skin(222, 1, "Jinx givrée", true, "standard", "Hiver", false, null),
+    skin(28, 1, "Évelynn d'été", false, "epic", "Prairies", false, 1350),
+  ],
   ...over,
 });

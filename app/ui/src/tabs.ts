@@ -9,6 +9,7 @@ import type { PlayerView } from "./player";
 import Home from "./screens/Home";
 import Live from "./screens/Live";
 import Champion from "./screens/Champion";
+import Collection from "./screens/Collection";
 import Ladder from "./screens/Ladder";
 import History from "./screens/History";
 import Profile from "./screens/Profile";
@@ -53,6 +54,8 @@ export interface TabDef {
   component: ComponentType<TabProps>;
   /** L'écran lit le joueur : ses requêtes ne partent qu'à la première visite. */
   usesPlayer?: boolean;
+  /** L'écran a besoin des noms et images du jeu sans lire le joueur. */
+  usesCatalog?: boolean;
   /** Écran atteint par un lien seulement : pas d'entrée dans le menu. */
   hidden?: boolean;
   /** Entrée du menu marquée active pendant cet écran (écran atteint depuis elle). */
@@ -64,6 +67,7 @@ export const TABS = [
   { id: "selection", section: "game", icon: "swords", labelKey: "tab.selection", component: Selection },
   { id: "profile", section: "players", icon: "player", labelKey: "tab.profile", component: Profile, usesPlayer: true },
   { id: "history", section: "players", icon: "history", labelKey: "tab.history", component: History, usesPlayer: true },
+  { id: "collection", section: "players", icon: "collection", labelKey: "tab.collection", component: Collection, usesCatalog: true },
   { id: "tierlist", section: "hpl", icon: "tierlist", labelKey: "tab.tierlist", component: TierList },
   { id: "ladder", section: "hpl", icon: "trophy", labelKey: "tab.ladder", component: Ladder },
   { id: "live", section: "game", icon: "live", labelKey: "tab.live", component: Live, usesPlayer: true },
@@ -77,3 +81,4 @@ export type Tab = (typeof TABS)[number]["id"];
 export const tabLabel = (key: TKey): string => t(key);
 
 export const usesPlayer = (id: Tab): boolean => TABS.some((t) => t.id === id && "usesPlayer" in t);
+export const usesCatalog = (id: Tab): boolean => TABS.some((t) => t.id === id && "usesCatalog" in t);

@@ -1,14 +1,16 @@
 // Harnais de démo (dev uniquement, servi par `npm run dev` sur /demo.html) :
 // l'UI avec un faux Bridge et des données réalistes.
 // Scénarios : ?scenario=selection|loading|nodata|disconnected|waiting.
-// Onglet de départ : ?tab=selection|profile|history|settings (profil :
+// Onglet de départ : ?tab=selection|profile|history|collection|settings (profil :
 // ?profile=ok|loading|error|noid ; ?open=1 ouvre la première partie).
 // Touche « c » : change de champion (fondu de la splash art).
 import "./main-styles";
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import App from "./App";
+import demoCollection from "./demo-collection.json";
 import { BridgeContext, type Bridge } from "./bridge";
+import type { Collection } from "./generated/Collection";
 import type { SeasonStats } from "./generated/SeasonStats";
 import type { Tab } from "./tabs";
 import {
@@ -59,6 +61,10 @@ const demoCatalog = () => {
   for (const [id, name, key] of DEMO_CHAMPS) {
     c.championNames[id] = name;
     c.championImages[id] = `https://ddragon.leagueoflegends.com/cdn/16.24.1/img/champion/${key}.png`;
+  }
+  for (const [id, key] of Object.entries(demoCollection.keys)) {
+    c.championImages[Number(id)] = `https://ddragon.leagueoflegends.com/cdn/16.24.1/img/champion/${key}.png`;
+    c.championNames[Number(id)] = demoCollection.champions.find((x) => x.id === Number(id))!.name;
   }
   return c;
 };
@@ -126,6 +132,21 @@ function demoSeason(queue: number | null): SeasonStats {
 }
 
 const demo: Bridge = {
+  // `?collection=closed|none` : client fermé avec ou sans copie gardée.
+  getCollection: () => {
+    const mode = params.get("collection");
+    const collection = {
+      capturedAtMs: Date.now() - 86_400_000,
+      puuid: "puuid-me",
+      riotId: { gameName: "Lavande", tagLine: "EUW" },
+      champions: demoCollection.champions,
+      skins: demoCollection.skins,
+    } as Collection;
+    return wait(200, {
+      collection: mode === "none" ? null : collection,
+      issue: mode === "closed" || mode === "none" ? ("clientClosed" as const) : null,
+    });
+  },
   listFriends: async () =>
     (params.get("friends") === "none" ? [] : [["Mira", "puuid-live1"], ["Kestrel", "puuid-live2"], ["Sable", "puuid-live3"]]).map(([name, puuid]) => ({
       puuid: puuid!,
@@ -263,6 +284,17 @@ createRoot(document.getElementById("root")!).render(
     </BridgeContext.Provider>
   </StrictMode>,
 );
+
+// Capture de l'onglet Skins de la Collection : `?tab=collection&view=skins`.
+if (params.get("view") === "skins") {
+  const t = setInterval(() => {
+    const skins = document.querySelector<HTMLButtonElement>("#col-tab-skins");
+    if (skins) {
+      clearInterval(t);
+      skins.click();
+    }
+  }, 100);
+}
 
 // Capture du détail : ouvre la première partie dès que la liste est là.
 if (params.get("open")) {

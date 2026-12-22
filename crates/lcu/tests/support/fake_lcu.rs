@@ -49,6 +49,12 @@ pub struct FakeState {
     pub omit_owned_page_count: bool,
     /// Body of `GET /lol-ranked/v1/current-ranked-stats`; `None` answers 404.
     pub ranked_stats: Option<Value>,
+    /// Bodies of the collection endpoints; `None` answers 404.
+    pub champions: Option<Value>,
+    pub skins: Option<Value>,
+    pub skin_data: Option<Value>,
+    pub skin_lines: Option<Value>,
+    pub shop: Option<Value>,
     next_page_id: u64,
 }
 
@@ -125,6 +131,17 @@ impl FakeLcu {
             .route("/lol-perks/v1/inventory", get(inventory))
             .route("/lol-summoner/v1/current-summoner", get(current_summoner))
             .route("/lol-ranked/v1/current-ranked-stats", get(ranked_stats))
+            .route(
+                "/lol-champions/v1/inventories/{id}/champions-minimal",
+                get(champions_minimal),
+            )
+            .route(
+                "/lol-champions/v1/inventories/{id}/skins-minimal",
+                get(skins_minimal),
+            )
+            .route("/lol-game-data/assets/v1/skins.json", get(skin_data))
+            .route("/lol-game-data/assets/v1/skinlines.json", get(skin_lines))
+            .route("/lol-catalog/v1/items/CHAMPION_SKIN", get(shop))
             .route(
                 "/lol-item-sets/v1/item-sets/{id}/sets",
                 get(get_item_sets).put(put_item_sets),
@@ -326,9 +343,39 @@ async fn ranked_stats(State(s): State<Shared>) -> Response {
 }
 
 async fn current_summoner(State(s): State<Shared>) -> Json<Value> {
+    let id = lock(&s).summoner_id;
     Json(
-        json!({"summonerId": lock(&s).summoner_id, "displayName": "Fake", "gameName": "Fake", "tagLine": "EUW"}),
+        json!({"summonerId": id, "puuid": format!("puuid-{id}"), "displayName": "Fake", "gameName": "Fake", "tagLine": "EUW"}),
     )
+}
+
+fn body_or_404(body: Option<Value>) -> Response {
+    match body {
+        Some(v) => Json(v).into_response(),
+        None => StatusCode::NOT_FOUND.into_response(),
+    }
+}
+
+async fn champions_minimal(State(s): State<Shared>, Path(id): Path<u64>) -> Response {
+    let st = lock(&s);
+    body_or_404(st.champions.clone().filter(|_| id == st.summoner_id))
+}
+
+async fn skins_minimal(State(s): State<Shared>, Path(id): Path<u64>) -> Response {
+    let st = lock(&s);
+    body_or_404(st.skins.clone().filter(|_| id == st.summoner_id))
+}
+
+async fn skin_lines(State(s): State<Shared>) -> Response {
+    body_or_404(lock(&s).skin_lines.clone())
+}
+
+async fn shop(State(s): State<Shared>) -> Response {
+    body_or_404(lock(&s).shop.clone())
+}
+
+async fn skin_data(State(s): State<Shared>) -> Response {
+    body_or_404(lock(&s).skin_data.clone())
 }
 
 async fn get_item_sets(State(s): State<Shared>, Path(_id): Path<u64>) -> Json<Value> {
