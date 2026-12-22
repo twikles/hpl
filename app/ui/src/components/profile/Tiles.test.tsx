@@ -15,6 +15,8 @@ const game = (over: Partial<Game> = {}): Game => ({
   assists: 5,
   cs: 200,
   damage: 20000,
+  gold: 9000,
+  vision: 30,
   durationS: 1200,
   teamKills: 20,
   teamDamage: 80000,
@@ -30,6 +32,16 @@ describe("calcul des tuiles", () => {
     expect(perGame("csMin", g)).toBeCloseTo(10);
     expect(perGame("dmgMin", g)).toBeCloseTo(1000);
     expect(perGame("kda", g)).toBeCloseTo(5);
+  });
+
+  it("or/min et vision/min ; vision inconnue sur une partie stockée sans données de vision", () => {
+    expect(perGame("goldMin", game())).toBeCloseTo(450);
+    expect(perGame("visionMin", game())).toBeCloseTo(1.5);
+    expect(perGame("visionMin", game({ vision: null }))).toBeNull();
+    const m = sampleMatch(0);
+    expect(gamesOf([m], ME_PUUID)[0]!.vision).toBe(m.participants.find((p) => p.puuid === ME_PUUID)!.visionScore);
+    const old = { ...m, participants: m.participants.map((p) => ({ ...p, visionScore: 0, wardsPlaced: 0, wardsKilled: 0, controlWardsPlaced: 0 })) };
+    expect(gamesOf([old], ME_PUUID)[0]!.vision).toBeNull();
   });
 
   it("KDA à 0 mort : le dénominateur vaut 1, jamais de division par zéro", () => {
@@ -93,11 +105,11 @@ const wrap = (bridge: ReturnType<typeof fakeBridge>, puuid = ME_PUUID) =>
 const bridge = () => fakeBridge(null);
 
 describe("tuiles", () => {
-  it("affiche cinq tuiles sur 28 parties (deux pages) avec valeurs en texte", async () => {
+  it("affiche sept tuiles sur 28 parties (deux pages) avec valeurs en texte", async () => {
     const b = bridge();
     wrap(b);
     const list = await screen.findByRole("list");
-    expect(within(list).getAllByRole("listitem")).toHaveLength(5);
+    expect(within(list).getAllByRole("listitem")).toHaveLength(7);
     expect(b.getHistory.mock.calls.filter((c) => c[1] === 0 && c[2] === null)).toHaveLength(1);
     expect(b.getHistory).toHaveBeenCalledWith(ME_PUUID, 0, null);
     expect(b.getHistory).toHaveBeenCalledWith(ME_PUUID, 20, null);
@@ -190,8 +202,10 @@ describe("tuiles", () => {
     b.getHistory.mockImplementation((puuid, start) => Promise.resolve(withScores(sampleHistory(start, puuid))));
     wrap(b);
     const list = await screen.findByRole("list");
-    expect(within(list).getAllByRole("listitem")).toHaveLength(6);
+    expect(within(list).getAllByRole("listitem")).toHaveLength(8);
     expect(within(list).getByText("Score de performance")).toBeInTheDocument();
+    expect(within(list).getByText("Or par minute")).toBeInTheDocument();
+    expect(within(list).getByText("Vision par minute")).toBeInTheDocument();
   });
 
   it("ancien serveur sans champ scores : aucune tuile score", async () => {
@@ -202,7 +216,7 @@ describe("tuiles", () => {
     });
     wrap(b);
     const list = await screen.findByRole("list");
-    expect(within(list).getAllByRole("listitem")).toHaveLength(5);
+    expect(within(list).getAllByRole("listitem")).toHaveLength(7);
     expect(within(list).queryByText("Score de performance")).not.toBeInTheDocument();
   });
 });

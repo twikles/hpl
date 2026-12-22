@@ -538,4 +538,6 @@ export const fr = {
   "notes.confirm": "Supprimer cette note ?",
   "notes.confirmDelete": "Confirmer la suppression",
   "notes.keep": "Garder",
+  "tiles.goldMin": "Or par minute",
+  "tiles.visionMin": "Vision par minute",
 } as const;

@@ -1168,7 +1168,7 @@ select.text-input { font-family: inherit; color: inherit; cursor: pointer; }
 }
 .home .top-champs li { gap: 8px; padding-inline: 6px; grid-template-columns: 34px minmax(0, 1fr) auto 64px; }
 .home .top-champs .champ-sq { width: 34px; height: 34px; }
-.home .tiles-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.home .tiles-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); }
 .home .tile { gap: 2px; min-width: 0; }
 .home .tile .label { font-size: 10px; }
 .home .tile-delta .muted { display: none; }

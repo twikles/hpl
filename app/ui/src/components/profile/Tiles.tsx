@@ -17,6 +17,8 @@ const LABEL: Record<MetricId, TKey> = {
   csMin: "tiles.csMin",
   dmgMin: "tiles.dmgMin",
   dmgShare: "tiles.dmgShare",
+  goldMin: "tiles.goldMin",
+  visionMin: "tiles.visionMin",
 };
 
 const num1 = new Intl.NumberFormat("fr-FR", { minimumFractionDigits: 1, maximumFractionDigits: 1 });
@@ -33,6 +35,9 @@ function fmt(id: MetricId): { value(v: number): string; delta(v: number): string
       return { value: (v) => num2.format(v), delta: (v) => signed(num2, v) };
     case "csMin":
       return { value: (v) => num1.format(v), delta: (v) => signed(num1, v) };
+    case "visionMin":
+      return { value: (v) => num1.format(v), delta: (v) => signed(num1, v) };
+    case "goldMin":
     case "dmgMin":
       return { value: (v) => int.format(v), delta: (v) => signed(int, v) };
     default:
