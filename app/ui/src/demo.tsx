@@ -47,6 +47,50 @@ const states: Record<string, AppState> = {
   recap: sampleState({ lcu: "connected", phase: "idle", selection: null, stats: null, labels: null }),
 };
 
+// Plus de champions qu'en fixtures : tableaux et podium remplis pour les captures.
+const DEMO_CHAMPS: [number, string, string][] = [
+  [103, "Ahri", "Ahri"], [61, "Orianna", "Orianna"], [266, "Aatrox", "Aatrox"], [157, "Yasuo", "Yasuo"],
+  [222, "Jinx", "Jinx"], [412, "Thresh", "Thresh"], [64, "Lee Sin", "LeeSin"], [99, "Lux", "Lux"],
+  [238, "Zed", "Zed"], [51, "Caitlyn", "Caitlyn"], [122, "Darius", "Darius"], [245, "Ekko", "Ekko"],
+];
+const demoCatalog = () => {
+  const c = JSON.parse(JSON.stringify(sampleCatalog()).replaceAll("26.24.1", "16.24.1")) as ReturnType<typeof sampleCatalog>;
+  for (const [id, name, key] of DEMO_CHAMPS) {
+    c.championNames[id] = name;
+    c.championImages[id] = `https://ddragon.leagueoflegends.com/cdn/16.24.1/img/champion/${key}.png`;
+  }
+  return c;
+};
+const ROLES = ["mid", "mid", "top", "mid", "adc", "support", "jungle", "support", "mid", "adc", "top", "jungle"] as const;
+const demoTierlist = () => {
+  const base = sampleTierlist();
+  const grades = ["S", "S", "A", "A", "A", "B", "B", "B", "C", "C", "C", "D"] as const;
+  return {
+    ...base,
+    entries: DEMO_CHAMPS.map(([championId], i) => ({
+      ...base.entries[0]!,
+      championId,
+      role: ROLES[i]!,
+      grade: grades[i]!,
+      score: 1 - i * 0.07,
+      games: 1900 - i * 130,
+      winRate: 0.536 - i * 0.0045,
+      pickRate: 0.14 - i * 0.009,
+      banRate: 0.02 + ((i * 7) % 11) / 100,
+      winRateDelta: ((i % 5) - 2) / 200,
+    })),
+  };
+};
+const demoLadder = () => {
+  const base = sampleLadder({ roleFilterAvailable: true });
+  const fill = (e: (typeof base.entries)[number], i: number) => ({
+    ...e,
+    mainRole: ROLES[i % ROLES.length]!,
+    topChampions: [0, 1, 2, 3].map((k) => DEMO_CHAMPS[(i + k * 3) % DEMO_CHAMPS.length]![0]),
+  });
+  return { ...base, podium: base.podium.map(fill), entries: base.entries.map((e, i) => fill(e, i + 3)) };
+};
+
 let settings = sampleSettings();
 let state = states[scenario] ?? states.selection!;
 const listeners = new Set<(s: AppState) => void>();
@@ -110,7 +154,7 @@ const demo: Bridge = {
   getMyRiotId: async () =>
     profileMode === "noid" ? null : { riotId: { gameName: "Lavande", tagLine: "EUW" }, source: "client" as const },
   // Version Data Dragon réellement publiée, pour que les portraits s'affichent.
-  getCatalog: async () => JSON.parse(JSON.stringify(sampleCatalog()).replaceAll("26.24.1", "16.24.1")) as ReturnType<typeof sampleCatalog>,
+  getCatalog: async () => demoCatalog(),
   getProfile: (gameName, tagLine) => {
     if (profileMode === "loading") return new Promise(() => {});
     if (profileMode === "error") return wait(400, null).then(() => Promise.reject("not_found"));
@@ -142,12 +186,12 @@ const demo: Bridge = {
   getPatchChanges: () => wait(300, samplePatchChanges()),
   getLiveGame: () => wait(200, sampleLiveGame()),
   getLivePlayers: () => wait(300, sampleLiveDetails()),
-  getLeaderboard: () => wait(300, sampleLadder()),
+  getLeaderboard: () => wait(300, demoLadder()),
   getChampionStats: () => Promise.reject("not_found"),
   getChampionPatches: () => Promise.reject("not_found"),
   getChampionMatchups: () => Promise.reject("not_found"),
   getChampionAverages: () => Promise.reject("not_found"),
-  getTierlist: () => wait(300, sampleTierlist()),
+  getTierlist: () => wait(300, demoTierlist()),
   getPlayerNote: (puuid) =>
     wait(100, puuid === "puuid-live0" ? { text: "Très bon en début de partie.", updatedAtMs: Date.now() } : null),
   setPlayerNote: (_puuid, text) => wait(100, text ? { text, updatedAtMs: Date.now() } : null),

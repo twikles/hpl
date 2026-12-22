@@ -1,13 +1,15 @@
 import { useEffect, useMemo, useState } from "react";
 import { useBridge } from "../bridge";
-import RoleIcon from "../components/tierlist/RoleIcon";
+import EmptyBox from "../components/page/EmptyBox";
+import PageHead from "../components/page/PageHead";
+import RoleFilter from "../components/page/RoleFilter";
 import TierTable from "../components/tierlist/TierTable";
 import { buildRows, sortRows, type SortDir, type SortKey } from "../components/tierlist/format";
 import { ENOUGH_MATCHES } from "../components/home/format";
 import type { Bracket } from "../generated/Bracket";
 import type { Role } from "../generated/Role";
 import type { TierListResponse } from "../generated/TierListResponse";
-import { BRACKET_OPTIONS, count, ROLE_BUTTONS, ROLE_LABEL } from "../format";
+import { BRACKET_OPTIONS, count } from "../format";
 import { t } from "../i18n";
 import { championName, profileErrorText } from "../profile-format";
 import type { TabProps } from "../tabs";
@@ -66,28 +68,14 @@ export default function TierList({ state, catalog, onSettings, onChampion }: Tab
   );
 
   return (
-    <main className="tierlist" aria-label={t("tierlist.title")}>
-      <h1 className="sr-only">{t("tab.tierlist")}</h1>
-      <section className="card tl-bar" aria-label={t("tierlist.filters")}>
-        <div className="tl-roles" role="group" aria-label={t("tierlist.roles")}>
-          <button type="button" className="seg" aria-pressed={role === null} onClick={() => setRole(null)}>
-            <RoleIcon role={null} /> {t("tierlist.allRoles")}
-          </button>
-          {ROLE_BUTTONS.map((r) => (
-            <button
-              key={r.role}
-              type="button"
-              className="seg"
-              aria-pressed={role === r.role}
-              aria-label={ROLE_LABEL[r.role]}
-              title={ROLE_LABEL[r.role]}
-              onClick={() => setRole(r.role)}
-            >
-              <RoleIcon role={r.role} /> {r.short}
-            </button>
-          ))}
-        </div>
-        <label className="tl-field">
+    <main className="page tierlist" aria-label={t("tierlist.title")}>
+      <PageHead icon={"\u25a6"} title={t("tab.tierlist")} subtitle={t("page.tierlist.sub")}>
+        {/* Le serveur ne calcule la tier list que sur la file solo/duo. */}
+        <span className="head-tab">{t("page.tierlist.queue")}</span>
+      </PageHead>
+      <section className="filterbar" aria-label={t("tierlist.filters")}>
+        <RoleFilter label={t("tierlist.roles")} allLabel={t("tierlist.allRoles")} value={role} onChange={setRole} />
+        <label className="field-pill">
           <span className="label">{t("tierlist.bracket")}</span>
           <select value={tier ?? ""} onChange={(e) => setBracket(e.target.value as Bracket)}>
             {tier === null && <option value="" />}
@@ -98,7 +86,7 @@ export default function TierList({ state, catalog, onSettings, onChampion }: Tab
             ))}
           </select>
         </label>
-        <label className="tl-field">
+        <label className="field-pill">
           <span className="label">{t("tierlist.patch")}</span>
           <select value={patch ?? data?.patch ?? ""} onChange={(e) => setPatch(e.target.value)} disabled={known.length === 0}>
             {known.map((p) => (
@@ -108,8 +96,8 @@ export default function TierList({ state, catalog, onSettings, onChampion }: Tab
             ))}
           </select>
         </label>
-        <label className="tl-field grow">
-          <span className="label">{t("tierlist.search")}</span>
+        <label className="field-pill search">
+          <span className="sr-only">{t("tierlist.search")}</span>
           <input
             type="search"
             value={query}
@@ -120,7 +108,7 @@ export default function TierList({ state, catalog, onSettings, onChampion }: Tab
       </section>
 
       {load.status === "failed" ? (
-        <section className="card home-empty">
+        <EmptyBox>
           <p role="alert">{load.err === "unreachable" ? t("tierlist.unreachable") : profileErrorText(load.err)}</p>
           <div className="home-actions">
             <button type="button" className="seg wide" onClick={() => setNonce((n) => n + 1)}>
@@ -130,29 +118,35 @@ export default function TierList({ state, catalog, onSettings, onChampion }: Tab
               {t("common.openSettings")}
             </button>
           </div>
-        </section>
+        </EmptyBox>
       ) : !data ? (
-        <p role="status" className="muted">
-          {t("tierlist.loading")}
-        </p>
+        <EmptyBox pulse>
+          <p role="status">{t("tierlist.loading")}</p>
+        </EmptyBox>
       ) : (
-        <section className="card tl-card">
-          <p className="muted tl-sub">
-            {t("tierlist.sub", { patch: data.patch, n: count(data.matches) })}
-            {data.previousPatch === null && <> {t("tierlist.noPrevious")}</>}
-          </p>
-          <p className="muted tl-note">
-            {t("tierlist.laneShare")} {t("tierlist.offMetaWhy")}
-          </p>
+        <>
+          <div className="page-note">
+            <p>
+              <strong>{t("tierlist.sub", { patch: data.patch, n: count(data.matches) })}</strong>
+              {data.previousPatch === null && <> {t("tierlist.noPrevious")}</>}
+            </p>
+            <p>
+              {t("tierlist.laneShare")} {t("tierlist.offMetaWhy")}
+            </p>
+          </div>
           {data.matches < ENOUGH_MATCHES && (
-            <p className="home-fill" role="status">
+            <p className="page-warn" role="status">
               {t("tierlist.fill", { n: count(ENOUGH_MATCHES - data.matches) })}
             </p>
           )}
           {data.entries.length === 0 ? (
-            <p role="status">{t("tierlist.empty")}</p>
+            <EmptyBox>
+              <p role="status">{t("tierlist.empty")}</p>
+            </EmptyBox>
           ) : rows.length === 0 ? (
-            <p role="status">{t("tierlist.noMatch")}</p>
+            <EmptyBox>
+              <p role="status">{t("tierlist.noMatch")}</p>
+            </EmptyBox>
           ) : (
             <TierTable
               rows={rows}
@@ -163,7 +157,7 @@ export default function TierList({ state, catalog, onSettings, onChampion }: Tab
               onChampion={onChampion}
             />
           )}
-        </section>
+        </>
       )}
     </main>
   );
