@@ -32,8 +32,8 @@ describe("Tier list", () => {
     expect(bridge.getTierlist).toHaveBeenCalledWith(null, "DIAMOND", null, null);
     const rows = names(table);
     expect(rows).toHaveLength(4);
-    // 103 : 900 parties mid + 100 support -> 90 % / 10 %.
-    expect(rows[0]).toContain("90,0");
+    // 103 : 900 parties mid + 100 support -> 90 % / 10 % (colonne Voie).
+    expect(within(table).getAllByRole("row")[1]).toHaveTextContent("90,0");
     expect(rows[1]).toContain("Orianna");
   });
 

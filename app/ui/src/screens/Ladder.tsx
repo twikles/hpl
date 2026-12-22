@@ -1,14 +1,19 @@
 import { useEffect, useState } from "react";
 import { useBridge } from "../bridge";
+import ChampRow from "../components/ladder/ChampRow";
 import Podium, { nameOf } from "../components/ladder/Podium";
+import EmptyBox from "../components/page/EmptyBox";
+import PageHead from "../components/page/PageHead";
+import RoleFilter from "../components/page/RoleFilter";
+import { TierGem } from "../components/profile/RankCard";
 import RoleIcon from "../components/tierlist/RoleIcon";
 import type { LadderEntry } from "../generated/LadderEntry";
 import type { LadderQueue } from "../generated/LadderQueue";
 import type { LadderResponse } from "../generated/LadderResponse";
 import type { Role } from "../generated/Role";
-import { count, pct, ROLE_BUTTONS, ROLE_LABEL } from "../format";
+import { count, pct, ROLE_LABEL } from "../format";
 import { t } from "../i18n";
-import { profileErrorText, tierFr } from "../profile-format";
+import { profileErrorText, tierFr, tierKey } from "../profile-format";
 import type { TabProps } from "../tabs";
 
 /** Places par page du tableau (le serveur renvoie déjà la liste ; la pagination se fait ici). */
@@ -60,41 +65,36 @@ export default function Ladder({ catalog, onSearch, onNavigate, onSettings }: Ta
   const shown = data ? data.entries.slice(page * PAGE_SIZE, (page + 1) * PAGE_SIZE) : [];
   const isEmpty = data !== null && data.podium.length === 0 && data.entries.length === 0;
 
+  // Colonne des champions seulement si le serveur en connaît pour au moins un joueur affiché.
+  const champs = data !== null && data.entries.some((e) => e.topChampions.length > 0);
+
   return (
-    <main className="ladder" aria-label={t("ladder.title")}>
-      <h1 className="sr-only">{t("tab.ladder")}</h1>
-      <section className="card tl-bar">
-        <div className="tl-roles" role="group" aria-label={t("ladder.queues")}>
+    <main className="page ladder" aria-label={t("ladder.title")}>
+      <PageHead icon={"\u265b"} title={t("tab.ladder")} subtitle={t("page.ladder.sub")}>
+        <div className="head-tabs" role="group" aria-label={t("ladder.queues")}>
           {QUEUES.map((q) => (
-            <button key={q.id} type="button" className="seg" aria-pressed={queue === q.id} onClick={() => setQueue(q.id)}>
+            <button key={q.id} type="button" aria-pressed={queue === q.id} onClick={() => setQueue(q.id)}>
               {t(q.label)}
             </button>
           ))}
         </div>
-        {roles && (
-          <div className="tl-roles" role="group" aria-label={t("ladder.roles")}>
-            <button type="button" className="seg" aria-pressed={role === null} onClick={() => setRole(null)}>
-              {t("ladder.allRoles")}
-            </button>
-            {ROLE_BUTTONS.map((r) => (
-              <button key={r.role} type="button" className="seg" aria-pressed={role === r.role} aria-label={ROLE_LABEL[r.role]} onClick={() => setRole(r.role)}>
-                <RoleIcon role={r.role} /> {r.short}
-              </button>
-            ))}
-          </div>
-        )}
-        {data && !isEmpty && (
-          <span className="muted">
-            {t("ladder.updated", {
-              n: count(data.total),
-              date: data.updatedAt === null ? "\u2014" : new Date(data.updatedAt).toLocaleString("fr-FR", { dateStyle: "short", timeStyle: "short" }),
-            })}
-          </span>
-        )}
-      </section>
+      </PageHead>
+      {(roles || (data && !isEmpty)) && (
+        <section className="filterbar">
+          {roles && <RoleFilter label={t("ladder.roles")} allLabel={t("ladder.allRoles")} value={role} onChange={setRole} />}
+          {data && !isEmpty && (
+            <span className="filterbar-info">
+              {t("ladder.updated", {
+                n: count(data.total),
+                date: data.updatedAt === null ? "\u2014" : new Date(data.updatedAt).toLocaleString("fr-FR", { dateStyle: "short", timeStyle: "short" }),
+              })}
+            </span>
+          )}
+        </section>
+      )}
 
       {load.status === "failed" ? (
-        <section className="card home-empty">
+        <EmptyBox>
           <p role="alert">{load.err === "unreachable" ? t("ladder.unreachable") : profileErrorText(load.err)}</p>
           <div className="home-actions">
             <button type="button" className="seg wide" onClick={() => setNonce((n) => n + 1)}>
@@ -104,66 +104,85 @@ export default function Ladder({ catalog, onSearch, onNavigate, onSettings }: Ta
               {t("common.openSettings")}
             </button>
           </div>
-        </section>
+        </EmptyBox>
       ) : !data ? (
-        <p role="status" className="muted">
-          {t("ladder.loading")}
-        </p>
+        <EmptyBox pulse>
+          <p role="status">{t("ladder.loading")}</p>
+        </EmptyBox>
       ) : isEmpty ? (
-        <p role="status" className="card">
-          {t("ladder.empty")}
-        </p>
+        <EmptyBox>
+          <p role="status">{t("ladder.empty")}</p>
+        </EmptyBox>
       ) : (
         <>
-          {data.podium.length > 0 && (
-            <section className="card">
-              <Podium entries={data.podium} catalog={catalog} onOpen={open} />
-            </section>
-          )}
+          {data.podium.length > 0 && <Podium entries={data.podium} catalog={catalog} onOpen={open} />}
           {data.entries.length > 0 && (
-            <section className="card tl-card">
-              <div className="tl-scroll">
-                <table className="tl-table">
-                  <caption className="sr-only">{t("ladder.table")}</caption>
-                  <thead>
-                    <tr>
-                      <th scope="col" className="num">{t("ladder.col.rank")}</th>
-                      <th scope="col">{t("ladder.col.player")}</th>
-                      {roles && <th scope="col">{t("ladder.col.role")}</th>}
-                      <th scope="col">{t("ladder.col.tier")}</th>
-                      <th scope="col" className="num">{t("ladder.col.lp")}</th>
-                      <th scope="col" className="num">{t("ladder.col.record")}</th>
-                      <th scope="col" className="num">{t("ladder.col.winRate")}</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {shown.map((e) => {
-                      const name = nameOf(e);
-                      return (
-                        <tr key={e.puuid}>
-                          <td className="num mono muted">{e.rank}</td>
-                          <th scope="row">
-                            {name ? (
-                              <button type="button" className="tl-sort" aria-label={t("ladder.open", { name })} onClick={() => open(e)}>
-                                {name}
-                              </button>
+            <div className="table-box">
+              <table className="tl-table">
+                <caption className="sr-only">{t("ladder.table")}</caption>
+                <thead>
+                  <tr>
+                    <th scope="col" className="num">{t("ladder.col.rank")}</th>
+                    <th scope="col">{t("ladder.col.player")}</th>
+                    {roles && <th scope="col">{t("ladder.col.role")}</th>}
+                    <th scope="col">{t("ladder.col.tier")}</th>
+                    <th scope="col" className="num">{t("ladder.col.lp")}</th>
+                    <th scope="col" className="num">{t("ladder.col.record")}</th>
+                    <th scope="col" className="num">{t("ladder.col.winRate")}</th>
+                    {champs && <th scope="col">{t("page.col.champions")}</th>}
+                  </tr>
+                </thead>
+                <tbody>
+                  {shown.map((e) => {
+                    const name = nameOf(e);
+                    return (
+                      <tr key={e.puuid}>
+                        <td className="num mono muted">{e.rank}</td>
+                        <th scope="row">
+                          {name ? (
+                            <button type="button" className="tl-open lad-player" aria-label={t("ladder.open", { name })} onClick={() => open(e)}>
+                              {e.gameName}
+                              <span className="muted">#{e.tagLine}</span>
+                            </button>
+                          ) : (
+                            <span className="muted">{t("ladder.unnamed")}</span>
+                          )}
+                        </th>
+                        {roles && (
+                          <td>
+                            {e.mainRole ? (
+                              <span className="tl-lane">
+                                <RoleIcon role={e.mainRole} />
+                                <span>{ROLE_LABEL[e.mainRole]}</span>
+                              </span>
                             ) : (
-                              <span className="muted">{t("ladder.unnamed")}</span>
+                              "\u2014"
                             )}
-                          </th>
-                          {roles && <td>{e.mainRole ? ROLE_LABEL[e.mainRole] : "\u2014"}</td>}
-                          <td>{tierFr(e.tier)}</td>
-                          <td className="num mono">{count(e.lp)}</td>
-                          <td className="num mono">
-                            {e.wins} / {e.losses}
                           </td>
-                          <td className="num mono">{pct(e.winRate)}</td>
-                        </tr>
-                      );
-                    })}
-                  </tbody>
-                </table>
-              </div>
+                        )}
+                        <td>
+                          <span className={`lad-tier tier-${tierKey(e.tier)}`}>
+                            <TierGem tier={e.tier} />
+                            {tierFr(e.tier)}
+                          </span>
+                        </td>
+                        <td className="num mono lad-lp">{count(e.lp)}</td>
+                        <td className="num mono">
+                          {e.wins} / {e.losses}
+                        </td>
+                        <td className="num mono">
+                          <span className={e.winRate < 0.5 ? "wr-pill low" : "wr-pill"}>{pct(e.winRate)}</span>
+                        </td>
+                        {champs && (
+                          <td>
+                            <ChampRow ids={e.topChampions} catalog={catalog} />
+                          </td>
+                        )}
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
               {pages > 1 && (
                 <nav className="lad-pager" aria-label={t("ladder.table")}>
                   <button type="button" className="seg" disabled={page === 0} onClick={() => setPage(page - 1)}>
@@ -175,7 +194,7 @@ export default function Ladder({ catalog, onSearch, onNavigate, onSettings }: Ta
                   </button>
                 </nav>
               )}
-            </section>
+            </div>
           )}
         </>
       )}
