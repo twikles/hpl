@@ -21,6 +21,9 @@ export interface PlayerView {
   reload(): void;
 }
 
+const RETRY_MS = 30_000;
+const MAX_RETRIES = 3;
+
 const sameId = (a: RiotId | null, b: RiotId | null) =>
   a?.gameName.toLowerCase() === b?.gameName.toLowerCase() && a?.tagLine.toLowerCase() === b?.tagLine.toLowerCase();
 
@@ -99,6 +102,20 @@ export function usePlayer(
   }, [bridge, active, who, meKnown, friendKey, nonce]);
 
   const reload = useCallback(() => setNonce((n) => n + 1), []);
+  // Serveur occupé ou plafond atteint : on redemande tout seul, quelques fois.
+  const retries = useRef(0);
+  useEffect(() => {
+    retries.current = 0;
+  }, [whoKey]);
+  useEffect(() => {
+    if (status === "ready") retries.current = 0;
+    if (status !== "error" || !active || retries.current >= MAX_RETRIES) return;
+    const timer = setTimeout(() => {
+      retries.current += 1;
+      reload();
+    }, RETRY_MS);
+    return () => clearTimeout(timer);
+  }, [status, active, reload]);
   return { me, friend, status, profile, error, reload };
 }
 

@@ -91,7 +91,8 @@ export default function MeSection({ player, active, catalog, meta, onSettings, o
     </>
   );
   if (active.riotId === null || player.status === "no_id") return state(<NoAccount onSettings={onSettings} />);
-  if (player.status === "error") return state(<Offline player={player} active={active} />);
+  // Un rechargement raté garde le tableau de bord déjà affiché.
+  if (player.status === "error" && !player.profile) return state(<Offline player={player} active={active} />);
   const profile = player.profile;
   if (!profile) {
     return state(
