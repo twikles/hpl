@@ -34,7 +34,7 @@ pub fn kind_for(status: u16, body: &str) -> ProfileErrorKind {
         (401, _) => ProfileErrorKind::Unauthorized,
         (404, "not_found") => ProfileErrorKind::NotFound,
         (400, "bad_request") => ProfileErrorKind::InvalidRiotId,
-        (503, "rate_limited") => ProfileErrorKind::RateLimited,
+        (429 | 503, "rate_limited") => ProfileErrorKind::RateLimited,
         (502, "riot_unavailable") => ProfileErrorKind::RiotUnavailable,
         // A bare 404 is a server older than the player routes.
         _ => ProfileErrorKind::Server,
@@ -175,6 +175,11 @@ mod tests {
         );
         assert_eq!(
             kind_for(503, r#"{"error":"rate_limited"}"#),
+            ProfileErrorKind::RateLimited
+        );
+        // The server's own limit on callers without a key.
+        assert_eq!(
+            kind_for(429, r#"{"error":"rate_limited"}"#),
             ProfileErrorKind::RateLimited
         );
         assert_eq!(

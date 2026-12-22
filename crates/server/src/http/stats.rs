@@ -329,6 +329,8 @@ pub(super) struct CrawlSnapshot {
     players_crawled: u64,
     matches_stored: u64,
     matches_skipped: u64,
+    /// Keyless caller: the health of the crawler only, none of its counters.
+    guest: bool,
 }
 
 impl CrawlSnapshot {
@@ -340,10 +342,23 @@ impl CrawlSnapshot {
             players_crawled,
             matches_stored,
             matches_skipped,
+            guest: crate::guest::current().is_some(),
         }
     }
 
     pub(super) fn info(&self, repo: &Repo) -> Result<CrawlerInfo, crate::db::DbError> {
+        if self.guest {
+            return Ok(CrawlerInfo {
+                status: self.status,
+                last_match_at: None,
+                matches_stored_24h: 0,
+                calls_last_hour: CallsPerUsage::default(),
+                pending_players: Vec::new(),
+                players_crawled: 0,
+                matches_stored: 0,
+                matches_skipped: 0,
+            });
+        }
         Ok(CrawlerInfo {
             status: self.status,
             last_match_at: repo.last_match_at()?.map(rfc3339_from_millis),

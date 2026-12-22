@@ -344,7 +344,16 @@ impl<R: PlayerApi> PlayerService<R> {
         let now = now_ms();
         let point = solo.as_ref().map(|s| lp_point(s, now));
         let who = account.puuid.clone();
+        // A keyless request adds only a few players a day to the tracking,
+        // which costs Riot calls for a week each.
+        let guest = crate::guest::current();
         blocking(&self.repo, move |r| {
+            if let Some(g) = guest {
+                let known = r.tracked_since(now - LP_TRACK_FOR_MS)?.contains(&who);
+                if !known && !g.tracking.try_spend() {
+                    return Ok(());
+                }
+            }
             if let Some(p) = &point {
                 r.record_lp(&who, p, LP_DEDUPE_MS)?;
             }
