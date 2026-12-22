@@ -119,7 +119,7 @@ describe("Réglages après un retrait", () => {
     });
     await userEvent.click(await card());
     await userEvent.click(screen.getByRole("button", { name: "Retirer Lavande#EUW" }));
-    await userEvent.click(await screen.findByRole("button", { name: "Enregistrer" }));
+    await userEvent.click(await screen.findByRole("button", { name: "Enregistrer le Riot ID" }));
     expect(bridge.setSettings).toHaveBeenCalledWith(expect.objectContaining({ myRiotId: "" }));
   });
 });
@@ -239,7 +239,7 @@ describe("Réglages et retrait d'un compte non actif", () => {
     });
     await userEvent.click(await card());
     await userEvent.click(screen.getByRole("button", { name: "Retirer Pivoine#EUW" }));
-    await userEvent.click(screen.getByRole("button", { name: "Enregistrer" }));
+    await userEvent.click(screen.getByRole("button", { name: "Enregistrer le Riot ID" }));
     expect(bridge.setSettings).toHaveBeenCalledWith(expect.objectContaining({ myRiotId: "" }));
   });
 });

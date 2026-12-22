@@ -1,0 +1,36 @@
+import type { ReactNode } from "react";
+
+/** Une ligne « libellé + explication », contrôle à droite. */
+export interface RowDef {
+  key: string;
+  label: string;
+  help?: string;
+  /** Élément que le libellé désigne (`<label for>`). */
+  htmlFor?: string;
+  control: ReactNode;
+  /** Contenu sous la ligne (confirmation, liste). */
+  below?: ReactNode;
+}
+
+export function Row({ label, help, htmlFor, control, below }: RowDef) {
+  return (
+    <div className="st-row">
+      <div className="st-text">
+        {htmlFor ? (
+          <label className="st-label" htmlFor={htmlFor}>
+            {label}
+          </label>
+        ) : (
+          <span className="st-label">{label}</span>
+        )}
+        {help && <p id={htmlFor ? `${htmlFor}-help` : undefined}>{help}</p>}
+      </div>
+      <div className="st-control">{control}</div>
+      {below && <div className="st-below">{below}</div>}
+    </div>
+  );
+}
+
+export function Switch({ id, checked, onChange }: { id: string; checked: boolean; onChange(value: boolean): void }) {
+  return <input id={id} className="st-switch" type="checkbox" role="switch" checked={checked} onChange={(e) => onChange(e.target.checked)} />;
+}

@@ -41,4 +41,13 @@ accounts: Array<LinkedAccount>,
 /**
  * Compte actif (un des `accounts`), `None` si aucun.
  */
-activeAccount: RiotId | null, };
+activeAccount: RiotId | null, 
+/**
+ * Fermer la fenêtre la cache dans la zone de notification au lieu de
+ * quitter. Absent des réglages anciens (= oui, comme avant).
+ */
+closeToTray: boolean, 
+/**
+ * Onglet affiché à l'ouverture (identifiant du menu).
+ */
+startTab: string, };
