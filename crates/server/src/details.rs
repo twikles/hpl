@@ -91,7 +91,7 @@ pub fn tables(rows: &[BuildRow]) -> ChampionDetails {
             .map(|r| (r.start_items.clone(), r.win))),
         item_pairs: core(2),
         item_triples: core(3),
-        item_slots: (0..3)
+        item_slots: (0..5)
             .map(|i| {
                 top(rows
                     .iter()
@@ -141,6 +141,14 @@ mod tests {
     }
 
     #[test]
+    fn counts_the_fourth_and_fifth_legendary_apart_from_the_core() {
+        let t = tables(&[row(true, &[10, 20, 30, 40, 50], 3020, 30)]);
+        assert_eq!(t.item_slots[3][0].value, 40);
+        assert_eq!(t.item_slots[4][0].value, 50);
+        assert_eq!(t.item_triples[0].value, vec![10, 20, 30]);
+    }
+
+    #[test]
     fn counts_items_by_slot_and_by_set() {
         let rows = [
             row(true, &[10, 20, 30], 3020, 18),
@@ -149,7 +157,7 @@ mod tests {
         ];
         let t = tables(&rows);
         assert_eq!(t.games, 3);
-        assert_eq!(t.item_slots.len(), 3);
+        assert_eq!(t.item_slots.len(), 5);
         assert_eq!(
             (t.item_slots[0][0].value, t.item_slots[0][0].games),
             (10, 2)

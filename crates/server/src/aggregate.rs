@@ -177,6 +177,11 @@ fn most_common_max_order(rows: &[BuildRow]) -> [Skill; 3] {
         .unwrap_or([Skill::Q, Skill::W, Skill::E])
 }
 
+/// Les trois premiers objets légendaires, seulement quand la partie en a trois.
+fn core_of(r: &BuildRow) -> Option<&[u32]> {
+    r.core_items.get(..3)
+}
+
 pub fn aggregate(rows: &[BuildRow], ctx: &AggContext) -> Option<ChampionStats> {
     if rows.is_empty() {
         return None;
@@ -214,8 +219,8 @@ pub fn aggregate(rows: &[BuildRow], ctx: &AggContext) -> Option<ChampionStats> {
     .unwrap_or_else(empty_rated);
     let core_items = pick_best(
         &refs,
-        |r| (r.core_items.len() == 3).then(|| join(&r.core_items)),
-        |r| r.core_items.clone(),
+        |r| core_of(r).map(join),
+        |r| core_of(r).map(<[u32]>::to_vec).unwrap_or_default(),
     )
     .unwrap_or_else(empty_rated);
     let boots = pick_best(
@@ -250,8 +255,8 @@ pub fn aggregate(rows: &[BuildRow], ctx: &AggContext) -> Option<ChampionStats> {
     );
     let core_variants = top_variants(
         &refs,
-        |r| (r.core_items.len() == 3).then(|| join(&r.core_items)),
-        |r| r.core_items.clone(),
+        |r| core_of(r).map(join),
+        |r| core_of(r).map(<[u32]>::to_vec).unwrap_or_default(),
     );
 
     let core_timings_min = if core_items.value.is_empty() {
@@ -261,7 +266,7 @@ pub fn aggregate(rows: &[BuildRow], ctx: &AggContext) -> Option<ChampionStats> {
             .filter_map(|i| {
                 median(
                     rows.iter()
-                        .filter(|r| r.core_items == core_items.value)
+                        .filter(|r| core_of(r) == Some(core_items.value.as_slice()))
                         .filter_map(|r| r.core_times_min.get(i).copied())
                         .collect(),
                 )
@@ -361,6 +366,18 @@ mod tests {
                 r
             })
             .collect()
+    }
+
+    #[test]
+    fn later_items_do_not_split_the_core_build() {
+        let mut rows = with_core([1, 2, 3], 10, 5);
+        for (i, r) in rows.iter_mut().enumerate() {
+            r.core_items.push(100 + i as u32);
+        }
+        let s = aggregate(&rows, &ctx(100, 0)).unwrap();
+        assert_eq!(s.core_items.value, vec![1, 2, 3]);
+        assert_eq!(s.core_items.games, 10);
+        assert_eq!(s.core_timings_min, vec![10, 15, 20]);
     }
 
     #[test]
