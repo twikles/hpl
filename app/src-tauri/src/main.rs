@@ -247,7 +247,7 @@ fn setup(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>> {
     let (command_tx, command_rx) = mpsc::channel(16);
     let (state_tx, state_rx) = watch::channel(initial_state(bracket));
     let (data_tx, data_rx) = watch::channel(Arc::new(StaticData::default()));
-    app.manage(NoteStore::new(config_dir.clone()));
+    app.manage(Arc::new(NoteStore::new(config_dir.clone())));
     app.manage(Core {
         settings: settings.clone(),
         config_dir,

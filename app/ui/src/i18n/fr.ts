@@ -503,4 +503,8 @@ export const fr = {
   "notes.full": "Nombre maximal de notes atteint : supprimes-en une d'abord.",
   "notes.tooLong": "Note trop longue.",
   "notes.saveFailed": "La note n'a pas pu être enregistrée.",
+  "notes.corrupt": "Note enregistrée illisible. En écrire une nouvelle garde une copie de l'ancien fichier.",
+  "notes.confirm": "Supprimer cette note ?",
+  "notes.confirmDelete": "Confirmer la suppression",
+  "notes.keep": "Garder",
 } as const;
