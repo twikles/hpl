@@ -513,4 +513,7 @@ export const fr = {
   "recap.scoreRankFirst": "1er de la partie",
   "recap.custom": "Le client n'a pas donné de récap pour cette partie personnalisée ou d'entraînement.",
   "recap.scoreCustom": "Pas de note pour une partie personnalisée ou d'entraînement.",
+  "recap.lp": "Points de ligue",
+  "recap.lpDelta": "{n}\u00a0PL",
+  "recap.rank": "{rank} · {lp}\u00a0PL",
 } as const;

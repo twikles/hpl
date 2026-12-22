@@ -169,4 +169,18 @@ describe("Récap", () => {
     expect(within(stat("Or")).getByText("inconnu")).toHaveClass("sr-only");
     expect(within(stat("Or")).getByText("\u2014")).toHaveAttribute("aria-hidden", "true");
   });
+
+  it("montre les LP gagnés ou perdus avec le rang avant et après, sans rouge ni accent sur une perte", async () => {
+    const bridge = setup();
+    const gold = (division: string, lp: number) => ({ tier: "GOLD", division, lp });
+    act(() => bridge.emitRecap(sampleRecap()));
+    expect(screen.queryByRole("region", { name: "Points de ligue" })).not.toBeInTheDocument();
+    act(() => bridge.emitRecap(sampleRecap({ lp: { before: gold("II", 90), after: gold("I", 8), delta: 18 } })));
+    const card = screen.getByRole("region", { name: "Points de ligue" });
+    expect(card.textContent).toContain("+18\u00a0PL");
+    expect(card.textContent).toContain("Or II · 90\u00a0PL \u2192 Or I · 8\u00a0PL");
+    expect(within(card).getByText(/^\+18/)).toHaveClass("win");
+    act(() => bridge.emitRecap(sampleRecap({ lp: { before: gold("I", 20), after: gold("I", 5), delta: -15 } })));
+    expect(within(screen.getByRole("region", { name: "Points de ligue" })).getByText(/^\u221215/)).not.toHaveClass("win");
+  });
 });

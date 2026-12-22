@@ -15,10 +15,14 @@
 //!
 //! Every field is therefore optional and read on its own, and an absent figure
 //! stays absent (never turned into zero).
+//!
+//! LP: the ranked standing is read at champion select and game start, then
+//! again after the game until the client has applied it (see `ranked.rs`).
 
 use crate::client::LcuClient;
 use crate::credentials::discover_credentials;
-use hpl_shared::{AppState, GameflowPhase, Recap};
+use crate::ranked::{lp_change, ranked_queue, standing, Standing, RANKED_STATS_PATH};
+use hpl_shared::{AppState, GameflowPhase, LpChange, Recap};
 use serde_json::Value;
 use std::future::Future;
 use std::time::Duration;
@@ -28,6 +32,9 @@ pub const EOG_STATS_PATH: &str = "/lol-end-of-game/v1/eog-stats-block";
 /// The block may lag behind the phase change: bounded number of reads.
 const EOG_ATTEMPTS: u32 = 5;
 const EOG_RETRY: Duration = Duration::from_secs(2);
+/// The client applies the LP some seconds after the game: bounded wait.
+const LP_ATTEMPTS: u32 = 10;
+const LP_RETRY: Duration = Duration::from_secs(3);
 
 /// A non-negative integer, whether the client sends `1835`, `1835.0` or
 /// `"1835"`. Anything else (`-1`, `null`, a fraction) is absent.
@@ -142,6 +149,7 @@ pub fn parse_recap(body: &Value, queue_id: Option<u32>) -> Option<Recap> {
             .filter_map(small)
             .filter(|id| *id != 0)
             .collect(),
+        lp: None,
     })
 }
 
@@ -149,6 +157,8 @@ pub fn parse_recap(body: &Value, queue_id: Option<u32>) -> Option<Recap> {
 pub trait RecapSource: Send + Sync {
     /// Body of the stats block; `None` while the client does not serve it.
     fn eog_block(&self) -> impl Future<Output = Option<Value>> + Send;
+    /// Body of `current-ranked-stats`.
+    fn ranked_stats(&self) -> impl Future<Output = Option<Value>> + Send;
 }
 
 /// The production source: finds the running client at each read.
@@ -169,6 +179,10 @@ impl RecapSource for LcuRecapSource {
     async fn eog_block(&self) -> Option<Value> {
         lcu_get(EOG_STATS_PATH).await
     }
+
+    async fn ranked_stats(&self) -> Option<Value> {
+        lcu_get(RANKED_STATS_PATH).await
+    }
 }
 
 async fn read_recap<S: RecapSource>(source: &S, queue_id: Option<u32>) -> Option<Recap> {
@@ -185,14 +199,54 @@ async fn read_recap<S: RecapSource>(source: &S, queue_id: Option<u32>) -> Option
     None
 }
 
-/// Follows the gameflow: entering `EndOfGame` publishes the recap on `out`; the
-/// next champion select or game clears it. Returns when `state` closes.
+/// Standing before the current game, and the queue it belongs to.
+type Before = (u32, Standing);
+
+async fn read_standing<S: RecapSource>(source: &S, queue_id: Option<u32>) -> Option<Before> {
+    let id = queue_id?;
+    let queue = ranked_queue(id)?;
+    let body = source.ranked_stats().await?;
+    Some((id, standing(&body, queue)?))
+}
+
+/// Reads the standing until it differs from `before` (a game always adds a win
+/// or a loss). `None` when it never does, or when a new game starts meanwhile:
+/// better no figure than a wrong « 0 ».
+async fn read_lp<S: RecapSource>(
+    source: &S,
+    (queue_id, before): &Before,
+    state: &watch::Receiver<AppState>,
+) -> Option<LpChange> {
+    let queue = ranked_queue(*queue_id)?;
+    for attempt in 0..LP_ATTEMPTS {
+        if attempt > 0 {
+            tokio::time::sleep(LP_RETRY).await;
+        }
+        if matches!(
+            state.borrow().phase,
+            GameflowPhase::ChampSelect | GameflowPhase::InProgress
+        ) {
+            return None;
+        }
+        let after = source.ranked_stats().await;
+        match after.and_then(|body| standing(&body, queue)) {
+            Some(after) if after != *before => return lp_change(before, &after),
+            _ => {}
+        }
+    }
+    None
+}
+
+/// Follows the gameflow: entering `EndOfGame` publishes the recap on `out`
+/// (then again once the LP are known); the next champion select or game clears
+/// it. Returns when `state` closes.
 pub async fn run_recap<S: RecapSource>(
     mut state: watch::Receiver<AppState>,
     source: S,
     out: watch::Sender<Option<Recap>>,
 ) {
     let mut previous = GameflowPhase::Idle;
+    let mut before: Option<Before> = None;
     loop {
         let (phase, queue_id) = {
             let s = state.borrow_and_update();
@@ -200,13 +254,32 @@ pub async fn run_recap<S: RecapSource>(
         };
         if phase != previous {
             match phase {
-                GameflowPhase::ChampSelect | GameflowPhase::InProgress => {
+                GameflowPhase::ChampSelect => {
                     out.send_if_modified(|r| r.take().is_some());
+                    before = read_standing(&source, queue_id).await;
+                }
+                GameflowPhase::InProgress => {
+                    out.send_if_modified(|r| r.take().is_some());
+                    // A failed read keeps the champion select one.
+                    if let Some(read) = read_standing(&source, queue_id).await {
+                        before = Some(read);
+                    }
                 }
                 GameflowPhase::EndOfGame if !queue_id.is_some_and(is_tft) => {
-                    if let Some(recap) = read_recap(&source, queue_id).await {
-                        out.send_replace(Some(recap));
+                    let before = before.take().filter(|(id, _)| Some(*id) == queue_id);
+                    if let Some(mut recap) = read_recap(&source, queue_id).await {
+                        out.send_replace(Some(recap.clone()));
+                        if let Some(before) = before.filter(|_| !recap.remake) {
+                            recap.lp = read_lp(&source, &before, &state).await;
+                            if recap.lp.is_some() {
+                                out.send_replace(Some(recap));
+                            }
+                        }
                     }
+                }
+                // Back out of a game (dodge included): the snapshot is stale.
+                GameflowPhase::Idle | GameflowPhase::Lobby | GameflowPhase::Matchmaking => {
+                    before = None;
                 }
                 _ => {}
             }
@@ -274,6 +347,7 @@ mod tests {
                 vision_score: Some(23),
                 level: Some(16),
                 items: vec![3157, 3020],
+                lp: None,
             }
         );
     }
@@ -336,12 +410,25 @@ mod tests {
     struct Fake {
         blocks: Arc<Mutex<VecDeque<Option<Value>>>>,
         reads: Arc<Mutex<u32>>,
+        /// Ranked bodies in order; the last one keeps answering.
+        ranked: Arc<Mutex<VecDeque<Option<Value>>>>,
+        ranked_reads: Arc<Mutex<u32>>,
     }
 
     impl RecapSource for Fake {
         async fn eog_block(&self) -> Option<Value> {
             *self.reads.lock().unwrap() += 1;
             self.blocks.lock().unwrap().pop_front().flatten()
+        }
+
+        async fn ranked_stats(&self) -> Option<Value> {
+            *self.ranked_reads.lock().unwrap() += 1;
+            let mut queued = self.ranked.lock().unwrap();
+            if queued.len() > 1 {
+                queued.pop_front().flatten()
+            } else {
+                queued.front().cloned().flatten()
+            }
         }
     }
 
@@ -473,6 +560,116 @@ mod tests {
         }
     }
 
+    fn ranked(lp: u32, wins: u32) -> Option<Value> {
+        Some(json!({"queueMap": {"RANKED_SOLO_5x5": {
+            "tier": "GOLD", "division": "II", "leaguePoints": lp, "wins": wins, "losses": 9
+        }}}))
+    }
+
+    /// Plays champ select, game and end of game with these ranked answers.
+    async fn play(
+        fake: &Fake,
+        answers: Vec<Option<Value>>,
+    ) -> (watch::Sender<AppState>, watch::Receiver<Option<Recap>>) {
+        fake.blocks.lock().unwrap().push_back(Some(block()));
+        fake.ranked.lock().unwrap().extend(answers);
+        let (state, out) = start(fake.clone());
+        for phase in [
+            GameflowPhase::ChampSelect,
+            GameflowPhase::InProgress,
+            GameflowPhase::Other("WaitingForStats".into()),
+            GameflowPhase::EndOfGame,
+        ] {
+            state.send_replace(app_state(phase));
+            wait().await;
+        }
+        (state, out)
+    }
+
+    fn lp(out: &watch::Receiver<Option<Recap>>) -> Option<LpChange> {
+        out.borrow().as_ref().expect("recap").lp.clone()
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn lp_of_the_game_wait_for_the_client_to_apply_it() {
+        let fake = Fake::default();
+        // Champ select, game start, then a stale answer before the new one.
+        let answers = vec![
+            ranked(45, 10),
+            ranked(45, 10),
+            ranked(45, 10),
+            ranked(63, 11),
+        ];
+        let (_state, out) = play(&fake, answers).await;
+        let change = lp(&out).unwrap();
+        assert_eq!(
+            (change.before.lp, change.after.lp, change.delta),
+            (45, 63, 18)
+        );
+        assert_eq!(*fake.ranked_reads.lock().unwrap(), 4);
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn a_standing_that_never_moves_gives_no_figure() {
+        let fake = Fake::default();
+        let (_state, out) = play(&fake, vec![ranked(45, 10)]).await;
+        assert_eq!(lp(&out), None);
+        assert_eq!(*fake.ranked_reads.lock().unwrap(), 2 + LP_ATTEMPTS);
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn a_failed_read_at_game_start_keeps_the_champ_select_one() {
+        let fake = Fake::default();
+        let (_state, out) = play(&fake, vec![ranked(45, 10), None, ranked(30, 10)]).await;
+        assert_eq!(lp(&out).unwrap().delta, -15);
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn leaving_to_the_lobby_drops_the_snapshot() {
+        let fake = Fake::default();
+        fake.blocks.lock().unwrap().push_back(Some(block()));
+        fake.ranked
+            .lock()
+            .unwrap()
+            .extend([ranked(45, 10), ranked(63, 11)]);
+        let (state, out) = start(fake.clone());
+        for phase in [
+            GameflowPhase::ChampSelect,
+            GameflowPhase::Lobby,
+            GameflowPhase::EndOfGame,
+        ] {
+            state.send_replace(app_state(phase));
+            wait().await;
+        }
+        assert_eq!(lp(&out), None);
+        assert_eq!(*fake.ranked_reads.lock().unwrap(), 1);
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn unranked_queues_never_read_the_rank_and_other_queues_never_mix() {
+        for (start_queue, end_queue, reads) in [(450, 450, 0), (420, 440, 1)] {
+            let fake = Fake::default();
+            fake.blocks.lock().unwrap().push_back(Some(block()));
+            fake.ranked
+                .lock()
+                .unwrap()
+                .extend([ranked(45, 10), ranked(63, 11)]);
+            let (state, out) = start(fake.clone());
+            for (phase, queue) in [
+                (GameflowPhase::InProgress, start_queue),
+                (GameflowPhase::EndOfGame, end_queue),
+            ] {
+                state.send_replace(AppState {
+                    queue_id: Some(queue),
+                    ..app_state(phase)
+                });
+                wait().await;
+            }
+            assert_eq!(lp(&out), None);
+            assert_eq!(*fake.ranked_reads.lock().unwrap(), reads);
+        }
+    }
+
     #[tokio::test(start_paused = true)]
     async fn tft_is_never_read() {
         for queue in [1090, 1100, 1160, 1220] {
@@ -487,5 +684,41 @@ mod tests {
             assert!(out.borrow().is_none());
             assert_eq!(*fake.reads.lock().unwrap(), 0);
         }
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn a_new_game_during_the_lp_wait_stops_it() {
+        let fake = Fake::default();
+        fake.blocks.lock().unwrap().push_back(Some(block()));
+        fake.ranked.lock().unwrap().push_back(ranked(45, 10));
+        let (state, out) = start(fake.clone());
+        state.send_replace(app_state(GameflowPhase::InProgress));
+        wait().await;
+        state.send_replace(app_state(GameflowPhase::EndOfGame));
+        tokio::time::sleep(LP_RETRY / 2).await;
+        state.send_replace(app_state(GameflowPhase::ChampSelect));
+        wait().await;
+        assert!(out.borrow().is_none());
+        // Game start, first LP read, then the new champ select: no more polling.
+        assert_eq!(*fake.ranked_reads.lock().unwrap(), 3);
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn a_remake_reads_no_lp() {
+        let fake = Fake::default();
+        let mut remake = block();
+        remake["gameEndedInEarlySurrender"] = json!(true);
+        fake.blocks.lock().unwrap().push_back(Some(remake));
+        fake.ranked
+            .lock()
+            .unwrap()
+            .extend([ranked(45, 10), ranked(63, 11)]);
+        let (state, out) = start(fake.clone());
+        for phase in [GameflowPhase::InProgress, GameflowPhase::EndOfGame] {
+            state.send_replace(app_state(phase));
+            wait().await;
+        }
+        assert_eq!(lp(&out), None);
+        assert_eq!(*fake.ranked_reads.lock().unwrap(), 1);
     }
 }
