@@ -1268,3 +1268,108 @@ async fn averages_without_figures_are_no_data_and_bad_input_is_refused() {
         assert_eq!(st, StatusCode::BAD_REQUEST, "{bad}");
     }
 }
+
+/// Same figures as [`seed_figures`], in any role, tier and queue.
+fn seed_lane(repo: &Repo, patch: &str, tier: Tier, role: Role, queue: u32, n: usize) {
+    for i in 0..n {
+        let mut b = build(patch, 103, role, i);
+        b.match_id = format!("{}-{queue}-{}", tier.as_riot(), b.match_id);
+        b.extra = hpl_server::types::BuildExtra {
+            duration_s: Some(1200),
+            queue_id: Some(queue),
+            kills: Some(5),
+            deaths: Some(3),
+            assists: Some(7),
+            cs: Some(140),
+            gold: Some(9000),
+            damage: Some(16_000),
+            vision_score: Some(10),
+            damage_taken: Some(12_000),
+            ..Default::default()
+        };
+        repo.insert_match(
+            &b.match_id,
+            patch,
+            tier,
+            1_700_000_000_000,
+            std::slice::from_ref(&b),
+            &[],
+        )
+        .unwrap();
+    }
+}
+
+#[tokio::test]
+async fn averages_default_role_only_looks_at_usable_games() {
+    // The only game of the new patch is in another queue.
+    let app = app_with("26.10.1", &[], 4, |r| {
+        seed_lane(r, "26.9", Tier::Diamond, Role::Mid, 420, 40);
+        seed_lane(r, "26.10", Tier::Diamond, Role::Top, 440, 1);
+    })
+    .await;
+    let (st, v) = get(&app, "/v1/champion/103/averages", None).await;
+    assert_eq!(st, StatusCode::OK, "{v}");
+    assert_eq!(v["role"], "mid");
+    assert_eq!(v["games"], 40);
+    assert_eq!(v["fromPreviousPatch"], true);
+
+    // One usable off-role game does not outweigh the previous patch.
+    let app = app_with("26.10.1", &[], 4, |r| {
+        seed_lane(r, "26.9", Tier::Diamond, Role::Mid, 420, 40);
+        seed_lane(r, "26.10", Tier::Diamond, Role::Top, 420, 1);
+    })
+    .await;
+    let (_, v) = get(&app, "/v1/champion/103/averages", None).await;
+    assert_eq!((&v["role"], &v["games"]), (&json!("mid"), &json!(40)));
+}
+
+#[tokio::test]
+async fn averages_served_from_an_older_patch_say_so() {
+    // Nothing at all is stored for the current patch yet.
+    let app = app_with("26.10.1", &[], 4, |r| {
+        seed_lane(r, "26.9", Tier::Diamond, Role::Mid, 420, 6);
+    })
+    .await;
+    let (st, v) = get(&app, "/v1/champion/103/averages", None).await;
+    assert_eq!(st, StatusCode::OK, "{v}");
+    assert_eq!(v["patch"], "26.9");
+    assert_eq!(v["fromPreviousPatch"], true);
+}
+
+#[tokio::test]
+async fn averages_keep_the_current_patch_when_the_previous_has_fewer_games() {
+    let app = app_with("26.10.1", &[], 4, |r| {
+        seed_lane(r, "26.9", Tier::Diamond, Role::Mid, 420, 2);
+        seed_lane(r, "26.10", Tier::Diamond, Role::Mid, 420, 3);
+    })
+    .await;
+    for url in [
+        "/v1/champion/103/averages",
+        "/v1/champion/103/averages?role=mid",
+    ] {
+        let (_, v) = get(&app, url, None).await;
+        assert_eq!(v["patch"], "26.10", "{url}");
+        assert_eq!(v["games"], 3, "{url}");
+        assert_eq!(v["fromPreviousPatch"], false, "{url}");
+        assert_eq!(v["lowData"], true, "{url}");
+    }
+}
+
+#[tokio::test]
+async fn averages_cache_separates_roles_and_tier_ranges() {
+    let app = app_with("26.10.1", &[], 4, |r| {
+        seed_lane(r, "26.10", Tier::Diamond, Role::Mid, 420, 5);
+        seed_lane(r, "26.10", Tier::Gold, Role::Mid, 420, 3);
+        seed_lane(r, "26.10", Tier::Diamond, Role::Top, 420, 4);
+    })
+    .await;
+    for (query, games) in [
+        ("role=mid&tier=DIAMOND", 5),
+        ("role=top&tier=DIAMOND", 4),
+        ("role=mid&tier=GOLD", 8),
+        ("role=mid&tier=GOLD&max=PLATINUM", 3),
+    ] {
+        let (_, v) = get(&app, &format!("/v1/champion/103/averages?{query}"), None).await;
+        assert_eq!(v["games"], games, "{query}");
+    }
+}

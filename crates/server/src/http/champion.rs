@@ -197,8 +197,8 @@ async fn matchups(
 }
 
 /// `GET /v1/champion/{id}/averages?role=&tier=&max=`: what the champion does
-/// on average in a role and a rank range. Role default and previous-patch rule
-/// as for [`matchups`], counting only the games that carry figures.
+/// on average in a role and a rank range. Previous-patch rule as for
+/// [`matchups`]; the default role and the fallback only see counted games.
 async fn averages_of(
     State(deps): State<AppDeps>,
     Path(id): Path<String>,
@@ -221,41 +221,52 @@ async fn averages_of(
     let min_games = deps.cfg.min_games;
     let out = tokio::task::spawn_blocking(move || {
         let known = known_patches(&repo)?;
-        let patch = match current {
-            Some(c) if known.contains(&c) => c,
+        let patch = match &current {
+            Some(c) if known.contains(c) => c.clone(),
             _ => match known.first() {
                 Some(p) => p.clone(),
                 None => return Ok(None),
             },
         };
         let previous = previous_of(&patch, &known);
+        // Default role: chosen among the counted games only. The previous
+        // patch decides when this one is under the minimum and has fewer.
         let role = match role {
             Some(r) => r,
-            None => match repo.most_played_role(&patch, champion_id, range)? {
-                Some(r) => r,
-                None => match previous
-                    .as_deref()
-                    .map(|p| repo.most_played_role(p, champion_id, range))
-                    .transpose()?
-                    .flatten()
-                {
-                    Some(r) => r,
-                    None => return Ok(None),
-                },
-            },
+            None => {
+                let now = repo.average_role(&patch, champion_id, range)?;
+                let before = match &previous {
+                    Some(p) if now.is_none_or(|(_, n)| n < u64::from(min_games)) => {
+                        repo.average_role(p, champion_id, range)?
+                    }
+                    _ => None,
+                };
+                match (now, before) {
+                    (Some(n), Some(b)) if b.1 > n.1 => b.0,
+                    (n, b) => match n.or(b) {
+                        Some((r, _)) => r,
+                        None => return Ok(None),
+                    },
+                }
+            }
         };
         let mut sums = repo.average_sums(&patch, champion_id, role, range)?;
-        let (mut used, mut from_previous_patch) = (patch, false);
+        let (mut used, mut fell_back) = (patch, false);
         if sums.games < u64::from(min_games) {
             if let Some(prev) = previous {
                 let before = repo.average_sums(&prev, champion_id, role, range)?;
                 if before.games > sums.games {
                     sums = before;
                     used = prev;
-                    from_previous_patch = true;
+                    fell_back = true;
                 }
             }
         }
+        // Also true when nothing at all is stored for the current patch yet.
+        let from_previous_patch = fell_back
+            || current
+                .as_deref()
+                .is_some_and(|c| previous_of(c, std::slice::from_ref(&used)).is_some());
         let scope = Scope {
             champion_id,
             role,
