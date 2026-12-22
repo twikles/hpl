@@ -1126,3 +1126,18 @@ select.text-input { font-family: inherit; color: inherit; cursor: pointer; }
 .home .profile { flex: none; }
 .rot-list + .seg, .home-list + .seg { margin-top: 12px; align-self: flex-start; }
 .tierlist .card > p.muted { font-size: 13px; }
+
+/* Fenêtre étroite (taille minimale 1100×700) : colonnes et arbres de runes compacts. */
+@media (max-width: 1240px) {
+  .selection { grid-template-columns: 260px minmax(0, 1fr) 270px; }
+  .selection .col { padding: 16px; }
+  .trees { gap: 8px; }
+  .tree { padding: 10px 6px; }
+  .rune { gap: 8px; padding: 6px 4px; font-size: 12px; min-width: 0; overflow-wrap: anywhere; }
+  .rune.key { font-size: 13px; }
+  .rune.key svg, .rune.key img { width: 28px; height: 28px; }
+}
+.tc-sub { white-space: nowrap; }
+.live-rank .muted { display: block; }
+.live-player .gi, .live-player .tl-noimg { width: 36px; height: 36px; border-radius: 8px; flex: none; }
+.rot-champ .gi, .rot-champ .tl-noimg { width: 32px; height: 32px; border-radius: 6px; flex: none; }
