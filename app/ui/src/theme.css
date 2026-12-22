@@ -5,6 +5,7 @@
   --panel2: #1f1d28;
   --line: #282632;
   --line2: #34313f;
+  --field-line: #6e6a7c; /* bord des champs de saisie : au moins 3:1 sur bg, panel et panel2 */
   --cell: #1b1a23;
   --text: #e8e6ef;
   --text2: #bdb9c9;
@@ -567,7 +568,7 @@ h1, h2, p { margin: 0; }
 .text-input {
   height: 36px;
   padding: 0 12px;
-  border: 1px solid var(--line2);
+  border: 1px solid var(--field-line);
   border-radius: 7px;
   background: var(--bg);
   font-family: var(--ui); font-variant-numeric: tabular-nums;
@@ -1164,7 +1165,7 @@ select.text-input { font-family: inherit; color: inherit; cursor: pointer; }
 .note-text { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; color: var(--text2); }
 .note-text .label { display: block; }
 .note-toggle { align-self: flex-start; }
-.note textarea { width: 100%; box-sizing: border-box; resize: vertical; padding: 8px 10px; font: inherit; color: var(--text); background: var(--panel2); border: 1px solid var(--line2); border-radius: 8px; }
+.note textarea { width: 100%; box-sizing: border-box; resize: vertical; padding: 8px 10px; font: inherit; color: var(--text); background: var(--panel2); border: 1px solid var(--field-line); border-radius: 8px; }
 .note-help, .note-error { font-size: 12px; }
 .note-error { margin: 0; }
 .note-actions { display: flex; flex-wrap: wrap; gap: 8px; }
