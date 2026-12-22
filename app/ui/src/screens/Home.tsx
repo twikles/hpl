@@ -3,6 +3,8 @@ import { useActiveAccount } from "../account";
 import { useBridge } from "../bridge";
 import MeSection from "../components/home/MeSection";
 import MetaCard from "../components/home/MetaCard";
+import PatchChangesCard from "../components/home/PatchChangesCard";
+import RotationCard from "../components/home/RotationCard";
 import ServerCard from "../components/home/ServerCard";
 import type { HomeResponse } from "../generated/HomeResponse";
 import { t } from "../i18n";
@@ -42,6 +44,8 @@ export default function Home({ state, player, catalog, onSettings, onNavigate }:
       <MeSection player={player} active={account} catalog={catalog} onSettings={onSettings} onNavigate={onNavigate} />
       <div className="home-grid home-side">
         <MetaCard home={home} failed={failed} catalog={catalog} onSettings={onSettings} onNavigate={onNavigate} />
+        <PatchChangesCard catalog={catalog} />
+        <RotationCard catalog={catalog} onNavigate={onNavigate} />
         <ServerCard
           home={home}
           failed={failed}

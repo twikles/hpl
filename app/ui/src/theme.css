@@ -1076,3 +1076,34 @@ select.text-input { font-family: inherit; color: inherit; cursor: pointer; }
 .score-badge { padding: 1px 6px; border-radius: 6px; font-size: 11px; font-weight: 700; background: var(--panel2); color: var(--text2); }
 .score-badge.mvp { background: var(--acc); color: var(--on-acc); }
 .score-badge.ace { background: var(--acc-20); color: var(--text); }
+
+/* ---- Cartes patch et rotation ---- */
+.pc-details summary { cursor: pointer; color: var(--text2); margin-bottom: 8px; }
+.pc-entry { display: flex; flex-direction: column; gap: 2px; margin-bottom: 8px; }
+.pc-entry ul { list-style: none; margin: 0; padding: 0; font-size: 12px; }
+.pc-entry li { display: flex; justify-content: space-between; gap: 10px; color: var(--text2); }
+.pc-up { color: var(--acc); }
+.pc-down { color: var(--muted); }
+.rot-list { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(120px, 1fr)); gap: 8px; }
+.rot-champ { display: flex; align-items: center; gap: 8px; font-size: 13px; }
+.rot-champ img { border-radius: 6px; }
+
+/* ---- Partie en cours ---- */
+.live { display: flex; flex-direction: column; gap: 16px; padding: 16px; }
+.live-teams { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 16px; align-items: start; }
+.live-list { list-style: none; margin: 8px 0 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+.live-player { display: flex; align-items: center; gap: 10px; }
+.live-player img { border-radius: 8px; }
+.live-id { display: flex; flex-direction: column; flex: 1; min-width: 0; }
+.live-spells { font-size: 12px; }
+.live-rank { font-size: 12px; text-align: right; color: var(--text2); }
+.live-bans { margin: 10px 0 0; font-size: 12px; }
+
+/* ---- Page champion ---- */
+.champion { display: flex; flex-direction: column; gap: 16px; padding: 16px; }
+.champ-head { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; }
+.champ-head img { border-radius: 10px; }
+.champ-lanes { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px; list-style: none; margin: 0; padding: 0; }
+.champ-lane { display: flex; flex-direction: column; gap: 4px; padding: 12px; border: 1px solid var(--line); border-radius: 10px; background: var(--cell); }
+.tl-open { border: 0; background: transparent; padding: 0; font: inherit; font-weight: 600; cursor: pointer; text-align: left; }
+.tl-open:hover { color: var(--acc); }

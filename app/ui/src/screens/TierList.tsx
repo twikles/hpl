@@ -15,7 +15,7 @@ import type { TabProps } from "../tabs";
 type Load = { status: "loading" } | { status: "failed"; err: unknown } | { status: "ready"; data: TierListResponse };
 
 /** Tier list du patch : toutes les voies sont demandées une fois, voie et recherche filtrent côté écran. */
-export default function TierList({ state, catalog, onSettings }: TabProps) {
+export default function TierList({ state, catalog, onSettings, onChampion }: TabProps) {
   const bridge = useBridge();
   const [load, setLoad] = useState<Load>({ status: "loading" });
   const [nonce, setNonce] = useState(0);
@@ -159,6 +159,7 @@ export default function TierList({ state, catalog, onSettings }: TabProps) {
               sort={sort}
               onSort={(key, dir) => setSort({ key, dir })}
               hasPrevious={data.previousPatch !== null}
+              onChampion={onChampion}
             />
           )}
         </section>
