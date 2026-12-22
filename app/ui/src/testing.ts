@@ -19,12 +19,15 @@ import type { HistoryPage } from "./generated/HistoryPage";
 import type { LpHistory } from "./generated/LpHistory";
 import type { MyRiotId } from "./generated/MyRiotId";
 import type { PlayerProfile } from "./generated/PlayerProfile";
+import type { Recap } from "./generated/Recap";
 import type { Settings } from "./generated/Settings";
 import { sampleCatalog, sampleHistory, sampleHome, sampleLadder, sampleLp, samplePatchChanges, sampleRotation, sampleProfile, sampleSettings, sampleTierlist } from "./fixtures";
 
 export type FakeBridge = Bridge & {
   emit(s: AppState): void;
   emitUpdate(u: UpdateInfo): void;
+  emitRecap(r: Recap | null): void;
+  getRecap: ReturnType<typeof vi.fn<() => Promise<Recap | null>>>;
   getVersion: ReturnType<typeof vi.fn<() => Promise<string>>>;
   checkUpdate: ReturnType<typeof vi.fn<() => Promise<UpdateInfo | null>>>;
   importInvite: ReturnType<typeof vi.fn<Bridge["importInvite"]>>;
@@ -37,7 +40,7 @@ export type FakeBridge = Bridge & {
   getMyRiotId: ReturnType<typeof vi.fn<() => Promise<MyRiotId | null>>>;
   getCatalog: ReturnType<typeof vi.fn<() => Promise<Catalog>>>;
   getProfile: ReturnType<typeof vi.fn<(gameName: string, tagLine: string) => Promise<PlayerProfile>>>;
-  getHistory: ReturnType<typeof vi.fn<(puuid: string, start: number, queue: number | null) => Promise<HistoryPage>>>;
+  getHistory: ReturnType<typeof vi.fn<(puuid: string, start: number, queue: number | null, expectGame?: number) => Promise<HistoryPage>>>;
   getLp: ReturnType<typeof vi.fn<(puuid: string) => Promise<LpHistory>>>;
   getTierlist: ReturnType<
     typeof vi.fn<(role: string | null, tier: string | null, max: string | null, patch: string | null) => Promise<TierListResponse>>
@@ -83,6 +86,7 @@ export function fakeBridge(
   const sameId = (a: { gameName: string; tagLine: string }, g: string, tg: string) => a.gameName === g && a.tagLine === tg;
   const listeners = new Set<(s: AppState) => void>();
   const updateListeners = new Set<(u: UpdateInfo) => void>();
+  const recapListeners = new Set<(r: Recap | null) => void>();
   let current = initial;
   return {
     onState(cb) {
@@ -97,6 +101,14 @@ export function fakeBridge(
     emitUpdate(u) {
       updateListeners.forEach((cb) => cb(u));
     },
+    onRecap(cb) {
+      recapListeners.add(cb);
+      return () => recapListeners.delete(cb);
+    },
+    emitRecap(r) {
+      recapListeners.forEach((cb) => cb(r));
+    },
+    getRecap: vi.fn(() => Promise.resolve<Recap | null>(null)),
     getVersion: vi.fn(() => Promise.resolve("0.1.0")),
     checkUpdate: vi.fn(() => Promise.resolve(null)),
     importInvite: vi.fn(() => Promise.resolve({ status: "imported" as const, serverUrl: "http://nas:8787" })),
@@ -118,7 +130,7 @@ export function fakeBridge(
     getProfile: vi.fn((gameName: string, tagLine: string) =>
       Promise.resolve(sampleProfile(gameName === "Lavande" ? {} : { gameName, tagLine, puuid: `puuid-${gameName}` })),
     ),
-    getHistory: vi.fn((puuid: string, start: number, _queue: number | null) => Promise.resolve(sampleHistory(start, puuid))),
+    getHistory: vi.fn((puuid: string, start: number, _queue: number | null, _expectGame?: number) => Promise.resolve(sampleHistory(start, puuid))),
     getLp: vi.fn((puuid: string) => Promise.resolve(sampleLp(puuid))),
     getHome: vi.fn(() => Promise.resolve(sampleHome())),
     getRotation: vi.fn(() => Promise.resolve(sampleRotation())),

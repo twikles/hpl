@@ -90,11 +90,14 @@ pub async fn get_history(
     start: u32,
     count: Option<u32>,
     queue: Option<u32>,
+    expect_game: Option<u64>,
 ) -> Result<HistoryPage, ProfileErrorKind> {
     let count = count
         .unwrap_or(HISTORY_PAGE_DEFAULT)
         .clamp(1, HISTORY_PAGE_MAX);
-    core.profiles.history(&puuid, start, count, queue).await
+    core.profiles
+        .history_expecting(&puuid, start, count, queue, expect_game)
+        .await
 }
 
 #[tauri::command]
