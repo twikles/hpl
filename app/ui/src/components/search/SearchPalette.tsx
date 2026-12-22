@@ -1,14 +1,17 @@
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from "react";
 import { createPortal } from "react-dom";
+import { useBridge } from "../../bridge";
 import type { Catalog } from "../../generated/Catalog";
+import type { LadderEntry } from "../../generated/LadderEntry";
 import type { RiotId } from "../../generated/RiotId";
 import { t, type TKey } from "../../i18n";
-import { initials } from "../../format";
-import { championImage } from "../../profile-format";
+import { count, initials } from "../../format";
+import { championImage, profileIconUrl, tierFr } from "../../profile-format";
 import { MOVE_STEP, PALETTE_KEY } from "./keys";
-import { searchResults, type PlayerSource, type SearchResult } from "./rank";
+import { CATEGORIES, categoryOf, searchResults, type Category, type PlayerSource, type SearchResult } from "./rank";
 import { readRecent } from "./recent";
 import GameIcon from "../GameIcon";
+import Icon from "../Icon";
 
 export interface PaletteProps {
   catalog: Catalog | null;
@@ -17,32 +20,72 @@ export interface PaletteProps {
   onPlayer(id: RiotId): void;
   onChampion(championId: number): void;
   onClose(): void;
+  /** Texte saisi, gardé d'une ouverture à l'autre. */
+  query: string;
+  onQuery(q: string): void;
+  /** Classement déjà lu pendant cette session, sinon `null`. */
+  ladder: LadderEntry[] | null;
+  onLadder(entries: LadderEntry[]): void;
 }
 
 const SOURCE: Record<PlayerSource, TKey> = {
   typed: "palette.player",
   friend: "palette.friend",
   recent: "palette.recent",
+  ladder: "palette.player",
+};
+const CHIP: Record<Category, TKey> = {
+  all: "palette.cat.all",
+  players: "palette.cat.players",
+  champions: "palette.cat.champions",
+  ranked: "palette.cat.ranked",
+};
+const SECTION: Record<Exclude<Category, "all">, TKey> = {
+  players: "palette.cat.players",
+  champions: "palette.cat.champions",
+  ranked: "palette.section.ranked",
 };
 
 const keyOf = (r: SearchResult) =>
   r.kind === "champion" ? `c${r.championId}` : `p${r.id.gameName}#${r.id.tagLine}`.toLowerCase();
 
-/** Fenêtre de recherche : une liste au clavier, rien n'est demandé avant la validation. */
-export default function SearchPalette({ catalog, friends, onPlayer, onChampion, onClose }: PaletteProps) {
-  const [query, setQuery] = useState("");
+/** Fenêtre de recherche : une liste au clavier ; aucun appel Riot avant la validation. */
+export default function SearchPalette({ catalog, friends, onPlayer, onChampion, onClose, query, onQuery, ladder, onLadder }: PaletteProps) {
+  const bridge = useBridge();
   const [at, setAt] = useState(0);
+  const [category, setCategory] = useState<Category>("all");
   const [recent] = useState(readRecent);
   const input = useRef<HTMLInputElement>(null);
-  const list = useRef<HTMLUListElement>(null);
-  const results = useMemo(() => searchResults({ query, catalog, recent, friends }), [query, catalog, recent, friends]);
+  const list = useRef<HTMLDivElement>(null);
+  const all = useMemo(
+    () => searchResults({ query, catalog, recent, friends, ladder: ladder ?? [] }),
+    [query, catalog, recent, friends, ladder],
+  );
+  const typed = query.trim() !== "";
+  const results = category === "all" ? all : all.filter((r) => categoryOf(r) === category);
   const selected = Math.min(at, results.length - 1);
   const optionId = (i: number) => `palette-option-${i}`;
+
+  // Le classement est celui que le serveur tient déjà : lu une fois, à la première saisie.
+  const wanted = typed && ladder === null;
+  useEffect(() => {
+    if (!wanted) return;
+    let alive = true;
+    bridge
+      .getLeaderboard("solo", null, null)
+      .then((r) => alive && onLadder([...r.podium, ...r.entries]))
+      // Sans classement, la recherche garde ses autres résultats.
+      .catch((err: unknown) => console.error("get_leaderboard", err));
+    return () => {
+      alive = false;
+    };
+  }, [bridge, wanted, onLadder]);
 
   // Le focus revient où il était à la fermeture (l'écran peut avoir changé entre-temps).
   useEffect(() => {
     const before = document.activeElement as HTMLElement | null;
     input.current?.focus();
+    input.current?.select();
     return () => {
       if (before?.isConnected) before.focus();
     };
@@ -54,37 +97,83 @@ export default function SearchPalette({ catalog, friends, onPlayer, onChampion, 
 
   const choose = (r: SearchResult | undefined) => {
     if (!r) return;
+    // Un résultat choisi termine la recherche ; fermée sans choisir, elle garde son texte.
+    onQuery("");
     onClose();
     if (r.kind === "player") onPlayer(r.id);
     else onChampion(r.championId);
   };
+  const write = (q: string) => {
+    onQuery(q);
+    setAt(0);
+  };
 
-  const onKeyDown = (e: KeyboardEvent) => {
+  const onKeyDown = (e: KeyboardEvent<HTMLDivElement>) => {
     const key = e.key.toLowerCase();
+    const inField = e.target === input.current;
     const step = MOVE_STEP[key];
     if (step !== undefined) {
       e.preventDefault();
       if (results.length > 0) setAt((selected + step + results.length) % results.length);
-    } else if (key === PALETTE_KEY.choose) {
+    } else if (key === PALETTE_KEY.choose && inField) {
       e.preventDefault();
       choose(results[selected]);
     } else if (key === PALETTE_KEY.close) {
       e.preventDefault();
       onClose();
     } else if (key === PALETTE_KEY.trap) {
-      // Le champ est le seul élément du dialogue à prendre le focus.
+      // Le focus fait le tour du dialogue sans en sortir.
       e.preventDefault();
+      const stops = [...e.currentTarget.querySelectorAll<HTMLElement>("input, button")];
+      const from = stops.indexOf(document.activeElement as HTMLElement);
+      stops[(from + (e.shiftKey ? -1 : 1) + stops.length) % stops.length]?.focus();
     }
   };
 
   const status =
     results.length > 0
       ? t("palette.count", { n: results.length })
-      : !query.trim()
+      : !typed
         ? t("palette.hint")
         : catalog?.version
           ? t("palette.none")
           : t("palette.noCatalog");
+
+  const option = (r: SearchResult, i: number) => {
+    const entry = r.kind === "player" ? r.entry : undefined;
+    const icon = entry && entry.profileIconId !== null ? profileIconUrl(catalog, entry.profileIconId) : undefined;
+    return (
+      <div
+        key={keyOf(r)}
+        id={optionId(i)}
+        className="palette-option"
+        role="option"
+        aria-selected={i === selected}
+        onMouseMove={() => setAt(i)}
+        onClick={() => choose(r)}
+      >
+        <span className="palette-icon" aria-hidden="true">
+          {r.kind === "champion" ? (
+            <GameIcon src={championImage(catalog, r.championId, "")} fallback={initials(r.name)} />
+          ) : icon ? (
+            <img src={icon} alt="" />
+          ) : (
+            initials(r.id.gameName)
+          )}
+        </span>
+        <span className="palette-name">{r.kind === "champion" ? r.name : `${r.id.gameName}#${r.id.tagLine}`}</span>
+        {entry ? (
+          <span className="palette-rank">
+            {tierFr(entry.tier)} · {count(entry.lp)} LP
+          </span>
+        ) : r.kind === "champion" ? (
+          <span className="palette-build">{t("palette.build")}</span>
+        ) : (
+          <span className="muted">{t(SOURCE[r.source])}</span>
+        )}
+      </div>
+    );
+  };
 
   return createPortal(
     <div className="palette-veil" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
@@ -97,48 +186,73 @@ export default function SearchPalette({ catalog, friends, onPlayer, onChampion, 
         // Cliquer ailleurs dans la fenêtre ne doit pas retirer le focus du champ.
         onMouseDown={(e) => e.target !== input.current && e.preventDefault()}
       >
-        <input
-          ref={input}
-          className="palette-input"
-          type="text"
-          role="combobox"
-          aria-label={t("palette.label")}
-          aria-expanded={results.length > 0}
-          aria-controls="palette-list"
-          aria-autocomplete="list"
-          aria-activedescendant={results.length > 0 ? optionId(selected) : undefined}
-          placeholder={t("palette.placeholder")}
-          spellCheck={false}
-          autoComplete="off"
-          value={query}
-          onChange={(e) => {
-            setQuery(e.target.value);
-            setAt(0);
-          }}
-        />
-        <ul ref={list} id="palette-list" className="palette-list" role="listbox" aria-label={t("palette.results")}>
-          {results.map((r, i) => (
-            <li
-              key={keyOf(r)}
-              id={optionId(i)}
-              className="palette-option"
-              role="option"
-              aria-selected={i === selected}
-              onMouseMove={() => setAt(i)}
-              onClick={() => choose(r)}
+        <div className="palette-field">
+          <Icon name="search" size={15} />
+          <input
+            ref={input}
+            className="palette-input"
+            type="text"
+            role="combobox"
+            aria-label={t("palette.label")}
+            aria-expanded={results.length > 0}
+            aria-controls="palette-list"
+            aria-autocomplete="list"
+            aria-activedescendant={results.length > 0 ? optionId(selected) : undefined}
+            placeholder={t("palette.placeholder")}
+            spellCheck={false}
+            autoComplete="off"
+            value={query}
+            onChange={(e) => write(e.target.value)}
+          />
+          {query && (
+            <button
+              type="button"
+              className="palette-clear"
+              aria-label={t("palette.clear")}
+              onClick={() => {
+                write("");
+                input.current?.focus();
+              }}
             >
-              <span className="palette-icon" aria-hidden="true">
-                {r.kind === "champion" ? (
-                  <GameIcon src={championImage(catalog, r.championId, "")} fallback={initials(r.name)} />
-                ) : (
-                  initials(r.id.gameName)
-                )}
-              </span>
-              <span className="palette-name">{r.kind === "champion" ? r.name : `${r.id.gameName}#${r.id.tagLine}`}</span>
-              <span className="muted">{t(r.kind === "champion" ? "palette.champion" : SOURCE[r.source])}</span>
-            </li>
+              {"\u00d7"}
+            </button>
+          )}
+        </div>
+        <div className="palette-chips" role="group" aria-label={t("palette.categories")}>
+          {CATEGORIES.map((c) => (
+            <button
+              key={c}
+              type="button"
+              aria-pressed={category === c}
+              onClick={() => {
+                setCategory(c);
+                setAt(0);
+              }}
+            >
+              {t(CHIP[c])}
+              {typed && c !== "all" && (
+                <>
+                  {" "}
+                  <span className="mono">{all.filter((r) => categoryOf(r) === c).length}</span>
+                </>
+              )}
+            </button>
           ))}
-        </ul>
+        </div>
+        <div ref={list} id="palette-list" className="palette-list" role="listbox" aria-label={t("palette.results")}>
+          {(["players", "champions", "ranked"] as const).map((section) => {
+            const rows = results.map((r, i) => [r, i] as const).filter(([r]) => categoryOf(r) === section);
+            if (rows.length === 0) return null;
+            return (
+              <div key={section} role="group" aria-label={t(SECTION[section])}>
+                <div className="palette-section" aria-hidden="true">
+                  {t(SECTION[section])}
+                </div>
+                {rows.map(([r, i]) => option(r, i))}
+              </div>
+            );
+          })}
+        </div>
         <p className={results.length > 0 ? "sr-only" : "palette-status muted"} role="status">
           {status}
         </p>

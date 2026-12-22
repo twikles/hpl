@@ -62,6 +62,10 @@ pub struct LadderEntry {
     /// Champions les plus joués, seulement s'ils sont connus de la base.
     #[serde(default)]
     pub top_champions: Vec<u32>,
+    /// (éliminations + assistances) / morts sur les parties de la file déjà
+    /// stockées, seulement quand il y en a assez.
+    #[serde(default)]
+    pub kda: Option<f32>,
 }
 
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq, TS)]

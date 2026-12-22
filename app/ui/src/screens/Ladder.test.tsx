@@ -18,19 +18,43 @@ async function open(bridge: FakeBridge) {
   await userEvent.click(await screen.findByRole("button", { name: /Classements/ }));
 }
 
+const long = (over: Partial<LadderResponse> = {}) =>
+  sampleLadder({ entries: Array.from({ length: 120 }, (_, i) => ladderEntry(i + 4)), total: 123, ...over });
+
 describe("Classements", () => {
-  it("podium des 3 premiers puis tableau paginé", async () => {
+  it("podium des 3 premiers puis liste par pages de 50, numérotées", async () => {
     const bridge = mk();
+    bridge.getLeaderboard.mockResolvedValue(long());
     await open(bridge);
     const podium = await screen.findByRole("list", { name: "Podium" });
     expect(within(podium).getAllByRole("listitem")).toHaveLength(3);
     expect(bridge.getLeaderboard).toHaveBeenCalledWith("solo", null, null);
-    const table = screen.getByRole("table");
-    expect(within(table).getAllByRole("row")).toHaveLength(1 + 10);
-    expect(screen.getByText("Page 1 sur 2")).toBeInTheDocument();
-    await userEvent.click(screen.getByRole("button", { name: "Suivant" }));
-    expect(within(screen.getByRole("table")).getAllByRole("row")).toHaveLength(1 + 2);
+    expect(within(screen.getByRole("table")).getAllByRole("row")).toHaveLength(1 + 50);
+    expect(screen.getByText("Page 1 sur 3")).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "Page 3" }));
+    expect(within(screen.getByRole("table")).getAllByRole("row")).toHaveLength(1 + 20);
+    expect(screen.getByRole("button", { name: "Page 3" })).toHaveAttribute("aria-current", "page");
     expect(screen.getByRole("button", { name: "Suivant" })).toBeDisabled();
+  });
+
+  it("région affichée ; KDA, voie et champions seulement pour les joueurs qui en ont", async () => {
+    const bridge = mk();
+    await open(bridge);
+    await screen.findByRole("table");
+    expect(screen.getByText("Région")).toBeInTheDocument();
+    expect(screen.getAllByText("EUW").length).toBeGreaterThan(0);
+    expect(screen.queryByRole("columnheader", { name: "KDA" })).not.toBeInTheDocument();
+    bridge.getLeaderboard.mockResolvedValue(
+      sampleLadder({ entries: [ladderEntry(4, { kda: 3.25, mainRole: "mid", topChampions: [103] }), ladderEntry(5)] }),
+    );
+    await userEvent.click(screen.getByRole("button", { name: "Flex" }));
+    expect(await screen.findByRole("columnheader", { name: "KDA" })).toBeInTheDocument();
+    expect(screen.getByRole("columnheader", { name: "Voie" })).toBeInTheDocument();
+    const rows = within(screen.getByRole("table")).getAllByRole("row");
+    expect(rows[1]).toHaveTextContent("3,25");
+    expect(rows[2]).toHaveTextContent("—");
+    // Connaître la voie de quelques joueurs ne permet pas de filtrer.
+    expect(screen.queryByRole("group", { name: "Voie" })).not.toBeInTheDocument();
   });
 
   it("onglet Flex : nouvelle requête, retour page 1", async () => {
@@ -38,7 +62,7 @@ describe("Classements", () => {
     await open(bridge);
     await screen.findByRole("table");
     await userEvent.click(screen.getByRole("button", { name: "Flex" }));
-    await screen.findByText("Page 1 sur 2");
+    await screen.findByRole("table");
     expect(bridge.getLeaderboard).toHaveBeenLastCalledWith("flex", null, null);
   });
 
@@ -97,15 +121,15 @@ describe("Classements", () => {
 
   it("changer de file ou de voie ramène à la page 1", async () => {
     const bridge = mk();
-    bridge.getLeaderboard.mockResolvedValue(sampleLadder({ roleFilterAvailable: true }));
+    bridge.getLeaderboard.mockResolvedValue(long({ roleFilterAvailable: true }));
     await open(bridge);
     await userEvent.click(await screen.findByRole("button", { name: "Suivant" }));
-    expect(screen.getByText("Page 2 sur 2")).toBeInTheDocument();
+    expect(screen.getByText("Page 2 sur 3")).toBeInTheDocument();
     await userEvent.click(screen.getByRole("button", { name: "Mid" }));
-    expect(await screen.findByText("Page 1 sur 2")).toBeInTheDocument();
+    expect(await screen.findByText("Page 1 sur 3")).toBeInTheDocument();
     await userEvent.click(screen.getByRole("button", { name: "Suivant" }));
     await userEvent.click(screen.getByRole("button", { name: "Flex" }));
-    expect(await screen.findByText("Page 1 sur 2")).toBeInTheDocument();
+    expect(await screen.findByText("Page 1 sur 3")).toBeInTheDocument();
   });
 
   it("voie choisie puis serveur sans voie : le filtre retombe sur « toutes »", async () => {
@@ -113,7 +137,6 @@ describe("Classements", () => {
     bridge.getLeaderboard.mockResolvedValueOnce(sampleLadder({ roleFilterAvailable: true }));
     await open(bridge);
     await userEvent.click(await screen.findByRole("button", { name: "Mid" }));
-    await screen.findByText("Page 1 sur 2");
     await vi.waitFor(() => expect(bridge.getLeaderboard).toHaveBeenLastCalledWith("solo", null, null));
   });
 

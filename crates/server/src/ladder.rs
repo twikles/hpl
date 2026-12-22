@@ -22,6 +22,7 @@ use hpl_shared::{LadderEntry, LadderQueue, LadderResponse, Role, Tier};
 use tokio_util::sync::CancellationToken;
 
 use crate::db::{DbError, LadderRow, Repo};
+use crate::player::performance::breakdown;
 use crate::player::service::now_ms;
 use crate::riot::client::{PlayerApi, RiotError};
 use crate::riot::ladder::LadderApi;
@@ -42,9 +43,11 @@ pub const NAME_RETRY: Duration = Duration::from_secs(86_400);
 pub const MASTER_NAMED: usize = 100;
 pub const ICON_TTL: Duration = Duration::from_secs(86_400);
 pub const PODIUM: usize = 3;
+/// Stored games of the queue needed before saying anything about a player.
+pub const MIN_SEASON_GAMES: usize = 5;
 /// Calls of one pass at most: 6 lists, the names, one icon per podium player.
 pub const MAX_CALLS_PER_PASS: usize = 6 + NAMES_PER_PASS + PODIUM * 2;
-pub const LIMIT_DEFAULT: usize = 100;
+pub const LIMIT_DEFAULT: usize = 300;
 pub const LIMIT_MAX: usize = 300;
 /// Largest `offset` accepted (a ladder has about a thousand players).
 pub const OFFSET_MAX: usize = 10_000;
@@ -252,8 +255,32 @@ pub async fn run_ladder_refresher<R: LadderApi + PlayerApi>(
     }
 }
 
-/// Reads the ladder of `queue` from the base. `role` is applied only when the
-/// base knows main roles (it does not yet: `role_filter_available` is false).
+/// Main role, most played champions and KDA of a ladder player, from the
+/// season games already stored for them (only followed players have any).
+fn fill_from_season(repo: &Repo, queue: LadderQueue, e: &mut LadderEntry) -> Result<(), DbError> {
+    let queue_id = match queue {
+        LadderQueue::Solo => 420,
+        LadderQueue::Flex => 440,
+    };
+    let lines = repo.season_lines(&e.puuid, Some(queue_id))?;
+    if lines.len() < MIN_SEASON_GAMES {
+        return Ok(());
+    }
+    let (mut kills, mut deaths, mut assists) = (0u32, 0u32, 0u32);
+    for l in &lines {
+        kills = kills.saturating_add(l.kills);
+        deaths = deaths.saturating_add(l.deaths);
+        assists = assists.saturating_add(l.assists);
+    }
+    let (_, champions, roles) = breakdown(lines.into_iter());
+    e.main_role = roles.first().map(|r| r.role);
+    e.top_champions = champions.iter().take(4).map(|c| c.champion_id).collect();
+    e.kda = Some(kills.saturating_add(assists) as f32 / deaths.max(1) as f32);
+    Ok(())
+}
+
+/// Reads the ladder of `queue` from the base. `role` is not applied: main roles
+/// are only known for a few players, so `role_filter_available` stays false.
 pub fn build_response(
     repo: &Repo,
     queue: LadderQueue,
@@ -290,15 +317,16 @@ pub fn build_response(
             },
             main_role: None,
             top_champions: Vec::new(),
+            kda: None,
         }
     };
-    let podium = ranked
+    let mut podium: Vec<LadderEntry> = ranked
         .iter()
         .enumerate()
         .take(PODIUM)
         .map(|(i, r)| entry(i, r))
         .collect();
-    let entries = ranked
+    let mut entries: Vec<LadderEntry> = ranked
         .iter()
         .enumerate()
         .skip(PODIUM)
@@ -306,6 +334,9 @@ pub fn build_response(
         .take(limit)
         .map(|(i, r)| entry(i, r))
         .collect();
+    for e in podium.iter_mut().chain(entries.iter_mut()) {
+        fill_from_season(repo, queue, e)?;
+    }
     Ok(LadderResponse {
         queue,
         region: region.to_string(),
@@ -605,6 +636,67 @@ mod tests {
         let g = f.calls().iter().filter(|c| *c == "account g1").count();
         resolve_names(&f, &repo, t + 60_000).await.unwrap();
         assert_eq!(f.calls().iter().filter(|c| *c == "account g1").count(), g);
+    }
+
+    #[test]
+    fn season_games_already_stored_give_role_champions_and_kda() {
+        let repo = Repo::open(":memory:").unwrap();
+        let row = |puuid: &str, lp| LadderRow {
+            puuid: puuid.into(),
+            tier: Tier::Challenger,
+            lp,
+            wins: 10,
+            losses: 10,
+        };
+        repo.replace_ladder_tier(
+            LadderQueue::Solo,
+            Tier::Challenger,
+            &[row("known", 900), row("few", 800)],
+            0,
+            0,
+        )
+        .unwrap();
+        let body = include_str!("../tests/fixtures/match_full.json");
+        let base = crate::player::parse::parse_match(&serde_json::from_str(body).unwrap()).unwrap();
+        for (puuid, games) in [("known", MIN_SEASON_GAMES), ("few", MIN_SEASON_GAMES - 1)] {
+            repo.season_follow(
+                puuid,
+                crate::db::FollowRules {
+                    now_ms: 0,
+                    season_start_s: 0,
+                    max_players: 10,
+                    stale_before_ms: 0,
+                    unread_before_ms: 0,
+                    resync_before_ms: 0,
+                    may_create: true,
+                },
+            )
+            .unwrap();
+            for n in 0..games {
+                let mut m = base.clone();
+                m.match_id = format!("EUW1_{puuid}_{n}");
+                m.queue_id = 420;
+                m.remake = false;
+                m.participants.truncate(1);
+                let p = &mut m.participants[0];
+                p.puuid = puuid.into();
+                p.role = Some(Role::Mid);
+                p.champion_id = 103;
+                (p.kills, p.deaths, p.assists) = (4, 2, 2);
+                repo.season_fill(&m).unwrap();
+            }
+        }
+        let r = build_response(&repo, LadderQueue::Solo, "euw1", None, 100, 0).unwrap();
+        let known = &r.podium[0];
+        assert_eq!(known.main_role, Some(Role::Mid));
+        assert_eq!(known.top_champions, [103]);
+        assert_eq!(known.kda, Some(3.0));
+        // Too few games to say anything; the other queue has none at all.
+        let few = &r.podium[1];
+        assert_eq!((few.main_role, few.kda), (None, None));
+        assert!(few.top_champions.is_empty());
+        // Partial knowledge: a role filter would hide most players.
+        assert!(!r.role_filter_available);
     }
 
     #[tokio::test]
