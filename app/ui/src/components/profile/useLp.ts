@@ -6,13 +6,13 @@ import { profileErrorText } from "../../profile-format";
 export type Lp = { puuid: string; points: LpPoint[] } | { puuid: string; error: string } | null;
 
 /** Courbe de LP d'un joueur ; `null` tant qu'elle charge. */
-export function useLp(puuid: string | undefined): Lp {
+/** `refresh` : change pour redemander la courbe (l'ancienne reste affichée). */
+export function useLp(puuid: string | undefined, refresh = 0): Lp {
   const bridge = useBridge();
   const [lp, setLp] = useState<Lp>(null);
   useEffect(() => {
     if (!puuid) return;
     let alive = true;
-    setLp(null);
     bridge
       .getLp(puuid)
       .then((h) => alive && setLp({ puuid, points: h.points }))
@@ -23,6 +23,6 @@ export function useLp(puuid: string | undefined): Lp {
     return () => {
       alive = false;
     };
-  }, [bridge, puuid]);
+  }, [bridge, puuid, refresh]);
   return lp && lp.puuid === puuid ? lp : null;
 }

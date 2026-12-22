@@ -61,6 +61,12 @@ const ICONS = {
   collapse: <path d="M12 6l-6 6 6 6M18 6l-6 6 6 6" />,
   expand: <path d="M6 6l6 6-6 6M12 6l6 6-6 6" />,
   more: <path d="M7 6l5 5 5-5M7 13l5 5 5-5" />,
+  watch: (
+    <>
+      <path d="M2.500 12S6 5.500 12 5.500 21.500 12 21.500 12 18 18.500 12 18.500 2.500 12 2.500 12z" />
+      <circle cx="12" cy="12" r="3" />
+    </>
+  ),
   open: <path d="M7 17L17 7M8 7h9v9" />,
   // Voies : des symboles de jeu à nous, sans rapport avec les pictogrammes officiels.
   allRoles: (

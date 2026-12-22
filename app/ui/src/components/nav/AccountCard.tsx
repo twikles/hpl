@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type FormEvent, type KeyboardEvent } from "react";
+import { regionLabel } from "../home/dash/dash-data";
 import { readRankCache, useAccounts, writeRankCache, type CachedRank } from "../../account";
 import { useBridge } from "../../bridge";
 import { initials } from "../../format";
@@ -138,6 +139,8 @@ export default function AccountCard({ catalog }: { catalog: Catalog | null }) {
       <button ref={toggle} type="button" className="acc-card" aria-expanded={open} aria-haspopup="dialog" onClick={() => accounts.setPickerOpen(!open)}>
         <span className="acc-icon" aria-hidden="true">
           <GameIcon src={icon} fallback={account ? initials(account.riotId.gameName) : "?"} />
+          {account && regionLabel(account.region) && <span className="acc-region">{regionLabel(account.region)}</span>}
+          {account && <span className="acc-level">{account.summonerLevel}</span>}
         </span>
         <span className="acc-text">
           {account ? (

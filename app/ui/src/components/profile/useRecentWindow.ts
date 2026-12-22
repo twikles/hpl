@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useBridge } from "../../bridge";
 import type { MatchScores } from "../../generated/MatchScores";
 import type { MatchSummary } from "../../generated/MatchSummary";
@@ -14,7 +14,7 @@ export type RecentWindow =
  * Les dernières parties du joueur, toutes files, au moins `WINDOW` quand elles existent :
  * au plus deux pages, chargées une fois ; les files se filtrent ensuite sur place.
  */
-export function useRecentWindow(puuid: string): RecentWindow & { reload(): void } {
+export function useRecentWindow(puuid: string): RecentWindow & { reload(): void; refreshing: boolean } {
   const bridge = useBridge();
   const src = useHistory(puuid);
   const [nonce, setNonce] = useState(0);
@@ -56,5 +56,9 @@ export function useRecentWindow(puuid: string): RecentWindow & { reload(): void 
     setNonce((n) => n + 1);
   }, [src.reload]);
   const current: RecentWindow = load.key === key ? load : { status: "loading" };
-  return { ...current, reload };
+  // Pendant un rechargement, les parties déjà lues du même joueur restent affichées.
+  const last = useRef<{ puuid: string; value: RecentWindow } | null>(null);
+  if (current.status === "ready") last.current = { puuid, value: current };
+  const kept = current.status === "loading" && last.current?.puuid === puuid ? last.current.value : null;
+  return { ...(kept ?? current), refreshing: kept !== null, reload };
 }

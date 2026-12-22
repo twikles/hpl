@@ -34,8 +34,16 @@ export function lpDelta(match: MatchSummary, puuid: string, points: readonly LpP
   return coherent && Math.abs(delta) <= MAX_SWING ? delta : null;
 }
 
+/** Sigle de la région d'un compte (« euw1 » → « EUW ») ; `null` quand elle est inconnue. */
+export const regionLabel = (region: string | undefined): string | null => region?.replace(/\d+$/, "").toUpperCase() || null;
+
 /** Splash art d'un champion, déduite de son portrait Data Dragon ; `null` sans catalogue. */
 export function splashOf(catalog: Catalog | null, id: number, key: string): string | null {
   const portrait = championImage(catalog, id, key);
   return portrait ? splashUrl({ championImage: portrait, championSplash: "" }) : null;
+}
+
+/** Année de la saison importée, d'après son début ; `null` tant qu'il est inconnu. */
+export function seasonYear(start: number | undefined): number | null {
+  return start ? new Date(start).getFullYear() : null;
 }
