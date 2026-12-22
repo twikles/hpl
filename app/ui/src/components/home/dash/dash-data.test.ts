@@ -21,4 +21,17 @@ describe("LP d'une partie", () => {
   it("inconnus quand le bilan des relevés contredit le résultat", () => {
     expect(lpDelta(m, ME_PUUID, [at(m.gameCreation - 1, 40, 10, 9), at(end + 1, 22, 10, 10)])).toBeNull();
   });
+  const H = 3_600_000;
+  const lp = (before: [number, number], after: [number, number]) =>
+    lpDelta(m, ME_PUUID, [at(before[0], before[1], 10, 9), at(after[0], after[1], 11, 9)]);
+  it("inconnus quand un relevé est trop loin de la partie", () => {
+    expect(lp([m.gameCreation - 3 * H, 40], [end + 1, 58])).toBeNull();
+    expect(lp([m.gameCreation - 1, 40], [end + 2 * H, 58])).toBeNull();
+    expect(lp([m.gameCreation - H, 40], [end + H / 2, 58])).toBe(18);
+  });
+  it("inconnus quand le signe ou l'amplitude ne collent pas avec une partie", () => {
+    expect(lp([m.gameCreation - 1, 40], [end + 1, 22])).toBeNull();
+    expect(lp([m.gameCreation - 1, 40], [end + 1, 40])).toBeNull();
+    expect(lp([m.gameCreation - 1, 10], [end + 1, 99])).toBeNull();
+  });
 });

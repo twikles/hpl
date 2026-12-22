@@ -91,11 +91,27 @@ fn initial_state(bracket: TierRange) -> AppState {
     }
 }
 
+/// Évènement : la fenêtre principale devient visible ou cesse de l'être.
+const VISIBLE_EVENT: &str = "hpl://visible";
+
+/// Affichée : ni cachée ni réduite. Dans le doute, non (rien à sonder).
+fn shown(visible: tauri::Result<bool>, minimized: tauri::Result<bool>) -> bool {
+    visible.unwrap_or(false) && !minimized.unwrap_or(false)
+}
+
+/// Pour l'UI qui démarre : la webview ne voit pas la fenêtre cachée par la coque.
+#[tauri::command]
+fn is_window_visible(app: AppHandle) -> bool {
+    app.get_webview_window(MAIN_WINDOW)
+        .is_some_and(|w| shown(w.is_visible(), w.is_minimized()))
+}
+
 fn show_main(app: &AppHandle) {
     if let Some(w) = app.get_webview_window(MAIN_WINDOW) {
         let _ = w.unminimize();
         let _ = w.show();
         let _ = w.set_focus();
+        let _ = app.emit(VISIBLE_EVENT, true);
     }
 }
 
@@ -292,14 +308,22 @@ fn main() {
         .plugin(tauri_plugin_notification::init())
         .plugin(tauri_plugin_updater::Builder::new().build())
         .setup(setup)
-        .on_window_event(|window, event| {
+        .on_window_event(|window, event| match event {
             // Fermer la fenêtre la cache : HPL reste dans la zone de notification.
-            if let WindowEvent::CloseRequested { api, .. } = event {
+            WindowEvent::CloseRequested { api, .. } => {
                 api.prevent_close();
                 let _ = window.hide();
+                let _ = window.emit(VISIBLE_EVENT, false);
             }
+            // Réduction et restauration passent par ces évènements.
+            WindowEvent::Resized(_) | WindowEvent::Focused(_) => {
+                let visible = shown(window.is_visible(), window.is_minimized());
+                let _ = window.emit(VISIBLE_EVENT, visible);
+            }
+            _ => {}
         })
         .invoke_handler(tauri::generate_handler![
+            is_window_visible,
             commands::selection::get_state,
             commands::selection::import_now,
             commands::selection::set_role,

@@ -126,7 +126,8 @@ h1, h2, p { margin: 0; }
 .nav-item { display: flex; align-items: center; gap: 10px; padding: 8px 10px; border: 0; border-radius: 6px; background: transparent; color: var(--muted); font-size: 13px; text-align: left; transition: color 160ms ease, background-color 160ms ease; }
 .nav-item:hover { color: var(--text2); background: var(--acc-06); }
 .nav-item[aria-current="page"] { background: var(--panel2); color: var(--text); font-weight: 600; box-shadow: inset 0 1px 0 var(--hi); }
-.nav-icon { width: 16px; text-align: center; }
+.nav-icon { flex: none; display: grid; place-items: center; width: 18px; height: 18px; }
+.icon-svg { flex: none; }
 .nav-toggle { margin-top: auto; align-self: flex-end; border: 0; background: transparent; color: var(--muted); padding: 6px 10px; border-radius: 6px; }
 .nav-toggle:hover { color: var(--text2); background: var(--acc-06); }
 .spacer { flex: 1; }
@@ -1216,7 +1217,18 @@ select.text-input { font-family: inherit; color: inherit; cursor: pointer; }
 /* Un seul bouton visible, comme sur la maquette : les autres panneaux le montrent au survol ou au clavier. */
 .dlive li:not(:nth-child(2)):not(:only-child) .dlive-watch { opacity: 0; }
 .dlive li:first-child:nth-last-child(2) .dlive-watch, .dlive li button:hover .dlive-watch, .dlive li button:focus-visible .dlive-watch { opacity: 1; }
-.dbox h2.dlive-badge { position: absolute; z-index: 1; left: 10px; top: 9px; padding: 3px 9px; border-radius: 9px; background: rgba(11, 12, 17, 0.85); }
+.dbox h2.dlive-badge { padding: 3px 9px; border-radius: 9px; background: rgba(11, 12, 17, 0.85); }
+.dfriends-slot { display: flex; flex-direction: column; min-width: 0; min-height: 0; }
+.dfriends-slot > section { flex: 1; }
+.dfriends-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.dlive .dfriends-head { position: absolute; z-index: 1; left: 10px; right: 10px; top: 9px; pointer-events: none; }
+.dfriends-switch { pointer-events: auto; min-height: 24px; padding: 2px 9px; border: 1px solid var(--line2); border-radius: 9px; background: rgba(11, 12, 17, 0.85); font-size: 10px; font-weight: 700; }
+.dprog { flex: none; display: grid; grid-template-columns: minmax(0, 1fr) 118px; align-items: center; gap: 2px 8px; padding: 7px 12px; }
+.dprog h2 { grid-column: 1 / -1; }
+.dprog p { margin: 0; font-size: 11px; }
+.dprog svg { width: 118px; height: 30px; overflow: visible; }
+.dprog path { stroke: var(--acc); stroke-width: 1.5; fill: none; vector-effect: non-scaling-stroke; }
+.drank .drank-flex { margin-top: 1px; }
 .dfriends { padding: 10px 12px; overflow-y: auto; }
 .dfriends .friend-row { padding: 4px 0; font-size: 11px; gap: 8px; }
 .dfriends .friend-row img { width: 28px; height: 28px; border-radius: 6px; }
@@ -1489,3 +1501,11 @@ button.lad-name:hover { color: var(--acc); }
 .settings .check + .check { margin-top: 4px; }
 .settings .save { height: 34px; }
 .tl-scroll { scroll-padding-top: 44px; }
+/* Icônes dans les boutons et les titres. */
+.topbar-btn, .nav-toggle, .dmore { display: grid; place-items: center; }
+.dbox-link { display: inline-flex; align-items: center; gap: 4px; }
+.dash-house { display: grid; place-items: center; }
+.dlive-badge { display: flex; align-items: center; gap: 5px; }
+.sidebar.collapsed .nav-item { justify-content: center; padding-inline: 0; width: 100%; }
+.sidebar.collapsed { overflow-x: hidden; }
+.sidebar.collapsed .nav-section { align-self: stretch; }

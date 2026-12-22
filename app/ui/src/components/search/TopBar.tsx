@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { t } from "../../i18n";
-import { BAR_ICON, OPEN_KEY } from "./keys";
+import Icon from "../Icon";
+import { OPEN_KEY } from "./keys";
 import SearchPalette, { type PaletteProps } from "./SearchPalette";
 
 interface Props extends Omit<PaletteProps, "onClose"> {
@@ -33,9 +34,9 @@ export default function TopBar({ canBack, canForward, onBack, onForward, onReloa
 
   // `aria-disabled` plutôt que `disabled` : le bouton garde le focus en bout d'historique.
   const arrows = [
-    { icon: BAR_ICON.back, label: t("palette.back"), enabled: canBack, run: onBack },
-    { icon: BAR_ICON.forward, label: t("palette.forward"), enabled: canForward, run: onForward },
-    { icon: BAR_ICON.reload, label: t("palette.reload"), enabled: true, run: onReload },
+    { icon: "back" as const, label: t("palette.back"), enabled: canBack, run: onBack },
+    { icon: "forward" as const, label: t("palette.forward"), enabled: canForward, run: onForward },
+    { icon: "reload" as const, label: t("palette.reload"), enabled: true, run: onReload },
   ];
 
   return (
@@ -51,12 +52,12 @@ export default function TopBar({ canBack, canForward, onBack, onForward, onReloa
             aria-disabled={!b.enabled}
             onClick={() => b.enabled && b.run()}
           >
-            <span aria-hidden="true">{b.icon}</span>
+            <Icon name={b.icon} />
           </button>
         ))}
       </div>
       <button type="button" className="topbar-search" aria-haspopup="dialog" aria-keyshortcuts="Control+K" onClick={show}>
-        <span aria-hidden="true">{BAR_ICON.search}</span>
+        <Icon name="search" size={15} />
         <span className="topbar-placeholder">{t("palette.open")}</span>
         <kbd aria-hidden="true">{t("palette.shortcut")}</kbd>
       </button>

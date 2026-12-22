@@ -1,3 +1,4 @@
+import Icon from "../components/Icon";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { useBridge, type Bridge } from "../bridge";
 import GameIcon from "../components/GameIcon";
@@ -135,7 +136,7 @@ const signed = (n: number) => (n > 0 ? `+${n}` : n < 0 ? `\u2212${-n}` : "0");
 export default function Recap({ state, catalog }: TabProps) {
   const bridge = useBridge();
   const recap = useRecap(bridge);
-  const head = <PageHead icon={"\u25c6"} title={t("recap.title")} subtitle={t("page.recap.sub")} />;
+  const head = <PageHead icon={<Icon name="recap" size={22} />} title={t("recap.title")} subtitle={t("page.recap.sub")} />;
 
   if (!recap) {
     const empty =

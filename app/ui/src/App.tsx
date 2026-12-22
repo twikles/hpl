@@ -51,6 +51,8 @@ export default function App({ initialTab = "home" }: { initialTab?: Tab }) {
   }, [accounts.state, activeKey]);
   const player = usePlayer(bridge, friend, playerUsed, accountMe);
   const [searchUsed, setSearchUsed] = useState(false);
+  // Amis suivis, relus à chaque ouverture de la recherche (ils y passent en premier).
+  const [followed, setFollowed] = useState<RiotId[]>([]);
   const catalog = useCatalog(bridge, playerUsed || searchUsed);
   // L'historique suit l'écran affiché, après rendu : « chercher puis ouvrir » ne fait qu'une entrée.
   const [history, setHistory] = useState(() => navHistory.start({ tab: initialTab, championId: null, friend: null }));
@@ -61,8 +63,10 @@ export default function App({ initialTab = "home" }: { initialTab?: Tab }) {
   // Seul un joueur que le serveur a trouvé entre dans les recherches récentes.
   useEffect(() => {
     const p = player.profile;
+    // Mon propre profil n'est pas une recherche.
+    if (player.me && friend && sameId(player.me.riotId, friend)) return;
     if (player.status === "ready" && friend && p && sameId(p, friend)) addRecent(p);
-  }, [player.status, player.profile, friend]);
+  }, [player.status, player.profile, player.me, friend]);
 
   useEffect(() => {
     // Un évènement `hpl://state` est toujours plus récent que la réponse de
@@ -169,7 +173,14 @@ export default function App({ initialTab = "home" }: { initialTab?: Tab }) {
           onBack={() => go(navHistory.back(history))}
           onForward={() => go(navHistory.forward(history))}
           onReload={reload}
-          onOpen={() => setSearchUsed(true)}
+          friends={followed}
+          onOpen={() => {
+            setSearchUsed(true);
+            bridge
+              .listFriends()
+              .then((list) => setFollowed(list.map((f) => f.riotId)))
+              .catch((err: unknown) => console.error("list_friends", err));
+          }}
           onPlayer={(id) => {
             // Même joueur redemandé (après une erreur par exemple) : on relance la requête.
             if (friend && sameId(friend, id)) player.reload();

@@ -1,3 +1,4 @@
+import Icon from "../components/Icon";
 import GameIcon from "../components/GameIcon";
 import EmptyBox from "../components/page/EmptyBox";
 import PageHead from "../components/page/PageHead";
@@ -194,7 +195,7 @@ export default function Live({ player, catalog, onSearch, onNavigate, onSettings
   }
   return (
     <main className="page live" aria-label={t("live.title")}>
-      <PageHead icon={"\u25c9"} title={t("live.title")} subtitle={t("page.live.sub")}>
+      <PageHead icon={<Icon name="live" size={22} />} title={t("live.title")} subtitle={t("page.live.sub")}>
         {puuid && (
           <button type="button" className="seg" onClick={() => (load.status === "ready" ? refresh(puuid, false) : setNonce((n) => n + 1))}>
             {t("live.refresh")}

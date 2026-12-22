@@ -1,4 +1,5 @@
 // Colonne de droite : rang, dernières parties, champions, rôles.
+import Icon from "../../Icon";
 import { ROLE_LABEL, pct } from "../../../format";
 import type { Catalog } from "../../../generated/Catalog";
 import type { LpPoint } from "../../../generated/LpPoint";
@@ -6,7 +7,7 @@ import type { MatchScores } from "../../../generated/MatchScores";
 import type { MatchSummary } from "../../../generated/MatchSummary";
 import type { PlayerProfile } from "../../../generated/PlayerProfile";
 import { t } from "../../../i18n";
-import { championImage, championName, duration, entryGames, kdaRatio, queueName, rankLabel, since, tierKey, winRate } from "../../../profile-format";
+import { championImage, championName, duration, entryGames, kdaRatio, ladder, queueName, rankLabel, since, tierKey, winRate } from "../../../profile-format";
 import GameIcon from "../../GameIcon";
 import type { ChampionResult, RoleResult } from "../../profile/dashboard-format";
 import { TierGem } from "../../profile/RankCard";
@@ -33,8 +34,47 @@ export function DashRank({ profile, flex, onOpen }: { profile: PlayerProfile; fl
       ) : (
         <p className="dsmall">{t("rank.noPlacement")}</p>
       )}
+      {!flex && profile.flex && (
+        <p className="dsmall drank-flex">{t("dash.flexRank", { rank: `${rankLabel(profile.flex.tier, profile.flex.division)} · ${profile.flex.lp} LP` })}</p>
+      )}
       <TierGem tier={entry?.tier ?? null} />
       <button type="button" className="drank-open" aria-label={t("dash.rank.open")} title={t("dash.rank.open")} onClick={onOpen} />
+    </section>
+  );
+}
+
+/** Forme récente et courbe de LP solo/duo en petit ; le détail est sur le profil complet. */
+export function DashProgress({ form, points }: { form: PlayerProfile["recent"]; points: readonly LpPoint[] | null }) {
+  const values = (points ?? []).map(ladder);
+  const lo = Math.min(...values);
+  const span = Math.max(...values) - lo || 1;
+  const path = values.map((v, i) => `${i ? "L" : "M"}${((i * 118) / Math.max(1, values.length - 1)).toFixed(1)},${(28 - ((v - lo) / span) * 26).toFixed(1)}`).join(" ");
+  const first = points?.[0];
+  const last = points?.at(-1);
+  return (
+    <section className="dbox dprog" aria-labelledby="dash-progress">
+      <h2 id="dash-progress">{t("dash.progress")}</h2>
+      <p>
+        {t("rank.wins", { n: form.wins })} - {t("rank.losses", { n: form.games - form.wins })}
+        {form.games > 0 && <small> ({pct(winRate(form.wins, form.games))})</small>}
+      </p>
+      {first && last && values.length > 1 ? (
+        <svg
+          viewBox="0 0 118 30"
+          role="img"
+          aria-label={t("lp.summary", {
+            from: rankLabel(first.tier, first.division),
+            fromLp: first.lp,
+            to: rankLabel(last.tier, last.division),
+            toLp: last.lp,
+            count: values.length,
+          })}
+        >
+          <path d={path} />
+        </svg>
+      ) : (
+        <small>{points === null ? "" : t(values.length === 0 ? "lp.none" : "lp.single")}</small>
+      )}
     </section>
   );
 }
@@ -114,7 +154,7 @@ export function DashMatches({ matches, scores, puuid, lp, catalog, onOpen }: Mat
       </ul>
       {matches.length === 0 && <p className="dbox-empty dbox">{t("history.empty")}</p>}
       <button type="button" className="dmore" aria-label={t("dash.history")} title={t("dash.history")} onClick={onOpen}>
-        <span aria-hidden="true">⌄⌄</span>
+        <Icon name="more" size={14} />
       </button>
     </>
   );
