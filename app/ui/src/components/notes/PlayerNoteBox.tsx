@@ -25,8 +25,8 @@ interface Props {
  */
 export default function PlayerNoteBox({ puuid, riotId, className }: Props) {
   const accounts = useAccounts();
-  // Comptes pas encore lus : rien, plutôt qu'une note sur soi.
-  if (accounts && !accounts.state) return null;
+  // Comptes pas encore lus, ou illisibles : rien, plutôt qu'une note sur soi.
+  if (accounts && (!accounts.state || accounts.unreadable)) return null;
   const mine = accounts?.state?.accounts.some(
     (a) =>
       a.puuid === puuid ||

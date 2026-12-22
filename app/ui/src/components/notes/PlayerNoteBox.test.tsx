@@ -1,4 +1,4 @@
-import { render, screen, within } from "@testing-library/react";
+import { act, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it } from "vitest";
 import App from "../../App";
@@ -144,6 +144,19 @@ describe("Rappel des notes", () => {
     await screen.findByRole("region", { name: "Joueur" });
     expect(screen.queryByRole("button", { name: /note sur/ })).not.toBeInTheDocument();
     expect(bridge.getPlayerNote).not.toHaveBeenCalled();
+  });
+
+  it("comptes liés illisibles : aucune note, puis elles reviennent à la relecture", async () => {
+    const bridge = bridgeOf();
+    bridge.listAccounts.mockRejectedValueOnce("io");
+    await app(bridge, "Joueur");
+    await userEvent.type(screen.getByRole("textbox"), "Ami#EUW{Enter}");
+    await screen.findByRole("region", { name: "Joueur" });
+    expect(screen.queryByRole("button", { name: /note sur/ })).not.toBeInTheDocument();
+    expect(bridge.getPlayerNote).not.toHaveBeenCalled();
+    // Le client League se ferme : la liste est relue.
+    act(() => bridge.emit(sampleState({ lcu: "disconnected", phase: "idle", selection: null, stats: null })));
+    expect(await screen.findByRole("button", { name: "Ajouter une note sur Ami#EUW" })).toBeInTheDocument();
   });
 
   it("le brouillon survit à Actualiser et au changement d'onglet", async () => {
