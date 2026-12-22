@@ -7,6 +7,7 @@ use hpl_shared::{Role, TierRange};
 use rusqlite::Connection;
 use serde::de::DeserializeOwned;
 
+mod averages_rows;
 mod crawl;
 mod crawl_stats;
 mod forget;
@@ -18,6 +19,7 @@ mod patch_stats;
 mod summaries;
 mod tierlist_rows;
 
+pub use averages_rows::AverageSums;
 pub use forget::ForgetReport;
 pub use ladder::{LadderName, LadderRow};
 pub use matchups_rows::DuelCount;

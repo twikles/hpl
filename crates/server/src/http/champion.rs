@@ -1,5 +1,6 @@
 //! Champion pages computed over the stored games (no Riot call):
-//! `GET /v1/champion/{id}/patches?role=&tier=&max=`.
+//! `GET /v1/champion/{id}/patches?role=&tier=&max=` (also `/matchups` and
+//! `/averages`).
 
 use std::collections::HashMap;
 use std::sync::Arc;
@@ -8,10 +9,11 @@ use axum::extract::{Path, Query, State};
 use axum::response::{IntoResponse, Response};
 use axum::routing::get;
 use axum::{Json, Router};
-use hpl_shared::{ChampionTrend, MatchupsResponse, Role};
+use hpl_shared::{ChampionTrend, MatchupsResponse, RankAverages, Role};
 
 use super::meta::{known_patches, parse_range, previous_of};
 use super::{ApiError, AppDeps};
+use crate::averages::{self, Scope};
 use crate::tierlist::TtlCache;
 use crate::trend::point;
 
@@ -23,12 +25,14 @@ pub const MAX_POINTS: usize = 30;
 pub struct ChampionCaches {
     pub trends: TtlCache<ChampionTrend>,
     pub matchups: TtlCache<MatchupsResponse>,
+    pub averages: TtlCache<RankAverages>,
 }
 
 pub fn routes() -> Router<AppDeps> {
     Router::new()
         .route("/champion/{id}/patches", get(patches))
         .route("/champion/{id}/matchups", get(matchups))
+        .route("/champion/{id}/averages", get(averages_of))
 }
 
 fn parse_champion(id: &str) -> Result<u32, Response> {
@@ -189,5 +193,100 @@ async fn matchups(
     };
     let resp = Arc::new(resp);
     deps.stats.champions.matchups.put(key, resp.clone());
+    Ok(Json((*resp).clone()))
+}
+
+/// `GET /v1/champion/{id}/averages?role=&tier=&max=`: what the champion does
+/// on average in a role and a rank range. Previous-patch rule as for
+/// [`matchups`]; the default role and the fallback only see counted games.
+async fn averages_of(
+    State(deps): State<AppDeps>,
+    Path(id): Path<String>,
+    Query(q): Query<HashMap<String, String>>,
+) -> Result<Json<RankAverages>, Response> {
+    let champion_id = parse_champion(&id)?;
+    let role = parse_role(&q)?;
+    let range = parse_range(&q)?;
+    let current = deps
+        .ddragon
+        .current_patch()
+        .await
+        .ok()
+        .filter(|p| !p.is_empty());
+    let key = format!("{current:?}|{champion_id}|{role:?}|{range:?}");
+    if let Some(hit) = deps.stats.champions.averages.get(&key) {
+        return Ok(Json((*hit).clone()));
+    }
+    let repo = deps.repo.clone();
+    let min_games = deps.cfg.min_games;
+    let out = tokio::task::spawn_blocking(move || {
+        let known = known_patches(&repo)?;
+        let patch = match &current {
+            Some(c) if known.contains(c) => c.clone(),
+            _ => match known.first() {
+                Some(p) => p.clone(),
+                None => return Ok(None),
+            },
+        };
+        let previous = previous_of(&patch, &known);
+        // Default role: chosen among the counted games only. The previous
+        // patch decides when this one is under the minimum and has fewer.
+        let role = match role {
+            Some(r) => r,
+            None => {
+                let now = repo.average_role(&patch, champion_id, range)?;
+                let before = match &previous {
+                    Some(p) if now.is_none_or(|(_, n)| n < u64::from(min_games)) => {
+                        repo.average_role(p, champion_id, range)?
+                    }
+                    _ => None,
+                };
+                match (now, before) {
+                    (Some(n), Some(b)) if b.1 > n.1 => b.0,
+                    (n, b) => match n.or(b) {
+                        Some((r, _)) => r,
+                        None => return Ok(None),
+                    },
+                }
+            }
+        };
+        let mut sums = repo.average_sums(&patch, champion_id, role, range)?;
+        let (mut used, mut fell_back) = (patch, false);
+        if sums.games < u64::from(min_games) {
+            if let Some(prev) = previous {
+                let before = repo.average_sums(&prev, champion_id, role, range)?;
+                if before.games > sums.games {
+                    sums = before;
+                    used = prev;
+                    fell_back = true;
+                }
+            }
+        }
+        // Also true when nothing at all is stored for the current patch yet.
+        let from_previous_patch = fell_back
+            || current
+                .as_deref()
+                .is_some_and(|c| previous_of(c, std::slice::from_ref(&used)).is_some());
+        let scope = Scope {
+            champion_id,
+            role,
+            patch: used,
+            from_previous_patch,
+            range,
+        };
+        Ok::<_, ApiError>(averages::build(&sums, scope, min_games))
+    })
+    .await
+    .map_err(|e| ApiError::from(e).into_response())?
+    .map_err(IntoResponse::into_response)?;
+    let Some(resp) = out else {
+        return Err((
+            axum::http::StatusCode::NOT_FOUND,
+            Json(serde_json::json!({ "error": "no_data" })),
+        )
+            .into_response());
+    };
+    let resp = Arc::new(resp);
+    deps.stats.champions.averages.put(key, resp.clone());
     Ok(Json((*resp).clone()))
 }
