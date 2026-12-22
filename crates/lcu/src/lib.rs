@@ -8,6 +8,7 @@ pub mod end_of_game;
 pub mod gameflow;
 pub mod importer;
 pub mod meta_client;
+pub mod notes;
 pub mod orchestrator;
 pub mod profile_client;
 pub mod ranked;
@@ -23,6 +24,7 @@ pub use credentials::{discover_credentials, parse_lockfile, parse_process_args, 
 pub use end_of_game::{run_recap, LcuRecapSource, RecapSource};
 pub use importer::{import_all, import_item_set, import_runes, import_spells, page_title};
 pub use meta_client::MetaClient;
+pub use notes::{NoteError, NoteStore};
 pub use orchestrator::{
     spawn_orchestrator, Command, Importer, ImporterFactory, LcuImporter, LcuRank, RankSource,
 };

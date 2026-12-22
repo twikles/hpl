@@ -109,6 +109,9 @@ const demo: Bridge = {
   getChampionPatches: () => Promise.reject("not_found"),
   getChampionMatchups: () => Promise.reject("not_found"),
   getTierlist: () => wait(300, sampleTierlist()),
+  getPlayerNote: (puuid) =>
+    wait(100, puuid === "puuid-live0" ? { text: "Très bon en début de partie.", updatedAtMs: Date.now() } : null),
+  setPlayerNote: (_puuid, text) => wait(100, text ? { text, updatedAtMs: Date.now() } : null),
   listAccounts: () => wait(100, { accounts: [{ riotId: { gameName: "Lavande", tagLine: "EUW" }, puuid: "puuid-me", region: "euw1", profileIconId: 0, summonerLevel: 312, lastUsedMs: 0, origin: "client" as const }], active: { gameName: "Lavande", tagLine: "EUW" } }),
   addAccount: () => Promise.reject("not_found"),
   removeAccount: () => wait(100, { accounts: [{ riotId: { gameName: "Lavande", tagLine: "EUW" }, puuid: "puuid-me", region: "euw1", profileIconId: 0, summonerLevel: 312, lastUsedMs: 0, origin: "client" as const }], active: { gameName: "Lavande", tagLine: "EUW" } }),

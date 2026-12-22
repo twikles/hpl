@@ -1158,3 +1158,14 @@ select.text-input { font-family: inherit; color: inherit; cursor: pointer; }
 .recap-score { display: flex; flex-direction: column; gap: 10px; align-items: flex-start; }
 .recap-score-value { display: flex; align-items: center; gap: 12px; }
 .recap-score .score-pts { font-size: 26px; }
+
+/* Notes personnelles sur un joueur. */
+.note { display: flex; flex-direction: column; gap: 6px; font-size: 13px; }
+.note-text { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; color: var(--text2); }
+.note-text .label { display: block; }
+.note-toggle { align-self: flex-start; }
+.note textarea { width: 100%; box-sizing: border-box; resize: vertical; padding: 8px 10px; font: inherit; color: var(--text); background: var(--panel2); border: 1px solid var(--line2); border-radius: 8px; }
+.note-help, .note-error { font-size: 12px; }
+.note-error { margin: 0; }
+.note-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.note-actions .seg { min-height: 30px; }

@@ -6,6 +6,7 @@
 //! lancement au démarrage et instance unique.
 
 mod commands;
+mod notes;
 mod notify;
 mod settings;
 mod tray;
@@ -14,8 +15,8 @@ mod updater;
 use futures_util::future::BoxFuture;
 use hpl_lcu::{
     discover_credentials, ensure_crypto_provider, spawn_connection, spawn_orchestrator, Command,
-    Discover, ImporterFactory, LcuCredentials, LcuImporter, LcuRank, MetaClient, ProfileClient,
-    StaticData, StatsClient,
+    Discover, ImporterFactory, LcuCredentials, LcuImporter, LcuRank, MetaClient, NoteStore,
+    ProfileClient, StaticData, StatsClient,
 };
 use hpl_shared::{AppState, GameflowPhase, LcuState, Settings, TierRange};
 use serde::Serialize;
@@ -246,6 +247,7 @@ fn setup(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>> {
     let (command_tx, command_rx) = mpsc::channel(16);
     let (state_tx, state_rx) = watch::channel(initial_state(bracket));
     let (data_tx, data_rx) = watch::channel(Arc::new(StaticData::default()));
+    app.manage(Arc::new(NoteStore::new(config_dir.clone())));
     app.manage(Core {
         settings: settings.clone(),
         config_dir,
@@ -322,6 +324,8 @@ fn main() {
             commands::player::get_history,
             commands::player::get_lp,
             commands::recap::get_recap,
+            notes::get_player_note,
+            notes::set_player_note,
             updater::check_update,
             updater::install_update
         ])
