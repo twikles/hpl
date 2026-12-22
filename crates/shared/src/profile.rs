@@ -90,6 +90,50 @@ pub struct PlayerProfile {
     pub recent: RecentForm,
 }
 
+/// Chiffres d'un joueur que seuls les corps de partie récents portent.
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export, export_to = "../../../app/ui/src/generated/")]
+pub struct ParticipantExtras {
+    /// Lancers de A, Z, E et R (dans l'ordre des sorts).
+    #[serde(default)]
+    pub spell_casts: Vec<u32>,
+    /// Lancers des deux sorts d'invocateur.
+    #[serde(default)]
+    pub summoner_casts: Vec<u32>,
+    /// Pings : attaque, aide, ennemi disparu, en route, vision, repli, danger, poussée.
+    #[serde(default)]
+    pub pings: Vec<u32>,
+    #[serde(default)]
+    pub largest_killing_spree: u32,
+    #[serde(default)]
+    pub killing_sprees: u32,
+    #[serde(default)]
+    pub largest_critical: u32,
+    #[serde(default)]
+    pub physical_damage: u32,
+    #[serde(default)]
+    pub magic_damage: u32,
+    #[serde(default)]
+    pub true_damage: u32,
+    /// Secondes de contrôle infligées.
+    #[serde(default)]
+    pub cc_time_s: u32,
+    #[serde(default)]
+    pub time_dead_s: u32,
+    #[serde(default)]
+    pub longest_alive_s: u32,
+    #[serde(default)]
+    pub gold_spent: u32,
+    #[serde(default)]
+    pub items_purchased: u32,
+    #[serde(default)]
+    pub consumables_purchased: u32,
+    /// Monstres de la jungle tués.
+    #[serde(default)]
+    pub jungle_cs: u32,
+}
+
 /// Un des dix joueurs d'une partie.
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq, TS)]
 #[serde(rename_all = "camelCase")]
@@ -176,7 +220,7 @@ pub struct MatchParticipant {
     /// Pentakills.
     #[serde(default)]
     pub penta_kills: u32,
-    /// Plus longue série d'éliminations rapprochées.
+    /// Plus grand nombre d'éliminations rapprochées (2 = doublé).
     #[serde(default)]
     pub largest_multi_kill: u32,
     /// A pris le premier sang.
@@ -198,6 +242,10 @@ pub struct MatchParticipant {
     /// Les 3 fragments de la page : attaque, adaptation, défense (vide si inconnus).
     #[serde(default)]
     pub stat_shards: Vec<u32>,
+    /// Lancers, pings et chiffres détaillés ; absents des parties mises en cache
+    /// avant leur lecture et des anciens serveurs.
+    #[serde(default)]
+    pub extras: Option<ParticipantExtras>,
 }
 
 /// Une partie, avec ses dix joueurs.
