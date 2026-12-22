@@ -5,7 +5,8 @@ import App from "../../../App";
 import { BridgeContext } from "../../../bridge";
 import { ME_PUUID, sampleHistory, sampleLiveGame, sampleState } from "../../../fixtures";
 import type { HistoryPage } from "../../../generated/HistoryPage";
-import { fakeBridge, type FakeBridge } from "../../../testing";
+import type { SeasonImport } from "../../../generated/SeasonImport";
+import { fakeBridge, sampleAccount, type FakeBridge } from "../../../testing";
 import Art from "./Art";
 
 beforeEach(() => localStorage.clear());
@@ -48,13 +49,13 @@ describe("tableau de bord", () => {
     const list = await tiles();
     expect(within(list).getAllByRole("listitem")).toHaveLength(8);
     expect(within(list).getByText("Score HPL")).toBeInTheDocument();
-    expect(await screen.findByText("27 dernières parties")).toBeInTheDocument();
+    expect((await screen.findAllByText("27 dernières parties"))[0]).toHaveClass("dash-count");
     const files = screen.getByRole("group", { name: "File" });
     expect(within(files).getByRole("button", { name: "Tout" })).toHaveAttribute("aria-pressed", "true");
     expect(within(await games()).getAllByRole("button")).toHaveLength(6);
     expect(within(await games()).getAllByText("Note 70 sur 100")).toHaveLength(6);
     expect(screen.getByRole("region", { name: "Performance par champion" })).toBeInTheDocument();
-    expect(within(screen.getByRole("list", { name: "Résultats par rôle" })).getAllByRole("listitem")).toHaveLength(5);
+    expect(within(screen.getByRole("region", { name: "Résultats par rôle" })).getAllByRole("listitem")).toHaveLength(5);
     expect(screen.getByRole("region", { name: "Point fort" })).toHaveTextContent("Vision");
     expect(screen.getByRole("region", { name: "Point fort" })).toHaveTextContent("88");
   });
@@ -187,5 +188,96 @@ describe("tableau de bord", () => {
     expect(screen.queryByText(/Profil d'un ami/)).toBeNull();
     expect(screen.queryByRole("button", { name: /Suivre/ })).toBeNull();
     expect(localStorage.getItem("hpl.recentPlayers") ?? "").not.toContain("Lavande");
+  });
+
+  it("une file ou un rôle choisi : le compte dit sur combien de dernières parties il porte", async () => {
+    show();
+    await tiles();
+    await userEvent.click(screen.getByRole("button", { name: "Solo" }));
+    expect(screen.getAllByText(/^\d+ sur les \d+ dernières parties$/)[0]).toHaveClass("dash-count");
+    await userEvent.click(screen.getByRole("button", { name: "Tout" }));
+    await userEvent.click(within(screen.getByRole("group", { name: "Rôle" })).getByRole("button", { name: "Top" }));
+    expect(screen.getAllByText("0 sur les 27 dernières parties")[0]).toHaveClass("dash-count");
+  });
+});
+
+describe("saison sur le tableau de bord", () => {
+  const progress = (over: Partial<SeasonImport> = {}): SeasonImport => ({
+    state: "complete", seasonStart: 0, total: 480, imported: 480, pending: 0, unavailable: 0, truncated: false, syncedAt: 1, ...over,
+  });
+  const withSeason = (over: Partial<SeasonImport>, games: number) => {
+    const b = idle();
+    const step = progress(over);
+    b.requestSeasonImport.mockResolvedValue(step);
+    b.getSeasonStats.mockImplementation((puuid, queue) => {
+      const n = queue === null ? games : queue === 420 ? 60 : 0;
+      const champions = n
+        ? [{ championId: 103, championName: "Ahri", games: n, wins: n / 2, losses: n / 2, kda: 3, avgKills: 6, avgDeaths: 4, avgAssists: 6, csPerMin: 7 }]
+        : [];
+      const roles = n ? [{ role: "mid" as const, games: n, wins: n / 2, share: 1 }] : [];
+      return Promise.resolve({ puuid, queue, import: step, games: n, wins: n / 2, losses: n / 2, kills: 0, deaths: 0, assists: 0, kda: 3, champions, roles });
+    });
+    return b;
+  };
+  const perf = () => screen.findByRole("region", { name: "Performance par champion" });
+  const lanes = () => screen.findByRole("region", { name: "Résultats par rôle" });
+
+  it("champions et rôles portent sur la saison, et le disent", async () => {
+    const b = show(withSeason({}, 480));
+    expect(await within(await perf()).findByText("Saison (Faille) · 480 parties")).toBeInTheDocument();
+    expect(await perf()).toHaveTextContent("240 V - 240 D");
+    expect(within(await lanes()).getByText("Saison (Faille) · 480 parties")).toBeInTheDocument();
+    expect(within(await lanes()).getAllByRole("listitem")).toHaveLength(5);
+    expect(await lanes()).toHaveTextContent(/Mid50,0\s%480 parties/);
+    expect(await perf()).not.toHaveTextContent("importées");
+    expect(b.requestSeasonImport.mock.calls).toEqual([[ME_PUUID]]);
+  });
+
+  it("la file choisie filtre aussi la saison, sans nouvelle demande d'import", async () => {
+    const b = show(withSeason({}, 480));
+    await tiles();
+    await userEvent.click(screen.getByRole("button", { name: "Solo" }));
+    expect(await within(await perf()).findByText("Saison · 60 parties")).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "Normale" }));
+    expect(await within(await perf()).findByText(/dernières parties$/)).toBeInTheDocument();
+    expect(b.getSeasonStats).toHaveBeenCalledWith(ME_PUUID, 400);
+    expect(b.getSeasonStats).toHaveBeenCalledWith(ME_PUUID, 430);
+    expect(b.requestSeasonImport).toHaveBeenCalledTimes(1);
+  });
+
+  it("montre la progression de l'import", async () => {
+    show(withSeason({ state: "importing", imported: 120, pending: 360 }, 120));
+    expect(await within(await perf()).findByText("Saison (Faille) : 120/480 parties importées")).toBeInTheDocument();
+    expect(within(await lanes()).getByText("Saison (Faille) · 120 parties")).toBeInTheDocument();
+  });
+
+  it("import à peine commencé : les dernières parties, plus nombreuses, restent affichées", async () => {
+    show(withSeason({ state: "importing", imported: 4, pending: 476 }, 4));
+    expect(await within(await perf()).findByText("27 dernières parties · Saison : 4/480 parties importées")).toBeInTheDocument();
+    expect(within(await lanes()).getByText("27 dernières parties")).toBeInTheDocument();
+  });
+
+  it("saison indisponible (ancien serveur) : les dernières parties, dit comme tel", async () => {
+    show();
+    expect(await within(await perf()).findByText("27 dernières parties · Saison indisponible")).toBeInTheDocument();
+  });
+
+  it("un rôle choisi : les champions reviennent aux dernières parties, les rôles restent sur la saison", async () => {
+    show(withSeason({}, 480));
+    await within(await perf()).findByText("Saison (Faille) · 480 parties");
+    await userEvent.click(within(screen.getByRole("group", { name: "Rôle" })).getByRole("button", { name: "Top" }));
+    expect(within(await perf()).getByText("0 sur les 27 dernières parties")).toBeInTheDocument();
+    expect(within(await lanes()).getByText("Saison (Faille) · 480 parties")).toBeInTheDocument();
+  });
+
+  it("demande aussi la saison des autres comptes liés", async () => {
+    const b = withSeason({}, 480);
+    b.listAccounts.mockResolvedValue({
+      accounts: [sampleAccount(), { ...sampleAccount("Pivoine"), puuid: "puuid-pivoine" }],
+      active: { gameName: "Lavande", tagLine: "EUW" },
+    });
+    show(b);
+    await tiles();
+    expect(b.requestSeasonImport.mock.calls.map(([p]) => p).sort()).toEqual([ME_PUUID, "puuid-pivoine"].sort());
   });
 });

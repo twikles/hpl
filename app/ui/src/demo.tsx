@@ -9,6 +9,7 @@ import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import App from "./App";
 import { BridgeContext, type Bridge } from "./bridge";
+import type { SeasonStats } from "./generated/SeasonStats";
 import type { Tab } from "./tabs";
 import {
   sampleCatalog,
@@ -98,6 +99,32 @@ const push = (over: Partial<AppState>) => {
   state = { ...state, ...over };
   listeners.forEach((cb) => cb(state));
 };
+/** Saison en cours d'import : 120 parties sur 480. */
+function demoSeason(queue: number | null): SeasonStats {
+  const mix: [number, string, number, number][] = [[103, "Ahri", 48, 27], [61, "Orianna", 31, 15], [157, "Yasuo", 22, 12], [222, "Jinx", 11, 5], [64, "LeeSin", 8, 3]];
+  const wins = mix.reduce((n, c) => n + c[3], 0);
+  return {
+    puuid: "puuid-me",
+    queue,
+    import: { state: "importing", seasonStart: 0, total: 480, imported: 120, pending: 360, unavailable: 0, truncated: false, syncedAt: 1 },
+    games: 120,
+    wins,
+    losses: 120 - wins,
+    kills: 744,
+    deaths: 564,
+    assists: 852,
+    kda: 2.8,
+    champions: mix.map(([championId, championName, games, won]) => ({
+      championId, championName, games, wins: won, losses: games - won, kda: 2.8, avgKills: 6.2, avgDeaths: 4.7, avgAssists: 7.1, csPerMin: 7.4,
+    })),
+    roles: [
+      { role: "mid", games: 101, wins: 54, share: 0.84 },
+      { role: "adc", games: 11, wins: 5, share: 0.09 },
+      { role: "jungle", games: 8, wins: 3, share: 0.07 },
+    ],
+  };
+}
+
 const demo: Bridge = {
   listFriends: async () =>
     (params.get("friends") === "none" ? [] : [["Mira", "puuid-live1"], ["Kestrel", "puuid-live2"], ["Sable", "puuid-live3"]]).map(([name, puuid]) => ({
@@ -186,9 +213,10 @@ const demo: Bridge = {
   getHome: () => wait(300, sampleHome()),
   getRotation: () => wait(300, sampleRotation()),
   getPatchChanges: () => wait(300, samplePatchChanges()),
-  requestSeasonImport: () => Promise.reject("not_found"),
-  cancelSeasonImport: () => Promise.reject("not_found"),
-  getSeasonStats: () => Promise.reject("not_found"),
+  // `?season=none` : serveur sans import de saison.
+  requestSeasonImport: () => (params.get("season") === "none" ? Promise.reject("not_found") : wait(100, demoSeason(null).import)),
+  cancelSeasonImport: () => wait(100, demoSeason(null).import),
+  getSeasonStats: (_puuid, queue) => wait(200, demoSeason(queue)),
   getLiveGame: () => wait(200, sampleLiveGame()),
   getLivePlayers: () => wait(300, sampleLiveDetails()),
   getLeaderboard: () => wait(300, demoLadder()),

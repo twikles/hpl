@@ -2,9 +2,10 @@
 
 Objectif : reprendre les **fonctionnalités** d'un compagnon League of Legends complet
 (accueil, profil, historique, méta, page champion, partie en cours, après-partie, autres
-modes, classements, outils d'appli). Jamais le nom, le visuel, les textes ni les données
-d'un concurrent. API Riot **officielle** et endpoints LCU officiels seulement. Pas
-d'overlay en jeu, pas de lecture mémoire, rien qui joue à la place du joueur.
+modes, classements, outils d'appli). **Décision de l'utilisateur (2026-12-22)** : refaire les
+fonctions et l'ergonomie de dpm.lol, toujours sans copier logo, visuels, textes, données ni
+code. API Riot **officielle** et endpoints LCU officiels seulement. Pas de lecture mémoire,
+rien qui joue à la place du joueur ; les overlays viennent en dernier (phase 11).
 
 Mode d'exécution : agents Sonnet par tâche, relus et coordonnés par l'architecte — voir
 [`AGENTS.md`](AGENTS.md). Chaque phase livrée part en Release (`vX.Y.Z`) et est proposée
@@ -124,7 +125,7 @@ registre d'onglets de P0-04 : un écran = un fichier + une ligne dans `tabs.ts` 
 le champ `section`).
 
 - [x] **P3-07 Navigation latérale à sections** — sections proposées : **Moi** (Accueil, Profil, Historique, Collection), **Méta** (Tier list, Champions, Matchups), **Partie** (Sélection, En cours, Après-partie), **Cercle** (Amis, Classements) ; une section ou un écran pas encore livré n'apparaît pas ; repliable en icônes ; état actif, navigation clavier, libellés traduits. **Fichiers** : `app/ui/src/components/nav/*(nouveau)`, `app/ui/src/tabs.ts`, `app/ui/src/App.tsx`, `i18n/fr.ts` (clés `nav.*`). **Dép.** : P0-04, P0-05, P0-12. M. **OK si** : test UI « registre → menu » (une ligne ajoutée = une entrée), sections vides masquées, flèches haut/bas + Entrée. *Fusionnée (lot 3).*
-- [ ] **P3-08 Recherche globale (Ctrl+K)** — palette ouverte par Ctrl+K ou un champ en haut : **joueurs par Riot ID** (`Nom#TAG`, recherches récentes et amis de P5-08 en tête) et **champions** (Data Dragon, insensible aux accents) ; Entrée ouvre le profil ou la page champion ; boutons précédent / suivant (historique de navigation interne) et recharger l'écran courant. Pas d'équipes ni de pros (exclus). **Fichiers** : `app/ui/src/components/search/*(nouveau)`, `app/ui/src/nav-history.ts(nouveau)`, `App.tsx`. **Dép.** : P3-07. M. Riot : 1 appel account-v1 par Riot ID validé (cache existant), 0 pour les champions. **OK si** : tests UI raccourci, tri des résultats, précédent/suivant ; aucune requête par frappe (Riot ID cherché seulement à la validation). *Faisable maintenant : pages Joueur (P3-13) et, dès P4-06, page champion ; avant P4-06, un champion ouvre la tier list filtrée sur lui (P4-01).*
+- [x] **P3-08 Recherche globale (Ctrl+K)** — palette ouverte par Ctrl+K ou un champ en haut : **joueurs par Riot ID** (`Nom#TAG`, recherches récentes et amis de P5-08 en tête) et **champions** (Data Dragon, insensible aux accents) ; Entrée ouvre le profil ou la page champion ; boutons précédent / suivant (historique de navigation interne) et recharger l'écran courant. Pas d'équipes ni de pros (exclus). **Fichiers** : `app/ui/src/components/search/*(nouveau)`, `app/ui/src/nav-history.ts(nouveau)`, `App.tsx`. **Dép.** : P3-07. M. Riot : 1 appel account-v1 par Riot ID validé (cache existant), 0 pour les champions. **OK si** : tests UI raccourci, tri des résultats, précédent/suivant ; aucune requête par frappe (Riot ID cherché seulement à la validation). *Faisable maintenant : pages Joueur (P3-13) et, dès P4-06, page champion ; avant P4-06, un champion ouvre la tier list filtrée sur lui (P4-01).* *Livrée (v0.11.0) : Ctrl+K ou champ en haut, champions insensibles aux accents, Riot ID cherché seulement à la validation, précédent / suivant / recharger. Limite : un joueur se trouve par son `Nom#TAG` complet, pas par un début de nom (pas de recherche partielle dans l'API Riot) ; les recherches récentes restent sur le PC.*
 - [x] **P3-09 Barre de filtres partagée** — composant unique **file** (Toutes, Solo/Duo, Flex, ARAM, Normale, Arena quand P8 est là), **nombre de parties** (20 / 50 / 100 / tout ce qui est stocké) et **saison** (courante, précédentes d'après les parties stockées) ; état commun mémorisé entre Profil, Historique, stats personnelles et Accueil ; passé tel quel aux API (`queue=`, `count=`, `season=`). **Fichiers** : `app/ui/src/components/filters/*(nouveau)`, `app/ui/src/filters.ts(nouveau)`, `crates/shared/src/profile.rs` (type `ProfileFilter`, `#[serde(default)]`). **Dép.** : P3-07, P5-01 (côté serveur). S. **OK si** : test « un filtre changé sur un écran se retrouve sur l'autre » ; valeurs par défaut = comportement actuel. *Débloquée : P5-01 (filtre `queue=` côté serveur) fusionnée.* *Réalisé côté UI (lot 8) : barre commune file / champion / résultat (`filters.tsx`, `components/filters/FilterBar.tsx`), file mémorisée (`hpl.filters`), partagée entre l'Accueil (tuiles) et l'Historique ; « Normale » = files 400 et 430. Non fait : nombre de parties (20/50/100/tout) et saison, qui demandent `count=`/`season=` côté serveur et la commande Tauri ; Profil sans stats filtrables ; performance par champion (P5-18) pas encore dans l'interface.* *Fusionnée (lot 8), en partie : barre commune file / champion / résultat. Non faits : nombre de parties et saison.*
 - [x] **P3-10 Comptes liés (stockage)** — étend l'existant sans le dupliquer : aujourd'hui `Settings.my_riot_id` (un seul Riot ID) + `resolve_my_riot_id` (`crates/lcu/src/summoner.rs` : client ouvert via `current-summoner` d'abord, réglage ensuite) + commande `get_my_riot_id`. Devient `Settings.accounts: Vec<LinkedAccount>` (Riot ID, puuid, région, icône, niveau, date de dernier usage, origine client/manuel) + `active_account`, `#[serde(default)]`, **migration** de `my_riot_id` vers un premier compte. Liaison automatique : quand le client est ouvert sur un compte inconnu, il est ajouté (icône et niveau depuis `current-summoner`, endpoint du client déjà utilisé) ; repli manuel `Nom#TAG` vérifié par le serveur (`/v1/profile`, cache existant). Tout reste local (réglages de l'appli), y compris client fermé. Pas de connexion Riot (RSO exclu, clé de production). **Fichiers** : `crates/shared/src/settings.rs`, `crates/shared/src/profile.rs` (`LinkedAccount`), `crates/lcu/src/summoner.rs`, `app/src-tauri/src/commands/settings.rs`. **Dép.** : P0-01, P0-04. M. Riot : 1 profil par compte ajouté à la main. **OK si** : test de migration d'anciens réglages (`my_riot_id` seul → 1 compte actif) ; client ouvert sur un compte inconnu → ajouté une fois ; Riot ID invalide refusé ; TS régénéré. *Fusionnée (lot 5) avec P3-03a (client méta `get_home` / `get_tierlist`, commandes de comptes ; hpl-app relu à la main, la CI Windows fait foi). Limite connue : si l'écran Réglages renvoie un ancien `myRiotId` après le retrait du dernier compte, la migration recrée ce compte ; l'UI doit relire les réglages après un retrait (à traiter dans P3-11).*
 - [x] **P3-11 Carte du compte et bascule** — en bas de la navigation latérale (P3-07) : icône de profil, niveau, Riot ID, rang solo (et LP) rafraîchis par le profil serveur existant ; clic → liste des comptes liés (bascule, ajouter `Nom#TAG`, retirer) ; le compte du client ouvert est signalé et choisi par défaut ; tout l'écran courant (Accueil, Profil, Historique, stats, filtres P3-09) se recharge sur le compte actif. **Fichiers** : `app/ui/src/components/nav/AccountCard.tsx(nouveau,+test)`, `app/ui/src/account.ts(nouveau)` (compte actif partagé), `i18n/fr.ts` (clés `account.*`). **Dép.** : P3-07, P3-10. M. **OK si** : tests UI bascule (les écrans reçoivent le nouveau puuid), retrait du compte actif → bascule sur un autre ou état vide. *Peut démarrer : P3-10 et P3-03 fusionnées.* *Fusionnée (lot 6). La limite « myRiotId ressuscité » de P3-10 est traitée : l'écran Réglages relit `myRiotId` après chaque ajout/retrait/bascule de compte, sans perdre les autres champs en cours.*
@@ -157,7 +158,7 @@ Seuils : `MIN_GAMES` (100) par champion/rôle ; 50 pour afficher une paire de ma
 - [ ] **P5-05 Remplissage d'historique en arrière-plan** — joueurs suivis (`tracked_players`) : 20-50 dernières parties en priorité `Background`, budget ≤ 10 appels/2 min. **Fichiers** : `player/backfill.rs(nouveau)`, `main.rs`. **Dép.** : P2-01. M. **OK si** : test du budget avec faux client ; cède dès qu'une requête joueur attend.
 - [ ] **P5-06 Maîtrise des champions** — champion-mastery-v4 by-puuid, cache 1 h. **Fichiers** : `riot/client.rs`, `player/service.rs`, `shared/src/profile.rs`, `screens/Profile.tsx`. **Dép.** : P0-03. S. Riot 1.
 - [ ] **P5-07 Actualiser + fraîcheur** — ignore le cache serveur (1 fois/min/joueur au plus), « mis à jour il y a 3 min ». **Fichiers** : `player/service.rs`, `http/player.rs`, `screens/Profile.tsx`. S. Riot 14 au pire.
-- [ ] **P5-08 Amis suivis et recherches récentes** (décision : amis seulement) — liste locale dans les réglages de l'appli, rang et dernière partie en un coup d'œil, aussi en carte sur l'accueil. **Fichiers** : `shared/src/settings.rs`, `app/src-tauri/src/settings.rs`, `components/home/Friends.tsx`. S. Riot 0 (+ profil à l'ouverture).
+- [x] **P5-08 Amis suivis et recherches récentes** (décision : amis seulement) — liste locale dans les réglages de l'appli, rang et dernière partie en un coup d'œil, aussi en carte sur l'accueil. **Fichiers** : `shared/src/settings.rs`, `app/src-tauri/src/settings.rs`, `components/home/Friends.tsx`. S. Riot 0 (+ profil à l'ouverture). *Livrée (v0.11.0) : amis gardés en local (20 au maximum), carte sur le tableau de bord, recherches récentes dans Ctrl+K. Limites : la liste ne suit pas d'un PC à l'autre ; rang et dernière partie rafraîchis au plus une fois par heure et par ami, un profil toutes les 10 min ; un ami qui change de Riot ID est à retirer puis à rajouter.*
 - [ ] **P5-09 LP gagnés/perdus par partie** — rapprochement `lp_snapshots` ↔ fin de partie ; pour soi, voir P7-02. **Fichiers** : `player/lp_match.rs(nouveau)`. **Dép.** : P5-04. M.
 - [ ] **P5-10 Comparaison de deux joueurs + parties ensemble.** **Dép.** : P5-04. M. Riot 2 profils.
 - [ ] **P5-11 Timeline à la demande** — or/XP, écart à 10/15 min, ordre réel des achats et compétences. **Fichiers** : `player/timeline.rs(nouveau)`, `shared/src/profile.rs`, `components/profile/Timeline.tsx`. **Dép.** : P2-01. L. Riot +1 par partie ouverte.
@@ -168,10 +169,10 @@ Seuils : `MIN_GAMES` (100) par champion/rôle ; 50 pour afficher une paire de ma
 - [ ] **P5-16 Vue multi-comptes** — sur le Profil, cumul ou comparaison des comptes liés (P3-10) : rang de chacun, parties et winrate agrégés sur la sélection P3-09 ; aucune donnée envoyée au serveur au-delà des profils déjà demandés. **Dép.** : P3-10, P5-04. S. Riot 0 (parties stockées).
 - [x] **P5-17 Score par partie branché (note /100, MVP / ACE)** — expose `score_match` (P5-03, prêt) dans `HistoryPage` (note /100 du joueur, rang dans la partie, MVP = meilleur des gagnants, ACE = meilleur des perdants ; noms propres à HPL au besoin) et l'affiche dans l'historique, le détail de partie et les parties récentes de l'accueil ; moyenne sur la sélection pour la tuile P5-04. **Fichiers** : `crates/server/src/player/{score.rs,service.rs}`, `shared/src/profile.rs` (`#[serde(default)]`), `components/profile/{RecentGames,MatchRow}.tsx`. **Dép.** : P5-03 (fait), P5-02 (fait). S. Riot 0. **OK si** : tests de bout en bout (fixture → note dans la réponse) ; application ancienne ↔ serveur nouveau compatible. *Fusionnée (lot 7) : `HistoryPage.scores` et `average` (`#[serde(default)]`), note /100, MVP/ACE dans l'historique.*
 - [x] **P5-17b Score dans l'interface** — note /100 et badge MVP/ACE dans les lignes de partie, les parties récentes de l'Accueil et le podium des classements. **Fichiers** : `app/ui/src/components/profile/{ScoreChip,MatchRow,RecentGames}.tsx`, `components/ladder/Podium.tsx`. **Dép.** : P5-17. S. Riot 0. *Fusionnée (lot 8).*
-- [x] **P5-18 Performance par champion et répartition par rôle** — carte « champions » (parties, V-D, winrate, KDA moyen, CS/min ; tri par parties) et carte « rôles » (parts de parties et winrate par voie, avec nombre de parties) sur l'Accueil/Joueur, filtrées par la sélection P3-09/P5-04. **Fichiers** : `components/profile/{ChampionPerf,RoleSplit}.tsx(nouveau,+test)`, données de `player/aggregates.rs` (P5-04). **Dép.** : P5-04. S. Riot 0. **OK si** : tests UI (tri, état vide, file filtrée) ; pas de rouge pour les défaites. *Données (`GET /v1/performance/{puuid}`, serveur fait) : limite de 5 000 résumés parcourus (`truncated` l'indique) ; coût d'environ 70 ms par défaut de cache, sous le verrou `Repo` ; à revoir si la rétention de 365 jours fait grossir la table (index par joueur : migration à prévoir).* *Fusionnée (lot 7) : `GET /v1/performance/{puuid}?queue=&count=` (cache, `spawn_blocking`). Mesure architecte en release : 1 000 résumés stockés pour un joueur → ~17-22 ms.*
+- [x] **P5-18 Performance par champion et répartition par rôle** — carte « champions » (parties, V-D, winrate, KDA moyen, CS/min ; tri par parties) et carte « rôles » (parts de parties et winrate par voie, avec nombre de parties) sur l'Accueil/Joueur, filtrées par la sélection P3-09/P5-04. **Fichiers** : `components/profile/{ChampionPerf,RoleSplit}.tsx(nouveau,+test)`, données de `player/aggregates.rs` (P5-04). **Dép.** : P5-04. S. Riot 0. **OK si** : tests UI (tri, état vide, file filtrée) ; pas de rouge pour les défaites. *Données (`GET /v1/performance/{puuid}`, serveur fait) : limite de 5 000 résumés parcourus (`truncated` l'indique) ; coût d'environ 70 ms par défaut de cache, sous le verrou `Repo` ; à revoir si la rétention de 365 jours fait grossir la table (index par joueur : migration à prévoir).* *Fusionnée (lot 7) : `GET /v1/performance/{puuid}?queue=&count=` (cache, `spawn_blocking`). Mesure architecte en release : 1 000 résumés stockés pour un joueur → ~17-22 ms.* *Complété le 22/12 : sur le tableau de bord, ces deux blocs portent sur toute la saison importée en fond (`/v1/season/{puuid}`), filtrée par la file ; sinon sur les dernières parties, dit comme tel. Limites : « Tout » ne compte que la Faille (pas l'ARAM) ; un rôle choisi ramène les champions aux dernières parties (la saison n'est pas croisée champion × rôle) ; les autres chiffres du tableau de bord restent sur les 30 dernières parties.*
 - [ ] **P5-19 Écarts à 15 min (or, K+A)** — **décision en attente du propriétaire** : exige la timeline de chaque partie (match-v5 timeline, **+1 appel Riot par partie**, ~40-80 Ko par timeline ; à 30 parties par joueur et par actualisation, coût non négligeable sur la clé perso). Si validé : timeline récupérée une fois par partie stockée (priorité `Background`, cache définitif des deux écarts seulement, pas de la timeline brute), deux tuiles de plus dans P5-04. **Fichiers** : `player/timeline.rs` (partagé avec P5-11), `db/summaries.rs` (colonnes `gold_diff_15`, `ka_diff_15`), `components/profile/Tiles.tsx`. **Dép.** : P5-04, P5-11, décision. M. Riot +1 par partie (une seule fois). **OK si** : test de calcul sur une timeline fixture (adversaire de voie = même `teamPosition`) ; budget du limiteur respecté (test).
 
-## Phase 6 — Partie en cours, dans l'appli (pas d'overlay)
+## Phase 6 — Partie en cours, dans l'appli (overlays : phase 11)
 
 Chargement progressif ; cache serveur par PUUID (rang 10 min, maîtrise 1 h) ; 404
 spectator en cache négatif 60 s ; priorité `Interactive`.
@@ -181,7 +182,7 @@ spectator en cache négatif 60 s ; priorité `Interactive`.
 - [x] **P6-03 Écran Partie en cours** — s'ouvre sur `InProgress`, deux équipes, rang, winrate de saison, maîtrise, séries (à la demande), matchup de lane. **Fichiers** : `screens/Live.tsx`, `commands/live.rs`, `crates/lcu/src/live_client.rs(nouveau)`. **Dép.** : P6-02, P1-01, P4-02. M. *Peut démarrer : les API sont fusionnées (lot 8).*
 - [ ] **P6-04 Sélection enrichie** — seulement ce que le client montre déjà (alliés non masqués, adversaire révélé) : matchup, contres suggérés, suggestions de bans. **Jamais** de dé-anonymisation en classée ; HPL propose, le joueur clique. **Fichiers** : `screens/Selection.tsx`, `components/selection/*`. **Dép.** : P3-01, P4-02. L. Riot 0.
 - [ ] **P6-05 Rôle probable des adversaires** — heuristique sorts/champion/répartition des rôles. **Dép.** : P4-04. M.
-- [ ] **P6-06 Partie en cours d'un ami** — bouton « En partie ? » sur le profil d'un ami. S. Riot 1.
+- [x] **P6-06 Partie en cours d'un ami** — bouton « En partie ? » sur le profil d'un ami. S. Riot 1. *Livrée (v0.11.0) : bouton « En partie ? » sur le profil et panneau des amis en partie. Limites : 5 vérifications automatiques au plus par 2 min, en priorité de fond et seulement fenêtre visible, donc jusqu'à 8 min de retard avec 20 amis ; consultation seule, rien n'est lancé dans le client.*
 
 ## Phase 7 — Après la partie
 
@@ -211,12 +212,23 @@ Pas de ladder ARAM/Arena : on part des joueurs connus. Chaque file prend du quot
 ## Phase 10 — Finition et distribution
 
 - [ ] **P10-01 Anglais** — `i18n/en.ts`, langue du client (`/riotclient/region-locale`) ou choisie ; Data Dragon dans la locale. **Dép.** : P0-05. M.
-- [ ] **P10-02 Thème clair** — variables CSS ; défaites jamais en rouge. S.
+- [ ] **P10-02 Thème clair** — variables CSS ; défaites en rouge lisible sur fond clair (contraste). S.
 - [ ] **P10-03 Export en image** — build, profil, récap → PNG. M.
 - [ ] **P10-04 Diagnostic** — « Copier les infos de diagnostic » (sans secret). S.
 - [ ] **P10-05 « Quoi de neuf »** après mise à jour (marqueur `take_show_marker` existant). S.
 - [ ] **P10-06 Signature de code Windows** — dépend de D-08. M.
 - [ ] **P10-07 Multi-région** — dépend de D-06. Colonne `platform` (P2-03), un crawler par plateforme sur le même limiteur, choix dans l'appli. L.
+
+## Phase 11 — En dernier, après tout le reste
+
+Ajoutée par l'utilisateur le 2026-12-22. Rien ici ne démarre avant la fin des autres phases.
+Chaque tâche commence par la relecture des règles Riot en vigueur (developer.riotgames.com),
+citées dans le compte-rendu ; ce que Riot refuse est abandonné, pas contourné.
+
+- [ ] **P11-01 Suivi des pros** — comptes de joueurs pros suivis comme des amis (rang, parties récentes, en partie). Sources à trouver : une liste tenue à la main, jamais reprise d'un site concurrent ; budget Riot de fond. **Dép.** : P5-08. M.
+- [ ] **P11-02 Enregistrement vidéo** — capture de la fenêtre du jeu par les API de Windows, fichiers sur le PC seulement, désactivée par défaut, place disque plafonnée. L.
+- [ ] **P11-03 Collection de skins** — reprend P5-15, pour soi seulement, par le client local (**endpoint à vérifier**). M. Riot 0.
+- [ ] **P11-04 Overlays en jeu** — fenêtre posée par-dessus le jeu, dans les limites Riot : aucune lecture mémoire, aucune injection, aucune automatisation, aucun minuteur ni information que le jeu ne montre pas au joueur. Compatibilité avec l'anti-triche à vérifier avant tout code. L.
 
 ---
 
@@ -224,17 +236,14 @@ Pas de ladder ARAM/Arena : on part des joueurs connus. Chaque file prend du quot
 
 | Fonction | Raison |
 |---|---|
-| Overlay en jeu (build, minuteurs, infos des joueurs par-dessus le jeu) | Règle du projet. |
-| **Overlays de toute sorte** (y compris bandeaux d'avertissement liés à un overlay) | Règle du propriétaire et conformité : HPL n'affiche rien par-dessus le jeu. |
-| **Enregistrements, clips et montages vidéo** | Règle du propriétaire (pas de capture du jeu) ; lourd et hors du but d'HPL. |
-| **Regarder des streamers / parties de streamers** | Règle du propriétaire (amis seulement) ; dépend d'API tierces non Riot. |
+| **Regarder des streamers / parties de streamers** | Règle du propriétaire ; dépend d'API tierces non Riot (le suivi des pros, lui, est en P11-01). |
 | **Tout ce qui est premium, abonnement, publicité ou fonction payante** | Règle du propriétaire (outil gratuit pour un cercle d'amis) ; un usage commercial des données exigerait en plus une autre clé et l'accord de Riot. |
-| Minuteurs de sorts / d'objectifs adverses, suivi en direct | Avantage en partie ; exigerait l'état de jeu en direct. Politique Riot + règle anti-overlay. |
+| Minuteurs de sorts / d'objectifs adverses, suivi en direct | Avantage en partie ; exigerait l'état de jeu en direct. Politique Riot ; vaut aussi pour les overlays de P11-04. |
 | Lecture mémoire, injection, Live Client Data pour aider en jeu | Interdit. |
 | **Acceptation automatique de la partie** | Décision du propriétaire : notification seule (P1-04). |
 | Pick / ban / échange automatiques | Automatisation de jeu : HPL propose, le joueur clique. |
 | Dé-anonymiser les joueurs en sélection classée | Contourne une protection voulue par Riot. |
-| **Suivi de pros et de streamers, API Twitch** | Décision du propriétaire : seulement les amis (comptes suivis locaux). |
+| **Suivi de streamers, API Twitch** | Décision du propriétaire, inchangée pour les streamers ; API tierce non Riot. |
 | **macOS, Linux** | Décision du propriétaire : Windows seul (Linux : client League non supporté). |
 | Esports (calendrier, résultats) via l'API lolesports | Non officielle. |
 | **Connexion avec le compte Riot (RSO)** | Exige une clé de production ; le compte se lie par le client local ou un Riot ID saisi (P3-10). |
@@ -248,10 +257,15 @@ Pas de ladder ARAM/Arena : on part des joueurs connus. Chaque file prend du quot
 
 ### Tranchées par le propriétaire (18/12)
 
-- **D-02 Pros / streamers** : non, seulement les amis (P5-08, P9-02).
+- **D-02 Pros / streamers** : non, seulement les amis (P5-08, P9-02). *Remplacée le 22/12 pour les pros : voir D-11.*
 - **D-03 Partie trouvée** : notification seule, pas d'acceptation auto (P1-04).
 - **D-04 Plateformes** : Windows seul.
 - **D-01 Rétention des parties de l'historique** : **1 an** (assez pour des stats par saison) — P2-01, sous réserve de la relecture des règles Riot (P2-06).
+
+### Tranchées par l'utilisateur (2026-12-22)
+
+- **D-11 Cap** : refaire les fonctions et l'ergonomie de dpm.lol, sans copier logo, visuels, textes ni code. En dernier (phase 11) : suivi des pros, enregistrement vidéo, collection de skins, overlays en jeu, dans les limites Riot, sans lecture mémoire ni automatisation.
+- **D-12 Défaites en rouge** : voulu ; l'ancienne règle « jamais en rouge » ne vaut plus, y compris dans les fiches plus anciennes.
 
 ### Encore ouvertes
 
@@ -267,4 +281,4 @@ Pas de ladder ARAM/Arena : on part des joueurs connus. Chaque file prend du quot
 ## Ordre conseillé
 
 P0 (P0-01 et P0-02 d'abord, P0-12 après P0-04) → P1 et P2 en parallèle → **P3 Accueil + structure de l'appli (P3-07 → P3-08, P3-09 ; P3-10 → P3-11 → P3-12)** → P4 et P5 en
-parallèle → P6 → P7 → P8/P9 → P10. Lots et propriété des fichiers : [`AGENTS.md`](AGENTS.md).
+parallèle → P6 → P7 → P8/P9 → P10 → P11 (pros, vidéo, skins, overlays). Lots et propriété des fichiers : [`AGENTS.md`](AGENTS.md).

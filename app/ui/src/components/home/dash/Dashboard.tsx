@@ -1,10 +1,12 @@
 import { useMemo, useState, type ReactNode } from "react";
-import { useActiveAccount } from "../../../account";
+import { useAccounts, useActiveAccount } from "../../../account";
+import { useBridge } from "../../../bridge";
 import { QUEUE_IDS, QUEUE_KEYS, useFilters, type QueueKey } from "../../../filters";
 import { ROLE_LABEL } from "../../../format";
 import type { Catalog } from "../../../generated/Catalog";
 import type { PlayerProfile } from "../../../generated/PlayerProfile";
 import type { RiotId } from "../../../generated/RiotId";
+import type { LinkedAccount } from "../../../generated/LinkedAccount";
 import type { Role } from "../../../generated/Role";
 import { t, type TKey } from "../../../i18n";
 import { championName, profileIconUrl } from "../../../profile-format";
@@ -14,10 +16,13 @@ import TileGrid from "../../profile/Tiles";
 import { buildTiles, gamesOf, MIN_GAMES, WINDOW } from "../../profile/tiles-format";
 import { useLp } from "../../profile/useLp";
 import { useRecentWindow } from "../../profile/useRecentWindow";
+import { useLinkedSeasons } from "../../season/linked-seasons";
+import { useSeasonStats } from "../../season/useSeasonStats";
 import RoleIcon from "../../tierlist/RoleIcon";
 import Friends from "../Friends";
 import Art from "./Art";
 import { splashOf } from "./dash-data";
+import { championsLine, recentSource, seasonChampions, seasonRoles, seasonSource, usableSeason } from "./dash-season";
 import DashMoments from "./DashMoments";
 import { DashChampions, DashLanes, DashMatches, DashProgress, DashRank } from "./DashSide";
 import { StrongTile } from "./DashTiles";
@@ -30,6 +35,7 @@ const QUEUE_LABEL: Record<QueueKey, TKey> = {
   aram: "filters.aram",
   normal: "queue.normal",
 };
+const NO_ACCOUNTS: readonly LinkedAccount[] = [];
 const ROLES: readonly (Role | null)[] = [null, "top", "jungle", "mid", "adc", "support"];
 
 interface Props {
@@ -43,7 +49,7 @@ interface Props {
   onSearch(id: RiotId): void;
 }
 
-/** Tableau de bord : tout vient de l'historique déjà demandé, du profil et de la méta. */
+/** Tableau de bord : l'historique déjà demandé, le profil, la méta, et la saison importée pour les champions et les rôles. */
 export default function Dashboard({ profile, catalog, source, meta, onNavigate, onSearch }: Props) {
   const { queue, setQueue } = useFilters();
   const [role, setRole] = useState<Role | null>(null);
@@ -56,11 +62,16 @@ export default function Dashboard({ profile, catalog, source, meta, onNavigate, 
   const data = useMemo(() => {
     // La file se filtre sur les parties déjà chargées : changer de file ne coûte aucun appel.
     const ids: readonly number[] | null = QUEUE_IDS[queue];
-    const all = (ready?.matches ?? []).filter((m) => ids === null || ids.includes(m.queueId));
-    const window = recentMatches(all, puuid, WINDOW);
+    const played = recentMatches(ready?.matches ?? [], puuid, Infinity);
+    const all = played.filter((m) => ids === null || ids.includes(m.queueId));
+    const window = all.slice(0, WINDOW);
+    const last = window.at(-1);
     const picked = role ? window.filter((m) => m.participants.find((p) => p.puuid === puuid)?.role === role) : window;
     return {
       count: picked.length,
+      windowCount: window.length,
+      // Le filtre porte sur les dernières parties chargées, pas sur tout l'historique : jusqu'où on a regardé.
+      scanned: last && all.length > WINDOW ? played.indexOf(last) + 1 : played.length,
       roles: roleResults(window, puuid),
       matches: picked,
       champions: championResults(picked, puuid),
@@ -69,6 +80,13 @@ export default function Dashboard({ profile, catalog, source, meta, onNavigate, 
       tiles: buildTiles(gamesOf(picked, puuid, ready?.scores)),
     };
   }, [ready, puuid, role, queue]);
+
+  const season = useSeasonStats(puuid, QUEUE_IDS[queue]);
+  useLinkedSeasons(useBridge(), useAccounts()?.state?.accounts ?? NO_ACCOUNTS, puuid);
+  const full = usableSeason(season.stats, data.windowCount);
+  // La saison n'est pas détaillée par rôle et champion à la fois : un rôle choisi ramène aux dernières parties.
+  const fullChampions = role ? null : full;
+  const champions = fullChampions ? seasonChampions(fullChampions) : data.champions;
 
   const main = data.champions.top[0] ?? profile.topChampions[0];
   const region = (account?.region ?? "euw1").replace(/\d+$/, "").toUpperCase();
@@ -84,7 +102,7 @@ export default function Dashboard({ profile, catalog, source, meta, onNavigate, 
           ))}
         </div>
         <span className="dash-count" role="status">
-          {ready ? t(data.count > 1 ? "dash.count" : "dash.countOne", { n: data.count }) : t("tiles.loading")}
+          {ready ? recentSource(data.count, data.scanned) : t("tiles.loading")}
         </span>
       </DashTop>
       <div className="dash-grid">
@@ -163,9 +181,14 @@ export default function Dashboard({ profile, catalog, source, meta, onNavigate, 
                 catalog={catalog}
                 onOpen={() => onNavigate("history")}
               />
-              <DashChampions top={data.champions.top} rest={data.champions.rest} catalog={catalog} onAll={() => onNavigate("history")} />
+              <DashChampions
+                {...champions}
+                source={championsLine(season, fullChampions, queue, recentSource(data.count, data.scanned))}
+                catalog={catalog}
+                onAll={() => onNavigate("history")}
+              />
               <DashProgress form={profile.recent} points={lp === null || !("points" in lp) ? null : lp.points} />
-              <DashLanes roles={data.roles} />
+              <DashLanes roles={full ? seasonRoles(full) : data.roles} source={full ? seasonSource(full, queue) : recentSource(data.windowCount, data.scanned)} />
             </>
           ) : (
             <p className="dbox dbox-empty dwait">{t(history.status === "failed" ? "tiles.error" : "tiles.loading")}</p>

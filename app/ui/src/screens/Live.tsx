@@ -14,6 +14,7 @@ import { count } from "../format";
 import { t } from "../i18n";
 import { championImage, championName, profileErrorText, queueName } from "../profile-format";
 import type { TabProps } from "../tabs";
+import { watchWindow } from "../window-visible";
 
 /** Actualisation automatique tant que l'écran est visible. */
 export const REFRESH_MS = 30_000;
@@ -118,14 +119,16 @@ export default function Live({ player, catalog, onSearch, onNavigate, onSettings
   useEffect(() => {
     if (!puuid) return;
     refresh(puuid, false);
+    const view = watchWindow(bridge);
     const timer = setInterval(() => {
-      if (document.visibilityState === "visible") refresh(puuid, true);
+      if (view.shown()) refresh(puuid, true);
     }, REFRESH_MS);
     return () => {
+      view.stop();
       clearInterval(timer);
       seq.current++;
     };
-  }, [puuid, refresh, nonce]);
+  }, [bridge, puuid, refresh, nonce]);
 
   const open = (p: LiveParticipant) => {
     if (!p.riotId) return;

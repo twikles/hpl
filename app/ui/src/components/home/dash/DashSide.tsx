@@ -162,12 +162,24 @@ export function DashMatches({ matches, scores, puuid, lp, catalog, onOpen }: Mat
 
 const one = new Intl.NumberFormat("fr-FR", { minimumFractionDigits: 1, maximumFractionDigits: 1 });
 
-export function DashChampions({ top, rest, catalog, onAll }: { top: ChampionResult[]; rest: ChampionResult[]; catalog: Catalog | null; onAll(): void }) {
+interface ChampionsProps {
+  top: ChampionResult[];
+  rest: ChampionResult[];
+  /** D'où viennent les chiffres (saison ou dernières parties) et où en est l'import. */
+  source: string;
+  catalog: Catalog | null;
+  onAll(): void;
+}
+
+export function DashChampions({ top, rest, source, catalog, onAll }: ChampionsProps) {
   // Podium : le plus joué au milieu.
   const podium = [top[1], top[0], top[2]];
   return (
     <section className="dbox dperf" aria-labelledby="dash-perf">
       <h2 id="dash-perf">{t("dash.champions")}</h2>
+      <p className="dsource" title={source}>
+        {source}
+      </p>
       {top.length === 0 ? (
         <p className="dbox-empty">{t("history.empty")}</p>
       ) : (
@@ -206,18 +218,21 @@ export function DashChampions({ top, rest, catalog, onAll }: { top: ChampionResu
   );
 }
 
-export function DashLanes({ roles }: { roles: RoleResult[] }) {
+export function DashLanes({ roles, source }: { roles: RoleResult[]; source: string }) {
   return (
-    <ul className="dlanes" aria-label={t("dash.lanes")}>
-      {roles.map((r) => (
-        <li key={r.role}>
-          <small>{ROLE_LABEL[r.role]}</small>
-          <strong>{r.winRate === null ? "—" : pct(r.winRate)}</strong>
-          <small>
-            {r.games} {t(r.games > 1 ? "games.many" : "games.one")}
-          </small>
-        </li>
-      ))}
-    </ul>
+    <section className="dlanes-box" aria-label={t("dash.lanes")}>
+      <ul className="dlanes">
+        {roles.map((r) => (
+          <li key={r.role}>
+            <small>{ROLE_LABEL[r.role]}</small>
+            <strong>{r.winRate === null ? "—" : pct(r.winRate)}</strong>
+            <small>
+              {r.games} {t(r.games > 1 ? "games.many" : "games.one")}
+            </small>
+          </li>
+        ))}
+      </ul>
+      <p className="dsource">{source}</p>
+    </section>
   );
 }

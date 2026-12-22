@@ -1,5 +1,5 @@
-import { useEffect, useState } from "react";
-import { useBridge } from "../../bridge";
+import { useEffect, useRef, useState } from "react";
+import { useBridge, type Bridge } from "../../bridge";
 import type { SeasonImport } from "../../generated/SeasonImport";
 import type { SeasonImportState } from "../../generated/SeasonImportState";
 import type { SeasonStats } from "../../generated/SeasonStats";
@@ -23,33 +23,107 @@ export interface Season {
   error: string;
 }
 
+const NOTHING: Season = { stats: null, error: "" };
+
+/**
+ * Bilan de plusieurs files réunies (la « Normale » en a deux). Les moyennes sont
+ * pondérées par les parties, `csPerMin` compris (approché : les durées manquent).
+ */
+function merge(reads: readonly SeasonStats[]): SeasonStats {
+  // Lue en dernier, la progression est la plus fraîche ; elle ne dépend pas de la file.
+  const last = reads.at(-1)!;
+  if (reads.length === 1) return last;
+  const sum = (f: (s: SeasonStats) => number) => reads.reduce((n, s) => n + f(s), 0);
+  const [games, wins] = [sum((s) => s.games), sum((s) => s.wins)];
+  const [kills, deaths, assists] = [sum((s) => s.kills), sum((s) => s.deaths), sum((s) => s.assists)];
+  const champions = new Map<number, SeasonStats["champions"][number]>();
+  const roles = new Map<string, SeasonStats["roles"][number]>();
+  for (const read of reads) {
+    for (const c of read.champions) {
+      const p = champions.get(c.championId);
+      if (!p) {
+        champions.set(c.championId, c);
+        continue;
+      }
+      const n = p.games + c.games;
+      const mean = (f: (x: typeof c) => number) => (f(p) * p.games + f(c) * c.games) / n;
+      const [avgKills, avgDeaths, avgAssists] = [mean((x) => x.avgKills), mean((x) => x.avgDeaths), mean((x) => x.avgAssists)];
+      champions.set(c.championId, {
+        ...p,
+        games: n,
+        wins: p.wins + c.wins,
+        losses: p.losses + c.losses,
+        avgKills,
+        avgDeaths,
+        avgAssists,
+        kda: ((avgKills + avgAssists) * n) / Math.max(1, avgDeaths * n),
+        csPerMin: mean((x) => x.csPerMin),
+      });
+    }
+    for (const r of read.roles) {
+      const p = roles.get(r.role);
+      roles.set(r.role, { ...r, games: r.games + (p?.games ?? 0), wins: r.wins + (p?.wins ?? 0) });
+    }
+  }
+  const placed = [...roles.values()].reduce((n, r) => n + r.games, 0);
+  const most = (a: { games: number; wins: number }, b: { games: number; wins: number }) => b.games - a.games || b.wins - a.wins;
+  return {
+    ...last,
+    queue: null,
+    games,
+    wins,
+    losses: games - wins,
+    kills,
+    deaths,
+    assists,
+    kda: (kills + assists) / Math.max(1, deaths),
+    champions: [...champions.values()].sort(most),
+    roles: [...roles.values()].map((r) => ({ ...r, share: r.games / Math.max(1, placed) })).sort(most),
+  };
+}
+
 /**
  * Bilan de saison d'un joueur (comptes liés, amis). Demande son import au
  * serveur, puis relit tant que l'import avance (abandon après des échecs de
- * suite ou sans progression ; remonter l'écran relance). `queue` : file
- * match-v5 (420 solo/duo…), `null` = les files de la Faille. `stats.import` donne la progression.
+ * suite ou sans progression ; remonter l'écran relance). `queues` : files
+ * match-v5 additionnées (420 solo/duo…), `null` = les files de la Faille. En changer
+ * ne refait que la lecture, pas la demande. `stats.import` donne la progression.
  */
-export function useSeasonStats(puuid: string | undefined, queue: number | null = null): Season {
+export function useSeasonStats(puuid: string | undefined, queues: readonly number[] | null = null): Season {
   const bridge = useBridge();
-  const key = `${puuid}/${queue}`;
-  const [state, setState] = useState<Season & { key: string }>({ key: "", stats: null, error: "" });
+  const ids = queues?.join(",") ?? "";
+  const key = `${puuid}/${ids}`;
+  // Un bilan par file déjà lue : y revenir l'affiche tout de suite.
+  const [reads, setReads] = useState<Record<string, Season>>({});
+  const asked = useRef<{ bridge: Bridge; puuid: string; answer: Promise<SeasonImport> } | null>(null);
 
   useEffect(() => {
     if (!puuid) return;
     let alive = true;
     let timer: ReturnType<typeof setTimeout> | undefined;
-    let request: SeasonImport | undefined;
+    const ask = () => {
+      if (asked.current?.bridge !== bridge || asked.current.puuid !== puuid) {
+        const mine = { bridge, puuid, answer: bridge.requestSeasonImport(puuid) };
+        asked.current = mine;
+        // Refusée ou perdue : la prochaine lecture redemande.
+        mine.answer.catch(() => {
+          if (asked.current === mine) asked.current = null;
+        });
+      }
+      return asked.current.answer;
+    };
+    const queueIds: (number | null)[] = ids ? ids.split(",").map(Number) : [null];
     let errors = 0;
     let still = 0;
     let seen = "";
     const load = async () => {
       let delay: number | null = null;
       try {
-        request ??= await bridge.requestSeasonImport(puuid);
-        const read = await bridge.getSeasonStats(puuid, queue);
+        const request = await ask();
+        const read = merge(await Promise.all(queueIds.map((q) => bridge.getSeasonStats(puuid, q))));
         if (!alive) return;
         const stats = REFUSED.has(request.state) ? { ...read, import: request } : read;
-        setState({ key, stats, error: "" });
+        setReads((r) => ({ ...r, [key]: { stats, error: "" } }));
         errors = 0;
         const { state: step, total, imported, unavailable } = stats.import;
         const now = `${step}/${total}/${imported}/${unavailable}`;
@@ -59,7 +133,7 @@ export function useSeasonStats(puuid: string | undefined, queue: number | null =
       } catch (err) {
         console.error("season", err);
         if (!alive) return;
-        setState((s) => ({ key, stats: s.key === key ? s.stats : null, error: profileErrorText(err) }));
+        setReads((r) => ({ ...r, [key]: { stats: r[key]?.stats ?? null, error: profileErrorText(err) } }));
         errors += 1;
         if (!FATAL.has(err) && errors < SEASON_MAX_ERRORS) delay = SEASON_POLL_MS * 2 ** (errors - 1);
       }
@@ -70,7 +144,7 @@ export function useSeasonStats(puuid: string | undefined, queue: number | null =
       alive = false;
       clearTimeout(timer);
     };
-  }, [bridge, puuid, queue, key]);
+  }, [bridge, puuid, ids, key]);
 
-  return state.key === key ? { stats: state.stats, error: state.error } : { stats: null, error: "" };
+  return (puuid && reads[key]) || NOTHING;
 }

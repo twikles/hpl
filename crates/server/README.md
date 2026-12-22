@@ -41,7 +41,7 @@ Stats par champion et par rôle sur **toute la saison**, pour les joueurs qui le
 
 **Retour arrière.** La base de la version 8 déclare qu'un serveur en version 7 « tolérante » (celui qui lit `schema_compat`) peut l'ouvrir ; il ignore les tables de saison. Déployer ce serveur-là avant celui-ci. Un `forget` fait avec l'ancien binaire est rattrapé au démarrage suivant ; un `purge-all` fait avec lui n'efface pas les tables de saison.
 
-**Côté appli.** Le hook `useSeasonStats(puuid, queue)` (`app/ui/src/components/season/useSeasonStats.ts`) demande l'import, puis relit toutes les 10 s tant qu'il avance (abandon après 5 échecs de suite ou 10 min sans progression). Il rend `{ stats, error }` ; `stats.import` porte la progression (`imported / total`). Le total est provisoire tant que `state` vaut `listing`. Un serveur plus ancien répond par une erreur, affichée dans `error`.
+**Côté appli.** Le hook `useSeasonStats(puuid, queues)` (`app/ui/src/components/season/useSeasonStats.ts`) demande l'import, puis relit toutes les 10 s tant qu'il avance (abandon après 5 échecs de suite ou 10 min sans progression). Il rend `{ stats, error }` ; `stats.import` porte la progression (`imported / total`). Le total est provisoire tant que `state` vaut `listing`. Un serveur plus ancien répond par une erreur, affichée dans `error`. Changer de file ne refait que la lecture. Le tableau de bord l'utilise pour le compte actif ; les autres comptes liés sont demandés une fois par lancement (`linked-seasons.ts`), et retirer un compte envoie le `DELETE`.
 
 ### Cache et quota Riot
 

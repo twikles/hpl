@@ -75,6 +75,8 @@ describe("carte du compte", () => {
     await userEvent.click(screen.getByRole("button", { name: "Retirer Lavande#EUW" }));
     expect(bridge.removeAccount).toHaveBeenCalledWith("Lavande", "EUW");
     expect(await screen.findByRole("button", { name: /Pivoine/, expanded: true })).toBeInTheDocument();
+    // Sa saison n'est plus suivie par le serveur.
+    expect(bridge.cancelSeasonImport.mock.calls).toEqual([["puuid-me"]]);
   });
 
   it("retirer le dernier compte donne l'état vide", async () => {
