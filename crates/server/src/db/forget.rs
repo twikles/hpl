@@ -52,6 +52,8 @@ impl Repo {
         };
         // The trigger on `forgotten_puuids` only fires the first time.
         tx.execute("DELETE FROM apex_games WHERE puuid = ?1", [puuid])?;
+        tx.execute("DELETE FROM pro_games WHERE puuid = ?1", [puuid])?;
+        tx.execute("DELETE FROM pro_accounts WHERE puuid = ?1", [puuid])?;
         tx.execute("DELETE FROM season_players WHERE puuid = ?1", [puuid])?;
         tx.execute("DELETE FROM season_games WHERE puuid = ?1", [puuid])?;
         tx.execute(
@@ -110,6 +112,8 @@ impl Repo {
                 "studio_since",
                 // Games of the apex players: keyed by puuid.
                 "apex_games",
+                "pro_games",
+                "pro_accounts",
                 "mode_matches",
                 "mode_picks",
                 "mode_choices",

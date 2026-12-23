@@ -18,12 +18,14 @@ interface Props {
   counters?: ReactNode;
   /** Choix de l'adversaire, entre le portrait et les rôles. */
   versus?: ReactNode;
+  /** Parties des pros, sous les builds. */
+  pros?: ReactNode;
   onRole(role: Role): void;
   onChoose(runes: number, core: number): void;
 }
 
 /** Colonne gauche : champion, rôle, chiffres et liste des builds. */
-export default function Builds({ state, selection, catalog, counters, versus, onRole, onChoose }: Props) {
+export default function Builds({ state, selection, catalog, counters, versus, pros, onRole, onChoose }: Props) {
   const { stats, labels, buildChoice } = state;
   const name = selection ? labels?.championName || t("champion.fallbackName", { id: selection.championId }) : t("draft.empty");
   const role = state.role ?? selection?.role ?? stats?.role ?? null;
@@ -133,6 +135,7 @@ export default function Builds({ state, selection, catalog, counters, versus, on
           ))}
         </dl>
       )}
+      {pros}
     </section>
   );
 }

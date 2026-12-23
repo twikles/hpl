@@ -14,6 +14,8 @@ fn cfg() -> Config {
         regional: "europe".into(),
         db_path: ":memory:".into(),
         kr_enabled: false,
+        pro_builds_enabled: false,
+        pro_candidates: false,
         kr_crawler_enabled: false,
         kr_db_path: ":memory:".into(),
         port: 0,
