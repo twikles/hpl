@@ -32,6 +32,19 @@ pub struct MatchTimeline {
     /// Achats et ventes de chaque joueur, dans l'ordre ; les annulations sont
     /// retirées.
     pub items: Vec<Vec<ItemEvent>>,
+    /// Or total et expérience de chaque joueur, minute par minute. Vides pour
+    /// une chronologie gardée avant leur ajout, ou d'un ancien serveur.
+    #[serde(default)]
+    #[ts(as = "Option<Vec<Vec<u32>>>", optional)]
+    pub gold: Vec<Vec<u32>>,
+    #[serde(default)]
+    #[ts(as = "Option<Vec<Vec<u32>>>", optional)]
+    pub xp: Vec<Vec<u32>>,
+    /// Points de compétence de chaque joueur dans l'ordre pris : 1 à 4 pour
+    /// A, Z, E, R (Q, W, E, R).
+    #[serde(default)]
+    #[ts(as = "Option<Vec<Vec<u8>>>", optional)]
+    pub skills: Vec<Vec<u8>>,
 }
 
 /// Classement actuel d'un joueur ; les deux vides = non classé.

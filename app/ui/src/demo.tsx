@@ -335,6 +335,7 @@ const demo: Bridge = {
   },
   getLp: (puuid) => wait(300, puuid === "puuid-me" ? sampleLp(puuid) : { puuid, points: [] }),
   getMatchTimeline: () => wait(400, sampleTimeline()),
+  getMetPlayers: () => wait(300, { players: [], truncated: false }),
   getMatchRanks: () => wait(400, sampleMatchRanks()),
   getHome: () => wait(300, sampleHome()),
   getRotation: () => wait(300, sampleRotation()),

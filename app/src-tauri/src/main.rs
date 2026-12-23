@@ -493,6 +493,7 @@ fn main() {
             commands::player::get_history,
             commands::player::get_lp,
             commands::player::get_match_timeline,
+            commands::player::get_met_players,
             commands::player::get_match_ranks,
             commands::recap::get_recap,
             collection::get_collection,
