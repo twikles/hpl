@@ -52,6 +52,29 @@ pub fn score(wins: u64, games: u64, pick_rate: f64) -> f64 {
     wilson_lower(wins, games) + PICK_WEIGHT * pick_rate.min(PICK_CAP)
 }
 
+/// A champion with less than this share of its games on a lane is off-meta
+/// there: it would be ranked on a way of playing it that few choose.
+pub const MIN_LANE_SHARE: f64 = 0.15;
+/// `S+`: the first 3 % of a lane's ranked list...
+const S_PLUS_SHARE: f64 = 0.03;
+/// ...with at least this many games, so that a lucky streak never gets it.
+const S_PLUS_MIN_GAMES: u32 = 200;
+
+/// Raises to `S+` the head of each lane of a list already ordered best first,
+/// as [`compute`] returns it. Off-meta entries are never raised.
+pub fn promote_s_plus(entries: &mut [TierEntry]) {
+    for role in ROLES {
+        let ranked = |e: &&mut TierEntry| e.role == role && !e.off_meta;
+        let len = entries.iter_mut().filter(ranked).count();
+        for (i, e) in entries.iter_mut().filter(ranked).enumerate() {
+            let head = (i as f64 / len as f64) < S_PLUS_SHARE;
+            if head && e.grade == TierGrade::S && e.games >= S_PLUS_MIN_GAMES {
+                e.grade = TierGrade::SPlus;
+            }
+        }
+    }
+}
+
 fn grade_at(index: usize, len: usize) -> TierGrade {
     // Share of the list already passed, in 0..1.
     let share = index as f64 / len as f64;
@@ -117,13 +140,27 @@ pub fn ban_suggestions(
     out
 }
 
-/// Entries of the tier list, best first (ties by champion id for a stable order).
+/// Entries of the tier list, best first (ties by champion id for a stable
+/// order). Needs the figures of every lane, to measure each lane's share.
 pub fn compute(
     current: &PatchFigures,
     previous: Option<&PatchFigures>,
     min_games: u32,
 ) -> Vec<TierEntry> {
+    graded(current, previous, min_games, MIN_LANE_SHARE)
+}
+
+fn graded(
+    current: &PatchFigures,
+    previous: Option<&PatchFigures>,
+    min_games: u32,
+    min_share: f64,
+) -> Vec<TierEntry> {
     let min = u64::from(min_games);
+    let mut played: HashMap<u32, u64> = HashMap::new();
+    for c in &current.picks {
+        *played.entry(c.champion_id).or_default() += c.games;
+    }
     let prev: HashMap<(u32, Role), (f64, f64)> = previous
         .map(|p| {
             p.picks
@@ -144,6 +181,7 @@ pub fn compute(
             .picks
             .iter()
             .filter(|c| c.role == role && c.games >= min && c.games > 0)
+            .filter(|c| ratio(c.games, played[&c.champion_id]) >= min_share)
             .map(|c| {
                 let win_rate = ratio(c.wins, c.games);
                 let pick_rate = ratio(c.games, current.matches);
@@ -180,8 +218,9 @@ pub fn compute(
     out
 }
 
-/// Same list, plus the pairs played at least `off_min` times but under
-/// `min_games`, marked `off_meta`; they never move the grades of the others.
+/// Same list, plus the pairs played at least `off_min` times but left out of
+/// it (under `min_games`, or a small share of the champion's games), marked
+/// `off_meta`; they never move the grades of the others.
 pub fn compute_with_off_meta(
     current: &PatchFigures,
     previous: Option<&PatchFigures>,
@@ -197,7 +236,7 @@ pub fn compute_with_off_meta(
             .filter(|e| e.role == role && !e.off_meta)
             .map(|e| (e.score, e.grade))
             .collect();
-        let extra: Vec<TierEntry> = compute(current, previous, off_min)
+        let extra: Vec<TierEntry> = graded(current, previous, off_min, 0.0)
             .into_iter()
             .filter(|e| e.role == role && !ranked.contains(&(e.champion_id, e.role)))
             .map(|mut e| {
@@ -436,5 +475,57 @@ mod tests {
         assert_eq!(flags, [(1, false), (2, false), (3, true)]);
         assert_eq!(all[0].grade, base[0].grade);
         assert_eq!(all[1].grade, base[1].grade);
+    }
+
+    #[test]
+    fn a_lane_under_the_share_of_the_champion_games_is_off_meta() {
+        // Champion 9: 900 games mid, 100 top (10 %). Champion 8: 20 % top.
+        let cur = figures(
+            4000,
+            vec![
+                pick(9, Role::Mid, 900, 450),
+                pick(9, Role::Top, 100, 90),
+                pick(8, Role::Mid, 800, 400),
+                pick(8, Role::Top, 200, 100),
+                pick(7, Role::Top, 500, 260),
+            ],
+        );
+        let tops = |list: &[TierEntry]| -> Vec<(u32, bool)> {
+            list.iter()
+                .filter(|e| e.role == Role::Top)
+                .map(|e| (e.champion_id, e.off_meta))
+                .collect()
+        };
+        assert_eq!(tops(&compute(&cur, None, 50)), [(7, false), (8, false)]);
+        let all = compute_with_off_meta(&cur, None, 50, 10);
+        assert_eq!(tops(&all), [(7, false), (8, false), (9, true)]);
+    }
+
+    #[test]
+    fn s_plus_is_a_small_part_of_each_lane_with_enough_games() {
+        let picks: Vec<RoleCount> = (1..=100)
+            .map(|i| {
+                pick(
+                    i,
+                    Role::Adc,
+                    if i == 2 { 150 } else { 1000 },
+                    700 - u64::from(i),
+                )
+            })
+            .collect();
+        let mut list = compute(&figures(200_000, picks), None, 100);
+        assert!(list.iter().all(|e| e.grade != TierGrade::SPlus));
+        list.sort_by(|a, b| b.score.total_cmp(&a.score));
+        promote_s_plus(&mut list);
+        let top: Vec<u32> = list
+            .iter()
+            .filter(|e| e.grade == TierGrade::SPlus)
+            .map(|e| e.champion_id)
+            .collect();
+        // Three places in a hundred; the one short of games stays S.
+        assert!(top.len() <= 3 && !top.is_empty(), "{top:?}");
+        assert!(!top.contains(&2));
+        assert!(TierGrade::SPlus < TierGrade::S);
+        assert_eq!(serde_json::to_value(TierGrade::SPlus).unwrap(), "S+");
     }
 }

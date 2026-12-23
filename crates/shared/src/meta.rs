@@ -9,6 +9,10 @@ use crate::{Bracket, Role, Tier};
 #[derive(Serialize, Deserialize, Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, TS)]
 #[ts(export, export_to = "../../../app/ui/src/generated/")]
 pub enum TierGrade {
+    /// Au-dessus de `S`, pour quelques champions par voie ; envoyé seulement à
+    /// une application qui le demande (`splus=1`).
+    #[serde(rename = "S+")]
+    SPlus,
     S,
     A,
     B,

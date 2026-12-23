@@ -372,6 +372,7 @@ impl MetaClient {
                 ("max", max),
                 ("patch", patch),
                 ("offmeta", off_meta.then_some("1")),
+                ("splus", Some("1")),
                 ("days", days.as_deref()),
             ],
         )
