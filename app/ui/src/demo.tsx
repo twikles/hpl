@@ -35,7 +35,7 @@ import {
   sampleSettings,
   sampleState,
   sampleStats,
-  sampleDraft, sampleLoadingScreen, sampleMastery,
+  sampleDraft, sampleLoadingScreen, sampleMastery, sampleRecordings,
 } from "./fixtures";
 import type { AppState } from "./generated/AppState";
 
@@ -353,6 +353,10 @@ const demo: Bridge = {
   chooseBuild: async (runes, core) => push({ buildChoice: { runes, core } }),
   getChampionMastery: () => wait(200, sampleMastery()),
   getLoadingScreen: () => wait(200, sampleLoadingScreen()),
+  getRecordingStatus: () => wait(100, { state: "waiting" as const, usedBytes: 532_500_000, maxBytes: 20_000_000_000 }),
+  onRecording: () => () => {},
+  listRecordings: () => wait(200, sampleRecordings()),
+  openRecordingsFolder: () => wait(0, undefined),
   getOverlayEditing: () => wait(0, false),
   setOverlayEditing: (editing) => wait(100, editing),
   onOverlayEditing: () => () => {},
