@@ -2768,3 +2768,71 @@ async fn stats_give_the_build_against_the_lane_opponent() {
         assert_eq!(st, StatusCode::BAD_REQUEST, "{bad}");
     }
 }
+
+/// Champion 64 in jungle: two games on the blue side, one on the red side, the
+/// last one on the previous patch.
+fn seed_sides(r: &Repo) {
+    for (id, patch, team, kills, won) in [
+        ("s-1", "26.10", 100, 6, true),
+        ("s-2", "26.10", 100, 2, false),
+        ("s-3", "26.10", 200, 10, true),
+        ("s-4", "26.9", 200, 1, false),
+    ] {
+        let game = json!({"info": {"gameDuration": 1800, "participants": [{
+            "participantId": 1, "championId": 64, "teamPosition": "JUNGLE", "teamId": team,
+            "win": won, "kills": kills, "deaths": 2, "assists": 4, "objectivesStolen": 1,
+            "gameEndedInSurrender": true, "gameEndedInEarlySurrender": false,
+            "summoner1Id": 6, "summoner2Id": 1,
+            "challenges": {"voidMonsterKill": 3, "riftHeraldTakedowns": 1}
+        }]}});
+        let figures = hpl_server::studio::figures(&game, &Value::Null);
+        r.insert_crawled_match(
+            id,
+            patch,
+            Tier::Diamond,
+            1_700_000_000_000,
+            &[build(patch, 64, Role::Jungle, 0)].map(|mut b| {
+                b.match_id = id.into();
+                b
+            }),
+            &[],
+            &figures,
+            &[],
+        )
+        .unwrap();
+    }
+}
+
+#[tokio::test]
+async fn studio_splits_the_sides_computes_kda_and_reads_a_chosen_patch() {
+    let app = app_with("26.10.1", &[], 1, seed_sides).await;
+    let (st, v) = get(&app, "/v1/studio?metric=kills", None).await;
+    assert_eq!(st, StatusCode::OK, "{v}");
+    let row = &v["rows"][0];
+    assert_eq!((&row["games"], &row["value"]), (&json!(3), &json!(6.0)));
+    assert_eq!(row["blue"], json!({"games": 2, "value": 4.0}));
+    assert_eq!(row["red"], json!({"games": 1, "value": 10.0}));
+    assert_eq!(v["patch"], "26.10");
+    assert_eq!(v["patches"], json!(["26.10", "26.9"]));
+    let (_, v) = get(&app, "/v1/studio?metric=kills&patch=26.9", None).await;
+    assert_eq!(
+        (&v["patch"], &v["rows"][0]["value"]),
+        (&json!("26.9"), &json!(1.0))
+    );
+    // (kills + assists) / deaths, on the same games.
+    let (_, v) = get(&app, "/v1/studio?metric=kda", None).await;
+    assert_eq!(v["rows"][0]["value"], 5.0);
+    assert_eq!(v["rows"][0]["blue"]["value"], 4.0);
+    for (metric, value) in [
+        ("objectives_stolen", 1.0),
+        ("void_grubs", 3.0),
+        ("heralds", 1.0),
+        ("ghost_cleanse", 1.0),
+        ("surrender_win", 2.0 / 3.0),
+        ("surrender_loss", 1.0 / 3.0),
+    ] {
+        let (_, v) = get(&app, &format!("/v1/studio?metric={metric}"), None).await;
+        let got = v["rows"][0]["value"].as_f64().unwrap_or(-1.0);
+        assert!((got - value).abs() < 1e-9, "{metric}: {v}");
+    }
+}
