@@ -551,6 +551,7 @@ impl MetaClient {
         role: Option<&str>,
         tier: Option<&str>,
         max: Option<&str>,
+        patch: Option<&str>,
     ) -> Result<StudioResponse, ProfileErrorKind> {
         if StudioMetric::parse(metric).is_none() || !matches!(by, "champion" | "tier") {
             return Err(ProfileErrorKind::InvalidRiotId);
@@ -565,6 +566,7 @@ impl MetaClient {
                 ("role", role),
                 ("tier", tier),
                 ("max", max),
+                ("patch", patch),
             ],
         )
         .await
