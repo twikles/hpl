@@ -13,7 +13,7 @@ const WINDOW: &str = "overlay";
 const EVENT: &str = "hpl://overlay";
 const POLL: Duration = Duration::from_secs(5);
 const WIDTH: f64 = 300.0;
-const HEIGHT: f64 = 460.0;
+const HEIGHT: f64 = 620.0;
 
 /// Dernier contenu, pour la fenêtre qui vient de s'ouvrir.
 #[derive(Default)]

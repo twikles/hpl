@@ -36,6 +36,24 @@ export function OverlayView({ state }: { state: OverlayState }) {
   const showStart = state.start.length > 0 && !state.build.some((i) => i.owned);
   return (
     <main className="ov">
+      {state.skills && (
+        <section className="ov-row" aria-label={t("overlay.skills")}>
+          <div className="ov-title">
+            <h2>{t("overlay.skills")}</h2>
+            <span className="ov-order">{state.skills.maxOrder.join(" › ")}</span>
+          </div>
+          <ul className="ov-skills">
+            {(["Q", "W", "E", "R"] as const).map((k) => (
+              <li key={k} className={state.skills?.next === k ? (state.skills.ready ? "ov-skill ov-up" : "ov-skill ov-soon") : "ov-skill"}>{k}</li>
+            ))}
+          </ul>
+          {state.skills.next && (
+            <p className="ov-buy">
+              <span>{state.skills.ready ? t("overlay.levelNow") : t("overlay.next")}</span> {state.skills.next}
+            </p>
+          )}
+        </section>
+      )}
       <section className="ov-row" aria-label={t("overlay.build")}>
         <div className="ov-title">
           <h2>{t("overlay.build")}</h2>

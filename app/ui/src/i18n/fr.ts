@@ -203,6 +203,8 @@ export const fr = {
   "overlay.start": "Départ",
   "overlay.build": "Objets à prendre",
   "overlay.next": "Prochain",
+  "overlay.skills": "Compétences",
+  "overlay.levelNow": "Monte",
   "overlay.missing": "manque {gold}",
   "overlay.ready": "achetable",
   "overlay.matchups": "Écart d'or",

@@ -24,6 +24,9 @@ pub struct LiveGame {
     pub allies: Vec<LivePlayer>,
     /// Or non dépensé du joueur (seul le sien est donné par le jeu).
     pub my_gold: u32,
+    pub my_level: u32,
+    /// Points déjà placés en Q, W, E, R.
+    pub my_ranks: [u32; 4],
 }
 
 /// `None` while the game loads, in TFT, or on an unexpected shape.
@@ -58,7 +61,11 @@ pub fn parse_live_game(doc: &Value) -> Option<LiveGame> {
                 .collect(),
         })
     };
+    let active = &doc["activePlayer"];
+    let number = |v: &Value| v.as_u64().and_then(|n| u32::try_from(n).ok()).unwrap_or(0);
     Some(LiveGame {
+        my_level: number(&active["level"]),
+        my_ranks: ["Q", "W", "E", "R"].map(|k| number(&active["abilities"][k]["abilityLevel"])),
         me: player(mine)?,
         enemies: players
             .iter()
@@ -115,7 +122,8 @@ mod tests {
                 "items": [{"itemID": 1056}]})
         };
         json!({"gameData": {"gameMode": mode},
-            "activePlayer": {"riotId": "Moi#EUW", "currentGold": 512.7},
+            "activePlayer": {"riotId": "Moi#EUW", "currentGold": 512.7,
+                "level": 3, "abilities": {"Q": {"abilityLevel": 2}, "E": {"abilityLevel": 1}}},
             "allPlayers": [p("Moi#EUW", "Ahri", "ORDER"), p("A#1", "Lux", "ORDER"),
                 p("B#2", "MonkeyKing", "CHAOS")]})
     }
@@ -127,6 +135,7 @@ mod tests {
         assert_eq!(g.me.items, [1056]);
         assert_eq!(g.enemies.len(), 1);
         assert_eq!((g.allies.len(), g.my_gold), (2, 512));
+        assert_eq!((g.my_level, g.my_ranks), (3, [2, 0, 1, 0]));
         assert_eq!(g.enemies[0].champion_key, "MonkeyKing");
     }
 

@@ -3,9 +3,11 @@
 
 use crate::live_game::{LiveGame, LivePlayer};
 use crate::static_data::StaticData;
+use hpl_shared::complete_skill_path;
 use hpl_shared::{
     ChampionStats, OverlayCounter, OverlayItem, OverlayMatchup, OverlayState, Role, ROLES,
 };
+use hpl_shared::{OverlaySkills, Skill};
 
 /// Champions whose healing is a large part of their kit.
 const HEALERS: [&str; 12] = [
@@ -141,6 +143,30 @@ fn matchups(game: &LiveGame, data: &StaticData) -> Vec<OverlayMatchup> {
         .collect()
 }
 
+/// The first skill of the recommended path that is behind what was taken: it
+/// stays right after a point was spent differently.
+fn next_skill(path: &[Skill], ranks: [u32; 4]) -> Option<Skill> {
+    let mut seen = [0u32; 4];
+    path.iter().copied().find(|&s| {
+        let i = s as usize;
+        seen[i] += 1;
+        seen[i] > ranks[i]
+    })
+}
+
+fn skills(game: &LiveGame, stats: &ChampionStats) -> OverlaySkills {
+    let path = complete_skill_path(&stats.skill_path.value, stats.skill_max_order);
+    let spent: u32 = game.my_ranks.iter().sum();
+    let next = (spent < 18)
+        .then(|| next_skill(&path, game.my_ranks))
+        .flatten();
+    OverlaySkills {
+        max_order: stats.skill_max_order,
+        next,
+        ready: next.is_some() && spent < game.my_level,
+    }
+}
+
 /// Items Data Dragon does not know are left out.
 pub fn overlay_state(
     game: &LiveGame,
@@ -182,6 +208,7 @@ pub fn overlay_state(
     });
     OverlayState {
         missing_gold,
+        skills: stats.map(|s| skills(game, s)),
         matchups: matchups(game, data),
         champion_name: data
             .champion_id_by_key(&game.me.champion_key)
@@ -244,6 +271,8 @@ mod tests {
             me,
             enemies,
             my_gold: 0,
+            my_level: 1,
+            my_ranks: [0; 4],
         }
     }
 
@@ -304,5 +333,15 @@ mod tests {
         let m = overlay_state(&g, &priced(), None).matchups;
         assert_eq!(m.len(), 1);
         assert_eq!((m[0].diff, m[0].mine), (600, true));
+    }
+
+    #[test]
+    fn next_skill_follows_the_path_even_after_a_different_choice() {
+        use Skill::{E, Q, W};
+        let path = [Q, W, E, Q, Q];
+        assert_eq!(next_skill(&path, [0, 0, 0, 0]), Some(Q));
+        assert_eq!(next_skill(&path, [1, 1, 0, 0]), Some(E));
+        // W taken twice instead of Q twice: Q is what is missing.
+        assert_eq!(next_skill(&path, [1, 2, 1, 0]), Some(Q));
     }
 }
