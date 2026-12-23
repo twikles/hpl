@@ -25,13 +25,17 @@ Ce tableau est tenu à jour à chaque publication. Le détail des tâches est pl
 
 ### ⚪ Ensuite, dans l'ordre
 
-| # | Lot | Contenu | Tâches liées |
+**Règle (Antho, 23/12) : d'abord des fondations solides, surtout l'interface. Aucune nouvelle
+fonction avant la fin des lots 1 et 2.**
+
+| # | Lot | Contenu | Terminé quand |
 |---|---|---|---|
-| 1 | Essais sur de vrais PC | Fenêtre sans cadre, images de wards, import des runes | |
-| 2 | Détail d'une partie | Matrice des kills, ordre d'achat minuté | P5-11 |
-| 3 | Data Studio, Lens | Écrans d'analyse du relevé | |
-| 4 | Classements communauté, Regarder | | P9-03, P9-04 |
-| 5 | Autres modes | ARAM, Arena, Flex | P8-01 à P8-04, P4-10 |
+| 1 | Interface solide | Chaque écran repris contre les consignes et le relevé : mesures, alignements, petite fenêtre, états vide / chargement / erreur, clavier et contrastes | Tableau point par point et captures en 1920×1080 et 1280×830, sans écart non expliqué |
+| 2 | Essais sur de vrais PC | Fenêtre sans cadre, images de wards, import des runes, sélection et partie en cours | Antho et son collègue n'ont plus de défaut à signaler |
+| 3 | Détail d'une partie | Matrice des kills, ordre d'achat minuté (P5-11) | |
+| 4 | Data Studio, Lens | Écrans d'analyse du relevé | |
+| 5 | Classements communauté, Regarder | P9-03, P9-04 | |
+| 6 | Autres modes | ARAM, Arena, Flex (P8-01 à P8-04, P4-10) | |
 
 ### ⚪ En dernier
 
