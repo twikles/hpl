@@ -35,6 +35,7 @@ const MIGRATIONS: &[Migration] = &[
     v14_studio,
     v15_apex_games,
     v16_modes,
+    v17_pros,
 ];
 
 /// Latest schema version.
@@ -545,6 +546,32 @@ fn v16_modes(conn: &Connection) -> Result<()> {
     Ok(())
 }
 
+/// Pro Builds (see `pros.rs`). Additive; the trigger erases a forgotten
+/// player's games whatever binary records the erasure.
+fn v17_pros(conn: &Connection) -> Result<()> {
+    conn.execute_batch(
+        "CREATE TABLE IF NOT EXISTS pro_accounts(
+           name TEXT NOT NULL, tag TEXT NOT NULL, puuid TEXT NULL, state INTEGER NOT NULL,
+           checked_at INTEGER NOT NULL, polled_at INTEGER NOT NULL,
+           PRIMARY KEY(name, tag)
+         ) WITHOUT ROWID;
+         CREATE TABLE IF NOT EXISTS pro_games(
+           match_id TEXT NOT NULL, puuid TEXT NOT NULL, played_at INTEGER NOT NULL,
+           champion_id INTEGER NOT NULL, role TEXT NULL, body TEXT NULL,
+           PRIMARY KEY(match_id, puuid)
+         ) WITHOUT ROWID;
+         CREATE INDEX IF NOT EXISTS pro_games_champion ON pro_games(champion_id, played_at);
+         CREATE TRIGGER IF NOT EXISTS pro_player_forgotten AFTER INSERT ON forgotten_puuids
+           BEGIN
+             DELETE FROM pro_games WHERE puuid = NEW.puuid;
+             DELETE FROM pro_accounts WHERE puuid = NEW.puuid;
+           END;
+         DELETE FROM schema_compat;
+         INSERT INTO schema_compat VALUES(17, 7);",
+    )?;
+    Ok(())
+}
+
 /// Takes the database back to before version 10 (tests).
 #[cfg(test)]
 pub(super) fn drop_totals(conn: &Connection) {
@@ -1015,7 +1042,7 @@ mod tests {
                 Ok((r.get(0)?, r.get(1)?))
             })
             .unwrap();
-        assert_eq!(declared, (16, 7));
+        assert_eq!(declared, (17, 7));
         // Anything older is still refused.
         assert!(run_with(&mut conn, &MIGRATIONS[..6]).is_err());
     }
