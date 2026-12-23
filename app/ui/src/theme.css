@@ -2679,7 +2679,8 @@ button.gd-name:hover { color: var(--acc); }
 .dovl-art .line, .dovl-art .dial { stroke: var(--text2); stroke-width: 2.5; }
 .dovl-text { display: flex; align-items: baseline; justify-content: space-between; gap: 0.8em; }
 .dovl-text h2 { margin: 0; font-size: 1.07em; }
-.dovl-text span { padding: 0.15em 0.6em; border: 1px solid var(--line2); border-radius: 1em; color: var(--text2); font-size: 0.86em; white-space: nowrap; }
+.dovl-text button { padding: 0.3em 0.8em; border: 1px solid var(--line2); border-radius: 1em; background: transparent; color: var(--text); font: inherit; font-size: 0.86em; white-space: nowrap; cursor: pointer; }
+.dovl-text button:hover { background: var(--panel2); }
 
 /* « Liste complète » après les deux colonnes, à la taille d'un lien. */
 .cp-matchups > .cp-all { display: block; margin: 8px auto 0; }

@@ -93,6 +93,6 @@ describe("championName", () => {
   it("n'affiche pas d'identifiant brut tant que le catalogue n'est pas là", () => {
     expect(championName(null, 103, "")).toBe("…");
     expect(championName({ ...sampleCatalog(), version: "" , championNames: {} }, 103, "")).toBe("…");
-    expect(championName(sampleCatalog(), 999_999, "")).toBe("#999999");
+    expect(championName(sampleCatalog(), 999_999, "")).toBe("Champion inconnu");
   });
 });

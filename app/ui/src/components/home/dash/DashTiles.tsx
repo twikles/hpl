@@ -1,9 +1,9 @@
-// Les tuiles de la troisième rangée : overlays à venir, point fort.
+// Les tuiles de la troisième rangée : overlay en jeu, point fort.
 import { t, type TKey } from "../../../i18n";
 import type { Axis, StrongPoint } from "../../profile/dashboard-format";
 
-/** Les overlays en jeu ne sont pas livrés : la carte les annonce, sans rien à ouvrir. */
-export function OverlaysTile() {
+/** L'overlay en jeu est désactivé par défaut : la carte mène à son réglage. */
+export function OverlaysTile({ onOpen }: { onOpen(): void }) {
   return (
     <section className="dbox dovl" aria-labelledby="dash-overlays">
       {/* Un écran de jeu et deux panneaux posés dessus, aux couleurs de HPL. */}
@@ -18,7 +18,9 @@ export function OverlaysTile() {
       </svg>
       <div className="dovl-text">
         <h2 id="dash-overlays">{t("dash.overlays")}</h2>
-        <span>{t("dash.overlays.soon")}</span>
+        <button type="button" onClick={onOpen}>
+          {t("dash.overlays.open")}
+        </button>
       </div>
     </section>
   );

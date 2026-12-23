@@ -56,7 +56,7 @@ export default function Home({ state, player, catalog, onSettings, onNavigate, o
           player={player}
           active={account}
           catalog={catalog}
-          meta={<OverlaysTile />}
+          meta={<OverlaysTile onOpen={onSettings} />}
           onPatch={() => setView("meta")}
           onSettings={onSettings}
           onNavigate={onNavigate}

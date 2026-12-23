@@ -29,7 +29,7 @@ type Load =
   | { status: "ready"; game: LiveGame; details: LiveDetails | null; stale?: boolean };
 
 function Player({ p, details, catalog, onOpen }: { p: LiveParticipant; details: LiveDetails | null; catalog: Catalog | null; onOpen(p: LiveParticipant): void }) {
-  const champ = catalog && !catalog.championNames[p.championId] ? t("live.unknownChampion") : championName(catalog, p.championId, "");
+  const champ = championName(catalog, p.championId, "");
   const img = championImage(catalog, p.championId, "");
   const d = details?.players.find((x) => x.puuid === p.puuid);
   const spells = [p.spell1Id, p.spell2Id].map((id) => catalog?.spellNames[id] ?? t("live.unknownSpell")).join(" / ");

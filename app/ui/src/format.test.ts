@@ -26,10 +26,10 @@ describe("number formatting (fr-FR)", () => {
 });
 
 describe("nameOr", () => {
-  it("falls back to #id", () => {
+  it("falls back to a generic label", () => {
     expect(nameOr({ 1: "Un" }, 1)).toBe("Un");
-    expect(nameOr({}, 8112)).toBe("#8112");
-    expect(nameOr(undefined, 7)).toBe("#7");
+    expect(nameOr({}, 8112)).toBe("Inconnu");
+    expect(nameOr(undefined, 7)).toBe("Inconnu");
   });
 });
 

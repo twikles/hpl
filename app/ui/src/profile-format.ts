@@ -209,5 +209,5 @@ export function championImage(catalog: Catalog | null, id: number, key: string):
 /** Nom français du catalogue, sinon le nom Data Dragon (`MonkeyKing`). */
 export function championName(catalog: Catalog | null, id: number, key: string): string {
   // Sans catalogue, l'identifiant ne dit rien : on attend les noms.
-  return catalog?.championNames[id] ?? (key || (catalog?.version ? `#${id}` : "…"));
+  return catalog?.championNames[id] ?? (key || (catalog?.version ? t("champion.unknown") : "…"));
 }
