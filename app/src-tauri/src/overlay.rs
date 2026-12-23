@@ -107,6 +107,8 @@ fn screen_for(app: &AppHandle, point: Option<(i32, i32)>) -> tauri::Result<Scree
     if let Some(kept) = last.filter(|kept| screens.contains(kept)) {
         return Ok(kept);
     }
+    // Lâché avant d'interroger le fil principal, qui peut lui aussi venir ici.
+    drop(last);
     Ok(app.primary_monitor()?.map_or(
         Screen {
             x: 0,

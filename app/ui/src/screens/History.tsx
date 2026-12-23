@@ -133,8 +133,14 @@ export default function History({ player, catalog, onSearch, onBack, onSettings,
   // Partie ancienne ouverte : charger ce qui la précède, une page à la fois.
   const mine = match?.puuid === puuid ? match : null;
   const before = mine ? history.matches.filter((m) => mine.match.gameCreation > m.gameCreation).length : BEFORE_WANTED;
+  // Une page sans aucune partie nouvelle : ne pas la redemander sans fin.
+  const askedAt = useRef("");
   useEffect(() => {
-    if (BEFORE_WANTED > before && history.hasMore && !history.loading && !history.error) history.loadMore();
+    const at = `${mine?.match.matchId} ${history.matches.length}`;
+    if (BEFORE_WANTED > before && history.hasMore && !history.loading && !history.error && askedAt.current !== at) {
+      askedAt.current = at;
+      history.loadMore();
+    }
     // `loadMore` change à chaque rendu : seuls ces états décident d'une nouvelle page.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [before, history.hasMore, history.loading, history.error]);
