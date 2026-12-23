@@ -3,7 +3,7 @@
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
-use crate::{AccountOrigin, AccountsState, Bracket, LinkedAccount, RiotId};
+use crate::{AccountOrigin, AccountsState, Bracket, LinkedAccount, RiotId, Role};
 
 #[derive(Serialize, Deserialize, Clone, Copy, Debug, PartialEq, Eq, TS)]
 #[ts(export, export_to = "../../../app/ui/src/generated/")]
@@ -73,6 +73,76 @@ pub struct Settings {
     /// Absent des réglages anciens (= oui).
     #[serde(default = "default_true")]
     pub animations: bool,
+    /// Champions que le joueur prépare, par rôle. Gardés sur ce PC : ils ne
+    /// partent jamais au serveur.
+    #[serde(default)]
+    pub champion_pool: ChampionPool,
+    /// Accélération matérielle de la fenêtre ; lue au démarrage seulement.
+    /// Absent des réglages anciens (= oui).
+    #[serde(default = "default_true")]
+    pub hardware_acceleration: bool,
+}
+
+/// Champions gardés au plus par rôle.
+pub const POOL_MAX: usize = 10;
+
+/// Un pool de champions par rôle. Vide = les champions récents font foi.
+/// Relu sans zéro ni doublon, [`POOL_MAX`] au plus par rôle.
+#[derive(Serialize, Clone, Debug, Default, PartialEq, Eq, TS)]
+#[ts(export, export_to = "../../../app/ui/src/generated/")]
+pub struct ChampionPool {
+    pub top: Vec<u32>,
+    pub jungle: Vec<u32>,
+    pub mid: Vec<u32>,
+    pub adc: Vec<u32>,
+    pub support: Vec<u32>,
+}
+
+/// Écrit à la main pour que le nettoyage vaille pour le fichier relu comme
+/// pour ce que l'écran envoie.
+impl<'de> Deserialize<'de> for ChampionPool {
+    fn deserialize<D: serde::Deserializer<'de>>(d: D) -> Result<Self, D::Error> {
+        #[derive(Deserialize, Default)]
+        #[serde(default)]
+        struct Raw {
+            top: Vec<u32>,
+            jungle: Vec<u32>,
+            mid: Vec<u32>,
+            adc: Vec<u32>,
+            support: Vec<u32>,
+        }
+        let raw = Raw::deserialize(d)?;
+        Ok(ChampionPool {
+            top: pool_ids(raw.top),
+            jungle: pool_ids(raw.jungle),
+            mid: pool_ids(raw.mid),
+            adc: pool_ids(raw.adc),
+            support: pool_ids(raw.support),
+        })
+    }
+}
+
+/// Sans zéro ni doublon, [`POOL_MAX`] au plus, dans l'ordre reçu.
+fn pool_ids(ids: Vec<u32>) -> Vec<u32> {
+    let mut kept = Vec::new();
+    for id in ids {
+        if id != 0 && kept.len() < POOL_MAX && !kept.contains(&id) {
+            kept.push(id);
+        }
+    }
+    kept
+}
+
+impl ChampionPool {
+    pub fn of(&self, role: Role) -> &[u32] {
+        match role {
+            Role::Top => &self.top,
+            Role::Jungle => &self.jungle,
+            Role::Mid => &self.mid,
+            Role::Adc => &self.adc,
+            Role::Support => &self.support,
+        }
+    }
 }
 
 fn default_true() -> bool {
@@ -239,6 +309,8 @@ impl std::fmt::Debug for Settings {
             .field("notifications", &self.notifications)
             .field("accounts", &self.accounts.len())
             .field("active_account", &self.active_account)
+            .field("champion_pool", &self.champion_pool)
+            .field("hardware_acceleration", &self.hardware_acceleration)
             .finish()
     }
 }
@@ -283,6 +355,8 @@ impl Default for Settings {
             overlay_skill_y: 0,
             overlay_skill_scale: 0,
             animations: true,
+            champion_pool: ChampionPool::default(),
+            hardware_acceleration: true,
         }
     }
 }
@@ -353,6 +427,26 @@ mod tests {
         let s: Settings = serde_json::from_str(old).unwrap();
         assert!(s.notifications);
         assert!(Settings::default().notifications);
+    }
+
+    #[test]
+    fn old_settings_have_an_empty_pool_and_hardware_acceleration() {
+        let old = r#"{"serverUrl":"http://nas:8787","accessKey":"k","autoImport":true,
+            "flashKey":"F","launchAtStartup":true}"#;
+        let s: Settings = serde_json::from_str(old).unwrap();
+        assert_eq!(s.champion_pool, ChampionPool::default());
+        assert!(s.hardware_acceleration);
+        assert_eq!(s.access_key, "k", "nothing else is lost");
+    }
+
+    #[test]
+    fn a_pool_has_no_zero_no_duplicate_and_a_bounded_size() {
+        let pool: ChampionPool =
+            serde_json::from_str(r#"{"mid":[103,0,103,1],"top":[1,2,3,4,5,6,7,8,9,10,11,12]}"#)
+                .unwrap();
+        assert_eq!(pool.of(Role::Mid), [103, 1], "order kept");
+        assert_eq!(pool.of(Role::Top).len(), POOL_MAX);
+        assert!(pool.of(Role::Adc).is_empty());
     }
 
     fn account(name: &str, origin: AccountOrigin, used: u64) -> LinkedAccount {
