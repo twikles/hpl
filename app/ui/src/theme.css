@@ -3136,3 +3136,19 @@ button.pch-name:hover { color: var(--acc); }
 .sx-center .sx-shard-row .sx-rune img { width: max(14px, calc(22 * var(--d))); height: max(14px, calc(22 * var(--d))); }
 .sx-grid > .sx-main { gap: 0; padding: 0; }
 .sx-main > .banner { margin: 6px 12px 0; }
+
+/* Premier lancement et « Quoi de neuf » : une carte par-dessus l'écran, sous l'en-tête. */
+.body { position: relative; }
+.fr-veil { position: absolute; inset: 0; z-index: 40; display: grid; place-items: center; padding: 24px; background: var(--bg-72); }
+.fr-box { display: flex; flex-direction: column; gap: 12px; width: min(560px, 100%); max-height: 100%; padding: 20px 22px; overflow-y: auto; border: 1px solid var(--line2); border-radius: 12px; background: var(--panel); box-shadow: var(--shadow); animation: rise var(--d-open) var(--ease) backwards; }
+.fr-box:focus { outline: none; }
+.fr-box h2 { margin: 0; font-size: 18px; }
+.fr-box h3 { margin: 0 0 4px; font-size: 14px; color: var(--acc); }
+.fr-step { margin: -8px 0 0; color: var(--muted); font-size: 12px; }
+.fr-body section + section { margin-top: 12px; }
+.fr-body .st-row { padding-inline: 0; }
+.fr-body .st-control form { display: flex; gap: 6px; }
+.fr-notes { margin: 0; padding-left: 18px; color: var(--text2); font-size: 13px; line-height: 1.6; }
+.fr-foot { display: flex; justify-content: flex-end; gap: 8px; }
+.fr-foot .fr-skip { margin-right: auto; }
+.fr-body .st-below { align-items: stretch; }

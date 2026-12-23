@@ -7,6 +7,7 @@ import { BridgeContext, useBridge } from "./bridge";
 import { trackBridge, type Activity } from "./bridge/activity";
 import Icon from "./components/Icon";
 import FullscreenWarning from "./components/FullscreenWarning";
+import FirstRun from "./components/first-run/FirstRun";
 import Header from "./components/Header";
 import type { OpenMatch } from "./components/match/match-data";
 import Sidebar from "./components/nav/Sidebar";
@@ -329,6 +330,7 @@ function Shell({ initialTab, activity }: { initialTab: Tab; activity: Activity }
         {TABS.filter((def) => def.id === tab).map(({ id, component: Screen }) => (
           <Screen key={`${id}:${switches}:${reloads}`} {...screenProps} />
         ))}
+        <FirstRun state={state} catalog={catalog} />
       </div>
     </div>
     </FiltersProvider>
