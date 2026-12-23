@@ -145,6 +145,33 @@ Le serveur sauvegarde lui-même chaque base une fois par jour, sans s'arrêter (
 
 Le serveur signale dans ses logs (`alerte : …` puis `terminé : …`) : collecte sans rien de neuf depuis 30 minutes, clé Riot refusée, moins de 5 Gio libres, sauvegarde ratée. `GET /v1/status` en donne le détail ; il exige une clé d'accès, même avec `OPEN_ACCESS=true`. L'application affiche ces alertes dans la carte « Serveur » de l'accueil (les codes seulement, champ `crawler.alerts` de `/v1/home` et `/v1/meta`). Aucun service externe.
 
+## Appareils approuvés
+
+`DEVICE_GATE` limite le serveur aux appareils approuvés, sans rien à saisir : chaque application crée un secret au premier lancement (fichier `device-id` de son dossier) et le joint à ses demandes ; le serveur n'en garde que l'empreinte SHA-256, dont les 12 premiers caractères font le « code » de l'appareil.
+
+| Valeur | Effet |
+|---|---|
+| `off` (défaut) | Rien n'est enregistré ni refusé. |
+| `observe` | Les appareils sont enregistrés « en attente », rien n'est refusé. |
+| `enforce` | Avec `OPEN_ACCESS=true` : sans clé d'accès, seuls les appareils approuvés passent sur `/v1`. |
+
+`/health` reste public. Une clé d'accès valide (`ACCESS_KEYS`) passe toujours, sauf sur un appareil révoqué. En `enforce`, une application trop ancienne pour se présenter est refusée (`401 device_required`) : elle reste capable de se mettre à jour. Inscriptions : 5 nouvelles par heure et par adresse, 30 par jour, 50 en attente au plus (une attente non revue depuis un jour laisse sa place).
+
+**Activer, sans risque de se retrouver dehors** :
+
+1. `DEVICE_GATE=observe`, redémarrer, mettre à jour les applications et les ouvrir une fois.
+2. Sur le serveur (le service reste en marche), désigner l'appareil administrateur ; son code est dans Réglages, « Appareils » :
+
+   ```sh
+   hpl-server device list
+   hpl-server device admin <code>
+   ```
+
+3. Dans l'application administrateur (Réglages, « Appareils »), approuver les autres. La ligne « demandes d'applis trop anciennes » doit rester à zéro après le redémarrage.
+4. `DEVICE_GATE=enforce`, redémarrer.
+
+Revenir en arrière : `DEVICE_GATE=off` et redémarrer. En secours : `hpl-server device approve|revoke <code>`.
+
 ## Dépannage
 
 - `unable to open database file` dans les logs, et le conteneur redémarre en boucle : le dossier `data` n'appartient pas à l'utilisateur du conteneur (uid 10001). Corriger avec `sudo chown 10001:10001 crates/server/data`, puis `docker compose up -d`.

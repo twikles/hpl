@@ -37,6 +37,7 @@ const MIGRATIONS: &[Migration] = &[
     v16_modes,
     v17_pros,
     v18_studio_sides,
+    v19_devices,
 ];
 
 /// Latest schema version.
@@ -711,6 +712,20 @@ fn drop_crawler_summaries(conn: &Connection) -> Result<()> {
     Ok(())
 }
 
+/// The devices of `DEVICE_GATE`. Only adds a table.
+fn v19_devices(conn: &Connection) -> Result<()> {
+    conn.execute_batch(
+        "CREATE TABLE IF NOT EXISTS devices(
+           hash TEXT PRIMARY KEY, name TEXT NOT NULL, status TEXT NOT NULL,
+           admin INTEGER NOT NULL, created_at INTEGER NOT NULL,
+           last_seen_at INTEGER NOT NULL
+         ) WITHOUT ROWID;
+         DELETE FROM schema_compat;
+         INSERT INTO schema_compat VALUES(19, 7);",
+    )?;
+    Ok(())
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -1047,6 +1062,7 @@ mod tests {
             .unwrap();
         // The binaries of the previous deliveries know migrations 1 to 10 (the
         // deploy script rolls back to them), 1 to 9 or 1 to 7.
+        run_with(&mut conn, &MIGRATIONS[..18]).unwrap();
         run_with(&mut conn, &MIGRATIONS[..15]).unwrap();
         run_with(&mut conn, &MIGRATIONS[..14]).unwrap();
         run_with(&mut conn, &MIGRATIONS[..13]).unwrap();
@@ -1061,7 +1077,7 @@ mod tests {
                 Ok((r.get(0)?, r.get(1)?))
             })
             .unwrap();
-        assert_eq!(declared, (18, 7));
+        assert_eq!(declared, (19, 7));
         // Anything older is still refused.
         assert!(run_with(&mut conn, &MIGRATIONS[..6]).is_err());
     }
@@ -1069,6 +1085,7 @@ mod tests {
     #[test]
     fn v15_database_gains_the_mode_tables_and_keeps_its_games() {
         let mut conn = Connection::open_in_memory().unwrap();
+        run_with(&mut conn, &MIGRATIONS[..18]).unwrap();
         run_with(&mut conn, &MIGRATIONS[..15]).unwrap();
         conn.execute_batch("INSERT INTO tracked_players VALUES('p', 1)")
             .unwrap();

@@ -324,6 +324,8 @@ fn setup(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>> {
     let config_dir = app.path().app_config_dir()?;
     let after_update = updater::take_show_marker(&config_dir);
     let loaded = settings::load(&config_dir);
+    // Avant les clients du serveur, qui le joignent à chaque demande.
+    hpl_lcu::device::init(&config_dir);
     apply_autostart(app.handle(), loaded.launch_at_startup);
     // Auto avant de connaître le rang du joueur : tous les rangs.
     let bracket = TierRange::resolve(loaded.stats_bracket, None);
@@ -452,6 +454,9 @@ fn main() {
             commands::settings::set_active_account,
             commands::settings::export_logs,
             commands::settings::reset_local_data,
+            commands::meta::get_device_state,
+            commands::meta::get_devices,
+            commands::meta::set_device_approval,
             commands::meta::get_home,
             commands::meta::get_tierlist,
             commands::meta::get_live_game,

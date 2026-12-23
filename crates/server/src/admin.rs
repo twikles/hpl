@@ -11,10 +11,10 @@
 
 use std::fs::File;
 
-use hpl_shared::RiotId;
+use hpl_shared::{DeviceStatus, RiotId};
 
 use crate::config::Config;
-use crate::db::{ForgetReport, Repo};
+use crate::db::{Device, ForgetReport, Repo};
 use crate::riot::client::{PlayerApi, RiotError};
 
 #[derive(Debug, PartialEq, Eq)]
@@ -27,6 +27,66 @@ pub enum Command {
         /// 1-based position in `ACCESS_KEYS`; `None` when there is only one key.
         key: Option<usize>,
     },
+    /// The approved devices; works while the server runs.
+    Device(DeviceAction),
+}
+
+#[derive(Debug, PartialEq, Eq)]
+pub enum DeviceAction {
+    List,
+    /// Approves this device and makes it an administrator.
+    Admin(String),
+    Approve(String),
+    Revoke(String),
+}
+
+pub const DEVICE_USAGE: &str =
+    "usage : hpl-server device list | device admin|approve|revoke <code>";
+
+fn parse_device(args: &[String]) -> Result<Command, String> {
+    let action = match args.iter().map(String::as_str).collect::<Vec<_>>()[..] {
+        ["list"] => DeviceAction::List,
+        ["admin", code] => DeviceAction::Admin(code.to_string()),
+        ["approve", code] => DeviceAction::Approve(code.to_string()),
+        ["revoke", code] => DeviceAction::Revoke(code.to_string()),
+        _ => return Err(DEVICE_USAGE.to_string()),
+    };
+    Ok(Command::Device(action))
+}
+
+/// The lines to print.
+pub fn device(repo: &Repo, action: &DeviceAction) -> Result<Vec<String>, String> {
+    let line = |d: &Device| {
+        format!(
+            "{}  {:8}  {}{}",
+            &d.hash[..d.hash.len().min(12)],
+            match d.status {
+                DeviceStatus::Pending => "attente",
+                DeviceStatus::Approved => "approuvé",
+                DeviceStatus::Revoked => "révoqué",
+            },
+            d.name.escape_default(),
+            if d.admin { "  (administrateur)" } else { "" }
+        )
+    };
+    let (code, status, admin) = match action {
+        DeviceAction::List => {
+            let all = repo.devices().map_err(|e| e.to_string())?;
+            return Ok(if all.is_empty() {
+                vec!["Aucun appareil : le serveur doit tourner avec DEVICE_GATE=observe et l'appli être ouverte.".to_string()]
+            } else {
+                all.iter().map(line).collect()
+            });
+        }
+        DeviceAction::Admin(c) => (c, DeviceStatus::Approved, Some(true)),
+        DeviceAction::Approve(c) => (c, DeviceStatus::Approved, None),
+        DeviceAction::Revoke(c) => (c, DeviceStatus::Revoked, None),
+    };
+    let done = repo
+        .set_device(code, status, admin)
+        .map_err(|e| e.to_string())?
+        .ok_or_else(|| format!("aucun appareil unique pour le code {code} (voir device list)"))?;
+    Ok(vec![line(&done)])
 }
 
 #[derive(Debug, PartialEq, Eq)]
@@ -105,6 +165,7 @@ fn is_puuid(s: &str) -> bool {
 pub fn parse(args: &[String]) -> Option<Result<Command, String>> {
     let first = args.first()?;
     match first.as_str() {
+        "device" => Some(parse_device(&args[1..])),
         "forget" => Some(match args.get(1..) {
             Some([t]) => RiotId::parse(t)
                 .map(Target::RiotId)
@@ -183,6 +244,25 @@ mod tests {
 
     fn args(a: &[&str]) -> Vec<String> {
         a.iter().map(|s| s.to_string()).collect()
+    }
+
+    #[test]
+    fn the_server_side_makes_the_first_administrator() {
+        assert_eq!(
+            parse(&args(&["device", "admin", "abcdef012345"])),
+            Some(Ok(Command::Device(DeviceAction::Admin(
+                "abcdef012345".into()
+            ))))
+        );
+        assert!(matches!(parse(&args(&["device", "admin"])), Some(Err(_))));
+        let repo = Repo::open(":memory:").unwrap();
+        let hash = format!("abcdef012345{}", "0".repeat(52));
+        repo.add_device(&hash, "pc-antho", 0).unwrap();
+        let listed = device(&repo, &DeviceAction::List).unwrap();
+        assert!(listed[0].starts_with("abcdef012345  attente"), "{listed:?}");
+        let out = device(&repo, &DeviceAction::Admin("abcdef012345".into())).unwrap();
+        assert!(out[0].contains("(administrateur)"), "{out:?}");
+        assert!(device(&repo, &DeviceAction::Revoke("000000000000".into())).is_err());
     }
 
     #[test]

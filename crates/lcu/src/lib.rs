@@ -6,6 +6,7 @@ pub mod collection;
 pub mod connection;
 pub mod counters;
 pub mod credentials;
+pub mod device;
 pub mod end_of_game;
 mod etags;
 pub mod focus;
