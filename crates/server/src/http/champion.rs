@@ -107,6 +107,11 @@ async fn patches(
 /// defaults to the champion's most played one). Same pool rule as the stats:
 /// when the current patch has fewer than `MIN_GAMES` games of the champion in
 /// that role and the previous one has more, the previous patch is used.
+///
+/// `widen=1` widens each duel short of games as [`counters`] does (chosen
+/// ranks, every rank, two patches) and names the step; the patch is then the
+/// current one. Only on demand: an older app would show those figures under
+/// the name of its rank range.
 async fn matchups(
     State(deps): State<AppDeps>,
     Path(id): Path<String>,
@@ -115,13 +120,18 @@ async fn matchups(
     let champion_id = parse_champion(&id)?;
     let role = parse_role(&q)?;
     let range = parse_range(&q)?;
+    let widen = match q.get("widen").map(String::as_str) {
+        None | Some("0") => false,
+        Some("1") => true,
+        Some(_) => return Err(ApiError::BadRequest.into_response()),
+    };
     let current = deps
         .ddragon
         .current_patch()
         .await
         .ok()
         .filter(|p| !p.is_empty());
-    let key = format!("{current:?}|{champion_id}|{role:?}|{range:?}");
+    let key = format!("{current:?}|{champion_id}|{role:?}|{range:?}|{widen}");
     let repo = deps.repo.clone();
     let min_games = u64::from(deps.cfg.min_games);
     let compute = move || {
@@ -145,10 +155,39 @@ async fn matchups(
                     .flatten()
                 {
                     Some(r) => r,
+                    // Widened duels may exist outside the chosen ranks only.
+                    None if widen => {
+                        match repo.most_played_role(&patch, champion_id, Bracket::All)? {
+                            Some(r) => r,
+                            None => return Ok(None),
+                        }
+                    }
                     None => return Ok(None),
                 },
             },
         };
+        if widen {
+            let counts =
+                repo.counter_counts(&patch, previous.as_deref(), champion_id, role, range)?;
+            let games: u64 = counts.iter().map(|c| c.tier.0).sum();
+            if counts.is_empty() {
+                return Ok(None);
+            }
+            let tier_is_all = range.min == Bracket::All && range.max.is_none();
+            let (matchups, best, worst) = crate::matchups::build_widened(&counts, tier_is_all);
+            return Ok(Some(MatchupsResponse {
+                champion_id,
+                role,
+                patch,
+                from_previous_patch: false,
+                bracket: range.min,
+                bracket_max: range.max,
+                games: u32::try_from(games).unwrap_or(u32::MAX),
+                matchups,
+                best,
+                worst,
+            }));
+        }
         let total = |duels: &[crate::db::DuelCount]| duels.iter().map(|d| d.games).sum::<u64>();
         let mut duels = repo.duel_counts(&patch, champion_id, role, range)?;
         let (mut used, mut from_previous) = (patch, false);

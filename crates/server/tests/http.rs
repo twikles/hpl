@@ -2032,3 +2032,85 @@ async fn counters_without_any_game_are_not_found() {
     let (st, _) = get(&app, "/v1/champion/1/counters?role=mid", None).await;
     assert_eq!(st, StatusCode::NOT_FOUND);
 }
+
+fn widened_seed(r: &Repo) {
+    duels(r, "26.10", Tier::Diamond, 2, 60, 40);
+    duels(r, "26.10", Tier::Gold, 2, 100, 0);
+    duels(r, "26.10", Tier::Diamond, 3, 30, 20);
+    duels(r, "26.10", Tier::Gold, 3, 30, 10);
+    duels(r, "26.10", Tier::Gold, 4, 20, 5);
+    duels(r, "26.9", Tier::Diamond, 4, 40, 10);
+    // 49 games even with both patches; 50 exactly with every rank.
+    duels(r, "26.9", Tier::Diamond, 5, 49, 0);
+    duels(r, "26.10", Tier::Diamond, 6, 49, 10);
+    duels(r, "26.10", Tier::Gold, 6, 1, 0);
+}
+
+fn duel_rows(v: &Value, list: &str) -> Vec<(u64, u64, String)> {
+    v[list]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|m| {
+            (
+                m["opponentId"].as_u64().unwrap(),
+                m["games"].as_u64().unwrap(),
+                m["step"].as_str().unwrap_or("-").to_string(),
+            )
+        })
+        .collect()
+}
+
+#[tokio::test]
+async fn matchups_widen_by_steps_only_when_asked() {
+    let app = app_with("26.10.1", &[], 4, widened_seed).await;
+    let (_, plain) = get(&app, "/v1/champion/1/matchups?role=mid", None).await;
+    assert_eq!(duel_rows(&plain, "matchups"), [(2, 60, "-".to_string())]);
+    assert!(plain["matchups"][0].get("step").is_none());
+    assert_eq!(plain["games"], 139);
+
+    let (st, v) = get(&app, "/v1/champion/1/matchups?role=mid&widen=1", None).await;
+    assert_eq!(st, StatusCode::OK);
+    let row = |id, games, step: &str| (id, games, step.to_string());
+    assert_eq!(
+        duel_rows(&v, "matchups"),
+        [
+            row(6, 50, "allRanks"),
+            row(4, 60, "twoPatches"),
+            row(3, 60, "allRanks"),
+            row(2, 60, "tier"),
+        ]
+    );
+    // Seen from champion 1: it won 40 of the 50 games against 6.
+    assert!((v["matchups"][0]["winRate"].as_f64().unwrap() - 0.8).abs() < 1e-9);
+    assert_eq!(
+        duel_rows(&v, "best"),
+        [row(6, 50, "allRanks"), row(4, 60, "twoPatches")]
+    );
+    assert_eq!(duel_rows(&v, "worst"), [row(2, 60, "tier")]);
+    assert_eq!(v["games"], 139);
+    assert_eq!(v["patch"], "26.10");
+
+    // Asking once does not change what an old app gets.
+    let (_, again) = get(&app, "/v1/champion/1/matchups?role=mid&widen=0", None).await;
+    assert_eq!(again, plain);
+    let (st, _) = get(&app, "/v1/champion/1/matchups?role=mid&widen=yes", None).await;
+    assert_eq!(st, StatusCode::BAD_REQUEST);
+}
+
+#[tokio::test]
+async fn widened_matchups_answer_without_any_game_in_the_bracket() {
+    let app = app_with("26.10.1", &[], 4, |r| {
+        duels(r, "26.10", Tier::Gold, 2, 60, 15);
+    })
+    .await;
+    let (st, _) = get(&app, "/v1/champion/1/matchups", None).await;
+    assert_eq!(st, StatusCode::NOT_FOUND);
+    let (st, v) = get(&app, "/v1/champion/1/matchups?widen=1", None).await;
+    assert_eq!(st, StatusCode::OK);
+    assert_eq!(v["role"], "mid");
+    assert_eq!(v["games"], 0);
+    assert_eq!(v["matchups"][0]["step"], "allRanks");
+    let (st, _) = get(&app, "/v1/champion/777/matchups?widen=1", None).await;
+    assert_eq!(st, StatusCode::NOT_FOUND);
+}
