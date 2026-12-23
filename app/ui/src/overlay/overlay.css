@@ -56,3 +56,9 @@ html.ov-root #root {
 .ov-edit h1 { font-size: 16px; }
 .ov-edit p { color: var(--text2); font-size: 12px; line-height: 1.5; }
 .ov-edit button { cursor: pointer; }
+.ov-objectives { display: flex; flex-direction: column; gap: 3px; min-width: 176px; }
+.ov-objectives li { display: flex; align-items: center; gap: 6px; font-weight: 700; }
+.ov-objectives strong { margin-left: auto; font-size: 13px; }
+.ov-team { font-size: 10px; border-radius: 999px; padding: 0 6px; border: 1px solid currentColor; }
+.ov-ally .ov-team, .ov-ally strong { color: #9fd8a8; }
+.ov-enemy .ov-team, .ov-enemy strong { color: #f0a5a5; }

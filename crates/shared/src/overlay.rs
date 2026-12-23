@@ -1,5 +1,6 @@
-//! Contenu de l'overlay en jeu : le build connu avant la partie et, sur
-//! réglage à part, l'écart d'or par voie estimé sur les objets. Rien d'autre.
+//! Contenu de l'overlay en jeu : le build connu avant la partie et, chacun sur
+//! son réglage à part, l'écart d'or par voie estimé sur les objets et le temps
+//! restant des effets du Nashor et du dragon ancestral. Rien d'autre.
 
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
@@ -33,6 +34,25 @@ pub struct OverlayMatchup {
     pub mine: bool,
 }
 
+#[derive(Serialize, Deserialize, Clone, Copy, Debug, PartialEq, Eq, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export, export_to = "../../../app/ui/src/generated/")]
+pub enum ObjectiveKind {
+    Baron,
+    Elder,
+}
+
+/// Effet d'un objectif épique encore actif.
+#[derive(Serialize, Deserialize, Clone, Copy, Debug, PartialEq, Eq, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export, export_to = "../../../app/ui/src/generated/")]
+pub struct OverlayObjective {
+    pub kind: ObjectiveKind,
+    /// Pris par l'équipe du joueur.
+    pub ally: bool,
+    pub remaining_s: u32,
+}
+
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Eq, Default, TS)]
 #[serde(rename_all = "camelCase")]
 #[ts(export, export_to = "../../../app/ui/src/generated/")]
@@ -49,4 +69,8 @@ pub struct OverlayState {
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     #[ts(as = "Option<bool>", optional)]
     pub build_hidden: bool,
+    /// Effets en cours ; vide tant que leur réglage est coupé.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    #[ts(as = "Option<Vec<OverlayObjective>>", optional)]
+    pub objectives: Vec<OverlayObjective>,
 }

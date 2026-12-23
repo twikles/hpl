@@ -16,11 +16,16 @@ use hpl_shared::{
 pub struct Wanted {
     pub build: bool,
     pub gold: bool,
+    pub timers: bool,
 }
 
-/// `None` outside a game or with both settings off: nothing is read then.
-pub fn wanted(build: bool, gold: bool, in_game: bool) -> Option<Wanted> {
-    (in_game && (build || gold)).then_some(Wanted { build, gold })
+/// `None` outside a game or with every setting off: nothing is read then.
+pub fn wanted(build: bool, gold: bool, timers: bool, in_game: bool) -> Option<Wanted> {
+    (in_game && (build || gold || timers)).then_some(Wanted {
+        build,
+        gold,
+        timers,
+    })
 }
 
 /// Item value of both players of each lane, from the items the game lists for
@@ -137,6 +142,7 @@ pub fn overlay_state(
         build,
         matchups: Vec::new(),
         build_hidden: false,
+        objectives: Vec::new(),
     }
 }
 
@@ -186,6 +192,7 @@ mod tests {
             my_gold: 0,
             my_level: 1,
             my_ranks: [0; 4],
+            objectives: Vec::new(),
         }
     }
 
@@ -276,9 +283,9 @@ mod tests {
 
     #[test]
     fn nothing_is_read_outside_a_game_or_with_both_settings_off() {
-        assert_eq!(wanted(false, false, true), None);
-        assert_eq!(wanted(true, true, false), None);
-        let shows = |build, gold| wanted(build, gold, true).map(|w| (w.build, w.gold));
+        assert_eq!(wanted(false, false, false, true), None);
+        assert_eq!(wanted(true, true, false, false), None);
+        let shows = |build, gold| wanted(build, gold, false, true).map(|w| (w.build, w.gold));
         assert_eq!(shows(true, false), Some((true, false)));
         assert_eq!(shows(false, true), Some((false, true)));
     }
