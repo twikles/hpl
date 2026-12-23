@@ -1120,4 +1120,8 @@ export const fr = {
   "dash.season.reading": "Saison : lecture en cours",
   "dash.season.empty": "Saison : aucune partie",
   "dash.tilesRecent": "Tuiles : dernières parties",
+  "champpage.verdict.favorable": "Favorable",
+  "champpage.verdict.even": "Équilibré",
+  "champpage.verdict.unfavorable": "Défavorable",
+  "champpage.verdict.why": "Verdict d'après le taux de victoire : favorable à partir de {good} %, défavorable à {bad} % ou moins, à partir de {n} parties.",
 } as const;

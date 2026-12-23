@@ -2007,6 +2007,11 @@ button.gd-name:hover { color: var(--acc); }
 .cp-import { align-self: flex-start; margin-top: 14px; }
 .cp-core { display: flex; flex-direction: column; }
 .cp-matchups header { display: flex; align-items: center; gap: 12px; margin-bottom: 8px; }
+.cp-verdict-why { margin: 0 0 6px; font-size: 11px; }
+.cp-verdict { align-self: center; padding: 1px 4px; border: 1px solid currentColor; border-radius: 999px; font-size: 9px; font-weight: 700; white-space: nowrap; }
+.cp-verdict.favorable { color: #b6f698; }
+.cp-verdict.even { color: var(--text2); }
+.cp-verdict.unfavorable { color: #f07c86; }
 .cp-matchups h2, .cp-curves h2, .cp-box h2 { margin: 0; font-size: 12px; text-transform: uppercase; }
 .cp-toggle { display: flex; gap: 2px; }
 .cp-toggle button { min-width: 100px; height: 25px; border: 1px solid var(--line); border-radius: 5px; background: transparent; color: var(--text2); font: inherit; cursor: pointer; }
