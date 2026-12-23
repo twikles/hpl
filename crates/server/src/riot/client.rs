@@ -16,8 +16,15 @@ pub enum RiotError {
         status: u16,
         retry_after: Option<Duration>,
     },
+    /// Without its URL, which holds a Riot ID or a puuid (see [`From`]).
     #[error(transparent)]
-    Net(#[from] reqwest::Error),
+    Net(reqwest::Error),
+}
+
+impl From<reqwest::Error> for RiotError {
+    fn from(e: reqwest::Error) -> Self {
+        RiotError::Net(e.without_url())
+    }
 }
 
 #[derive(Debug, Clone, Deserialize, PartialEq, Eq)]
