@@ -3,7 +3,7 @@
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
-use crate::{Bracket, Role, Tier};
+use crate::{Bracket, CounterStep, Role, Tier};
 
 /// Un champion sur un patch (rôle choisi, ou tous rôles confondus).
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq, TS)]
@@ -52,6 +52,10 @@ pub struct Matchup {
     pub games: u32,
     /// Winrate **du champion demandé** dans ce duel.
     pub win_rate: f64,
+    /// Sur demande de duels élargis : l'étape qui atteint le seuil.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub step: Option<CounterStep>,
 }
 
 /// `GET /v1/champion/{id}/matchups` : duels de voie du champion.

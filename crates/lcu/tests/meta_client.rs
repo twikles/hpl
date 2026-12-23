@@ -347,7 +347,7 @@ async fn champion_routes_send_the_id_and_the_filters() {
         .unwrap();
     assert_eq!(t.points.len(), 1);
     assert!(c
-        .champion_matchups(103, None, Some("GOLD"), Some("PLATINUM"))
+        .champion_matchups(103, None, Some("GOLD"), Some("PLATINUM"), false)
         .await
         .is_ok());
 }
@@ -408,7 +408,7 @@ async fn champion_filters_are_checked_before_sending() {
         bad
     );
     assert_eq!(
-        c.champion_matchups(1, Some("carry"), None, None)
+        c.champion_matchups(1, Some("carry"), None, None, false)
             .await
             .unwrap_err(),
         bad
@@ -580,4 +580,35 @@ async fn counters_ask_for_the_opponent_role_and_range() {
         .unwrap();
     assert_eq!(got.duels.len(), 1);
     assert_eq!(got.duels[0].champion_id, 24);
+}
+
+#[tokio::test]
+async fn matchups_ask_to_widen_only_on_demand() {
+    let server = MockServer::start().await;
+    let body = json!({
+        "championId": 1, "role": "mid", "patch": "26.10", "bracket": "GOLD", "games": 0,
+        "matchups": [{"opponentId": 2, "games": 60, "winRate": 0.5, "step": "allRanks"}]
+    });
+    Mock::given(method("GET"))
+        .and(path("/v1/champion/1/matchups"))
+        .respond_with(ResponseTemplate::new(200).set_body_json(body))
+        .mount(&server)
+        .await;
+    let c = client(&server.uri(), "");
+    let got = c
+        .champion_matchups(1, None, None, None, true)
+        .await
+        .unwrap();
+    assert!(got.matchups[0].step.is_some());
+    c.champion_matchups(1, None, None, None, false)
+        .await
+        .unwrap();
+    let queries: Vec<Option<String>> = server
+        .received_requests()
+        .await
+        .unwrap()
+        .iter()
+        .map(|r| r.url.query().map(str::to_string))
+        .collect();
+    assert_eq!(queries, [Some("widen=1".to_string()), None]);
 }
