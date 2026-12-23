@@ -6,8 +6,8 @@ interface Layer {
 }
 
 /**
- * Splash art du champion, floutée et assombrie, derrière l'en-tête et la
- * colonne de gauche. Une nouvelle image se fond par-dessus l'ancienne, qui
+ * Splash art du champion, très transparente, derrière le contenu central de
+ * l'écran Build. Une nouvelle image se fond par-dessus l'ancienne, qui
  * n'est retirée qu'une fois le fondu terminé.
  */
 export default function Backdrop({ url }: { url: string | null }) {
@@ -29,7 +29,7 @@ export default function Backdrop({ url }: { url: string | null }) {
   const onLoad = (u: string) => {
     setLayers((ls) => ls.map((l) => (l.url === u ? { ...l, ready: true } : l)));
     if (timer.current) clearTimeout(timer.current);
-    // Retire les couches d'en dessous après le fondu (CSS : 900 ms).
+    // Retire les couches d'en dessous après le fondu (CSS : --d-big).
     timer.current = setTimeout(() => setLayers((ls) => ls.slice(ls.findIndex((l) => l.url === u))), 1100);
   };
 
