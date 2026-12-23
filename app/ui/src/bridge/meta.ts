@@ -29,6 +29,7 @@ import type { RankAverages } from "../generated/RankAverages";
 import type { LiveDetails } from "../generated/LiveDetails";
 import type { HomeResponse } from "../generated/HomeResponse";
 import type { LiveGame } from "../generated/LiveGame";
+import type { LiveTags } from "../generated/LiveTags";
 import type { LoadingScreen } from "../generated/LoadingScreen";
 import type { TierListResponse } from "../generated/TierListResponse";
 import type { SeasonImport } from "../generated/SeasonImport";
@@ -94,6 +95,8 @@ export interface MetaBridge {
   getLoadingScreen(puuid: string): Promise<LoadingScreen>;
   /** Rang et maîtrise des dix joueurs de la partie en cours ; `partial` si des données manquent. */
   getLivePlayers(puuid: string): Promise<LiveDetails>;
+  /** Étiquettes et forme récente des joueurs de la partie ; `partial` tant que des historiques se remplissent. */
+  getLiveTags(puuid: string): Promise<LiveTags>;
   /** Stats d'un champion (`GET /v1/stats/{id}`) ; rejette `not_found` sans données. */
   getChampionStats(championId: number, role: string | null, tier: string | null, max: string | null): Promise<ChampionStats>;
   /** Courbe du champion patch par patch (`GET /v1/champion/{id}/patches`) ; rejette `not_found` si inconnu. */
@@ -134,6 +137,7 @@ export const metaBridge: MetaBridge = {
   getLiveGame: (puuid) => invoke<LiveGame>("get_live_game", { puuid }),
   getLoadingScreen: (puuid) => invoke<LoadingScreen>("get_loading_screen", { puuid }),
   getLivePlayers: (puuid) => invoke<LiveDetails>("get_live_players", { puuid }),
+  getLiveTags: (puuid) => invoke<LiveTags>("get_live_tags", { puuid }),
   getChampionStats: (championId, role, tier, max) =>
     invoke<ChampionStats>("get_champion_stats", { championId, role, tier, max }),
   getChampionPatches: (championId, role, tier, max) =>

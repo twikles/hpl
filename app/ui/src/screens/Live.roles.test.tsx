@@ -20,7 +20,7 @@ async function open(game: LiveGame) {
     </BridgeContext.Provider>,
   );
   await userEvent.click(await screen.findByRole("button", { name: "En cours" }));
-  return screen.findByRole("region", { name: "Équipe bleue" });
+  return screen.findByRole("region", { name: "Ton équipe" });
 }
 
 const withRoles = () => {

@@ -1,33 +1,7 @@
-/* Fenêtre de l'écran de chargement (1000 × 640) : deux équipes côte à côte. */
-.ld { display: flex; flex-direction: column; gap: 8px; height: 100%; padding: 12px 16px; overflow: auto; }
-.ld-top { display: flex; align-items: baseline; gap: 12px; }
-.ld-top h1 { font-size: 18px; }
-.ld-note { margin-left: auto; font-size: 12px; }
+/* Fenêtre de l'écran de chargement : les cartes sont dans theme.css. */
+.ld { display: flex; flex-direction: column; height: 100%; overflow: auto; }
+.ld > .hc-board { width: 100%; flex: none; }
 .ld-status { font-size: 13px; }
 .ld-status.ld-empty { margin: auto auto 0; font-size: 15px; text-align: center; }
-.ld-empty + .ld-retry { align-self: center; margin-bottom: auto; }
+.ld-empty + .ld-retry { align-self: center; margin-top: 8px; margin-bottom: auto; }
 .ld-empty:last-child { margin-bottom: auto; }
-.ld-teams { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
-.ld-teams h2 { margin-bottom: 6px; padding-bottom: 4px; border-bottom: 2px solid var(--line2); font-size: 13px; }
-.ld-teams [data-side="blue"] h2 { border-bottom-color: #5a70d8; }
-.ld-teams [data-side="red"] h2 { border-bottom-color: #c4566a; }
-.ld-teams ul { display: flex; flex-direction: column; gap: 6px; margin: 0; padding: 0; list-style: none; }
-.ld-player { display: flex; gap: 10px; min-height: 94px; padding: 8px 10px; border: 1px solid var(--line); border-radius: 8px; background: var(--panel); }
-.ld-player.ld-me { border-color: var(--acc-35); background: var(--row); }
-.ld-champ { display: grid; flex: none; width: 44px; height: 44px; place-items: center; border-radius: 8px; background: var(--panel2); color: var(--muted); font-size: 13px; font-weight: 700; }
-.ld-body { flex: 1; min-width: 0; }
-.ld-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 8px; }
-.ld-name { overflow: hidden; max-width: 180px; font-size: 14px; font-weight: 700; text-overflow: ellipsis; white-space: nowrap; }
-.ld-champion { font-size: 12px; }
-.ld-rank { margin-left: auto; font-size: 12px; font-weight: 700; }
-.ld-rank[class*="tier-"] { color: var(--tier-hi); }
-.ld-records { margin: 4px 0 0; font-size: 12px; }
-.ld-period { display: flex; gap: 8px; line-height: 1.6; }
-.ld-period dt { flex: none; width: 52px; color: var(--muted); }
-.ld-period dd { margin: 0; }
-.ld-flag { display: inline-block; margin-left: 6px; padding: 0 5px; border: 1px solid var(--line2); border-radius: 4px; color: var(--text2); font-size: 11px; font-weight: 600; line-height: 1.4; }
-.ld-you { margin-left: 0; border-color: var(--acc-35); color: var(--acc); }
-
-@media (max-width: 760px) {
-  .ld-teams { grid-template-columns: minmax(0, 1fr); }
-}

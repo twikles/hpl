@@ -22,7 +22,7 @@ use crate::riot::client::{LiveApi, PlayerApi, RANKED_IDS_MAX};
 /// is left for match bodies. They also count in the window shared with the
 /// live details.
 pub const LOADING_CALLS_PER_GAME: u32 = 40;
-const DAY_S: i64 = 86_400;
+pub(super) const DAY_S: i64 = 86_400;
 const GAME_SPENT_TTL: Duration = Duration::from_secs(3600);
 const LIST_TTL: Duration = Duration::from_secs(30 * 60);
 const OUTCOME_TTL: Duration = Duration::from_secs(3600);
@@ -50,11 +50,11 @@ impl Outcome {
 }
 
 pub(super) struct LoadingState {
-    repo: Option<Arc<Repo>>,
+    pub(super) repo: Option<Arc<Repo>>,
     /// Calls already made for each game.
     spent: BoundedTtl<Arc<AtomicU32>>,
     /// Ranked ids by `days:puuid`.
-    lists: BoundedTtl<Vec<String>>,
+    pub(super) lists: Arc<BoundedTtl<Vec<String>>>,
     outcomes: BoundedTtl<Outcome>,
     /// One request per game at a time.
     turns: Flights,
@@ -67,7 +67,7 @@ impl Default for LoadingState {
         Self {
             repo: None,
             spent: BoundedTtl::new(GAME_SPENT_TTL, MAX_GAMES),
-            lists: BoundedTtl::new(LIST_TTL, MAX_LISTS),
+            lists: Arc::new(BoundedTtl::new(LIST_TTL, MAX_LISTS)),
             outcomes: BoundedTtl::new(OUTCOME_TTL, MAX_OUTCOMES),
             turns: Flights::default(),
             counters: Mutex::new(()),
@@ -89,7 +89,7 @@ impl LoadingState {
     }
 
     /// Runs a database read or write off the async threads.
-    async fn db<T: Send + 'static>(
+    pub(super) async fn db<T: Send + 'static>(
         &self,
         f: impl FnOnce(&Repo) -> crate::db::Result<T> + Send + 'static,
     ) -> Option<T> {
@@ -108,7 +108,7 @@ impl LoadingState {
     }
 
     /// Without a database nothing was erased; a failed read counts as erased.
-    async fn forgotten(&self, puuids: Vec<String>) -> bool {
+    pub(super) async fn forgotten(&self, puuids: Vec<String>) -> bool {
         if self.repo.is_none() {
             return false;
         }
@@ -139,11 +139,11 @@ impl LoadingState {
     }
 }
 
-fn list_key(puuid: &str, days: i64) -> String {
+pub(super) fn list_key(puuid: &str, days: i64) -> String {
     format!("{days}:{puuid}")
 }
 
-fn now_s() -> i64 {
+pub(super) fn now_s() -> i64 {
     SystemTime::now()
         .duration_since(UNIX_EPOCH)
         .map_or(0, |d| d.as_secs() as i64)

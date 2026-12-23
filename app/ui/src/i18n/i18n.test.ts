@@ -83,7 +83,9 @@ describe("français", () => {
 
   it("tutoie partout", () => {
     const formal = /(?<![\p{L}])(vous|votre|vos|(?!assez|chez|nez)\p{L}+ez)(?![\p{L}])/iu;
-    expect(texts.filter(([, text]) => formal.test(text)).map(([key]) => key)).toEqual([]);
+    // « Vous » au pluriel : le joueur consulté et moi, ensemble.
+    const together = ["tag.old_friend", "tagSelf.old_friend"];
+    expect(texts.filter(([key, text]) => !together.includes(key) && formal.test(text)).map(([key]) => key)).toEqual([]);
   });
 
   it("écrit les points de ligue LP", () => {

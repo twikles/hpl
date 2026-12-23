@@ -37,7 +37,7 @@ import {
   sampleSettings,
   sampleState,
   sampleStats,
-  sampleDraft, sampleLoadingScreen, sampleMastery, sampleRecordings,
+  sampleDraft, sampleLiveTags, sampleLoadingScreen, sampleMastery, sampleRecordings,
 } from "./fixtures";
 import type { AppState } from "./generated/AppState";
 
@@ -401,6 +401,7 @@ const demo: Bridge = {
     return wait(200, game);
   },
   getLivePlayers: () => wait(300, sampleLiveDetails()),
+  getLiveTags: () => wait(300, sampleLiveTags()),
   getLeaderboard: () => wait(300, demoLadder()),
   getChampionStats: () => wait(200, sampleStats()),
   getChampionDetails: () => {

@@ -161,3 +161,67 @@ pub struct LoadingScreen {
     /// Des informations manquent : redemander plus tard peut en apporter.
     pub partial: bool,
 }
+
+/// Étiquette d'un joueur de la partie, calculée sur ses parties stockées.
+#[derive(Serialize, Deserialize, Clone, Copy, Debug, PartialEq, Eq, TS)]
+#[serde(rename_all = "snake_case")]
+#[ts(export, export_to = "../../../app/ui/src/generated/")]
+pub enum TagKind {
+    OnFire,
+    Tilt,
+    Revenge,
+    OldFriend,
+    Tourist,
+    AtHome,
+    Insomniac,
+    FirstBlood,
+    TeamPlayer,
+    Loner,
+    Reaper,
+    Demolisher,
+    InTheDark,
+    Marathoner,
+    Sprinter,
+}
+
+/// Une étiquette et le chiffre qui la justifie (affiché au survol).
+#[derive(Serialize, Deserialize, Clone, Copy, Debug, PartialEq, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export, export_to = "../../../app/ui/src/generated/")]
+pub struct LiveTag {
+    pub kind: TagKind,
+    /// Parties sur le champion, série, pourcentage ou moyenne selon `kind`.
+    pub value: f32,
+    /// Parties sur lesquelles porte le chiffre.
+    pub games: u32,
+}
+
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export, export_to = "../../../app/ui/src/generated/")]
+pub struct LivePlayerTags {
+    pub puuid: String,
+    /// Trois au plus, la plus marquante d'abord.
+    pub tags: Vec<LiveTag>,
+    /// Résultats des dernières parties connues (10 au plus, la plus récente
+    /// d'abord, vrai = victoire).
+    #[serde(default)]
+    pub form: Vec<bool>,
+    /// Victoires et parties de tout l'historique regardé.
+    #[serde(default)]
+    pub wins: u32,
+    #[serde(default)]
+    pub games: u32,
+}
+
+/// `GET /v1/live/{puuid}/tags`. Joueurs masqués et bots absents.
+#[derive(Serialize, Deserialize, Clone, Debug, Default, PartialEq, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export, export_to = "../../../app/ui/src/generated/")]
+pub struct LiveTags {
+    #[ts(type = "number")]
+    pub game_id: u64,
+    pub players: Vec<LivePlayerTags>,
+    /// Des historiques se remplissent encore en fond : redemander plus tard.
+    pub partial: bool,
+}
