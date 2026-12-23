@@ -9,7 +9,7 @@ import TreeRow from "../TreeRow";
 import { Items, Rune, Spells } from "./Icons";
 
 /** Fragments proposés par le jeu, ligne par ligne (Data Dragon ne les publie pas). */
-const SHARD_ROWS = [
+export const SHARD_ROWS = [
   [5008, 5005, 5007],
   [5008, 5010, 5001],
   [5011, 5013, 5001],
