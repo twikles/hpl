@@ -5,7 +5,7 @@ use crate::{settings, show_main, Core};
 use hpl_shared::{Language, NativeText, Settings};
 use tauri::menu::{CheckMenuItem, Menu, MenuItem, PredefinedMenuItem};
 use tauri::tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent};
-use tauri::{AppHandle, Manager};
+use tauri::{AppHandle, Emitter, Manager};
 
 /// Identifiant de l'icône.
 const TRAY_ID: &str = "main";
@@ -37,6 +37,20 @@ pub fn set_language(app: &AppHandle, language: Language) {
         if let Err(e) = result {
             tracing::warn!("menu de la zone de notification : {e}");
         }
+    }
+}
+
+/// Évènement : « import automatique » changé depuis ce menu (écouté par
+/// `bridge/core.ts`).
+const AUTO_IMPORT_EVENT: &str = "hpl://auto-import";
+
+/// Recoche le menu après un changement fait dans la fenêtre.
+pub fn set_auto_import(app: &AppHandle, enabled: bool) {
+    let Some(items) = app.try_state::<Items>() else {
+        return;
+    };
+    if let Err(e) = items.auto_import.set_checked(enabled) {
+        tracing::warn!("menu de la zone de notification : {e}");
     }
 }
 
@@ -98,6 +112,9 @@ pub fn setup(app: &tauri::App) -> tauri::Result<()> {
             ID_AUTO_IMPORT => {
                 let enabled = toggle_auto_import(app);
                 let _ = check.set_checked(enabled);
+                if let Err(e) = app.emit(AUTO_IMPORT_EVENT, enabled) {
+                    tracing::warn!("émission de {AUTO_IMPORT_EVENT} impossible : {e}");
+                }
             }
             ID_QUIT => crate::updater::quit(app),
             _ => {}
