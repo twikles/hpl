@@ -132,13 +132,6 @@ export default function BanAdvice({ draft, catalog, lane, tier, max, banList, qu
                 {c.mine && <span className="sx-adv-mine">{t("bans.mine")}</span>}
                 <span className="sx-adv-name">{name(c.id)}</span>
               </span>
-              {c.stats && (
-                <span className="sx-adv-stats">
-                  <span>{t("bans.winRate", { rate: pct(c.stats.winRate) })}</span>
-                  <span>{t("bans.picked", { rate: pct(c.stats.pickRate) })}</span>
-                  <span>{t("champpage.games", { n: count(c.stats.games) })}</span>
-                </span>
-              )}
             </button>
           </li>
         ))}
