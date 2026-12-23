@@ -1871,3 +1871,80 @@ async fn only_the_rotation_route_is_off_the_keyless_riot_budget() {
         assert_eq!(st, StatusCode::SERVICE_UNAVAILABLE, "{uri} {v}");
     }
 }
+
+/// Status, headers and raw bytes of a GET with `headers`.
+async fn fetch(
+    app: &Router,
+    uri: &str,
+    headers: &[(&str, &str)],
+) -> (StatusCode, axum::http::HeaderMap, Vec<u8>) {
+    let mut req = Request::builder().uri(uri);
+    for (k, v) in headers {
+        req = req.header(*k, *v);
+    }
+    let res = app
+        .clone()
+        .oneshot(req.body(Body::empty()).unwrap())
+        .await
+        .unwrap();
+    let (parts, body) = res.into_parts();
+    let bytes = body.collect().await.unwrap().to_bytes();
+    (parts.status, parts.headers, bytes.to_vec())
+}
+
+#[tokio::test]
+async fn large_answers_are_compressed_when_the_client_accepts_it() {
+    let app = app_with("26.10.1", &[], 1, |r| {
+        for champ in 1..=40 {
+            seed(r, "26.10", champ, Role::Mid, 3);
+        }
+    })
+    .await;
+    let (st, headers, plain) = fetch(&app, "/v1/tierlist", &[]).await;
+    assert_eq!(st, StatusCode::OK);
+    assert!(plain.len() > 1024, "{}", plain.len());
+    assert!(headers.get("content-encoding").is_none());
+    for encoding in ["gzip", "br"] {
+        let (st, headers, small) =
+            fetch(&app, "/v1/tierlist", &[("accept-encoding", encoding)]).await;
+        assert_eq!(st, StatusCode::OK);
+        assert_eq!(headers["content-encoding"], encoding);
+        assert!(small.len() * 2 < plain.len(), "{encoding} {}", small.len());
+    }
+    // Not worth it on a few bytes.
+    let (_, headers, _) = fetch(&app, "/v1/stats/abc", &[("accept-encoding", "br")]).await;
+    assert!(headers.get("content-encoding").is_none());
+}
+
+#[tokio::test]
+async fn an_unchanged_answer_is_not_sent_again() {
+    let app = app_with("26.10.1", &["s"], 1, |r| {
+        seed(r, "26.10", 103, Role::Mid, 3)
+    })
+    .await;
+    let key = ("x-hpl-key", "s");
+    let uri = "/v1/stats/103?role=mid";
+    let (st, headers, body) = fetch(&app, uri, &[key]).await;
+    assert_eq!(st, StatusCode::OK);
+    assert!(!body.is_empty());
+    assert_eq!(headers["cache-control"], "private, no-cache");
+    let tag = headers["etag"].to_str().unwrap().to_string();
+    assert!(tag.starts_with("W/\""), "{tag}");
+
+    // The same answer, compressed or not, keeps its tag.
+    let (_, again, _) = fetch(&app, uri, &[key, ("accept-encoding", "gzip")]).await;
+    assert_eq!(again["etag"].to_str().unwrap(), tag);
+
+    for sent in [tag.clone(), format!("\"old\", {tag}"), tag[2..].to_string()] {
+        let (st, headers, body) = fetch(&app, uri, &[key, ("if-none-match", &sent)]).await;
+        assert_eq!(st, StatusCode::NOT_MODIFIED, "{sent}");
+        assert!(body.is_empty());
+        assert_eq!(headers["etag"].to_str().unwrap(), tag);
+    }
+    let (st, _, _) = fetch(&app, uri, &[key, ("if-none-match", "W/\"old\"")]).await;
+    assert_eq!(st, StatusCode::OK);
+    // The tag opens nothing: without the key it is still refused.
+    let (st, headers, _) = fetch(&app, uri, &[("if-none-match", &tag)]).await;
+    assert_eq!(st, StatusCode::UNAUTHORIZED);
+    assert!(headers.get("etag").is_none());
+}
