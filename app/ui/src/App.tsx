@@ -48,6 +48,9 @@ function Shell({ initialTab, activity }: { initialTab: Tab; activity: Activity }
   // Voie demandée avec le champion (contres de la sélection).
   const [championRole, setChampionRole] = useState<Role | null>(null);
   const [friend, setFriend] = useState<RiotId | null>(null);
+  const [opponentId, setOpponentId] = useState<number | null>(null);
+  // Un adversaire changé sur l'écran remplace l'étape d'historique au lieu d'en créer une.
+  const amend = useRef(false);
   const [match, setMatch] = useState<OpenMatch | null>(null);
   // Comptes liés : le compte client est lié à la connexion, d'où la relecture quand l'état du client change.
   const accounts = useAccountsSource(bridge, state?.lcu ?? "unknown");
@@ -102,8 +105,10 @@ function Shell({ initialTab, activity }: { initialTab: Tab; activity: Activity }
   // L'historique suit l'écran affiché, après rendu : « chercher puis ouvrir » ne fait qu'une entrée.
   const [history, setHistory] = useState(() => navHistory.start({ tab: initialTab, championId: null, friend: null }));
   useEffect(() => {
-    setHistory((h) => navHistory.push(h, { tab, championId, friend, match }));
-  }, [tab, championId, friend, match]);
+    const record = amend.current ? navHistory.replace : navHistory.push;
+    amend.current = false;
+    setHistory((h) => record(h, { tab, championId, friend, match, opponentId }));
+  }, [tab, championId, friend, match, opponentId]);
   const [reloads, setReloads] = useState(0);
   // Seul un joueur que le serveur a trouvé entre dans les recherches récentes.
   useEffect(() => {
@@ -141,6 +146,7 @@ function Shell({ initialTab, activity }: { initialTab: Tab; activity: Activity }
   const onTab = (t: Tab) => {
     // Changer d'écran referme la partie ouverte : « Historique » montre la liste.
     setMatch(null);
+    if (t !== tab) setOpponentId(null);
     // L'Accueil montre toujours mon profil : l'ami cherché n'y suit pas.
     if (t === "home") setFriend(null);
     if (usesPlayer(t)) setPlayerUsed(true);
@@ -158,6 +164,7 @@ function Shell({ initialTab, activity }: { initialTab: Tab; activity: Activity }
     setChampionId(entry.championId);
     setFriend(entry.friend);
     setMatch(entry.match ?? null);
+    setOpponentId(entry.opponentId ?? null);
   };
   const reload = () => {
     // Les Réglages ne se rechargent pas : la saisie non enregistrée serait perdue.
@@ -223,9 +230,16 @@ function Shell({ initialTab, activity }: { initialTab: Tab; activity: Activity }
       setChampionRole(role ?? null);
       onTab("champion");
     },
-    onMatchups: (id: number) => {
+    onMatchups: (id: number, opponent?: number) => {
       setChampionId(id);
       onTab("matchups");
+      // Après `onTab`, qui oublie l'adversaire en arrivant d'un autre écran.
+      if (opponent !== undefined) setOpponentId(opponent);
+    },
+    opponentId,
+    onOpponent: (id: number) => {
+      amend.current = true;
+      setOpponentId(id);
     },
     match,
     onMatch: (m: OpenMatch | null) => {

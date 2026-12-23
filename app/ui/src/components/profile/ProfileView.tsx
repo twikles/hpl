@@ -16,6 +16,7 @@ import type { OpenMatch } from "../match/match-data";
 import RoleIcon from "../tierlist/RoleIcon";
 import { championResults, recentMatches, roleResults } from "./dashboard-format";
 import LpChart from "./LpChart";
+import PingCard from "./PingCard";
 import ProfileChampions from "./ProfileChampions";
 import ProfileHistory from "./ProfileHistory";
 import { playedWith, records, type RecordId } from "./profile-data";
@@ -152,6 +153,7 @@ export default function ProfileView({ profile, catalog, source, note, own, tab, 
             seasonQueue={QUEUE_IDS[queue]?.length === 1 ? QUEUE_IDS[queue]![0]! : null}
             seasonAllowed={role === null && (queue === "all" || queue === "solo" || queue === "flex")}
             catalog={catalog}
+            onOpen={(m) => onMatch({ match: m, puuid, scores: history.scores.find((x) => x.matchId === m.matchId)?.players })}
           />
         ) : (
           <div className="pcols">
@@ -227,6 +229,7 @@ export default function ProfileView({ profile, catalog, source, note, own, tab, 
           )}
         </section>
         <DashLanes roles={data.roles} source={games} />
+        <PingCard matches={data.matches} puuid={puuid} />
         {note}
       </div>
     </div>

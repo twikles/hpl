@@ -10,6 +10,8 @@ export interface NavEntry {
   friend: RiotId | null;
   /** Partie ouverte en détail (Historique) ; absente ou `null` : la liste. */
   match?: OpenMatch | null;
+  /** Adversaire du duel (écran Matchups). */
+  opponentId?: number | null;
 }
 
 export interface NavHistory {
@@ -27,7 +29,8 @@ const sameEntry = (a: NavEntry, b: NavEntry) =>
   a.tab === b.tab &&
   a.championId === b.championId &&
   playerKey(a.friend) === playerKey(b.friend) &&
-  matchKey(a.match) === matchKey(b.match);
+  matchKey(a.match) === matchKey(b.match) &&
+  (a.opponentId ?? null) === (b.opponentId ?? null);
 
 export const start = (entry: NavEntry): NavHistory => ({ entries: [entry], index: 0 });
 export const current = (h: NavHistory): NavEntry => h.entries[h.index]!;
@@ -35,6 +38,12 @@ export const canBack = (h: NavHistory): boolean => h.index > 0;
 export const canForward = (h: NavHistory): boolean => h.index < h.entries.length - 1;
 export const back = (h: NavHistory): NavHistory => (canBack(h) ? { ...h, index: h.index - 1 } : h);
 export const forward = (h: NavHistory): NavHistory => (canForward(h) ? { ...h, index: h.index + 1 } : h);
+
+/** Retient un réglage de l'écran affiché sans créer d'étape. */
+export function replace(h: NavHistory, entry: NavEntry): NavHistory {
+  if (sameEntry(current(h), entry)) return h;
+  return { ...h, entries: h.entries.map((e, i) => (i === h.index ? entry : e)) };
+}
 
 /** Ajoute un écran (et oublie les « suivants ») ; sans effet s'il est déjà affiché. */
 export function push(h: NavHistory, entry: NavEntry): NavHistory {

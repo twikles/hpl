@@ -16,10 +16,14 @@ const ART_KEYS: Record<string, string> = { Fiddlesticks: "FiddleSticks" };
  * de son portrait ; un identifiant de skin vaut `championId * 1000 + numéro`.
  */
 export function loadingArt(catalog: Catalog | null, championId: number, skinId: number): string | undefined {
+  return championArt("loading", catalog, championId, skinId);
+}
+
+function championArt(kind: "loading" | "splash", catalog: Catalog | null, championId: number, skinId: number): string | undefined {
   const key = catalog?.championImages[championId]?.match(/\/champion\/([A-Za-z0-9]+)\.png$/)?.[1];
   const num = skinId - championId * 1000;
   if (!key || num < 0 || num >= 1000) return undefined;
-  return `${DDRAGON}/cdn/img/champion/loading/${ART_KEYS[key] ?? key}_${num}.jpg`;
+  return `${DDRAGON}/cdn/img/champion/${kind}/${ART_KEYS[key] ?? key}_${num}.jpg`;
 }
 
 export type View = "skins" | "champions";
@@ -56,6 +60,8 @@ export interface Item {
   price: number | null;
   acquiredAt: number | null;
   image: string | undefined;
+  /** Grande illustration (visionneuse). */
+  splash: string | undefined;
   /** Portrait du champion, si le visuel échoue. */
   portrait: string | undefined;
 }
@@ -78,6 +84,7 @@ export function items(collection: Collection, view: View, catalog: Catalog | nul
       price: null,
       acquiredAt: c.acquiredAtMs,
       image: loadingArt(catalog, c.id, c.id * 1000),
+      splash: championArt("splash", catalog, c.id, c.id * 1000),
       portrait: portraitOf(c.id),
     }));
   }
@@ -94,6 +101,7 @@ export function items(collection: Collection, view: View, catalog: Catalog | nul
     price: s.priceRp,
     acquiredAt: s.acquiredAtMs,
     image: loadingArt(catalog, s.championId, s.id),
+    splash: championArt("splash", catalog, s.championId, s.id),
     portrait: portraitOf(s.championId),
   }));
 }
