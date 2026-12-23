@@ -118,7 +118,9 @@ export default function Champion({ state, catalog, championId, championRole, fro
   }, [bridge, championId]);
 
   const mine = load.status === "ready" ? load.data.entries.filter((e) => e.championId === championId).sort((a, b) => b.games - a.games) : [];
-  const role: Role | null = (picked && picked.champion === championId ? picked.role : null) ?? championRole ?? mine[0]?.role ?? null;
+  // Une voie demandée que le champion ne joue pas ne montrerait que des tirets.
+  const asked = championRole && (mine.length === 0 || mine.some((e) => e.role === championRole)) ? championRole : null;
+  const role: Role | null = (picked && picked.champion === championId ? picked.role : null) ?? asked ?? mine[0]?.role ?? null;
   const on = ready && role !== null ? championId : null;
   const at = [championId, role, tier, max];
   const stats = useFetched<ChampionStats>(on === null ? null : () => bridge.getChampionStats(on, role!, tier, max), at, () => bridge.peek?.("getChampionStats", on!, role!, tier, max));

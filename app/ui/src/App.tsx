@@ -115,8 +115,8 @@ function Shell({ initialTab, activity }: { initialTab: Tab; activity: Activity }
   useEffect(() => {
     const record = amend.current ? navHistory.replace : navHistory.push;
     amend.current = false;
-    setHistory((h) => record(h, { tab, championId, friend, match, opponentId }));
-  }, [tab, championId, friend, match, opponentId]);
+    setHistory((h) => record(h, { tab, championId, championRole, friend, match, opponentId }));
+  }, [tab, championId, championRole, friend, match, opponentId]);
   const [reloads, setReloads] = useState(0);
   // Seul un joueur que le serveur a trouvé entre dans les recherches récentes.
   useEffect(() => {
@@ -170,6 +170,7 @@ function Shell({ initialTab, activity }: { initialTab: Tab; activity: Activity }
     setHistory(h);
     setTab(entry.tab);
     setChampionId(entry.championId);
+    setChampionRole(entry.championRole ?? null);
     setFriend(entry.friend);
     setMatch(entry.match ?? null);
     setOpponentId(entry.opponentId ?? null);
