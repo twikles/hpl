@@ -5,17 +5,18 @@ use axum::http::{Request, StatusCode};
 use axum::Router;
 use hpl_server::config::Config;
 use hpl_server::crawler::crawler::CrawlCounters;
-use hpl_server::db::Repo;
+use hpl_server::db::{ProAccount, ProGameRow, ProState, Repo};
 use hpl_server::ddragon::DDragon;
 use hpl_server::http::{router, router_with, AppDeps, StatsService};
 use hpl_server::live::LiveService;
 use hpl_server::player::service::PlayerService;
+use hpl_server::pros::Roster;
 use hpl_server::riot::client::RiotClient;
 use hpl_server::riot::rate_limiter::{Priority, RateLimiter};
 use hpl_server::rotation::RotationService;
 use hpl_server::season::{Season, SeasonSettings};
 use hpl_server::types::BuildRow;
-use hpl_shared::{CrawlerStatus, GameMode, Role, Skill, Tier};
+use hpl_shared::{CrawlerStatus, GameMode, ProBuild, Region, Role, Skill, Tier};
 use http_body_util::BodyExt;
 use serde_json::{json, Value};
 use tower::ServiceExt;
@@ -2393,4 +2394,88 @@ async fn korea_is_behind_the_same_access_key() {
     assert_eq!(st, StatusCode::UNAUTHORIZED);
     let (st, ..) = region_get(&app, "/v1/stats/238?region=kr", Some("secret"), None).await;
     assert_eq!(st, StatusCode::OK);
+}
+
+/// The repository holding one game of the first listed account of `region`.
+fn seed_pro(repo: &Repo, region: Region, champion: u32) {
+    let roster = Roster::embedded(false);
+    let account = roster.accounts.iter().find(|a| a.region == region).unwrap();
+    repo.save_pro_account(&ProAccount {
+        name: account.game_name.to_lowercase(),
+        tag: account.tag_line.to_lowercase(),
+        puuid: Some(format!("puuid-{}", region.param())),
+        state: ProState::Resolved,
+        checked_at_ms: 0,
+        polled_at_ms: 0,
+    })
+    .unwrap();
+    let build = ProBuild {
+        champion_id: champion,
+        role: Some(Role::Mid),
+        played_at_ms: if region == Region::Kr { 2_000 } else { 1_000 },
+        ..ProBuild::default()
+    };
+    repo.save_pro_game(&ProGameRow {
+        match_id: "M_1",
+        puuid: &format!("puuid-{}", region.param()),
+        played_at_ms: build.played_at_ms as i64,
+        champion_id: champion,
+        role: Some("mid"),
+        body: Some(serde_json::to_string(&build).unwrap()),
+    })
+    .unwrap();
+}
+
+#[tokio::test]
+async fn pro_builds_join_both_regions_and_credit_the_source() {
+    let server = MockServer::start().await;
+    let (euw, _) = deps_env(&server, "26.14.1", &[], 1, &[], |repo| {
+        seed_pro(repo, Region::Euw, 103);
+    })
+    .await;
+    let (mut kr, _) = deps_env(&server, "26.14.1", &[], 1, &[], |repo| {
+        seed_pro(repo, Region::Kr, 103);
+    })
+    .await;
+    kr.cfg = Arc::new(kr.cfg.korea().unwrap());
+    let app = router_with(euw, Some(kr));
+
+    // The same answer whichever region the app is set to.
+    for uri in ["/v1/pros/builds/103", "/v1/pros/builds/103?region=kr"] {
+        let (st, _, _, v) = region_get(&app, uri, None, None).await;
+        assert_eq!(st, StatusCode::OK, "{uri}");
+        assert_eq!(v["source"]["name"], "Leaguepedia");
+        assert_eq!(v["source"]["license"], "CC BY-SA 3.0");
+        let games = v["games"].as_array().unwrap();
+        assert_eq!(games.len(), 2, "{v}");
+        assert_eq!(games[0]["region"], "kr");
+        assert!(games[0]["player"].as_str().is_some_and(|p| !p.is_empty()));
+        assert!(!v.to_string().contains("puuid"), "{v}");
+    }
+    let (_, _, _, v) = region_get(&app, "/v1/pros/builds/103?from=euw", None, None).await;
+    assert_eq!(v["games"].as_array().unwrap().len(), 1);
+    assert_eq!(v["games"][0]["region"], "euw");
+    let (_, _, _, v) = region_get(&app, "/v1/pros/builds/103?role=top", None, None).await;
+    assert!(v["games"].as_array().unwrap().is_empty());
+
+    let (st, _, _, v) = region_get(&app, "/v1/pros", None, None).await;
+    assert_eq!(st, StatusCode::OK);
+    assert_eq!(v["source"]["name"], "Leaguepedia");
+    let players = v["players"].as_array().unwrap();
+    assert!(players.len() > 100);
+    // The first account of each region may be the same player's.
+    let games: u64 = players.iter().filter_map(|p| p["games"].as_u64()).sum();
+    assert_eq!(games, 2);
+    assert!(!v.to_string().contains("puuid"));
+
+    for bad in [
+        "/v1/pros/builds/0",
+        "/v1/pros/builds/103?role=nope",
+        "/v1/pros/builds/103?from=na",
+        "/v1/pros/builds/103?limit=0",
+        "/v1/pros/builds/103?limit=101",
+    ] {
+        let (st, ..) = region_get(&app, bad, None, None).await;
+        assert_eq!(st, StatusCode::BAD_REQUEST, "{bad}");
+    }
 }
