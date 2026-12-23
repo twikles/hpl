@@ -50,17 +50,14 @@ interface Props {
   onSearch(id: RiotId): void;
   /** Ouvre le détail d'une partie. */
   onMatch(match: OpenMatch): void;
-  /** Redemande le profil (bouton « Actualiser »). */
-  onRefresh(): void;
 }
 
 /** Tableau de bord : l'historique déjà demandé, le profil, la méta, et la saison importée pour les champions et les rôles. */
-export default function Dashboard({ profile, catalog, source, meta, onNavigate, onSearch, onRefresh, onMatch }: Props) {
+export default function Dashboard({ profile, catalog, source, meta, onNavigate, onSearch, onMatch }: Props) {
   const { queue, setQueue } = useFilters();
   const [role, setRole] = useState<Role | null>(null);
   const history = useRecentWindow(profile.puuid);
-  const [refreshes, setRefreshes] = useState(0);
-  const lp = useLp(profile.puuid, refreshes);
+  const lp = useLp(profile.puuid);
   const account = useActiveAccount().account;
   const puuid = profile.puuid;
   const ready = history.status === "ready" ? history : null;
@@ -100,20 +97,9 @@ export default function Dashboard({ profile, catalog, source, meta, onNavigate, 
   const main = data.champions.top[0] ?? profile.topChampions[0];
   const region = regionLabel(account?.region);
   const year = seasonYear(season.stats?.import.seasonStart);
-  const busy = history.status === "loading" || history.refreshing;
-  const refresh = () => {
-    if (busy) return;
-    onRefresh();
-    history.reload();
-    setRefreshes((n) => n + 1);
-  };
-
   return (
     <>
       <DashTop>
-        <button type="button" className="drefresh" aria-disabled={busy} onClick={refresh}>
-          {t("dash.refresh")}
-        </button>
         <div className="dpills" role="group" aria-label={t("history.filter.queue")}>
           {QUEUE_KEYS.map((q) => (
             <button key={q} type="button" aria-pressed={queue === q} onClick={() => setQueue(q)}>

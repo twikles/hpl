@@ -17,8 +17,10 @@ function renderApp(bridge = fakeBridge(sampleState({ phase: "idle" })), initialT
 }
 
 async function openPlayer(bridge = fakeBridge(sampleState({ phase: "idle" }))) {
-  renderApp(bridge);
-  await userEvent.click(screen.getByRole("button", { name: "Joueur" }));
+  // La page de recherche, sans joueur choisi (on y revient en changeant de compte).
+  renderApp(bridge, "profile");
+  // La carte du compte a lu mon rang : la suite ne vise que le joueur saisi.
+  await screen.findByRole("button", { name: /^Ouvrir le profil de/ });
   return bridge;
 }
 
@@ -72,7 +74,7 @@ describe("Accueil : mon profil", () => {
   it("the Player screen shows the full profile of a searched player", async () => {
     const bridge = renderApp();
     await screen.findByRole("heading", { name: /Lavande/ });
-    await userEvent.click(screen.getByRole("button", { name: "Joueur" }));
+    await userEvent.click(await screen.findByRole("button", { name: /^Ouvrir le profil de/ }));
     await userEvent.type(await screen.findByLabelText("Riot ID d'un ami"), "Mira Belle#0042{enter}");
     expect(await screen.findByRole("heading", { name: /Mira Belle/ })).toBeInTheDocument();
     for (const name of ["Solo/duo", "Flexible", "Courbe de LP"]) {

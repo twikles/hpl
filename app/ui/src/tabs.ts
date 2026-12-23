@@ -73,7 +73,7 @@ export interface TabDef {
 export const TABS = [
   { id: "home", section: "hpl", icon: "dashboard", labelKey: "tab.home", component: Home, usesPlayer: true },
   { id: "selection", section: "game", icon: "swords", labelKey: "tab.selection", component: Selection, usesCatalog: true },
-  { id: "profile", section: "players", icon: "player", labelKey: "tab.profile", component: Profile, usesPlayer: true },
+  { id: "profile", section: "players", icon: "player", labelKey: "tab.profile", component: Profile, usesPlayer: true, hidden: true },
   { id: "history", section: "players", icon: "history", labelKey: "tab.history", component: History, usesPlayer: true },
   { id: "collection", section: "players", icon: "collection", labelKey: "tab.collection", component: Collection, usesCatalog: true },
   { id: "tierlist", section: "hpl", icon: "tierlist", labelKey: "tab.tierlist", component: TierList, usesCatalog: true },

@@ -15,7 +15,7 @@ describe("menu latéral", () => {
     expect(screen.queryByRole("button", { name: "Champion" })).toBeNull();
     const names = (group: string) => within(screen.getByRole("group", { name: group })).getAllByRole("button").map((b) => b.getAttribute("aria-label"));
     expect(names("HPL")).toEqual(["Tableau de bord", "Tier list & Builds", "Classements", "Matchups"]);
-    expect(names("Joueurs")).toEqual(["Joueur", "Historique", "Collection", "Réglages"]);
+    expect(names("Joueurs")).toEqual(["Historique", "Collection", "Réglages"]);
     expect(within(screen.getByRole("group", { name: "Partie" })).getByRole("button", { name: "Sélection" })).toBeInTheDocument();
   });
 
@@ -27,7 +27,7 @@ describe("menu latéral", () => {
   it("marque l'écran actif", () => {
     render(<Sidebar tab="history" onTab={() => {}} />);
     expect(screen.getByRole("button", { name: "Historique" })).toHaveAttribute("aria-current", "page");
-    expect(screen.getByRole("button", { name: "Joueur" })).not.toHaveAttribute("aria-current");
+    expect(screen.queryByRole("button", { name: "Joueur" })).toBeNull();
   });
 
   it("se parcourt aux flèches haut/bas et s'active avec Entrée", async () => {
@@ -48,7 +48,7 @@ describe("menu latéral", () => {
     render(<Sidebar tab="selection" onTab={() => {}} />);
     await userEvent.click(screen.getByRole("button", { name: "Replier le menu" }));
     expect(screen.getByRole("navigation", { name: "Navigation" })).toHaveClass("collapsed");
-    expect(screen.getByRole("button", { name: "Joueur" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Historique" })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Déplier le menu" })).toHaveAttribute("aria-expanded", "false");
   });
 

@@ -40,6 +40,10 @@ const scored = (page: HistoryPage): HistoryPage => ({
 const tiles = () => screen.findByRole("list", { name: "Statistiques récentes" });
 const games = () => screen.findByRole("list", { name: "Dernières parties" });
 
+/** Le profil s'ouvre par le rappel du compte, sous « Tableau de bord ». */
+const openProfile = async () =>
+  userEvent.click(await within(screen.getByRole("navigation", { name: "Navigation" })).findByRole("button", { name: /^Ouvrir le profil de/ }));
+
 describe("tableau de bord", () => {
   it("montre titre, files, huit tuiles, six parties, champions et rôles", async () => {
     const b = idle();
@@ -168,21 +172,20 @@ describe("tableau de bord", () => {
 
   it("la liste d'amis reste sur l'écran Joueur", async () => {
     show();
-    await userEvent.click(screen.getByRole("button", { name: "Joueur" }));
+    await openProfile();
     const card = await screen.findByRole("region", { name: "Amis" });
     expect(await within(card).findByText(/Aucun ami suivi/)).toBeInTheDocument();
   });
 
-  it("« Actualiser » redemande le profil et l'historique sans vider les tuiles", async () => {
+  it("« Recharger » redemande le profil et l'historique, sans bouton « Actualiser »", async () => {
     const b = show();
     await tiles();
     const [profiles, pages] = [b.getProfile.mock.calls.length, b.getHistory.mock.calls.length];
-    b.getHistory.mockImplementation(() => new Promise(() => {}));
-    await userEvent.click(screen.getByRole("button", { name: "Actualiser" }));
-    expect(b.getProfile.mock.calls.length).toBe(profiles + 1);
-    expect(b.getHistory.mock.calls.length).toBe(pages + 1);
-    expect(screen.getByRole("list", { name: "Statistiques récentes" })).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Actualiser" })).toHaveAttribute("aria-disabled", "true");
+    expect(screen.queryByRole("button", { name: "Actualiser" })).toBeNull();
+    await userEvent.click(screen.getByRole("button", { name: "Recharger l'écran" }));
+    await tiles();
+    expect(b.getProfile.mock.calls.length).toBeGreaterThan(profiles);
+    expect(b.getHistory.mock.calls.length).toBeGreaterThan(pages);
   });
 
   it("badge de poste sur chaque partie, et pas de badge de région quand elle est inconnue", async () => {

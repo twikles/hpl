@@ -89,7 +89,6 @@ export default function Live({ player, catalog, onSearch, onNavigate, onSettings
   const bridge = useBridge();
   const puuid = player.status === "ready" ? player.profile?.puuid : undefined;
   const [load, setLoad] = useState<Load>({ status: "loading" });
-  const [nonce, setNonce] = useState(0);
   // Numéro de la requête en cours : une réponse plus ancienne que la dernière est ignorée.
   const seq = useRef(0);
   const refresh = useCallback(
@@ -128,7 +127,7 @@ export default function Live({ player, catalog, onSearch, onNavigate, onSettings
       clearInterval(timer);
       seq.current++;
     };
-  }, [bridge, puuid, refresh, nonce]);
+  }, [bridge, puuid, refresh]);
 
   const open = (p: LiveParticipant) => {
     if (!p.riotId) return;
@@ -198,13 +197,7 @@ export default function Live({ player, catalog, onSearch, onNavigate, onSettings
   }
   return (
     <main className="page live" aria-label={t("live.title")}>
-      <PageHead icon={<Icon name="live" size={22} />} title={t("live.title")} subtitle={t("page.live.sub")}>
-        {puuid && (
-          <button type="button" className="seg" onClick={() => (load.status === "ready" ? refresh(puuid, false) : setNonce((n) => n + 1))}>
-            {t("live.refresh")}
-          </button>
-        )}
-      </PageHead>
+      <PageHead icon={<Icon name="live" size={22} />} title={t("live.title")} subtitle={t("page.live.sub")} />
       {body}
     </main>
   );

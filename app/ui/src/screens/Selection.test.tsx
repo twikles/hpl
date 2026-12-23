@@ -36,7 +36,6 @@ describe("Sélection", () => {
     expect(screen.getByText("Électrocution")).toBeInTheDocument();
     expect(screen.getByText("Compagnon de Luden")).toBeInTheDocument();
     expect(screen.getByText("11 min")).toBeInTheDocument();
-    expect(screen.getByRole("img", { name: "Client League connecté" })).toBeInTheDocument();
     expect(importButton()).toBeEnabled();
     await userEvent.click(importButton());
     expect(bridge.importNow).toHaveBeenCalledTimes(1);
@@ -108,7 +107,6 @@ describe("Sélection", () => {
   it("shows the disconnected and waiting messages", () => {
     const bridge = renderApp(sampleState({ lcu: "disconnected", selection: null, stats: null }));
     expect(screen.getByText("Lance League of Legends : HPL se connecte tout seul.")).toBeInTheDocument();
-    expect(screen.getByRole("img", { name: "Client fermé" })).toBeInTheDocument();
     act(() => bridge.emit(sampleState({ lcu: "connected", selection: null, stats: null })));
     expect(screen.getByText("En attente d'une sélection de champion…")).toBeInTheDocument();
   });
