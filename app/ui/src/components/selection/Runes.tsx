@@ -6,6 +6,8 @@ import type { ChampionStats } from "../../generated/ChampionStats";
 import type { Skill } from "../../generated/Skill";
 import { t } from "../../i18n";
 import GameIcon from "../GameIcon";
+import { SkillIcon } from "../SkillGrid";
+import TreeRow from "../TreeRow";
 
 export function Imported({ on }: { on: boolean }) {
   return on ? <span className="sx-imported">{t("draft.imported")}</span> : null;
@@ -36,7 +38,10 @@ function Skills({ stats, kit }: { stats: ChampionStats; kit: Ability[] }) {
       <div className="sx-levels" role="img" aria-label={t("skills.aria", { path: path.join(" ") })}>
         {KEYS.map((k) => (
           <div key={k}>
-            <span>{k}</span>
+            <span>
+              <SkillIcon ability={kit.find((a) => a.key === k)} />
+              {k}
+            </span>
             {path.map((s, i) => (
               <span key={i} className={s === k ? "on" : undefined}>
                 {s === k ? i + 1 : ""}
@@ -100,8 +105,9 @@ export default function Runes({ state, stats, catalog, kit, onRetry }: Props) {
     for (const id of perks) if (!rows.some((r) => r.includes(id))) rows.push([id]);
     return (
       <div className={primary ? "sx-tree primary" : "sx-tree"}>
+        <TreeRow chosen={style} catalog={catalog} icon={icon} />
         <h4>
-          <GameIcon src={icon(style)} fallback={null} />
+          {!catalog?.runeTrees?.length && <GameIcon src={icon(style)} fallback={null} />}
           {name(style)}
         </h4>
         {rows.map((row, i) => (

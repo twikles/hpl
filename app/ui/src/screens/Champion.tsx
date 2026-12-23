@@ -11,7 +11,7 @@ import Souls from "../components/champion/Souls";
 import TopPlayers from "../components/champion/TopPlayers";
 import ModeStats from "../components/champion/ModeStats";
 import Matchups, { edge, isAllRanks, stepNote, tooFew } from "../components/champion/Matchups";
-import { Averages, Tables } from "../components/champion/Tables";
+import { AllRunes, Averages, SlotItems, Tables } from "../components/champion/Tables";
 import { statLabel } from "../components/home/stat-labels";
 import EmptyBox from "../components/page/EmptyBox";
 import Grade from "../components/page/Grade";
@@ -337,6 +337,9 @@ export default function Champion({ state, catalog, championId, championRole, fro
               </div>
             </div>
           )}
+
+          {details && <SlotItems details={details} catalog={catalog} />}
+          {details && <AllRunes details={details} catalog={catalog} />}
 
           {role !== null && <Souls data={souls} />}
           {role !== null && (
