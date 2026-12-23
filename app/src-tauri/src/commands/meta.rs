@@ -180,11 +180,14 @@ pub async fn get_counters(
         None => None,
     };
     let draft = core.state.borrow().draft.clone();
+    // Le pool reste sur ce PC : il ne sert qu'ici, après la réponse.
+    let settings = core.settings.read().unwrap_or_else(|e| e.into_inner());
     Ok(advice(
         &response,
         draft.as_ref(),
         pickable.as_deref(),
         &recent,
+        &settings.champion_pool,
     ))
 }
 

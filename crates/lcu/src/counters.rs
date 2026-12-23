@@ -3,7 +3,8 @@
 //! sélectionné ni importé.
 
 use hpl_shared::{
-    my_champions, select_counters, ChampionSummary, CounterAdvice, CountersResponse, Draft,
+    my_champions, select_counters, ChampionPool, ChampionSummary, CounterAdvice, CountersResponse,
+    Draft,
 };
 use serde_json::Value;
 
@@ -31,12 +32,14 @@ pub async fn pickable_champions(client: &LcuClient) -> Option<Vec<u32>> {
 }
 
 /// Le conseil à afficher : `recent` sont les champions des parties récentes
-/// du joueur (profil), `pickable` ceux que le client propose.
+/// du joueur (profil), `pickable` ceux que le client propose. Les champions
+/// « à soi » sont le `pool` du rôle s'il y en a un, sinon les récents.
 pub fn advice(
     response: &CountersResponse,
     draft: Option<&Draft>,
     pickable: Option<&[u32]>,
     recent: &[ChampionSummary],
+    pool: &ChampionPool,
 ) -> CounterAdvice {
     // Bannis et choix verrouillés ; un survol ne prend pas le champion.
     let mut excluded = vec![response.champion_id];
@@ -52,10 +55,14 @@ pub fn advice(
             }
         }
     }
+    let mine = match pool.of(response.role) {
+        [] => my_champions(recent),
+        chosen => chosen.to_vec(),
+    };
     CounterAdvice {
         opponent_id: response.champion_id,
         role: response.role,
-        picks: select_counters(&response.duels, &excluded, pickable, &my_champions(recent)),
+        picks: select_counters(&response.duels, &excluded, pickable, &mine),
         locked: mine_locked
             .and_then(|id| response.duels.iter().find(|d| d.champion_id == id))
             .copied(),
@@ -105,7 +112,13 @@ mod tests {
             enemies: vec![pick(1, false, false)],
             ..Draft::default()
         };
-        let a = advice(&response(), Some(&draft), Some(&[2, 3, 4, 5]), &[]);
+        let a = advice(
+            &response(),
+            Some(&draft),
+            Some(&[2, 3, 4, 5]),
+            &[],
+            &ChampionPool::default(),
+        );
         let ids: Vec<u32> = a.picks.iter().map(|p| p.duel.champion_id).collect();
         assert_eq!(ids, [4, 5]);
         assert!(a.owned_checked);
@@ -118,7 +131,13 @@ mod tests {
             allies: vec![pick(6, true, false)],
             ..Draft::default()
         };
-        let a = advice(&response(), Some(&draft), None, &[]);
+        let a = advice(
+            &response(),
+            Some(&draft),
+            None,
+            &[],
+            &ChampionPool::default(),
+        );
         assert_eq!(a.locked.map(|d| (d.champion_id, d.wins)), Some((6, 40)));
         assert!(!a.owned_checked);
         // Un survol n'est pas un verrouillage.
@@ -126,7 +145,17 @@ mod tests {
             allies: vec![pick(6, true, true)],
             ..Draft::default()
         };
-        assert_eq!(advice(&response(), Some(&draft), None, &[]).locked, None);
+        assert_eq!(
+            advice(
+                &response(),
+                Some(&draft),
+                None,
+                &[],
+                &ChampionPool::default()
+            )
+            .locked,
+            None
+        );
     }
 
     #[test]
@@ -140,13 +169,52 @@ mod tests {
             deaths: 0,
             assists: 0,
         };
-        let a = advice(&response(), None, None, &[played(5, 2), played(4, 1)]);
+        let a = advice(
+            &response(),
+            None,
+            None,
+            &[played(5, 2), played(4, 1)],
+            &ChampionPool::default(),
+        );
         let picks: Vec<(u32, bool)> = a
             .picks
             .iter()
             .map(|p| (p.duel.champion_id, p.mine))
             .collect();
         assert_eq!(picks, [(5, true), (2, false), (3, false)]);
+    }
+
+    #[test]
+    fn the_pool_of_the_role_replaces_the_recent_champions() {
+        let played = ChampionSummary {
+            champion_id: 5,
+            champion_name: String::new(),
+            games: 9,
+            wins: 0,
+            kills: 0,
+            deaths: 0,
+            assists: 0,
+        };
+        let mine = |pool: &ChampionPool| -> Vec<u32> {
+            advice(&response(), None, None, std::slice::from_ref(&played), pool)
+                .picks
+                .iter()
+                .filter(|p| p.mine)
+                .map(|p| p.duel.champion_id)
+                .collect()
+        };
+        // La réponse porte sur le milieu : seul ce pool compte.
+        let pool = ChampionPool {
+            mid: vec![4],
+            top: vec![2],
+            ..ChampionPool::default()
+        };
+        assert_eq!(mine(&pool), [4]);
+        let other_role = ChampionPool {
+            top: vec![2],
+            ..ChampionPool::default()
+        };
+        assert_eq!(mine(&other_role), [5], "no pool for the role: recent ones");
     }
 
     #[test]
