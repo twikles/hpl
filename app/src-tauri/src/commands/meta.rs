@@ -4,10 +4,11 @@ use crate::Core;
 use hpl_lcu::counters::{advice, pickable_champions};
 use hpl_lcu::{discover_credentials, LcuClient};
 use hpl_shared::{
-    Ability, ChampionDetails, ChampionPlayers, ChampionRotation, ChampionSouls, ChampionStats, ModeChampionStats, ModeTierList,
+    Ability, ChampionDetails, ChampionPlayers, ChampionRotation, ChampionSouls, ChampionStats,
     ChampionSummary, ChampionSynergies, ChampionTrend, CounterAdvice, DuoResponse, HomeResponse,
-    LadderResponse, LiveDetails, LiveGame, MatchupsResponse, PatchChanges, ProfileErrorKind,
-    RankAverages, SeasonImport, SeasonStats, StudioResponse, TierListResponse,
+    LadderResponse, LiveDetails, LiveGame, MatchupsResponse, ModeChampionStats, ModeTierList,
+    PatchChanges, ProfileErrorKind, RankAverages, SeasonImport, SeasonStats, StudioResponse,
+    TierListResponse,
 };
 use tauri::State;
 
