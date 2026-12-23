@@ -62,6 +62,7 @@ struct Flags {
     dir: PathBuf,
     stamp: Stamp,
     dead: Arc<AtomicBool>,
+    broken: Arc<AtomicBool>,
 }
 
 struct Segment {
@@ -180,6 +181,7 @@ impl GraphicsCaptureApiHandler for Handler {
             }
         };
         if !healthy {
+            self.flags.broken.store(true, Ordering::Relaxed);
             self.flags.dead.store(true, Ordering::Relaxed);
             control.stop();
         }
@@ -197,6 +199,7 @@ impl GraphicsCaptureApiHandler for Handler {
 pub struct Recorder {
     control: Option<CaptureControl<Handler, Error>>,
     dead: Arc<AtomicBool>,
+    broken: Arc<AtomicBool>,
 }
 
 // The app shares it between its threads.
@@ -210,7 +213,9 @@ impl Recorder {
     pub fn start(dir: &Path) -> Result<Recorder, String> {
         std::fs::create_dir_all(dir).map_err(|e| e.to_string())?;
         let dead = Arc::new(AtomicBool::new(false));
+        let broken = Arc::new(AtomicBool::new(false));
         let flags = Flags {
+            broken: broken.clone(),
             dir: dir.to_path_buf(),
             stamp: now(),
             dead: dead.clone(),
@@ -235,6 +240,7 @@ impl Recorder {
             Ok(Ok(control)) => Ok(Recorder {
                 control: Some(control),
                 dead,
+                broken,
             }),
             Ok(Err(e)) => Err(e),
             Err(_) => Err("panique au démarrage de la capture".to_string()),
@@ -244,6 +250,11 @@ impl Recorder {
     pub fn alive(&self) -> bool {
         !self.dead.load(Ordering::Relaxed)
             && self.control.as_ref().is_some_and(|c| !c.is_finished())
+    }
+
+    /// The capture stopped on an error, not because its window closed.
+    pub fn broken(&self) -> bool {
+        self.broken.load(Ordering::Relaxed)
     }
 
     /// Stops and finalises the last file. Blocks until it is written.

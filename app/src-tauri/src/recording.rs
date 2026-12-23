@@ -40,6 +40,15 @@ impl Session {
             .is_some_and(Recorder::alive)
     }
 
+    /// La capture s'est arrêtée sur une erreur (pas sur la fin du jeu).
+    fn broken(&self) -> bool {
+        self.recorder
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .as_ref()
+            .is_some_and(Recorder::broken)
+    }
+
     fn state(&self) -> RecordingState {
         *self.state.lock().unwrap_or_else(|e| e.into_inner())
     }
@@ -140,6 +149,7 @@ pub fn spawn(app: AppHandle) {
                 clock_running,
                 block,
                 capturing,
+                broken: app.state::<Session>().broken(),
             });
             match action {
                 Action::Start => {
