@@ -9,6 +9,8 @@ test("montre seulement les objets, avec ceux déjà achetés", () => {
     <OverlayView
       state={{
         championName: "Caitlyn",
+        missingGold: 450,
+        matchups: [{ role: "adc", allyName: "Caitlyn", allyIcon: "", enemyName: "Ashe", enemyIcon: "", diff: -600, mine: true }],
         start: [],
         build: [item(1, "Bottes", true)],
         counters: [{ item: item(2, "Anti-soin"), reason: "1 soigneur en face" }],
@@ -18,6 +20,7 @@ test("montre seulement les objets, avec ceux déjà achetés", () => {
   expect(screen.queryByText("Caitlyn")).toBeNull();
   expect(screen.getByText("Anti-soin")).toBeTruthy();
   expect(screen.queryByText("Prochain")).toBeNull();
+  expect(screen.getByText("-600")).toBeTruthy();
   expect(screen.getByText("Bottes, acheté")).toBeTruthy();
   expect(screen.queryByText("1 soigneur en face")).toBeNull();
 });

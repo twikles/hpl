@@ -3,6 +3,8 @@
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
+use crate::Role;
+
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Eq, TS)]
 #[serde(rename_all = "camelCase")]
 #[ts(export, export_to = "../../../app/ui/src/generated/")]
@@ -24,6 +26,22 @@ pub struct OverlayCounter {
     pub reason: String,
 }
 
+/// Écart de valeur d'objets entre les deux joueurs d'un même poste.
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Eq, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export, export_to = "../../../app/ui/src/generated/")]
+pub struct OverlayMatchup {
+    pub role: Role,
+    pub ally_name: String,
+    pub ally_icon: String,
+    pub enemy_name: String,
+    pub enemy_icon: String,
+    /// Positif : l'allié a plus d'or en objets. Une estimation : le jeu ne
+    /// donne pas l'or non dépensé des autres joueurs.
+    pub diff: i32,
+    pub mine: bool,
+}
+
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Eq, Default, TS)]
 #[serde(rename_all = "camelCase")]
 #[ts(export, export_to = "../../../app/ui/src/generated/")]
@@ -33,4 +51,8 @@ pub struct OverlayState {
     pub start: Vec<OverlayItem>,
     pub build: Vec<OverlayItem>,
     pub counters: Vec<OverlayCounter>,
+    /// Or qui manque pour le prochain objet du build (composants possédés
+    /// déduits) ; `null` sans prochain objet ou sans prix.
+    pub missing_gold: Option<u32>,
+    pub matchups: Vec<OverlayMatchup>,
 }

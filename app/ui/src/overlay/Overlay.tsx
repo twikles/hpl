@@ -9,6 +9,7 @@ import { t } from "../i18n";
 import "./overlay.css";
 
 const gold = new Intl.NumberFormat("fr-FR");
+const signed = new Intl.NumberFormat("fr-FR", { signDisplay: "exceptZero" });
 
 /** Tuile d'un objet : icône seule, prix dessous. Le nom reste lisible par les lecteurs d'écran. */
 function Tile({ item, next, small }: { item: OverlayItem; next?: boolean; small?: boolean }) {
@@ -59,6 +60,9 @@ export function OverlayView({ state }: { state: OverlayState }) {
         {next && (
           <p className="ov-buy">
             <span>{t("overlay.next")}</span> {next.name}
+            {state.missingGold !== null && (
+              <strong>{state.missingGold > 0 ? t("overlay.missing", { gold: gold.format(state.missingGold) }) : t("overlay.ready")}</strong>
+            )}
           </p>
         )}
       </section>
@@ -68,6 +72,24 @@ export function OverlayView({ state }: { state: OverlayState }) {
             <h2>{t("overlay.counters")}</h2>
           </div>
           <ul className="ov-path">{state.counters.map((c) => <Tile key={c.item.id} item={c.item} />)}</ul>
+        </section>
+      )}
+      {state.matchups.length > 0 && (
+        <section className="ov-row" aria-label={t("overlay.matchups")}>
+          <div className="ov-title">
+            <h2>{t("overlay.matchups")}</h2>
+            <small className="muted">{t("overlay.estimate")}</small>
+          </div>
+          <ul className="ov-matchups">
+            {state.matchups.map((m) => (
+              <li key={m.role} className={m.mine ? "ov-mine" : undefined}>
+                <GameIcon src={m.allyIcon} className="ov-face" fallback={<span className="ov-face" />} />
+                <span className="sr-only">{m.allyName} / {m.enemyName}</span>
+                <span className={m.diff < 0 ? "ov-diff ov-behind" : "ov-diff"}>{signed.format(m.diff)}</span>
+                <GameIcon src={m.enemyIcon} className="ov-face" fallback={<span className="ov-face" />} />
+              </li>
+            ))}
+          </ul>
         </section>
       )}
     </main>

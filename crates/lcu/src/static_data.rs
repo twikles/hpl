@@ -94,6 +94,8 @@ pub struct StaticData {
     spell_images: HashMap<u32, String>,
     rune_trees: Vec<RuneTree>,
     item_gold: HashMap<u32, u32>,
+    /// Item id → direct components.
+    item_from: HashMap<u32, Vec<u32>>,
     item_texts: HashMap<u32, String>,
 }
 
@@ -270,6 +272,17 @@ impl StaticData {
             .iter()
             .filter_map(|(id, v)| Some((*id, u32::try_from(v["gold"]["total"].as_u64()?).ok()?)))
             .collect();
+        let item_from = item_numbers
+            .iter()
+            .filter_map(|(id, v)| {
+                let from = v["from"]
+                    .as_array()?
+                    .iter()
+                    .filter_map(|c| c.as_str()?.parse().ok())
+                    .collect();
+                Some((*id, from))
+            })
+            .collect();
         let item_texts = item_numbers
             .iter()
             .filter_map(|(id, v)| Some((*id, plain_text(v["description"].as_str()?))))
@@ -301,6 +314,7 @@ impl StaticData {
             spell_images,
             rune_trees,
             item_gold,
+            item_from,
             item_texts,
         }
     }
@@ -360,6 +374,33 @@ impl StaticData {
     /// Name and image URL of an item Data Dragon knows.
     pub fn item_price(&self, id: u32) -> u32 {
         self.item_gold.get(&id).copied().unwrap_or(0)
+    }
+
+    /// Gold still to pay for `id` with `inventory`: owned components (at any
+    /// depth) are deducted, each one once.
+    pub fn item_cost_left(&self, id: u32, inventory: &[u32]) -> u32 {
+        fn owned_value(data: &StaticData, id: u32, left: &mut Vec<u32>, depth: u8) -> u32 {
+            let mut value = 0;
+            for &part in data.item_from.get(&id).into_iter().flatten() {
+                if let Some(i) = left.iter().position(|&x| x == part) {
+                    left.swap_remove(i);
+                    value += data.item_price(part);
+                } else if depth < 4 {
+                    value += owned_value(data, part, left, depth + 1);
+                }
+            }
+            value
+        }
+        let owned = owned_value(self, id, &mut inventory.to_vec(), 0);
+        self.item_price(id).saturating_sub(owned)
+    }
+
+    pub fn champion_image(&self, id: u32) -> Option<String> {
+        let c = self.champions.get(&id)?;
+        Some(format!(
+            "{IMAGE_BASE}/cdn/{}/img/champion/{}.png",
+            self.version, c.key
+        ))
     }
 
     pub fn item(&self, id: u32) -> Option<(String, String)> {
