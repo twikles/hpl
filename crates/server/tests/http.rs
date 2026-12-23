@@ -1148,6 +1148,48 @@ async fn loading_route_serves_the_screen_behind_the_key() {
 }
 
 #[tokio::test]
+async fn live_route_guesses_the_lanes_from_the_stored_games() {
+    let server = MockServer::start().await;
+    let players: Vec<_> = (0..5u32)
+        .map(|i| {
+            json!({"championId": 100 + i, "profileIconId": 1, "bot": false, "teamId": 100,
+                "puuid": format!("p{i}"), "spell1Id": 4, "spell2Id": if i == 2 { 11 } else { 7 }})
+        })
+        .collect();
+    let mut body = live_body();
+    body["mapId"] = json!(11);
+    body["participants"] = json!(players);
+    Mock::given(method("GET"))
+        .and(path("/lol/spectator/v5/active-games/by-summoner/puuid-0"))
+        .respond_with(ResponseTemplate::new(200).set_body_json(body))
+        .mount(&server)
+        .await;
+    let app = app_on(&server, "26.10.1", &["s"], 10, |r| {
+        for (champ, role) in [
+            (100, Role::Support),
+            (101, Role::Top),
+            (103, Role::Mid),
+            (104, Role::Adc),
+        ] {
+            let mut row = build("26.10", champ, role, 0);
+            row.match_id = format!("lane-{champ}");
+            r.insert_match(&row.match_id.clone(), "26.10", Tier::Gold, 1, &[row], &[])
+                .unwrap();
+        }
+    })
+    .await;
+    let (st, v) = get(&app, "/v1/live/puuid-0", Some("s")).await;
+    assert_eq!(st, StatusCode::OK, "{v}");
+    let roles: Vec<&Value> = v["participants"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|p| &p["role"])
+        .collect();
+    assert_eq!(roles, ["support", "top", "jungle", "mid", "adc"]);
+}
+
+#[tokio::test]
 async fn live_route_errors() {
     let server = MockServer::start().await;
     Mock::given(method("GET"))

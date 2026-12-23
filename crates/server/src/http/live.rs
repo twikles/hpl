@@ -5,10 +5,13 @@ use axum::http::StatusCode;
 use axum::response::Response;
 use axum::routing::get;
 use axum::{Json, Router};
-use hpl_shared::{LiveDetails, LiveGame, LoadingScreen};
+use std::collections::HashMap;
 
-use super::{bad_request, error_with_message, AppDeps};
-use crate::live::LiveError;
+use hpl_shared::{Bracket, LiveDetails, LiveGame, LoadingScreen};
+
+use super::meta::known_patches;
+use super::{bad_request, error_with_message, ApiError, AppDeps};
+use crate::live::{roles, LiveError};
 
 pub fn routes() -> Router<AppDeps> {
     Router::new()
@@ -67,7 +70,25 @@ async fn live(
     } else {
         deps.live.game(&puuid).await
     };
-    found.map(|g| Json((*g).clone())).map_err(live_error)
+    let mut game = (*found.map_err(live_error)?).clone();
+    let repo = deps.repo.clone();
+    // The lanes are a bonus: without them the game is still served.
+    let lanes = tokio::task::spawn_blocking(move || {
+        let patch = known_patches(&repo)?.into_iter().next().unwrap_or_default();
+        let picks = repo.patch_figures(&patch, Bracket::All, None)?.picks;
+        Ok::<_, ApiError>(
+            picks
+                .into_iter()
+                .map(|p| ((p.champion_id, p.role), p.games))
+                .collect::<HashMap<_, _>>(),
+        )
+    })
+    .await;
+    match lanes {
+        Ok(Ok(games)) => roles::fill(&mut game, &games),
+        _ => tracing::warn!("voies probables non calculées"),
+    }
+    Ok(Json(game))
 }
 
 async fn players(
