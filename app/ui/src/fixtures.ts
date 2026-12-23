@@ -4,6 +4,8 @@ import type { Draft } from "./generated/Draft";
 import type { Ability } from "./generated/Ability";
 import type { ChampionDetails } from "./generated/ChampionDetails";
 import type { ChampionSouls } from "./generated/ChampionSouls";
+import type { ModeChampionStats } from "./generated/ModeChampionStats";
+import type { ModeTierList } from "./generated/ModeTierList";
 import type { ChampionSynergies } from "./generated/ChampionSynergies";
 import type { DuoResponse } from "./generated/DuoResponse";
 import type { Recap } from "./generated/Recap";
@@ -811,6 +813,44 @@ export const sampleStudio = (over: Partial<StudioResponse> = {}): StudioResponse
 };
 
 /** Joueurs inventés ; le second sans nom connu. */
+export const sampleModeTierList = (over: Partial<ModeTierList> = {}): ModeTierList => ({
+  mode: "aram",
+  patch: "26.10",
+  role: null,
+  matches: 4200,
+  sinceMs: Date.UTC(2026, 4, 14),
+  minGames: 100,
+  champions: [
+    { championId: 22, games: 410, wins: 221, presence: 0.098, pentas: 6 },
+    { championId: 99, games: 385, wins: 196, presence: 0.092, pentas: 1 },
+    { championId: 103, games: 240, wins: 113, presence: 0.057, pentas: 2 },
+  ],
+  ...over,
+});
+
+export const sampleModeChampion = (over: Partial<ModeChampionStats> = {}): ModeChampionStats => ({
+  mode: "aram",
+  patch: "26.10",
+  championId: 22,
+  role: null,
+  matches: 4200,
+  sinceMs: Date.UTC(2026, 4, 14),
+  games: 410,
+  wins: 221,
+  presence: 0.098,
+  pentas: 6,
+  lowData: false,
+  minGames: 100,
+  minChoiceGames: 30,
+  finalItems: [
+    { ids: [6672], games: 260, wins: 147 },
+    { ids: [3006], games: 231, wins: 122 },
+  ],
+  keystones: [{ ids: [8008], games: 305, wins: 168 }],
+  spells: [{ ids: [4, 32], games: 290, wins: 160 }],
+  ...over,
+});
+
 export const sampleChampionPlayers = (over: Partial<ChampionPlayers> = {}): ChampionPlayers => ({
   championId: 103, minGames: 10, total: 2,
   players: [

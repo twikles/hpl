@@ -75,6 +75,8 @@ export type FakeBridge = Bridge & {
   getChampionDetails: ReturnType<typeof vi.fn<Bridge["getChampionDetails"]>>;
   getChampionSynergies: ReturnType<typeof vi.fn<Bridge["getChampionSynergies"]>>;
   getChampionSouls: ReturnType<typeof vi.fn<Bridge["getChampionSouls"]>>;
+  getModeTierList: ReturnType<typeof vi.fn<Bridge["getModeTierList"]>>;
+  getModeChampion: ReturnType<typeof vi.fn<Bridge["getModeChampion"]>>;
   getStudio: ReturnType<typeof vi.fn<Bridge["getStudio"]>>;
   getChampionPlayers: ReturnType<typeof vi.fn<Bridge["getChampionPlayers"]>>;
   getOtps: ReturnType<typeof vi.fn<Bridge["getOtps"]>>;
@@ -202,6 +204,8 @@ export function fakeBridge(
     getChampionDetails: vi.fn(() => Promise.reject("not_found")),
     getChampionSynergies: vi.fn(() => Promise.reject("not_found")),
     getChampionSouls: vi.fn(() => Promise.reject("not_found")),
+    getModeTierList: vi.fn(() => Promise.reject("not_found")),
+    getModeChampion: vi.fn(() => Promise.reject("not_found")),
     getStudio: vi.fn(() => Promise.reject("not_found")),
     getChampionPlayers: vi.fn(() => Promise.reject("not_found")),
     getOtps: vi.fn(() => Promise.reject("not_found")),
