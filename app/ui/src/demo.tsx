@@ -353,14 +353,20 @@ const demo: Bridge = {
   getChampionKit: () => wait(100, sampleKit().map((a) => ({ ...a, image: a.key === "P" ? `${DD}/champion/Ahri.png` : `${DD}/spell/Ahri${a.key}.png` }))),
   getChampionPatches: () => Promise.reject("not_found"),
   // `?duels=slow|none|fail` : chargement, aucune donnée, serveur en erreur.
-  getChampionMatchups: (championId) => {
+  getChampionMatchups: (championId, _role, _tier, _max, widen) => {
     const mode = params.get("duels");
     if (mode === "slow") return new Promise<never>(() => {});
     if (mode === "none") return Promise.reject("not_found");
     if (mode === "fail") return Promise.reject("unreachable");
     const all = demoMatchups();
     const other = (m: { opponentId: number }) => m.opponentId !== championId;
-    return wait(200, { ...all, championId, matchups: all.matchups.filter(other), best: all.best.filter(other), worst: all.worst.filter(other) });
+    const kept = { ...all, championId, matchups: all.matchups.filter(other), best: all.best.filter(other), worst: all.worst.filter(other) };
+    if (!widen) return wait(200, kept);
+    // Élargi : chaque duel dit à quelle étape il a assez de parties.
+    const steps = ["tier", "allRanks", "twoPatches"] as const;
+    const stepOf = new Map(kept.matchups.map((m, i) => [m.opponentId, steps[i % steps.length]]));
+    const label = (list: typeof kept.matchups) => list.map((m) => ({ ...m, step: stepOf.get(m.opponentId) }));
+    return wait(200, { ...kept, matchups: label(kept.matchups), best: label(kept.best), worst: label(kept.worst) });
   },
   // `?counters=none|one|fail|slow` pour les états du bloc des contres.
   getCounters: (opponentId, role) => {

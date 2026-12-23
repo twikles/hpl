@@ -13,15 +13,25 @@ pub const TOP: usize = 5;
 /// sorted by win rate (best first, ties by games then opponent id); `best`
 /// holds the first [`TOP`] above 50 %, `worst` the last [`TOP`] below 50 %.
 pub fn build(duels: &[DuelCount]) -> (Vec<Matchup>, Vec<Matchup>, Vec<Matchup>) {
-    let mut all: Vec<Matchup> = duels
-        .iter()
-        .filter(|d| d.games >= MIN_PAIR_GAMES)
-        .map(|d| Matchup {
-            opponent_id: d.opponent_id,
-            games: u32::try_from(d.games).unwrap_or(u32::MAX),
-            win_rate: d.wins as f64 / d.games as f64,
-        })
-        .collect();
+    ranked(
+        duels
+            .iter()
+            .filter(|d| d.games >= MIN_PAIR_GAMES)
+            .map(|d| matchup(d.opponent_id, d.games, d.wins, None))
+            .collect(),
+    )
+}
+
+fn matchup(opponent_id: u32, games: u64, wins: u64, step: Option<CounterStep>) -> Matchup {
+    Matchup {
+        opponent_id,
+        games: u32::try_from(games).unwrap_or(u32::MAX),
+        win_rate: wins as f64 / games.max(1) as f64,
+        step,
+    }
+}
+
+fn ranked(mut all: Vec<Matchup>) -> (Vec<Matchup>, Vec<Matchup>, Vec<Matchup>) {
     all.sort_by(|a, b| {
         b.win_rate
             .total_cmp(&a.win_rate)
@@ -44,26 +54,32 @@ pub fn build(duels: &[DuelCount]) -> (Vec<Matchup>, Vec<Matchup>, Vec<Matchup>) 
     (all, best, worst)
 }
 
+/// The first widening step at which a duel has enough games, with its
+/// `(games, wins)`.
+fn first_step(c: &CounterCount, tier_is_all: bool) -> Option<((u64, u64), CounterStep)> {
+    let (count, step) = [
+        (c.tier, CounterStep::Tier),
+        (c.all_ranks, CounterStep::AllRanks),
+        (c.two_patches, CounterStep::TwoPatches),
+    ]
+    .into_iter()
+    .find(|((games, _), _)| *games >= u64::from(COUNTER_MIN_GAMES))?;
+    // With every rank chosen, the first step is not "your rank".
+    let step = match step {
+        CounterStep::Tier if tier_is_all => CounterStep::AllRanks,
+        other => other,
+    };
+    Some((count, step))
+}
+
 /// Every duel reaching the counters' threshold, each at the first step where
 /// it does, ranked by corrected rate (the screen picks among them).
 pub fn counters(counts: &[CounterCount], tier_is_all: bool) -> Vec<CounterDuel> {
-    let need = u64::from(COUNTER_MIN_GAMES);
+    let short = |n: u64| u32::try_from(n).unwrap_or(u32::MAX);
     let mut all: Vec<CounterDuel> = counts
         .iter()
         .filter_map(|c| {
-            let ((games, wins), step) = [
-                (c.tier, CounterStep::Tier),
-                (c.all_ranks, CounterStep::AllRanks),
-                (c.two_patches, CounterStep::TwoPatches),
-            ]
-            .into_iter()
-            .find(|((games, _), _)| *games >= need)?;
-            // With every rank chosen, the first step is not "your rank".
-            let step = match step {
-                CounterStep::Tier if tier_is_all => CounterStep::AllRanks,
-                other => other,
-            };
-            let short = |n: u64| u32::try_from(n).unwrap_or(u32::MAX);
+            let ((games, wins), step) = first_step(c, tier_is_all)?;
             Some(CounterDuel::new(
                 c.champion_id,
                 short(games),
@@ -79,6 +95,23 @@ pub fn counters(counts: &[CounterCount], tier_is_all: bool) -> Vec<CounterDuel> 
             .then(a.champion_id.cmp(&b.champion_id))
     });
     all
+}
+
+/// Like [`build`] with each duel widened step by step. `counts` are those of
+/// the opponents: the champion won the games they did not.
+pub fn build_widened(
+    counts: &[CounterCount],
+    tier_is_all: bool,
+) -> (Vec<Matchup>, Vec<Matchup>, Vec<Matchup>) {
+    ranked(
+        counts
+            .iter()
+            .filter_map(|c| {
+                let ((games, lost), step) = first_step(c, tier_is_all)?;
+                Some(matchup(c.champion_id, games, games - lost, Some(step)))
+            })
+            .collect(),
+    )
 }
 
 #[cfg(test)]

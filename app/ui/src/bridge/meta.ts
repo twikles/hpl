@@ -54,7 +54,8 @@ export interface MetaBridge {
   /** Courbe du champion patch par patch (`GET /v1/champion/{id}/patches`) ; rejette `not_found` si inconnu. */
   getChampionPatches(championId: number, role: string | null, tier: string | null, max: string | null): Promise<ChampionTrend>;
   /** Duels de voie du champion (`GET /v1/champion/{id}/matchups`) ; rejette `not_found` sans données. */
-  getChampionMatchups(championId: number, role: string | null, tier: string | null, max: string | null): Promise<MatchupsResponse>;
+  /** `widen` : les duels trop courts sont élargis et portent leur étape. */
+  getChampionMatchups(championId: number, role: string | null, tier: string | null, max: string | null, widen?: boolean): Promise<MatchupsResponse>;
   /** Contres à montrer pendant la sélection contre `opponentId` ; `recent` : champions des parties récentes. Ne choisit et n'importe rien. */
   getCounters(opponentId: number, role: string, tier: string | null, max: string | null, recent: ChampionSummary[]): Promise<CounterAdvice>;
   /** Moyennes du champion (`GET /v1/champion/{id}/averages`) ; `role` `null` = le plus joué. `lowData` sur petit échantillon. Rejette `not_found` sans données, `server` si le serveur est trop ancien pour cette route. */
@@ -80,8 +81,8 @@ export const metaBridge: MetaBridge = {
     invoke<ChampionStats>("get_champion_stats", { championId, role, tier, max }),
   getChampionPatches: (championId, role, tier, max) =>
     invoke<ChampionTrend>("get_champion_patches", { championId, role, tier, max }),
-  getChampionMatchups: (championId, role, tier, max) =>
-    invoke<MatchupsResponse>("get_champion_matchups", { championId, role, tier, max }),
+  getChampionMatchups: (championId, role, tier, max, widen) =>
+    invoke<MatchupsResponse>("get_champion_matchups", { championId, role, tier, max, widen }),
   getCounters: (opponentId, role, tier, max, recent) => invoke<CounterAdvice>("get_counters", { opponentId, role, tier, max, recent }),
   getChampionAverages: (championId, role, tier, max) =>
     invoke<RankAverages>("get_champion_averages", { championId, role, tier, max }),
