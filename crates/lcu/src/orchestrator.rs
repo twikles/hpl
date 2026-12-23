@@ -120,6 +120,32 @@ pub fn chosen(stats: &ChampionStats, choice: BuildChoice) -> ChampionStats {
     out
 }
 
+/// The variant chosen on `old`, found again in `new` by its content (their
+/// order follows the games, so the rank may move). The usual build otherwise.
+fn same_choice(
+    old: Option<&ChampionStats>,
+    new: &ChampionStats,
+    choice: BuildChoice,
+) -> BuildChoice {
+    let same = || {
+        let was = old?.builds.get(choice.runes as usize)?;
+        let rank = new
+            .builds
+            .iter()
+            .position(|b| b.runes == was.runes && b.core == was.core)?;
+        let rank = u32::try_from(rank).ok()?;
+        Some(BuildChoice {
+            runes: rank,
+            core: rank,
+        })
+    };
+    if choice == BuildChoice::default() {
+        choice
+    } else {
+        same().unwrap_or_default()
+    }
+}
+
 pub type ImporterFactory<I> = Arc<dyn Fn(LcuClient) -> I + Send + Sync>;
 
 /// Spawns the orchestrator task. It stops when `events` closes or when every
@@ -657,7 +683,6 @@ where
         self.generation += 1;
         self.retries = 0;
         self.app.stats_error = None;
-        self.app.build_choice = BuildChoice::default();
         self.app.loading = true;
         self.next_fetch = Some(Instant::now());
     }
@@ -735,6 +760,11 @@ where
     }
 
     fn show(&mut self, stats: ChampionStats, cached: bool) {
+        self.app.build_choice = same_choice(
+            self.app.stats.as_ref(),
+            &stats,
+            self.app.build_choice,
+        );
         self.app.labels = Some(self.data.labels_for(stats.champion_id, Some(&stats)));
         self.app.patch = Some(stats.patch.clone());
         self.app.stats = Some(stats);
@@ -2309,5 +2339,26 @@ mod tests {
         sleep_ms(8000).await;
         let got: Vec<u32> = h.rec.imports().iter().map(|i| i.0).collect();
         assert_eq!(got, vec![103]);
+    }
+
+    /// Un nouveau chargement du même build garde la variante choisie.
+    #[tokio::test(start_paused = true)]
+    async fn a_refetch_keeps_the_chosen_variant() {
+        let h = H::new(false);
+        *h.stats.variants.lock().unwrap() = true;
+        h.connect().await;
+        h.session(103, true).await;
+        sleep_ms(1000).await;
+        h.command(Command::ChooseBuild(BuildChoice { runes: 1, core: 1 }))
+            .await;
+        sleep_ms(100).await;
+        h.command(Command::Refresh).await;
+        sleep_ms(1000).await;
+        assert_eq!(h.now().build_choice, BuildChoice { runes: 1, core: 1 });
+        // The variant is gone from the new answer: back to the usual build.
+        *h.stats.variants.lock().unwrap() = false;
+        h.command(Command::Refresh).await;
+        sleep_ms(1000).await;
+        assert_eq!(h.now().build_choice, BuildChoice::default());
     }
 }
