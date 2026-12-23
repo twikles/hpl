@@ -66,6 +66,7 @@ async fn history_and_lp_paths() {
         .mount(&server)
         .await;
     let lp = LpHistory {
+        games: vec![],
         puuid: "p1".into(),
         points: vec![LpPoint {
             at: 1,

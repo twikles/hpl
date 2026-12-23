@@ -1189,6 +1189,59 @@ async fn live_route_guesses_the_lanes_from_the_stored_games() {
     assert_eq!(roles, ["support", "top", "jungle", "mid", "adc"]);
 }
 
+/// One ranked game "M1" (blue wins) of `me`, ally `ann` and foe `bob`, and the
+/// two LP readings around it.
+fn seed_shared_game(r: &Repo) {
+    let body = include_str!("fixtures/match_full.json");
+    let mut game =
+        hpl_server::player::parse::parse_match(&serde_json::from_str(body).unwrap()).unwrap();
+    (game.match_id, game.queue_id, game.remake) = ("M1".into(), 420, false);
+    (game.game_creation, game.duration_s) = (600_000, 1800);
+    for (i, p) in game.participants.iter_mut().enumerate() {
+        p.puuid = match i {
+            0 => "me".to_string(),
+            1 => "ann".to_string(),
+            5 => "bob".to_string(),
+            _ => format!("x{i}"),
+        };
+        (p.team_id, p.win) = (if i < 5 { 100 } else { 200 }, i < 5);
+    }
+    r.put_match_summary(&game).unwrap();
+    for (at, lp, wins) in [(0, 40, 10), (3_000_000, 61, 11)] {
+        let point = hpl_shared::LpPoint {
+            at,
+            tier: "GOLD".into(),
+            division: "II".into(),
+            lp,
+            wins,
+            losses: 10,
+        };
+        r.record_lp("me", &point, 0).unwrap();
+    }
+}
+
+#[tokio::test]
+async fn met_and_lp_are_answered_from_the_stored_games() {
+    let app = app_with("26.10.1", &[], 10, seed_shared_game).await;
+    let (st, v) = get(&app, "/v1/met/me?with=ann,bob,nobody", None).await;
+    assert_eq!(st, StatusCode::OK, "{v}");
+    assert_eq!(
+        v["players"],
+        json!([
+            {"puuid": "ann", "games": 1, "wins": 1, "together": 1, "togetherWins": 1, "lastAt": 600_000},
+            {"puuid": "bob", "games": 1, "wins": 1, "together": 0, "togetherWins": 0, "lastAt": 600_000},
+        ])
+    );
+    let many = vec!["a"; 11].join(",");
+    for bad in ["/v1/met/me", &format!("/v1/met/me?with={many}")] {
+        let (st, _) = get(&app, bad, None).await;
+        assert_eq!(st, StatusCode::BAD_REQUEST, "{bad}");
+    }
+    let (st, v) = get(&app, "/v1/lp/me", None).await;
+    assert_eq!(st, StatusCode::OK, "{v}");
+    assert_eq!(v["games"], json!([{"matchId": "M1", "delta": 21}]));
+}
+
 #[tokio::test]
 async fn live_route_errors() {
     let server = MockServer::start().await;
