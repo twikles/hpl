@@ -205,7 +205,8 @@ jobs:
           if [ -f "$EXE.sig" ]; then
             # GitHub remplace les espaces des noms d'assets par des points.
             ASSET="${EXE// /.}"
-            NOTES=$(cd "$GITHUB_WORKSPACE" && .github/scripts/release-notes.sh "$RELEASE_TAG")
+            # Des notes manquantes ne doivent pas empêcher la publication.
+            NOTES=$(cd "$GITHUB_WORKSPACE" && bash .github/scripts/release-notes.sh "$RELEASE_TAG") || NOTES="HPL $RELEASE_TAG"
             NOTES="$NOTES" EXE="$EXE" ASSET="$ASSET" TAG="$RELEASE_TAG" REPO="$GITHUB_REPOSITORY" node -e '
               const fs = require("fs");
               const e = process.env;
