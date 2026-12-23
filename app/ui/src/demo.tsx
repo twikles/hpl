@@ -28,7 +28,7 @@ import {
   sampleRotation,
   sampleTierlist,
   sampleLabels,
-  sampleLp,
+  sampleLp, sampleMatchRanks, sampleTimeline,
   sampleProfile,
   sampleRecap,
   sampleSettings,
@@ -324,6 +324,8 @@ const demo: Bridge = {
     return wait(start ? 800 : 400, page);
   },
   getLp: (puuid) => wait(300, puuid === "puuid-me" ? sampleLp(puuid) : { puuid, points: [] }),
+  getMatchTimeline: () => wait(400, sampleTimeline()),
+  getMatchRanks: () => wait(400, sampleMatchRanks()),
   getHome: () => wait(300, sampleHome()),
   getRotation: () => wait(300, sampleRotation()),
   getPatchChanges: () => wait(300, samplePatchChanges()),

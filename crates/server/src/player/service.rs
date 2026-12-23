@@ -12,8 +12,9 @@ use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 use futures_util::future::{try_join_all, BoxFuture};
 use hpl_shared::{
-    ChampionSummary, HistoryPage, LpHistory, LpPoint, MatchSummary, PlayerPerformance,
-    PlayerProfile, RankedEntry, RankedQueue, RecentForm, HISTORY_PAGE_DEFAULT, HISTORY_PAGE_MAX,
+    ChampionSummary, HistoryPage, LpHistory, LpPoint, MatchSummary, MatchTimeline,
+    PlayerPerformance, PlayerProfile, RankedEntry, RankedQueue, RecentForm, HISTORY_PAGE_DEFAULT,
+    HISTORY_PAGE_MAX,
 };
 use tokio::time::Instant;
 use tokio_util::sync::CancellationToken;
@@ -22,7 +23,9 @@ use super::parse::parse_match;
 use super::performance::performance;
 use super::score::{average, score_match};
 use crate::db::{DbError, Repo};
-use crate::riot::client::{PlayerApi, RankedEntryDto, RiotError};
+use crate::flights::Flights;
+use crate::player::timeline::parse_timeline;
+use crate::riot::client::{PlayerApi, RankedEntryDto, RiotError, TimelineApi};
 
 pub const PROFILE_TTL: Duration = Duration::from_secs(2 * 60);
 pub const HISTORY_TTL: Duration = Duration::from_secs(2 * 60);
@@ -205,6 +208,10 @@ pub trait PlayerQueries: Send + Sync {
         queue: Option<u32>,
         count: u32,
     ) -> Result<PlayerPerformance, PlayerError>;
+    fn match_timeline<'a>(
+        &'a self,
+        match_id: &'a str,
+    ) -> BoxFuture<'a, Result<MatchTimeline, PlayerError>>;
 }
 
 pub struct PlayerService<R> {
@@ -213,6 +220,36 @@ pub struct PlayerService<R> {
     profiles: Ttl<String, PlayerProfile>,
     histories: Ttl<(String, u32, u32, Option<u32>), HistoryPage>,
     performances: Ttl<(String, Option<u32>, u32), PlayerPerformance>,
+    /// One timeline request per game at a time.
+    timeline_turns: Flights,
+}
+
+impl<R: PlayerApi + TimelineApi> PlayerService<R> {
+    /// Timeline of a stored game: one Riot call the first time it is opened,
+    /// then from the database. A game that is not stored costs nothing.
+    pub async fn timeline(&self, match_id: &str) -> Result<MatchTimeline, PlayerError> {
+        let id = match_id.to_string();
+        let summary = blocking(&self.repo, move |r| r.match_summary(&id))
+            .await?
+            .ok_or(PlayerError::NotFound)?;
+        let _turn = self.timeline_turns.turn(match_id).await;
+        let id = match_id.to_string();
+        if let Some(stored) = blocking(&self.repo, move |r| r.match_timeline(&id)).await? {
+            return stored.ok_or(PlayerError::NotFound);
+        }
+        // Only an absence is remembered: a 429 or a 5xx is asked again.
+        let timeline = match self.riot.match_timeline(match_id).await {
+            Ok(body) => parse_timeline(&body, &summary),
+            Err(RiotError::Http { status: 404, .. }) => None,
+            Err(e) => return Err(e.into()),
+        };
+        let (id, stored) = (match_id.to_string(), timeline.clone());
+        blocking(&self.repo, move |r| {
+            r.put_match_timeline(&id, stored.as_ref())
+        })
+        .await?;
+        timeline.ok_or(PlayerError::NotFound)
+    }
 }
 
 impl<R: PlayerApi> PlayerService<R> {
@@ -223,6 +260,7 @@ impl<R: PlayerApi> PlayerService<R> {
             profiles: Ttl::new(PROFILE_TTL),
             histories: Ttl::new(HISTORY_TTL),
             performances: Ttl::new(PERFORMANCE_TTL),
+            timeline_turns: Flights::default(),
         }
     }
 
@@ -405,7 +443,7 @@ impl<R: PlayerApi> PlayerService<R> {
     }
 }
 
-impl<R: PlayerApi + 'static> PlayerQueries for PlayerService<R> {
+impl<R: PlayerApi + TimelineApi + 'static> PlayerQueries for PlayerService<R> {
     fn profile<'a>(
         &'a self,
         game_name: &'a str,
@@ -435,6 +473,13 @@ impl<R: PlayerApi + 'static> PlayerQueries for PlayerService<R> {
         count: u32,
     ) -> Result<PlayerPerformance, PlayerError> {
         PlayerService::performance(self, puuid, queue, count)
+    }
+
+    fn match_timeline<'a>(
+        &'a self,
+        match_id: &'a str,
+    ) -> BoxFuture<'a, Result<MatchTimeline, PlayerError>> {
+        Box::pin(self.timeline(match_id))
     }
 }
 
@@ -481,8 +526,13 @@ pub async fn prune_summaries(repo: &Arc<Repo>, before_ms: i64) -> Result<usize, 
             r.prune_match_summaries(before_ms, PRUNE_BATCH)
         })
         .await?;
+        // Same retention as the summaries.
+        let timelines = blocking(repo, move |r| {
+            r.prune_match_timelines(before_ms, PRUNE_BATCH)
+        })
+        .await?;
         total += n;
-        if n < PRUNE_BATCH {
+        if n < PRUNE_BATCH && timelines < PRUNE_BATCH {
             if total > 0 {
                 blocking(repo, |r| r.incremental_vacuum(1000)).await?;
             }
@@ -538,6 +588,7 @@ mod tests {
     struct Script {
         accounts: HashMap<String, Account>,
         ranked: Vec<RankedEntryDto>,
+        timeline_err: Option<u16>,
         ranked_err: Option<u16>,
         ids: Vec<String>,
         matches: HashMap<String, Value>,
@@ -627,6 +678,53 @@ mod tests {
                 s.matches.get(id).cloned().ok_or(err(404))
             })
         }
+    }
+
+    impl TimelineApi for Fake {
+        async fn match_timeline(&self, id: &str) -> Result<Value, RiotError> {
+            tokio::time::sleep(Duration::from_millis(20)).await;
+            self.with(|s| {
+                s.log.push(format!("timeline {id}"));
+                match s.timeline_err {
+                    Some(c) => Err(err(c)),
+                    None => Ok(json!({"info": {"frames": []}})),
+                }
+            })
+        }
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn a_timeline_costs_one_call_however_it_is_opened() {
+        let (fake, repo, svc) = setup();
+        assert!(matches!(
+            svc.timeline("M1").await,
+            Err(PlayerError::NotFound)
+        ));
+        repo.put_match_summary(&parse_match(&body("M1", (1, "Annie"), true)).unwrap())
+            .unwrap();
+        let (a, b) = tokio::join!(svc.timeline("M1"), svc.timeline("M1"));
+        assert_eq!(a.unwrap(), b.unwrap());
+        svc.timeline("M1").await.unwrap();
+        assert_eq!(fake.count("timeline "), 1);
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn a_missing_timeline_is_remembered_but_not_a_failure() {
+        let (fake, repo, svc) = setup();
+        repo.put_match_summary(&parse_match(&body("M1", (1, "Annie"), true)).unwrap())
+            .unwrap();
+        for code in [429, 503] {
+            fake.with(|s| s.timeline_err = Some(code));
+            assert!(svc.timeline("M1").await.is_err());
+        }
+        fake.with(|s| s.timeline_err = Some(404));
+        for _ in 0..2 {
+            assert!(matches!(
+                svc.timeline("M1").await,
+                Err(PlayerError::NotFound)
+            ));
+        }
+        assert_eq!(fake.count("timeline "), 3);
     }
 
     fn body(id: &str, champ: (u32, &str), win: bool) -> Value {

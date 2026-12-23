@@ -2,6 +2,8 @@ import { invoke } from "@tauri-apps/api/core";
 import type { Catalog } from "../generated/Catalog";
 import type { HistoryPage } from "../generated/HistoryPage";
 import type { LpHistory } from "../generated/LpHistory";
+import type { MatchRanks } from "../generated/MatchRanks";
+import type { MatchTimeline } from "../generated/MatchTimeline";
 import type { MyRiotId } from "../generated/MyRiotId";
 import type { PlayerProfile } from "../generated/PlayerProfile";
 
@@ -17,6 +19,11 @@ export interface PlayerBridge {
   /** `expectGame` : partie qui vient de finir, à ne pas manquer à cause d'un cache du serveur. */
   getHistory(puuid: string, start: number, queue: number | null, expectGame?: number): Promise<HistoryPage>;
   getLp(puuid: string): Promise<LpHistory>;
+  /** Qui a tué qui et les achats d'une partie terminée ; rejette `not_found` si indisponible. Un appel
+   * Riot à la première ouverture : à demander quand l'onglet qui les montre est ouvert. */
+  getMatchTimeline(matchId: string): Promise<MatchTimeline>;
+  /** Rang ACTUEL des joueurs (pas celui du jour de la partie) ; peut être partiel (`partial`). */
+  getMatchRanks(matchId: string): Promise<MatchRanks>;
 }
 
 export const playerBridge: PlayerBridge = {
@@ -26,4 +33,6 @@ export const playerBridge: PlayerBridge = {
   getHistory: (puuid, start, queue, expectGame) =>
     invoke<HistoryPage>("get_history", { puuid, start, queue, expectGame }),
   getLp: (puuid) => invoke<LpHistory>("get_lp", { puuid }),
+  getMatchTimeline: (matchId) => invoke<MatchTimeline>("get_match_timeline", { matchId }),
+  getMatchRanks: (matchId) => invoke<MatchRanks>("get_match_ranks", { matchId }),
 };

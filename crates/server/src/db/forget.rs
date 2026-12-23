@@ -33,6 +33,12 @@ impl Repo {
         let tx = conn.transaction()?;
         // `instr`, not LIKE: a puuid may contain `_`, a LIKE wildcard.
         let needle = format!("\"puuid\":\"{puuid}\"");
+        // Before the summaries: they tell which games the player was in.
+        tx.execute(
+            "DELETE FROM match_timelines WHERE match_id IN (
+               SELECT match_id FROM match_summaries WHERE instr(body, ?1) > 0)",
+            params![needle],
+        )?;
         let report = ForgetReport {
             summaries: tx.execute(
                 "DELETE FROM match_summaries WHERE instr(body, ?1) > 0",
@@ -65,6 +71,7 @@ impl Repo {
             let tx = conn.transaction()?;
             for table in [
                 "match_summaries",
+                "match_timelines",
                 "lp_snapshots",
                 "tracked_players",
                 "players",

@@ -1,3 +1,5 @@
+import type { MatchRanks } from "./generated/MatchRanks";
+import type { MatchTimeline } from "./generated/MatchTimeline";
 import type { ChampionSummary } from "./generated/ChampionSummary";
 import type { CounterAdvice } from "./generated/CounterAdvice";
 import { fireEvent } from "@testing-library/react";
@@ -29,7 +31,7 @@ import type { MyRiotId } from "./generated/MyRiotId";
 import type { PlayerProfile } from "./generated/PlayerProfile";
 import type { Recap } from "./generated/Recap";
 import type { Settings } from "./generated/Settings";
-import { sampleCatalog, sampleCollection, sampleHistory, sampleHome, sampleLadder, sampleLp, samplePatchChanges, sampleRotation, sampleProfile, sampleSettings, sampleTierlist } from "./fixtures";
+import { sampleCatalog, sampleCollection, sampleHistory, sampleHome, sampleLadder, sampleLp, sampleMatchRanks, sampleTimeline, samplePatchChanges, sampleRotation, sampleProfile, sampleSettings, sampleTierlist } from "./fixtures";
 
 export type FakeBridge = Bridge & {
   /** Fenêtre cachée ou réaffichée par la coque. */
@@ -56,6 +58,8 @@ export type FakeBridge = Bridge & {
   getProfile: ReturnType<typeof vi.fn<(gameName: string, tagLine: string) => Promise<PlayerProfile>>>;
   getHistory: ReturnType<typeof vi.fn<(puuid: string, start: number, queue: number | null, expectGame?: number) => Promise<HistoryPage>>>;
   getLp: ReturnType<typeof vi.fn<(puuid: string) => Promise<LpHistory>>>;
+  getMatchTimeline: ReturnType<typeof vi.fn<(matchId: string) => Promise<MatchTimeline>>>;
+  getMatchRanks: ReturnType<typeof vi.fn<(matchId: string) => Promise<MatchRanks>>>;
   getTierlist: ReturnType<
     typeof vi.fn<(role: string | null, tier: string | null, max: string | null, patch: string | null) => Promise<TierListResponse>>
   >;
@@ -179,6 +183,8 @@ export function fakeBridge(
     ),
     getHistory: vi.fn((puuid: string, start: number, _queue: number | null, _expectGame?: number) => Promise.resolve(sampleHistory(start, puuid))),
     getLp: vi.fn((puuid: string) => Promise.resolve(sampleLp(puuid))),
+    getMatchTimeline: vi.fn((_matchId: string) => Promise.resolve(sampleTimeline())),
+    getMatchRanks: vi.fn((_matchId: string) => Promise.resolve(sampleMatchRanks())),
     getHome: vi.fn(() => Promise.resolve(sampleHome())),
     getRotation: vi.fn(() => Promise.resolve(sampleRotation())),
     getPatchChanges: vi.fn(() => Promise.resolve(samplePatchChanges())),

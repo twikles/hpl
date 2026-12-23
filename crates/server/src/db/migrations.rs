@@ -30,6 +30,7 @@ const MIGRATIONS: &[Migration] = &[
     v9_covering_indexes,
     v10_live_totals,
     v11_crawler_state,
+    v12_match_timelines,
 ];
 
 /// Latest schema version.
@@ -436,6 +437,21 @@ fn v11_crawler_state(conn: &Connection) -> Result<()> {
     Ok(())
 }
 
+/// Timelines of the games a player opened (no puuid inside; `body` NULL:
+/// unavailable). Only adds a table: the previous binaries do not see it.
+fn v12_match_timelines(conn: &Connection) -> Result<()> {
+    conn.execute_batch(
+        "CREATE TABLE IF NOT EXISTS match_timelines(
+           match_id TEXT PRIMARY KEY,
+           game_creation INTEGER NOT NULL,
+           body TEXT);
+         CREATE INDEX IF NOT EXISTS match_timelines_by_date ON match_timelines(game_creation);
+         DELETE FROM schema_compat;
+         INSERT INTO schema_compat VALUES(12, 7);",
+    )?;
+    Ok(())
+}
+
 /// Takes the database back to before version 10 (tests).
 #[cfg(test)]
 pub(super) fn drop_totals(conn: &Connection) {
@@ -785,6 +801,25 @@ mod tests {
     }
 
     #[test]
+    fn migration_12_adds_the_timelines_and_keeps_the_games() {
+        let mut conn = Connection::open_in_memory().unwrap();
+        run_with(&mut conn, &MIGRATIONS[..11]).unwrap();
+        conn.execute_batch("INSERT INTO match_summaries VALUES('M1', 5, '{}');")
+            .unwrap();
+        run(&mut conn).unwrap();
+        let n: i64 = conn
+            .query_row(
+                "SELECT (SELECT COUNT(*) FROM match_summaries) + (SELECT COUNT(*) FROM match_timelines)",
+                [],
+                |r| r.get(0),
+            )
+            .unwrap();
+        assert_eq!(n, 1);
+        // The previous binary (11 migrations) still starts on it.
+        run_with(&mut conn, &MIGRATIONS[..11]).unwrap();
+    }
+
+    #[test]
     fn the_previous_binary_still_starts_on_a_v8_database() {
         let mut conn = Connection::open_in_memory().unwrap();
         run(&mut conn).unwrap();
@@ -792,6 +827,7 @@ mod tests {
             .unwrap();
         // The binaries of the previous deliveries know migrations 1 to 10 (the
         // deploy script rolls back to them), 1 to 9 or 1 to 7.
+        run_with(&mut conn, &MIGRATIONS[..11]).unwrap();
         run_with(&mut conn, &MIGRATIONS[..10]).unwrap();
         run_with(&mut conn, &MIGRATIONS[..9]).unwrap();
         run_with(&mut conn, &MIGRATIONS[..8]).unwrap();
@@ -801,7 +837,7 @@ mod tests {
                 Ok((r.get(0)?, r.get(1)?))
             })
             .unwrap();
-        assert_eq!(declared, (11, 7));
+        assert_eq!(declared, (12, 7));
         // Anything older is still refused.
         assert!(run_with(&mut conn, &MIGRATIONS[..6]).is_err());
     }

@@ -8,8 +8,8 @@ use axum::response::{IntoResponse, Response};
 use axum::routing::get;
 use axum::{Json, Router};
 use hpl_shared::{
-    HistoryPage, LpHistory, PlayerPerformance, PlayerProfile, RiotId, HISTORY_PAGE_DEFAULT,
-    HISTORY_PAGE_MAX,
+    HistoryPage, LpHistory, MatchRanks, MatchTimeline, PlayerPerformance, PlayerProfile, RiotId,
+    HISTORY_PAGE_DEFAULT, HISTORY_PAGE_MAX,
 };
 
 use super::{bad_request, error_with_message, ApiError, AppDeps};
@@ -21,6 +21,8 @@ pub fn routes() -> Router<AppDeps> {
         .route("/history/{puuid}", get(history))
         .route("/lp/{puuid}", get(lp))
         .route("/performance/{puuid}", get(performance))
+        .route("/match/{match_id}/timeline", get(timeline))
+        .route("/match/{match_id}/ranks", get(ranks))
 }
 
 fn player_error(e: PlayerError, riot_id: Option<&RiotId>) -> Response {
@@ -137,6 +139,50 @@ async fn performance(
         .map_err(|e| ApiError::Task(e).into_response())?
         .map(Json)
         .map_err(|e| player_error(e, None))
+}
+
+/// A match-v5 id (`EUW1_1234567890`).
+fn valid_match_id(id: &str) -> bool {
+    (1..=32).contains(&id.len()) && id.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'_')
+}
+
+fn no_match(message: &str) -> Response {
+    error_with_message(StatusCode::NOT_FOUND, "not_found", message.to_string())
+}
+
+async fn timeline(
+    State(deps): State<AppDeps>,
+    Path(match_id): Path<String>,
+) -> Result<Json<MatchTimeline>, Response> {
+    if !valid_match_id(&match_id) {
+        return Err(bad_request("Identifiant de partie invalide."));
+    }
+    deps.players
+        .match_timeline(&match_id)
+        .await
+        .map(Json)
+        .map_err(|e| match e {
+            PlayerError::NotFound => no_match("Chronologie indisponible pour cette partie."),
+            e => player_error(e, None),
+        })
+}
+
+/// Only the participants of a stored game are looked up.
+async fn ranks(
+    State(deps): State<AppDeps>,
+    Path(match_id): Path<String>,
+) -> Result<Json<MatchRanks>, Response> {
+    if !valid_match_id(&match_id) {
+        return Err(bad_request("Identifiant de partie invalide."));
+    }
+    let (repo, id) = (deps.repo.clone(), match_id.clone());
+    let summary = tokio::task::spawn_blocking(move || repo.match_summary(&id))
+        .await
+        .map_err(|e| ApiError::Task(e).into_response())?
+        .map_err(|e| ApiError::Db(e).into_response())?
+        .ok_or_else(|| no_match("Partie inconnue."))?;
+    let puuids = summary.participants.into_iter().map(|p| p.puuid).collect();
+    Ok(Json(deps.live.ranks(&match_id, puuids).await))
 }
 
 async fn lp(

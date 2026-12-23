@@ -52,6 +52,13 @@ fn skill_of(slot: u64) -> Option<Skill> {
 }
 
 /// Purchases (undo applied) and normal skill-ups of one participant, in event order.
+/// Drops the latest entry an `ITEM_UNDO` event cancels.
+pub(crate) fn remove_last<T>(list: &mut Vec<T>, cancelled: impl Fn(&T) -> bool) {
+    if let Some(i) = list.iter().rposition(cancelled) {
+        list.remove(i);
+    }
+}
+
 fn timeline_for(timeline: &Value, pid: u64) -> (Vec<Purchase>, Vec<Skill>) {
     let mut purchases: Vec<Purchase> = Vec::new();
     let mut skills = Vec::new();
@@ -71,9 +78,7 @@ fn timeline_for(timeline: &Value, pid: u64) -> (Vec<Purchase>, Vec<Skill>) {
             }
             Some("ITEM_UNDO") => {
                 if let Some(before) = ev["beforeId"].as_u64() {
-                    if let Some(i) = purchases.iter().rposition(|p| u64::from(p.item) == before) {
-                        purchases.remove(i);
-                    }
+                    remove_last(&mut purchases, |p| u64::from(p.item) == before);
                 }
             }
             Some("SKILL_LEVEL_UP") if ev["levelUpType"].as_str() == Some("NORMAL") => {
