@@ -374,7 +374,15 @@ const demo: Bridge = {
   getOtps: () => wait(200, sampleChampionPlayers({ championId: null })),
   getPros: () => wait(200, sampleProList()),
   // `?pro=empty|old` : collecte en cours ou serveur trop ancien.
-  getBanSuggestions: (roles) => wait(250, sampleBans(roles.length ? { roles } : {})),
+  getBanSuggestions: (roles) =>
+    wait(
+      250,
+      sampleBans({
+        ...(roles.length ? { roles } : {}),
+        // Des champions connus du catalogue de démonstration, deux au-dessus de 1 %.
+        entries: sampleBans().entries.map((e, i) => ({ ...e, championId: [238, 103, 99, 61, 105, 245, 134, 1][i]!, gain: [0.0142, 0.0108, 0.0071, 0.0052, 0.0031, 0.0018, 0.0004, -0.0012][i]! })),
+      }),
+    ),
   getProBuilds: (championId) =>
     params.get("pro") === "old" ? Promise.reject("not_found") : wait(250, sampleProBuilds({ championId, ...(params.get("pro") === "empty" ? { games: [] } : {}) })),
   getDuo: () => wait(200, sampleDuo()),

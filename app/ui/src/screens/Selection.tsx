@@ -242,6 +242,7 @@ export default function Selection({ state, player, catalog, onNavigate, onChampi
             max={max}
             hovered={selection?.championId || null}
             counters={counters}
+            banList={settings?.banList ?? []}
             onOpen={onChampion}
           />
         ) : (
