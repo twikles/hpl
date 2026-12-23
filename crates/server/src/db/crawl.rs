@@ -142,8 +142,7 @@ impl Repo {
         self.insert_match_with_studio(match_id, patch, tier, game_creation, builds, banned, &none)
     }
 
-    /// [`Repo::insert_match`] that also adds the game to the Data Studio sums,
-    /// in the same transaction and only the first time the match is stored.
+    /// [`Repo::insert_match`] that also adds the game to the Data Studio sums.
     #[allow(clippy::too_many_arguments)]
     pub fn insert_match_with_studio(
         &self,
@@ -155,6 +154,34 @@ impl Repo {
         banned: &[u32],
         studio: &crate::studio::GameFigures,
     ) -> Result<()> {
+        self.insert_crawled_match(
+            match_id,
+            patch,
+            tier,
+            game_creation,
+            builds,
+            banned,
+            studio,
+            &[],
+        )
+    }
+
+    /// [`Repo::insert_match`] with what only the crawler has: the Data Studio
+    /// figures and the players of the game (kept for those of the apex
+    /// ladder). Both are written in the same transaction, and only the first
+    /// time the match is stored.
+    #[allow(clippy::too_many_arguments)]
+    pub fn insert_crawled_match(
+        &self,
+        match_id: &str,
+        patch: &str,
+        tier: Tier,
+        game_creation: i64,
+        builds: &[BuildRow],
+        banned: &[u32],
+        studio: &crate::studio::GameFigures,
+        apex: &[crate::otp::ApexPlayer],
+    ) -> Result<()> {
         let mut conn = self.lock();
         let tx = conn.transaction()?;
         // Asked before the upsert: a match stored again adds nothing more.
@@ -165,6 +192,7 @@ impl Repo {
         )?;
         if !stored {
             super::studio::add_figures(&tx, patch, tier.rank(), game_creation, studio)?;
+            super::otp::add_apex(&tx, match_id, patch, game_creation, apex)?;
         }
         tx.execute(
             "INSERT INTO matches(match_id, patch, game_creation, tier_rank) VALUES(?1, ?2, ?3, ?4)
@@ -372,7 +400,8 @@ impl Repo {
             let mut st = conn.prepare(
                 "SELECT patch FROM matches WHERE patch IS NOT NULL
                  UNION SELECT patch FROM builds
-                 UNION SELECT patch FROM studio_since",
+                 UNION SELECT patch FROM studio_since
+                 UNION SELECT patch FROM apex_games",
             )?;
             let v = st
                 .query_map([], |r| r.get::<_, String>(0))?
@@ -408,6 +437,7 @@ impl Repo {
                         "live_duos",
                         "studio_sums",
                         "studio_since",
+                        "apex_games",
                     ] {
                         tx.execute(&format!("DELETE FROM {table} WHERE patch = ?1"), [p])?;
                     }

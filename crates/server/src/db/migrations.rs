@@ -33,6 +33,7 @@ const MIGRATIONS: &[Migration] = &[
     v12_match_timelines,
     v13_match_souls,
     v14_studio,
+    v15_apex_games,
 ];
 
 /// Latest schema version.
@@ -492,6 +493,28 @@ fn v14_studio(conn: &Connection) -> Result<()> {
     super::studio::backfill(conn)
 }
 
+/// Games of the apex players (see `db/otp.rs`). The two triggers erase the rows
+/// whatever binary deletes a match or forgets a player, so an older one still
+/// honours an erasure.
+fn v15_apex_games(conn: &Connection) -> Result<()> {
+    conn.execute_batch(
+        "CREATE TABLE IF NOT EXISTS apex_games(
+           match_id TEXT NOT NULL, puuid TEXT NOT NULL, patch TEXT NOT NULL,
+           champion_id INTEGER NOT NULL, role TEXT NULL, win INTEGER NOT NULL,
+           kills INTEGER NULL, deaths INTEGER NULL, assists INTEGER NULL,
+           PRIMARY KEY(match_id, puuid)
+         ) WITHOUT ROWID;
+         CREATE INDEX IF NOT EXISTS apex_games_champion ON apex_games(champion_id, puuid);
+         CREATE TRIGGER IF NOT EXISTS apex_match_gone AFTER DELETE ON matches
+           BEGIN DELETE FROM apex_games WHERE match_id = OLD.match_id; END;
+         CREATE TRIGGER IF NOT EXISTS apex_player_forgotten AFTER INSERT ON forgotten_puuids
+           BEGIN DELETE FROM apex_games WHERE puuid = NEW.puuid; END;
+         DELETE FROM schema_compat;
+         INSERT INTO schema_compat VALUES(15, 7);",
+    )?;
+    Ok(())
+}
+
 /// Takes the database back to before version 10 (tests).
 #[cfg(test)]
 pub(super) fn drop_totals(conn: &Connection) {
@@ -917,6 +940,30 @@ mod tests {
     }
 
     #[test]
+    fn migration_15_keeps_erasing_under_the_previous_binary() {
+        let mut conn = Connection::open_in_memory().unwrap();
+        run_with(&mut conn, &MIGRATIONS[..14]).unwrap();
+        run(&mut conn).unwrap();
+        conn.execute_batch(
+            "INSERT INTO matches(match_id, patch) VALUES('M1', '26.10'), ('M2', '26.10');
+             INSERT INTO apex_games(match_id, puuid, patch, champion_id, win)
+               VALUES('M1', 'a', '26.10', 1, 1), ('M2', 'b', '26.10', 1, 0);",
+        )
+        .unwrap();
+        // The previous binary (14 migrations) knows nothing of `apex_games`.
+        run_with(&mut conn, &MIGRATIONS[..14]).unwrap();
+        conn.execute_batch(
+            "DELETE FROM matches WHERE match_id = 'M1';
+             INSERT INTO forgotten_puuids(puuid, forgotten_at) VALUES('b', 1);",
+        )
+        .unwrap();
+        let left: i64 = conn
+            .query_row("SELECT COUNT(*) FROM apex_games", [], |r| r.get(0))
+            .unwrap();
+        assert_eq!(left, 0);
+    }
+
+    #[test]
     fn the_previous_binary_still_starts_on_a_v8_database() {
         let mut conn = Connection::open_in_memory().unwrap();
         run(&mut conn).unwrap();
@@ -924,6 +971,7 @@ mod tests {
             .unwrap();
         // The binaries of the previous deliveries know migrations 1 to 10 (the
         // deploy script rolls back to them), 1 to 9 or 1 to 7.
+        run_with(&mut conn, &MIGRATIONS[..14]).unwrap();
         run_with(&mut conn, &MIGRATIONS[..13]).unwrap();
         run_with(&mut conn, &MIGRATIONS[..12]).unwrap();
         run_with(&mut conn, &MIGRATIONS[..11]).unwrap();
@@ -936,7 +984,7 @@ mod tests {
                 Ok((r.get(0)?, r.get(1)?))
             })
             .unwrap();
-        assert_eq!(declared, (14, 7));
+        assert_eq!(declared, (15, 7));
         // Anything older is still refused.
         assert!(run_with(&mut conn, &MIGRATIONS[..6]).is_err());
     }

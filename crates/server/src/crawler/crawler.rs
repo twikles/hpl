@@ -581,7 +581,7 @@ impl<R: RiotApi> Crawler<R> {
         let timeline = self.riot.timeline(id).await?;
         let builds = extract_builds(&m, &timeline, items);
         let created = info["gameCreation"].as_i64().unwrap_or(0);
-        self.repo.insert_match_with_studio(
+        self.repo.insert_crawled_match(
             id,
             &patch,
             tier,
@@ -589,6 +589,7 @@ impl<R: RiotApi> Crawler<R> {
             &builds,
             &banned_champions(info),
             &crate::studio::figures(&m, &timeline),
+            &crate::otp::apex_players(&m),
         )?;
         if let Some((element, team)) = dragon_soul(&timeline) {
             self.repo.set_match_soul(id, &element, team)?;
@@ -1381,6 +1382,56 @@ mod tests {
             )
             .unwrap();
         assert!(!rows.is_empty() && rows.iter().all(|r| r.games == 1));
+        let calls = e.fake.calls();
+        assert_eq!(
+            calls.iter().filter(|c| c.contains("EUW1_7")).count(),
+            2,
+            "{calls:?}"
+        );
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn a_crawled_match_keeps_its_ladder_players_without_another_call() {
+        let e = env().await;
+        e.repo
+            .upsert_players(&[("p1".into(), "DIAMOND".into())])
+            .unwrap();
+        let mut full: Value =
+            serde_json::from_str(include_str!("../../tests/fixtures/match_full.json")).unwrap();
+        full["metadata"]["matchId"] = json!("EUW1_7");
+        let apex = full["info"]["participants"][0]["puuid"]
+            .as_str()
+            .unwrap()
+            .to_string();
+        let champion = full["info"]["participants"][0]["championId"]
+            .as_u64()
+            .unwrap() as u32;
+        e.repo
+            .replace_ladder_tier(
+                hpl_shared::LadderQueue::Solo,
+                Tier::Challenger,
+                &[crate::db::LadderRow {
+                    puuid: apex.clone(),
+                    tier: Tier::Challenger,
+                    lp: 1,
+                    wins: 1,
+                    losses: 1,
+                }],
+                1,
+                0,
+            )
+            .unwrap();
+        e.fake.with(|s| {
+            s.ids.push_back(Ok(vec!["EUW1_7".into()]));
+            s.matches.insert("EUW1_7".into(), Ok(full));
+        });
+        e.crawler.crawl_one_player().await.unwrap();
+        let rows = e.repo.apex_counts(None, 1).unwrap();
+        assert_eq!(rows.len(), 1);
+        assert_eq!(
+            (rows[0].puuid.clone(), rows[0].champion_id),
+            (apex, champion)
+        );
         let calls = e.fake.calls();
         assert_eq!(
             calls.iter().filter(|c| c.contains("EUW1_7")).count(),
