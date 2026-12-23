@@ -25,6 +25,19 @@ pub trait StatsSource: Send + Sync {
         role: Option<Role>,
         bracket: TierRange,
     ) -> impl Future<Output = Result<ChampionStats, StatsError>> + Send;
+
+    /// The same stats, with the build played against the lane opponent among
+    /// `enemies` when the server has enough games of it.
+    fn versus(
+        &self,
+        champion_id: u32,
+        role: Role,
+        bracket: TierRange,
+        enemies: Vec<u32>,
+    ) -> impl Future<Output = Result<ChampionStats, StatsError>> + Send {
+        let _ = (champion_id, role, bracket, enemies);
+        std::future::ready(Err(StatsError(StatsErrorKind::NoData)))
+    }
 }
 
 /// Reads `server_url` / `access_key` from the shared settings on every request,
@@ -108,12 +121,38 @@ impl StatsSource for StatsClient {
         role: Option<Role>,
         bracket: TierRange,
     ) -> Result<ChampionStats, StatsError> {
+        self.fetch(champion_id, role, bracket, &[]).await
+    }
+
+    async fn versus(
+        &self,
+        champion_id: u32,
+        role: Role,
+        bracket: TierRange,
+        enemies: Vec<u32>,
+    ) -> Result<ChampionStats, StatsError> {
+        self.fetch(champion_id, Some(role), bracket, &enemies).await
+    }
+}
+
+impl StatsClient {
+    async fn fetch(
+        &self,
+        champion_id: u32,
+        role: Option<Role>,
+        bracket: TierRange,
+        enemies: &[u32],
+    ) -> Result<ChampionStats, StatsError> {
         let (base, key, region) = self.snapshot();
         let mut req = self.http.get(format!("{base}/v1/stats/{champion_id}"));
         if let Some(role) = role {
             req = req.query(&[("role", role)]);
         }
         req = req.query(&[("tier", bracket.min.as_param())]);
+        if !enemies.is_empty() {
+            let ids: Vec<String> = enemies.iter().map(u32::to_string).collect();
+            req = req.query(&[("vs", ids.join(","))]);
+        }
         // Upper bound (Auto); a server without bounds ignores it and answers
         // `bracket` and above, which `bracketMax` (absent) then reflects.
         if let Some(max) = bracket.max {

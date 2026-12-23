@@ -139,6 +139,7 @@ where
     };
     let (tx, rx) = watch::channel(initial_state(bracket));
     let (fetch_tx, fetch_rx) = mpsc::unbounded_channel();
+    let (versus_tx, versus_rx) = mpsc::unbounded_channel();
     let (import_tx, import_rx) = mpsc::unbounded_channel();
     let (rank_tx, rank_rx) = mpsc::unbounded_channel();
     let orch = Orchestrator {
@@ -170,9 +171,13 @@ where
         data: current,
         settings,
         fetch_tx,
+        versus_tx,
+        versus_asked: None,
         import_tx,
     };
-    tokio::spawn(orch.run(tx, events, commands, data, fetch_rx, import_rx, rank_rx));
+    tokio::spawn(orch.run(
+        tx, events, commands, data, fetch_rx, versus_rx, import_rx, rank_rx,
+    ));
     rx
 }
 
@@ -202,6 +207,8 @@ type Target = (u32, Option<Role>);
 
 /// A finished fetch, tagged with the generation it was started for.
 type Fetched = (u64, Result<ChampionStats, StatsError>);
+/// The answer about a matchup, with `(generation, enemies)` as asked.
+type Versus = ((u64, Vec<u32>), Result<ChampionStats, StatsError>);
 
 struct Orchestrator<S, I, R> {
     /// Derniers builds reçus, servis quand le serveur ne répond pas.
@@ -254,6 +261,9 @@ struct Orchestrator<S, I, R> {
     data: Arc<StaticData>,
     settings: Arc<RwLock<Settings>>,
     fetch_tx: mpsc::UnboundedSender<Fetched>,
+    versus_tx: mpsc::UnboundedSender<Versus>,
+    /// Last matchup asked, so that each is asked once.
+    versus_asked: Option<(u64, Vec<u32>)>,
     import_tx: mpsc::UnboundedSender<ImportResult>,
 }
 
@@ -278,6 +288,7 @@ where
         mut commands: mpsc::Receiver<Command>,
         mut data: watch::Receiver<Arc<StaticData>>,
         mut fetch_rx: mpsc::UnboundedReceiver<Fetched>,
+        mut versus_rx: mpsc::UnboundedReceiver<Versus>,
         mut import_rx: mpsc::UnboundedReceiver<ImportResult>,
         mut rank_rx: mpsc::UnboundedReceiver<Option<Option<Tier>>>,
     ) {
@@ -304,6 +315,7 @@ where
                     self.apply_session();
                 }
                 Some(fetched) = fetch_rx.recv() => self.on_fetched(fetched),
+                Some(versus) = versus_rx.recv() => self.on_versus(versus),
                 Some(result) = import_rx.recv() => self.on_imported(result),
                 Some(tier) = rank_rx.recv() => self.on_own_tier(tier),
             }
@@ -423,7 +435,16 @@ where
             return;
         };
         let mut selection = derive_selection(session);
-        self.app.draft = Some(derive_draft(session));
+        let mut draft = derive_draft(session);
+        if self.settings().hide_hovers {
+            for pick in draft.allies.iter_mut().chain(&mut draft.enemies) {
+                if pick.hovering && !pick.me {
+                    pick.champion_id = 0;
+                    pick.hovering = false;
+                }
+            }
+        }
+        self.app.draft = Some(draft);
         match assigned_champion(session) {
             Some(champion) => {
                 if self.assigned.map(|(c, _)| c) != Some(champion) {
@@ -445,6 +466,73 @@ where
             }
         }
         self.set_selection(selection);
+        self.maybe_versus();
+    }
+
+    /// Asks for the build against the lane opponent once enemies are locked
+    /// (setting « toujours prendre le matchup »); the server says which of
+    /// them is in my lane. Only after the usual build is shown.
+    fn maybe_versus(&mut self) {
+        // A variant picked by the player is not replaced under their hand.
+        if !self.settings().always_matchup
+            || self.app.stats_cached
+            || self.app.build_choice != BuildChoice::default()
+        {
+            return;
+        }
+        let Some((champion, Some(role))) = self.target else {
+            return;
+        };
+        if self.app.stats.is_none() {
+            return;
+        }
+        let mut enemies: Vec<u32> = self
+            .app
+            .draft
+            .iter()
+            .flat_map(|d| &d.enemies)
+            .filter(|p| p.champion_id != 0 && !p.hovering)
+            .map(|p| p.champion_id)
+            .collect();
+        enemies.sort_unstable();
+        let asked = (self.generation, enemies);
+        if asked.1.is_empty() || self.versus_asked.as_ref() == Some(&asked) {
+            return;
+        }
+        self.versus_asked = Some(asked.clone());
+        let bracket = self.fetched_bracket.unwrap_or_else(|| self.bracket());
+        let source = self.stats.clone();
+        let tx = self.versus_tx.clone();
+        tokio::spawn(async move {
+            let result = source
+                .versus(champion, role, bracket, asked.1.clone())
+                .await;
+            let _ = tx.send((asked, result));
+        });
+    }
+
+    fn on_versus(&mut self, (asked, result): Versus) {
+        // Stale (selection or enemies moved on) or refused: what is shown stays.
+        if asked.0 != self.generation
+            || self.versus_asked.as_ref() != Some(&asked)
+            || self.app.build_choice != BuildChoice::default()
+        {
+            return;
+        }
+        let (Ok(stats), Some(shown)) = (result, self.app.stats.as_ref()) else {
+            return;
+        };
+        let (new, old) = (
+            stats.versus.map(|v| v.champion_id),
+            shown.versus.map(|v| v.champion_id),
+        );
+        if new == old {
+            return;
+        }
+        // Another opponent (or none any more): that build is imported again.
+        self.imported.clear();
+        self.app.last_import = None;
+        self.show(stats, false);
     }
 
     fn on_command(&mut self, cmd: Command) {
@@ -598,6 +686,7 @@ where
                 self.retries = 0;
                 self.cache.put(self.fetched_region, role, bracket, &stats);
                 self.show(stats, false);
+                self.maybe_versus();
             }
             Err(StatsError(kind)) => {
                 let away = matches!(kind, StatsErrorKind::Unreachable | StatsErrorKind::Server);
@@ -779,6 +868,7 @@ mod tests {
         delays: Mutex<HashMap<u32, Duration>>,
         errors: Mutex<HashMap<u32, StatsErrorKind>>,
         variants: Mutex<bool>,
+        versus: Mutex<Vec<Vec<u32>>>,
     }
 
     impl FakeStats {
@@ -825,6 +915,26 @@ mod tests {
     }
 
     impl StatsSource for FakeStats {
+        async fn versus(
+            &self,
+            champion_id: u32,
+            role: Role,
+            _bracket: TierRange,
+            enemies: Vec<u32>,
+        ) -> Result<ChampionStats, StatsError> {
+            self.versus.lock().unwrap().push(enemies.clone());
+            tokio::time::sleep(Duration::from_millis(50)).await;
+            let mut stats = stats_for(champion_id, role);
+            if enemies.contains(&238) {
+                stats.start_items = rated(vec![1054]);
+                stats.versus = Some(hpl_shared::Versus {
+                    champion_id: 238,
+                    games: 40,
+                });
+            }
+            Ok(stats)
+        }
+
         async fn stats(
             &self,
             champion_id: u32,
@@ -1077,6 +1187,73 @@ mod tests {
             }],
             "actions": [[{"type": "pick", "actorCellId": 0, "completed": locked}]]
         })
+    }
+
+    /// Champion 103 locked in mid; `theirs` = (champion, locked) in front.
+    fn session_with_enemy(theirs: (u32, bool)) -> Value {
+        let mut s = session(103, true);
+        s["theirTeam"] = json!([{"cellId": 5, "championId": theirs.0}]);
+        s["actions"] = json!([[
+            {"type": "pick", "actorCellId": 0, "completed": true},
+            {"type": "pick", "actorCellId": 5, "completed": theirs.1}
+        ]]);
+        s
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn the_lane_matchup_is_taken_once_locked_when_asked() {
+        for asked in [false, true] {
+            let h = H::new(true);
+            h.settings.write().unwrap().always_matchup = asked;
+            h.connect().await;
+            h.send(LcuEvent::Session(Some(session_with_enemy((238, false)))))
+                .await;
+            settle().await;
+            assert!(h.stats.versus.lock().unwrap().is_empty(), "only hovered");
+            h.send(LcuEvent::Session(Some(session_with_enemy((238, true)))))
+                .await;
+            settle().await;
+            let calls = h.stats.versus.lock().unwrap().clone();
+            let stats = h.now().stats.unwrap();
+            if asked {
+                assert_eq!(calls, [vec![238]]);
+                assert_eq!(stats.versus.map(|v| v.champion_id), Some(238));
+                assert_eq!(stats.start_items.value, [1054]);
+                // Imported for the champion first, then for the matchup.
+                assert_eq!(h.rec.imports().len(), 2);
+                // Nothing new in the session: not asked again.
+                h.send(LcuEvent::Session(Some(session_with_enemy((238, true)))))
+                    .await;
+                settle().await;
+                assert_eq!(h.stats.versus.lock().unwrap().len(), 1);
+                // The enemy swapped: back to the usual build.
+                h.send(LcuEvent::Session(Some(session_with_enemy((99, true)))))
+                    .await;
+                settle().await;
+                assert_eq!(h.now().stats.unwrap().versus, None);
+                assert_eq!(h.rec.imports().len(), 3);
+            } else {
+                assert!(calls.is_empty());
+                assert_eq!(stats.versus, None);
+                assert_eq!(h.rec.imports().len(), 1);
+            }
+        }
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn hovered_champions_can_be_hidden() {
+        for hide in [false, true] {
+            let h = H::new(false);
+            h.settings.write().unwrap().hide_hovers = hide;
+            h.connect().await;
+            h.send(LcuEvent::Session(Some(session_with_enemy((238, false)))))
+                .await;
+            settle().await;
+            let draft = h.now().draft.unwrap();
+            assert_eq!(draft.enemies[0].champion_id, if hide { 0 } else { 238 });
+            assert_eq!(draft.enemies[0].hovering, !hide);
+            assert_eq!(draft.allies[0].champion_id, 103, "mine stays");
+        }
     }
 
     async fn sleep_ms(ms: u64) {
