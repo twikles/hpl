@@ -66,6 +66,7 @@ const states: Record<string, AppState> = {
     selection: null, stats: null, labels: null,
     draft: sampleDraft({ phase: "BAN_PICK", endsAtMs: Date.now() + 27000, allies: sampleDraft().allies.map((p, i) => ({ ...p, championId: i === 1 ? 64 : 0, hovering: i === 1 })), enemies: sampleDraft().enemies.map((p) => ({ ...p, championId: 0 })) }),
   }),
+  picking: sampleState({ selection: null, stats: null, labels: null, draft: sampleDraft({ phase: "BAN_PICK", myTurn: true, endsAtMs: Date.now() + 27000, allies: sampleDraft().allies.map((p) => (p.me ? { ...p, championId: 0 } : p)) }) }),
   disconnected: sampleState({ lcu: "disconnected", selection: null, stats: null, labels: null }),
   waiting: sampleState({ lcu: "connected", selection: null, stats: null, labels: null }),
   idle: sampleState({ lcu: "connected", phase: "idle", selection: null, stats: null, labels: null }),
@@ -360,6 +361,19 @@ const demo: Bridge = {
     const all = demoMatchups();
     const other = (m: { opponentId: number }) => m.opponentId !== championId;
     return wait(200, { ...all, championId, matchups: all.matchups.filter(other), best: all.best.filter(other), worst: all.worst.filter(other) });
+  },
+  // `?counters=none|one|fail|slow` pour les états du bloc des contres.
+  getCounters: (opponentId, role) => {
+    const mode = params.get("counters");
+    if (mode === "slow") return new Promise<never>(() => {});
+    if (mode === "fail") return Promise.reject("unreachable");
+    const duel = (championId: number, games: number, wins: number, step: "tier" | "allRanks" | "twoPatches") => ({ championId, games, wins, winRate: wins / games, step });
+    const picks = [
+      { duel: duel(61, 62, 34, "tier"), mine: true },
+      { duel: duel(157, 75, 42, "allRanks"), mine: false },
+      { duel: duel(134, 58, 31, "twoPatches"), mine: false },
+    ];
+    return wait(200, { opponentId, role: role as "mid", picks: mode === "none" ? [] : mode === "one" ? picks.slice(0, 1) : picks, locked: duel(103, 812, 425, "tier"), ownedChecked: true });
   },
   getChampionAverages: () =>
     wait(200, { championId: 103, role: "mid" as const, patch: "26.10", fromPreviousPatch: false, bracket: "DIAMOND" as const, bracketMax: null, games: 1650, lowData: false, durationS: 1830, kills: 6.4, deaths: 4.9, assists: 7.2, csPerMin: 7.1, goldPerMin: 412, damagePerMin: 760, damageTakenPerMin: 610, visionPerMin: 0.82 }),

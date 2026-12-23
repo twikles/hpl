@@ -172,6 +172,7 @@ export const sampleSettings = (over: Partial<Settings> = {}): Settings => ({
   overlaySkillX: 0,
   overlaySkillY: 0,
   overlaySkillScale: 0,
+  animations: true,
   startTab: "home",
   accounts: [],
   activeAccount: null,

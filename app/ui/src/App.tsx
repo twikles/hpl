@@ -1,15 +1,19 @@
+import { t } from "./i18n";
+import type { Role } from "./generated/Role";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { FiltersProvider } from "./filters";
 import { AccountsContext, useAccountsSource } from "./account";
 import { BridgeContext, useBridge } from "./bridge";
 import { trackBridge, type Activity } from "./bridge/activity";
 import Backdrop from "./components/Backdrop";
+import Icon from "./components/Icon";
 import Header from "./components/Header";
 import type { OpenMatch } from "./components/match/match-data";
 import Sidebar from "./components/nav/Sidebar";
 import { addRecent, sameId } from "./components/search/recent";
 import TopBar from "./components/search/TopBar";
 import TopProgress from "./components/TopProgress";
+import { useMotionLevel } from "./motion";
 import * as navHistory from "./nav-history";
 import { splashUrl } from "./format";
 import type { AppState } from "./generated/AppState";
@@ -41,6 +45,8 @@ function Shell({ initialTab, activity }: { initialTab: Tab; activity: Activity }
   // Profil et Historique ne chargent rien avant la première visite.
   const [playerUsed, setPlayerUsed] = useState(usesPlayer(initialTab));
   const [championId, setChampionId] = useState<number | null>(null);
+  // Voie demandée avec le champion (contres de la sélection).
+  const [championRole, setChampionRole] = useState<Role | null>(null);
   const [friend, setFriend] = useState<RiotId | null>(null);
   const [match, setMatch] = useState<OpenMatch | null>(null);
   // Comptes liés : le compte client est lié à la connexion, d'où la relecture quand l'état du client change.
@@ -162,6 +168,19 @@ function Shell({ initialTab, activity }: { initialTab: Tab; activity: Activity }
     bridge.expire?.();
     setReloads((n) => n + 1);
   };
+  useMotionLevel(bridge, state?.phase === "inProgress");
+  // Les apparitions en cascade ne jouent qu'à l'ouverture d'un écran : ensuite
+  // (tri, filtre, rafraîchissement) les lignes arrivent sans bouger.
+  const screenKey = `${tab}:${championId}:${friend?.gameName}:${switches}:${reloads}:${match ? "m" : ""}`;
+  const body = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const el = body.current;
+    if (!el) return;
+    delete el.dataset.settled;
+    const timer = setTimeout(() => (el.dataset.settled = "true"), 800);
+    return () => clearTimeout(timer);
+  }, [screenKey]);
+
   // `null` : phase inconnue (`other`) ou état absent : ni entrée ni sortie.
   const inChampSelect = state === null || typeof state.phase !== "string" ? null : state.phase === "champSelect";
   const wasChampSelect = useRef<boolean | null>(null);
@@ -197,9 +216,11 @@ function Shell({ initialTab, activity }: { initialTab: Tab; activity: Activity }
     onSettings: () => onTab("settings"),
     championId,
     fromSelection,
-    onChampion: (id: number) => {
+    championRole,
+    onChampion: (id: number, role?: Role) => {
       if (tab !== "champion") setFromSelection(tab === "selection");
       setChampionId(id);
+      setChampionRole(role ?? null);
       onTab("champion");
     },
     onMatchups: (id: number) => {
@@ -222,9 +243,15 @@ function Shell({ initialTab, activity }: { initialTab: Tab; activity: Activity }
     <AccountsContext.Provider value={accounts}>
     <FiltersProvider resetKey={`${switches}:${friend && !(player.me && sameId(player.me.riotId, friend)) ? `${friend.gameName}#${friend.tagLine}`.toLowerCase() : ""}`}>
     <div className="app">
-      <TopProgress activity={activity} screenKey={`${tab}:${championId}:${friend?.gameName}:${switches}:${reloads}:${match ? "m" : ""}`} />
+      <TopProgress activity={activity} screenKey={screenKey} onRetry={reload} />
       <Backdrop url={inSelect ? splashUrl(state?.labels) : null} />
-      <Header>
+      <Header
+        actions={
+          <button type="button" className="topbar-btn" aria-label={t("tab.settings")} title={t("tab.settings")} aria-current={tab === "settings" ? "page" : undefined} onClick={() => onTab("settings")}>
+            <Icon name="settings" size={18} />
+          </button>
+        }
+      >
         <TopBar
           catalog={catalog}
           canBack={navHistory.canBack(history)}
@@ -250,7 +277,7 @@ function Shell({ initialTab, activity }: { initialTab: Tab; activity: Activity }
           onMatchups={screenProps.onMatchups}
         />
       </Header>
-      <div className="body">
+      <div className="body" ref={body}>
         <Sidebar
           tab={tab === "champion" && fromSelection ? "selection" : tab}
           onTab={onTab}

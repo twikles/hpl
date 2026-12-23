@@ -12,6 +12,8 @@ import PageHead from "../components/page/PageHead";
 import Icon from "../components/Icon";
 import { t } from "../i18n";
 import { parseRiotId } from "../profile-format";
+import Glider from "../components/Glider";
+import { setAnimationsEnabled } from "../motion";
 import { START_TABS, startTab } from "../start-tabs";
 import type { AppState } from "../generated/AppState";
 import type { Bracket } from "../generated/Bracket";
@@ -279,6 +281,27 @@ export default function Settings({ state, catalog = null }: { state?: AppState |
           <Select id="start-tab" label={t("settings.startTab")} value={startTab(saved.startTab) ?? "home"} onChange={(v) => apply({ startTab: v })} options={START_TABS.map((s) => ({ value: s.id, label: t(s.labelKey) }))} />
         ),
       },
+      {
+        key: "animations",
+        label: t("settings.animations"),
+        help: t("settings.animationsHelp"),
+        htmlFor: "animations",
+        control: (
+          <Select
+            id="animations"
+            label={t("settings.animations")}
+            value={saved.animations === false ? "off" : "system"}
+            onChange={(v) => {
+              setAnimationsEnabled(v === "system");
+              apply({ animations: v === "system" });
+            }}
+            options={[
+              { value: "system", label: t("settings.animationsSystem") },
+              { value: "off", label: t("settings.animationsOff") },
+            ]}
+          />
+        ),
+      },
       toggle("notifications", "notifications", t("notify.setting"), t("settings.notificationsHelp")),
       {
         key: "version",
@@ -472,6 +495,7 @@ export default function Settings({ state, catalog = null }: { state?: AppState |
         help: t("settings.flashHelp"),
         control: (
           <div className="st-segment" role="group" aria-label={t("settings.flash")}>
+            <Glider />
             {(["D", "F"] as FlashKey[]).map((k) => (
               <button key={k} type="button" aria-pressed={saved.flashKey === k} onClick={() => apply({ flashKey: k })}>
                 {k}

@@ -69,6 +69,10 @@ pub struct Settings {
     pub overlay_skill_y: i32,
     #[serde(default)]
     pub overlay_skill_scale: u32,
+    /// Animations de l'interface : oui = suivre Windows, non = désactivées.
+    /// Absent des réglages anciens (= oui).
+    #[serde(default = "default_true")]
+    pub animations: bool,
 }
 
 fn default_true() -> bool {
@@ -278,6 +282,7 @@ impl Default for Settings {
             overlay_skill_x: 0,
             overlay_skill_y: 0,
             overlay_skill_scale: 0,
+            animations: true,
         }
     }
 }

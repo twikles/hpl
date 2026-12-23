@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import { count, nameOr, pct, ROLE_BUTTONS, ROLE_LABEL } from "../../format";
 import type { AppState } from "../../generated/AppState";
 import type { Catalog } from "../../generated/Catalog";
@@ -9,17 +10,20 @@ import RoleIcon from "../tierlist/RoleIcon";
 
 interface Props {
   state: AppState;
-  selection: Selection;
+  /** `null` : pas encore de champion survolé ni verrouillé. */
+  selection: Selection | null;
   catalog: Catalog | null;
+  /** Bloc des contres, au-dessus des builds. */
+  counters?: ReactNode;
   onRole(role: Role): void;
   onChoose(runes: number, core: number): void;
 }
 
 /** Colonne gauche : champion, rôle, chiffres et liste des builds. */
-export default function Builds({ state, selection, catalog, onRole, onChoose }: Props) {
+export default function Builds({ state, selection, catalog, counters, onRole, onChoose }: Props) {
   const { stats, labels, buildChoice } = state;
-  const name = labels?.championName || t("champion.fallbackName", { id: selection.championId });
-  const role = state.role ?? selection.role ?? stats?.role ?? null;
+  const name = selection ? labels?.championName || t("champion.fallbackName", { id: selection.championId }) : t("draft.empty");
+  const role = state.role ?? selection?.role ?? stats?.role ?? null;
   const rune = (id: number) => nameOr(labels?.runeNames, id);
   const item = (id: number) => nameOr(labels?.itemNames, id);
   const runeIcon = (id: number) => labels?.runeIcons?.[id] ?? catalog?.runeIcons?.[id];
@@ -46,37 +50,30 @@ export default function Builds({ state, selection, catalog, onRole, onChoose }: 
 
   return (
     <section className="sx-builds" aria-label={t("champion.aria")}>
-      <div className="label">{t("champion.label", { state: selection.locked ? t("champion.locked") : t("champion.picking") })}</div>
-      <div className="sx-who">
-        <GameIcon src={labels?.championImage || undefined} fallback={<span className="sx-noimg">{name.slice(0, 2).toUpperCase()}</span>} />
-        <div>
-          <h2 title={name}>{name}</h2>
-          <small>{selection.role ? t("champion.assigned", { role: ROLE_LABEL[selection.role] }) : t("champion.noRole")}</small>
+      <div className="sx-pick">
+        <GameIcon
+          src={(selection && labels?.championImage) || undefined}
+          fallback={<span className="sx-noimg">{selection ? name.slice(0, 2).toUpperCase() : "?"}</span>}
+        />
+        <div className="sx-roles" role="group" aria-label={t("champion.role")}>
+          {ROLE_BUTTONS.map((b) => (
+            <button key={b.role} type="button" aria-pressed={role === b.role} title={ROLE_LABEL[b.role]} disabled={!selection} onClick={() => onRole(b.role)}>
+              <RoleIcon role={b.role} />
+              <span className="sr-only">{b.short}</span>
+            </button>
+          ))}
         </div>
       </div>
-      <div className="sx-roles" role="group" aria-label={t("champion.role")}>
-        {ROLE_BUTTONS.map((b) => (
-          <button key={b.role} type="button" aria-pressed={role === b.role} title={ROLE_LABEL[b.role]} onClick={() => onRole(b.role)}>
-            <RoleIcon role={b.role} />
-            <span className="sr-only">{b.short}</span>
-          </button>
-        ))}
+      <div className="sx-who">
+        <h2 title={name}>{name}</h2>
+        {selection && (
+          <small>
+            <span>{selection.locked ? t("champion.locked") : t("champion.picking")}</span>
+            <span>{selection.role ? t("champion.assigned", { role: ROLE_LABEL[selection.role] }) : t("champion.noRole")}</span>
+          </small>
+        )}
       </div>
-      <dl className="sx-figures">
-        {(
-          [
-            ["champion.winrate", figure(stats?.winRate, pct)],
-            ["champion.pickRate", figure(stats?.pickRate, pct)],
-            ["champion.banRate", figure(stats?.banRate, pct)],
-            ["champion.games", figure(stats?.games, count)],
-          ] as const
-        ).map(([key, value]) => (
-          <div key={key}>
-            <dt>{t(key)}</dt>
-            <dd>{value}</dd>
-          </div>
-        ))}
-      </dl>
+      {counters}
       <h3>{t("draft.builds")}</h3>
       {builds.length === 0 ? (
         state.loading ? (
@@ -86,7 +83,7 @@ export default function Builds({ state, selection, catalog, onRole, onChoose }: 
             <span className="skel block" />
           </div>
         ) : (
-          <p className="muted">{t("runes.noStats")}</p>
+          <p className="muted">{selection ? t("runes.noStats") : "—"}</p>
         )
       ) : (
         <ul className="sx-list" aria-label={t("draft.builds")}>
@@ -114,6 +111,23 @@ export default function Builds({ state, selection, catalog, onRole, onChoose }: 
             </li>
           ))}
         </ul>
+      )}
+      {selection && (
+        <dl className="sx-figures">
+          {(
+            [
+              ["champion.winrate", figure(stats?.winRate, pct)],
+              ["champion.pickRate", figure(stats?.pickRate, pct)],
+              ["champion.banRate", figure(stats?.banRate, pct)],
+              ["champion.games", figure(stats?.games, count)],
+            ] as const
+          ).map(([key, value]) => (
+            <div key={key}>
+              <dt>{t(key)}</dt>
+              <dd>{value}</dd>
+            </div>
+          ))}
+        </dl>
       )}
     </section>
   );

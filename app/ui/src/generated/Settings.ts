@@ -59,4 +59,9 @@ overlayEnabled: boolean,
  * Réglage de l'indicateur de compétence sur la barre de sorts : décalage
  * en pixels et taille en % (0 = 100 %), selon la résolution et le HUD.
  */
-overlaySkillX: number, overlaySkillY: number, overlaySkillScale: number, };
+overlaySkillX: number, overlaySkillY: number, overlaySkillScale: number, 
+/**
+ * Animations de l'interface : oui = suivre Windows, non = désactivées.
+ * Absent des réglages anciens (= oui).
+ */
+animations: boolean, };

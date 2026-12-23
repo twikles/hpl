@@ -1,3 +1,4 @@
+import { useFadeOnChange } from "../motion";
 import Select from "../components/Select";
 import { RANK_OPTIONS } from "../components/rank-options";
 import Icon from "../components/Icon";
@@ -5,7 +6,7 @@ import { useEffect, useState } from "react";
 import { useBridge } from "../bridge";
 import BuildSection from "../components/champion/BuildSection";
 import { ByDuration, Daily } from "../components/champion/Curves";
-import Matchups, { edge } from "../components/champion/Matchups";
+import Matchups, { edge, tooFew } from "../components/champion/Matchups";
 import { Averages, Tables } from "../components/champion/Tables";
 import { statLabel } from "../components/home/stat-labels";
 import EmptyBox from "../components/page/EmptyBox";
@@ -59,7 +60,7 @@ function useFetched<T>(run: (() => Promise<T>) | null, deps: readonly unknown[],
 }
 
 /** Page d'un champion : identité, filtres, chiffres, build, duels, courbes et tableaux. */
-export default function Champion({ state, catalog, championId, fromSelection, onNavigate, onChampion }: TabProps) {
+export default function Champion({ state, catalog, championId, championRole, fromSelection, onNavigate, onChampion }: TabProps) {
   const bridge = useBridge();
   const [load, setLoad] = useState<Load>({ status: "loading" });
   const [changes, setChanges] = useState<{ patch: string; change: ChampionChange | null } | null>(null);
@@ -108,7 +109,7 @@ export default function Champion({ state, catalog, championId, fromSelection, on
   }, [bridge, championId]);
 
   const mine = load.status === "ready" ? load.data.entries.filter((e) => e.championId === championId).sort((a, b) => b.games - a.games) : [];
-  const role: Role | null = (picked && picked.champion === championId ? picked.role : null) ?? mine[0]?.role ?? null;
+  const role: Role | null = (picked && picked.champion === championId ? picked.role : null) ?? championRole ?? mine[0]?.role ?? null;
   const on = ready && role !== null ? championId : null;
   const at = [championId, role, tier, max];
   const stats = useFetched<ChampionStats>(on === null ? null : () => bridge.getChampionStats(on, role!, tier, max), at, () => bridge.peek?.("getChampionStats", on!, role!, tier, max));
@@ -117,6 +118,8 @@ export default function Champion({ state, catalog, championId, fromSelection, on
   const allies = useFetched<ChampionSynergies>(on === null ? null : () => bridge.getChampionSynergies(on, role, tier, max), at, () => bridge.peek?.("getChampionSynergies", on!, role, tier, max));
   const averages = useFetched<RankAverages>(on === null ? null : () => bridge.getChampionAverages(on, role!, tier, max), at, () => bridge.peek?.("getChampionAverages", on!, role!, tier, max));
   const kit = useFetched<Ability[]>(championId === null ? null : () => bridge.getChampionKit(championId), [championId]);
+  // Autre rôle ou autre build : la partie « build » arrive en fondu.
+  const fade = useFadeOnChange<HTMLElement>(`${role}:${tier}:${max}`, ".cp-build");
 
   if (championId === null) {
     return (
@@ -149,7 +152,7 @@ export default function Champion({ state, catalog, championId, fromSelection, on
   ];
 
   return (
-    <main className="page champion" aria-label={name}>
+    <main ref={fade} className="page champion" aria-label={name}>
       <PageHead icon={<Icon name="champion" size={22} />} title={name} subtitle={t("page.champion.sub")}>
         <span className="tl-tabs">
           <button type="button" aria-pressed="true">
@@ -236,7 +239,7 @@ export default function Champion({ state, catalog, championId, fromSelection, on
                       </li>
                     ))}
                 </ul>
-                {opponents.length === 0 && <p className="muted">{t("champpage.noDuels")}</p>}
+                {opponents.length === 0 && <p className="muted">{duels ? tooFew(duels.games) : t("champpage.noDuels")}</p>}
               </div>
             )}
           </div>

@@ -45,7 +45,7 @@ function Timer({ draft }: { draft: Draft }) {
         <>
           <strong>{t("draft.seconds", { n: left })}</strong>
           <i className="sx-track" aria-hidden="true">
-            <b style={{ width: `${total.seconds > 0 ? (left / total.seconds) * 100 : 0}%` }} />
+            <b style={{ transform: `scaleX(${total.seconds > 0 ? left / total.seconds : 0})` }} />
           </i>
         </>
       )}
@@ -77,7 +77,7 @@ function Estimate({ draft, entries }: { draft: Draft; entries: TierEntry[] }) {
       <div className="sx-versus">
         <strong className="mine">{pct(mine.winRate)}</strong>
         <div className="sx-bar" aria-hidden="true">
-          <span style={{ width: `${share * 100}%` }} />
+          <span style={{ transform: `scaleX(${share})` }} />
         </div>
         <strong className="theirs">{pct(theirs.winRate)}</strong>
       </div>
@@ -96,27 +96,36 @@ const AXES: readonly { key: keyof Axes; label: TKey }[] = [
 
 const isRate = (key: keyof Axes) => key === "early" || key === "mid" || key === "late";
 
-function Radar({ mine, theirs }: { mine: Axes; theirs: Axes }) {
+/** La grille et les axes sont toujours là ; les deux équipes s'y posent dès qu'on a leurs chiffres. */
+function Radar({ teams }: { teams: { mine: Axes; theirs: Axes } | null }) {
   // Winrates sur une échelle fixe (40 à 60 %) ; dégâts rapportés à la meilleure équipe.
-  const scale = (team: Axes, key: keyof Axes) =>
-    isRate(key) ? Math.min(1, Math.max(0.05, (team[key] - 0.4) / 0.2)) : team[key] / (Math.max(mine[key], theirs[key]) || 1);
+  const scale = (team: Axes, other: Axes, key: keyof Axes) =>
+    isRate(key) ? Math.min(1, Math.max(0.05, (team[key] - 0.4) / 0.2)) : team[key] / (Math.max(team[key], other[key]) || 1);
   const at = (i: number, r: number) => {
     const angle = (Math.PI * 2 * i) / AXES.length - Math.PI / 2;
-    return [120 + Math.cos(angle) * r * 62, 84 + Math.sin(angle) * r * 62] as const;
+    return [127.5 + Math.cos(angle) * r * 54, 82 + Math.sin(angle) * r * 54] as const;
   };
-  const shape = (team: Axes) => AXES.map((a, i) => at(i, scale(team, a.key)).join(",")).join(" ");
+  const shape = (team: Axes, other: Axes) => AXES.map((a, i) => at(i, scale(team, other, a.key)).join(",")).join(" ");
   const say = (team: Axes) => AXES.map((a) => `${t(a.label)} ${isRate(a.key) ? pct(team[a.key]) : Math.round(team[a.key])}`).join(", ");
   return (
-    <svg className="sx-radar" viewBox="-30 0 300 168" role="img" aria-label={t("draft.radar", { mine: say(mine), theirs: say(theirs) })}>
+    <svg
+      className="sx-radar"
+      viewBox="-5 0 265 170"
+      {...(teams ? { role: "img", "aria-label": t("draft.radar", { mine: say(teams.mine), theirs: say(teams.theirs) }) } : { "aria-hidden": true })}
+    >
       {[1, 0.66, 0.33].map((r) => (
         <polygon key={r} className="grid" points={AXES.map((_, i) => at(i, r).join(",")).join(" ")} />
       ))}
-      <polygon className="mine" points={shape(mine)} />
-      <polygon className="theirs" points={shape(theirs)} />
+      {teams && (
+        <>
+          <polygon className="mine" points={shape(teams.mine, teams.theirs)} />
+          <polygon className="theirs" points={shape(teams.theirs, teams.mine)} />
+        </>
+      )}
       {AXES.map((a, i) => {
-        const [x, y] = at(i, 1.2);
+        const [x, y] = at(i, 1.22);
         return (
-          <text key={a.key} x={x} y={y + 3} textAnchor={x > 125 ? "start" : x < 115 ? "end" : "middle"}>
+          <text key={a.key} x={x} y={y + 3} textAnchor={x > 133 ? "start" : x < 122 ? "end" : "middle"}>
             {t(a.label)}
           </text>
         );
@@ -143,7 +152,7 @@ export default function Teams({ draft, catalog, entries, loading, axesOf }: Prop
         const entry = p.championId ? entryOf(p, entries) : undefined;
         const name = p.championId ? championName(catalog, p.championId, "") : t("draft.empty");
         return (
-          <li key={i} className={p.me ? "me" : undefined}>
+          <li key={i} className={!p.me ? undefined : draft.myTurn ? "me turn" : "me"}>
             <div className={p.championId === 0 ? "sx-card empty" : p.hovering ? "sx-card hovering" : "sx-card"} title={name}>
               {p.championId !== 0 && <Art key={p.championId} src={splashOf(catalog, p.championId, "")} />}
               {p.championId === 0 && <RoleIcon role={p.role} />}
@@ -156,6 +165,7 @@ export default function Teams({ draft, catalog, entries, loading, axesOf }: Prop
               {loading && p.championId !== 0 && <span className="sx-tier skel" aria-hidden="true" />}
               <span className="sx-name">{name}</span>
               {p.hovering && <span className="sx-hover">{t("draft.hovering")}</span>}
+              {p.me && draft.myTurn && <span className="sx-turn">{t("draft.yourTurn")}</span>}
             </div>
             <span className="sx-role">
               {p.role && (
@@ -179,7 +189,9 @@ export default function Teams({ draft, catalog, entries, loading, axesOf }: Prop
       </div>
       <div className="sx-teams">
         {team("draft.mine", draft.allies, "mine")}
-        <div className="sx-middle">{mine && theirs && <Radar mine={mine} theirs={theirs} />}</div>
+        <div className="sx-middle">
+          <Radar teams={mine && theirs ? { mine, theirs } : null} />
+        </div>
         {team("draft.theirs", draft.enemies, "theirs")}
       </div>
     </>
