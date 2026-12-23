@@ -1,0 +1,197 @@
+import { Fragment, useState } from "react";
+import { count, pct } from "../../format";
+import type { Catalog } from "../../generated/Catalog";
+import type { StudioBy } from "../../generated/StudioBy";
+import type { StudioResponse } from "../../generated/StudioResponse";
+import type { StudioRow } from "../../generated/StudioRow";
+import type { StudioUnit } from "../../generated/StudioUnit";
+import type { Tier } from "../../generated/Tier";
+import { t } from "../../i18n";
+import { championImage, championName, duration, tierFr } from "../../profile-format";
+import EmptyBox from "../page/EmptyBox";
+import type { StudioEntry } from "./metrics";
+
+const TIERS: readonly Tier[] = ["IRON", "BRONZE", "SILVER", "GOLD", "PLATINUM", "EMERALD", "DIAMOND", "MASTER", "GRANDMASTER", "CHALLENGER"];
+
+const fmt = (digits: number) => new Intl.NumberFormat("fr-FR", { minimumFractionDigits: digits, maximumFractionDigits: digits });
+const FORMATS = [fmt(0), fmt(1), fmt(2), fmt(3)] as const;
+
+function show(unit: StudioUnit, value: number): string {
+  if (unit === "percent") return pct(value);
+  if (unit === "seconds") return duration(Math.round(value));
+  // Les mesures rares (pentakills) ne doivent pas toutes s'écrire « 0,00 ».
+  const digits = value >= 100 ? 0 : value >= 10 ? 1 : value > 0 && value < 0.1 ? 3 : 2;
+  return FORMATS[digits].format(value);
+}
+
+interface Line {
+  id: string;
+  championId: number | null;
+  tier: Tier | null;
+  name: string;
+  cells: (StudioRow | undefined)[];
+}
+
+type Column = "name" | "games" | "perMinute" | 0 | 1;
+type Sort = { column: Column; dir: "asc" | "desc" };
+
+interface Props {
+  entry: StudioEntry;
+  by: StudioBy;
+  /** Une réponse par mesure de l'entrée. */
+  data: StudioResponse[];
+  query: string;
+  catalog: Catalog | null;
+  onChampion(id: number): void;
+}
+
+const fold = (s: string) => s.normalize("NFD").replace(/\p{Diacritic}/gu, "").toLocaleLowerCase("fr-FR");
+
+export default function StudioTable({ entry, by, data, query, catalog, onChampion }: Props) {
+  const [sort, setSort] = useState<Sort>(by === "tier" ? { column: "name", dir: "asc" } : { column: 0, dir: entry.better === "down" ? "asc" : "desc" });
+  const { minGames, unit } = data[0]!;
+  const pair = entry.sides !== undefined;
+
+  const lines = new Map<string, Line>();
+  data.forEach((response, side) => {
+    for (const row of response.rows) {
+      const id = String(row.championId ?? row.tier);
+      const line = lines.get(id) ?? {
+        id,
+        championId: row.championId,
+        tier: row.tier,
+        name: row.championId !== null ? championName(catalog, row.championId, "") : row.tier ? tierFr(row.tier) : t("common.unknown"),
+        cells: data.map(() => undefined),
+      };
+      line.cells[side] = row;
+      lines.set(id, line);
+    }
+  });
+
+  const enough = (row: StudioRow | undefined): row is StudioRow => row !== undefined && row.games >= minGames;
+  const kept = [...lines.values()].filter((l) => l.cells.some(enough));
+  const hidden = lines.size - kept.length;
+  const perMinute = !pair && kept.some((l) => l.cells[0]?.perMinute != null);
+
+  const keyOf = (l: Line): number | null => {
+    if (sort.column === "name") return l.tier ? TIERS.indexOf(l.tier) : null;
+    if (sort.column === "games") return Math.max(...l.cells.map((c) => c?.games ?? 0));
+    if (sort.column === "perMinute") return l.cells[0]?.perMinute ?? null;
+    const cell = l.cells[sort.column];
+    return enough(cell) ? cell.value : null;
+  };
+  const sorted = [...kept].sort((a, b) => {
+    const [x, y] = [keyOf(a), keyOf(b)];
+    const sign = sort.dir === "asc" ? 1 : -1;
+    // Sans valeur : à la fin, quel que soit le sens.
+    if (x === null || y === null) return x === y ? sign * a.name.localeCompare(b.name, "fr") : x === null ? 1 : -1;
+    return sign * (x - y) || a.name.localeCompare(b.name, "fr");
+  });
+  const needle = by === "champion" ? fold(query.trim()) : "";
+  // La place est celle du tableau entier : la recherche ne la change pas.
+  const shown = sorted.map((line, i) => ({ line, place: i + 1 })).filter(({ line }) => !needle || fold(line.name).includes(needle));
+  const top = data.map((_, side) => Math.max(0, ...kept.map((l) => (enough(l.cells[side]) ? l.cells[side]!.value : 0))));
+  // Deux barres d'une paire se comparent : même échelle.
+  const scale = (side: number) => (pair ? Math.max(...top) : top[side]!) || 1;
+
+  const header = (column: Column, label: string, cls?: string) => (
+    <th scope="col" className={cls} aria-sort={sort.column === column ? (sort.dir === "asc" ? "ascending" : "descending") : "none"}>
+      <button
+        type="button"
+        className="tl-sort"
+        onClick={() => setSort({ column, dir: sort.column === column ? (sort.dir === "asc" ? "desc" : "asc") : column === "name" ? "asc" : "desc" })}
+      >
+        {label}
+        <span aria-hidden="true">{sort.column === column ? (sort.dir === "asc" ? " \u25b2" : " \u25bc") : ""}</span>
+      </button>
+    </th>
+  );
+
+  const note = hidden > 0 && (
+    <p className="studio-note">{t(hidden > 1 ? "studio.hidden" : "studio.hiddenOne", { n: count(hidden), min: count(minGames) })}</p>
+  );
+
+  if (kept.length === 0) {
+    return (
+      <>
+        {note}
+        <EmptyBox>
+          <p role="status">{t(lines.size === 0 ? "studio.pending" : "studio.allHidden")}</p>
+        </EmptyBox>
+      </>
+    );
+  }
+
+  return (
+    <>
+      {note}
+      {shown.length === 0 ? (
+        <EmptyBox>
+          <p role="status">{t("tierlist.noMatch")}</p>
+        </EmptyBox>
+      ) : (
+        <div className="studio-box">
+          <table>
+            <caption className="sr-only">{t(entry.label)}</caption>
+            <thead>
+              <tr>
+                {by === "champion" && (
+                  <th scope="col" className="num">
+                    {t("tierlist.col.rank")}
+                  </th>
+                )}
+                {by === "champion" ? <th scope="col">{t("tierlist.col.champion")}</th> : header("name", t("studio.byTier"))}
+                {entry.sides ? (
+                  entry.sides.map((side, i) => <Fragment key={side}>{header(i as 0 | 1, t(side))}</Fragment>)
+                ) : (
+                  <>
+                    {header(0, t("studio.value"))}
+                    {perMinute && header("perMinute", t("studio.perMinute"), "num")}
+                    {header("games", t("tierlist.col.games"), "num")}
+                  </>
+                )}
+              </tr>
+            </thead>
+            <tbody>
+              {shown.map(({ line, place }) => {
+                const img = line.championId !== null ? championImage(catalog, line.championId, "") : undefined;
+                return (
+                  <tr key={line.id}>
+                    {by === "champion" && <td className="num">{place}</td>}
+                    <th scope="row">
+                      {line.championId !== null ? (
+                        <button type="button" className="studio-open" aria-label={t("tierlist.openChampion", { name: line.name })} onClick={() => onChampion(line.championId!)}>
+                          {img && <img src={img} alt="" width="22" height="22" />}
+                          {line.name}
+                        </button>
+                      ) : (
+                        line.name
+                      )}
+                    </th>
+                    {line.cells.map((cell, side) => (
+                      <td key={side}>
+                        {enough(cell) ? (
+                          <span className="studio-cell">
+                            <strong>{show(unit, cell.value)}</strong>
+                            {pair && <small>{t("lens.over", { n: count(cell.games) })}</small>}
+                            <span className="studio-bar" aria-hidden="true">
+                              <span style={{ width: `${(cell.value / scale(side)) * 100}%` }} />
+                            </span>
+                          </span>
+                        ) : (
+                          <small>{t("souls.under", { n: count(minGames) })}</small>
+                        )}
+                      </td>
+                    ))}
+                    {!pair && perMinute && <td className="num">{line.cells[0]?.perMinute != null ? show("count", line.cells[0].perMinute) : "\u2014"}</td>}
+                    {!pair && <td className="num">{count(line.cells[0]!.games)}</td>}
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        </div>
+      )}
+    </>
+  );
+}

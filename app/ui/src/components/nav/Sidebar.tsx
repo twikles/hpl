@@ -17,6 +17,8 @@ interface Props {
   catalog?: Catalog | null;
   /** Ouvre le profil du compte rappelé sous le tableau de bord. */
   onProfile?(id: RiotId): void;
+  /** Ouvre mon profil sur Lens. */
+  onLens?(id: RiotId): void;
   /** Mon profil est à l'écran. */
   onMyProfile?: boolean;
   /** Une sélection des champions est en cours. */
@@ -29,7 +31,7 @@ const parentOf = (id: Tab): string | undefined => {
 };
 
 /** Menu latéral généré depuis le registre : une ligne dans `TABS` = une entrée. */
-export default function Sidebar({ tab, onTab, catalog = null, onProfile, selecting = false, onMyProfile = false }: Props) {
+export default function Sidebar({ tab, onTab, catalog = null, onProfile, onLens, selecting = false, onMyProfile = false }: Props) {
   const [collapsed, setCollapsed] = useState(false);
   const nav = useRef<HTMLElement>(null);
   const active = useAccounts()?.active;
@@ -95,6 +97,11 @@ export default function Sidebar({ tab, onTab, catalog = null, onProfile, selecti
                 </span>
                 <span className="nav-sub-name">{me.gameName}</span>
                 <small>#{me.tagLine}</small>
+              </button>
+            )}
+            {def.id === "home" && me && (
+              <button type="button" className="nav-sub nav-lens" aria-label={t("nav.openLens")} title={t("nav.openLens")} onClick={() => onLens?.(me)}>
+                <span className="nav-sub-name">{t("profile.tab.lens")}</span>
               </button>
             )}
             </Fragment>

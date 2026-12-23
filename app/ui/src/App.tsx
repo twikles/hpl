@@ -52,6 +52,8 @@ function Shell({ initialTab, activity }: { initialTab: Tab; activity: Activity }
   // Un adversaire changé sur l'écran remplace l'étape d'historique au lieu d'en créer une.
   const amend = useRef(false);
   const [match, setMatch] = useState<OpenMatch | null>(null);
+  // Entrée « Lens » du menu : une demande, consommée par l'écran Joueur.
+  const [lensAsked, setLensAsked] = useState(false);
   // Comptes liés : le compte client est lié à la connexion, d'où la relecture quand l'état du client change.
   const accounts = useAccountsSource(bridge, state?.lcu ?? "unknown");
   const accountMe = useMemo<MyRiotId | null | undefined>(() => {
@@ -221,6 +223,8 @@ function Shell({ initialTab, activity }: { initialTab: Tab; activity: Activity }
     onSearch: (id: RiotId) => setFriend(id),
     onBack: () => setFriend(null),
     onSettings: () => onTab("settings"),
+    lensAsked,
+    onLensShown: () => setLensAsked(false),
     championId,
     fromSelection,
     championRole,
@@ -301,6 +305,11 @@ function Shell({ initialTab, activity }: { initialTab: Tab; activity: Activity }
           onProfile={(id) => {
             onTab("profile");
             setFriend(id);
+          }}
+          onLens={(id) => {
+            onTab("profile");
+            setFriend(id);
+            setLensAsked(true);
           }}
         />
         {TABS.filter((def) => def.id === tab).map(({ id, component: Screen }) => (
