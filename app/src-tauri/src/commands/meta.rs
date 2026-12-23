@@ -269,7 +269,7 @@ pub async fn get_counters(
         draft.as_ref(),
         pickable.as_deref(),
         &recent,
-        &settings.champion_pool,
+        &settings.champion_pool.or_any(&settings.pool_any.0),
     ))
 }
 
