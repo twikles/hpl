@@ -116,6 +116,33 @@ pub enum CrawlerStatus {
     Idle,
 }
 
+/// Un ennui du serveur, à montrer discrètement.
+#[derive(Serialize, Clone, Copy, Debug, PartialEq, Eq, TS)]
+#[serde(rename_all = "snake_case")]
+#[ts(export, export_to = "../../../app/ui/src/generated/")]
+pub enum ServerAlert {
+    RiotKeyRefused,
+    CollectStalled,
+    DiskLow,
+    BackupFailed,
+    /// Envoyé par un serveur plus récent.
+    Unknown,
+}
+
+/// Un ennui inconnu d'une appli plus ancienne devient `Unknown` au lieu de
+/// faire échouer toute la réponse.
+impl<'de> Deserialize<'de> for ServerAlert {
+    fn deserialize<D: serde::Deserializer<'de>>(d: D) -> Result<Self, D::Error> {
+        Ok(match String::deserialize(d)?.as_str() {
+            "riot_key_refused" => Self::RiotKeyRefused,
+            "collect_stalled" => Self::CollectStalled,
+            "disk_low" => Self::DiskLow,
+            "backup_failed" => Self::BackupFailed,
+            _ => Self::Unknown,
+        })
+    }
+}
+
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq, TS)]
 #[serde(rename_all = "camelCase")]
 #[ts(export, export_to = "../../../app/ui/src/generated/")]
@@ -145,6 +172,9 @@ pub struct CrawlerInfo {
     #[serde(default)]
     #[ts(type = "number")]
     pub matches_skipped: u64,
+    /// Ennuis en cours. Absent chez un ancien serveur.
+    #[serde(default)]
+    pub alerts: Vec<ServerAlert>,
 }
 
 /// Appels Riot d'une heure glissante, par usage de la clé.

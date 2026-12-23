@@ -128,7 +128,22 @@ Une clé développeur Riot expire au bout de 24 h. Quand elle expire, `/v1/meta`
 
 ## Où sont les données
 
-La base SQLite est dans `crates/server/data/hpl.db` (volume `./data` monté sur `/data` dans le conteneur). Pour sauvegarder, arrêter le serveur puis copier ce dossier en entier (la base est en mode WAL : des écritures récentes peuvent être dans `hpl.db-wal`, à côté de `hpl.db`) ; pour repartir de zéro, arrêter le conteneur et le supprimer.
+La base SQLite est dans `crates/server/data/hpl.db` (volume `./data` monté sur `/data` dans le conteneur) ; la Corée a la sienne, `hpl-kr.db`, à côté. Pour repartir de zéro, arrêter le conteneur et supprimer le dossier.
+
+## Sauvegardes
+
+Le serveur sauvegarde lui-même chaque base une fois par jour, sans s'arrêter (sauvegarde SQLite en ligne), dans `backups/` à côté de la base (`hpl-AAAAMMJJ-HHMMSS.db`, heure UTC). Chaque copie est vérifiée (`quick_check`) avant d'être gardée ; le dossier et les fichiers ne sont lisibles que par le serveur. Rien n'est écrit s'il resterait moins de 2 Gio libres.
+
+| Variable | Défaut | Rôle |
+|---|---|---|
+| `BACKUP_DIR` | `backups` à côté de `DB_PATH` | Dossier des copies, des deux régions. |
+| `BACKUP_KEEP` | `7` | Copies gardées par base (`0` = aucune sauvegarde). |
+
+**Restaurer** : arrêter le serveur, mettre la copie à la place de la base, supprimer les fichiers `-wal` et `-shm` de l'ancienne, redémarrer. `forget` et `purge-all` suppriment aussi les sauvegardes (un effacement doit atteindre les copies) ; le serveur en refait une à son démarrage. Ces copies sont sur le même disque que la base : elles ne protègent pas d'une panne du disque.
+
+## Surveillance
+
+Le serveur signale dans ses logs (`alerte : …` puis `terminé : …`) : collecte sans rien de neuf depuis 30 minutes, clé Riot refusée, moins de 5 Gio libres, sauvegarde ratée. `GET /v1/status` en donne le détail ; il exige une clé d'accès, même avec `OPEN_ACCESS=true`. L'application affiche ces alertes dans la carte « Serveur » de l'accueil (les codes seulement, champ `crawler.alerts` de `/v1/home` et `/v1/meta`). Aucun service externe.
 
 ## Dépannage
 

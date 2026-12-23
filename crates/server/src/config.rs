@@ -68,6 +68,11 @@ pub struct Config {
     /// Part of the crawler's Riot calls spent on ARAM and Flex
     /// (`MODES_SHARE_PERCENT`, 0 = off, 20 at most).
     pub modes_share_percent: u32,
+    /// Where the databases are backed up (`BACKUP_DIR`, default `backups`
+    /// beside `DB_PATH`).
+    pub backup_dir: String,
+    /// Daily backups kept of each database (`BACKUP_KEEP`, 0 = none).
+    pub backup_keep: usize,
 }
 
 impl std::fmt::Debug for Config {
@@ -100,6 +105,8 @@ impl std::fmt::Debug for Config {
             .field("season_max_players", &self.season_max_players)
             .field("season_max_games", &self.season_max_games)
             .field("modes_share_percent", &self.modes_share_percent)
+            .field("backup_dir", &self.backup_dir)
+            .field("backup_keep", &self.backup_keep)
             .finish()
     }
 }
@@ -143,6 +150,14 @@ fn beside(db_path: &str) -> String {
         }
         None => format!("{db_path}-kr"),
     }
+}
+
+/// `/data/hpl.db` → `/data/backups`.
+fn backups_beside(db_path: &str) -> String {
+    std::path::Path::new(db_path)
+        .with_file_name("backups")
+        .to_string_lossy()
+        .into_owned()
 }
 
 /// 2026-01-08 (patch 26.1) as `YYYY-MM-DD`.
@@ -253,6 +268,8 @@ impl Config {
             kr_enabled: boolean(env, "KR_ENABLED", true)?,
             kr_crawler_enabled: boolean(env, "KR_CRAWLER_ENABLED", true)?,
             kr_db_path: text(env, "KR_DB_PATH", &beside(&db_path)),
+            backup_dir: text(env, "BACKUP_DIR", &backups_beside(&db_path)),
+            backup_keep: number(env, "BACKUP_KEEP", 7)?,
             pro_builds_enabled: boolean(env, "PRO_BUILDS_ENABLED", true)?,
             pro_candidates: boolean(env, "PRO_CANDIDATES", true)?,
             riot_api_key,
@@ -401,6 +418,15 @@ mod tests {
                 "{bad}"
             );
         }
+    }
+
+    #[test]
+    fn backups_are_daily_beside_the_database_unless_told_otherwise() {
+        let c = cfg(&[]);
+        assert_eq!((c.backup_dir.as_str(), c.backup_keep), ("/data/backups", 7));
+        assert_eq!(c.korea().unwrap().backup_dir, "/data/backups");
+        let c = cfg(&[("BACKUP_DIR", "/mnt/b"), ("BACKUP_KEEP", "0")]);
+        assert_eq!((c.backup_dir.as_str(), c.backup_keep), ("/mnt/b", 0));
     }
 
     #[test]

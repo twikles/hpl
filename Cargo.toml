@@ -17,7 +17,7 @@ tracing-subscriber = { version = "0.3", features = ["env-filter"] }
 tracing-appender = "0.2"
 reqwest = { version = "0.12", default-features = false, features = ["rustls-tls", "json"] }
 wiremock = "0.6"
-rusqlite = { version = "0.37", features = ["bundled"] }
+rusqlite = { version = "0.37", features = ["bundled", "backup"] }
 tokio-util = "0.7"
 axum = { version = "0.8", features = ["ws"] }
 tower-http = { version = "0.6", default-features = false, features = ["compression-br", "compression-gzip"] }

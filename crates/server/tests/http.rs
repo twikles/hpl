@@ -155,6 +155,7 @@ async fn deps_env(
     ));
     let db = repo.clone();
     let deps = AppDeps {
+        health: Default::default(),
         season,
         stats: Arc::new(StatsService::new(repo.clone(), ddragon.clone(), min_games)),
         live: Arc::new(
@@ -2877,5 +2878,43 @@ async fn duo_answers_for_the_pairs_asked() {
     ] {
         let (st, _) = get(&app, &format!("{route}&{bad}"), None).await;
         assert_eq!(st, StatusCode::BAD_REQUEST, "{bad}");
+    }
+}
+
+#[tokio::test]
+async fn status_needs_a_key_even_with_open_access() {
+    let server = MockServer::start().await;
+    let (mut deps, _) = deps_env(
+        &server,
+        "16.1.1",
+        &["secret"],
+        100,
+        &[("OPEN_ACCESS", "true")],
+        |_| {},
+    )
+    .await;
+    let health = Arc::new(hpl_server::ops::RegionHealth::default());
+    health.backup_failed(0, "disque".into());
+    deps.health = health;
+    deps.limiter.note_answer(403);
+    let app = router(deps);
+    for key in [None, Some("faux")] {
+        let (code, body) = get(&app, "/v1/status", key).await;
+        assert_eq!(code, StatusCode::UNAUTHORIZED, "{body}");
+    }
+    let (code, body) = get(&app, "/v1/status", Some("secret")).await;
+    assert_eq!(code, StatusCode::OK);
+    assert_eq!(body["alerts"][0]["kind"], "riot_key_refused");
+    assert_eq!(body["alerts"][0]["region"], "euw");
+    assert_eq!(body["alerts"][1]["kind"], "backup_failed");
+    assert_eq!(body["alerts"][1]["since"], "1970-01-01T00:00:00Z");
+    assert_eq!(body["regions"][0]["backupError"], "disque");
+    // The app is told too, keyless callers included.
+    for key in [None, Some("secret")] {
+        let (_, meta) = get(&app, "/v1/meta", key).await;
+        assert_eq!(
+            meta["crawler"]["alerts"],
+            json!(["riot_key_refused", "backup_failed"])
+        );
     }
 }

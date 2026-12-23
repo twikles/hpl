@@ -13,6 +13,7 @@ mod pros;
 mod region;
 mod season;
 mod stats;
+mod status;
 mod studio;
 mod wire;
 
@@ -85,6 +86,8 @@ pub struct AppDeps {
     pub rotation: Arc<dyn RotationQueries>,
     pub live: Arc<dyn crate::live::LiveQueries>,
     pub season: Arc<crate::season::Season>,
+    /// What the monitor found about this region.
+    pub health: Arc<crate::ops::RegionHealth>,
 }
 
 pub fn router(deps: AppDeps) -> Router {
@@ -100,9 +103,12 @@ pub fn router_with(deps: AppDeps, korea: Option<AppDeps>) -> Router {
     // The same routes without the outer checks: those run once, before the
     // region is chosen, so keyless callers have one budget for both regions.
     let pros = pros::Pros::new(&deps, korea.as_ref());
-    let korea = korea.map(|k| routes().layer(Extension(pros.clone())).with_state(k));
-    let v1 = routes()
-        .layer(Extension(pros))
+    let status = status::Sources::new(&deps, korea.as_ref());
+    let all = |status: status::Sources, pros: pros::Pros| {
+        routes().layer(Extension(pros)).layer(Extension(status))
+    };
+    let korea = korea.map(|k| all(status.clone(), pros.clone()).with_state(k));
+    let v1 = all(status, pros)
         .route_layer(middleware::from_fn_with_state(korea, region::switch))
         .route_layer(middleware::from_fn_with_state(
             (deps.clone(), gates),
@@ -129,6 +135,7 @@ fn routes() -> Router<AppDeps> {
         .merge(live::routes())
         .merge(player::routes())
         .merge(season::routes())
+        .merge(status::routes())
         .merge(studio::routes())
         .merge(pros::routes())
 }

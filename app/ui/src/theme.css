@@ -898,6 +898,7 @@ html[data-motion="paused"] *, html[data-motion="paused"] *::before, html[data-mo
 .home-dl div { display: flex; justify-content: space-between; }
 .home-dl dt { color: var(--muted); }
 .home-dl dd { margin: 0; }
+.home-alerts { margin: 8px 0 0; padding: 0 0 0 8px; list-style: none; border-left: 2px solid var(--loss-line); font-size: 12px; color: var(--muted); }
 
 /* ---- Carte du compte ---- */
 .acc { position: relative; margin-top: auto; }

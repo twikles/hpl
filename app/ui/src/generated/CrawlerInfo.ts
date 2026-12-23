@@ -2,6 +2,7 @@
 import type { CallsPerUsage } from "./CallsPerUsage";
 import type { CrawlerStatus } from "./CrawlerStatus";
 import type { PendingPlayers } from "./PendingPlayers";
+import type { ServerAlert } from "./ServerAlert";
 
 export type CrawlerInfo = { status: CrawlerStatus, lastMatchAt: string | null, 
 /**
@@ -28,4 +29,8 @@ matchesStored: number,
 /**
  * Parties vues puis écartées (autre file, autre patch) depuis le démarrage.
  */
-matchesSkipped: number, };
+matchesSkipped: number, 
+/**
+ * Ennuis en cours. Absent chez un ancien serveur.
+ */
+alerts: Array<ServerAlert>, };
