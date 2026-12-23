@@ -3,6 +3,8 @@
 //! default), the item gold difference per lane, shown as an estimate. Nothing
 //! else is drawn from the running game.
 
+use std::collections::HashMap;
+
 use crate::live_game::{LiveGame, LivePlayer};
 use crate::static_data::StaticData;
 use crate::stats_client::StatsError;

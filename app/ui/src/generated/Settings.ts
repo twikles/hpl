@@ -84,11 +84,6 @@ overlayEnabled: boolean,
  */
 overlayGoldEnabled: boolean, 
 /**
- * Temps restant des effets du Nashor et du dragon ancestral. Désactivé par
- * défaut.
- */
-overlayTimersEnabled: boolean, 
-/**
  * Runes, sorts et ordre des sorts dans le panneau de l'overlay, en plus
  * des objets. Désactivé par défaut.
  */
