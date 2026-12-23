@@ -219,6 +219,18 @@ describe("tier list ouverte directement", () => {
 });
 
 describe("note sous le tableau", () => {
+  it("la note du bas nomme la tranche des chiffres servis, même sans réglage connu", async () => {
+    const bridge = fakeBridge(sampleState({ lcu: "connected", phase: "idle", selection: null, stats: null, bracket: undefined }));
+    bridge.getTierlist.mockResolvedValue(sampleTierlist({ bracket: "GOLD", bracketMax: null, previousPatch: null }));
+    render(
+      <BridgeContext.Provider value={bridge}>
+        <App initialTab="tierlist" />
+      </BridgeContext.Provider>,
+    );
+    const foot = await screen.findByText(/parties analysées/);
+    expect(foot.textContent).toMatch(/dans la tranche or\+\. Pas de patch précédent/);
+  });
+
   it("nomme la tranche et termine sa phrase avant la suivante", async () => {
     await open(mk());
     const foot = await screen.findByText(/parties analysées/);
