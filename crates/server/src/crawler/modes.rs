@@ -37,12 +37,19 @@ impl ModeBudget {
             .min_by_key(|l| u64::from(l.count) * 1_000_000 / l.seconds.max(1));
         let (count, seconds) = slowest.map_or((0, 1), |l| (u64::from(l.count), l.seconds));
         let background = count * BACKGROUND_PERCENT / 100;
-        Self {
+        let budget = Self {
             share: share as usize,
             cap: usize::try_from(background * u64::from(share) / 100).unwrap_or(0),
             window: Duration::from_secs(seconds),
             calls: Mutex::new(VecDeque::new()),
+        };
+        if budget.never_spends() {
+            tracing::warn!(
+                "MODES_SHARE_PERCENT={share} ne donne aucun appel avec ces RATE_LIMITS : \
+                 ARAM et Flex ne seront pas collectés"
+            );
         }
+        budget
     }
 
     fn recent(&self) -> std::sync::MutexGuard<'_, VecDeque<(Instant, bool)>> {
@@ -54,6 +61,11 @@ impl ModeBudget {
             calls.pop_front();
         }
         calls
+    }
+
+    /// A share asked for, but too small for a single call per window.
+    pub fn never_spends(&self) -> bool {
+        self.share > 0 && self.cap == 0
     }
 
     /// A solo crawl or seed call.
@@ -75,13 +87,18 @@ impl ModeBudget {
     }
 }
 
-/// Queues of the successive passes: two ARAM for one Flex.
+/// Games listed and not read yet, with their queue.
+pub(super) type Batch = (GameMode, VecDeque<String>);
+
+/// Queues of the successive lists: two ARAM for one Flex.
 const TURNS: [GameMode; 3] = [GameMode::Aram, GameMode::Aram, GameMode::Flex];
 
 impl<R: RiotApi> Crawler<R> {
-    /// One list of the player's ARAM or Flex games, then one call per unknown
-    /// game, while the budget allows. Never a timeline. A failure here never
-    /// fails the solo crawl; a 429 or a refused key ends the pass.
+    /// One call per unknown game while the budget allows, never a timeline.
+    /// The games of a list are all read, over as many passes as it takes,
+    /// before the next list (of the player just crawled) is asked for. A
+    /// failure here never fails the solo crawl; a 429 or a refused key ends
+    /// the pass.
     pub(super) async fn modes_pass(
         &self,
         puuid: &str,
@@ -105,6 +122,10 @@ impl<R: RiotApi> Crawler<R> {
         counter.fetch_add(1, Ordering::Relaxed);
     }
 
+    fn pending(&self) -> std::sync::MutexGuard<'_, Option<Batch>> {
+        self.mode_pending.lock().unwrap_or_else(|e| e.into_inner())
+    }
+
     async fn collect_mode(
         &self,
         puuid: &str,
@@ -112,38 +133,61 @@ impl<R: RiotApi> Crawler<R> {
         items: &HashMap<u32, ItemKind>,
         start_s: i64,
     ) -> Result<(), CrawlError> {
-        if !self.mode_budget.try_spend() {
-            return Ok(());
-        }
-        let mode = TURNS[self.mode_turn.fetch_add(1, Ordering::Relaxed) % TURNS.len()];
-        self.count_mode_call(mode);
-        let ids = self
-            .riot
-            .mode_match_ids(puuid, mode.queue_id(), start_s)
-            .await?;
-        for id in ids {
-            if self.repo.has_mode_match(&id)? {
-                continue;
+        let left = self.pending().take();
+        let (mode, mut ids) = match left {
+            Some(batch) => batch,
+            None => {
+                if !self.mode_budget.try_spend() {
+                    return Ok(());
+                }
+                let mode = TURNS[self.mode_turn.fetch_add(1, Ordering::Relaxed) % TURNS.len()];
+                self.count_mode_call(mode);
+                let ids = self
+                    .riot
+                    .mode_match_ids(puuid, mode.queue_id(), start_s)
+                    .await?;
+                (mode, ids.into())
             }
-            if !self.mode_budget.try_spend() {
-                break;
-            }
-            self.count_mode_call(mode);
-            let game = match self.riot.get_match(&id).await {
-                Ok(m) => read_match(&m, mode, allowed, items),
-                Err(e) if stops(&e) => return Err(e.into()),
-                Err(e) => {
-                    tracing::warn!("match {id} ignoré : {}", crate::error_chain(&e));
-                    ModeMatch {
-                        patch: String::new(),
-                        created: start_s * 1000,
-                        players: None,
+        };
+        let mut stopped = None;
+        while let Some(id) = ids.front() {
+            if !self.repo.has_mode_match(id)? {
+                if !self.mode_budget.try_spend() {
+                    break;
+                }
+                self.count_mode_call(mode);
+                match self.riot.get_match(id).await {
+                    Ok(m) => {
+                        let game = read_match(&m, mode, allowed, items);
+                        self.repo.record_mode_match(id, mode, &game)?;
+                    }
+                    // Kept at the front: read at a later pass.
+                    Err(e) if stops(&e) => {
+                        stopped = Some(e);
+                        break;
+                    }
+                    Err(e @ RiotError::Http { status: 404, .. }) => {
+                        tracing::warn!("match {id} ignoré : {}", crate::error_chain(&e));
+                        let gone = ModeMatch {
+                            patch: String::new(),
+                            created: start_s * 1000,
+                            players: None,
+                        };
+                        self.repo.record_mode_match(id, mode, &gone)?;
+                    }
+                    // Server error or timeout: not recorded, so that a later
+                    // list can bring the game back.
+                    Err(e) => {
+                        tracing::warn!("match {id} non lu : {}", crate::error_chain(&e))
                     }
                 }
-            };
-            self.repo.record_mode_match(&id, mode, &game)?;
+            }
+            ids.pop_front();
         }
-        Ok(())
+        if !ids.is_empty() {
+            *self.pending() = Some((mode, ids));
+        }
+        stopped.map_or(Ok(()), |e| Err(e.into()))
     }
 }
 
@@ -204,5 +248,17 @@ mod tests {
             off.note_solo();
         }
         assert!(!off.try_spend());
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn a_share_too_small_to_ever_spend_is_reported() {
+        let one = ModeBudget::new(1, &limits());
+        assert!(one.never_spends());
+        for _ in 0..70 {
+            one.note_solo();
+        }
+        assert!(!one.try_spend());
+        assert!(!ModeBudget::new(2, &limits()).never_spends());
+        assert!(!ModeBudget::new(0, &limits()).never_spends());
     }
 }

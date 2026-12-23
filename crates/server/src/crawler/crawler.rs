@@ -10,7 +10,7 @@ use tokio::time::Instant;
 use tokio_util::sync::CancellationToken;
 
 use super::extract::{dragon_soul, extract_builds};
-use super::modes::ModeBudget;
+use super::modes::{Batch, ModeBudget};
 use crate::config::Config;
 use crate::db::{DbError, Repo};
 use crate::ddragon::{patch_of, DDragon, ItemKind};
@@ -278,8 +278,11 @@ pub struct Crawler<R: RiotApi> {
     seed_started: AtomicI64,
     /// What ARAM and Flex may still cost (see [`ModeBudget`]).
     pub(super) mode_budget: ModeBudget,
-    /// ARAM and Flex passes made, to alternate the queues.
+    /// ARAM and Flex lists asked for, to alternate the queues.
     pub(super) mode_turn: AtomicUsize,
+    /// Games of the last list still to read (lost on restart: listed again
+    /// through other players).
+    pub(super) mode_pending: Mutex<Option<Batch>>,
 }
 
 impl<R: RiotApi> Crawler<R> {
@@ -288,6 +291,7 @@ impl<R: RiotApi> Crawler<R> {
         Self {
             mode_budget,
             mode_turn: AtomicUsize::new(0),
+            mode_pending: Mutex::new(None),
             riot,
             repo,
             ddragon,
@@ -1678,5 +1682,71 @@ mod tests {
         assert_eq!(counted(&e, "modeids") + counted(&e, "match "), 7);
         let (aram, flex) = e.crawler.counters.mode_calls();
         assert_eq!((aram, flex), (7, 0));
+    }
+
+    /// The steady state: a mode call only every nine solo calls or so, never
+    /// several at once. Lists must still end up as stored games.
+    #[tokio::test(start_paused = true)]
+    async fn games_are_collected_when_only_one_call_is_free_at_a_time() {
+        let e = env().await;
+        e.repo
+            .upsert_players(&[("p1".into(), "DIAMOND".into())])
+            .unwrap();
+        let ids: Vec<String> = (0..5).map(|i| format!("EUW1_{i}")).collect();
+        e.fake.with(|s| {
+            s.mode_ids
+                .insert(450, (0..20).map(|_| Ok(ids.clone())).collect());
+            for id in &ids {
+                s.matches
+                    .insert(id.clone(), Ok(crate::modes::tests::game(450)));
+            }
+        });
+        // Each pass makes one solo call (an empty list).
+        for _ in 0..80 {
+            e.crawler.crawl_one_player().await.unwrap();
+        }
+        assert_eq!(
+            e.repo.mode_totals(GameMode::Aram, "26.10").unwrap().0,
+            5,
+            "{:?}",
+            e.crawler.counters.mode_calls()
+        );
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn a_game_refused_by_a_429_is_read_at_the_next_pass_without_a_new_list() {
+        let e = mode_env(&["EUW1_8"], 450).await;
+        e.fake.with(|s| {
+            s.matches.insert("EUW1_8".into(), Err(429));
+        });
+        e.crawler.crawl_one_player().await.unwrap();
+        e.fake.with(|s| {
+            s.matches
+                .insert("EUW1_8".into(), Ok(crate::modes::tests::game(450)));
+        });
+        e.crawler.crawl_one_player().await.unwrap();
+        assert_eq!(e.repo.mode_totals(GameMode::Aram, "26.10").unwrap().0, 1);
+        assert_eq!(counted(&e, "modeids"), 1);
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn a_server_error_does_not_discard_a_mode_game_but_a_404_does() {
+        let e = mode_env(&["EUW1_8", "EUW1_9"], 450).await;
+        e.fake.with(|s| {
+            s.matches.insert("EUW1_8".into(), Err(500));
+            s.matches.insert("EUW1_9".into(), Err(404));
+        });
+        e.crawler.crawl_one_player().await.unwrap();
+        assert!(!e.repo.has_mode_match("EUW1_8").unwrap());
+        assert!(e.repo.has_mode_match("EUW1_9").unwrap());
+        // Listed again by another player, it is read then.
+        e.fake.with(|s| {
+            s.mode_ids
+                .insert(450, VecDeque::from([Ok(vec!["EUW1_8".into()])]));
+            s.matches
+                .insert("EUW1_8".into(), Ok(crate::modes::tests::game(450)));
+        });
+        e.crawler.crawl_one_player().await.unwrap();
+        assert_eq!(e.repo.mode_totals(GameMode::Aram, "26.10").unwrap().0, 1);
     }
 }
