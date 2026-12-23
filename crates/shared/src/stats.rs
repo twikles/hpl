@@ -169,6 +169,11 @@ pub struct MetaResponse {
     #[serde(default)]
     #[ts(as = "std::collections::BTreeMap<Bracket, u32>")]
     pub bracket_matches: std::collections::BTreeMap<Bracket, u64>,
+    /// ARAM and Flex collection; absent without an access key and on an older
+    /// server.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub modes: Option<crate::ModesInfo>,
 }
 
 /// Complète un début de parcours de compétences jusqu'au niveau 18.
