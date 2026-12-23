@@ -17,7 +17,7 @@ const fold = (s: string) => s.normalize("NFD").replace(/[^\p{L}\p{N}]/gu, "").to
 /** Champions bannis ou déjà pris : ils ne sont pas à choisir. Un survol n'en est pas une prise. */
 export function unavailable(draft: Draft): Set<number> {
   const taken = [...draft.allies, ...draft.enemies].filter((p) => !p.hovering && p.championId !== 0).map((p) => p.championId);
-  return new Set([...(draft.bans ?? []), ...taken]);
+  return new Set([...(draft.bans ?? []), ...(draft.allyBans ?? []), ...(draft.enemyBans ?? []), ...taken]);
 }
 
 interface Props {

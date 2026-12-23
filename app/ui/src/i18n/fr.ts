@@ -1403,4 +1403,8 @@ export const fr = {
   "draft.noBuildTitle": "Pas de build pour ce rôle",
   "draft.noBuildWhy": "Pas assez de parties sur ce patch pour ce champion à ce rôle.",
   "counters.sameBuild": "Runes et objets : les mêmes quel que soit l'adversaire.",
+  "draft.bansMine": "Bans de ton équipe",
+  "draft.bansTheirs": "Bans adverses",
+  "draft.banned": "{name} banni",
+  "draft.noBan": "Pas de ban",
 } as const;

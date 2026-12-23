@@ -1,11 +1,12 @@
 import { useEffect, useState } from "react";
-import { ROLE_LABEL, pct } from "../../format";
+import { initials, ROLE_LABEL, pct } from "../../format";
 import type { Catalog } from "../../generated/Catalog";
 import type { Draft } from "../../generated/Draft";
 import type { DraftPick } from "../../generated/DraftPick";
 import type { TierEntry } from "../../generated/TierEntry";
 import { t, type TKey } from "../../i18n";
-import { championName } from "../../profile-format";
+import { championImage, championName } from "../../profile-format";
+import GameIcon from "../GameIcon";
 import Art from "../home/dash/Art";
 import { splashOf } from "../home/dash/dash-data";
 import RoleIcon from "../tierlist/RoleIcon";
@@ -103,14 +104,14 @@ function Radar({ teams }: { teams: { mine: Axes; theirs: Axes } | null }) {
     isRate(key) ? Math.min(1, Math.max(0.05, (team[key] - 0.4) / 0.2)) : team[key] / (Math.max(team[key], other[key]) || 1);
   const at = (i: number, r: number) => {
     const angle = (Math.PI * 2 * i) / AXES.length - Math.PI / 2;
-    return [127.5 + Math.cos(angle) * r * 54, 82 + Math.sin(angle) * r * 54] as const;
+    return [173 + Math.cos(angle) * r * 115, 142 + Math.sin(angle) * r * 115] as const;
   };
   const shape = (team: Axes, other: Axes) => AXES.map((a, i) => at(i, scale(team, other, a.key)).join(",")).join(" ");
   const say = (team: Axes) => AXES.map((a) => `${t(a.label)} ${isRate(a.key) ? pct(team[a.key]) : Math.round(team[a.key])}`).join(", ");
   return (
     <svg
       className="sx-radar"
-      viewBox="-5 0 265 170"
+      viewBox="0 0 346 260"
       {...(teams ? { role: "img", "aria-label": t("draft.radar", { mine: say(teams.mine), theirs: say(teams.theirs) }) } : { "aria-hidden": true })}
     >
       {[1, 0.66, 0.33].map((r) => (
@@ -123,9 +124,10 @@ function Radar({ teams }: { teams: { mine: Axes; theirs: Axes } | null }) {
         </>
       )}
       {AXES.map((a, i) => {
-        const [x, y] = at(i, 1.22);
+        // Au-dessus des sommets hauts, au-dessous des sommets bas : rien ne déborde sur les côtés.
+        const [x, y] = at(i, 1);
         return (
-          <text key={a.key} x={x} y={y + 3} textAnchor={x > 133 ? "start" : x < 122 ? "end" : "middle"}>
+          <text key={a.key} x={x} y={y > 180 ? y + 22 : y - 11} textAnchor="middle">
             {t(a.label)}
           </text>
         );
@@ -140,6 +142,24 @@ interface Props {
   entries: TierEntry[];
   loading: boolean;
   axesOf(pick: DraftPick): Axes | null;
+}
+
+/** Cinq cases par équipe, à leur place dès le début. */
+function Bans({ ids = [], label, cls, catalog }: { ids?: number[]; label: TKey; cls: string; catalog: Catalog | null }) {
+  return (
+    <ul className={`sx-bans ${cls}`} aria-label={t(label)}>
+      {Array.from({ length: 5 }, (_, i) => {
+        const id = ids[i];
+        const name = id ? championName(catalog, id, "") : "";
+        return (
+          <li key={i} className={id ? "sx-ban" : "sx-ban none"} title={name || undefined}>
+            {id ? <GameIcon src={championImage(catalog, id, "")} fallback={<span className="sx-noimg">{initials(name)}</span>} /> : null}
+            <span className="sr-only">{id ? t("draft.banned", { name }) : t("draft.noBan")}</span>
+          </li>
+        );
+      })}
+    </ul>
+  );
 }
 
 export default function Teams({ draft, catalog, entries, loading, axesOf }: Props) {
@@ -184,6 +204,8 @@ export default function Teams({ draft, catalog, entries, loading, axesOf }: Prop
   return (
     <>
       <div className="sx-top">
+        <Bans ids={draft.allyBans} label="draft.bansMine" cls="mine" catalog={catalog} />
+        <Bans ids={draft.enemyBans} label="draft.bansTheirs" cls="theirs" catalog={catalog} />
         <Timer draft={draft} />
         <Estimate draft={draft} entries={entries} />
       </div>
