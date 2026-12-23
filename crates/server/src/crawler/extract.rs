@@ -38,6 +38,19 @@ pub(crate) fn duration_s(v: &Value) -> Option<u32> {
     Some(if n > 100_000 { n / 1000 } else { n })
 }
 
+/// Games shorter than this are remakes.
+const REMAKE_S: u32 = 300;
+
+/// A remake counts for nothing. A game without a duration is kept.
+pub fn is_remake(info: &Value) -> bool {
+    duration_s(&info["gameDuration"]).is_some_and(|d| d < REMAKE_S)
+        || info["participants"]
+            .as_array()
+            .into_iter()
+            .flatten()
+            .any(|p| p["gameEndedInEarlySurrender"].as_bool() == Some(true))
+}
+
 /// `EUW1_123` -> `euw1`.
 fn platform_of(match_id: &str) -> Option<String> {
     let (p, _) = match_id.split_once('_')?;

@@ -9,7 +9,7 @@ use serde_json::Value;
 use tokio::time::Instant;
 use tokio_util::sync::CancellationToken;
 
-use super::extract::{dragon_soul, extract_builds};
+use super::extract::{dragon_soul, extract_builds, is_remake};
 use super::modes::{Batch, ModeBudget};
 use crate::config::Config;
 use crate::db::{DbError, Repo};
@@ -602,7 +602,10 @@ impl<R: RiotApi> Crawler<R> {
         let m = self.riot.get_match(id).await?;
         let info = &m["info"];
         let patch = patch_of(info["gameVersion"].as_str().unwrap_or_default());
-        if info["queueId"].as_u64() != Some(RANKED_SOLO_QUEUE) || !allowed.contains(&patch) {
+        if info["queueId"].as_u64() != Some(RANKED_SOLO_QUEUE)
+            || !allowed.contains(&patch)
+            || is_remake(info)
+        {
             self.repo.mark_match_seen(id)?;
             return Ok(false);
         }
@@ -901,6 +904,29 @@ mod tests {
 
     async fn env() -> Env {
         setup(json!(["26.10.1", "26.9.1"])).await
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn a_remake_is_seen_but_not_counted() {
+        let e = env().await;
+        e.repo
+            .upsert_players(&[("p".into(), "DIAMOND".into())])
+            .unwrap();
+        let mut short = match_json("EUW1_1", 420, "26.10.1");
+        short["info"]["gameDuration"] = json!(120);
+        let mut early = match_json("EUW1_2", 420, "26.10.1");
+        early["info"]["participants"][0]["gameEndedInEarlySurrender"] = json!(true);
+        e.fake.with(|s| {
+            s.ids
+                .push_back(Ok(vec!["EUW1_1".into(), "EUW1_2".into()]));
+            s.matches.insert("EUW1_1".into(), Ok(short));
+            s.matches.insert("EUW1_2".into(), Ok(early));
+        });
+        assert_eq!(e.crawler.crawl_one_player().await.unwrap(), 0);
+        assert!(e.repo.has_match("EUW1_1").unwrap());
+        assert!(e.repo.has_match("EUW1_2").unwrap());
+        assert_eq!(e.repo.match_count("26.10", Bracket::All).unwrap(), 0);
+        assert!(!e.fake.calls().iter().any(|c| c.starts_with("timeline")));
     }
 
     #[tokio::test(start_paused = true)]
