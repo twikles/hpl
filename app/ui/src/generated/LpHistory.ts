@@ -10,4 +10,4 @@ export type LpHistory = { puuid: string, points: Array<LpPoint>,
  * Écart de LP des parties que deux relevés isolent, de la plus ancienne à
  * la plus récente ; vide d'un ancien serveur.
  */
-games: Array<LpGame>, };
+games?: Array<LpGame>, };

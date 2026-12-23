@@ -3,8 +3,8 @@
 use crate::{settings, Core};
 use hpl_lcu::{discover_credentials, fetch_current_account, resolve_my_riot_id, LcuClient};
 use hpl_shared::{
-    Catalog, HistoryPage, LinkedAccount, LpHistory, MatchRanks, MatchTimeline, MyRiotId,
-    PlayerProfile, ProfileErrorKind, RiotId, HISTORY_PAGE_DEFAULT, HISTORY_PAGE_MAX,
+    Catalog, HistoryPage, LinkedAccount, LpHistory, MatchRanks, MatchTimeline, MetPlayers,
+    MyRiotId, PlayerProfile, ProfileErrorKind, RiotId, HISTORY_PAGE_DEFAULT, HISTORY_PAGE_MAX,
 };
 use tauri::State;
 
@@ -113,6 +113,17 @@ pub async fn get_match_timeline(
     match_id: String,
 ) -> Result<MatchTimeline, ProfileErrorKind> {
     core.profiles.match_timeline(&match_id).await
+}
+
+/// Ceux de ces joueurs déjà présents dans les parties stockées de `puuid` ;
+/// `NotFound` sur un serveur antérieur.
+#[tauri::command]
+pub async fn get_met_players(
+    core: State<'_, Core>,
+    puuid: String,
+    others: Vec<String>,
+) -> Result<MetPlayers, ProfileErrorKind> {
+    core.profiles.met(&puuid, &others).await
 }
 
 /// Rang actuel des joueurs de cette partie (peut être partiel : `partial`).

@@ -71,6 +71,7 @@ export type FakeBridge = Bridge & {
   getHistory: ReturnType<typeof vi.fn<(puuid: string, start: number, queue: number | null, expectGame?: number) => Promise<HistoryPage>>>;
   getLp: ReturnType<typeof vi.fn<(puuid: string) => Promise<LpHistory>>>;
   getMatchTimeline: ReturnType<typeof vi.fn<(matchId: string) => Promise<MatchTimeline>>>;
+  getMetPlayers: ReturnType<typeof vi.fn<Bridge["getMetPlayers"]>>;
   getMatchRanks: ReturnType<typeof vi.fn<(matchId: string) => Promise<MatchRanks>>>;
   getTierlist: ReturnType<
     typeof vi.fn<(role: string | null, tier: string | null, max: string | null, patch: string | null, offMeta?: boolean, days?: number | null) => Promise<TierListResponse>>
@@ -219,6 +220,7 @@ export function fakeBridge(
     getHistory: vi.fn((puuid: string, start: number, _queue: number | null, _expectGame?: number) => Promise.resolve(sampleHistory(start, puuid))),
     getLp: vi.fn((puuid: string) => Promise.resolve(sampleLp(puuid))),
     getMatchTimeline: vi.fn((_matchId: string) => Promise.resolve(sampleTimeline())),
+    getMetPlayers: vi.fn(() => Promise.resolve({ players: [], truncated: false })),
     getMatchRanks: vi.fn((_matchId: string) => Promise.resolve(sampleMatchRanks())),
     getHome: vi.fn(() => Promise.resolve(sampleHome())),
     getRotation: vi.fn(() => Promise.resolve(sampleRotation())),

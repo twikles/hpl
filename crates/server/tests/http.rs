@@ -1232,7 +1232,7 @@ async fn met_and_lp_are_answered_from_the_stored_games() {
             {"puuid": "bob", "games": 1, "wins": 1, "together": 0, "togetherWins": 0, "lastAt": 600_000},
         ])
     );
-    let many = vec!["a"; 11].join(",");
+    let many = ["a"; 11].join(",");
     for bad in ["/v1/met/me", &format!("/v1/met/me?with={many}")] {
         let (st, _) = get(&app, bad, None).await;
         assert_eq!(st, StatusCode::BAD_REQUEST, "{bad}");

@@ -456,6 +456,7 @@ pub struct LpHistory {
     /// Écart de LP des parties que deux relevés isolent, de la plus ancienne à
     /// la plus récente ; vide d'un ancien serveur.
     #[serde(default)]
+    #[ts(as = "Option<Vec<LpGame>>", optional)]
     pub games: Vec<LpGame>,
 }
 
