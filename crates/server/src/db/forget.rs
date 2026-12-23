@@ -71,6 +71,10 @@ impl Repo {
                 "bans",
                 "builds",
                 "matches",
+                // Emptied by the triggers of the three above: only zeros left.
+                "live_picks",
+                "live_bans",
+                "live_duos",
                 // Aggregates kept per patch (P2-02): derived from Riot data too.
                 "patch_champion_stats",
                 "patch_totals",

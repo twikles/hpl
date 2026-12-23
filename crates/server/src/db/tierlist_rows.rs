@@ -27,15 +27,14 @@ pub struct PatchFigures {
     pub bans: HashMap<u32, u64>,
 }
 
-/// Picks and wins of a patch still crawled.
-pub(super) const PICKS_SQL: &str = "SELECT champion_id, role, COUNT(*), SUM(win) FROM builds
+/// Picks and wins of a patch still crawled, from the prepared totals.
+const PICKS_SQL: &str = "SELECT champion_id, role, SUM(games), SUM(wins) FROM live_picks
      WHERE patch = ?1 AND tier_rank BETWEEN ?2 AND ?3 AND (?4 IS NULL OR role = ?4)
-     GROUP BY champion_id, role";
+     GROUP BY champion_id, role HAVING SUM(games) > 0";
 /// Bans of a patch still crawled.
-pub(super) const BANS_SQL: &str = "SELECT b.champion_id, COUNT(*) FROM bans b
-     JOIN matches m ON m.match_id = b.match_id
-     WHERE m.patch = ?1 AND m.tier_rank BETWEEN ?2 AND ?3
-     GROUP BY b.champion_id";
+const BANS_SQL: &str = "SELECT champion_id, SUM(bans) FROM live_bans
+     WHERE patch = ?1 AND tier_rank BETWEEN ?2 AND ?3
+     GROUP BY champion_id HAVING SUM(bans) > 0";
 
 impl Repo {
     /// Patches kept only as aggregates, newest data included.
