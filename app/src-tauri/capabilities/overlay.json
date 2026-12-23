@@ -2,6 +2,6 @@
   "$schema": "../gen/schemas/desktop-schema.json",
   "identifier": "overlay",
   "description": "Overlay en jeu : écoute des évènements seulement.",
-  "windows": ["overlay", "overlay-edit"],
+  "windows": ["overlay"],
   "permissions": ["core:event:allow-listen", "core:event:allow-unlisten"]
 }
