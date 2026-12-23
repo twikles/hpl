@@ -89,26 +89,31 @@ export default function Loadout({ state, stats, details, catalog, flashKey, onSw
         <h3>{t("draft.items")}</h3>
         <Imported on={lastImport?.result.items === "ok"} />
       </header>
-      <h4>{t("build.start")}</h4>
-      <ul className="sx-items">
-        {stats.startItems.value.map((id, i) => (
-          <li key={i}>{cell(id)}</li>
-        ))}
-      </ul>
+      {/* Départ et bottes côte à côte : la colonne tient dans la hauteur. */}
+      <div className="sx-start">
+        <div>
+          <h4>{t("build.start")}</h4>
+          <ul className="sx-items">
+            {stats.startItems.value.map((id, i) => (
+              <li key={i}>{cell(id)}</li>
+            ))}
+          </ul>
+        </div>
+        {stats.boots && (
+          <div>
+            <h4>{t("champpage.boots")}</h4>
+            <ul className="sx-items">
+              <li>{cell(stats.boots.value)}</li>
+            </ul>
+          </div>
+        )}
+      </div>
       <h4>{t("build.core")}</h4>
       <ol className="sx-items path" aria-label={t("build.core")}>
         {stats.coreItems.value.map((id, i) => (
           <li key={id}>{cell(id, stats.coreTimingsMin[i] !== undefined ? t("build.minutes", { n: stats.coreTimingsMin[i]! }) : null, share(id))}</li>
         ))}
       </ol>
-      {stats.boots && (
-        <>
-          <h4>{t("champpage.boots")}</h4>
-          <ul className="sx-items">
-            <li>{cell(stats.boots.value)}</li>
-          </ul>
-        </>
-      )}
       {situational.length > 0 && (
         <>
           <h4>{t("draft.situational")}</h4>

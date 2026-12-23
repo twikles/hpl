@@ -133,7 +133,9 @@ export default function Selection({ state, catalog, onNavigate, onChampion }: Ta
     );
   };
   if (!state || state.lcu === "disconnected") return idle(t("selection.launch"));
-  if (!inSelect || (!state.selection && !draft)) return idle(t("selection.waiting"));
+  if (!inSelect) return idle(t("selection.waiting"));
+  // Sélection ouverte mais ni équipes ni champion encore lus.
+  if (!state.selection && !draft) return idle(t("selection.reading"));
 
   const onImport = () => {
     setImporting(true);
@@ -161,52 +163,55 @@ export default function Selection({ state, catalog, onNavigate, onChampion }: Ta
 
   return (
     <main className="page selection">
-      {head}
+      {/* Pas de bandeau de titre ici : toute la hauteur sert à la sélection. */}
+      <h1 className="sr-only">{t("tab.selection")}</h1>
       {draft && <Teams draft={draft} catalog={catalog} entries={entries} loading={loading} axesOf={axesOf} />}
-      {!selection ? (
-        <EmptyBox pulse>
-          <p>{t("selection.choose")}</p>
-        </EmptyBox>
-      ) : (
-        <div className="sx-grid">
-          <Builds
-            state={state}
-            selection={selection}
-            catalog={catalog}
-            onRole={(r) => {
-              bridge.setRole(r).catch((err: unknown) => console.error("set_role", err));
-            }}
-            onChoose={(runes, core) => {
-              bridge.chooseBuild(runes, core).catch((err: unknown) => console.error("choose_build", err));
-            }}
-          />
-          <div className="sx-main">
-            <ImportBar
-              last={state.lastImport}
-              blocked={!stats}
-              autoImport={settings?.autoImport ?? null}
-              onAutoImport={(autoImport) => save({ autoImport })}
-              importing={importing}
-              failed={importFailed}
-              onImport={onImport}
-            />
-            {state.statsCached && (
-              <p className="banner" role="status">
-                {t("draft.cached")}
-              </p>
-            )}
-            <Runes state={state} stats={stats} catalog={catalog} kit={kit} onRetry={onImport} />
-          </div>
-          <Loadout
-            state={state}
-            stats={stats}
-            details={details}
-            catalog={catalog}
-            flashKey={settings?.flashKey ?? null}
-            onSwap={() => save({ flashKey: settings?.flashKey === "D" ? "F" : "D" })}
-          />
+      <div className="sx-grid">
+        <Builds
+          state={state}
+          selection={selection}
+          catalog={catalog}
+          onRole={(r) => {
+            bridge.setRole(r).catch((err: unknown) => console.error("set_role", err));
+          }}
+          onChoose={(runes, core) => {
+            bridge.chooseBuild(runes, core).catch((err: unknown) => console.error("choose_build", err));
+          }}
+        />
+        <div className="sx-main">
+          {selection ? (
+            <>
+              <ImportBar
+                last={state.lastImport}
+                blocked={!stats}
+                autoImport={settings?.autoImport ?? null}
+                onAutoImport={(autoImport) => save({ autoImport })}
+                importing={importing}
+                failed={importFailed}
+                onImport={onImport}
+              />
+              {state.statsCached && (
+                <p className="banner" role="status">
+                  {t("draft.cached")}
+                </p>
+              )}
+              <Runes state={state} stats={stats} catalog={catalog} kit={kit} onRetry={onImport} />
+            </>
+          ) : (
+            <EmptyBox pulse>
+              <p>{t("selection.choose")}</p>
+            </EmptyBox>
+          )}
         </div>
-      )}
+        <Loadout
+          state={state}
+          stats={stats}
+          details={details}
+          catalog={catalog}
+          flashKey={settings?.flashKey ?? null}
+          onSwap={() => save({ flashKey: settings?.flashKey === "D" ? "F" : "D" })}
+        />
+      </div>
     </main>
   );
 }

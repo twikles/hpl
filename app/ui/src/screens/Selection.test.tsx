@@ -352,3 +352,42 @@ describe("Sélection et En cours : repères hors partie", () => {
     expect(await screen.findByRole("main", { name: /Tier list/ })).toBeInTheDocument();
   });
 });
+
+describe("Sélection : mise en page du repère DPM", () => {
+  it("pas de bandeau de titre pendant la sélection : le titre reste lu, pas affiché", async () => {
+    renderDraft(inDraft());
+    expect(await screen.findByRole("heading", { level: 1, name: "Sélection" })).toHaveClass("sr-only");
+    expect(screen.getByRole("main").querySelector(".dash-top")).toBeNull();
+  });
+
+  it("les trois colonnes sont là avant d'avoir un champion", async () => {
+    renderDraft(inDraft({ selection: null, stats: null, labels: null }));
+    expect(await screen.findByRole("region", { name: "Champion" })).toBeInTheDocument();
+    expect(screen.getByRole("region", { name: "Sorts et objets" })).toBeInTheDocument();
+    expect(screen.getByText("Choisis un champion pour voir les runes et le build.")).toBeInTheDocument();
+  });
+
+  it("en sélection sans équipes lues, ne dit pas « En attente d'une sélection »", async () => {
+    renderApp(sampleState({ lcu: "champ_select", selection: null, stats: null, labels: null }));
+    expect(await screen.findByText("Sélection en cours : lecture des équipes…")).toBeInTheDocument();
+    expect(screen.queryByText("En attente d'une sélection de champion…")).not.toBeInTheDocument();
+  });
+
+  it("le radar garde sa grille sans données", async () => {
+    renderDraft(inDraft());
+    await screen.findByRole("list", { name: "Ton équipe" });
+    const grid = screen.getByRole("main").querySelector(".sx-middle svg");
+    expect(grid).toHaveAttribute("aria-hidden", "true");
+    expect(grid!.querySelectorAll("polygon.grid")).toHaveLength(3);
+    expect(grid!.querySelectorAll("text")).toHaveLength(5);
+  });
+
+  it("le menu a un groupe « En jeu » pendant la sélection, et seulement là", async () => {
+    const bridge = renderDraft(inDraft());
+    const group = await screen.findByRole("group", { name: "En jeu" });
+    expect(within(group).getByRole("button", { name: "Sélection" })).toBeInTheDocument();
+    act(() => bridge.emit(sampleState({ lcu: "connected", phase: "idle", selection: null, stats: null })));
+    expect(screen.queryByRole("group", { name: "En jeu" })).not.toBeInTheDocument();
+    expect(within(screen.getByRole("group", { name: "Partie" })).getByRole("button", { name: "Sélection" })).toBeInTheDocument();
+  });
+});
