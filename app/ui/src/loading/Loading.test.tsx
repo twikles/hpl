@@ -44,7 +44,7 @@ describe("écran de chargement", () => {
     expect(within(li).getAllByText("incomplet")).toHaveLength(1);
     expect(li.textContent).not.toContain("%");
     expect(li.textContent).toContain("Or II");
-    expect(li.textContent).toContain("40 PL");
+    expect(li.textContent).toContain("40 LP");
   });
 
   it("accorde au singulier et annonce la fin du chargement", async () => {
@@ -110,8 +110,8 @@ describe("écran de chargement", () => {
     render(<Loading bridge={bridge} />);
     await tick();
     expect(bridge.getProfile).toHaveBeenCalledWith("Lavande", "EUW");
-    expect(screen.getAllByRole("heading", { level: 2 }).map((h) => h.textContent)).toEqual(["Votre équipe", "Équipe adverse"]);
-    expect(row("Moi").textContent).toContain("Vous");
+    expect(screen.getAllByRole("heading", { level: 2 }).map((h) => h.textContent)).toEqual(["Ton équipe", "Équipe adverse"]);
+    expect(row("Moi").textContent).toContain("Toi");
   });
 
   it("dit qu'une partie personnalisée n'est pas analysée, sans réessayer", async () => {

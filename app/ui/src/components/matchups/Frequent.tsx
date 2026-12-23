@@ -7,6 +7,7 @@ import type { Tier } from "../../generated/Tier";
 import { t } from "../../i18n";
 import { championImage, championName } from "../../profile-format";
 import GameIcon from "../GameIcon";
+import EmptyBox from "../page/EmptyBox";
 
 /** Champions les plus joués dont on demande l'adversaire le plus fréquent. */
 const POPULAR = 6;
@@ -28,8 +29,11 @@ interface Props {
 export default function Frequent({ catalog, tier, max, onPick }: Props) {
   const bridge = useBridge();
   const [duels, setDuels] = useState<Duel[]>([]);
+  const [failed, setFailed] = useState(false);
+  const [attempt, setAttempt] = useState(0);
   useEffect(() => {
     let alive = true;
+    setFailed(false);
     const load = async () => {
       const list = await bridge.getTierlist(null, tier, max, null);
       const popular = [...list.entries].sort((a, b) => b.games - a.games).slice(0, POPULAR);
@@ -46,17 +50,30 @@ export default function Frequent({ catalog, tier, max, onPick }: Props) {
       );
       if (alive) setDuels(found.filter((d): d is Duel => d !== null && d.mine !== d.theirs));
     };
-    load().catch((err: unknown) => console.error("frequent_duels", err));
+    load().catch((err: unknown) => {
+      console.error("frequent_duels", err);
+      // « Aucune donnée » n'est pas une panne : seul le silence du serveur se dit.
+      if (alive && err !== "not_found") setFailed(true);
+    });
     return () => {
       alive = false;
     };
-  }, [bridge, tier, max]);
+  }, [bridge, tier, max, attempt]);
 
   const face = (id: number) => (
     <span className="mu-chip-face" aria-hidden="true">
       <GameIcon src={championImage(catalog, id, "")} fallback={initials(championName(catalog, id, ""))} />
     </span>
   );
+  if (failed)
+    return (
+      <EmptyBox>
+        <p role="alert">{t("matchups.failed")}</p>
+        <button type="button" className="seg wide" onClick={() => setAttempt((n) => n + 1)}>
+          {t("common.retry")}
+        </button>
+      </EmptyBox>
+    );
   if (duels.length === 0) return null;
   return (
     <ul className="mu-chips mu-frequent" aria-label={t("matchups.frequent")}>

@@ -290,3 +290,9 @@ describe("sidebar and home head", () => {
     expect(rules(".dashboard .dash-view:has(> .dash-state)")).toContain("grid-template-rows: var(--head-h) minmax(0, 1fr) auto");
   });
 });
+
+describe("selection estimate note", () => {
+  it("never cuts the disclaimer", () => {
+    expect(rules(".sx-estimate small")).not.toContain("nowrap");
+  });
+});

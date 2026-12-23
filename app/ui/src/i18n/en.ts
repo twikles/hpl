@@ -252,7 +252,7 @@ export const en: Record<keyof typeof fr, string> = {
   "draft.launching": "Launching the game",
   "draft.estimate": "Estimate",
   "draft.estimateTitle": "Estimate based on the champions",
-  "draft.estimateNote": "average win rate of the picked champions ({mine} allies, {theirs} opponents); this is not a probability of winning",
+  "draft.estimateNote": "average win rate ({mine} allies, {theirs} opponents), not a chance of winning",
   "draft.mine": "Your team",
   "draft.theirs": "Enemy team",
   "draft.empty": "Not picked yet",
