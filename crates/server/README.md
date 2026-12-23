@@ -54,6 +54,13 @@ Une file sans données répond vide, jamais avec des chiffres solo. Files collec
 
 **Délai estimé** (calcul au mieux, non mesuré : les joueurs du crawl solo jouent peu en Flex, et un import de saison réduit les appels du crawler) pour 100 parties par champion sur un patch, réglages par défaut et crawler actif en continu : environ 2 jours en ARAM ; en Flex, environ 4 jours pour les champions courants, tous rôles confondus, et bien plus par rôle ou pour les champions rares.
 
+### Signalements des applications
+`POST /v1/reports` (même clé que le reste) reçoit « Signaler un problème » et les erreurs
+remontées par les applications. Un fichier JSON par signalement dans `reports/` à côté de la base
+(`REPORTS_DIR` pour un autre dossier) ; aucune route ne les rend, on les lit sur le serveur.
+Clés, mots de passe, noms d'utilisateur, puuid et Riot ID sont masqués par l'application puis par
+le serveur. Bornes : 64 Kio par envoi, 30 par heure, 200 fichiers, 8 Mio, 30 jours.
+
 ### Ce qui est conservé
 
 - Parties solo/duo : les agrégats et les builds par partie, pour les patchs gardés (`KEEP_PATCHES`).

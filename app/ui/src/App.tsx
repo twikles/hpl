@@ -13,6 +13,7 @@ import Header from "./components/Header";
 import UpdateBanner from "./components/UpdateBanner";
 import type { OpenMatch } from "./components/match/match-data";
 import Sidebar from "./components/nav/Sidebar";
+import StatusButton from "./components/status/StatusButton";
 import { addRecent, sameId } from "./components/search/recent";
 import TopBar from "./components/search/TopBar";
 import TopProgress from "./components/TopProgress";
@@ -281,9 +282,12 @@ function Shell({ initialTab, activity }: { initialTab: Tab; activity: Activity }
       <TopProgress activity={activity} screenKey={screenKey} onRetry={tab === "selection" ? undefined : reload} />
       <Header
         actions={
+          <>
+          <StatusButton lcu={state?.lcu} onSettings={() => onTab("settings")} />
           <button type="button" className="topbar-btn" aria-label={t("tab.settings")} title={t("tab.settings")} aria-current={tab === "settings" ? "page" : undefined} onClick={() => onTab("settings")}>
             <Icon name="settings" size={18} />
           </button>
+          </>
         }
       >
         <TopBar

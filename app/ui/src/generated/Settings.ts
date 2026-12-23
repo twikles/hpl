@@ -140,6 +140,11 @@ overlaySkillX: number, overlaySkillY: number, overlaySkillScale: number,
  */
 animations: boolean, 
 /**
+ * Envoi automatique des erreurs au serveur HPL, données sensibles
+ * masquées. Absent des réglages anciens (= oui).
+ */
+sendErrors: boolean, 
+/**
  * Champions que le joueur prépare, par rôle. Gardés sur ce PC : ils ne
  * partent jamais au serveur.
  */

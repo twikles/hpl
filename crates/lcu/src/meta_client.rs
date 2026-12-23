@@ -314,6 +314,31 @@ impl MetaClient {
         .await
     }
 
+    /// Sends a problem report (`POST /v1/reports`).
+    pub async fn send_report(&self, report: &hpl_shared::Report) -> Result<(), ProfileErrorKind> {
+        let (url, key, _) = self
+            .url(&["v1", "reports"], &[], Some(Region::Euw))
+            .ok_or(ProfileErrorKind::Unreachable)?;
+        let mut req = self.http.post(url).json(report);
+        if !key.is_empty() {
+            req = req.header(API_KEY_HEADER, key);
+        }
+        let resp = req.send().await.map_err(|e| {
+            tracing::debug!("report not sent: {e}");
+            transport_kind(&e)
+        })?;
+        let status = resp.status();
+        if status.is_success() {
+            return Ok(());
+        }
+        // A server older than this route.
+        if status == reqwest::StatusCode::NOT_FOUND {
+            return Err(ProfileErrorKind::NotFound);
+        }
+        let body = resp.text().await.unwrap_or_default();
+        Err(kind_for(status.as_u16(), &body))
+    }
+
     /// Everything the home screen needs, in one call. `tier` is a bracket
     /// (`GOLD`, `ALL`...), `max` the highest tier included; both optional.
     pub async fn home(

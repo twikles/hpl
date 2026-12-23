@@ -141,6 +141,10 @@ pub struct Settings {
     /// Absent des réglages anciens (= oui).
     #[serde(default = "default_true")]
     pub animations: bool,
+    /// Envoi automatique des erreurs au serveur HPL, données sensibles
+    /// masquées. Absent des réglages anciens (= oui).
+    #[serde(default = "default_true")]
+    pub send_errors: bool,
     /// Champions que le joueur prépare, par rôle. Gardés sur ce PC : ils ne
     /// partent jamais au serveur.
     #[serde(default)]
@@ -532,6 +536,7 @@ impl Default for Settings {
             overlay_skill_y: 0,
             overlay_skill_scale: 0,
             animations: true,
+            send_errors: true,
             champion_pool: ChampionPool::default(),
             ban_list: BanList::default(),
             focus_on_select: false,

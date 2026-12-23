@@ -283,6 +283,13 @@ const demo: Bridge = {
     setTimeout(() => push({ stats: stats ?? sampleStats(), loading: false }), 700);
   },
   onUpdate: () => () => {},
+  // `?server=unreachable|unauthorized|timeout|error` : état du bandeau.
+  checkServer: async () => {
+    const down = params.get("server");
+    if (down) throw down;
+  },
+  sendReport: async () => {},
+  reportUiError: async () => {},
   getVersion: async () => "0.1.0",
   isWindowVisible: async () => true,
   onWindowVisible: () => () => {},
