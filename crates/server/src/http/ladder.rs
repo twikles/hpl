@@ -1,4 +1,4 @@
-//! `GET /v1/leaderboard?queue=solo|flex&role=&region=&limit=&offset=`: reads the
+//! `GET /v1/leaderboard?queue=solo|flex&role=&region=&pro=&limit=&offset=`: reads the
 //! ladder cache kept by the background task (no Riot call here). The podium
 //! (places 1 to 3) is always returned; `offset` and `limit` page the places
 //! from the 4th on, so `offset=0` starts at place 4.
@@ -85,9 +85,14 @@ async fn leaderboard(
             .filter(|n| *n <= OFFSET_MAX)
             .ok_or_else(bad)?,
     };
+    let pro = match q.get("pro").map(String::as_str) {
+        None | Some("0") => false,
+        Some("1") => true,
+        Some(_) => return Err(bad()),
+    };
     let repo = deps.repo.clone();
     let out = tokio::task::spawn_blocking(move || {
-        build_response(&repo, queue, &region, role, limit, offset)
+        build_response(&repo, queue, &region, role, pro, limit, offset)
     })
     .await
     .map_err(|e| ApiError::from(e).into_response())?

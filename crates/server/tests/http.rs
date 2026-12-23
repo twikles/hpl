@@ -2610,3 +2610,106 @@ async fn a_role_filtered_list_still_measures_the_lane_share() {
     let (_, v) = get(&app, "/v1/tierlist?role=support", None).await;
     assert_eq!(ids(&v), [64], "{v}");
 }
+
+/// Six ladder players; p0, p1 and p4 have stored games, p4 is a listed pro.
+fn seed_ladder_games(r: &Repo) {
+    use hpl_server::db::{LadderRow, ProAccount, ProState};
+    use hpl_server::otp::ApexPlayer;
+    let rows: Vec<LadderRow> = (0..6u32)
+        .map(|i| LadderRow {
+            puuid: format!("p{i}"),
+            tier: Tier::Challenger,
+            lp: 1000 - i * 10,
+            wins: 60,
+            losses: 40,
+        })
+        .collect();
+    r.replace_ladder_tier(
+        hpl_shared::LadderQueue::Solo,
+        Tier::Challenger,
+        &rows,
+        5_000,
+        0,
+    )
+    .unwrap();
+    for i in 0..3 {
+        let player = |puuid: &str, champion_id, role| ApexPlayer {
+            puuid: puuid.into(),
+            champion_id,
+            role: Some(role),
+            win: true,
+            kills: Some(6),
+            deaths: Some(2),
+            assists: Some(4),
+            name: None,
+        };
+        r.insert_crawled_match(
+            &format!("apex-{i}"),
+            "26.10",
+            Tier::Challenger,
+            1_700_000_000_000,
+            &[],
+            &[],
+            &Default::default(),
+            &[
+                player("p0", if i == 0 { 64 } else { 103 }, Role::Mid),
+                player("p1", 222, Role::Adc),
+                player("p4", 238, Role::Mid),
+            ],
+        )
+        .unwrap();
+    }
+    r.save_pro_account(&ProAccount {
+        name: "inconnu".into(),
+        tag: "euw".into(),
+        puuid: Some("p4".into()),
+        state: ProState::Resolved,
+        checked_at_ms: 1,
+        polled_at_ms: 1,
+    })
+    .unwrap();
+}
+
+fn puuids(v: &Value) -> Vec<String> {
+    ["podium", "entries"]
+        .iter()
+        .flat_map(|k| v[*k].as_array().unwrap().clone())
+        .map(|e| e["puuid"].as_str().unwrap().to_string())
+        .collect()
+}
+
+#[tokio::test]
+async fn leaderboard_columns_come_from_the_stored_apex_games() {
+    let app = app_with("26.10.1", &[], 10, seed_ladder_games).await;
+    let (st, v) = get(&app, "/v1/leaderboard", None).await;
+    assert_eq!(st, StatusCode::OK, "{v}");
+    let first = &v["podium"][0];
+    assert_eq!(first["mainRole"], "mid");
+    assert_eq!(first["topChampions"], json!([103, 64]));
+    assert_eq!(first["kda"], 5.0);
+    assert!(v["podium"][2]["mainRole"].is_null());
+    assert_eq!(v["roleFilterAvailable"], true);
+    assert_eq!(v["roleKnown"], 3);
+    assert_eq!(v["proAvailable"], true);
+    assert_eq!(v["podium"][0]["pro"], false);
+    assert_eq!(v["matched"], 6);
+}
+
+#[tokio::test]
+async fn leaderboard_filters_by_lane_and_by_pro_keeping_the_official_place() {
+    let app = app_with("26.10.1", &[], 10, seed_ladder_games).await;
+    let (_, v) = get(&app, "/v1/leaderboard?role=mid", None).await;
+    assert_eq!(puuids(&v), ["p0", "p4"]);
+    assert_eq!(v["podium"][1]["rank"], 5);
+    assert_eq!((&v["total"], &v["matched"]), (&json!(6), &json!(2)));
+    let (_, v) = get(&app, "/v1/leaderboard?pro=1", None).await;
+    assert_eq!(puuids(&v), ["p4"]);
+    assert_eq!(v["podium"][0]["pro"], true);
+    let (_, v) = get(&app, "/v1/leaderboard?pro=1&role=adc", None).await;
+    assert_eq!(puuids(&v), Vec::<String>::new());
+    // Flex has no stored apex games: no lane filter is offered or applied.
+    let (_, v) = get(&app, "/v1/leaderboard?queue=flex&role=mid", None).await;
+    assert_eq!(v["roleFilterAvailable"], false);
+    let (st, _) = get(&app, "/v1/leaderboard?pro=oui", None).await;
+    assert_eq!(st, StatusCode::BAD_REQUEST);
+}
