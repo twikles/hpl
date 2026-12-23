@@ -22,7 +22,12 @@ shards: Array<Array<Rated<number>>>, spells: Array<Rated<[number, number]>>, ski
 /**
  * Du premier au cinquième objet légendaire acheté.
  */
-itemSlots: Array<Array<Rated<number>>>, byDuration: Array<DurationPoint>, 
+itemSlots: Array<Array<Rated<number>>>, 
+/**
+ * Objets légendaires achetés, quelle que soit leur place ; les parties
+ * sur `games`. Vide chez un ancien serveur.
+ */
+completedItems: Array<Rated<number>>, byDuration: Array<DurationPoint>, 
 /**
  * Les 30 derniers jours avec des parties, du plus ancien au plus récent.
  */

@@ -2768,3 +2768,114 @@ async fn stats_give_the_build_against_the_lane_opponent() {
         assert_eq!(st, StatusCode::BAD_REQUEST, "{bad}");
     }
 }
+
+/// Champion 64 in jungle: two games on the blue side, one on the red side, the
+/// last one on the previous patch.
+fn seed_sides(r: &Repo) {
+    for (id, patch, team, kills, won) in [
+        ("s-1", "26.10", 100, 6, true),
+        ("s-2", "26.10", 100, 2, false),
+        ("s-3", "26.10", 200, 10, true),
+        ("s-4", "26.9", 200, 1, false),
+    ] {
+        let game = json!({"info": {"gameDuration": 1800, "participants": [{
+            "participantId": 1, "championId": 64, "teamPosition": "JUNGLE", "teamId": team,
+            "win": won, "kills": kills, "deaths": 2, "assists": 4, "objectivesStolen": 1,
+            "gameEndedInSurrender": true, "gameEndedInEarlySurrender": false,
+            "summoner1Id": 6, "summoner2Id": 1,
+            "challenges": {"voidMonsterKill": 3, "riftHeraldTakedowns": 1}
+        }]}});
+        let figures = hpl_server::studio::figures(&game, &Value::Null);
+        r.insert_crawled_match(
+            id,
+            patch,
+            Tier::Diamond,
+            1_700_000_000_000,
+            &[build(patch, 64, Role::Jungle, 0)].map(|mut b| {
+                b.match_id = id.into();
+                b
+            }),
+            &[],
+            &figures,
+            &[],
+        )
+        .unwrap();
+    }
+}
+
+#[tokio::test]
+async fn studio_splits_the_sides_computes_kda_and_reads_a_chosen_patch() {
+    let app = app_with("26.10.1", &[], 1, seed_sides).await;
+    let (st, v) = get(&app, "/v1/studio?metric=kills", None).await;
+    assert_eq!(st, StatusCode::OK, "{v}");
+    let row = &v["rows"][0];
+    assert_eq!((&row["games"], &row["value"]), (&json!(3), &json!(6.0)));
+    assert_eq!(row["blue"], json!({"games": 2, "value": 4.0}));
+    assert_eq!(row["red"], json!({"games": 1, "value": 10.0}));
+    assert_eq!(v["patch"], "26.10");
+    assert_eq!(v["patches"], json!(["26.10", "26.9"]));
+    let (_, v) = get(&app, "/v1/studio?metric=kills&patch=26.9", None).await;
+    assert_eq!(
+        (&v["patch"], &v["rows"][0]["value"]),
+        (&json!("26.9"), &json!(1.0))
+    );
+    // (kills + assists) / deaths, on the same games.
+    let (_, v) = get(&app, "/v1/studio?metric=kda", None).await;
+    assert_eq!(v["rows"][0]["value"], 5.0);
+    assert_eq!(v["rows"][0]["blue"]["value"], 4.0);
+    for (metric, value) in [
+        ("objectives_stolen", 1.0),
+        ("void_grubs", 3.0),
+        ("heralds", 1.0),
+        ("ghost_cleanse", 1.0),
+        ("surrender_win", 2.0 / 3.0),
+        ("surrender_loss", 1.0 / 3.0),
+    ] {
+        let (_, v) = get(&app, &format!("/v1/studio?metric={metric}"), None).await;
+        let got = v["rows"][0]["value"].as_f64().unwrap_or(-1.0);
+        assert!((got - value).abs() < 1e-9, "{metric}: {v}");
+    }
+}
+
+#[tokio::test]
+async fn duo_answers_for_the_pairs_asked() {
+    let app = app_with("26.10.1", &[], 10, |r| {
+        for (ally, wins) in [(64u32, 45usize), (11, 15)] {
+            for i in 0..60usize {
+                let mut mid = build("26.10", 103, Role::Mid, i);
+                mid.match_id = format!("duo-{ally}-{i}");
+                mid.win = i < wins;
+                let mut jungle = build("26.10", ally, Role::Jungle, i);
+                jungle.match_id = mid.match_id.clone();
+                jungle.win = mid.win;
+                let id = mid.match_id.clone();
+                r.insert_match(
+                    &id,
+                    "26.10",
+                    Tier::Diamond,
+                    1_700_000_000_000,
+                    &[mid, jungle],
+                    &[],
+                )
+                .unwrap();
+            }
+        }
+    })
+    .await;
+    let route = "/v1/duo?first=mid&second=jungle";
+    let (_, all) = get(&app, route, None).await;
+    assert_eq!(all["pairs"].as_array().map(Vec::len), Some(2), "{all}");
+    let (st, one) = get(&app, &format!("{route}&only=103-11,103-999"), None).await;
+    assert_eq!(st, StatusCode::OK, "{one}");
+    assert_eq!(one["pairs"].as_array().map(Vec::len), Some(1));
+    assert_eq!(one["pairs"][0]["second"], 11);
+    for bad in [
+        "only=103",
+        "only=103-0",
+        "only=a-1",
+        "only=1-2,1-3,1-4,1-5,1-6,1-7",
+    ] {
+        let (st, _) = get(&app, &format!("{route}&{bad}"), None).await;
+        assert_eq!(st, StatusCode::BAD_REQUEST, "{bad}");
+    }
+}
