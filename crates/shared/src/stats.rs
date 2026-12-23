@@ -78,6 +78,21 @@ pub struct ChampionStats {
     /// et du patch), la plus jouée d'abord. Vide chez un ancien serveur.
     #[serde(default)]
     pub role_share: Vec<RoleShare>,
+    /// Présent quand le build (runes, sorts, objets, sorts montés) est celui
+    /// joué contre cet adversaire de voie ; les autres chiffres restent ceux
+    /// du champion.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub versus: Option<Versus>,
+}
+
+/// Adversaire de voie d'un build, et les parties qui le composent.
+#[derive(Serialize, Deserialize, Clone, Copy, Debug, PartialEq, Eq, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export, export_to = "../../../app/ui/src/generated/")]
+pub struct Versus {
+    pub champion_id: u32,
+    pub games: u32,
 }
 
 /// Part d'un rôle dans les parties d'un champion.
@@ -255,6 +270,7 @@ mod tests {
             rune_variants: vec![],
             core_variants: vec![],
             role_share: vec![],
+            versus: None,
         }
     }
 
