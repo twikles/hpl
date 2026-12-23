@@ -4,6 +4,7 @@ import type { AppState } from "../../generated/AppState";
 import type { Catalog } from "../../generated/Catalog";
 import type { Role } from "../../generated/Role";
 import type { Selection } from "../../generated/Selection";
+import { championImage } from "../../profile-format";
 import { t } from "../../i18n";
 import GameIcon from "../GameIcon";
 import RoleIcon from "../tierlist/RoleIcon";
@@ -54,7 +55,7 @@ export default function Builds({ state, selection, catalog, counters, versus, on
     <section className="sx-builds" aria-label={t("champion.aria")}>
       <div className="sx-pick">
         <GameIcon
-          src={(selection && labels?.championImage) || undefined}
+          src={(selection && (labels?.championImage || championImage(catalog, selection.championId, ""))) || undefined}
           fallback={<span className="sx-noimg">{selection ? name.slice(0, 2).toUpperCase() : "?"}</span>}
         />
         {versus}

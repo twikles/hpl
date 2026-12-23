@@ -215,6 +215,22 @@ describe("sélection des champions : repère 1920x1032", () => {
     expect(rules(".sx-search")).toContain(`width: ${d(320)}`);
   });
 
+  it("radar de rayon 115 quand les cartes sont hautes, 76 quand elles sont basses", () => {
+    // Le dessin fait 346 unités de large pour un rayon de 115 : 229 px donnent 76.
+    expect(rules(".sx-root.choosing .sx-radar")).toContain(`width: min(100%, ${d(346)})`);
+    expect(rules(".sx-radar")).toContain(`width: min(100%, ${d(229)})`);
+  });
+
+  it("en choix : trait à y 515 et ligne d'outils à 555", () => {
+    expect(rules(".sx-root.choosing .sx-teams")).toContain(`padding-bottom: ${d(31)}`);
+    expect(rules(".sx-choice")).toContain(`padding: ${d(20)} ${d(23)} 0`);
+  });
+
+  it("fenêtre étroite : la rangée des rôles passe à la ligne, le radar garde des libellés lisibles ou les cache", () => {
+    expect(rules(".sx-pick")).toContain("flex-wrap: wrap");
+    expect(css).toMatch(/@container \(max-width: 1000px\) \{[^}]*\.sx-radar text \{ display: none; \}/);
+  });
+
   it("respecte la réduction des animations", () => {
     expect(css).toMatch(/@media \(prefers-reduced-motion: reduce\)[\s\S]*\.sx-root \*[^{]*\{[^}]*(animation|transition): none/);
   });

@@ -2230,7 +2230,7 @@ button.gd-name:hover { color: var(--acc); }
 .sx-bar.none { background: var(--line); }
 .sx-estimate small { display: block; margin-top: calc(1.3 * var(--d)); color: var(--muted); font-size: max(9px, calc(12.1 * var(--d))); line-height: 1.1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 
-.sx-teams { display: grid; flex: none; grid-template-columns: minmax(0, calc(655 * var(--d))) minmax(0, 1fr) minmax(0, calc(655 * var(--d))); align-items: start; padding: 0 calc(8 * var(--d)) calc(8 * var(--d)); }
+.sx-teams { display: grid; flex: none; grid-template-columns: minmax(0, calc(655 * var(--d))) minmax(120px, 1fr) minmax(0, calc(655 * var(--d))); align-items: start; padding: 0 calc(8 * var(--d)) calc(8 * var(--d)); }
 .sx-team { display: grid; grid-template-columns: repeat(5, minmax(0, calc(127 * var(--d)))); gap: calc(5 * var(--d)); margin: 0; padding: 0; list-style: none; }
 .sx-team.mine { justify-content: start; }
 .sx-team.theirs { justify-content: end; }
@@ -2249,12 +2249,13 @@ button.gd-name:hover { color: var(--acc); }
 .sx-role { display: flex; justify-content: center; height: calc(20.3 * var(--d)); color: var(--muted); }
 .sx-role svg { width: calc(20.3 * var(--d)); height: calc(20.3 * var(--d)); }
 .sx-middle { display: flex; justify-content: center; align-self: stretch; min-width: 0; }
-.sx-radar { align-self: center; width: min(100%, calc(243 * var(--d))); height: calc(186 * var(--d)); overflow: visible; }
-.sx-root.choosing .sx-radar { width: min(100%, calc(368 * var(--d))); height: calc(282 * var(--d)); }
+.sx-radar { align-self: center; width: min(100%, calc(229 * var(--d))); height: auto; aspect-ratio: 346 / 260; overflow: visible; transition: width 250ms var(--ease); }
+.sx-root.choosing .sx-radar { width: min(100%, calc(346 * var(--d))); }
+.sx-root.choosing .sx-radar text { font-size: 14px; }
 .sx-radar .grid { fill: none; stroke: var(--line2); }
 .sx-radar .mine { fill: rgba(121, 137, 235, 0.22); stroke: var(--sx-mine); }
 .sx-radar .theirs { fill: rgba(255, 95, 87, 0.16); stroke: var(--sx-theirs); }
-.sx-radar text { fill: var(--muted); font-size: 12px; }
+.sx-radar text { fill: var(--muted); font-size: 19px; }
 
 /* Trois colonnes jusqu'au bas de la fenêtre, chacune avec son défilement. */
 .sx-grid { display: grid; flex: 1 1 0; min-height: 0; grid-template-columns: minmax(200px, calc(338 * var(--d))) minmax(0, 1fr) minmax(170px, calc(267 * var(--d))); grid-template-rows: minmax(0, 1fr); border-top: 1px solid var(--line); }
@@ -2267,15 +2268,15 @@ button.gd-name:hover { color: var(--acc); }
 .sx-builds, .sx-loadout { background: var(--panel); }
 .sx-grid h3 { margin: 0; font-size: calc(16.5 * var(--d)); font-weight: 700; }
 .sx-grid h4 { margin: 0 0 calc(5.1 * var(--d)); font-size: max(10px, calc(14 * var(--d))); font-weight: 600; color: var(--muted); }
-.sx-pick { display: flex; align-items: center; justify-content: space-between; gap: calc(10.2 * var(--d)); }
+.sx-pick { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: calc(6 * var(--d)); }
 .sx-pick > img, .sx-pick > .sx-noimg { width: calc(36 * var(--d)); height: calc(36 * var(--d)); border-radius: calc(8 * var(--d)); flex: none; }
-.sx-roles { display: flex; gap: calc(2 * var(--d)); margin-left: auto; padding-left: calc(6 * var(--d)); border-left: 1px solid var(--line2); }
+.sx-roles { display: flex; gap: 1px; margin-left: auto; padding-left: calc(3 * var(--d)); border-left: 1px solid var(--line2); }
 .sx-roles button, .sx-spells button { display: grid; place-items: center; width: calc(35.6 * var(--d)); height: calc(35.6 * var(--d)); padding: 0; border: 1px solid var(--line); border-radius: calc(7.6 * var(--d)); background: transparent; color: var(--muted); transition: color 100ms ease-out, border-color 100ms ease-out, background-color 100ms ease-out; }
 .sx-roles button { width: calc(36 * var(--d)); height: calc(36 * var(--d)); }
 .sx-spells button { width: calc(36 * var(--d)); height: calc(36 * var(--d)); }
-.sx-vs { display: flex; align-items: center; gap: calc(6 * var(--d)); min-width: 0; }
+.sx-vs { display: flex; align-items: center; gap: calc(3 * var(--d)); min-width: 0; }
 .sx-vs i { font-style: normal; color: var(--muted); }
-.sx-vs .sel-button { min-height: calc(36 * var(--d)); padding: 0 4px; gap: 2px; }
+.sx-vs .sel-button { min-height: calc(36 * var(--d)); padding: 0; gap: 0; border: 0; background: transparent; }
 .sx-vs .sel-text { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 .sx-vs .sel-icon, .sx-vs .sel-icon img { width: calc(28 * var(--d)); height: calc(28 * var(--d)); border-radius: calc(6 * var(--d)); }
 .sx-vs .sel-list .sel-text { position: static; width: auto; height: auto; clip-path: none; }
@@ -2948,7 +2949,7 @@ button.pch-name:hover { color: var(--acc); }
 .tl-bar.mode .tl-roles { margin-right: auto; }
 
 /* « Ton choix » : les champions à choisir, sous les équipes. */
-.sx-choice { display: flex; flex: 1 1 0; flex-direction: column; gap: calc(12 * var(--d)); min-height: 0; padding: calc(14 * var(--d)) calc(23 * var(--d)) 0; border-top: 1px solid var(--line); }
+.sx-choice { display: flex; flex: 1 1 0; flex-direction: column; gap: calc(12 * var(--d)); min-height: 0; padding: calc(20 * var(--d)) calc(23 * var(--d)) 0; border-top: 1px solid var(--line); }
 .sx-tools { display: flex; flex: none; flex-wrap: wrap; align-items: center; gap: calc(16 * var(--d)); }
 .sx-tools h2 { margin: 0 auto 0 0; font-size: max(13px, calc(16 * var(--d))); font-weight: 700; }
 .sx-search { display: flex; align-items: center; gap: 8px; width: calc(320 * var(--d)); min-width: 180px; height: max(30px, calc(40 * var(--d))); padding: 0 12px; border: 1px solid var(--field-line); border-radius: 8px; background: var(--panel); color: var(--muted); }
@@ -2968,3 +2969,20 @@ button.pch-name:hover { color: var(--acc); }
 .sx-pool-rate { grid-area: rate; min-width: 4em; font-variant-numeric: tabular-nums; text-align: right; }
 .sx-none { margin: auto; max-width: 420px; text-align: center; color: var(--muted); }
 @media (prefers-reduced-motion: reduce) { .sx-root * { animation: none; transition: none; } }
+
+/* Bans : 5 cases de 40 au pas de 45, à 23 px des bords ; la diagonale dit « écarté ». */
+.sx-bans { position: absolute; top: calc(23 * var(--d)); display: flex; gap: calc(5 * var(--d)); margin: 0; padding: 0; list-style: none; }
+.sx-bans.mine { left: calc(23 * var(--d)); }
+.sx-bans.theirs { right: calc(23 * var(--d)); }
+.sx-ban { position: relative; width: calc(40 * var(--d)); height: calc(40 * var(--d)); border: 1px solid var(--line2); border-radius: calc(6 * var(--d)); overflow: hidden; }
+.sx-ban.none { border-style: dashed; }
+.sx-ban > img, .sx-ban > .sx-noimg { width: 100%; height: 100%; object-fit: cover; filter: grayscale(1); opacity: 0.6; animation: lock-in var(--d-open) var(--ease) backwards; }
+.sx-ban::after { content: ""; position: absolute; inset: 0; background: linear-gradient(to top right, transparent calc(50% - 1px), var(--muted) 50%, transparent calc(50% + 1px)); pointer-events: none; }
+
+.sx-root.choosing .sx-teams { padding-bottom: calc(31 * var(--d)); }
+/* Le dessin rétrécit avec la colonne centrale : libellés grossis, puis retirés (les valeurs restent dans son nom accessible). */
+@container (max-width: 1300px) {
+  .sx-radar text { font-size: 24px; }
+  .sx-root.choosing .sx-radar text { font-size: 18px; }
+}
+@container (max-width: 1000px) { .sx-radar text { display: none; } }

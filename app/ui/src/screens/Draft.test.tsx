@@ -1,6 +1,6 @@
 import { act, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import App from "../App";
 import { BridgeContext } from "../bridge";
 import { sampleCatalog, sampleDraft, sampleSettings, sampleState, sampleTierlist, tierEntry } from "../fixtures";
@@ -137,9 +137,53 @@ describe("état D et E", () => {
     expect(screen.getByRole("region", { name: "Champion" })).toBeInTheDocument();
   });
 
+  it("sans libellés, le portrait vient du catalogue", async () => {
+    const images = sampleCatalog().championImages;
+    start(sampleState({ draft: sampleDraft(), stats: null, labels: null, statsError: "no_data" }));
+    const column = await screen.findByRole("region", { name: "Champion" });
+    await screen.findByRole("heading", { name: "Pas de build pour ce rôle" });
+    await vi.waitFor(() => expect(column.querySelector(".sx-pick img")).toHaveAttribute("src", images[AHRI]));
+  });
+
   it("lancement : « Lancement de la partie » à la place du chrono", async () => {
     start(sampleState({ draft: sampleDraft({ phase: "GAME_STARTING" }) }));
     expect(await screen.findByRole("timer")).toHaveTextContent("Lancement");
     expect(screen.queryByRole("region", { name: "Ton choix" })).not.toBeInTheDocument();
+  });
+});
+
+describe("bans", () => {
+  const side = async (name: string) => within(await screen.findByRole("list", { name })).getAllByRole("listitem");
+
+  it("cinq cases par équipe : les bannis dans l'ordre, puis des cases vides dites telles", async () => {
+    start(picking({ draft: sampleDraft({ phase: "BAN_PICK", allyBans: [THRESH, LEE], enemyBans: [YASUO] }) }));
+    const mine = await side("Bans de ton équipe");
+    const theirs = await side("Bans adverses");
+    expect(mine).toHaveLength(5);
+    expect(theirs).toHaveLength(5);
+    expect(mine[0]).toHaveTextContent(`${names[THRESH]} banni`);
+    expect(mine[1]).toHaveTextContent(`${names[LEE]} banni`);
+    expect(theirs[0]).toHaveTextContent(`${names[YASUO]} banni`);
+    for (const li of [...mine.slice(2), ...theirs.slice(1)]) expect(li).toHaveTextContent("Pas de ban");
+  });
+
+  it("un banni de l'une ou l'autre équipe n'est pas à choisir", async () => {
+    start(picking({ draft: sampleDraft({ phase: "BAN_PICK", allies: [], enemies: [], allyBans: [WUKONG], enemyBans: [YASUO] }) }));
+    const list = (await named()).join(" ");
+    expect(list).not.toContain(names[WUKONG]!);
+    expect(list).not.toContain(names[YASUO]!);
+    expect(list).toContain(names[AHRI]!);
+  });
+
+  it("une case vide n'hérite pas du bloc « écran vide »", async () => {
+    start(picking());
+    for (const li of await side("Bans adverses")) expect(li).not.toHaveClass("empty");
+  });
+
+  it("les bans arrivent au fur et à mesure", async () => {
+    const bridge = start(picking({ draft: sampleDraft({ phase: "BAN_PICK" }) }));
+    expect((await side("Bans adverses"))[0]).toHaveTextContent("Pas de ban");
+    act(() => bridge.emit(picking({ draft: sampleDraft({ phase: "BAN_PICK", enemyBans: [DARIUS] }) })));
+    expect((await side("Bans adverses"))[0]).toHaveTextContent(`${names[DARIUS]} banni`);
   });
 });
