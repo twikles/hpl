@@ -111,6 +111,7 @@ export default function BuildSection({ stats, catalog, onImport, kit = [], slots
                   <span key={r.value} className="cp-late-item">
                     <Items ids={[r.value]} catalog={catalog} />
                     <small>{pct(r.winRate)}</small>
+                    <small>{t("champpage.games", { n: count(r.games) })}</small>
                   </span>
                 ))}
               </div>

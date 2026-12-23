@@ -192,6 +192,16 @@ describe("Page champion : matchups, courbes et tableaux", () => {
     expect(within(within(sec).getByRole("list", { name: "Tous les matchups" })).getAllByRole("listitem")).toHaveLength(2);
   });
 
+  it("un côté sans duel le dit, et « Liste complète » vient après les deux colonnes", async () => {
+    const b = served();
+    b.getChampionMatchups.mockResolvedValue({ ...duels, best: [] });
+    await openChampion(b, "Ahri");
+    const sec = await screen.findByRole("region", { name: "Matchups" });
+    expect(await within(sec).findByText("Aucun duel favorable avec assez de parties.")).toBeInTheDocument();
+    const full = within(sec).getByRole("button", { name: "Liste complète" });
+    expect(full.previousElementSibling).toHaveClass("cp-sides");
+  });
+
   it("synergies : bon avec et mauvais avec", async () => {
     await openChampion(served(), "Ahri");
     const sec = await screen.findByRole("region", { name: "Matchups" });
@@ -246,6 +256,8 @@ describe("Page champion : carte de build et duels", () => {
     const build = await screen.findByRole("region", { name: "Build du patch" });
     expect(await within(build).findByRole("group", { name: "Options pour le 4e objet" })).toBeInTheDocument();
     expect(within(build).getByRole("group", { name: "Options pour le 5e objet" })).toBeInTheDocument();
+    // Un pourcentage ne va pas sans son effectif.
+    expect(within(build).getByRole("group", { name: "Options pour le 4e objet" })).toHaveTextContent("97 parties");
   });
 
   it("se passe de ces options avec un ancien serveur", async () => {

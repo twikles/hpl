@@ -1333,7 +1333,7 @@ select.text-input { font-family: inherit; color: inherit; cursor: pointer; }
 .tl-champ .tl-noimg { width: 44px; height: 30px; }
 .tl-noimg { display: inline-block; width: 28px; height: 28px; border-radius: 6px; background: var(--panel2); flex: none; }
 .tl-lane { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
-.tl-grade { display: inline-grid; place-items: center; width: 26px; height: 28px; clip-path: polygon(50% 0, 100% 24%, 100% 76%, 50% 100%, 0 76%, 0 24%); background: #2c2e3d; color: var(--text); font-size: 12px; font-weight: 800; }
+.tl-grade { display: inline-grid; place-items: center; width: 26px; height: 28px; clip-path: polygon(0 0, 100% 0, 100% 64%, 50% 100%, 0 64%); padding-bottom: 3px; background: #2c2e3d; color: var(--text); font-size: 12px; font-weight: 800; }
 .tl-grade.g-s { background: var(--acc); color: var(--on-acc); }
 .tl-grade.g-a { background: #8fd3ff; color: var(--on-acc); }
 .tl-grade.g-b { background: #b9e58a; color: #152107; }
@@ -1951,8 +1951,8 @@ button.gd-name:hover { color: var(--acc); }
 .cp-roles small { font-size: 9.5px; }
 .cp-filters .tl-select, .cp-patch { height: 37px; }
 .cp-patch { display: flex; align-items: center; padding: 0 12px; border: 1px solid var(--line); border-radius: 6px; color: var(--text2); }
-.cp-versus { width: 50px; height: 50px; margin-left: auto; padding: 0; border: 1px solid var(--acc); border-radius: 8px; background: var(--panel); color: var(--acc); font-size: 22px; font-weight: 700; cursor: pointer; overflow: hidden; }
-.cp-versus img { width: 100%; height: 100%; }
+.cp-versus { display: flex; align-items: center; gap: 6px; height: 37px; margin-left: auto; padding: 0 12px; border: 1px solid var(--line); border-radius: 8px; background: var(--panel); color: var(--text2); font: inherit; font-weight: 700; cursor: pointer; }
+.cp-versus img { width: 26px; height: 26px; border-radius: 5px; }
 .cp-finder { position: absolute; top: 54px; right: 0; z-index: 5; width: 260px; max-height: 320px; overflow: auto; padding: 8px; border: 1px solid var(--line); border-radius: 8px; background: var(--panel); box-shadow: 0 12px 30px #0009; }
 .cp-finder input { width: 100%; height: 28px; border: 1px solid var(--line); border-radius: 5px; background: var(--page); color: var(--text); padding: 0 8px; }
 .cp-finder ul { list-style: none; margin: 6px 0 0; padding: 0; }
@@ -2004,7 +2004,7 @@ button.gd-name:hover { color: var(--acc); }
 .cp-toggle button[aria-pressed="true"] { background: #242736; color: var(--acc); }
 .cp-find { margin-left: auto; }
 .cp-find input { width: 180px; height: 25px; border: 1px solid var(--line); border-radius: 5px; background: var(--panel); color: var(--text); padding: 0 8px; font: inherit; }
-.cp-sides { display: grid; grid-template-columns: 1fr 103px 1fr; gap: 12px; align-items: stretch; }
+.cp-sides { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; align-items: stretch; }
 .cp-sides h3 { margin: 0 0 6px; font-size: 12px; }
 .cp-sides h3.up { color: var(--acc); }
 .cp-sides h3.down { color: #f07c86; }
@@ -2667,3 +2667,6 @@ button.gd-name:hover { color: var(--acc); }
 .dovl-text { display: flex; align-items: baseline; justify-content: space-between; gap: 0.8em; }
 .dovl-text h2 { margin: 0; font-size: 1.07em; }
 .dovl-text span { padding: 0.15em 0.6em; border: 1px solid var(--line2); border-radius: 1em; color: var(--text2); font-size: 0.86em; white-space: nowrap; }
+
+/* « Liste complète » après les deux colonnes, à la taille d'un lien. */
+.cp-matchups > .cp-all { display: block; margin: 8px auto 0; }
