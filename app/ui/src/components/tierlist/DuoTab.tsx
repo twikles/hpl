@@ -31,7 +31,8 @@ export default function DuoTab({ tier, max, patch, catalog, onChampion }: Props)
 
   useEffect(() => {
     let alive = true;
-    setData(undefined);
+    const kept = bridge.peek?.("getDuo", first, second, tier, max, patch);
+    setData(kept);
     setError(null);
     bridge
       .getDuo(first, second, tier, max, patch)
@@ -39,6 +40,7 @@ export default function DuoTab({ tier, max, patch, catalog, onChampion }: Props)
       .catch((err: unknown) => {
         console.error("get_duo", err);
         if (!alive) return;
+        if (kept && isTransient(err)) return;
         setError(err);
         setData(null);
       });

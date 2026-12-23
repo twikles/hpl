@@ -10,6 +10,7 @@ import ServerCard from "../components/home/ServerCard";
 import { useServerCard } from "../components/home/useServerCard";
 import type { HomeResponse } from "../generated/HomeResponse";
 import { t } from "../i18n";
+import { isTransient } from "../retry";
 import type { TabProps } from "../tabs";
 
 type HomeLoad = { status: "loading" } | { status: "failed" } | { status: "ready"; home: HomeResponse };
@@ -28,18 +29,20 @@ export default function Home({ state, player, catalog, onSettings, onNavigate, o
   useEffect(() => {
     if (!ready) return;
     let alive = true;
+    const kept = bridge.peek?.("getHome", tier, max);
+    if (kept) setLoad({ status: "ready", home: kept });
     bridge
       .getHome(tier, max)
       .then((home) => alive && setLoad({ status: "ready", home }))
       .catch((err: unknown) => {
         console.error("get_home", err);
-        if (alive) setLoad({ status: "failed" });
+        if (alive && !(kept && isTransient(err))) setLoad({ status: "failed" });
       });
     return () => {
       alive = false;
     };
   }, [bridge, ready, tier, max, nonce]);
-  const rotation = useServerCard(() => bridge.getRotation());
+  const rotation = useServerCard(() => bridge.getRotation(), () => bridge.peek?.("getRotation"));
   // La tuile de rotation ouvre le détail (méta, changements, rotation, serveur).
   const [view, setView] = useState<"dash" | "meta">("dash");
   const back = useRef<HTMLButtonElement>(null);

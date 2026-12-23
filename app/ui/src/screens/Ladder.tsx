@@ -14,6 +14,7 @@ import type { LadderResponse } from "../generated/LadderResponse";
 import type { Role } from "../generated/Role";
 import { count, initials, pct, ROLE_LABEL } from "../format";
 import { t } from "../i18n";
+import { isTransient } from "../retry";
 import { profileErrorText, tierFr, tierKey } from "../profile-format";
 import type { TabProps } from "../tabs";
 
@@ -50,14 +51,15 @@ export default function Ladder({ catalog, onSearch, onNavigate, onSettings }: Ta
   const [load, setLoad] = useState<Load>({ status: "loading" });
   useEffect(() => {
     let alive = true;
-    setLoad({ status: "loading" });
+    const kept = bridge.peek?.("getLeaderboard", queue, role, null);
+    setLoad(kept ? { status: "ready", data: kept } : { status: "loading" });
     setPage(0);
     bridge
       .getLeaderboard(queue, role, null)
       .then((data) => alive && setLoad({ status: "ready", data }))
       .catch((err: unknown) => {
         console.error("get_leaderboard", err);
-        if (alive) setLoad({ status: "failed", err });
+        if (alive && !(kept && isTransient(err))) setLoad({ status: "failed", err });
       });
     return () => {
       alive = false;
