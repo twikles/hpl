@@ -4,6 +4,8 @@ import { listen } from "@tauri-apps/api/event";
 import type { AppState } from "../generated/AppState";
 import type { ChampionMastery } from "../generated/ChampionMastery";
 import type { InviteResult } from "../generated/InviteResult";
+import type { Recording } from "../generated/Recording";
+import type { RecordingStatus } from "../generated/RecordingStatus";
 import type { Role } from "../generated/Role";
 import type { Settings } from "../generated/Settings";
 
@@ -26,6 +28,11 @@ export interface CoreBridge {
   chooseBuild(runes: number, coreItems: number): Promise<void>;
   getSettings(): Promise<Settings>;
   setSettings(s: Settings): Promise<void>;
+  getRecordingStatus(): Promise<RecordingStatus>;
+  onRecording(cb: (s: RecordingStatus) => void): () => void;
+  /** Fichiers enregistrés, le plus récent d'abord. */
+  listRecordings(): Promise<Recording[]>;
+  openRecordingsFolder(): Promise<void>;
   /** Mode déplacement de l'overlay actif ? */
   getOverlayEditing(): Promise<boolean>;
   /** Active ou quitte le déplacement ; rend l'état obtenu (faux pendant une partie). */
@@ -86,6 +93,10 @@ export const coreBridge: CoreBridge = {
   chooseBuild: (runes, coreItems) => invoke<void>("choose_build", { runes, coreItems }),
   getSettings: () => invoke<Settings>("get_settings"),
   setSettings: (settings) => invoke<void>("set_settings", { settings }),
+  getRecordingStatus: () => invoke<RecordingStatus>("get_recording_status"),
+  onRecording: (cb) => subscribe<RecordingStatus>("hpl://recording", cb),
+  listRecordings: () => invoke<Recording[]>("list_recordings"),
+  openRecordingsFolder: () => invoke<void>("open_recordings_folder"),
   getOverlayEditing: () => invoke<boolean>("get_overlay_editing"),
   setOverlayEditing: (editing) => invoke<boolean>("set_overlay_editing", { editing }),
   onOverlayEditing: (cb) => subscribe<boolean>("hpl://overlay-editing", cb),

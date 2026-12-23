@@ -131,7 +131,7 @@ jobs:
       - name: Vérification Windows de hpl-lcu
         run: cargo check -p hpl-lcu --all-targets
       - name: Clippy Windows
-        run: cargo clippy -p hpl-lcu -p hpl-app --all-targets -- -D warnings
+        run: cargo clippy -p hpl-lcu -p hpl-app -p hpl-record --all-targets -- -D warnings
 
       - name: CLI Tauri
         run: npm install -g @tauri-apps/cli@2.13.1
