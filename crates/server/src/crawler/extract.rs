@@ -33,7 +33,7 @@ fn num(v: &Value) -> Option<u32> {
 
 /// Riot gives `gameDuration` in seconds, but in milliseconds for games
 /// before patch ~11.20: anything above 100 000 s (27 h) is milliseconds.
-fn duration_s(v: &Value) -> Option<u32> {
+pub(crate) fn duration_s(v: &Value) -> Option<u32> {
     let n = num(v)?;
     Some(if n > 100_000 { n / 1000 } else { n })
 }

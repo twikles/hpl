@@ -22,6 +22,7 @@ mod recap;
 mod season;
 mod settings;
 mod stats;
+mod studio;
 
 pub use catalog::*;
 pub use champion::*;
@@ -43,3 +44,4 @@ pub use recap::*;
 pub use season::*;
 pub use settings::*;
 pub use stats::*;
+pub use studio::*;

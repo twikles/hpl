@@ -91,6 +91,9 @@ impl Repo {
                 "ladder_names",
                 "season_players",
                 "season_games",
+                // Data Studio sums: derived from Riot data, no player in them.
+                "studio_sums",
+                "studio_since",
             ] {
                 tx.execute_batch(&format!("DELETE FROM {table}"))?;
             }
