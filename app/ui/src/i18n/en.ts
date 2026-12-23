@@ -302,7 +302,7 @@ export const en: Record<keyof typeof fr, string> = {
   "settings.checkFailed": "The check failed.",
   "settings.upToDate": "HPL is up to date",
   "update.available": "Update {version} available",
-  "update.install": "Install and restart",
+  "update.install": "Restart to update",
   "update.downloading": "Downloading…",
   "update.failed": "The update failed.",
   "importparts.label": "Imported parts",
@@ -1575,4 +1575,9 @@ export const en: Record<keyof typeof fr, string> = {
   "record.qualityLight": "Light (30 fps)",
   "record.qualitySmooth": "Smooth (60 fps)",
   "record.qualityHigh": "High (60 fps)",
+  "update.changes": "What's new",
+  "settings.updateMode": "Installing updates",
+  "settings.updateModeHelp": "Automatic: downloaded in the background, installed on quit or at launch, never during a game.",
+  "settings.updateAuto": "Automatic",
+  "settings.updateAsk": "Ask me",
 };

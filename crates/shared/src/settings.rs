@@ -12,6 +12,18 @@ pub enum FlashKey {
     F,
 }
 
+/// Que faire quand une nouvelle version existe.
+#[derive(Serialize, Deserialize, Clone, Copy, Debug, Default, PartialEq, Eq, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export, export_to = "../../../app/ui/src/generated/")]
+pub enum UpdateMode {
+    /// Télécharger en arrière-plan et installer à la fermeture ou au lancement.
+    #[default]
+    Auto,
+    /// Prévenir, et n'installer que sur un clic.
+    Ask,
+}
+
 // Debug is written by hand (below): the access key never reaches logs.
 #[derive(Serialize, Deserialize, Clone, PartialEq, TS)]
 #[serde(rename_all = "camelCase")]
@@ -70,6 +82,9 @@ pub struct Settings {
     /// quitter. Absent des réglages anciens (= oui, comme avant).
     #[serde(default = "default_true")]
     pub close_to_tray: bool,
+    /// Mises à jour. Absent des réglages anciens (= automatique).
+    #[serde(default)]
+    pub update_mode: UpdateMode,
     /// Onglet affiché à l'ouverture (identifiant du menu).
     #[serde(default = "default_start_tab")]
     pub start_tab: String,
@@ -500,6 +515,7 @@ impl Default for Settings {
             accounts: Vec::new(),
             active_account: None,
             close_to_tray: true,
+            update_mode: UpdateMode::Auto,
             start_tab: default_start_tab(),
             language: Language::Fr,
             overlay_enabled: false,

@@ -380,6 +380,24 @@ export default function Settings({ state, catalog = null }: { state?: AppState |
         ),
       },
       {
+        key: "updateMode",
+        label: t("settings.updateMode"),
+        help: t("settings.updateModeHelp"),
+        htmlFor: "update-mode",
+        control: (
+          <Select
+            id="update-mode"
+            label={t("settings.updateMode")}
+            value={saved.updateMode ?? "auto"}
+            onChange={(v) => apply({ updateMode: v === "ask" ? "ask" : "auto" })}
+            options={[
+              { value: "auto", label: t("settings.updateAuto") },
+              { value: "ask", label: t("settings.updateAsk") },
+            ]}
+          />
+        ),
+      },
+      {
         key: "animations",
         label: t("settings.animations"),
         help: t("settings.animationsHelp"),

@@ -352,6 +352,7 @@ fn setup(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>> {
         data_tx,
     ));
 
+    app.manage(updater::Updates::default());
     tauri::async_runtime::spawn(updater::run_periodic(app.handle().clone()));
 
     tray::setup(app)?;
@@ -364,7 +365,17 @@ fn setup(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>> {
     app.manage(recording::Session::default());
     recording::spawn(app.handle().clone());
     commands::recap::spawn(app.handle().clone());
-    if updater::show_on_startup(std::env::args(), AUTOSTART_ARG, after_update) {
+    let show = updater::show_on_startup(std::env::args(), AUTOSTART_ARG, after_update);
+    // Une version déjà téléchargée s'installe avant d'ouvrir la fenêtre.
+    if updater::has_pending(app.handle()) {
+        let handle = app.handle().clone();
+        tauri::async_runtime::spawn(async move {
+            updater::apply_at_launch(&handle).await;
+            if show {
+                show_main(&handle);
+            }
+        });
+    } else if show {
         show_main(app.handle());
     }
     Ok(())
@@ -417,11 +428,16 @@ fn main() {
                     let _ = window.hide();
                     let _ = window.emit(VISIBLE_EVENT, false);
                 } else {
-                    window.app_handle().exit(0);
+                    updater::quit(window.app_handle());
                 }
             }
             // Réduction et restauration passent par ces évènements.
             WindowEvent::Resized(_) | WindowEvent::Focused(_) => {
+                if matches!(event, WindowEvent::Focused(true)) {
+                    if let Some(updates) = window.try_state::<updater::Updates>() {
+                        updates.focus.notify_one();
+                    }
+                }
                 let visible = shown(window.is_visible(), window.is_minimized());
                 let _ = window.emit(VISIBLE_EVENT, visible);
             }
@@ -498,6 +514,7 @@ fn main() {
             notes::get_player_note,
             notes::set_player_note,
             updater::check_update,
+            updater::get_update_status,
             updater::install_update
         ])
         .build(context)
