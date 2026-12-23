@@ -104,7 +104,7 @@ export default function Builds({ state, selection, catalog, counters, versus, pr
                 onClick={() => onChoose(b.runes, b.core)}
               >
                 <span className="sx-row-title">
-                  <strong>{b.title}</strong>
+                  <strong title={b.title}>{b.title}</strong>
                   <small>{t("champpage.games", { n: count(b.rated.games) })}</small>
                 </span>
                 <span className="sx-row-icons" aria-hidden="true">

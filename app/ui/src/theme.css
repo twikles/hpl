@@ -2264,10 +2264,6 @@ button.gd-name:hover { color: var(--acc); }
 .sx-cards.sx-clist { display: flex; flex-wrap: wrap; --h: clamp(56px, 8vh, 96px); }
 .sx-cards.sx-clist li { flex: 0 1 max(150px, calc(230 * var(--d))); }
 .sx-clist .sx-adv-art img { object-position: center 25%; }
-.sx-grid > .sx-builds { container-type: inline-size; }
-@container (max-width: 300px) {
-  .sx-builds .sx-list button { grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "title pill" "icons icons"; }
-}
 .sx-runes-head .check, .sx-runes-head .sx-import .last { font-size: 11px; }
 .sx-runes-head .sx-import { gap: 4px 10px; }
 .sx-label { color: var(--muted); font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; }
@@ -3070,13 +3066,6 @@ button.pch-name:hover { color: var(--acc); }
 .pro-icon { display: block; width: 22px; height: 22px; border-radius: 5px; background: var(--cell); }
 .pro-legend { color: var(--text2); font-size: 10.5px; }
 /* Colonne étroite (fenêtre de 1280) : sans avatar, icônes plus petites. */
-.pro.compact { container-type: inline-size; }
-@container (max-width: 260px) {
-  .pro.compact .pro-row { gap: 6px; padding: 0 2px; }
-  .pro.compact .pro-avatar { display: none; }
-  .pro.compact .pro-icon { width: 17px; height: 17px; }
-  .pro.compact .pro-icons { gap: 4px; }
-}
 .pro-source { color: var(--muted); font-size: 10.5px; line-height: 1.5; }
 .pro-url { overflow-wrap: anywhere; user-select: text; }
 @media (max-width: 1100px) {
@@ -3091,11 +3080,11 @@ button.pch-name:hover { color: var(--acc); }
 /* Écran Build : mesures en pixels de maquette (1672 x 625), à l'échelle --d. */
 .sx-grid > .sx-builds { padding: 0; gap: 0; }
 .sx-builds > .sx-counters.locked { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
-.sx-builds .sx-pick { position: sticky; top: 0; z-index: 3; flex-wrap: nowrap; justify-content: flex-start; gap: 0; height: calc(58 * var(--d)); padding: 0 calc(9 * var(--d)); border-bottom: 1px solid var(--line); background: var(--panel); }
+.sx-builds .sx-pick { position: sticky; top: 0; z-index: 3; flex-wrap: nowrap; justify-content: flex-start; gap: 0; height: calc(56 * var(--d)); padding: 0 calc(9 * var(--d)); border-bottom: 1px solid var(--line); background: var(--panel); }
 .sx-builds .sx-pick > img, .sx-builds .sx-pick > .sx-noimg { width: calc(36 * var(--d)); height: calc(36 * var(--d)); }
 .sx-builds .sx-vs { gap: calc(7 * var(--d)); margin-left: calc(7 * var(--d)); }
 .sx-builds .sx-vs .sel-button { width: max(24px, calc(36 * var(--d))); height: max(24px, calc(36 * var(--d))); justify-content: center; border: 1px solid var(--line2); border-radius: calc(8 * var(--d)); background: var(--cell); }
-.sx-builds .sx-roles { gap: calc(2 * var(--d)); margin-left: calc(12 * var(--d)); padding-left: calc(8 * var(--d)); }
+.sx-builds .sx-roles { gap: calc(2 * var(--d)); margin-left: calc(15 * var(--d)); padding-left: calc(8 * var(--d)); }
 .sx-builds .sx-roles button { border-color: transparent; }
 .sx-builds .sx-roles button[aria-pressed="true"] { border-color: var(--acc); }
 .sx-grid .sx-builds h3.sx-label, .sx-builds .pro-head h3 { display: flex; align-items: center; height: calc(35 * var(--d)); margin: 0; padding: calc(7 * var(--d)) calc(9 * var(--d)) 0; color: var(--muted); font-size: max(10px, calc(12 * var(--d))); font-weight: 700; letter-spacing: 0.04em; text-transform: uppercase; }
@@ -3121,7 +3110,7 @@ button.pch-name:hover { color: var(--acc); }
 .sx-builds .pro.compact .pro-icons .pro-icon { width: calc(28 * var(--d)); height: calc(28 * var(--d)); }
 .sx-builds .pro-source, .sx-builds .pro > p, .sx-builds .pro > .st-btn, .sx-builds > p { margin-inline: calc(9 * var(--d)); }
 
-.sx-grid > .sx-center { gap: 0; padding: calc(16 * var(--d)) 0 0; }
+.sx-grid .sx-center { gap: 0; padding: calc(16 * var(--d)) 0 0; }
 .sx-center > * { box-sizing: border-box; width: min(100%, calc(640 * var(--d))); margin-left: max(0px, calc((100% - 1073 * var(--d)) / 2 + 147 * var(--d))); }
 .sx-center .sx-runes-head { min-height: calc(28 * var(--d)); margin-bottom: calc(11 * var(--d)); column-gap: calc(18 * var(--d)); }
 .sx-runes-head .sx-import { flex: 0 1 auto; justify-content: flex-start; }
@@ -3151,7 +3140,7 @@ button.pch-name:hover { color: var(--acc); }
 .sx-center .sx-levels > div > span:first-child:has(img) { flex-direction: row-reverse; justify-content: flex-end; gap: calc(12 * var(--d)); padding-left: calc(6 * var(--d)); }
 .sx-center .sx-levels > div > span:first-child img { width: calc(30 * var(--d)); height: calc(30 * var(--d)); }
 
-.sx-grid > .sx-loadout { gap: 0; padding: calc(19 * var(--d)) calc(14 * var(--d)) calc(10 * var(--d)); }
+.sx-grid > .sx-loadout { gap: 0; padding: calc(19 * var(--d)) calc(11 * var(--d)) calc(10 * var(--d)); }
 .sx-loadout .sx-head { align-items: center; column-gap: calc(18 * var(--d)); height: calc(22 * var(--d)); }
 .sx-loadout .sx-spells { gap: calc(8 * var(--d)); margin-top: calc(11 * var(--d)); }
 .sx-loadout .sx-spells + .sx-head { margin-top: calc(20 * var(--d)); }
@@ -3169,3 +3158,6 @@ button.pch-name:hover { color: var(--acc); }
 .sx-loadout .sx-items small { line-height: calc(14 * var(--d)); font-size: max(10px, calc(12 * var(--d))); }
 .sx-loadout .sx-items.grid { grid-template-columns: repeat(auto-fill, calc(36 * var(--d))); gap: calc(9 * var(--d)) calc(8 * var(--d)); max-width: calc(212 * var(--d)); }
 .sx-grid .sx-imported { padding: 0; background: none; color: var(--muted); font-size: max(10px, calc(13 * var(--d))); font-weight: 500; }
+.sx-center .sx-shard-row .sx-rune img { width: max(14px, calc(22 * var(--d))); height: max(14px, calc(22 * var(--d))); }
+.sx-grid > .sx-main { gap: 0; padding: 0; }
+.sx-main > .banner { margin: 6px 12px 0; }
