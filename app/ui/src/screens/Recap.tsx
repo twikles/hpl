@@ -1,5 +1,6 @@
 import Icon from "../components/Icon";
 import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useAccounts } from "../account";
 import { useBridge, type Bridge } from "../bridge";
 import GameIcon from "../components/GameIcon";
 import MatchDetail from "../components/match/MatchDetail";
@@ -15,7 +16,7 @@ import type { RiotId } from "../generated/RiotId";
 import type { PlayerScore } from "../generated/PlayerScore";
 import type { Recap as RecapData } from "../generated/Recap";
 import { t } from "../i18n";
-import { championImage, championName, csPerMin, duration, kdaRatio, queueName, rankLabel } from "../profile-format";
+import { championImage, championName, csPerMin, duration, kdaRatio, queueName, rankLabel, since } from "../profile-format";
 import type { TabProps } from "../tabs";
 
 const DASH = "\u2014";
@@ -55,8 +56,8 @@ function useRecap(bridge: Bridge): RecapData | null | undefined {
 }
 
 /** Parties et notes déjà retrouvées : une réponse manquée plus tard ne les efface pas. */
-const knownMatches = new Map<number, OpenMatch>();
-const knownScores = new Map<number, PlayerScore>();
+const knownMatches = new Map<string, OpenMatch>();
+const knownScores = new Map<string, PlayerScore>();
 /** Pour les tests : repart sans rien de gardé. */
 export const forgetScores = () => {
   knownScores.clear();
@@ -64,45 +65,50 @@ export const forgetScores = () => {
 };
 
 type Score = { status: "loading" } | { status: "missing" } | { status: "ready"; score: PlayerScore };
-/** Clé de la « dernière partie de l'historique », quand aucune fin de partie n'est connue. */
-const LATEST = 0;
+const idText = (id: RiotId) => `${id.gameName}#${id.tagLine}`;
+const sameId = (a: RiotId, b: RiotId) => idText(a).toLowerCase() === idText(b).toLowerCase();
 
-/** Riot ID, puis son dernier historique (le puuid du client local n'est pas celui de l'API). */
-async function lookUp(bridge: Bridge, recap: RecapData | null): Promise<{ open?: OpenMatch; score?: PlayerScore }> {
-  const id =
-    recap?.gameName && recap.tagLine
-      ? { gameName: recap.gameName, tagLine: recap.tagLine }
-      : (await bridge.getMyRiotId())?.riotId;
+/** `gameId` `null` : la dernière partie de l'historique de ce compte. Le puuid du client local n'est pas celui de l'API. */
+async function lookUp(
+  bridge: Bridge,
+  account: RiotId | null,
+  gameId: number | null,
+): Promise<{ id?: RiotId; open?: OpenMatch; score?: PlayerScore }> {
+  const id = account ?? (await bridge.getMyRiotId())?.riotId;
   if (!id) return {};
   const { puuid } = await bridge.getProfile(id.gameName, id.tagLine);
-  const page = await bridge.getHistory(puuid, 0, null, recap?.gameId);
-  const match = recap ? page.matches.find((m) => m.matchId.endsWith(`_${recap.gameId}`)) : page.matches[0];
+  const page = await bridge.getHistory(puuid, 0, null, gameId ?? undefined);
+  const match = gameId === null ? page.matches[0] : page.matches.find((m) => m.matchId.endsWith(`_${gameId}`));
   const players = page.scores.find((s) =>
-    recap ? s.matchId.endsWith(`_${recap.gameId}`) : s.matchId === match?.matchId,
+    gameId === null ? s.matchId === match?.matchId : s.matchId.endsWith(`_${gameId}`),
   )?.players;
   return {
+    id,
     open: match && { match, puuid, scores: players },
     score: players?.find((p) => p.puuid === puuid),
   };
 }
 
+type Found = { key: string; id?: RiotId; open?: OpenMatch; score: Score };
+
 /**
  * Une seule lecture de l'historique pour le détail et la note ; la partie met un
  * moment à arriver chez Riot, d'où « Réessayer » (jamais de relance en boucle).
- * `key` `null` : rien à chercher.
+ * `key` (compte et partie) `null` : rien à chercher.
  */
-function useGame(bridge: Bridge, recap: RecapData | null, key: number | null) {
-  const [found, setFound] = useState<{ key: number; open?: OpenMatch; score: Score } | null>(null);
+function useGame(bridge: Bridge, account: RiotId | null, gameId: number | null, key: string | null) {
+  const [found, setFound] = useState<Found | null>(null);
   const [nonce, setNonce] = useState(0);
   useEffect(() => {
-    if (key === null || (key !== LATEST && knownScores.has(key) && knownMatches.has(key))) return;
+    // Une partie précise déjà retrouvée ne se redemande pas ; « la dernière » peut avoir changé.
+    if (key === null || (gameId !== null && knownScores.has(key) && knownMatches.has(key))) return;
     let alive = true;
     setFound({ key, score: { status: "loading" } });
-    lookUp(bridge, recap)
-      .then(({ open, score }) => {
+    lookUp(bridge, account, gameId)
+      .then(({ id, open, score }) => {
         if (open) knownMatches.set(key, open);
-        if (score && key !== LATEST) knownScores.set(key, score);
-        if (alive) setFound({ key, open, score: score ? { status: "ready", score } : { status: "missing" } });
+        if (score && gameId !== null) knownScores.set(key, score);
+        if (alive) setFound({ key, id, open, score: score ? { status: "ready", score } : { status: "missing" } });
       })
       .catch((err: unknown) => {
         console.error("dernière partie", err);
@@ -111,7 +117,7 @@ function useGame(bridge: Bridge, recap: RecapData | null, key: number | null) {
     return () => {
       alive = false;
     };
-    // Une autre partie relance la demande, pas un simple nouvel objet pour la même.
+    // La clé dit le compte et la partie : un nouvel objet pour les mêmes ne relance rien.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [bridge, key, nonce]);
   const current = found?.key === key ? found : null;
@@ -119,10 +125,12 @@ function useGame(bridge: Bridge, recap: RecapData | null, key: number | null) {
   const score: Score = kept ? { status: "ready", score: kept } : (current?.score ?? { status: "loading" });
   return {
     open: key === null ? null : (current?.open ?? knownMatches.get(key) ?? null),
+    id: current?.id,
     score,
     retry: () => setNonce((n) => n + 1),
   };
 }
+
 
 /** Note /100 de la partie. */
 function ScoreCard({ load, onRetry }: { load: Score; onRetry(): void }) {
@@ -178,12 +186,37 @@ const signed = (n: number) => (n > 0 ? `+${n}` : n < 0 ? `\u2212${-n}` : "0");
 /** Récap de la partie qui vient de finir. */
 export default function Recap({ state, catalog, onSearch, onNavigate }: TabProps) {
   const bridge = useBridge();
+  const accounts = useAccounts();
   const known = useRecap(bridge);
-  const recap = known ?? null;
+  // Le récap suit le compte actif, celui du menu. Le bloc de fin de partie, lui, est
+  // toujours celui du compte connecté au client : les deux peuvent différer.
+  const active = accounts?.active.riotId ?? null;
+  const waiting = known === undefined || (accounts !== null && !accounts.state);
+  const played = known?.gameName && known.tagLine ? { gameName: known.gameName, tagLine: known.tagLine } : null;
+  const elsewhere = active !== null && played !== null && !sameId(active, played) ? played : null;
+  const recap = elsewhere ? null : (known ?? null);
+  const wanted = active ?? played;
   // Partie personnalisée ou annulée : rien à chercher. En fin de partie sans chiffres, pas l'ancienne partie.
-  const skip = known === undefined || (recap ? recap.custom || recap.remake : state?.phase === "endOfGame");
-  const { open: last, score, retry } = useGame(bridge, recap, skip ? null : (recap?.gameId ?? LATEST));
+  const skip =
+    waiting || (recap ? recap.custom || recap.remake : elsewhere === null && state?.phase === "endOfGame");
+  const gameId = recap?.gameId ?? null;
+  const key = skip ? null : `${wanted ? idText(wanted).toLowerCase() : ""}|${gameId ?? "last"}`;
+  const { open: last, id, score, retry } = useGame(bridge, wanted, gameId, key);
+  const account = wanted ?? id;
   const head = <PageHead icon={<Icon name="recap" size={22} />} title={t("recap.title")} subtitle={t("page.recap.sub")} />;
+
+  const linked = elsewhere && accounts?.state?.accounts.some((a) => sameId(a.riotId, elsewhere));
+  const other = elsewhere && (
+    <div className="card recap-other" role="status">
+      <p>{t("recap.otherAccount", { account: idText(elsewhere) })}</p>
+      {linked && (
+        <button type="button" className="seg" onClick={() => void accounts?.switchTo(elsewhere)}>
+          {t("recap.switch", { account: idText(elsewhere) })}
+        </button>
+      )}
+    </div>
+  );
+  const which = (text: string) => <p className="muted recap-which">{text}</p>;
 
   // Le détail complet dès que la partie est dans l'historique ; en attendant, les chiffres du client.
   if (last) {
@@ -194,6 +227,18 @@ export default function Recap({ state, catalog, onSearch, onNavigate }: TabProps
     return (
       <main className="page recap detail" aria-label={t("recap.title")}>
         {head}
+        {other}
+        {account &&
+          which(
+            recap
+              ? t("recap.justFinished", { account: idText(account) })
+              : t("recap.latest", {
+                  account: idText(account),
+                  queue: queueName(last.match.queueId),
+                  when: since(last.match.gameCreation, Date.now()),
+                }),
+          )}
+        {!recap && which(t("recap.customAbsent"))}
         <MatchDetail
           key={last.match.matchId}
           open={last}
@@ -207,11 +252,17 @@ export default function Recap({ state, catalog, onSearch, onNavigate }: TabProps
   }
 
   if (!recap) {
-    const empty =
-      state?.phase !== "endOfGame" ? "recap.none" : isCustomQueue(state.queueId) ? "recap.custom" : "recap.waiting";
+    const empty = elsewhere
+      ? "recap.none"
+      : state?.phase !== "endOfGame"
+        ? "recap.none"
+        : isCustomQueue(state.queueId)
+          ? "recap.custom"
+          : "recap.waiting";
     return (
       <main className="page recap" aria-label={t("recap.title")}>
         {head}
+        {other}
         <EmptyBox>
           <p>{t(empty)}</p>
         </EmptyBox>
@@ -228,6 +279,7 @@ export default function Recap({ state, catalog, onSearch, onNavigate }: TabProps
   return (
     <main className="page recap" aria-label={t("recap.title")}>
       {head}
+      {account && which(t("recap.justFinished", { account: idText(account) }))}
       <section className="card recap-head">
         {recap.championId !== null && <Art className="dbox-art" src={splashOf(catalog, recap.championId, "")} />}
         <GameIcon src={image} fallback={<span className={catalog ? "tl-noimg" : "tl-noimg skel"} aria-hidden="true" />} />

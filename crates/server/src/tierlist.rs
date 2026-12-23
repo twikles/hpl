@@ -19,7 +19,7 @@ use std::collections::HashMap;
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
-use hpl_shared::{Role, TierEntry, TierGrade, ROLES};
+use hpl_shared::{BanSuggestion, Role, TierEntry, TierGrade, ROLES};
 
 use crate::db::PatchFigures;
 use crate::flights::Flights;
@@ -70,6 +70,51 @@ fn ratio(n: u64, d: u64) -> f64 {
     } else {
         n as f64 / d as f64
     }
+}
+
+/// Longest ban list returned.
+const BANS_MAX: usize = 16;
+
+/// Champions worth banning for a player of `roles` (distinct, not empty): gain
+/// is `(win rate - 50 %) * pick rate` on those lanes, the pick rate averaged
+/// over them. Empty when fewer than two have `min_games` games.
+pub fn ban_suggestions(
+    figures: &PatchFigures,
+    roles: &[Role],
+    min_games: u32,
+) -> Vec<BanSuggestion> {
+    let mut sums: HashMap<u32, (u64, u64)> = HashMap::new();
+    for c in figures.picks.iter().filter(|c| roles.contains(&c.role)) {
+        let sum = sums.entry(c.champion_id).or_default();
+        sum.0 += c.games;
+        sum.1 += c.wins;
+    }
+    let lanes = figures.matches.saturating_mul(roles.len() as u64);
+    let mut out: Vec<BanSuggestion> = sums
+        .into_iter()
+        .filter(|(_, (games, _))| *games >= u64::from(min_games.max(1)))
+        .map(|(champion_id, (games, wins))| {
+            let win_rate = ratio(wins, games);
+            let pick_rate = ratio(games, lanes);
+            BanSuggestion {
+                champion_id,
+                games: u32::try_from(games).unwrap_or(u32::MAX),
+                win_rate,
+                pick_rate,
+                gain: (win_rate - 0.5) * pick_rate,
+            }
+        })
+        .collect();
+    if out.len() < 2 {
+        return Vec::new();
+    }
+    out.sort_by(|a, b| {
+        b.gain
+            .total_cmp(&a.gain)
+            .then(a.champion_id.cmp(&b.champion_id))
+    });
+    out.truncate(BANS_MAX);
+    out
 }
 
 /// Entries of the tier list, best first (ties by champion id for a stable order).

@@ -297,3 +297,32 @@ pub struct RankAverages {
     #[serde(default)]
     pub vision_per_min: f64,
 }
+
+/// Un champion proposé au bannissement.
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export, export_to = "../../../app/ui/src/generated/")]
+pub struct BanSuggestion {
+    pub champion_id: u32,
+    /// Parties du champion sur les voies demandées.
+    pub games: u32,
+    /// Son taux de victoire sur ces parties (0 à 1).
+    pub win_rate: f64,
+    /// Taux de pick moyen sur ces voies (0 à 1).
+    pub pick_rate: f64,
+    /// `(win_rate - 0,5) * pick_rate` : négatif pour un champion qui perd plus qu'il ne gagne.
+    pub gain: f64,
+}
+
+/// Réponse de `GET /v1/bans` : les meilleurs bans pour les voies du joueur.
+#[derive(Serialize, Deserialize, Clone, Debug, Default, PartialEq, TS)]
+#[serde(rename_all = "camelCase", default)]
+#[ts(export, export_to = "../../../app/ui/src/generated/")]
+pub struct BanSuggestions {
+    pub patch: String,
+    pub roles: Vec<Role>,
+    /// Parties exigées pour qu'un champion soit proposé.
+    pub min_games: u32,
+    /// Triés par gain décroissant ; vide ou au moins deux, jamais un seul.
+    pub entries: Vec<BanSuggestion>,
+}

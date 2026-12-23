@@ -7,7 +7,10 @@
 
 use crate::{settings, CommandError, Core};
 use hpl_lcu::overlay_layout::{game_running, panel_area, scale_percent, snapped, Area};
-use hpl_lcu::{overlay_state, BuildMemo, LiveGameClient, StatsClient, StatsSource};
+use hpl_lcu::{
+    gold_matchups, overlay_state, wanted as overlay_wanted, BuildMemo, LiveGameClient, StatsClient,
+    StatsSource,
+};
 use hpl_shared::{GameflowPhase, OverlayPosition, OverlayState, Role, TierRange};
 use std::sync::Mutex;
 use std::time::Duration;
@@ -252,26 +255,26 @@ pub fn spawn(app: AppHandle) {
         let mut build = BuildMemo::default();
         loop {
             tokio::time::sleep(POLL).await;
-            let (enabled, in_game, bracket) = {
+            let (wanted, bracket) = {
                 let core = app.state::<Core>();
-                let enabled = core
-                    .settings
-                    .read()
-                    .unwrap_or_else(|e| e.into_inner())
-                    .overlay_enabled;
+                let (build_on, gold_on) = {
+                    let s = core.settings.read().unwrap_or_else(|e| e.into_inner());
+                    (s.overlay_enabled, s.overlay_gold_enabled)
+                };
                 let state = core.state.borrow();
                 let bracket = TierRange {
                     min: state.bracket,
                     max: state.bracket_max,
                 };
-                (enabled, state.phase == GameflowPhase::InProgress, bracket)
+                let in_game = state.phase == GameflowPhase::InProgress;
+                (overlay_wanted(build_on, gold_on, in_game), bracket)
             };
-            // Réglage désactivé ou hors partie : rien n'est lu ni copié.
-            if !(enabled && in_game) {
+            // Réglages désactivés ou hors partie : rien n'est lu ni copié.
+            let Some(wanted) = wanted else {
                 build.clear();
                 close(&app);
                 continue;
-            }
+            };
             let Some(game) = client.read().await else {
                 close(&app);
                 continue;
@@ -279,7 +282,10 @@ pub fn spawn(app: AppHandle) {
             let data = app.state::<Core>().static_data.borrow().clone();
             let champion = data.champion_id_by_key(&game.me.champion_key);
             let role = role_of(&game.me.position);
-            if let Some(champion) = champion {
+            // Build coupé : le serveur n'est pas interrogé.
+            if !wanted.build {
+                build.clear();
+            } else if let Some(champion) = champion {
                 if build.needs(champion, role, bracket) {
                     let answer = stats_client.stats(champion, role, bracket).await;
                     if let Err(e) = &answer {
@@ -288,7 +294,23 @@ pub fn spawn(app: AppHandle) {
                     build.answer(champion, role, bracket, answer);
                 }
             }
-            let view = overlay_state(&game, &data, build.stats());
+            let mut view = overlay_state(&game, &data, build.stats());
+            if wanted.gold {
+                view.matchups = gold_matchups(&game, &data);
+            }
+            if !wanted.build {
+                view = OverlayState {
+                    champion_name: view.champion_name,
+                    matchups: view.matchups,
+                    build_hidden: true,
+                    ..OverlayState::default()
+                };
+                // Aucune voie à comparer : pas de cadre vide sur le jeu.
+                if view.matchups.is_empty() {
+                    close(&app);
+                    continue;
+                }
+            }
             *app.state::<Latest>()
                 .0
                 .lock()

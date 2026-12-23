@@ -2479,3 +2479,97 @@ async fn pro_builds_join_both_regions_and_credit_the_source() {
         assert_eq!(st, StatusCode::BAD_REQUEST, "{bad}");
     }
 }
+
+/// `n` games on a lane, `wins` of them won.
+fn seed_record(repo: &Repo, patch: &str, champ: u32, role: Role, n: usize, wins: usize) {
+    for i in 0..n {
+        let mut b = build(patch, champ, role, i);
+        b.match_id = format!("ban-{}", b.match_id);
+        b.win = i < wins;
+        repo.insert_match(
+            &b.match_id,
+            patch,
+            Tier::Diamond,
+            1_700_000_000_000,
+            std::slice::from_ref(&b),
+            &[],
+        )
+        .unwrap();
+    }
+}
+
+/// 250 matches in all: three mid laners with enough games, one with too few,
+/// one top laner and a lone jungler.
+fn seed_bans(repo: &Repo) {
+    seed_record(repo, "26.10", 157, Role::Mid, 60, 60);
+    seed_record(repo, "26.10", 238, Role::Mid, 60, 40);
+    seed_record(repo, "26.10", 103, Role::Mid, 60, 30);
+    seed_record(repo, "26.10", 99, Role::Mid, 10, 10);
+    seed_record(repo, "26.10", 266, Role::Top, 60, 60);
+}
+
+fn ids(v: &Value) -> Vec<u64> {
+    v["entries"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|e| e["championId"].as_u64().unwrap())
+        .collect()
+}
+
+#[tokio::test]
+async fn bans_rank_opponents_by_winrate_over_half_times_pick_rate() {
+    let app = app_with("26.10.1", &[], 1, seed_bans).await;
+    let (st, v) = get(&app, "/v1/bans?roles=mid", None).await;
+    assert_eq!(st, StatusCode::OK, "{v}");
+    assert_eq!(v["patch"], "26.10");
+    assert_eq!(v["roles"], json!(["mid"]));
+    // Fewer than 50 games never counts, however low `MIN_GAMES` is.
+    assert_eq!(v["minGames"], 50);
+    assert_eq!(ids(&v), [157, 238, 103]);
+    let first = &v["entries"][0];
+    assert_eq!(first["games"], 60);
+    assert_eq!(first["winRate"], 1.0);
+    assert!((first["pickRate"].as_f64().unwrap() - 0.24).abs() < 1e-9);
+    assert!((first["gain"].as_f64().unwrap() - 0.12).abs() < 1e-9);
+}
+
+#[tokio::test]
+async fn bans_over_two_lanes_weigh_each_lane_equally() {
+    let app = app_with("26.10.1", &[], 1, seed_bans).await;
+    let (_, v) = get(&app, "/v1/bans?roles=mid,top,mid", None).await;
+    assert_eq!(v["roles"], json!(["mid", "top"]));
+    assert_eq!(ids(&v), [157, 266, 238, 103]);
+    assert!((v["entries"][0]["gain"].as_f64().unwrap() - 0.06).abs() < 1e-9);
+    // No lane given: all five.
+    let (_, v) = get(&app, "/v1/bans", None).await;
+    assert_eq!(v["roles"].as_array().unwrap().len(), 5);
+    assert!((v["entries"][0]["gain"].as_f64().unwrap() - 0.024).abs() < 1e-9);
+}
+
+#[tokio::test]
+async fn bans_are_never_a_single_choice_and_reject_an_unknown_lane() {
+    let app = app_with("26.10.1", &[], 1, |r| {
+        seed_bans(r);
+        seed_record(r, "26.10", 64, Role::Jungle, 60, 45);
+    })
+    .await;
+    let (st, v) = get(&app, "/v1/bans?roles=jungle", None).await;
+    assert_eq!(st, StatusCode::OK, "{v}");
+    assert_eq!(ids(&v), Vec::<u64>::new());
+    let (st, _) = get(&app, "/v1/bans?roles=mid,nowhere", None).await;
+    assert_eq!(st, StatusCode::BAD_REQUEST);
+}
+
+#[tokio::test]
+async fn bans_fall_back_to_the_previous_patch_while_the_new_one_is_thin() {
+    let app = app_with("26.10.1", &[], 1, |r| {
+        seed_record(r, "26.9", 157, Role::Mid, 60, 50);
+        seed_record(r, "26.9", 238, Role::Mid, 60, 40);
+        seed_record(r, "26.10", 99, Role::Mid, 3, 3);
+    })
+    .await;
+    let (_, v) = get(&app, "/v1/bans?roles=mid", None).await;
+    assert_eq!(v["patch"], "26.9");
+    assert_eq!(ids(&v), [157, 238]);
+}
