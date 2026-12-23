@@ -40,6 +40,8 @@
 
 * { box-sizing: border-box; }
 html, body, #root { height: 100%; }
+/* Le document ne défile jamais : seule la zone de contenu défile. */
+html, body { overflow: hidden; }
 body {
   margin: 0;
   background: var(--bg);
@@ -1002,7 +1004,8 @@ select.text-input { font-family: inherit; color: inherit; cursor: pointer; }
 
 /* La fenêtre ne défile pas en entier : la barre latérale reste, seul l'écran défile si besoin. */
 .app { height: 100%; min-height: 0; }
-.body > main { overflow-y: auto; min-height: 0; }
+/* `position` : les textes masqués (absolus) restent dans la zone qui défile. */
+.body > main { position: relative; overflow-y: auto; min-height: 0; }
 /* ---- Récap de fin de partie ---- */
 .recap p { margin: 0; }
 .recap-head .gi, .recap-head .tl-noimg { width: 64px; height: 64px; border-radius: 12px; flex: none; }
@@ -1342,8 +1345,10 @@ select.text-input { font-family: inherit; color: inherit; cursor: pointer; }
 .tl-delta.down { color: var(--muted); }
 .role-icon { flex: none; vertical-align: -2px; }
 
-/* La tier list garde ses filtres à l'écran : seul le tableau défile. */
-.page.tierlist > .tl-box { display: flex; flex-direction: column; flex: 1 1 0; min-height: 240px; overflow: hidden; }
+/* Le tableau défile avec la zone de contenu (molette sur le tableau comme dans
+   la marge), son en-tête reste collé en haut. */
+.page.tierlist > .tl-box { flex: none; min-height: 0; overflow: clip; }
+.page.tierlist .tl-box .tl-table thead th { top: calc(-1 * var(--head-pad)); }
 
 /* Classements : podium puis tableau. */
 .page > ol.lad-podium { list-style: none; margin-block: 0; padding: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 9px; }
@@ -1891,7 +1896,7 @@ button.gd-name:hover { color: var(--acc); }
 .tl-search { display: flex; align-items: center; gap: 6px; width: 218px; height: 29px; margin-left: auto; padding: 0 9px; border: 1px solid var(--line); border-radius: 6px; background: var(--panel); color: var(--muted); }
 .tl-search input { flex: 1; min-width: 0; border: 0; background: transparent; color: var(--text); font: inherit; }
 .tl-box { min-height: 0; border: 1px solid var(--line); border-radius: 8px; background: var(--panel); }
-.tl-scroll { flex: 1 1 0; min-height: 0; overflow: auto; scrollbar-width: thin; }
+.tl-scroll { position: relative; flex: 1 1 0; min-height: 0; overflow: auto; scrollbar-width: thin; }
 .tl-box .tl-table { border-spacing: 0; table-layout: fixed; }
 .tl-box .tl-table thead th { height: 28px; padding-block: 0; text-align: left; }
 .tl-box .tl-table thead th::after { display: none; }
@@ -2519,7 +2524,6 @@ button.gd-name:hover { color: var(--acc); }
 .tl-lane img.role-pos { width: 18px; height: 18px; }
 .tl-table .tl-grade { width: 29px; height: 32px; clip-path: polygon(0 0, 100% 0, 100% 64%, 50% 100%, 0 64%); padding-bottom: 3px; font-size: 13px; }
 /* La carte Duo n'a que quelques lignes : elle s'arrête à son contenu. */
-.page.tierlist > .tl-box:has(.duo) { flex: 0 1 auto; min-height: 0; }
 
 /* ---- Classements : podium 353×244, lignes de 38 px au pas de 44 ---- */
 .page > ol.lad-podium { grid-template-columns: repeat(3, minmax(0, 353px)); justify-content: center; gap: 15px; }
