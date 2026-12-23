@@ -1,0 +1,1790 @@
+{
+ "source": "Leaguepedia (lol.fandom.com), CC BY-SA 3.0",
+ "fetched": "2026-12-23",
+ "accounts": [
+  {
+   "player": "369",
+   "team": "Top Esports",
+   "role": "Top",
+   "region": "kr",
+   "gameName": "qsxmiocmio",
+   "tagLine": "KR1"
+  },
+  {
+   "player": "369",
+   "team": "Top Esports",
+   "role": "Top",
+   "region": "euw",
+   "gameName": "JZDKVFYPNO",
+   "tagLine": "EUW"
+  },
+  {
+   "player": "Ackerman",
+   "team": "Team Liquid",
+   "role": "Support",
+   "region": "kr",
+   "gameName": "LOS Ackerman",
+   "tagLine": "LOS"
+  },
+  {
+   "player": "Alvaro",
+   "team": "Movistar KOI",
+   "role": "Support",
+   "region": "euw",
+   "gameName": "alvarooo",
+   "tagLine": "EUW"
+  },
+  {
+   "player": "APA",
+   "team": "Shopify Rebellion Academy",
+   "role": "Support",
+   "region": "kr",
+   "gameName": "TL YAPA",
+   "tagLine": "HONDA"
+  },
+  {
+   "player": "APP",
+   "team": "HMBLE",
+   "role": "Top",
+   "region": "euw",
+   "gameName": "no school pls",
+   "tagLine": "APP"
+  },
+  {
+   "player": "Aria",
+   "team": "Fukuoka SoftBank HAWKS gaming",
+   "role": "Mid",
+   "region": "kr",
+   "gameName": "매일 졸려여",
+   "tagLine": "KR1"
+  },
+  {
+   "player": "Artemis",
+   "team": "GAM Esports",
+   "role": "Bot",
+   "region": "kr",
+   "gameName": "Ehz NuygniX",
+   "tagLine": "99999"
+  },
+  {
+   "player": "ArutnevJr",
+   "team": "Power Rangers",
+   "role": "Mid",
+   "region": "euw",
+   "gameName": "ArutnevJr",
+   "tagLine": "AJR"
+  },
+  {
+   "player": "Ayu",
+   "team": "FURIA",
+   "role": "Bot",
+   "region": "kr",
+   "gameName": "FUR Neymar",
+   "tagLine": "Ayu"
+  },
+  {
+   "player": "BAO",
+   "team": "Fluxo W7M",
+   "role": "Bot",
+   "region": "kr",
+   "gameName": "BAO",
+   "tagLine": "KR1"
+  },
+  {
+   "player": "BAO",
+   "team": "Fluxo W7M",
+   "role": "Bot",
+   "region": "kr",
+   "gameName": "happy game",
+   "tagLine": "brbr"
+  },
+  {
+   "player": "BAO",
+   "team": "Fluxo W7M",
+   "role": "Bot",
+   "region": "kr",
+   "gameName": "sad and bad",
+   "tagLine": "brbr"
+  },
+  {
+   "player": "Beichuan",
+   "team": "ThunderTalk Gaming",
+   "role": "Jungle",
+   "region": "kr",
+   "gameName": "ice seven zero",
+   "tagLine": "0721"
+  },
+  {
+   "player": "Berserker",
+   "team": "LYON (2024 American Team)",
+   "role": "Bot",
+   "region": "kr",
+   "gameName": "LYON",
+   "tagLine": "09012"
+  },
+  {
+   "player": "Berserker",
+   "team": "LYON (2024 American Team)",
+   "role": "Bot",
+   "region": "kr",
+   "gameName": "qaxu",
+   "tagLine": "KR1"
+  },
+  {
+   "player": "Bin",
+   "team": "Bilibili Gaming",
+   "role": "Top",
+   "region": "kr",
+   "gameName": "빈 스토리",
+   "tagLine": "KR1"
+  },
+  {
+   "player": "Bin",
+   "team": "Bilibili Gaming",
+   "role": "Top",
+   "region": "euw",
+   "gameName": "rsdfsaasq",
+   "tagLine": "1111"
+  },
+  {
+   "player": "Boal",
+   "team": "paiN Gaming",
+   "role": "Top",
+   "region": "kr",
+   "gameName": "Satella",
+   "tagLine": "0067"
+  },
+  {
+   "player": "BrokenBlade",
+   "team": "Movistar KOI",
+   "role": "Top",
+   "region": "euw",
+   "gameName": "G2 BrokenBlade",
+   "tagLine": "1918"
+  },
+  {
+   "player": "Burdol",
+   "team": "LGD Gaming",
+   "role": "Top",
+   "region": "kr",
+   "gameName": "BornAnew",
+   "tagLine": "1225"
+  },
+  {
+   "player": "Burdol",
+   "team": "LGD Gaming",
+   "role": "Top",
+   "region": "kr",
+   "gameName": "롤하는 돌아이",
+   "tagLine": "태윤노"
+  },
+  {
+   "player": "Busio",
+   "team": "Karmine Corp",
+   "role": "Support",
+   "region": "euw",
+   "gameName": "basil",
+   "tagLine": "fan"
+  },
+  {
+   "player": "Busio",
+   "team": "Karmine Corp",
+   "role": "Support",
+   "region": "euw",
+   "gameName": "OG Mithy",
+   "tagLine": "Moo"
+  },
+  {
+   "player": "Busio",
+   "team": "Karmine Corp",
+   "role": "Support",
+   "region": "kr",
+   "gameName": "MADHATTER",
+   "tagLine": "HAT"
+  },
+  {
+   "player": "Bust",
+   "team": "DMG Esports",
+   "role": "Top",
+   "region": "euw",
+   "gameName": "Bust",
+   "tagLine": "euw"
+  },
+  {
+   "player": "Bust",
+   "team": "DMG Esports",
+   "role": "Top",
+   "region": "euw",
+   "gameName": "Ji Jae Yong Hyun",
+   "tagLine": "euw"
+  },
+  {
+   "player": "Bust",
+   "team": "DMG Esports",
+   "role": "Top",
+   "region": "euw",
+   "gameName": "DeOlsen",
+   "tagLine": "euw"
+  },
+  {
+   "player": "Bwipo",
+   "team": "Estral Esports",
+   "role": "Top",
+   "region": "euw",
+   "gameName": "Varian Wrynn",
+   "tagLine": "1810"
+  },
+  {
+   "player": "Bwipo",
+   "team": "Estral Esports",
+   "role": "Top",
+   "region": "kr",
+   "gameName": "red little bird",
+   "tagLine": "1810"
+  },
+  {
+   "player": "Caliste",
+   "team": "Karmine Corp",
+   "role": "Bot",
+   "region": "euw",
+   "gameName": "KC NEXT ADKING",
+   "tagLine": "EUW"
+  },
+  {
+   "player": "Caliste",
+   "team": "Karmine Corp",
+   "role": "Bot",
+   "region": "euw",
+   "gameName": "I NEED SOLOQ",
+   "tagLine": "EUW"
+  },
+  {
+   "player": "Caliste",
+   "team": "Karmine Corp",
+   "role": "Bot",
+   "region": "kr",
+   "gameName": "KC Caliste",
+   "tagLine": "0001"
+  },
+  {
+   "player": "Canna",
+   "team": "Karmine Corp",
+   "role": "Top",
+   "region": "kr",
+   "gameName": "칸 나",
+   "tagLine": "0211"
+  },
+  {
+   "player": "Canna",
+   "team": "Karmine Corp",
+   "role": "Top",
+   "region": "euw",
+   "gameName": "K C",
+   "tagLine": "kcwin"
+  },
+  {
+   "player": "Canyon",
+   "team": "Hanwha Life Esports",
+   "role": "Jungle",
+   "region": "kr",
+   "gameName": "JUGKlNG",
+   "tagLine": "kr"
+  },
+  {
+   "player": "Canyon",
+   "team": "Hanwha Life Esports",
+   "role": "Jungle",
+   "region": "euw",
+   "gameName": "asfdwrqe",
+   "tagLine": "123"
+  },
+  {
+   "player": "Caps",
+   "team": "G2 Esports",
+   "role": "Mid",
+   "region": "euw",
+   "gameName": "G2 Caps",
+   "tagLine": "1323"
+  },
+  {
+   "player": "Carzzy",
+   "team": "Movistar KOI",
+   "role": "Bot",
+   "region": "euw",
+   "gameName": "hovinko z kose",
+   "tagLine": "marek"
+  },
+  {
+   "player": "Chika",
+   "team": "MVK Esports",
+   "role": "Mid",
+   "region": "kr",
+   "gameName": "DRX Chika",
+   "tagLine": "2601"
+  },
+  {
+   "player": "Chika",
+   "team": "MVK Esports",
+   "role": "Mid",
+   "region": "kr",
+   "gameName": "夏へのトンネル",
+   "tagLine": "Chika"
+  },
+  {
+   "player": "Chovy",
+   "team": "Gen.G",
+   "role": "Mid",
+   "region": "kr",
+   "gameName": "허거덩",
+   "tagLine": "0303"
+  },
+  {
+   "player": "Chovy",
+   "team": "Gen.G",
+   "role": "Mid",
+   "region": "euw",
+   "gameName": "Lehends",
+   "tagLine": "원숭이"
+  },
+  {
+   "player": "Clear",
+   "team": "Shopify Rebellion",
+   "role": "Top",
+   "region": "kr",
+   "gameName": "songman",
+   "tagLine": "kr11"
+  },
+  {
+   "player": "Clear",
+   "team": "Shopify Rebellion",
+   "role": "Top",
+   "region": "kr",
+   "gameName": "텐동맨",
+   "tagLine": "KR1"
+  },
+  {
+   "player": "CloudStrikee",
+   "team": "Team Aqua ASD",
+   "role": "Support",
+   "region": "euw",
+   "gameName": "CloudStrikee",
+   "tagLine": "LY10"
+  },
+  {
+   "player": "cody",
+   "team": "Fluxo W7M",
+   "role": "Mid",
+   "region": "kr",
+   "gameName": "askel",
+   "tagLine": "asd"
+  },
+  {
+   "player": "CoreJJ",
+   "team": "Cloud9",
+   "role": "Support",
+   "region": "kr",
+   "gameName": "리퀴드 코어장전",
+   "tagLine": "KR1"
+  },
+  {
+   "player": "CoreJJ",
+   "team": "Cloud9",
+   "role": "Support",
+   "region": "euw",
+   "gameName": "TL Honda CoreJJ",
+   "tagLine": "EUEU"
+  },
+  {
+   "player": "Creme",
+   "team": "JD Gaming",
+   "role": "Mid",
+   "region": "kr",
+   "gameName": "livinli",
+   "tagLine": "KR1"
+  },
+  {
+   "player": "Crisp",
+   "team": "LGD Gaming",
+   "role": "Support",
+   "region": "kr",
+   "gameName": "yuedu",
+   "tagLine": "KR1"
+  },
+  {
+   "player": "Crisp",
+   "team": "LGD Gaming",
+   "role": "Support",
+   "region": "kr",
+   "gameName": "我锤石你德玛",
+   "tagLine": "2887"
+  },
+  {
+   "player": "Curse",
+   "team": "LØS",
+   "role": "Jungle",
+   "region": "kr",
+   "gameName": "LOS Curse",
+   "tagLine": "LOS"
+  },
+  {
+   "player": "curty",
+   "team": "LOUD",
+   "role": "Top",
+   "region": "kr",
+   "gameName": "KAKA 8",
+   "tagLine": "BRBR"
+  },
+  {
+   "player": "Delight",
+   "team": "Dplus Kia",
+   "role": "Support",
+   "region": "kr",
+   "gameName": "플레이리스트겨울",
+   "tagLine": "KR1"
+  },
+  {
+   "player": "Delight",
+   "team": "Dplus Kia",
+   "role": "Support",
+   "region": "euw",
+   "gameName": "Delight11",
+   "tagLine": "kor"
+  },
+  {
+   "player": "Diable",
+   "team": "Bilibili Gaming",
+   "role": "Bot",
+   "region": "kr",
+   "gameName": "ad1top",
+   "tagLine": "cn1"
+  },
+  {
+   "player": "Diable",
+   "team": "Bilibili Gaming",
+   "role": "Bot",
+   "region": "kr",
+   "gameName": "적수가없는사람",
+   "tagLine": "kr1"
+  },
+  {
+   "player": "Dire",
+   "team": "Team Secret Whales",
+   "role": "Mid",
+   "region": "kr",
+   "gameName": "gaubeo202",
+   "tagLine": "KR1"
+  },
+  {
+   "player": "Disamis",
+   "team": "Keyd Stars",
+   "role": "Jungle",
+   "region": "kr",
+   "gameName": "homem aranha",
+   "tagLine": "KR1"
+  },
+  {
+   "player": "Doran",
+   "team": "Dplus Kia",
+   "role": "Top",
+   "region": "kr",
+   "gameName": "어리고싶다",
+   "tagLine": "KR1"
+  },
+  {
+   "player": "Doran",
+   "team": "Dplus Kia",
+   "role": "Top",
+   "region": "euw",
+   "gameName": "HLE TOP",
+   "tagLine": "1234"
+  },
+  {
+   "player": "Driver",
+   "team": "SillySilly Gaming",
+   "role": "Top",
+   "region": "kr",
+   "gameName": "bom",
+   "tagLine": "jojo1"
+  },
+  {
+   "player": "Driver",
+   "team": "SillySilly Gaming",
+   "role": "Top",
+   "region": "kr",
+   "gameName": "dadvdid",
+   "tagLine": "KR1"
+  },
+  {
+   "player": "Duduhh",
+   "team": "LØS",
+   "role": "Bot",
+   "region": "kr",
+   "gameName": "LOS Duduhh",
+   "tagLine": "LOS"
+  },
+  {
+   "player": "Duro",
+   "team": "Kiwoom DRX",
+   "role": "Support",
+   "region": "kr",
+   "gameName": "Duro",
+   "tagLine": "Gen"
+  },
+  {
+   "player": "Elio",
+   "team": "Saigon Warriors",
+   "role": "Support",
+   "region": "euw",
+   "gameName": "Ariana Venti",
+   "tagLine": "B2K"
+  },
+  {
+   "player": "Elio",
+   "team": "Saigon Warriors",
+   "role": "Support",
+   "region": "kr",
+   "gameName": "bang iuu",
+   "tagLine": "0711"
+  },
+  {
+   "player": "Elk",
+   "team": "Invictus Gaming",
+   "role": "Bot",
+   "region": "kr",
+   "gameName": "sad and bad",
+   "tagLine": "KR1"
+  },
+  {
+   "player": "Elk",
+   "team": "Invictus Gaming",
+   "role": "Bot",
+   "region": "euw",
+   "gameName": "WO CAO BIN",
+   "tagLine": "CN3"
+  },
+  {
+   "player": "Elloy",
+   "team": "Zerolag Esports",
+   "role": "Jungle",
+   "region": "euw",
+   "gameName": "Elloy",
+   "tagLine": "2808"
+  },
+  {
+   "player": "Elyoya",
+   "team": "Movistar KOI",
+   "role": "Jungle",
+   "region": "euw",
+   "gameName": "komanche uchiha",
+   "tagLine": "elite"
+  },
+  {
+   "player": "Elyoya",
+   "team": "Movistar KOI",
+   "role": "Jungle",
+   "region": "euw",
+   "gameName": "Andrew Laedis",
+   "tagLine": "EUW"
+  },
+  {
+   "player": "Emo",
+   "team": "1TAP Dino",
+   "role": "Mid",
+   "region": "euw",
+   "gameName": "eliodangcapvl",
+   "tagLine": "Vk5"
+  },
+  {
+   "player": "Emo",
+   "team": "1TAP Dino",
+   "role": "Mid",
+   "region": "kr",
+   "gameName": "hehehihihaha",
+   "tagLine": "GB1"
+  },
+  {
+   "player": "Faker",
+   "team": "T1",
+   "role": "Mid",
+   "region": "kr",
+   "gameName": "Hide on bush",
+   "tagLine": "KR1"
+  },
+  {
+   "player": "Faker",
+   "team": "T1",
+   "role": "Mid",
+   "region": "euw",
+   "gameName": "Hide on bush",
+   "tagLine": "61151"
+  },
+  {
+   "player": "Feisty",
+   "team": "GIANTX",
+   "role": "Mid",
+   "region": "kr",
+   "gameName": "Seven",
+   "tagLine": "KR1"
+  },
+  {
+   "player": "Flandre",
+   "team": "Bilibili Gaming",
+   "role": "Top",
+   "region": "kr",
+   "gameName": "aierlanlaozhu",
+   "tagLine": "KR1"
+  },
+  {
+   "player": "frosty",
+   "team": "RED Canids",
+   "role": "Support",
+   "region": "kr",
+   "gameName": "frosty",
+   "tagLine": "KRRR"
+  },
+  {
+   "player": "Fuuu",
+   "team": "Keyd Stars",
+   "role": "Mid",
+   "region": "kr",
+   "gameName": "fuuu",
+   "tagLine": "akemi"
+  },
+  {
+   "player": "Gakgos",
+   "team": "Team Vitality",
+   "role": "Top",
+   "region": "euw",
+   "gameName": "G4KG05",
+   "tagLine": "0023"
+  },
+  {
+   "player": "Gakgos",
+   "team": "Team Vitality",
+   "role": "Top",
+   "region": "euw",
+   "gameName": "FLY Gakgos",
+   "tagLine": "123"
+  },
+  {
+   "player": "GALA",
+   "team": "Weibo Gaming",
+   "role": "Bot",
+   "region": "kr",
+   "gameName": "나아침먹고싶어",
+   "tagLine": "7401"
+  },
+  {
+   "player": "GALA",
+   "team": "Weibo Gaming",
+   "role": "Bot",
+   "region": "euw",
+   "gameName": "wenwhatwen",
+   "tagLine": "EU1"
+  },
+  {
+   "player": "Gryffinn",
+   "team": "Shopify Rebellion",
+   "role": "Jungle",
+   "region": "kr",
+   "gameName": "T1 Gryffinn",
+   "tagLine": "2006"
+  },
+  {
+   "player": "Guigo",
+   "team": "Keyd Stars",
+   "role": "Top",
+   "region": "kr",
+   "gameName": "RED Avenger",
+   "tagLine": "aegis"
+  },
+  {
+   "player": "Gumayusi",
+   "team": "Hanwha Life Esports",
+   "role": "Bot",
+   "region": "kr",
+   "gameName": "T1 Gumayusi",
+   "tagLine": "KR1"
+  },
+  {
+   "player": "Gumayusi",
+   "team": "Hanwha Life Esports",
+   "role": "Bot",
+   "region": "kr",
+   "gameName": "구르시",
+   "tagLine": "녹서스"
+  },
+  {
+   "player": "Gumayusi",
+   "team": "Hanwha Life Esports",
+   "role": "Bot",
+   "region": "euw",
+   "gameName": "taco genius",
+   "tagLine": "8848"
+  },
+  {
+   "player": "Gwisin",
+   "team": "P11 Esports",
+   "role": "Bot",
+   "region": "euw",
+   "gameName": "gwïsin",
+   "tagLine": "EUW"
+  },
+  {
+   "player": "Hans Sama",
+   "team": "G2 Esports",
+   "role": "Bot",
+   "region": "euw",
+   "gameName": "G2 Hans Sama",
+   "tagLine": "12838"
+  },
+  {
+   "player": "Hiro02",
+   "team": "Saigon Warriors",
+   "role": "Top",
+   "region": "kr",
+   "gameName": "thichnuocdua",
+   "tagLine": "1805"
+  },
+  {
+   "player": "Hizto",
+   "team": "Team Secret Whales",
+   "role": "Jungle",
+   "region": "kr",
+   "gameName": "Hizto",
+   "tagLine": "KR2"
+  },
+  {
+   "player": "HongQ",
+   "team": "Top Esports",
+   "role": "Mid",
+   "region": "kr",
+   "gameName": "tfhto",
+   "tagLine": "KR1"
+  },
+  {
+   "player": "Hope",
+   "team": "Anyone's Legend",
+   "role": "Bot",
+   "region": "kr",
+   "gameName": "근데 막 어른이 돼",
+   "tagLine": "0303"
+  },
+  {
+   "player": "Hope",
+   "team": "Anyone's Legend",
+   "role": "Bot",
+   "region": "kr",
+   "gameName": "jusaka",
+   "tagLine": "rulo0"
+  },
+  {
+   "player": "Impact",
+   "team": "LYON (2024 American Team)",
+   "role": "Support",
+   "region": "kr",
+   "gameName": "19950307",
+   "tagLine": "old"
+  },
+  {
+   "player": "Inspired",
+   "team": "LYON (2024 American Team)",
+   "role": "Jungle",
+   "region": "euw",
+   "gameName": "Inspireeed",
+   "tagLine": "EUW"
+  },
+  {
+   "player": "Inspired",
+   "team": "LYON (2024 American Team)",
+   "role": "Jungle",
+   "region": "kr",
+   "gameName": "I will farm",
+   "tagLine": "FLY"
+  },
+  {
+   "player": "JackeyLove",
+   "team": "Top Esports",
+   "role": "Bot",
+   "region": "kr",
+   "gameName": "qweasdqweasdqw",
+   "tagLine": "KR1"
+  },
+  {
+   "player": "Jojopyun",
+   "team": "Movistar KOI",
+   "role": "Mid",
+   "region": "kr",
+   "gameName": "jjjjjjjjjjjj",
+   "tagLine": "1234"
+  },
+  {
+   "player": "Jojopyun",
+   "team": "Movistar KOI",
+   "role": "Mid",
+   "region": "euw",
+   "gameName": "VJBYYTF0AO",
+   "tagLine": "EUW"
+  },
+  {
+   "player": "Jojopyun",
+   "team": "Movistar KOI",
+   "role": "Mid",
+   "region": "euw",
+   "gameName": "2001 05 09",
+   "tagLine": "2001"
+  },
+  {
+   "player": "Josedeodo",
+   "team": "Team Liquid",
+   "role": "Jungle",
+   "region": "euw",
+   "gameName": "Josedeodo",
+   "tagLine": "0000"
+  },
+  {
+   "player": "Josedeodo",
+   "team": "Team Liquid",
+   "role": "Jungle",
+   "region": "kr",
+   "gameName": "Josedeodo",
+   "tagLine": "2929"
+  },
+  {
+   "player": "JunJia",
+   "team": "CTBC Flying Oyster",
+   "role": "Jungle",
+   "region": "kr",
+   "gameName": "fgdgaw",
+   "tagLine": "KR1"
+  },
+  {
+   "player": "JunJia",
+   "team": "CTBC Flying Oyster",
+   "role": "Jungle",
+   "region": "kr",
+   "gameName": "asdjipadsjip",
+   "tagLine": "KR1"
+  },
+  {
+   "player": "JunJia",
+   "team": "CTBC Flying Oyster",
+   "role": "Jungle",
+   "region": "kr",
+   "gameName": "fragile",
+   "tagLine": "KR1"
+  },
+  {
+   "player": "JunJia",
+   "team": "CTBC Flying Oyster",
+   "role": "Jungle",
+   "region": "euw",
+   "gameName": "Expecto Patrounm",
+   "tagLine": "EUW"
+  },
+  {
+   "player": "JustFocus",
+   "team": "WhenAll OBC",
+   "role": "Support",
+   "region": "kr",
+   "gameName": "Kim Yeon Kyu",
+   "tagLine": "LJL"
+  },
+  {
+   "player": "Kaboom",
+   "team": "SU Esports",
+   "role": "Jungle",
+   "region": "euw",
+   "gameName": "monk mentality",
+   "tagLine": "kboom"
+  },
+  {
+   "player": "Kael",
+   "team": "Anyone's Legend",
+   "role": "Support",
+   "region": "kr",
+   "gameName": "봄방학기간",
+   "tagLine": "KR1"
+  },
+  {
+   "player": "Kael",
+   "team": "Anyone's Legend",
+   "role": "Support",
+   "region": "kr",
+   "gameName": "카 엘",
+   "tagLine": "0211"
+  },
+  {
+   "player": "Kaiwing",
+   "team": "Ground Zero Gaming",
+   "role": "Support",
+   "region": "kr",
+   "gameName": "ersopf",
+   "tagLine": "KR1"
+  },
+  {
+   "player": "Kalah",
+   "team": "AZ Rising Eterna",
+   "role": "Jungle",
+   "region": "euw",
+   "gameName": "RYU Noemi",
+   "tagLine": "Gwen"
+  },
+  {
+   "player": "Kanavi",
+   "team": "Dplus Kia",
+   "role": "Jungle",
+   "region": "kr",
+   "gameName": "vinaka",
+   "tagLine": "KR1"
+  },
+  {
+   "player": "Kanavi",
+   "team": "Dplus Kia",
+   "role": "Jungle",
+   "region": "kr",
+   "gameName": "PoAtan",
+   "tagLine": "ASP"
+  },
+  {
+   "player": "Kanavi",
+   "team": "Dplus Kia",
+   "role": "Jungle",
+   "region": "euw",
+   "gameName": "srcrd",
+   "tagLine": "EUW"
+  },
+  {
+   "player": "Kellin",
+   "team": "KT Rolster",
+   "role": "Support",
+   "region": "kr",
+   "gameName": "댕청잇",
+   "tagLine": "KR123"
+  },
+  {
+   "player": "Kellin",
+   "team": "KT Rolster",
+   "role": "Support",
+   "region": "kr",
+   "gameName": "참새크면비둘기",
+   "tagLine": "KR1"
+  },
+  {
+   "player": "Keria",
+   "team": "T1",
+   "role": "Support",
+   "region": "kr",
+   "gameName": "역천괴",
+   "tagLine": "ker3"
+  },
+  {
+   "player": "Keria",
+   "team": "T1",
+   "role": "Support",
+   "region": "euw",
+   "gameName": "Ai Aqua Ruby",
+   "tagLine": "66298"
+  },
+  {
+   "player": "Kiaya",
+   "team": "GAM Esports",
+   "role": "Top",
+   "region": "kr",
+   "gameName": "liziyen",
+   "tagLine": "Gam"
+  },
+  {
+   "player": "Kiaya",
+   "team": "GAM Esports",
+   "role": "Top",
+   "region": "euw",
+   "gameName": "nganloituchoi",
+   "tagLine": "EUW"
+  },
+  {
+   "player": "Kiaya",
+   "team": "GAM Esports",
+   "role": "Top",
+   "region": "euw",
+   "gameName": "cokhinaocokhinao",
+   "tagLine": "kiaya"
+  },
+  {
+   "player": "Kiin",
+   "team": "Hanwha Life Esports",
+   "role": "Top",
+   "region": "kr",
+   "gameName": "kiin",
+   "tagLine": "KR1"
+  },
+  {
+   "player": "Kiin",
+   "team": "Hanwha Life Esports",
+   "role": "Top",
+   "region": "euw",
+   "gameName": "kiin",
+   "tagLine": "구독좋아요"
+  },
+  {
+   "player": "Knight",
+   "team": "Bilibili Gaming",
+   "role": "Mid",
+   "region": "kr",
+   "gameName": "쯔지 쌰 쯔지",
+   "tagLine": "4165"
+  },
+  {
+   "player": "Knight",
+   "team": "Bilibili Gaming",
+   "role": "Mid",
+   "region": "euw",
+   "gameName": "asdfadsasdfads",
+   "tagLine": "1234"
+  },
+  {
+   "player": "Kobs",
+   "team": "ZYB Esport",
+   "role": "Jungle",
+   "region": "euw",
+   "gameName": "Kobs",
+   "tagLine": "SWORD"
+  },
+  {
+   "player": "Korean Smite",
+   "team": "Team VDS",
+   "role": "Jungle",
+   "region": "euw",
+   "gameName": "Korean Smite",
+   "tagLine": "souf"
+  },
+  {
+   "player": "LazyFeel",
+   "team": "Kiwoom DRX Challengers",
+   "role": "Bot",
+   "region": "kr",
+   "gameName": "DRX LazyFeel",
+   "tagLine": "1903"
+  },
+  {
+   "player": "LazyFeel",
+   "team": "Kiwoom DRX Challengers",
+   "role": "Bot",
+   "region": "kr",
+   "gameName": "DRX 민",
+   "tagLine": "1903"
+  },
+  {
+   "player": "Leleko",
+   "team": "INTZ",
+   "role": "Mid",
+   "region": "kr",
+   "gameName": "HoneyWorks",
+   "tagLine": "mid"
+  },
+  {
+   "player": "Leo s Man",
+   "team": "Only The Family",
+   "role": "Support",
+   "region": "euw",
+   "gameName": "Leo s Man",
+   "tagLine": "Euw"
+  },
+  {
+   "player": "Leza",
+   "team": "Fisher College",
+   "role": "Mid",
+   "region": "kr",
+   "gameName": "레사퍼루",
+   "tagLine": "FLEX"
+  },
+  {
+   "player": "Massu",
+   "team": "Shopify Rebellion",
+   "role": "Bot",
+   "region": "kr",
+   "gameName": "하쿠지",
+   "tagLine": "3636"
+  },
+  {
+   "player": "Massu",
+   "team": "Shopify Rebellion",
+   "role": "Bot",
+   "region": "euw",
+   "gameName": "Shajara",
+   "tagLine": "3636"
+  },
+  {
+   "player": "Meiko",
+   "team": "Invictus Gaming",
+   "role": "Support",
+   "region": "kr",
+   "gameName": "qweasdqweasdb",
+   "tagLine": "1372"
+  },
+  {
+   "player": "Mikyx",
+   "team": "G2 Esports",
+   "role": "Support",
+   "region": "euw",
+   "gameName": "FNC Mikyx",
+   "tagLine": "1998"
+  },
+  {
+   "player": "Mikyx",
+   "team": "G2 Esports",
+   "role": "Support",
+   "region": "euw",
+   "gameName": "Billy Butcher",
+   "tagLine": "Mikyx"
+  },
+  {
+   "player": "Momochi",
+   "team": "Keyd Stars",
+   "role": "Support",
+   "region": "kr",
+   "gameName": "mom1to",
+   "tagLine": "momo"
+  },
+  {
+   "player": "Morttheus",
+   "team": "Keyd Stars",
+   "role": "Bot",
+   "region": "kr",
+   "gameName": "ad vermelho",
+   "tagLine": "korea"
+  },
+  {
+   "player": "Myrwn",
+   "team": "GIANTX",
+   "role": "Top",
+   "region": "euw",
+   "gameName": "Lamine Yamal",
+   "tagLine": "Annie"
+  },
+  {
+   "player": "Myrwn",
+   "team": "GIANTX",
+   "role": "Top",
+   "region": "euw",
+   "gameName": "MANZANA VAPE",
+   "tagLine": "TFNYS"
+  },
+  {
+   "player": "ON",
+   "team": "Bilibili Gaming",
+   "role": "Support",
+   "region": "kr",
+   "gameName": "키보드에음료쏟아서고장내는이도윤",
+   "tagLine": "KR1"
+  },
+  {
+   "player": "ON",
+   "team": "Bilibili Gaming",
+   "role": "Support",
+   "region": "kr",
+   "gameName": "BLG 온",
+   "tagLine": "KR1"
+  },
+  {
+   "player": "ON",
+   "team": "Bilibili Gaming",
+   "role": "Support",
+   "region": "euw",
+   "gameName": "onc",
+   "tagLine": "12345"
+  },
+  {
+   "player": "Oner",
+   "team": "T1",
+   "role": "Jungle",
+   "region": "kr",
+   "gameName": "오 너",
+   "tagLine": "111"
+  },
+  {
+   "player": "Oner",
+   "team": "T1",
+   "role": "Jungle",
+   "region": "euw",
+   "gameName": "BONG BONG U",
+   "tagLine": "123"
+  },
+  {
+   "player": "Pacifik",
+   "team": "Team VDS",
+   "role": "Support",
+   "region": "euw",
+   "gameName": "Pâcifik",
+   "tagLine": "EUW"
+  },
+  {
+   "player": "Peach",
+   "team": "Fluxo W7M",
+   "role": "Jungle",
+   "region": "kr",
+   "gameName": "심술두꺼비",
+   "tagLine": "207"
+  },
+  {
+   "player": "Peyz",
+   "team": "T1",
+   "role": "Bot",
+   "region": "kr",
+   "gameName": "Peyz",
+   "tagLine": "KR11"
+  },
+  {
+   "player": "Peyz",
+   "team": "T1",
+   "role": "Bot",
+   "region": "euw",
+   "gameName": "qwewqrsad2w",
+   "tagLine": "11111"
+  },
+  {
+   "player": "Poby",
+   "team": "Natus Vincere",
+   "role": "Mid",
+   "region": "kr",
+   "gameName": "도피오비와이",
+   "tagLine": "0207"
+  },
+  {
+   "player": "Poby",
+   "team": "Natus Vincere",
+   "role": "Mid",
+   "region": "euw",
+   "gameName": "XPoby",
+   "tagLine": "0207"
+  },
+  {
+   "player": "Quad",
+   "team": "Shopify Rebellion",
+   "role": "Mid",
+   "region": "kr",
+   "gameName": "Quad",
+   "tagLine": "123"
+  },
+  {
+   "player": "Quad",
+   "team": "Shopify Rebellion",
+   "role": "Mid",
+   "region": "euw",
+   "gameName": "FLY Quad",
+   "tagLine": "0310"
+  },
+  {
+   "player": "Raptor",
+   "team": "KT Rolster",
+   "role": "Jungle",
+   "region": "kr",
+   "gameName": "raptor",
+   "tagLine": "kr123"
+  },
+  {
+   "player": "Raptor",
+   "team": "KT Rolster",
+   "role": "Jungle",
+   "region": "kr",
+   "gameName": "불청객2",
+   "tagLine": "kr1"
+  },
+  {
+   "player": "Razork",
+   "team": "Team Heretics",
+   "role": "Jungle",
+   "region": "euw",
+   "gameName": "Razørk Activoo",
+   "tagLine": "razzz"
+  },
+  {
+   "player": "Razork",
+   "team": "Team Heretics",
+   "role": "Jungle",
+   "region": "euw",
+   "gameName": "Cachorro Alpha",
+   "tagLine": "razzz"
+  },
+  {
+   "player": "Roamer",
+   "team": "HANJIN BRION",
+   "role": "Mid",
+   "region": "kr",
+   "gameName": "우 맨",
+   "tagLine": "who"
+  },
+  {
+   "player": "Robi",
+   "team": "Shark Attack",
+   "role": "Mid",
+   "region": "euw",
+   "gameName": "Robi",
+   "tagLine": "diff"
+  },
+  {
+   "player": "Rookie",
+   "team": "Invictus Gaming",
+   "role": "Mid",
+   "region": "kr",
+   "gameName": "모든일은같이",
+   "tagLine": "KR1"
+  },
+  {
+   "player": "Rookie",
+   "team": "Invictus Gaming",
+   "role": "Mid",
+   "region": "kr",
+   "gameName": "dyjkbysb",
+   "tagLine": "KR1"
+  },
+  {
+   "player": "Rookie",
+   "team": "Invictus Gaming",
+   "role": "Mid",
+   "region": "kr",
+   "gameName": "asdfzxcvasdfwqer",
+   "tagLine": "KR2"
+  },
+  {
+   "player": "Ruler",
+   "team": "Gen.G",
+   "role": "Bot",
+   "region": "kr",
+   "gameName": "귀찮게하지마",
+   "tagLine": "KR3"
+  },
+  {
+   "player": "Ruler",
+   "team": "Gen.G",
+   "role": "Bot",
+   "region": "euw",
+   "gameName": "Gen G Ru1er",
+   "tagLine": "EUW"
+  },
+  {
+   "player": "Saint",
+   "team": "LYON (2024 American Team)",
+   "role": "Mid",
+   "region": "kr",
+   "gameName": "Saint",
+   "tagLine": "KR0"
+  },
+  {
+   "player": "Saint",
+   "team": "LYON (2024 American Team)",
+   "role": "Mid",
+   "region": "kr",
+   "gameName": "coreano",
+   "tagLine": "lyon"
+  },
+  {
+   "player": "Sandman",
+   "team": "BvP",
+   "role": "Top",
+   "region": "euw",
+   "gameName": "Sandman",
+   "tagLine": "twtv"
+  },
+  {
+   "player": "SCARY",
+   "team": "KaBuM! Ilha das Lendas",
+   "role": "Jungle",
+   "region": "kr",
+   "gameName": "scary",
+   "tagLine": "scuro"
+  },
+  {
+   "player": "Send0o",
+   "team": "G2 Esports",
+   "role": "Top",
+   "region": "euw",
+   "gameName": "Send0o",
+   "tagLine": "TOP"
+  },
+  {
+   "player": "Send0o",
+   "team": "G2 Esports",
+   "role": "Top",
+   "region": "euw",
+   "gameName": "Madres Enjoyer",
+   "tagLine": "MILK"
+  },
+  {
+   "player": "Send0o",
+   "team": "G2 Esports",
+   "role": "Top",
+   "region": "euw",
+   "gameName": "무료 유방 촬영",
+   "tagLine": "KR69"
+  },
+  {
+   "player": "Shanks",
+   "team": "Anyone's Legend",
+   "role": "Mid",
+   "region": "kr",
+   "gameName": "xiangshen1",
+   "tagLine": "KR1"
+  },
+  {
+   "player": "Shiruva",
+   "team": "24 7 Tower Dive",
+   "role": "Support",
+   "region": "euw",
+   "gameName": "Tear When I Poop",
+   "tagLine": "MONKE"
+  },
+  {
+   "player": "SkewMond",
+   "team": "Karmine Corp",
+   "role": "Jungle",
+   "region": "euw",
+   "gameName": "G2 SkewMond",
+   "tagLine": "3327"
+  },
+  {
+   "player": "Smash",
+   "team": "Dplus Kia",
+   "role": "Bot",
+   "region": "kr",
+   "gameName": "DK Smash",
+   "tagLine": "KR7"
+  },
+  {
+   "player": "Smash",
+   "team": "Dplus Kia",
+   "role": "Bot",
+   "region": "kr",
+   "gameName": "사옥 지박령",
+   "tagLine": "KR4"
+  },
+  {
+   "player": "Smash",
+   "team": "Dplus Kia",
+   "role": "Bot",
+   "region": "kr",
+   "gameName": "Smash",
+   "tagLine": "KR2"
+  },
+  {
+   "player": "Snaker",
+   "team": "Fuego",
+   "role": "Bot",
+   "region": "kr",
+   "gameName": "Dennis Rodman",
+   "tagLine": "KR91"
+  },
+  {
+   "player": "Soboro",
+   "team": "Fnatic",
+   "role": "Top",
+   "region": "kr",
+   "gameName": "성민자동차12",
+   "tagLine": "0110"
+  },
+  {
+   "player": "Souley",
+   "team": "LOOKSMAXXER",
+   "role": "Mid",
+   "region": "euw",
+   "gameName": "WIRTZ",
+   "tagLine": "MID"
+  },
+  {
+   "player": "Souley",
+   "team": "LOOKSMAXXER",
+   "role": "Mid",
+   "region": "euw",
+   "gameName": "MUSIALA",
+   "tagLine": "MID"
+  },
+  {
+   "player": "Spelldance",
+   "team": "Good Chi Sakura",
+   "role": "Mid",
+   "region": "euw",
+   "gameName": "iroha",
+   "tagLine": "mia"
+  },
+  {
+   "player": "STEPZ",
+   "team": "paiN Gaming",
+   "role": "Jungle",
+   "region": "kr",
+   "gameName": "stepz",
+   "tagLine": "krrrr"
+  },
+  {
+   "player": "Targamas",
+   "team": "Team Vitality",
+   "role": "Support",
+   "region": "euw",
+   "gameName": "Targamas",
+   "tagLine": "5555"
+  },
+  {
+   "player": "Targamas",
+   "team": "Team Vitality",
+   "role": "Support",
+   "region": "kr",
+   "gameName": "Grizzly Hills",
+   "tagLine": "123"
+  },
+  {
+   "player": "Tarzan",
+   "team": "JD Gaming",
+   "role": "Jungle",
+   "region": "kr",
+   "gameName": "타 잔",
+   "tagLine": "KR1"
+  },
+  {
+   "player": "Tarzan",
+   "team": "JD Gaming",
+   "role": "Jungle",
+   "region": "euw",
+   "gameName": "fortuna",
+   "tagLine": "9817"
+  },
+  {
+   "player": "Tatu",
+   "team": "FURIA",
+   "role": "Jungle",
+   "region": "kr",
+   "gameName": "FURIA Tatu Por",
+   "tagLine": "Mais"
+  },
+  {
+   "player": "Thayger",
+   "team": "GIANTX",
+   "role": "Jungle",
+   "region": "euw",
+   "gameName": "Thayger",
+   "tagLine": "SOUL"
+  },
+  {
+   "player": "TheGreatGary",
+   "team": "Otter Side",
+   "role": "Top",
+   "region": "euw",
+   "gameName": "gary ex machina",
+   "tagLine": "PT1"
+  },
+  {
+   "player": "TheShy",
+   "team": "Invictus Gaming",
+   "role": "Top",
+   "region": "kr",
+   "gameName": "The shy",
+   "tagLine": "asdf"
+  },
+  {
+   "player": "TheShy",
+   "team": "Invictus Gaming",
+   "role": "Top",
+   "region": "kr",
+   "gameName": "스몰더 아빠",
+   "tagLine": "tsts"
+  },
+  {
+   "player": "TheShy",
+   "team": "Invictus Gaming",
+   "role": "Top",
+   "region": "kr",
+   "gameName": "눈사람",
+   "tagLine": "cold1"
+  },
+  {
+   "player": "Tutsz",
+   "team": "FURIA",
+   "role": "Mid",
+   "region": "euw",
+   "gameName": "FURIA Tutsz",
+   "tagLine": "EUW"
+  },
+  {
+   "player": "Tutsz",
+   "team": "FURIA",
+   "role": "Mid",
+   "region": "kr",
+   "gameName": "StrogonofDkimchi",
+   "tagLine": "Tutsz"
+  },
+  {
+   "player": "Vampire",
+   "team": "JD Gaming",
+   "role": "Support",
+   "region": "kr",
+   "gameName": "OwO",
+   "tagLine": "43351"
+  },
+  {
+   "player": "Viper",
+   "team": "Kiwoom DRX",
+   "role": "Bot",
+   "region": "kr",
+   "gameName": "Blue",
+   "tagLine": "KR33"
+  },
+  {
+   "player": "Viper",
+   "team": "Kiwoom DRX",
+   "role": "Bot",
+   "region": "euw",
+   "gameName": "Happy",
+   "tagLine": "A33"
+  },
+  {
+   "player": "Vladi",
+   "team": "Fnatic",
+   "role": "Mid",
+   "region": "euw",
+   "gameName": "dmsdklb",
+   "tagLine": "vivi"
+  },
+  {
+   "player": "Vladi",
+   "team": "Fnatic",
+   "role": "Mid",
+   "region": "kr",
+   "gameName": "Jjimdak",
+   "tagLine": "000"
+  },
+  {
+   "player": "Vodin",
+   "team": "Bohemian Guardians",
+   "role": "Top",
+   "region": "euw",
+   "gameName": "美 波",
+   "tagLine": "actor"
+  },
+  {
+   "player": "Vodin",
+   "team": "Bohemian Guardians",
+   "role": "Top",
+   "region": "euw",
+   "gameName": "Michael Jukeson",
+   "tagLine": "VODIN"
+  },
+  {
+   "player": "Wei",
+   "team": "Invictus Gaming",
+   "role": "Jungle",
+   "region": "kr",
+   "gameName": "Kimman",
+   "tagLine": "zxfkk"
+  },
+  {
+   "player": "Wei",
+   "team": "Invictus Gaming",
+   "role": "Jungle",
+   "region": "euw",
+   "gameName": "aassddwwe",
+   "tagLine": "blg"
+  },
+  {
+   "player": "Xiaoxu",
+   "team": "JD Gaming",
+   "role": "Top",
+   "region": "kr",
+   "gameName": "샤오 쑤A",
+   "tagLine": "KR1"
+  },
+  {
+   "player": "Xiaoxu",
+   "team": "JD Gaming",
+   "role": "Top",
+   "region": "kr",
+   "gameName": "吸血鬼大王",
+   "tagLine": "世一鬼"
+  },
+  {
+   "player": "Xun",
+   "team": "Bilibili Gaming",
+   "role": "Jungle",
+   "region": "kr",
+   "gameName": "Xun",
+   "tagLine": "OOK"
+  },
+  {
+   "player": "xyno",
+   "team": "LOUD",
+   "role": "Top",
+   "region": "kr",
+   "gameName": "kiwi peludo",
+   "tagLine": "lol"
+  },
+  {
+   "player": "Yeon",
+   "team": "Cloud9",
+   "role": "Bot",
+   "region": "kr",
+   "gameName": "TL Honda Yeon",
+   "tagLine": "Rin"
+  },
+  {
+   "player": "Yeon",
+   "team": "Cloud9",
+   "role": "Bot",
+   "region": "euw",
+   "gameName": "IHATEYOU",
+   "tagLine": "TL7"
+  },
+  {
+   "player": "z1zimink",
+   "team": "Dominion Goblins",
+   "role": "Mid",
+   "region": "euw",
+   "gameName": "z1zimink",
+   "tagLine": "1of1"
+  },
+  {
+   "player": "Zeka",
+   "team": "Hanwha Life Esports",
+   "role": "Mid",
+   "region": "kr",
+   "gameName": "suis",
+   "tagLine": "kr7"
+  },
+  {
+   "player": "Zeka",
+   "team": "Hanwha Life Esports",
+   "role": "Mid",
+   "region": "kr",
+   "gameName": "Kiruru",
+   "tagLine": "kr7"
+  },
+  {
+   "player": "Zeka",
+   "team": "Hanwha Life Esports",
+   "role": "Mid",
+   "region": "euw",
+   "gameName": "Dkdldb",
+   "tagLine": "516"
+  },
+  {
+   "player": "Zeus",
+   "team": "T1",
+   "role": "Top",
+   "region": "kr",
+   "gameName": "Spring",
+   "tagLine": "bomm"
+  },
+  {
+   "player": "Zeus",
+   "team": "T1",
+   "role": "Top",
+   "region": "euw",
+   "gameName": "Pom Michutda",
+   "tagLine": "EUW"
+  },
+  {
+   "player": "zynts",
+   "team": "RED Canids",
+   "role": "Top",
+   "region": "kr",
+   "gameName": "zzzzynts",
+   "tagLine": "123"
+  }
+ ]
+}
