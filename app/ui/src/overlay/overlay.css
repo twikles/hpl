@@ -28,25 +28,3 @@ html.ov-root #root {
   border: 1px solid var(--line2);
   background: var(--cell);
 }
-.ov-next .ov-icon { border: 2px solid var(--acc); box-shadow: 0 0 8px var(--acc-35); }
-.ov-counters .ov-icon { border-color: rgba(240, 165, 165, 0.75); }
-.ov-owned .ov-icon { opacity: 0.35; filter: grayscale(1); }
-.ov-gold { margin-top: 3px; font-weight: 700; color: #e6c97a; }
-.ov-matchups { display: flex; justify-content: space-between; gap: 2px; }
-.ov-matchups li { display: flex; flex-direction: column; align-items: center; gap: 1px; min-width: 32px; padding: 2px 0; border-radius: 6px; }
-.ov-matchups li.ov-mine { background: var(--acc-20); }
-.ov-face { width: 17px; height: 17px; border-radius: 50%; border: 1px solid var(--line2); background: var(--cell); }
-.ov-diff { font-size: 10px; font-weight: 700; color: #9fd8a8; }
-.ov-diff.ov-behind { color: #f0a5a5; }
-
-/* Barre de sorts : quatre colonnes, l'icône du jeu dans la moitié basse. */
-.ov-bar { display: grid; grid-template-columns: repeat(4, 1fr); height: 100vh; }
-.ov-slot { display: grid; grid-template-rows: 1fr 1fr; place-items: center; min-width: 0; }
-.ov-arrow { grid-row: 1; align-self: end; width: 62%; aspect-ratio: 1; display: grid; place-items: center; border-radius: 50%; background: var(--bg-72); border: 1px solid var(--acc); }
-.ov-arrow svg { width: 80%; fill: none; stroke: var(--acc); stroke-width: 3.5; stroke-linecap: round; stroke-linejoin: round; }
-.ov-ring { grid-row: 2; width: 88%; aspect-ratio: 1; border-radius: 6px; border: 2px dashed var(--acc-35); }
-.ov-up .ov-arrow { background: var(--acc); animation: ov-bob 1s var(--ease) infinite alternate; }
-.ov-up .ov-arrow svg { stroke: var(--on-acc); }
-.ov-up .ov-ring { border: 2px solid var(--acc); box-shadow: 0 0 10px var(--acc), inset 0 0 8px var(--acc-35); }
-@keyframes ov-bob { to { transform: translateY(-4px); } }
-@media (prefers-reduced-motion: reduce) { .ov-up .ov-arrow { animation: none; } }

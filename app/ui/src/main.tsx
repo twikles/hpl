@@ -19,7 +19,7 @@ if (root) {
   createRoot(root).render(
     <StrictMode>
       {"__HPL_OVERLAY__" in window ? (
-        <Overlay kind={window.__HPL_OVERLAY__} />
+        <Overlay />
       ) : (
         <BridgeContext.Provider value={kept}>
           <App />
