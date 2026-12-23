@@ -93,6 +93,14 @@ describe("écran Build", () => {
     expect(screen.queryByText(/\d+ min/)).toBeNull();
   });
 
+  it("aucune colonne ne devient un conteneur : l'échelle --d se mesure sur l'écran entier", () => {
+    expect(css).not.toMatch(/\.sx-(builds|center|loadout|grid)[^{\n]*\{[^}]*container-type/);
+  });
+
+  it("le bloc des pros non plus", () => {
+    expect(css).not.toMatch(/\.pro\.compact[^{\n]*\{[^}]*container-type/);
+  });
+
   it("colonnes de la maquette : 332, le reste, 266", () => {
     const grid = css.split("\n").filter((l) => l.startsWith(".sx-grid {")).join("");
     expect(grid).toContain("332 * var(--d)");
