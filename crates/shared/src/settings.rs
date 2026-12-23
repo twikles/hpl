@@ -107,6 +107,10 @@ pub struct Settings {
     /// partent jamais au serveur.
     #[serde(default)]
     pub champion_pool: ChampionPool,
+    /// Champions toujours proposés quand c'est au joueur de bannir. Sans zéro ni
+    /// doublon, [`POOL_MAX`] au plus ; gardés sur ce PC.
+    #[serde(default)]
+    pub ban_list: BanList,
     /// Accélération matérielle de la fenêtre ; lue au démarrage seulement.
     /// Absent des réglages anciens (= oui).
     #[serde(default = "default_true")]
@@ -189,6 +193,17 @@ fn pool_ids(ids: Vec<u32>) -> Vec<u32> {
         }
     }
     kept
+}
+
+/// Liste de bans, nettoyée à la lecture comme un pool.
+#[derive(Serialize, Clone, Debug, Default, PartialEq, Eq, TS)]
+#[ts(export, export_to = "../../../app/ui/src/generated/")]
+pub struct BanList(pub Vec<u32>);
+
+impl<'de> Deserialize<'de> for BanList {
+    fn deserialize<D: serde::Deserializer<'de>>(d: D) -> Result<Self, D::Error> {
+        Vec::<u32>::deserialize(d).map(|ids| BanList(pool_ids(ids)))
+    }
 }
 
 impl ChampionPool {
@@ -372,6 +387,7 @@ impl std::fmt::Debug for Settings {
             .field("accounts", &self.accounts.len())
             .field("active_account", &self.active_account)
             .field("champion_pool", &self.champion_pool)
+            .field("ban_list", &self.ban_list)
             .field("hardware_acceleration", &self.hardware_acceleration)
             .finish()
     }
@@ -428,6 +444,7 @@ impl Default for Settings {
             overlay_skill_scale: 0,
             animations: true,
             champion_pool: ChampionPool::default(),
+            ban_list: BanList::default(),
             hardware_acceleration: true,
         }
     }
@@ -549,6 +566,22 @@ mod tests {
         assert_eq!(pool.of(Role::Mid), [103, 1], "order kept");
         assert_eq!(pool.of(Role::Top).len(), POOL_MAX);
         assert!(pool.of(Role::Adc).is_empty());
+    }
+
+    #[test]
+    fn the_ban_list_is_empty_in_old_settings_and_cleaned_like_a_pool() {
+        let old = r#""serverUrl":"u","accessKey":"k","autoImport":true,"flashKey":"F","launchAtStartup":true"#;
+        let s: Settings = serde_json::from_str(&format!("{{{old}}}")).unwrap();
+        assert!(s.ban_list.0.is_empty());
+        let s: Settings = serde_json::from_str(&format!(
+            r#"{{{old},"banList":[157,0,157,238,1,2,3,4,5,6,7,8,9,10]}}"#
+        ))
+        .unwrap();
+        assert_eq!(
+            s.ban_list.0,
+            [157, 238, 1, 2, 3, 4, 5, 6, 7, 8],
+            "order kept"
+        );
     }
 
     fn account(name: &str, origin: AccountOrigin, used: u64) -> LinkedAccount {
