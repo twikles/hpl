@@ -60,7 +60,6 @@ impl Repo {
         Ok(())
     }
 
-    /// Players whose profile was viewed at or after `since_ms`.
     /// [`Repo::tracked_since`], the latest viewed first.
     pub fn tracked_latest_first(&self, since_ms: i64) -> Result<Vec<String>> {
         let conn = self.read();
@@ -74,6 +73,7 @@ impl Repo {
         Ok(v)
     }
 
+    /// Players whose profile was viewed at or after `since_ms`.
     pub fn tracked_since(&self, since_ms: i64) -> Result<Vec<String>> {
         let conn = self.lock();
         let mut st = conn.prepare(

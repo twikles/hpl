@@ -29,7 +29,9 @@ const FIRST_AFTER: Duration = Duration::from_secs(2 * 60);
 #[derive(Default)]
 pub struct Backfill {
     calls: VecDeque<Instant>,
-    /// Games not to ask for again: gone, unreadable, or with an erased player.
+    /// Games not to ask for again: already dealt with (one the retention drops
+    /// afterwards must not come back every day), gone, unreadable, or with an
+    /// erased player.
     skipped: HashSet<String>,
 }
 
@@ -100,6 +102,7 @@ impl Backfill {
             .await?
             .is_some()
         {
+            self.skipped.insert(id);
             return Ok(false);
         }
         self.turn().await;
@@ -129,9 +132,7 @@ impl Backfill {
             }
             None => false,
         };
-        if !added {
-            self.skipped.insert(id);
-        }
+        self.skipped.insert(id);
         Ok(added)
     }
 }
@@ -264,6 +265,19 @@ mod tests {
                 "ids a 440"
             ]
         );
+    }
+
+    /// An old game dropped by the retention is not downloaded every day again.
+    #[tokio::test(start_paused = true)]
+    async fn a_pruned_game_is_not_fetched_again() {
+        let repo = repo(&[("a", 1)]);
+        let fake = Fake::listing([1]);
+        let mut backfill = Backfill::default();
+        assert_eq!(backfill.pass(&fake, &repo, NOW).await.unwrap(), 1);
+        repo.prune_match_summaries(i64::MAX, 10).unwrap();
+        assert_eq!(backfill.pass(&fake, &repo, NOW).await.unwrap(), 0);
+        let fetched = fake.calls();
+        assert_eq!(fetched.iter().filter(|c| c.starts_with("match")).count(), 1);
     }
 
     #[tokio::test(start_paused = true)]
