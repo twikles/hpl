@@ -23,9 +23,14 @@ export interface PlayerView {
   reload(): void;
   /** Relit le même joueur sans rien effacer ni montrer d'attente. */
   refresh?(): void;
+  /** Demande au serveur de relire le rang et les parties ; résolu quand c'est fait ou refusé. */
+  renew?(): Promise<void>;
+  /** Pourquoi la dernière relecture demandée n'a rien donné (le profil reste affiché). */
+  notice?: string;
 }
 
 const RETRY_MS = 30_000;
+const NOTICE_MS = 8_000;
 const MAX_RETRIES = 3;
 /** Refus qu'une nouvelle demande ne changera pas. */
 const REFUSED = new Set<unknown>(["not_found", "unauthorized", "invalid_riot_id"]);
@@ -130,6 +135,33 @@ export function usePlayer(
     quiet.current = true;
     setNonce((n) => n + 1);
   }, []);
+  const [notice, setNotice] = useState("");
+  const asked = useRef(whoKey);
+  asked.current = whoKey;
+  useEffect(() => setNotice(""), [whoKey]);
+  useEffect(() => {
+    if (!notice) return;
+    const timer = setTimeout(() => setNotice(""), NOTICE_MS);
+    return () => clearTimeout(timer);
+  }, [notice]);
+  const renew = useCallback(async () => {
+    const id = shown.current;
+    if (!id) return;
+    const key = `${id.gameName}#${id.tagLine}`.toLowerCase();
+    setNotice("");
+    setStatus("loading");
+    try {
+      const fresh = await bridge.refreshProfile(id.gameName, id.tagLine);
+      if (asked.current !== key) return;
+      setProfile(fresh);
+      setError("");
+    } catch (err) {
+      console.error("refresh_profile", err);
+      if (asked.current !== key) return;
+      setNotice(profileErrorText(err));
+    }
+    setStatus("ready");
+  }, [bridge]);
   // Serveur occupé ou plafond atteint : on redemande tout seul, quelques fois.
   const retries = useRef(0);
   useEffect(() => {
@@ -144,7 +176,7 @@ export function usePlayer(
     }, RETRY_MS);
     return () => clearTimeout(timer);
   }, [status, active, reload]);
-  return { me, friend, status, profile, error, reload, refresh };
+  return { me, friend, status, profile, error, reload, refresh, renew, notice };
 }
 
 /** Catalogue Data Dragon ; redemandé toutes les 15 s tant qu'il est vide. */

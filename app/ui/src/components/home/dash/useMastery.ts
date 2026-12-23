@@ -25,3 +25,24 @@ export function useClientMastery(gameName: string, tagLine: string, enabled: boo
   }, [bridge, id, enabled]);
   return enabled && found?.id === id ? found.map : null;
 }
+
+/** Maîtrise montrée sur un profil : la mienne lue dans le client, celle d'un
+ * autre par le serveur (rien sur un serveur antérieur). */
+export function useProfileMastery(puuid: string, gameName: string, tagLine: string, own: boolean): ReadonlyMap<number, ChampionMastery> | null {
+  const bridge = useBridge();
+  const mine = useClientMastery(gameName, tagLine, own);
+  const [found, setFound] = useState<{ puuid: string; map: Map<number, ChampionMastery> } | null>(null);
+  useEffect(() => {
+    if (own || !puuid) return;
+    let alive = true;
+    bridge
+      .getPlayerMastery(puuid)
+      .then((list) => alive && setFound(list.length ? { puuid, map: new Map(list.map((m) => [m.championId, m])) } : null))
+      .catch((err: unknown) => console.error("get_player_mastery", err));
+    return () => {
+      alive = false;
+    };
+  }, [bridge, puuid, own]);
+  if (own) return mine;
+  return found?.puuid === puuid ? found.map : null;
+}

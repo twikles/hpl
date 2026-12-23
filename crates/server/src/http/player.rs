@@ -8,8 +8,8 @@ use axum::response::{IntoResponse, Response};
 use axum::routing::get;
 use axum::{Json, Router};
 use hpl_shared::{
-    EarlyDeaths, HistoryPage, LpHistory, MatchRanks, MatchTimeline, MetPlayers, PlayerPerformance,
-    PlayerProfile, RiotId, HISTORY_PAGE_DEFAULT, HISTORY_PAGE_MAX,
+    ChampionMastery, EarlyDeaths, HistoryPage, LpHistory, MatchRanks, MatchTimeline, MetPlayers,
+    PlayerPerformance, PlayerProfile, RiotId, HISTORY_PAGE_DEFAULT, HISTORY_PAGE_MAX,
 };
 
 use super::{bad_request, error_with_message, ApiError, AppDeps};
@@ -21,6 +21,7 @@ pub fn routes() -> Router<AppDeps> {
     Router::new()
         .route("/profile/{game_name}/{tag_line}", get(profile))
         .route("/history/{puuid}", get(history))
+        .route("/mastery/{puuid}", get(mastery))
         .route("/lp/{puuid}", get(lp))
         .route("/met/{puuid}", get(met_players))
         .route("/performance/{puuid}", get(performance))
@@ -31,6 +32,11 @@ pub fn routes() -> Router<AppDeps> {
 
 fn player_error(e: PlayerError, riot_id: Option<&RiotId>) -> Response {
     match e {
+        PlayerError::TooSoon => error_with_message(
+            StatusCode::TOO_MANY_REQUESTS,
+            "too_soon",
+            "Profil actualisé il y a moins d'une minute.".to_string(),
+        ),
         PlayerError::NotFound => error_with_message(
             StatusCode::NOT_FOUND,
             "not_found",
@@ -82,14 +88,17 @@ pub(super) fn valid_puuid(p: &str) -> bool {
 async fn profile(
     State(deps): State<AppDeps>,
     Path((game_name, tag_line)): Path<(String, String)>,
+    Query(q): Query<HashMap<String, String>>,
 ) -> Result<Json<PlayerProfile>, Response> {
     let id = RiotId::parse(&format!("{game_name}#{tag_line}"))
         .ok_or_else(|| bad_request("Riot ID invalide (attendu : Nom#TAG)."))?;
-    deps.players
-        .profile(&id.game_name, &id.tag_line)
-        .await
-        .map(Json)
-        .map_err(|e| player_error(e, Some(&id)))
+    // `refresh=1`: the player asked to read again (older apps never send it).
+    let read = if q.get("refresh").is_some_and(|v| v == "1") {
+        deps.players.refresh_profile(&id.game_name, &id.tag_line)
+    } else {
+        deps.players.profile(&id.game_name, &id.tag_line)
+    };
+    read.await.map(Json).map_err(|e| player_error(e, Some(&id)))
 }
 
 async fn history(
@@ -116,6 +125,20 @@ async fn history(
     let expect = q.get("expect").and_then(|v| v.parse::<u64>().ok());
     deps.players
         .history(&puuid, start, count, queue, expect)
+        .await
+        .map(Json)
+        .map_err(|e| player_error(e, None))
+}
+
+async fn mastery(
+    State(deps): State<AppDeps>,
+    Path(puuid): Path<String>,
+) -> Result<Json<Vec<ChampionMastery>>, Response> {
+    if !valid_puuid(&puuid) {
+        return Err(bad_request("Identifiant de joueur invalide."));
+    }
+    deps.players
+        .mastery(&puuid)
         .await
         .map(Json)
         .map_err(|e| player_error(e, None))

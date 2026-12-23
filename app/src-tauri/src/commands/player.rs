@@ -3,9 +3,9 @@
 use crate::{settings, Core};
 use hpl_lcu::{discover_credentials, fetch_current_account, resolve_my_riot_id, LcuClient};
 use hpl_shared::{
-    Catalog, EarlyDeaths, HistoryPage, LinkedAccount, LpHistory, MatchRanks, MatchTimeline,
-    MetPlayers, MyRiotId, PlayerProfile, ProfileErrorKind, RiotId, HISTORY_PAGE_DEFAULT,
-    HISTORY_PAGE_MAX,
+    Catalog, ChampionMastery, EarlyDeaths, HistoryPage, LinkedAccount, LpHistory, MatchRanks,
+    MatchTimeline, MetPlayers, MyRiotId, PlayerProfile, ProfileErrorKind, RiotId,
+    HISTORY_PAGE_DEFAULT, HISTORY_PAGE_MAX,
 };
 use tauri::State;
 
@@ -82,6 +82,26 @@ pub async fn get_profile(
     let id =
         RiotId::parse(&format!("{game_name}#{tag_line}")).ok_or(ProfileErrorKind::InvalidRiotId)?;
     core.profiles.profile(&id).await
+}
+
+#[tauri::command]
+pub async fn refresh_profile(
+    core: State<'_, Core>,
+    game_name: String,
+    tag_line: String,
+) -> Result<PlayerProfile, ProfileErrorKind> {
+    let id =
+        RiotId::parse(&format!("{game_name}#{tag_line}")).ok_or(ProfileErrorKind::InvalidRiotId)?;
+    core.profiles.refresh_profile(&id).await
+}
+
+/// Maîtrise d'un joueur consulté ; erreur sur un serveur antérieur.
+#[tauri::command]
+pub async fn get_player_mastery(
+    core: State<'_, Core>,
+    puuid: String,
+) -> Result<Vec<ChampionMastery>, ProfileErrorKind> {
+    core.profiles.mastery(&puuid).await
 }
 
 #[tauri::command]

@@ -1,4 +1,5 @@
 import { invoke } from "@tauri-apps/api/core";
+import type { ChampionMastery } from "../generated/ChampionMastery";
 import type { Catalog } from "../generated/Catalog";
 import type { HistoryPage } from "../generated/HistoryPage";
 import type { LpHistory } from "../generated/LpHistory";
@@ -17,6 +18,10 @@ export interface PlayerBridge {
   getCatalog(): Promise<Catalog>;
   /** Les trois suivants rejettent avec un `ProfileErrorKind` (`"not_found"`…). */
   getProfile(gameName: string, tagLine: string): Promise<PlayerProfile>;
+  /** Rang et parties relus par le serveur ; `"too_soon"` à moins d'une minute de la dernière lecture. */
+  refreshProfile(gameName: string, tagLine: string): Promise<PlayerProfile>;
+  /** Maîtrise d'un joueur consulté (la mienne vient du client League). */
+  getPlayerMastery(puuid: string): Promise<ChampionMastery[]>;
   /** `queue` : file match-v5 (420 solo/duo…), `null` = toutes ; filtrée côté Riot, même coût. */
   /** `expectGame` : partie qui vient de finir, à ne pas manquer à cause d'un cache du serveur. */
   getHistory(puuid: string, start: number, queue: number | null, expectGame?: number): Promise<HistoryPage>;
@@ -36,6 +41,8 @@ export const playerBridge: PlayerBridge = {
   getMyRiotId: () => invoke<MyRiotId | null>("get_my_riot_id"),
   getCatalog: () => invoke<Catalog>("get_catalog"),
   getProfile: (gameName, tagLine) => invoke<PlayerProfile>("get_profile", { gameName, tagLine }),
+  refreshProfile: (gameName, tagLine) => invoke<PlayerProfile>("refresh_profile", { gameName, tagLine }),
+  getPlayerMastery: (puuid) => invoke<ChampionMastery[]>("get_player_mastery", { puuid }),
   getHistory: (puuid, start, queue, expectGame) =>
     invoke<HistoryPage>("get_history", { puuid, start, queue, expectGame }),
   getLp: (puuid) => invoke<LpHistory>("get_lp", { puuid }),
