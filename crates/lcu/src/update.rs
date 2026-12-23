@@ -25,6 +25,12 @@ pub fn busy(phase: &GameflowPhase) -> bool {
     )
 }
 
+/// Ce que répond le client interrogé directement : `None` s'il n'y en a pas,
+/// `Some(None)` s'il est là sans dire sa phase (une partie peut être en cours).
+pub fn client_busy(answer: Option<Option<&str>>) -> bool {
+    answer.is_some_and(|phase| phase.is_none_or(|p| busy(&GameflowPhase::from_lcu(p))))
+}
+
 fn parts(version: &str) -> Option<(u64, u64, u64)> {
     let mut n = version.split('.').map(|x| x.parse().ok());
     Some((n.next()??, n.next()??, n.next()??))
@@ -195,6 +201,16 @@ mod tests {
         for p in [P::Idle, P::Lobby, P::Matchmaking, P::EndOfGame] {
             assert!(!busy(&p), "{p:?}");
         }
+    }
+
+    #[test]
+    fn a_client_that_does_not_answer_may_be_in_a_game() {
+        // Pas de client : rien à déranger.
+        assert!(!client_busy(None));
+        assert!(!client_busy(Some(Some("None"))));
+        assert!(client_busy(Some(Some("InProgress"))));
+        // Client là mais muet ou trop lent : on remet à plus tard.
+        assert!(client_busy(Some(None)));
     }
 
     #[test]

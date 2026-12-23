@@ -6,9 +6,9 @@
 //! Tout échec (hors ligne, GitHub indisponible…) est journalisé et reste
 //! silencieux : une vérification ne doit jamais bloquer ni faire planter HPL.
 
-use hpl_lcu::update::{busy, check_due, UpdateStore};
+use hpl_lcu::update::{busy, check_due, client_busy, UpdateStore};
 use hpl_lcu::{discover_credentials, ensure_crypto_provider, LcuClient};
-use hpl_shared::{GameflowPhase, Language, NativeText, UpdateMode};
+use hpl_shared::{Language, NativeText, UpdateMode};
 use serde::Serialize;
 use std::path::Path;
 use std::sync::Mutex;
@@ -104,7 +104,12 @@ async fn fetch(
     app: &AppHandle,
     timeout: Option<Duration>,
 ) -> Result<Option<Update>, tauri_plugin_updater::Error> {
-    let mut builder = app.updater_builder();
+    // Remplace le nettoyage du plugin, fait avant de savoir si l'installateur
+    // démarre : en cas d'échec, fenêtre et icône auraient disparu.
+    let handle = app.clone();
+    let mut builder = app
+        .updater_builder()
+        .on_before_exit(move || crate::recording::shutdown(&handle));
     if let Some(timeout) = timeout {
         builder = builder.timeout(timeout);
     }
@@ -125,22 +130,19 @@ fn update_mode(app: &AppHandle) -> UpdateMode {
     settings.update_mode
 }
 
-async fn client_phase() -> Option<String> {
-    let creds = discover_credentials().await?;
-    LcuClient::new(&creds)
-        .get::<String>(hpl_lcu::gameflow::PHASE_PATH)
-        .await
-        .ok()
-}
-
 /// Au lancement, l'orchestrateur n'a pas encore lu le client : on le demande
-/// directement. Client fermé ou muet : pas de partie.
+/// directement. Client fermé : pas de partie ; client muet : on attend.
 async fn game_running() -> bool {
     ensure_crypto_provider();
-    match tokio::time::timeout(Duration::from_secs(2), client_phase()).await {
-        Ok(Some(phase)) => busy(&GameflowPhase::from_lcu(&phase)),
-        _ => false,
-    }
+    let limit = Duration::from_secs(2);
+    let Ok(Some(creds)) = tokio::time::timeout(limit, discover_credentials()).await else {
+        return false;
+    };
+    let client = LcuClient::new(&creds);
+    let request = client.get::<String>(hpl_lcu::gameflow::PHASE_PATH);
+    let phase = tokio::time::timeout(limit, request).await;
+    let phase = phase.ok().and_then(Result::ok);
+    client_busy(Some(phase.as_deref()))
 }
 
 fn set_found(app: &AppHandle, info: Option<UpdateInfo>) {
@@ -195,7 +197,7 @@ pub async fn install_update(app: AppHandle) -> Result<(), String> {
         Some(bytes) => bytes,
         None => update.download(|_, _| {}, || {}).await.map_err(fail)?,
     };
-    install(&app, update, &package, true, true).map_err(fail)?;
+    install(&app, update, &package, true, true, false).map_err(fail)?;
     app.restart()
 }
 
@@ -207,6 +209,7 @@ fn install(
     package: &[u8],
     restart: bool,
     show: bool,
+    unattended: bool,
 ) -> Result<(), tauri_plugin_updater::Error> {
     // Témoin pour réafficher la fenêtre après la relance (voir SHOW_MARKER).
     let marker_dir = app.path().app_config_dir().ok();
@@ -218,7 +221,7 @@ fn install(
     // Sans cette trace, une installation ratée reviendrait à chaque lancement.
     if let Err(e) = store(app).mark_attempt(&update.version) {
         tracing::warn!("trace d'installation : {e}");
-        if update_mode(app) == UpdateMode::Auto {
+        if unattended {
             return Err(e.into());
         }
     }
@@ -239,7 +242,8 @@ async fn apply_pending(app: &AppHandle, restart: bool) {
     let Some(version) = store.auto_install(update_mode(app), &current(app), false) else {
         return;
     };
-    if game_running().await {
+    let in_game = busy(&app.state::<crate::Core>().state.borrow().phase);
+    if in_game || game_running().await {
         return;
     }
     // Le plugin vérifie la signature avec celle de la Release : il faut la relire.
@@ -255,7 +259,7 @@ async fn apply_pending(app: &AppHandle, restart: bool) {
         return;
     };
     let show = show_on_startup(std::env::args(), crate::AUTOSTART_ARG, false);
-    if let Err(e) = install(app, update, &package, restart, show) {
+    if let Err(e) = install(app, update, &package, restart, show, true) {
         tracing::warn!("installation de la mise à jour : {e}");
     } else if restart {
         app.restart()
