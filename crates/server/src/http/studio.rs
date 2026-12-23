@@ -7,7 +7,8 @@ use axum::response::{IntoResponse, Response};
 use axum::routing::get;
 use axum::{Extension, Json, Router};
 use hpl_shared::{
-    Bracket, Role, StudioBy, StudioMetric, StudioResponse, StudioRow, StudioSide, Tier, TierRange,
+    Bracket, Role, StudioBan, StudioBy, StudioIcon, StudioMetric, StudioOverview, StudioRankGames,
+    StudioResponse, StudioRow, StudioSide, Tier, TierRange,
 };
 
 use super::meta::{known_patches, parse_range};
@@ -20,7 +21,101 @@ type Cache = TtlCache<StudioResponse>;
 pub fn routes() -> Router<AppDeps> {
     Router::new()
         .route("/studio", get(studio))
+        .route("/studio/overview", get(overview))
         .layer(Extension(Cache::default()))
+        .layer(Extension(OverviewCache::default()))
+}
+
+type OverviewCache = TtlCache<StudioOverview>;
+
+/// Champions and icons listed.
+const TOP: usize = 15;
+/// An icon fewer players hold is left out: it could point at one of them.
+const ICON_MIN_PLAYERS: u32 = 5;
+
+/// The patch asked when the server has it, else the current one, else the
+/// newest.
+fn pick_patch(known: &[String], wanted: Option<String>, current: Option<String>) -> String {
+    match wanted.filter(|p| known.contains(p)).or(current) {
+        Some(c) if known.contains(&c) => c,
+        _ => known.first().cloned().unwrap_or_default(),
+    }
+}
+
+async fn overview(
+    State(deps): State<AppDeps>,
+    Extension(cache): Extension<OverviewCache>,
+    Query(q): Query<HashMap<String, String>>,
+) -> Result<Json<StudioOverview>, Response> {
+    let current = deps
+        .ddragon
+        .current_patch()
+        .await
+        .ok()
+        .filter(|p| !p.is_empty());
+    let wanted = q.get("patch").cloned();
+    let key = format!("{current:?}|{wanted:?}");
+    let repo = deps.repo.clone();
+    let compute = move || {
+        let known = known_patches(&repo)?;
+        let patch = pick_patch(&known, wanted, current);
+        let ranks: Vec<StudioRankGames> = repo
+            .studio_rank_games(&patch)?
+            .into_iter()
+            .filter_map(|(rank, games)| {
+                Some(StudioRankGames {
+                    tier: Tier::from_rank(u8::try_from(rank).ok()?)?,
+                    games: count(games),
+                })
+            })
+            .collect();
+        let mut bans: Vec<StudioBan> = repo
+            .patch_figures(&patch, Bracket::All, None)?
+            .bans
+            .into_iter()
+            .map(|(champion_id, n)| StudioBan {
+                champion_id,
+                bans: count(n),
+            })
+            .collect();
+        bans.sort_by(|a, b| b.bans.cmp(&a.bans).then(a.champion_id.cmp(&b.champion_id)));
+        bans.truncate(TOP);
+        let mut hours = Vec::new();
+        for (hour, games) in repo.studio_hours(&patch)? {
+            if let Ok(hour @ 0..24) = usize::try_from(hour) {
+                hours.resize(24, 0);
+                hours[hour] = count(games);
+            }
+        }
+        let (icons, icon_players) = repo.studio_icons(ICON_MIN_PLAYERS, TOP as u32)?;
+        let icons = icons
+            .into_iter()
+            .filter_map(|(id, players)| {
+                Some(StudioIcon {
+                    icon_id: u32::try_from(id).ok()?,
+                    players: count(players),
+                })
+            })
+            .collect();
+        Ok::<_, ApiError>(Some(StudioOverview {
+            matches: ranks
+                .iter()
+                .fold(0u32, |sum, r| sum.saturating_add(r.games)),
+            patch,
+            patches: known,
+            ranks,
+            bans,
+            hours,
+            icons,
+            icon_players: count(icon_players),
+        }))
+    };
+    let out = cache
+        .get_or_compute(key, compute)
+        .await
+        .map_err(IntoResponse::into_response)?;
+    let out = out.ok_or_else(|| ApiError::BadRequest.into_response())?;
+    Ok(Json((*out).clone()))
 }
 
 /// What the query asks for.
@@ -147,10 +242,7 @@ async fn studio(
     let min_games = deps.cfg.min_games;
     let compute = move || {
         let known = known_patches(&repo)?;
-        let patch = match wanted.filter(|p| known.contains(p)).or(current) {
-            Some(c) if known.contains(&c) => c,
-            _ => known.first().cloned().unwrap_or_default(),
-        };
+        let patch = pick_patch(&known, wanted, current);
         let Asked {
             metric,
             by,

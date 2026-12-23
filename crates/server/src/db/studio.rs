@@ -184,6 +184,64 @@ impl Repo {
     }
 }
 
+/// Rows of `(key, count)`.
+fn counts(conn: &Connection, sql: &str, p: impl rusqlite::Params) -> Result<Vec<(i64, u64)>> {
+    let mut st = conn.prepare_cached(sql)?;
+    let rows = st
+        .query_map(p, |r| Ok((r.get(0)?, r.get(1)?)))?
+        .collect::<rusqlite::Result<_>>()?;
+    Ok(rows)
+}
+
+/// The overview pages' counts. Measured read-only on production (72 800 games
+/// of one patch): 4 ms by rank, 30 ms by hour, 1 ms for the icons.
+impl Repo {
+    /// Games of `patch` by `tier_rank`, from the archive once purged.
+    pub fn studio_rank_games(&self, patch: &str) -> Result<Vec<(i64, u64)>> {
+        let conn = self.read();
+        let live = counts(
+            &conn,
+            "SELECT tier_rank, COUNT(*) FROM matches WHERE patch = ?1 GROUP BY 1 ORDER BY 1",
+            [patch],
+        )?;
+        if !live.is_empty() {
+            return Ok(live);
+        }
+        counts(
+            &conn,
+            "SELECT tier_rank, SUM(matches) FROM patch_totals WHERE patch = ?1 GROUP BY 1 ORDER BY 1",
+            [patch],
+        )
+    }
+
+    /// Games of `patch` by UTC hour of their start.
+    pub fn studio_hours(&self, patch: &str) -> Result<Vec<(i64, u64)>> {
+        counts(
+            &self.read(),
+            "SELECT (game_creation / 3600000) % 24, COUNT(*) FROM matches
+             WHERE patch = ?1 AND game_creation > 0 GROUP BY 1",
+            [patch],
+        )
+    }
+
+    /// Profile icons of the listed players, those held by `min` players at
+    /// least, and how many players have a known icon.
+    pub fn studio_icons(&self, min: u32, top: u32) -> Result<(Vec<(i64, u64)>, u64)> {
+        let conn = self.read();
+        let icons = counts(
+            &conn,
+            "SELECT profile_icon_id, COUNT(*) FROM ladder_names
+             WHERE profile_icon_id IS NOT NULL GROUP BY 1 HAVING COUNT(*) >= ?1
+             ORDER BY 2 DESC, 1 LIMIT ?2",
+            [min, top],
+        )?;
+        let known = conn.query_row("SELECT COUNT(profile_icon_id) FROM ladder_names", [], |r| {
+            r.get(0)
+        })?;
+        Ok((icons, known))
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use hpl_shared::{Skill, StudioMetric::*, Tier};

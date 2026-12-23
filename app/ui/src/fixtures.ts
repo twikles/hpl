@@ -37,6 +37,7 @@ import type { MatchSummary } from "./generated/MatchSummary";
 import type { PlayerProfile } from "./generated/PlayerProfile";
 import type { Role } from "./generated/Role";
 import type { Settings } from "./generated/Settings";
+import type { StudioOverview } from "./generated/StudioOverview";
 import type { StudioResponse } from "./generated/StudioResponse";
 import type { ChampionPlayers } from "./generated/ChampionPlayers";
 import type { ProBuilds } from "./generated/ProBuilds";
@@ -878,6 +879,15 @@ export const sampleSouls = (): ChampionSouls => ({
 });
 
 /** Sommes inventées : une ligne sous le minimum. */
+export const sampleStudioOverview = (): StudioOverview => ({
+  patch: "26.10", patches: ["26.10", "26.9"], matches: 72_800,
+  ranks: (["IRON", "BRONZE", "SILVER", "GOLD", "PLATINUM", "EMERALD", "DIAMOND", "MASTER", "GRANDMASTER", "CHALLENGER"] as const).map((tier, i) => ({ tier, games: [3000, 1970, 5000, 6200, 7550, 9400, 11800, 12100, 9100, 6680][i]! })),
+  bans: [{ championId: 103, bans: 22_000 }, { championId: 64, bans: 17_400 }, { championId: 412, bans: 9_100 }],
+  hours: [2676, 1897, 1285, 880, 656, 610, 790, 1200, 1900, 2500, 2900, 3300, 3700, 3900, 4100, 4400, 4800, 5200, 5600, 5900, 5800, 5100, 4200, 3300],
+  icons: [{ iconId: 29, players: 57 }, { iconId: 7, players: 25 }, { iconId: 1151, players: 18 }],
+  iconPlayers: 1280,
+});
+
 export const sampleStudio = (over: Partial<StudioResponse> = {}): StudioResponse => {
   const by = over.by ?? "champion";
   const row = (championId: number | null, tier: "GOLD" | "DIAMOND" | null, games: number, value: number) => ({ championId, tier, games, value, perMinute: null });

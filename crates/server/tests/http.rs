@@ -2837,6 +2837,57 @@ async fn studio_splits_the_sides_computes_kda_and_reads_a_chosen_patch() {
     }
 }
 
+/// Three games of 26.10 (two at 14 h UTC in Diamond, one at 3 h in Gold),
+/// champion 64 banned twice, and nine ladder icons.
+fn seed_overview(r: &Repo) {
+    const HOUR: i64 = 3_600_000;
+    for (id, tier, hour, bans) in [
+        ("o-1", Tier::Diamond, 14, vec![64u32, 11]),
+        ("o-2", Tier::Diamond, 14, vec![64]),
+        ("o-3", Tier::Gold, 3, vec![]),
+    ] {
+        let mut row = build("26.10", 103, Role::Mid, 0);
+        row.match_id = id.into();
+        r.insert_match(
+            id,
+            "26.10",
+            tier,
+            480_000 * HOUR + hour * HOUR,
+            &[row],
+            &bans,
+        )
+        .unwrap();
+    }
+    for i in 0..9 {
+        let puuid = format!("icon-{i}");
+        r.save_ladder_name(&puuid, "nom", "tag", 1).unwrap();
+        r.save_ladder_icon(&puuid, if i < 5 { 29 } else { 7 }, 1)
+            .unwrap();
+    }
+}
+
+#[tokio::test]
+async fn studio_overview_reads_ranks_bans_hours_and_icons_from_the_stored_games() {
+    let app = app_with("26.10.1", &[], 1, seed_overview).await;
+    let (st, v) = get(&app, "/v1/studio/overview", None).await;
+    assert_eq!(st, StatusCode::OK, "{v}");
+    assert_eq!((&v["patch"], &v["matches"]), (&json!("26.10"), &json!(3)));
+    assert_eq!(
+        v["ranks"],
+        json!([{"tier": "GOLD", "games": 1}, {"tier": "DIAMOND", "games": 2}])
+    );
+    assert_eq!(
+        v["bans"],
+        json!([{"championId": 64, "bans": 2}, {"championId": 11, "bans": 1}])
+    );
+    let hours = v["hours"].as_array().unwrap();
+    assert_eq!(hours.len(), 24);
+    assert_eq!((&hours[14], &hours[3]), (&json!(2), &json!(1)));
+    // An icon held by fewer than five players is not shown.
+    assert_eq!(v["icons"], json!([{"iconId": 29, "players": 5}]));
+    assert_eq!(v["iconPlayers"], 9);
+}
+
 #[tokio::test]
 async fn duo_answers_for_the_pairs_asked() {
     let app = app_with("26.10.1", &[], 10, |r| {
