@@ -647,6 +647,7 @@ export const fr = {
   "champpage.noRows": "Pas encore de données.",
   "champpage.itemSets": "Ensembles d'objets",
   "champpage.nItems": "{n} objets",
+  "champpage.slots": "Objets par emplacement",
   "champpage.item1": "Objet 1",
   "champpage.item2": "Objet 2",
   "champpage.item3": "Objet 3",

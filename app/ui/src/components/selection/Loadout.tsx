@@ -1,4 +1,4 @@
-import type { Ref } from "react";
+import { forwardRef } from "react";
 import { initials, nameOr, pct } from "../../format";
 import type { AppState } from "../../generated/AppState";
 import type { Catalog } from "../../generated/Catalog";
@@ -21,11 +21,10 @@ interface Props {
   catalog: Catalog | null;
   flashKey: FlashKey | null;
   onSwap(): void;
-  ref?: Ref<HTMLElement>;
 }
 
 /** Colonne droite : sorts (touches D et F) et objets. */
-export default function Loadout({ state, stats, details, catalog, flashKey, onSwap, ref }: Props) {
+const Loadout = forwardRef<HTMLElement, Props>(function Loadout({ state, stats, details, catalog, flashKey, onSwap }, ref) {
   const { labels, lastImport } = state;
   const item = (id: number) => nameOr(labels?.itemNames, id);
   // Les icônes de la partie (libellés) d'abord : le catalogue peut ne pas être encore là.
@@ -128,4 +127,6 @@ export default function Loadout({ state, stats, details, catalog, flashKey, onSw
       )}
     </section>
   );
-}
+});
+
+export default Loadout;
