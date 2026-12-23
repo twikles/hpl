@@ -199,16 +199,6 @@ describe("tableau de bord", () => {
     expect(container.querySelector(".dhero-region")).toBeNull();
   });
 
-  it("le patch et la rotation s'ouvrent depuis l'en-tête, avec un retour ; aucune tuile méta", async () => {
-    show();
-    await tiles();
-    expect(screen.queryByRole("button", { name: "Méta du patch" })).not.toBeInTheDocument();
-    await userEvent.click(screen.getByRole("button", { name: "Patch et rotation" }));
-    expect(await screen.findByRole("region", { name: "Serveur" })).toBeInTheDocument();
-    await userEvent.click(screen.getByRole("button", { name: "← Tableau de bord" }));
-    expect(screen.queryByRole("region", { name: "Serveur" })).toBeNull();
-  });
-
   it("la carte Overlay mène au réglage « Overlay en jeu », sans « bientôt »", async () => {
     show();
     await tiles();

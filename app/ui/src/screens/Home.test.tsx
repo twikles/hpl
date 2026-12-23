@@ -1,10 +1,11 @@
-import { render, screen, within } from "@testing-library/react";
+import { act, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it } from "vitest";
 import App from "../App";
 import { BridgeContext } from "../bridge";
 import { sampleHome, sampleState } from "../fixtures";
-import { fakeBridge, type FakeBridge } from "../testing";
+import type { ServerAlert } from "../generated/ServerAlert";
+import { fakeBridge, settingsPage, type FakeBridge } from "../testing";
 
 function renderHome(bridge: FakeBridge) {
   render(
@@ -14,34 +15,23 @@ function renderHome(bridge: FakeBridge) {
   );
 }
 
-// Les tuiles sont remplacées quand le profil arrive : attendre le tableau de bord avant de cliquer.
-const openMeta = async () => {
-  await screen.findByRole("list", { name: "Statistiques récentes" });
-  await userEvent.click(screen.getByRole("button", { name: "Patch et rotation" }));
-};
-
 const home = () => fakeBridge(sampleState({ lcu: "connected", phase: "idle", selection: null, stats: null }));
 
 describe("Accueil", () => {
-  it("s'ouvre par défaut et montre les trois cartes (état complet)", async () => {
+  it("s'ouvre par défaut sur le tableau de bord, sans bouton ni détail du patch", async () => {
     const bridge = home();
     renderHome(bridge);
     expect(await screen.findByRole("main", { name: "Tableau de bord" })).toBeInTheDocument();
     expect(await screen.findByRole("heading", { name: /Lavande/ })).toBeInTheDocument();
     expect(await screen.findByRole("list", { name: "Dernières parties" })).toBeInTheDocument();
     expect(screen.getByRole("list", { name: "Dernières parties" }).children).toHaveLength(6);
-    await openMeta();
-    const meta = await screen.findByRole("region", { name: "Méta du patch 26.10" });
-    expect(await within(meta).findByText("Les plus bannis")).toBeInTheDocument();
-    expect(within(meta).getByText("En hausse")).toBeInTheDocument();
-    const server = screen.getByRole("region", { name: "Serveur" });
-    expect(await within(server).findByText("26.10")).toBeInTheDocument();
-    expect(within(server).getByText("Active")).toBeInTheDocument();
-    expect(within(server).getByRole("img", { name: "Serveur connecté" })).toBeInTheDocument();
-    expect(bridge.getHome).toHaveBeenCalledWith("DIAMOND", null);
+    expect(screen.queryByRole("button", { name: "Patch et rotation" })).toBeNull();
+    // Rien ne demande plus la méta ni la rotation pour l'Accueil.
+    expect(bridge.getHome).not.toHaveBeenCalled();
+    expect(bridge.getRotation).not.toHaveBeenCalled();
   });
 
-  it("sans Riot ID : invite à le régler, la méta reste affichée", async () => {
+  it("sans Riot ID : invite à le régler", async () => {
     const bridge = home();
     bridge.listAccounts.mockResolvedValue({ accounts: [], active: null });
     renderHome(bridge);
@@ -51,66 +41,39 @@ describe("Accueil", () => {
     expect(await screen.findByLabelText("Mon Riot ID")).toBeInTheDocument();
   });
 
-  it("serveur injoignable : message et accès aux réglages", async () => {
-    const bridge = home();
-    bridge.getHome.mockRejectedValue("unreachable");
-    renderHome(bridge);
-    await openMeta();
-    const server = screen.getByRole("region", { name: "Serveur" });
-    expect(await within(server).findByRole("alert")).toHaveTextContent("Serveur injoignable");
-    expect(within(server).getByRole("img", { name: "Serveur injoignable" })).toBeInTheDocument();
-    expect(within(server).getByRole("button", { name: "Ouvrir les Réglages" })).toBeInTheDocument();
-    expect(await within(screen.getByRole("region", { name: "Méta du patch" })).findByRole("alert")).toBeInTheDocument();
-    bridge.getHome.mockResolvedValue(sampleHome());
-    await userEvent.click(within(server).getByRole("button", { name: "Réessayer" }));
-    expect(await within(server).findByText("26.10")).toBeInTheDocument();
-  });
-
-  it("base vide : « encore N parties à analyser »", async () => {
-    const bridge = home();
-    bridge.getHome.mockResolvedValue(
-      sampleHome({ totalMatches: 0, matches: 0, topByRole: [], rising: [], falling: [], mostBanned: [] }),
-    );
-    renderHome(bridge);
-    await openMeta();
-    const meta = screen.getByRole("region", { name: /Méta du patch/ });
-    expect(await within(meta).findByText(/Encore 1\s000 parties à analyser/)).toBeInTheDocument();
-  });
-
-  it("base peu remplie : le compteur de la tranche affichée compte, pas le total", async () => {
-    const bridge = home();
-    bridge.getHome.mockResolvedValue(sampleHome({ totalMatches: 50_000, matches: 400 }));
-    renderHome(bridge);
-    await openMeta();
-    const meta = screen.getByRole("region", { name: /Méta du patch/ });
-    expect(await within(meta).findByText(/Encore 600 parties à analyser/)).toBeInTheDocument();
-  });
-
-  it("statut de collecte inconnu : texte de repli", async () => {
-    const bridge = home();
-    const base = sampleHome();
-    bridge.getHome.mockResolvedValue({ ...base, crawler: { ...base.crawler, status: "futur" as never } });
-    renderHome(bridge);
-    await openMeta();
-    const server = screen.getByRole("region", { name: "Serveur" });
-    expect(await within(server).findByText("Inconnue")).toBeInTheDocument();
-  });
-
-  it("n'appelle pas le serveur avant d'avoir l'état de l'application", async () => {
-    const bridge = fakeBridge(null);
-    renderHome(bridge);
-    await screen.findByRole("main", { name: "Tableau de bord" });
-    await openMeta();
-    expect(bridge.getHome).not.toHaveBeenCalled();
-    bridge.emit(sampleState({ lcu: "connected", phase: "idle", selection: null, stats: null }));
-    expect(await screen.findByText("26.10", {}, { timeout: 2000 })).toBeInTheDocument();
-    expect(bridge.getHome).toHaveBeenCalledTimes(1);
-  });
-
   it("une dernière partie ouvre l'Historique", async () => {
     renderHome(home());
     const games = await screen.findByRole("list", { name: "Dernières parties" });
     await userEvent.click(within(games).getAllByRole("button")[0]!);
     expect(await screen.findByRole("button", { name: "Historique", current: "page" })).toBeInTheDocument();
+  });
+});
+
+describe("alertes du serveur (Réglages)", () => {
+  const withAlerts = (alerts: ServerAlert[]) => {
+    const bridge = home();
+    const base = sampleHome();
+    bridge.getHome.mockResolvedValue({ ...base, crawler: { ...base.crawler, alerts } });
+    renderHome(bridge);
+  };
+
+  it("une ligne par ennui, y compris inconnu d'une appli plus ancienne", async () => {
+    withAlerts(["disk_low", "backup_failed", "nouveau" as ServerAlert]);
+    await userEvent.click(await screen.findByRole("button", { name: "Réglages" }));
+    await settingsPage("Serveur");
+    const list = await screen.findByRole("list", { name: "Alertes du serveur" });
+    expect(within(list).getAllByRole("listitem").map((li) => li.textContent)).toEqual([
+      "Disque du serveur presque plein",
+      "La dernière sauvegarde du serveur a échoué",
+      "Le serveur signale un problème",
+    ]);
+  });
+
+  it("rien quand tout va bien", async () => {
+    withAlerts([]);
+    await userEvent.click(await screen.findByRole("button", { name: "Réglages" }));
+    await settingsPage("Serveur");
+    await act(() => new Promise<void>((r) => setTimeout(r, 50)));
+    expect(screen.queryByRole("list", { name: "Alertes du serveur" })).toBeNull();
   });
 });
