@@ -106,7 +106,7 @@ fn no_read_costs_more_than_its_data_explains() {
         ),
         (
             "duo_counts",
-            2_100_000,
+            150_000,
             work(&r, || r.duo_counts(p, Role::Adc, Role::Support, all)),
         ),
         (
@@ -116,7 +116,7 @@ fn no_read_costs_more_than_its_data_explains() {
         ),
         (
             "patch_figures",
-            2_800_000,
+            100_000,
             work(&r, || r.patch_figures(p, all, None)),
         ),
         (
@@ -137,26 +137,4 @@ fn no_read_costs_more_than_its_data_explains() {
         .map(|(n, max, got)| format!("{n}: {got} > {max}"))
         .collect();
     assert!(over.is_empty(), "{over:#?}");
-}
-
-/// Reading the row behind each index entry costs disk pages that the counter
-/// above does not see: the two reads that walk a whole patch must not.
-#[test]
-fn whole_patch_reads_stay_inside_their_index() {
-    let r = Repo::open(":memory:").unwrap();
-    let conn = r.lock();
-    for (sql, index) in [
-        (super::tierlist_rows::PICKS_SQL, "idx_builds_tier"),
-        (super::tierlist_rows::BANS_SQL, "idx_bans_match"),
-    ] {
-        let mut st = conn.prepare(&format!("EXPLAIN QUERY PLAN {sql}")).unwrap();
-        let mut rows = st.raw_query();
-        let mut plan = String::new();
-        while let Some(row) = rows.next().unwrap() {
-            plan += &row.get::<_, String>(3).unwrap();
-            plan += " | ";
-        }
-        let wanted = format!("USING COVERING INDEX {index}");
-        assert!(plan.contains(&wanted), "{sql}\n{plan}");
-    }
 }

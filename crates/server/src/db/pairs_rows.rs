@@ -88,14 +88,18 @@ impl Repo {
         range: impl Into<TierRange>,
     ) -> Result<Vec<PairCount>> {
         let (lo, hi) = rank_bounds(range);
-        self.pairs(
-            "SELECT a.champion_id, b.champion_id, b.role, COUNT(*), SUM(a.win)
-             FROM builds a JOIN builds b
-               ON b.match_id = a.match_id AND b.win = a.win AND b.role = ?3
-             WHERE a.patch = ?1 AND a.role = ?2 AND a.tier_rank BETWEEN ?4 AND ?5
-             GROUP BY a.champion_id, b.champion_id",
-            params![patch, role_str(first), role_str(second), lo, hi],
-        )
+        // The totals hold each pair once, its roles in name order.
+        let (first, second) = (role_str(first), role_str(second));
+        let sql = if first < second {
+            "SELECT champion1, champion2, ?3, SUM(games), SUM(wins) FROM live_duos
+             WHERE patch = ?1 AND role1 = ?2 AND role2 = ?3 AND tier_rank BETWEEN ?4 AND ?5
+             GROUP BY champion1, champion2 HAVING SUM(games) > 0"
+        } else {
+            "SELECT champion2, champion1, ?3, SUM(games), SUM(wins) FROM live_duos
+             WHERE patch = ?1 AND role1 = ?3 AND role2 = ?2 AND tier_rank BETWEEN ?4 AND ?5
+             GROUP BY champion2, champion1 HAVING SUM(games) > 0"
+        };
+        self.pairs(sql, params![patch, first, second, lo, hi])
     }
 
     /// Figures of the last `days` days with games of the champion, oldest first.

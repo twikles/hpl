@@ -127,6 +127,8 @@ impl Repo {
             params![match_id, patch, game_creation, tier.rank()],
         )?;
         tx.execute("DELETE FROM bans WHERE match_id = ?1", [match_id])?;
+        // Stored again, a match replaces what it said, players included.
+        tx.execute("DELETE FROM builds WHERE match_id = ?1", [match_id])?;
         {
             let mut st = tx.prepare("INSERT INTO bans(match_id, champion_id) VALUES(?1, ?2)")?;
             for c in banned {
@@ -352,6 +354,9 @@ impl Repo {
                 if last {
                     // Builds left without a match row.
                     tx.execute("DELETE FROM builds WHERE patch = ?1", [p])?;
+                    for table in ["live_picks", "live_bans", "live_duos"] {
+                        tx.execute(&format!("DELETE FROM {table} WHERE patch = ?1"), [p])?;
+                    }
                 }
                 tx.commit()?;
                 if last {

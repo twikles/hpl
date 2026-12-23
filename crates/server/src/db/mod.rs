@@ -24,6 +24,8 @@ mod season;
 mod summaries;
 mod tierlist_rows;
 #[cfg(test)]
+mod totals_tests;
+#[cfg(test)]
 mod work_tests;
 
 pub use averages_rows::AverageSums;
