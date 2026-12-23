@@ -8,6 +8,15 @@ use std::time::Duration;
 
 use hpl_shared::{Recording, RecordingState};
 
+#[cfg(windows)]
+mod capture;
+#[cfg(windows)]
+pub use capture::{free_bytes, Recorder};
+#[cfg(not(windows))]
+mod unsupported;
+#[cfg(not(windows))]
+pub use unsupported::{free_bytes, Recorder};
+
 /// Length of one file: a crash loses at most this much.
 pub const SEGMENT: Duration = Duration::from_secs(5 * 60);
 pub const FRAMES_PER_SECOND: u32 = 30;
