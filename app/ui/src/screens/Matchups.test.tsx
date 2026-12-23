@@ -224,3 +224,43 @@ describe("duels élargis", () => {
     expect(await screen.findByText("Aucun adversaire n'atteint 50 parties.")).toBeInTheDocument();
   });
 });
+
+describe("duel ouvert depuis la recherche (J4-02)", () => {
+  const search = async (text: string) => {
+    await userEvent.keyboard("{Control>}k{/Control}");
+    const box = screen.getByRole("combobox", { name: "Recherche un joueur ou un champion" });
+    await userEvent.clear(box);
+    await userEvent.type(box, text);
+    await userEvent.keyboard("{Enter}");
+  };
+  const slot = (which: "Champion" | "Adversaire") => screen.getByRole("button", { name: new RegExp(`^${which} :`) });
+
+  it("ouvre Duels avec les deux champions ; précédent et suivant les retrouvent", async () => {
+    await open();
+    await search("ahri vs jinx");
+    expect(slot("Champion")).toHaveAccessibleName("Champion : Ahri");
+    expect(slot("Adversaire")).toHaveAccessibleName("Adversaire : Jinx");
+    await search("aatrox thresh");
+    expect(slot("Champion")).toHaveAccessibleName("Champion : Aatrox");
+    expect(slot("Adversaire")).toHaveAccessibleName("Adversaire : Thresh");
+    await userEvent.click(screen.getByRole("button", { name: "Écran précédent" }));
+    expect(slot("Champion")).toHaveAccessibleName("Champion : Ahri");
+    expect(slot("Adversaire")).toHaveAccessibleName("Adversaire : Jinx");
+    await userEvent.click(screen.getByRole("button", { name: "Écran suivant" }));
+    expect(slot("Adversaire")).toHaveAccessibleName("Adversaire : Thresh");
+  });
+
+  it("changer d'adversaire sur l'écran ne crée pas d'étape d'historique mais est retenu", async () => {
+    await open();
+    await search("ahri vs jinx");
+    await userEvent.click(within(await screen.findByRole("list", { name: "Duels connus" })).getByRole("button", { name: /Thresh/ }));
+    await search("aatrox thresh");
+    await userEvent.click(screen.getByRole("button", { name: "Écran précédent" }));
+    expect(slot("Champion")).toHaveAccessibleName("Champion : Ahri");
+    expect(slot("Adversaire")).toHaveAccessibleName("Adversaire : Thresh");
+    // Une étape de plus en arrière précède le duel : pas l'ancien adversaire.
+    await userEvent.click(screen.getByRole("button", { name: "Écran précédent" }));
+    expect(screen.queryByRole("button", { name: "Adversaire : Jinx" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Champion : Ahri" })).toBeNull();
+  });
+});

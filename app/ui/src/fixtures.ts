@@ -440,9 +440,9 @@ export function sampleTimeline(): MatchTimeline {
     kills: ten.map((i) => ten.map((j) => (i < 5 === j < 5 ? 0 : (i + 2 * j) % 3))),
     executions: ten.map((i) => (i === 7 ? 1 : 0)),
     items: ten.map((i) => [
-      { atMs: 15_000 + i * 1000, itemId: 1055, sold: false },
-      { atMs: 400_000 + i * 1000, itemId: 3006, sold: false },
-      { atMs: 900_000 + i * 1000, itemId: 1055, sold: true },
+      { atMs: 15_000 + i * 1000, itemId: 1058, sold: false },
+      { atMs: 400_000 + i * 1000, itemId: 3020, sold: false },
+      { atMs: 900_000 + i * 1000, itemId: 1058, sold: true },
     ]),
   };
 }

@@ -7,9 +7,16 @@ import { sameId } from "./recent";
 
 export type PlayerSource = "typed" | "friend" | "recent" | "ladder";
 
+export interface Named {
+  championId: number;
+  name: string;
+}
+
 export type SearchResult =
   | { kind: "player"; source: PlayerSource; id: RiotId; entry?: LadderEntry }
-  | { kind: "champion"; championId: number; name: string };
+  | { kind: "champion"; championId: number; name: string }
+  /** Deux champions saisis ensemble : « yone vs ahri ». */
+  | { kind: "duel"; mine: Named; theirs: Named };
 
 export const CHAMPION_LIMIT = 8;
 export const LADDER_LIMIT = 6;
@@ -19,7 +26,7 @@ export type Category = (typeof CATEGORIES)[number];
 
 /** Section d'un résultat : mes joueurs, les champions, les joueurs du classement. */
 export const categoryOf = (r: SearchResult): Exclude<Category, "all"> =>
-  r.kind === "champion" ? "champions" : r.source === "ladder" ? "ranked" : "players";
+  r.kind !== "player" ? "champions" : r.source === "ladder" ? "ranked" : "players";
 
 /** Minuscules sans accents. */
 const fold = (s: string) => s.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
@@ -34,6 +41,43 @@ function championScore(name: string, needle: string): number | null {
   const words = fold(name).split(/\s+/);
   if (words.some((_, i) => i > 0 && squash(words.slice(i).join(" ")).startsWith(needle))) return 2;
   return full.includes(needle) ? 3 : null;
+}
+
+/** Mots qui séparent les deux champions d'un duel. */
+const VERSUS = /^(vs\.?|versus|contre)$/i;
+
+/** Le champion qu'un bout de saisie désigne sans ambiguïté : nom exact, ou début d'au moins trois lettres. */
+function sided(words: string[], champions: readonly Named[]): (Named & { score: number }) | null {
+  const needle = squash(words.join(" "));
+  if (!needle) return null;
+  const found = champions
+    .flatMap((c) => {
+      const score = championScore(c.name, needle);
+      return score === 0 || (score === 1 && needle.length >= 3) ? [{ ...c, score }] : [];
+    })
+    .sort((a, b) => a.score - b.score || a.name.localeCompare(b.name, "fr"));
+  return found[0] ?? null;
+}
+
+/** « yone ahri » ou « yone vs ahri » : mon champion puis l'adversaire. */
+function duelOf(query: string, champions: readonly Named[]): SearchResult | null {
+  if (query.includes("#")) return null;
+  const words = query.trim().split(/\s+/);
+  const versus = words.findIndex((w) => VERSUS.test(w));
+  const cuts: [string[], string[]][] =
+    versus >= 0 ? [[words.slice(0, versus), words.slice(versus + 1)]] : words.slice(1).map((_, i) => [words.slice(0, i + 1), words.slice(i + 1)]);
+  // Sans « vs », une saisie qui est déjà un champion (« Miss Fortune ») n'est pas un duel.
+  if (versus < 0 && champions.some((c) => (championScore(c.name, squash(query)) ?? 9) <= 2)) return null;
+  let best: { duel: SearchResult; score: number } | null = null;
+  for (const [left, right] of cuts) {
+    const mine = sided(left, champions);
+    const theirs = sided(right, champions);
+    if (!mine || !theirs || mine.championId === theirs.championId) continue;
+    const score = mine.score + theirs.score;
+    const named = (c: Named) => ({ championId: c.championId, name: c.name });
+    if (!best || score < best.score) best = { duel: { kind: "duel", mine: named(mine), theirs: named(theirs) }, score };
+  }
+  return best?.duel ?? null;
 }
 
 interface Query {
@@ -69,10 +113,12 @@ export function searchResults({ query, catalog, recent, friends = [], ladder = [
   }
 
   if (!needle) return players;
-  const champions = Object.entries(catalog?.championNames ?? {})
-    .flatMap(([id, name]) => {
+  const roster = Object.entries(catalog?.championNames ?? {}).map(([id, name]) => ({ championId: Number(id), name }));
+  const duel = duelOf(query, roster);
+  const champions = roster
+    .flatMap(({ championId, name }) => {
       const score = championScore(name, needle);
-      return score === null ? [] : [{ score, championId: Number(id), name }];
+      return score === null ? [] : [{ score, championId, name }];
     })
     .sort((a, b) => a.score - b.score || a.name.localeCompare(b.name, "fr"))
     .slice(0, CHAMPION_LIMIT)
@@ -85,5 +131,5 @@ export function searchResults({ query, catalog, recent, friends = [], ladder = [
     if (!squash(`${id.gameName}#${id.tagLine}`).includes(needle) || players.some((p) => sameId(p.id, id))) continue;
     ranked.push({ kind: "player", source: "ladder", id, entry });
   }
-  return [...players, ...champions, ...ranked];
+  return [...players, ...(duel ? [duel] : []), ...champions, ...ranked];
 }
