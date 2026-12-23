@@ -50,7 +50,7 @@ function Row({ game, catalog, compact }: { game: ProBuild; catalog: Catalog | nu
         <span className="pro-name">
           <strong title={`${game.player} · ${game.team}`}>{game.player}</strong>
           {game.probable && (
-            <span className="pro-flag" title={t("pro.probableWhy")}>
+            <span className={compact ? "pro-flag sr-only" : "pro-flag"} title={t("pro.probableWhy")}>
               {t("pro.probable")}
               <span className="sr-only"> : {t("pro.probableWhy")}</span>
             </span>
@@ -58,7 +58,7 @@ function Row({ game, catalog, compact }: { game: ProBuild; catalog: Catalog | nu
         </span>
         <small>
           <span>{since(game.playedAtMs, Date.now())}</span>
-          <span className={game.win ? "pro-win" : "pro-loss"}>{game.win ? t("pro.win") : t("pro.loss")}</span>
+          <span className={compact ? "sr-only" : game.win ? "pro-win" : "pro-loss"}>{game.win ? t("pro.win") : t("pro.loss")}</span>
           {!compact && <span>{game.region.toUpperCase()}</span>}
         </small>
       </span>
@@ -148,13 +148,15 @@ export default function ProBuilds({ championId, role, catalog, compact = false }
     <section className={compact ? "pro compact" : "pro"} aria-label={t("pro.title")}>
       <div className="pro-head">
         <h3>{t("pro.title")}</h3>
-        <div className="pro-regions" role="group" aria-label={t("pro.region")}>
-          {REGIONS.map((r) => (
-            <button key={r.label} type="button" aria-pressed={region === r.value} onClick={() => setRegion(r.value)}>
-              {r.label}
-            </button>
-          ))}
-        </div>
+        {!compact && (
+          <div className="pro-regions" role="group" aria-label={t("pro.region")}>
+            {REGIONS.map((r) => (
+              <button key={r.label} type="button" aria-pressed={region === r.value} onClick={() => setRegion(r.value)}>
+                {r.label}
+              </button>
+            ))}
+          </div>
+        )}
       </div>
       {load.status === "loading" && (
         <div className="pro-loading" role="status" aria-label={t("pro.loading")}>
@@ -189,7 +191,7 @@ export default function ProBuilds({ championId, role, catalog, compact = false }
               ))}
             </ul>
           )}
-          {load.data.games.some((g) => g.probable) && <p className="pro-legend">{t("pro.probableLegend")}</p>}
+          {!compact && load.data.games.some((g) => g.probable) && <p className="pro-legend">{t("pro.probableLegend")}</p>}
           <Source source={load.data.source} />
         </>
       )}

@@ -97,7 +97,7 @@ export const fr = {
   "champion.games": "Parties analysées",
   "champion.reliability": "Fiabilité de l'échantillon",
   "runes.aria": "Runes",
-  "runes.title": "Page de runes recommandée",
+  "runes.title": "Runes",
   "runes.meta": "{wr} WR · jouée {share} du temps",
   "runes.previousPatch": "Stats du patch précédent",
   "runes.lowData": "Peu de données",

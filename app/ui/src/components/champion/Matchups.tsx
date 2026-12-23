@@ -7,7 +7,7 @@ import type { MatchupsResponse } from "../../generated/MatchupsResponse";
 import { t, type TKey, LOCALE, numberFormat, plural } from "../../i18n";
 import { championImage, championName } from "../../profile-format";
 import Art from "../home/dash/Art";
-import { splashOf } from "../home/dash/dash-data";
+import { portraitOf } from "../home/dash/dash-data";
 
 const signed = numberFormat({ style: "percent", minimumFractionDigits: 1, maximumFractionDigits: 1, signDisplay: "exceptZero" });
 /** Écart à l'équilibre : 0,56 → « +6,0 % ». */
@@ -95,7 +95,7 @@ export default function Matchups({ name, duels, synergies, catalog, onChampion }
         <li key={c.id}>
           <button type="button" onClick={() => onChampion(c.id)}>
             <span className="cp-art">
-              <Art src={splashOf(catalog, c.id, "")} />
+              <Art src={portraitOf(catalog, c.id, "")} />
               {!championImage(catalog, c.id, "") && <span aria-hidden="true" />}
             </span>
             {duels && !allies && <span className="cp-lane-tag">{ROLE_LABEL[duels.role]}</span>}

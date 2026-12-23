@@ -85,7 +85,7 @@ export const en: Record<keyof typeof fr, string> = {
   "champion.games": "Games analysed",
   "champion.reliability": "Sample reliability",
   "runes.aria": "Runes",
-  "runes.title": "Recommended rune page",
+  "runes.title": "Runes",
   "runes.meta": "{wr} WR · played {share} of the time",
   "runes.previousPatch": "Stats from the previous patch",
   "runes.lowData": "Little data",

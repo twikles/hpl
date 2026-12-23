@@ -1,5 +1,5 @@
 import { forwardRef, Fragment } from "react";
-import { initials, nameOr, pct } from "../../format";
+import { initials, nameOr, pct0 as pct } from "../../format";
 import type { AppState } from "../../generated/AppState";
 import type { Catalog } from "../../generated/Catalog";
 import type { ChampionDetails } from "../../generated/ChampionDetails";
@@ -49,13 +49,12 @@ const Loadout = forwardRef<HTMLElement, Props>(function Loadout({ state, stats, 
   const completed = situational.slice(0, COMPLETED);
   const others = situational.slice(COMPLETED);
 
-  const cell = (id: number, note?: string | null, extra?: string | null) => (
+  const cell = (id: number, note?: string | null) => (
     <>
       <ItemIcon id={id} catalog={known} />
       {/* Le bouton porte déjà le nom ; ce texte sert à la recherche dans la page. */}
       <span className="sr-only" aria-hidden="true">{item(id)}</span>
       {note && <small>{note}</small>}
-      {extra && <small>{extra}</small>}
     </>
   );
 
@@ -83,7 +82,7 @@ const Loadout = forwardRef<HTMLElement, Props>(function Loadout({ state, stats, 
           <span key={id} title={nameOr(labels?.spellNames, id)}>
             <GameIcon src={labels?.spellIcons?.[id]} fallback={<span className="sx-noimg">{initials(nameOr(labels?.spellNames, id))}</span>} />
             <span className="sr-only">{nameOr(labels?.spellNames, id)}</span>
-            <kbd>{i === 0 ? "D" : "F"}</kbd>
+            <kbd className="sr-only">{i === 0 ? "D" : "F"}</kbd>
           </span>
         ))}
         <button type="button" aria-label={t("draft.swap")} title={t("draft.swap")} disabled={flashKey === null} onClick={onSwap}>
@@ -94,29 +93,16 @@ const Loadout = forwardRef<HTMLElement, Props>(function Loadout({ state, stats, 
         <h3>{t("draft.items")}</h3>
         <Imported on={lastImport?.result.items === "ok"} />
       </header>
-      {/* Départ et bottes côte à côte : la colonne tient dans la hauteur. */}
-      <div className="sx-start">
-        <div>
-          <h4>{t("build.start")}</h4>
-          <ul className="sx-items">
-            {stats.startItems.value.map((id, i) => (
-              <li key={i}>{cell(id)}</li>
-            ))}
-          </ul>
-        </div>
-        {stats.boots && (
-          <div>
-            <h4>{t("champpage.boots")}</h4>
-            <ul className="sx-items">
-              <li>{cell(stats.boots.value)}</li>
-            </ul>
-          </div>
-        )}
-      </div>
+      <h4>{t("build.start")}</h4>
+      <ul className="sx-items start">
+        {stats.startItems.value.map((id, i) => (
+          <li key={i}>{cell(id)}</li>
+        ))}
+      </ul>
       <h4>{t("build.core")}</h4>
       <ol className="sx-items path" aria-label={t("build.core")}>
-        {stats.coreItems.value.map((id, i) => (
-          <li key={id}>{cell(id, stats.coreTimingsMin[i] !== undefined ? t("build.minutes", { n: stats.coreTimingsMin[i]! }) : null, share(id))}</li>
+        {stats.coreItems.value.map((id) => (
+          <li key={id}>{cell(id)}</li>
         ))}
       </ol>
       {(

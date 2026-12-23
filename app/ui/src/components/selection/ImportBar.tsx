@@ -17,7 +17,7 @@ function LastImportLine({ last }: { last: LastImport }) {
   const r = last.result;
   return (
     <div className="last" role="status">
-      <span>{t("runes.lastImport", { ago: ago(last.atMs, now) })}</span>
+      <span className="sr-only">{t("runes.lastImport", { ago: ago(last.atMs, now) })}</span>
       <span className="sr-only">{t("runes.importSummary", { runes: mark(r.runes), spells: mark(r.spells), items: mark(r.items) })}</span>
       {r.runesError && <span className="import-why">{t("runes.why", { reason: r.runesError })}</span>}
       {r.spellsError && <span className="import-why">{t("runes.whySpells", { reason: r.spellsError })}</span>}
@@ -45,14 +45,12 @@ interface Props {
   last: LastImport | null;
   /** Import impossible : pas encore de stats. */
   blocked: boolean;
-  autoImport: boolean | null;
-  onAutoImport(v: boolean): void;
   importing: boolean;
   failed: boolean;
   onImport(): void;
 }
 
-export default function ImportBar({ last, blocked, autoImport, onAutoImport, importing, failed, onImport }: Props) {
+export default function ImportBar({ last, blocked, importing, failed, onImport }: Props) {
   const fresh = useFreshImport(last);
   return (
     <div className="sx-import">
@@ -70,10 +68,6 @@ export default function ImportBar({ last, blocked, autoImport, onAutoImport, imp
           {importing && <span className="import-progress" aria-hidden="true" />}
         </button>
       )}
-      <label className="check">
-        <input type="checkbox" checked={autoImport ?? false} disabled={autoImport === null} onChange={(e) => onAutoImport(e.target.checked)} />
-        {t("runes.autoImport")}
-      </label>
       {/* Ligne d'état à hauteur fixe : pas de saut de mise en page pendant l'import. */}
       {blocked || importing || failed ? (
         <div className="last">
