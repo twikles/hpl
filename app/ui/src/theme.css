@@ -2673,7 +2673,7 @@ circle[pathLength="100"] { animation: arc 400ms var(--ease) backwards; }
 .slow-note { position: fixed; top: 8px; left: 50%; z-index: 60; display: flex; align-items: center; gap: 10px; padding: 6px 12px; border: 1px solid var(--line2); border-radius: 8px; background: var(--panel); translate: -50% 0; font-size: 12px; }
 
 /* Sélection : entrée de l'écran, champion verrouillé, à toi de jouer. */
-.page.selection > :not(.sr-only) { animation: rise var(--d-open) var(--ease) backwards; }
+.page.selection > * { animation: rise var(--d-open) var(--ease) backwards; }
 .sx-card:not(.empty):not(.hovering) > img { animation: lock-in var(--d-open) var(--ease) backwards; }
 .sx-team li.turn .sx-card { border-color: #fcce81; box-shadow: 0 0 0 2px #fcce81; }
 .sx-team li.turn .sx-card::after { content: ""; position: absolute; inset: 0; background: #fcce81; opacity: 0; pointer-events: none; animation: turn-once 400ms var(--ease); }
