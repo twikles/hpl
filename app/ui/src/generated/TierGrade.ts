@@ -3,4 +3,4 @@
 /**
  * Rang d'un champion dans sa liste (rôle × tranche), du meilleur au moins bon.
  */
-export type TierGrade = "S" | "A" | "B" | "C" | "D";
+export type TierGrade = "S+" | "S" | "A" | "B" | "C" | "D";

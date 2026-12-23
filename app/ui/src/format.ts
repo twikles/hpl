@@ -160,3 +160,7 @@ export function bracketTag(b: Bracket, max?: Tier | null): string {
     : (BRACKET_OPTIONS.find((o) => o.value === b)?.label ?? b);
   return label.toLocaleLowerCase(LOCALE);
 }
+
+/** Sous ce nombre de parties, un winrate ne se colore ni en bien ni en mal. */
+export const MIN_TONED_GAMES = 50;
+export const toned = (games: number): boolean => games >= MIN_TONED_GAMES;

@@ -29,7 +29,8 @@ describe("Page champion : âmes de dragon", () => {
     const fire = within(box).getByRole("row", { name: /Infernale/ });
     expect(fire).toHaveTextContent(/84,8\s% · 46 parties/);
     expect(fire).toHaveTextContent(/22,0\s% · 41 parties/);
-    expect(within(fire).getByText(/22,0/)).toHaveClass("low");
+    // 41 parties : sous le seuil des 50, le taux reste neutre.
+    expect(within(fire).getByText(/22,0/)).not.toHaveClass("low");
     expect(within(box).getByRole("row", { name: /Hextech/ })).toHaveTextContent("moins de 30 parties");
     expect(bridge.getChampionSouls).toHaveBeenLastCalledWith(103, "mid", "DIAMOND", null);
   });

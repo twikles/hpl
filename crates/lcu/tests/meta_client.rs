@@ -810,3 +810,21 @@ async fn loading_screen_is_read_and_an_older_server_is_not_found() {
         ProfileErrorKind::NotFound
     );
 }
+
+#[tokio::test]
+async fn the_tier_list_asks_for_the_s_plus_grade() {
+    let server = MockServer::start().await;
+    let mut body = tierlist();
+    body.entries = Vec::new();
+    Mock::given(method("GET"))
+        .and(path("/v1/tierlist"))
+        .and(query_param("splus", "1"))
+        .respond_with(ResponseTemplate::new(200).set_body_json(body))
+        .expect(1)
+        .mount(&server)
+        .await;
+    client(&server.uri(), "")
+        .tierlist(None, None, None, None, false, None)
+        .await
+        .unwrap();
+}

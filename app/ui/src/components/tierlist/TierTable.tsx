@@ -1,5 +1,5 @@
 import type { Catalog } from "../../generated/Catalog";
-import { count, pct, ROLE_LABEL } from "../../format";
+import { count, pct, ROLE_LABEL, toned } from "../../format";
 import { t, type TKey } from "../../i18n";
 import { championImage } from "../../profile-format";
 import Grade from "../page/Grade";
@@ -28,11 +28,11 @@ interface Props {
   onChampion(id: number): void;
 }
 
-function Delta({ value }: { value: number | null | undefined }) {
+function Delta({ value, games }: { value: number | null | undefined; games: number }) {
   if (value == null || value === 0) return null;
   const up = value > 0;
   return (
-    <span className={`tl-delta ${up ? "up" : "down"}`}>
+    <span className={toned(games) ? `tl-delta ${up ? "up" : "down"}` : "tl-delta"}>
       <span className="sr-only">{up ? t("tierlist.up") : t("tierlist.down")}</span> {deltaPoints(value)}
     </span>
   );
@@ -100,8 +100,8 @@ export default function TierTable({ rows, catalog, sort, onSort, hasPrevious, on
                   <Grade grade={e.grade} />
                 </td>
                 <td className="c-wr">
-                  <span className={e.winRate < 0.5 ? "tl-wr low" : "tl-wr"}>{pct(e.winRate)}</span>
-                  {hasPrevious && <Delta value={e.winRateDelta} />}
+                  <span className={e.winRate < 0.5 && toned(e.games) ? "tl-wr low" : "tl-wr"}>{pct(e.winRate)}</span>
+                  {hasPrevious && <Delta value={e.winRateDelta} games={e.games} />}
                 </td>
                 <td className="c-pick">{pct(e.pickRate)}</td>
                 <td className="c-games">{count(e.games)}</td>
