@@ -6,7 +6,7 @@
 //! Tout échec (hors ligne, GitHub indisponible…) est journalisé et reste
 //! silencieux : une vérification ne doit jamais bloquer ni faire planter HPL.
 
-use hpl_lcu::update::{busy, check_due, client_busy, UpdateStore};
+use hpl_lcu::update::{busy, check_due, client_busy, install_blocked, UpdateStore};
 use hpl_lcu::{discover_credentials, ensure_crypto_provider, LcuClient};
 use hpl_shared::{Language, NativeText, UpdateMode};
 use serde::Serialize;
@@ -159,6 +159,12 @@ fn found(app: &AppHandle) -> Option<UpdateInfo> {
     found.clone()
 }
 
+/// Partie en cours : ni installation ni redémarrage.
+async fn in_game(app: &AppHandle) -> bool {
+    let phase = app.state::<crate::Core>().state.borrow().phase.clone();
+    install_blocked(&phase, false) || install_blocked(&phase, game_running().await)
+}
+
 /// Commande : cherche une mise à jour. Si elle existe, prévient aussi l'UI.
 #[tauri::command]
 pub async fn check_update(app: AppHandle) -> Result<Option<UpdateInfo>, String> {
@@ -189,6 +195,10 @@ pub async fn install_update(app: AppHandle) -> Result<(), String> {
         tracing::warn!("installation de la mise à jour : {e}");
         user_message(&e, language)
     };
+    let busy_message = || language.text(NativeText::UpdateInGame).to_string();
+    if in_game(&app).await {
+        return Err(busy_message());
+    }
     let update = fetch(&app, None)
         .await
         .map_err(fail)?
@@ -197,6 +207,14 @@ pub async fn install_update(app: AppHandle) -> Result<(), String> {
         Some(bytes) => bytes,
         None => update.download(|_, _| {}, || {}).await.map_err(fail)?,
     };
+    // Le téléchargement a pu durer jusqu'à la partie suivante : la version
+    // reste gardée pour après.
+    if in_game(&app).await {
+        if let Err(e) = store(&app).save_pending(&update.version, &package) {
+            tracing::warn!("mise à jour non gardée : {e}");
+        }
+        return Err(busy_message());
+    }
     install(&app, update, &package, true, true, false).map_err(fail)?;
     app.restart()
 }
