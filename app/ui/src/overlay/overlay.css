@@ -80,3 +80,8 @@ html.ov-root #root {
 .ov-face { width: 22px; height: 22px; border-radius: 50%; border: 1px solid var(--line2); background: var(--cell); }
 .ov-diff { font-weight: 700; color: #9fd8a8; }
 .ov-diff.ov-behind { color: #f0a5a5; }
+.ov-order { font-weight: 700; color: var(--text2); }
+.ov-skills { display: flex; gap: 6px; }
+.ov-skill { flex: 1; display: grid; place-items: center; height: 30px; border-radius: 8px; border: 1px solid var(--line2); background: var(--cell); font-weight: 700; color: var(--muted); }
+.ov-skill.ov-soon { border-color: var(--acc); color: var(--acc); }
+.ov-skill.ov-up { background: var(--acc); border-color: var(--acc); color: var(--on-acc); box-shadow: 0 0 10px var(--acc-35); }

@@ -2,6 +2,7 @@
 import type { OverlayCounter } from "./OverlayCounter";
 import type { OverlayItem } from "./OverlayItem";
 import type { OverlayMatchup } from "./OverlayMatchup";
+import type { OverlaySkills } from "./OverlaySkills";
 
 export type OverlayState = { championName: string, 
 /**
@@ -12,4 +13,4 @@ start: Array<OverlayItem>, build: Array<OverlayItem>, counters: Array<OverlayCou
  * Or qui manque pour le prochain objet du build (composants possédés
  * déduits) ; `null` sans prochain objet ou sans prix.
  */
-missingGold: number | null, matchups: Array<OverlayMatchup>, };
+missingGold: number | null, matchups: Array<OverlayMatchup>, skills: OverlaySkills | null, };

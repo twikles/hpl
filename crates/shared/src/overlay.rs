@@ -3,7 +3,7 @@
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
-use crate::Role;
+use crate::{Role, Skill};
 
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Eq, TS)]
 #[serde(rename_all = "camelCase")]
@@ -42,6 +42,18 @@ pub struct OverlayMatchup {
     pub mine: bool,
 }
 
+/// Ordre des compétences d'après les stats du serveur.
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Eq, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export, export_to = "../../../app/ui/src/generated/")]
+pub struct OverlaySkills {
+    pub max_order: [Skill; 3],
+    /// La prochaine compétence à prendre ; `null` après le niveau 18.
+    pub next: Option<Skill>,
+    /// Un point est disponible maintenant.
+    pub ready: bool,
+}
+
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Eq, Default, TS)]
 #[serde(rename_all = "camelCase")]
 #[ts(export, export_to = "../../../app/ui/src/generated/")]
@@ -55,4 +67,5 @@ pub struct OverlayState {
     /// déduits) ; `null` sans prochain objet ou sans prix.
     pub missing_gold: Option<u32>,
     pub matchups: Vec<OverlayMatchup>,
+    pub skills: Option<OverlaySkills>,
 }
