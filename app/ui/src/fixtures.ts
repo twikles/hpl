@@ -290,6 +290,7 @@ const ITEMS: [number, string][] = [
 ];
 
 export const sampleCatalog = (): Catalog => ({
+  championStats: {},
   language: "fr",
   version: VERSION,
   championNames: Object.fromEntries(CHAMPIONS.map(([id, , n]) => [id, n])),
