@@ -94,6 +94,10 @@ describe("menu", () => {
 });
 
 describe("player profile rows", () => {
+  it("shares the width with the records column instead of stretching the rows", () => {
+    expect(rules(".pcols")).toContain("grid-template-columns: minmax(500px, 1fr) minmax(0, 1fr)");
+  });
+
   it("writes a defeat with the same contrast as a win: the red background is enough", () => {
     expect(rules(".dmatch.loss")).toContain("color: var(--text)");
     expect(rules(".pmatch.loss")).toContain("color: var(--text)");

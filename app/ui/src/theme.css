@@ -2073,7 +2073,7 @@ button.gd-name:hover { color: var(--acc); }
 .pmain, .pside, .pmid { display: flex; flex-direction: column; gap: 9px; min-width: 0; }
 .pfilters { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px; }
 .pgrid .dhero { flex: none; min-height: 250px; justify-content: space-between; }
-.pcols { display: grid; grid-template-columns: minmax(0, 560fr) minmax(0, 300fr); gap: 9px; align-items: start; }
+.pcols { display: grid; grid-template-columns: minmax(500px, 1fr) minmax(0, 1fr); gap: 9px; align-items: start; }
 
 .phist-scroll { padding: 5px; }
 .phist ul { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 5px; }
