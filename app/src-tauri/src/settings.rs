@@ -1,6 +1,7 @@
 //! Persistance des réglages : `settings.json` dans le dossier de config de l'app.
 
 use hpl_shared::Settings;
+use std::io::Write;
 use std::path::Path;
 
 const FILE: &str = "settings.json";
@@ -20,30 +21,13 @@ pub fn normalize(mut settings: Settings) -> Settings {
     settings
 }
 
-/// Lit les réglages ; `Settings::default()` si le fichier manque ou est invalide.
+/// Lit les réglages (voir [`hpl_lcu::local_data::read_settings`]).
 /// Les anciens réglages (`my_riot_id` seul) gagnent leur premier compte lié.
 pub fn load(dir: &Path) -> Settings {
-    let mut settings = read(dir);
+    let mut settings = hpl_lcu::local_data::read_settings(dir);
     settings.migrate_accounts();
     settings.migrate_server_url();
     settings
-}
-
-fn read(dir: &Path) -> Settings {
-    let path = dir.join(FILE);
-    let text = match std::fs::read_to_string(&path) {
-        Ok(t) => t,
-        Err(e) => {
-            if e.kind() != std::io::ErrorKind::NotFound {
-                tracing::warn!("lecture de {} impossible : {e}", path.display());
-            }
-            return Settings::default();
-        }
-    };
-    serde_json::from_str(&text).unwrap_or_else(|e| {
-        tracing::warn!("{} invalide, réglages par défaut : {e}", path.display());
-        Settings::default()
-    })
 }
 
 /// Écrit les réglages (crée le dossier au besoin).
@@ -53,7 +37,11 @@ pub fn save(dir: &Path, settings: &Settings) -> Result<(), SettingsError> {
     std::fs::create_dir_all(dir)?;
     let json = serde_json::to_string_pretty(settings)?;
     let tmp = dir.join(format!("{FILE}.tmp"));
-    std::fs::write(&tmp, json)?;
+    let mut file = std::fs::File::create(&tmp)?;
+    file.write_all(json.as_bytes())?;
+    // Sans quoi une coupure peut laisser un fichier vide après le renommage.
+    file.sync_all()?;
+    drop(file);
     std::fs::rename(&tmp, dir.join(FILE))?;
     Ok(())
 }

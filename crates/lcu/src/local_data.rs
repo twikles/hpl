@@ -3,18 +3,90 @@
 use std::io;
 use std::path::{Path, PathBuf};
 
+use hpl_shared::Settings;
+use serde_json::{Map, Value};
+
 /// Préfixes des fichiers des magasins locaux (notes, amis, collection).
-const STORES: [&str; 3] = ["notes.", "friends.", "collection."];
+const STORES: [&str; 4] = ["notes.", "friends.", "collection.", "settings.corrupt-"];
 
 /// Argument WebView2 qui coupe l'accélération matérielle.
 const NO_GPU: &str = "--disable-gpu";
 
+const SETTINGS: &str = "settings.json";
+/// Copies gardées d'un fichier de réglages illisible ; au-delà, plus de copie.
+const SETTINGS_BACKUPS: u32 = 20;
+
+/// Lit `settings.json` ; les réglages par défaut s'il manque. S'il est abîmé
+/// ou porte une valeur inconnue (version plus récente), il est copié à côté et
+/// tout ce qui se lit est gardé : la clé et les comptes ne sont pas perdus.
+pub fn read_settings(dir: &Path) -> Settings {
+    let path = dir.join(SETTINGS);
+    let bytes = match std::fs::read(&path) {
+        Ok(bytes) => bytes,
+        Err(e) => {
+            if e.kind() != io::ErrorKind::NotFound {
+                tracing::warn!("lecture des réglages impossible : {e}");
+            }
+            return Settings::default();
+        }
+    };
+    // Some Windows editors add a byte order mark.
+    let json = bytes.strip_prefix(b"\xEF\xBB\xBF").unwrap_or(&bytes);
+    match serde_json::from_slice(json) {
+        Ok(settings) => settings,
+        Err(e) => {
+            // Le message ne cite pas le contenu : la clé n'entre pas au journal.
+            tracing::warn!("réglages illisibles (ligne {}), copie gardée", e.line());
+            let copy = (1..=SETTINGS_BACKUPS)
+                .map(|n| dir.join(format!("settings.corrupt-{n}.json")))
+                .find(|p| !p.exists());
+            if let Some(Err(e)) = copy.map(|to| std::fs::write(to, &bytes)) {
+                tracing::warn!("copie des réglages impossible : {e}");
+            }
+            serde_json::from_slice(json)
+                .ok()
+                .and_then(recovered)
+                .unwrap_or_default()
+        }
+    }
+}
+
+/// Les valeurs de `read` reprises une à une sur les réglages par défaut, les
+/// listes élément par élément ; celles qui ne se lisent pas sont laissées.
+fn recovered(read: Map<String, Value>) -> Option<Settings> {
+    let Value::Object(mut kept) = serde_json::to_value(Settings::default()).ok()? else {
+        return None;
+    };
+    let readable = |m: &Map<String, Value>| {
+        serde_json::from_value::<Settings>(Value::Object(m.clone())).is_ok()
+    };
+    for (name, value) in read {
+        let before = kept.clone();
+        kept.insert(name.clone(), value.clone());
+        if readable(&kept) {
+            continue;
+        }
+        kept = before;
+        let Value::Array(items) = value else { continue };
+        let mut list = Vec::new();
+        for item in items {
+            let mut trial = kept.clone();
+            trial.insert(name.clone(), Value::Array(vec![item.clone()]));
+            if readable(&trial) {
+                list.push(item);
+            }
+        }
+        kept.insert(name, Value::Array(list));
+    }
+    serde_json::from_value(Value::Object(kept)).ok()
+}
+
 /// Le réglage « accélération matérielle », lu avant la création de la fenêtre.
 /// Fichier absent ou illisible : activée, comme les réglages par défaut.
 pub fn hardware_acceleration(config_dir: &Path) -> bool {
-    std::fs::read_to_string(config_dir.join("settings.json"))
+    std::fs::read_to_string(config_dir.join(SETTINGS))
         .ok()
-        .and_then(|text| serde_json::from_str::<hpl_shared::Settings>(&text).ok())
+        .and_then(|text| serde_json::from_str::<Settings>(&text).ok())
         .is_none_or(|s| s.hardware_acceleration)
 }
 
@@ -183,5 +255,47 @@ mod tests {
         let logs = Dir::new();
         let err = export_logs(&logs.0, &logs.0, 1).unwrap_err();
         assert_eq!(err.kind(), io::ErrorKind::NotFound);
+    }
+}
+
+#[cfg(test)]
+mod recovery_tests {
+    use super::*;
+    use hpl_shared::{Settings, UpdateMode};
+
+    #[test]
+    fn one_odd_value_keeps_every_other_setting_and_the_file_is_kept_aside() {
+        let dir = tempfile::tempdir().unwrap();
+        let mine = Settings {
+            access_key: "k".into(),
+            server_url: "http://nas".into(),
+            auto_import: false,
+            ..Settings::default()
+        };
+        let mut json = serde_json::to_value(&mine).unwrap();
+        json["updateMode"] = "from_a_newer_version".into();
+        std::fs::write(dir.path().join("settings.json"), json.to_string()).unwrap();
+        let read = read_settings(dir.path());
+        assert_eq!(read.access_key, "k");
+        assert_eq!(read.server_url, "http://nas");
+        assert!(!read.auto_import);
+        assert_eq!(read.update_mode, UpdateMode::default());
+        let aside = dir.path().join("settings.corrupt-1.json");
+        assert!(aside.is_file());
+        // A second launch does not overwrite an earlier copy.
+        std::fs::write(dir.path().join("settings.json"), "").unwrap();
+        assert_eq!(read_settings(dir.path()), Settings::default());
+        assert!(dir.path().join("settings.corrupt-2.json").is_file());
+        assert!(std::fs::read_to_string(aside).unwrap().contains("newer"));
+    }
+
+    #[test]
+    fn a_good_or_missing_file_leaves_no_copy() {
+        let dir = tempfile::tempdir().unwrap();
+        assert_eq!(read_settings(dir.path()), Settings::default());
+        let json = serde_json::to_string(&Settings::default()).unwrap();
+        std::fs::write(dir.path().join("settings.json"), json).unwrap();
+        read_settings(dir.path());
+        assert_eq!(std::fs::read_dir(dir.path()).unwrap().count(), 1);
     }
 }
