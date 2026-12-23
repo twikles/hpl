@@ -21,7 +21,7 @@ import {
   sampleDetails,
   sampleDuo,
   sampleKit,
-  sampleSouls, sampleStudio, sampleChampionPlayers, sampleProBuilds, sampleProList, sampleModeTierList, sampleModeChampion, sampleSynergies,
+  sampleSouls, sampleStudio, sampleChampionPlayers, sampleProBuilds, sampleBans, sampleProList, sampleModeTierList, sampleModeChampion, sampleSynergies,
   sampleHistory,
   sampleHome,
   sampleLadder,
@@ -374,6 +374,7 @@ const demo: Bridge = {
   getOtps: () => wait(200, sampleChampionPlayers({ championId: null })),
   getPros: () => wait(200, sampleProList()),
   // `?pro=empty|old` : collecte en cours ou serveur trop ancien.
+  getBanSuggestions: (roles) => wait(250, sampleBans(roles.length ? { roles } : {})),
   getProBuilds: (championId) =>
     params.get("pro") === "old" ? Promise.reject("not_found") : wait(250, sampleProBuilds({ championId, ...(params.get("pro") === "empty" ? { games: [] } : {}) })),
   getDuo: () => wait(200, sampleDuo()),

@@ -7,12 +7,12 @@
 
 use crate::region;
 use hpl_shared::{
-    Bracket, ChampionDetails, ChampionPlayers, ChampionRotation, ChampionSouls, ChampionStats,
-    ChampionSynergies, ChampionTrend, CountersResponse, DuoResponse, GameMode, HomeResponse,
-    LadderResponse, LiveDetails, LiveGame, LoadingScreen, MatchupsResponse, ModeChampionStats,
-    ModeTierList, PatchChanges, ProBuilds, ProList, ProfileErrorKind, RankAverages, Region, Role,
-    SeasonImport, SeasonStats, Settings, StudioMetric, StudioResponse, Tier, TierListResponse,
-    API_KEY_HEADER,
+    BanSuggestions, Bracket, ChampionDetails, ChampionPlayers, ChampionRotation, ChampionSouls,
+    ChampionStats, ChampionSynergies, ChampionTrend, CountersResponse, DuoResponse, GameMode,
+    HomeResponse, LadderResponse, LiveDetails, LiveGame, LoadingScreen, MatchupsResponse,
+    ModeChampionStats, ModeTierList, PatchChanges, ProBuilds, ProList, ProfileErrorKind,
+    RankAverages, Region, Role, SeasonImport, SeasonStats, Settings, StudioMetric, StudioResponse,
+    Tier, TierListResponse, API_KEY_HEADER,
 };
 use serde::de::DeserializeOwned;
 use std::sync::{Arc, RwLock};
@@ -179,6 +179,7 @@ impl MetaClient {
                         | ["v1", "modes", _, "tierlist"]
                         | ["v1", "modes", _, "champion", _]
                         | ["v1", "live", _, "loading"]
+                        | ["v1", "bans"]
                         | ["v1", "pros"]
                         | ["v1", "pros", "builds", _]
                 )
@@ -204,6 +205,29 @@ impl MetaClient {
             self.etags.put(&address, tag, &body);
         }
         Ok(value)
+    }
+
+    /// Ban suggestions for `roles` (all lanes when empty); `NotFound` on an
+    /// older server.
+    pub async fn bans(
+        &self,
+        roles: &[Role],
+        tier: Option<&str>,
+        max: Option<&str>,
+    ) -> Result<BanSuggestions, ProfileErrorKind> {
+        // Same checks as the champion calls; the champion itself is not used.
+        champion_filters(1, None, tier, max)?;
+        let roles: Vec<String> = roles
+            .iter()
+            .filter_map(|r| serde_json::to_value(r).ok()?.as_str().map(str::to_string))
+            .collect();
+        let roles = roles.join(",");
+        let roles = (!roles.is_empty()).then_some(roles.as_str());
+        self.get(
+            &["v1", "bans"],
+            &[("roles", roles), ("tier", tier), ("max", max)],
+        )
+        .await
     }
 
     /// The listed pro players (`GET /v1/pros`); `NotFound` on an older server.
