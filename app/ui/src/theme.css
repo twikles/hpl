@@ -3189,3 +3189,22 @@ button.pch-name:hover { color: var(--acc); }
 .fr-foot { display: flex; justify-content: flex-end; gap: 8px; }
 .fr-foot .fr-skip { margin-right: auto; }
 .fr-body .st-below { align-items: stretch; }
+/* Data Studio : pages d'ensemble. */
+.ovw-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(340px, 1fr)); gap: 12px; align-items: start; }
+.ovw-box { padding: 12px 14px; }
+.ovw-box h3 { margin: 0; font-size: 14px; }
+.ovw-box p { margin: 4px 0 10px; color: var(--muted); font-size: 11px; }
+.ovw-bars { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 5px; }
+.ovw-bars li { display: grid; grid-template-columns: 130px minmax(0, 1fr) 92px; align-items: center; gap: 8px; font-size: 12px; }
+.ovw-bars .studio-bar { grid-column: auto; margin: 0; }
+.ovw-name { display: flex; align-items: center; gap: 6px; overflow: hidden; white-space: nowrap; }
+.ovw-name img { width: 20px; height: 20px; border-radius: 4px; }
+.ovw-value { text-align: right; color: var(--text2); white-space: nowrap; }
+.ovw-hours { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(24, 1fr); gap: 2px; height: 150px; }
+.ovw-hours li { display: flex; flex-direction: column; justify-content: flex-end; min-width: 0; }
+.ovw-hours li span { display: block; border-radius: 2px 2px 0 0; background: var(--acc); }
+.ovw-hours small { height: 14px; color: var(--muted); font-size: 9px; text-align: center; }
+.ovw-icons { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(56px, 1fr)); gap: 8px; }
+.ovw-icons li { display: flex; flex-direction: column; align-items: center; gap: 3px; }
+.ovw-icons img, .ovw-icons .dnoimg { width: 48px; height: 48px; border-radius: 8px; }
+.ovw-icons small { color: var(--text2); font-size: 11px; }

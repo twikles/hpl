@@ -258,6 +258,55 @@ pub struct StudioResponse {
     pub patches: Vec<String>,
 }
 
+/// `GET /v1/studio/overview?patch=` : les pages d'ensemble d'un patch, sur les
+/// parties déjà analysées. Que des totaux, aucun joueur.
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export, export_to = "../../../app/ui/src/generated/")]
+pub struct StudioOverview {
+    pub patch: String,
+    pub patches: Vec<String>,
+    /// Parties analysées du patch.
+    pub matches: u32,
+    /// Ces parties par rang, du plus bas au plus haut ; un échantillon choisi
+    /// par la collecte, pas la répartition des joueurs.
+    pub ranks: Vec<StudioRankGames>,
+    /// Les champions les plus bannis, du plus au moins.
+    pub bans: Vec<StudioBan>,
+    /// Parties par heure de début, en UTC (24 cases) ; vide pour un patch
+    /// dont les parties ne sont plus gardées.
+    pub hours: Vec<u32>,
+    /// Icônes de profil les plus portées en haut du classement.
+    pub icons: Vec<StudioIcon>,
+    /// Joueurs du classement dont l'icône est connue.
+    pub icon_players: u32,
+}
+
+#[derive(Serialize, Deserialize, Clone, Copy, Debug, PartialEq, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export, export_to = "../../../app/ui/src/generated/")]
+pub struct StudioRankGames {
+    pub tier: Tier,
+    pub games: u32,
+}
+
+/// Bannissements : les deux équipes peuvent bannir le même champion.
+#[derive(Serialize, Deserialize, Clone, Copy, Debug, PartialEq, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export, export_to = "../../../app/ui/src/generated/")]
+pub struct StudioBan {
+    pub champion_id: u32,
+    pub bans: u32,
+}
+
+#[derive(Serialize, Deserialize, Clone, Copy, Debug, PartialEq, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export, export_to = "../../../app/ui/src/generated/")]
+pub struct StudioIcon {
+    pub icon_id: u32,
+    pub players: u32,
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

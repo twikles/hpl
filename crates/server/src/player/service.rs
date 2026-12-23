@@ -19,6 +19,7 @@ use hpl_shared::{
 use tokio::time::Instant;
 use tokio_util::sync::CancellationToken;
 
+use super::lp_match::lp_games;
 use super::parse::parse_match;
 use super::performance::performance;
 use super::score::{average, score_match};
@@ -47,6 +48,8 @@ pub const LP_TRACK_FOR_MS: i64 = 7 * 86_400_000;
 /// between batches).
 pub const PRUNE_BATCH: usize = 200;
 /// Champions listed on the profile.
+/// Stored summaries looked at to attribute LP changes.
+const LP_SCAN: usize = 5_000;
 const TOP_CHAMPIONS: usize = 5;
 
 #[derive(Debug, thiserror::Error)]
@@ -437,9 +440,17 @@ impl<R: PlayerApi> PlayerService<R> {
 
     /// Synchronous: the route calls it inside `spawn_blocking`.
     pub fn lp(&self, puuid: &str) -> Result<LpHistory, PlayerError> {
+        let points = self.repo.lp_history(puuid)?;
+        let games = if points.len() < 2 {
+            Vec::new()
+        } else {
+            let (stored, _) = self.repo.summaries_of(puuid, LP_SCAN)?;
+            lp_games(&points, &stored, puuid)
+        };
         Ok(LpHistory {
             puuid: puuid.to_string(),
-            points: self.repo.lp_history(puuid)?,
+            points,
+            games,
         })
     }
 }

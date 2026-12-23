@@ -18,4 +18,14 @@ executions: Array<number>,
  * Achats et ventes de chaque joueur, dans l'ordre ; les annulations sont
  * retirées.
  */
-items: Array<Array<ItemEvent>>, };
+items: Array<Array<ItemEvent>>, 
+/**
+ * Or total et expérience de chaque joueur, minute par minute. Vides pour
+ * une chronologie gardée avant leur ajout, ou d'un ancien serveur.
+ */
+gold?: Array<Array<number>>, xp?: Array<Array<number>>, 
+/**
+ * Points de compétence de chaque joueur dans l'ordre pris : 1 à 4 pour
+ * A, Z, E, R (Q, W, E, R).
+ */
+skills?: Array<Array<number>>, };

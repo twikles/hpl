@@ -46,7 +46,27 @@ pub fn parse_timeline(body: &Value, summary: &MatchSummary) -> Option<MatchTimel
         kills: vec![vec![0; n]; n],
         executions: vec![0; n],
         items: vec![Vec::new(); n],
+        gold: vec![Vec::with_capacity(frames.len()); n],
+        xp: vec![Vec::with_capacity(frames.len()); n],
+        skills: vec![Vec::new(); n],
     };
+    for frame in frames {
+        let mut read = vec![(0, 0); n];
+        for (id, p) in frame["participantFrames"].as_object().into_iter().flatten() {
+            let player = id.parse::<u64>().ok().and_then(|i| at(&Value::from(i)));
+            if let Some(slot) = player.and_then(|i| read.get_mut(i)) {
+                let number = |key: &str| u32::try_from(p[key].as_u64().unwrap_or(0));
+                *slot = (
+                    number("totalGold").unwrap_or(u32::MAX),
+                    number("xp").unwrap_or(u32::MAX),
+                );
+            }
+        }
+        for (i, (gold, xp)) in read.into_iter().enumerate() {
+            t.gold[i].push(gold);
+            t.xp[i].push(xp);
+        }
+    }
     for ev in frames
         .iter()
         .flat_map(|f| f["events"].as_array().into_iter().flatten())
@@ -66,6 +86,13 @@ pub fn parse_timeline(body: &Value, summary: &MatchSummary) -> Option<MatchTimel
         let Some(player) = at(&ev["participantId"]) else {
             continue;
         };
+        if kind == "SKILL_LEVEL_UP" {
+            let slot = ev["skillSlot"].as_u64().and_then(|s| u8::try_from(s).ok());
+            if let Some(slot @ 1..=4) = slot.filter(|_| ev["levelUpType"] != "EVOLVE") {
+                t.skills[player].push(slot);
+            }
+            continue;
+        }
         let items = &mut t.items[player];
         match kind {
             "ITEM_PURCHASED" | "ITEM_SOLD" => {
@@ -171,5 +198,33 @@ mod tests {
     #[test]
     fn a_body_without_frames_is_unreadable() {
         assert!(parse_timeline(&json!({"status": {}}), &summary()).is_none());
+    }
+
+    #[test]
+    fn gold_and_xp_follow_each_minute_and_skills_their_order() {
+        // Timeline participant 10 is the summary's first player.
+        let frame = |gold: u64, events: Value| {
+            json!({"participantFrames": {"10": {"totalGold": gold, "xp": gold / 2}},
+                "events": events})
+        };
+        let level = |slot: u64, kind: &str| {
+            json!({"type": "SKILL_LEVEL_UP", "participantId": 10, "skillSlot": slot,
+                "levelUpType": kind, "timestamp": 1})
+        };
+        let mut body = body(json!([]));
+        body["info"]["frames"] = json!([
+            frame(500, json!([level(1, "NORMAL")])),
+            frame(
+                900,
+                json!([level(3, "EVOLVE"), level(3, "NORMAL"), level(9, "NORMAL")])
+            ),
+        ]);
+        let t = parse_timeline(&body, &summary()).unwrap();
+        assert_eq!(t.gold[0], [500, 900]);
+        assert_eq!(t.xp[0], [250, 450]);
+        // A frame that says nothing of a player counts as 0, to stay aligned.
+        assert_eq!(t.gold[1], [0, 0]);
+        // Evolutions and unknown slots are not skill points.
+        assert_eq!(t.skills[0], [1, 3]);
     }
 }

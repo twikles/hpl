@@ -66,6 +66,7 @@ async fn history_and_lp_paths() {
         .mount(&server)
         .await;
     let lp = LpHistory {
+        games: vec![],
         puuid: "p1".into(),
         points: vec![LpPoint {
             at: 1,
@@ -186,4 +187,31 @@ async fn the_detail_of_a_finished_game() {
         client.match_timeline("EUW1_2").await,
         Err(hpl_shared::ProfileErrorKind::NotFound)
     );
+}
+
+#[tokio::test]
+async fn met_asks_about_the_players_given_and_an_older_server_is_not_found() {
+    let server = MockServer::start().await;
+    let found = hpl_shared::MetPlayers {
+        players: vec![],
+        truncated: false,
+    };
+    Mock::given(method("GET"))
+        .and(path("/v1/met/p1"))
+        .and(query_param("with", "a_1,b-2"))
+        .respond_with(ResponseTemplate::new(200).set_body_json(&found))
+        .expect(1)
+        .mount(&server)
+        .await;
+    let c = client(&server.uri(), "");
+    let asked = ["a_1".to_string(), "b-2".to_string()];
+    assert_eq!(c.met("p1", &asked).await.unwrap(), found);
+    // Anything that is not an identifier never leaves the client.
+    let odd = ["a&x=1".to_string()];
+    assert_eq!(
+        c.met("p1", &odd).await,
+        Err(ProfileErrorKind::InvalidRiotId)
+    );
+    server.reset().await;
+    assert_eq!(c.met("p1", &asked).await, Err(ProfileErrorKind::NotFound));
 }
