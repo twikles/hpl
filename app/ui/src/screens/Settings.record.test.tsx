@@ -4,7 +4,7 @@ import { BridgeContext } from "../bridge";
 import { sampleRecordings, sampleSettings } from "../fixtures";
 import type { RecordingStatus } from "../generated/RecordingStatus";
 import type { Settings as SettingsT } from "../generated/Settings";
-import { fakeBridge, type FakeBridge } from "../testing";
+import { fakeBridge, type FakeBridge, settingsPage } from "../testing";
 import Settings from "./Settings";
 
 afterEach(cleanup);
@@ -19,7 +19,7 @@ async function open(over: Partial<SettingsT> = {}, prepare?: (b: FakeBridge) => 
       <Settings />
     </BridgeContext.Provider>,
   );
-  fireEvent.click(await screen.findByRole("button", { name: /^Jeu/ }));
+  await settingsPage("Enregistrements");
   await screen.findByRole("switch", { name: "Enregistrer les parties" });
   return bridge;
 }
@@ -30,13 +30,16 @@ describe("enregistrement des parties", () => {
     const bridge = await open();
     const box = screen.getByRole<HTMLInputElement>("switch", { name: "Enregistrer les parties" });
     expect(box.checked).toBe(false);
-    for (const part of ["expérimental", "fenêtre du jeu", "sans son", "5 minutes", "Vidéos\\HPL", "n'efface rien", "10 Go libres"]) expect(text().toLowerCase()).toContain(part.toLowerCase());
+    expect(screen.queryByRole("switch", { name: "Ne garder que des clips" })).toBeNull();
     fireEvent.click(box);
     await waitFor(() => expect(bridge.setSettings).toHaveBeenCalledWith(expect.objectContaining({ recordingEnabled: true })));
+    await settingsPage("Enregistrements", { advanced: true });
+    for (const part of ["expérimental", "fenêtre du jeu", "sans son", "5 minutes", "Vidéos\\HPL", "n'efface rien", "10 Go libres"]) expect(text().toLowerCase()).toContain(part.toLowerCase());
   });
 
   it("propose la place maximale, 0 valant 20 Go", async () => {
-    const bridge = await open({ recordingMaxGb: 0 });
+    const bridge = await open({ recordingEnabled: true, recordingMaxGb: 0 });
+    await settingsPage("Enregistrements", { advanced: true });
     fireEvent.click(screen.getByRole("combobox", { name: "Place maximale" }));
     expect(screen.getByRole("option", { name: "20 Go" }).getAttribute("aria-selected")).toBe("true");
     fireEvent.click(screen.getByRole("option", { name: "50 Go" }));
@@ -90,7 +93,8 @@ describe("enregistrement des parties", () => {
 
 describe("clips et qualité", () => {
   it("clips seulement, durée et qualité s'enregistrent ; les raccourcis sont dits", async () => {
-    const bridge = await open();
+    const bridge = await open({ recordingEnabled: true });
+    await settingsPage("Enregistrements", { advanced: true });
     expect(text()).toContain("Ctrl+F10");
     expect(text()).toContain("Ctrl+F9");
     fireEvent.click(screen.getByRole("switch", { name: "Ne garder que des clips" }));

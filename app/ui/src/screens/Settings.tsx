@@ -1,3 +1,4 @@
+import type { SettingsPage } from "../settings-pages";
 import Select from "../components/Select";
 import { RANK_OPTIONS } from "../components/rank-options";
 import { useEffect, useRef, useState } from "react";
@@ -13,7 +14,6 @@ import ReportDialog from "../components/status/ReportDialog";
 import AccountsList from "../components/settings/AccountsList";
 import { diagnostic } from "../components/settings/diagnostic";
 import { Row, Switch, type RowDef } from "../components/settings/Rows";
-import DevicesPanel from "../components/devices/DevicesPanel";
 import { clipRows, useRecordingRows } from "../components/settings/Recording";
 import { OverlayOpacity, OverlayScale, useOverlayMove } from "../components/settings/OverlayMove";
 import { OverlayPanel } from "../overlay/Overlay";
@@ -53,13 +53,17 @@ function current(state: AppState | null | undefined): string {
   return t("settings.currentValue", { patch, bracket: bracket ? bracketTag(bracket, bracketMax) : "—" });
 }
 
-type Page = "general" | "game";
-type CardId = "app" | "server" | "accounts" | "danger" | "import" | "stats" | "pool" | "bans" | "record";
+type CardId = "app" | "server" | "accounts" | "help" | "danger" | "import" | "stats" | "pool" | "bans" | "overlay" | "record";
 type Draft = Pick<SettingsT, "serverUrl" | "accessKey" | "myRiotId">;
 
 const PAGES = [
-  { id: "general", icon: "sliders", group: "settings.group.hpl", title: "settings.page.general", sub: "settings.page.generalSub", cards: ["app", "server", "accounts", "danger"] },
-  { id: "game", icon: "swords", group: "settings.group.league", title: "settings.page.game", sub: "settings.page.gameSub", cards: ["import", "stats", "pool", "bans", "record"] },
+  { id: "general", icon: "sliders", group: "settings.group.hpl", title: "settings.page.general", sub: "settings.page.generalSub", cards: ["app"] },
+  { id: "server", icon: "live", group: "settings.group.hpl", title: "settings.page.server", sub: "settings.page.serverSub", cards: ["server"] },
+  { id: "accounts", icon: "player", group: "settings.group.hpl", title: "settings.page.accounts", sub: "settings.page.accountsSub", cards: ["accounts"] },
+  { id: "help", icon: "search", group: "settings.group.hpl", title: "settings.page.help", sub: "settings.page.helpSub", cards: ["help", "danger"] },
+  { id: "draft", icon: "swords", group: "settings.group.league", title: "settings.page.draft", sub: "settings.page.draftSub", cards: ["import", "stats", "pool", "bans"] },
+  { id: "overlay", icon: "eye", group: "settings.group.league", title: "settings.page.overlay", sub: "settings.page.overlaySub", cards: ["overlay"] },
+  { id: "record", icon: "collection", group: "settings.group.league", title: "settings.page.record", sub: "settings.page.recordSub", cards: ["record"] },
 ] as const;
 
 /** Titre de la carte et nom de la sous-partie dans la navigation. */
@@ -67,6 +71,8 @@ const CARDS = {
   app: { title: "settings.card.app", short: "settings.card.app" },
   server: { title: "settings.card.server", short: "settings.card.server" },
   accounts: { title: "settings.card.accounts", short: "settings.card.accounts" },
+  help: { title: "settings.card.help", short: "settings.card.help" },
+  overlay: { title: "settings.card.overlay", short: "settings.card.overlay" },
   danger: { title: "settings.card.danger", short: "settings.card.danger" },
   import: { title: "settings.autoImport", short: "settings.short.import" },
   stats: { title: "settings.card.stats", short: "settings.card.stats" },
@@ -95,7 +101,16 @@ function overlayPreview(s: SettingsT, catalog: Catalog | null): OverlayState {
   };
 }
 
-export default function Settings({ state, catalog = null }: { state?: AppState | null; catalog?: Catalog | null }) {
+interface Props {
+  state?: AppState | null;
+  catalog?: Catalog | null;
+  /** Page demandée par un autre écran ; un nouvel objet à chaque demande. */
+  settingsTarget?: { page: SettingsPage } | null;
+  /** Page ouverte : retenue pour la retrouver si l'écran est remonté. */
+  onSettingsPage?(page: SettingsPage): void;
+}
+
+export default function Settings({ state, catalog = null, settingsTarget = null, onSettingsPage }: Props) {
   const bridge = useBridge();
   const [saved, setSaved] = useState<SettingsT | null>(null);
   // Référence à jour entre deux rendus : deux bascules rapides s'additionnent.
@@ -113,7 +128,11 @@ export default function Settings({ state, catalog = null }: { state?: AppState |
   const [poolInputs, setPoolInputs] = useState(EMPTY_POOL_INPUTS);
   const [banInput, setBanInput] = useState("");
   const [anyInput, setAnyInput] = useState("");
-  const [page, setPage] = useState<Page>("general");
+  const [page, setPage] = useState<SettingsPage>(settingsTarget?.page ?? "general");
+  const [advancedOpen, setAdvancedOpen] = useState(false);
+  // Serveur qui ne répond pas : adresse et clé sortent de « Avancé », et y restent
+  // tant que l'écran est ouvert (elles ne disparaissent pas pendant la saisie).
+  const [serverBroken, setServerBroken] = useState(false);
   const [query, setQuery] = useState("");
   const [version, setVersion] = useState("");
   const [copied, setCopied] = useState<boolean | null>(null);
@@ -182,6 +201,27 @@ export default function Settings({ state, catalog = null }: { state?: AppState |
       alive = false;
     };
   }, [bridge, revision]);
+
+  useEffect(() => {
+    if (settingsTarget) {
+      setPage(settingsTarget.page);
+      setQuery("");
+    }
+  }, [settingsTarget]);
+  const serverUrl = saved?.serverUrl;
+  const accessKey = saved?.accessKey;
+  useEffect(() => {
+    if (page !== "server" || serverUrl === undefined) return;
+    if (serverUrl === "") return setServerBroken(true);
+    let alive = true;
+    bridge.getHome(null, null).catch((err: unknown) => {
+      console.error("get_home", err);
+      if (alive) setServerBroken(true);
+    });
+    return () => {
+      alive = false;
+    };
+  }, [bridge, page, serverUrl, accessKey]);
 
   if (!saved) {
     return (
@@ -317,55 +357,28 @@ export default function Settings({ state, catalog = null }: { state?: AppState |
 
   const notice = (key: "notifyReadyCheck" | "notifyImportDone" | "notifyImportFailed", id: string, label: string, help: string): RowDef => ({
     ...toggle(key, id, label, help),
-    sub: true,
     control: <Switch id={id} checked={saved[key]} disabled={!saved.notifications} onChange={(v) => apply({ [key]: v })} />,
   });
 
+  const overlayOn = saved.overlayEnabled || saved.overlayGoldEnabled;
+  const clips = clipRows(saved, apply);
+  const [recordingMax, ...recordingFiles] = recordingRows;
+  /** L'adresse et la clé : visibles d'emblée seulement si le serveur ne répond pas. */
+  const fine = !serverBroken;
+
   const rows: Record<CardId, RowDef[]> = {
-    record: [toggle("recordingEnabled", "recording", t("record.enable"), t("record.enableHelp")), toggle("recordingClipsOnly", "clips-only", t("record.clipsOnly"), t("record.clipsOnlyHelp")), ...clipRows(saved, apply), ...recordingRows],
+    record: [
+      toggle("recordingEnabled", "recording", t("record.enable"), t("record.enableHelp")),
+      { ...toggle("recordingClipsOnly", "clips-only", t("record.clipsOnly"), t("record.clipsOnlyHelp")), off: !saved.recordingEnabled },
+      { ...clips[0]!, off: !saved.recordingEnabled },
+      { ...clips[1]!, off: !saved.recordingEnabled, advanced: true },
+      { ...recordingMax!, off: !saved.recordingEnabled, advanced: true },
+      ...recordingFiles,
+    ],
     app: [
       toggle("launchAtStartup", "startup", t("settings.startup"), t("settings.startupHelp")),
       toggle("closeToTray", "close-to-tray", t("settings.closeToTray"), t("settings.closeToTrayHelp")),
-      toggle("overlayEnabled", "overlay", t("settings.overlay"), t("settings.overlayHelp")),
-      toggle("overlayGoldEnabled", "overlay-gold", t("settings.overlayGold"), t("settings.overlayGoldHelp")),
-      { key: "overlayPosition", label: t("settings.overlayPosition"), help: t("settings.overlayPositionHelp"), ...overlayMove },
-      {
-        key: "overlayScale",
-        label: t("settings.overlayScale"),
-        help: t("settings.overlayScaleHelp"),
-        htmlFor: "overlay-scale",
-        control: <OverlayScale id="overlay-scale" value={saved.overlayScale} onCommit={(v) => apply({ overlayScale: v })} />,
-      },
-      toggle("overlayDetails", "overlay-details", t("settings.overlayDetails"), t("settings.overlayDetailsHelp")),
-      toggle("overlaySolid", "overlay-solid", t("settings.overlaySolid"), t("settings.overlaySolidHelp")),
-      {
-        key: "overlayOpacity",
-        label: t("settings.overlayOpacity"),
-        help: t("settings.overlayOpacityHelp"),
-        htmlFor: "overlay-opacity",
-        control: <OverlayOpacity id="overlay-opacity" value={saved.overlayOpacity} disabled={saved.overlaySolid} onCommit={(v) => apply({ overlayOpacity: v })} />,
-      },
-      {
-        key: "overlayPreview",
-        label: t("settings.overlayPreview"),
-        help: t("settings.overlayPreviewHelp"),
-        control: null,
-        below: (
-          <figure className="ov-preview" aria-label={t("settings.overlayPreview")}>
-            <OverlayPanel state={overlayPreview(saved, catalog)} />
-          </figure>
-        ),
-      },
-      toggle("loadingScreenEnabled", "loading-screen", t("settings.loadingScreen"), t("settings.loadingScreenHelp")),
-      {
-        key: "startTab",
-        label: t("settings.startTab"),
-        help: t("settings.startTabHelp"),
-        htmlFor: "start-tab",
-        control: (
-          <Select id="start-tab" label={t("settings.startTab")} value={startTab(saved.startTab) ?? "home"} onChange={(v) => apply({ startTab: v })} options={START_TABS.map((s) => ({ value: s.id, label: t(s.labelKey) }))} />
-        ),
-      },
+      toggle("notifications", "notifications", t("notify.setting"), t("settings.notificationsHelp")),
       {
         key: "language",
         label: t("settings.language"),
@@ -403,6 +416,37 @@ export default function Settings({ state, catalog = null }: { state?: AppState |
         ),
       },
       {
+        key: "version",
+        label: t("settings.version", { version: version || "…" }),
+        help: t("settings.versionHelp"),
+        control: (
+          <button type="button" className="st-btn" disabled={check === "checking"} onClick={onCheck}>
+            {t("settings.checkUpdate")}
+          </button>
+        ),
+        below: (
+          <p className="st-note" role="status">
+            {check === "checking" && t("settings.checking")}
+            {check === "uptodate" && t("settings.upToDate")}
+            {check === "found" && found && t("update.available", { version: found.version })}
+            {check === "error" && checkError}
+          </p>
+        ),
+      },
+      { ...notice("notifyReadyCheck", "notify-ready", t("settings.notifyReady"), t("settings.notifyReadyHelp")), off: !saved.notifications, advanced: true },
+      { ...notice("notifyImportDone", "notify-import", t("settings.notifyImportDone"), t("settings.notifyImportDoneHelp")), off: !saved.notifications, advanced: true },
+      { ...notice("notifyImportFailed", "notify-failed", t("settings.notifyImportFailed"), t("settings.notifyImportFailedHelp")), off: !saved.notifications, advanced: true },
+      {
+        key: "startTab",
+        label: t("settings.startTab"),
+        help: t("settings.startTabHelp"),
+        htmlFor: "start-tab",
+        control: (
+          <Select id="start-tab" label={t("settings.startTab")} value={startTab(saved.startTab) ?? "home"} onChange={(v) => apply({ startTab: v })} options={START_TABS.map((s) => ({ value: s.id, label: t(s.labelKey) }))} />
+        ),
+        advanced: true,
+      },
+      {
         key: "animations",
         label: t("settings.animations"),
         help: t("settings.animationsHelp"),
@@ -422,30 +466,59 @@ export default function Settings({ state, catalog = null }: { state?: AppState |
             ]}
           />
         ),
+        advanced: true,
       },
-      toggle("notifications", "notifications", t("notify.setting"), t("settings.notificationsHelp")),
-      notice("notifyReadyCheck", "notify-ready", t("settings.notifyReady"), t("settings.notifyReadyHelp")),
-      notice("notifyImportDone", "notify-import", t("settings.notifyImportDone"), t("settings.notifyImportDoneHelp")),
-      notice("notifyImportFailed", "notify-failed", t("settings.notifyImportFailed"), t("settings.notifyImportFailedHelp")),
-      toggle("hardwareAcceleration", "hardware-acceleration", t("settings.hardware"), t("settings.hardwareHelp")),
+      { ...toggle("hardwareAcceleration", "hardware-acceleration", t("settings.hardware"), t("settings.hardwareHelp")), advanced: true },
+    ],
+    overlay: [
+      toggle("overlayEnabled", "overlay", t("settings.overlay"), t("settings.overlayHelp")),
+      { ...toggle("overlayDetails", "overlay-details", t("settings.overlayDetails"), t("settings.overlayDetailsHelp")), off: !saved.overlayEnabled },
+      toggle("overlayGoldEnabled", "overlay-gold", t("settings.overlayGold"), t("settings.overlayGoldHelp")),
+      { key: "overlayPosition", label: t("settings.overlayPosition"), help: t("settings.overlayPositionHelp"), ...overlayMove, off: !overlayOn },
+      toggle("loadingScreenEnabled", "loading-screen", t("settings.loadingScreen"), t("settings.loadingScreenHelp")),
       {
-        key: "version",
-        label: t("settings.version", { version: version || "…" }),
-        help: t("settings.versionHelp"),
+        key: "overlayScale",
+        label: t("settings.overlayScale"),
+        help: t("settings.overlayScaleHelp"),
+        htmlFor: "overlay-scale",
+        control: <OverlayScale id="overlay-scale" value={saved.overlayScale} onCommit={(v) => apply({ overlayScale: v })} />,
+        off: !overlayOn, advanced: true,
+      },
+      { ...toggle("overlaySolid", "overlay-solid", t("settings.overlaySolid"), t("settings.overlaySolidHelp")), off: !overlayOn, advanced: true },
+      {
+        key: "overlayOpacity",
+        label: t("settings.overlayOpacity"),
+        help: t("settings.overlayOpacityHelp"),
+        htmlFor: "overlay-opacity",
+        control: <OverlayOpacity id="overlay-opacity" value={saved.overlayOpacity} disabled={saved.overlaySolid} onCommit={(v) => apply({ overlayOpacity: v })} />,
+        off: !overlayOn || saved.overlaySolid, advanced: true,
+      },
+      {
+        key: "overlayPreview",
+        label: t("settings.overlayPreview"),
+        help: t("settings.overlayPreviewHelp"),
+        control: null,
+        below: (
+          <figure className="ov-preview" aria-label={t("settings.overlayPreview")}>
+            <OverlayPanel state={overlayPreview(saved, catalog)} />
+          </figure>
+        ),
+        off: !overlayOn, advanced: true,
+      },
+    ],
+    help: [
+      {
+        key: "report",
+        label: t("settings.report"),
+        help: t("settings.reportHelp"),
         control: (
-          <button type="button" className="st-btn" disabled={check === "checking"} onClick={onCheck}>
-            {t("settings.checkUpdate")}
+          <button type="button" className="st-btn" onClick={() => setReporting(true)}>
+            {t("report.title")}
           </button>
         ),
-        below: (
-          <p className="st-note" role="status">
-            {check === "checking" && t("settings.checking")}
-            {check === "uptodate" && t("settings.upToDate")}
-            {check === "found" && found && t("update.available", { version: found.version })}
-            {check === "error" && checkError}
-          </p>
-        ),
+        below: reporting ? <ReportDialog onClose={() => setReporting(false)} /> : undefined,
       },
+      toggle("sendErrors", "send-errors", t("settings.sendErrors"), t("settings.sendErrorsHelp")),
       {
         key: "diagnostic",
         label: t("settings.diagnostic"),
@@ -485,23 +558,13 @@ export default function Settings({ state, catalog = null }: { state?: AppState |
             {logs === "failed" ? t("settings.logsFailed") : logs && t("settings.logsDone", { path: logs.path })}
           </p>
         ),
+        advanced: true,
       },
-      {
-        key: "report",
-        label: t("settings.report"),
-        help: t("settings.reportHelp"),
-        control: (
-          <button type="button" className="st-btn" onClick={() => setReporting(true)}>
-            {t("report.title")}
-          </button>
-        ),
-        below: reporting ? <ReportDialog onClose={() => setReporting(false)} /> : undefined,
-      },
-      toggle("sendErrors", "send-errors", t("settings.sendErrors"), t("settings.sendErrorsHelp")),
     ],
     server: [
       {
         key: "serverUrl",
+        advanced: fine,
         label: t("settings.serverUrl"),
         help: t("settings.serverUrlHelp"),
         htmlFor: "server-url",
@@ -509,6 +572,7 @@ export default function Settings({ state, catalog = null }: { state?: AppState |
       },
       {
         key: "accessKey",
+        advanced: fine,
         label: t("settings.accessKey"),
         help: t("settings.accessKeyHelp"),
         htmlFor: "access-key",
@@ -518,13 +582,6 @@ export default function Settings({ state, catalog = null }: { state?: AppState |
             {t("settings.saveServer")}
           </button>
         ),
-      },
-      {
-        key: "devices",
-        label: t("devices.label"),
-        help: t("devices.help"),
-        control: null,
-        below: <DevicesPanel />,
       },
       {
         key: "invite",
@@ -638,6 +695,7 @@ export default function Settings({ state, catalog = null }: { state?: AppState |
       toggle("autoImport", "auto-import", t("settings.autoImport"), t("settings.autoImportHelp")),
       {
         key: "parts",
+        off: !saved.autoImport,
         label: t("importparts.label"),
         help: t("settings.partsHelp"),
         control: null,
@@ -660,6 +718,7 @@ export default function Settings({ state, catalog = null }: { state?: AppState |
       },
       {
         key: "flash",
+        off: !saved.autoImport || !saved.importSpells,
         label: t("settings.flash"),
         help: t("settings.flashHelp"),
         control: (
@@ -673,10 +732,10 @@ export default function Settings({ state, catalog = null }: { state?: AppState |
           </div>
         ),
       },
-      toggle("focusOnSelect", "focus-on-select", t("settings.focusOnSelect"), t("settings.focusOnSelectHelp")),
-      toggle("focusBackToLeague", "focus-back", t("settings.focusBack"), t("settings.focusBackHelp")),
-      toggle("hideHovers", "hide-hovers", t("settings.hideHovers"), t("settings.hideHoversHelp")),
-      toggle("alwaysMatchup", "always-matchup", t("settings.alwaysMatchup"), t("settings.alwaysMatchupHelp")),
+      { ...toggle("focusOnSelect", "focus-on-select", t("settings.focusOnSelect"), t("settings.focusOnSelectHelp")), advanced: true },
+      { ...toggle("focusBackToLeague", "focus-back", t("settings.focusBack"), t("settings.focusBackHelp")), advanced: true },
+      { ...toggle("hideHovers", "hide-hovers", t("settings.hideHovers"), t("settings.hideHoversHelp")), advanced: true },
+      { ...toggle("alwaysMatchup", "always-matchup", t("settings.alwaysMatchup"), t("settings.alwaysMatchupHelp")), advanced: true },
     ],
     pool: [
       {
@@ -760,6 +819,7 @@ export default function Settings({ state, catalog = null }: { state?: AppState |
       },
       {
         key: "current",
+        advanced: true,
         label: t("settings.current"),
         help: t("settings.currentHelp"),
         control: <span className="st-value">{current(state)}</span>,
@@ -769,14 +829,28 @@ export default function Settings({ state, catalog = null }: { state?: AppState |
 
   const needle = fold(query.trim());
   const shownPage = PAGES.find((p) => p.id === page)!;
-  const cards = (needle ? PAGES.flatMap((p) => p.cards as readonly CardId[]) : (shownPage.cards as readonly CardId[]))
-    .map((id) => ({ id, rows: needle ? rows[id].filter((r) => fold(`${r.label} ${r.help ?? ""}`).includes(needle)) : rows[id] }))
-    .filter((c) => c.rows.length > 0);
+  // En page : sans les réglages sans effet. La recherche, elle, trouve tout.
+  const cards = (needle ? PAGES.flatMap((p) => p.cards as readonly CardId[]) : (shownPage.cards as readonly CardId[])).map((id) => ({
+    id,
+    rows: rows[id].filter((r) => (needle ? fold(`${r.label} ${r.help ?? ""}`).includes(needle) : !r.off)),
+  }));
+  const main = cards.map((c) => ({ ...c, rows: needle ? c.rows : c.rows.filter((r) => !r.advanced) })).filter((c) => c.rows.length > 0);
+  const advanced = needle ? [] : cards.flatMap((c) => c.rows.filter((r) => r.advanced));
+  const card = (c: (typeof main)[number]) => (
+    <section key={c.id} id={`st-${c.id}`} className={c.id === "danger" ? "st-card danger" : "st-card"} aria-labelledby={`st-${c.id}-title`}>
+      <h2 id={`st-${c.id}-title`}>{t(CARDS[c.id].title)}</h2>
+      {c.rows.map((row) => (
+        <Row {...row} key={row.key} />
+      ))}
+    </section>
+  );
 
-  const go = (next: Page, card?: CardId) => {
+  const go = (next: SettingsPage, card?: CardId) => {
+    onSettingsPage?.(next);
     setPage(next);
     setQuery("");
     setReset("idle");
+    setAdvancedOpen(false);
     // Après le rendu de la page visée.
     if (card) setTimeout(() => document.getElementById(`st-${card}`)?.scrollIntoView?.({ block: "start", behavior: "smooth" }), 0);
   };
@@ -787,9 +861,9 @@ export default function Settings({ state, catalog = null }: { state?: AppState |
       <div className="st-layout">
         <nav className="st-nav" aria-label={t("settings.sections")}>
           <input type="search" className="st-input" aria-label={t("settings.search")} placeholder={t("settings.search")} value={query} onChange={(e) => setQuery(e.target.value)} />
-          {PAGES.map((p) => (
+          {PAGES.map((p, i) => (
             <div key={p.id}>
-              <p>{t(p.group)}</p>
+              {PAGES[i - 1]?.group !== p.group && <p>{t(p.group)}</p>}
               <button type="button" className="st-page" aria-current={!needle && page === p.id ? "page" : undefined} onClick={() => go(p.id)}>
                 <Icon name={p.icon} size={16} />
                 {t(p.title)}
@@ -822,15 +896,20 @@ export default function Settings({ state, catalog = null }: { state?: AppState |
               </button>
             )}
           </header>
-          {cards.length === 0 && <p className="st-note">{t("settings.noMatch")}</p>}
-          {cards.map((c) => (
-            <section key={c.id} id={`st-${c.id}`} className={c.id === "danger" ? "st-card danger" : "st-card"} aria-labelledby={`st-${c.id}-title`}>
-              <h2 id={`st-${c.id}-title`}>{t(CARDS[c.id].title)}</h2>
-              {c.rows.map((row) => (
-                <Row {...row} key={row.key} />
-              ))}
+          {needle && main.length === 0 && <p className="st-note">{t("settings.noMatch")}</p>}
+          {main.filter((c) => c.id !== "danger").map(card)}
+          {advanced.length > 0 && (
+            <section className="st-card st-advanced" aria-labelledby="st-advanced-title">
+              <h2 id="st-advanced-title">
+                <button type="button" aria-expanded={advancedOpen} onClick={() => setAdvancedOpen(!advancedOpen)}>
+                  <span aria-hidden="true">{advancedOpen ? "▾" : "▸"}</span>
+                  {t("settings.advanced")}
+                </button>
+              </h2>
+              {advancedOpen && advanced.map((row) => <Row {...row} key={row.key} />)}
             </section>
-          ))}
+          )}
+          {main.filter((c) => c.id === "danger").map(card)}
         </div>
       </div>
     </main>

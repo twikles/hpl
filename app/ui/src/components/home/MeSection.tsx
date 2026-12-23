@@ -1,3 +1,4 @@
+import type { SettingsPage } from "../../settings-pages";
 import type { ReactNode } from "react";
 import { readRankCache, useAccounts, type ActiveAccount } from "../../account";
 import type { Catalog } from "../../generated/Catalog";
@@ -17,7 +18,7 @@ interface Props {
   catalog: Catalog | null;
   /** La carte à côté du point fort. */
   meta: ReactNode;
-  onSettings(): void;
+  onSettings(page?: SettingsPage): void;
   onPatch(): void;
   onNavigate(tab: string): void;
   onSearch(id: RiotId): void;
@@ -25,7 +26,7 @@ interface Props {
 }
 
 /** Aucun compte lié : ouvrir le client League, ou saisir un Riot ID dans la carte du compte. */
-function NoAccount({ onSettings }: { onSettings(): void }) {
+function NoAccount({ onSettings }: { onSettings(page?: SettingsPage): void }) {
   const accounts = useAccounts();
   return (
     <section className="card home-card" aria-label={t("home.me.title")}>
@@ -37,7 +38,7 @@ function NoAccount({ onSettings }: { onSettings(): void }) {
               {t("account.addButton")}
             </button>
           )}
-          <button type="button" className="seg" onClick={onSettings}>
+          <button type="button" className="seg" onClick={() => onSettings("accounts")}>
             {t("common.openSettings")}
           </button>
         </div>

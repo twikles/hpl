@@ -1,3 +1,4 @@
+import type { SettingsPage } from "../../settings-pages";
 import type { HomeResponse } from "../../generated/HomeResponse";
 import type { CrawlerStatus } from "../../generated/CrawlerStatus";
 import type { ServerAlert } from "../../generated/ServerAlert";
@@ -23,7 +24,7 @@ const ALERT_TEXT: Record<ServerAlert, string> = {
 interface Props {
   home: HomeResponse | null;
   failed: boolean;
-  onSettings(): void;
+  onSettings(page?: SettingsPage): void;
   onRetry(): void;
 }
 
@@ -45,7 +46,7 @@ export default function ServerCard({ home, failed, onSettings, onRetry }: Props)
             <button type="button" className="seg" onClick={onRetry}>
               {t("common.retry")}
             </button>
-            <button type="button" className="seg" onClick={onSettings}>
+            <button type="button" className="seg" onClick={() => onSettings("server")}>
               {t("common.openSettings")}
             </button>
           </div>

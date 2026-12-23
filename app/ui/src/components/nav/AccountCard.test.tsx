@@ -1,4 +1,5 @@
 import { act, render, screen, waitFor, within } from "@testing-library/react";
+import { settingsPage } from "../../testing";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it } from "vitest";
 import App from "../../App";
@@ -114,7 +115,7 @@ describe("Réglages dans la barre du haut", () => {
     const gear = await screen.findByRole("button", { name: "Réglages" });
     expect(gear.closest("header")).not.toBeNull();
     await userEvent.click(gear);
-    expect(await screen.findByLabelText("Adresse du serveur")).toBeInTheDocument();
+    expect(await screen.findByRole("main", { name: "Réglages" })).toBeInTheDocument();
     expect(gear).toHaveAttribute("aria-current", "page");
   });
 });
@@ -126,7 +127,8 @@ describe("Réglages après un retrait", () => {
     let stored = { ...(await bridge.getSettings()), myRiotId: "Lavande#EUW" };
     bridge.getSettings.mockImplementation(() => Promise.resolve(stored));
     await userEvent.click(await screen.findByRole("button", { name: "Réglages" }));
-    expect(await screen.findByLabelText("Mon Riot ID")).toHaveValue("Lavande#EUW");
+    await settingsPage("Comptes");
+    expect(screen.getByLabelText("Mon Riot ID")).toHaveValue("Lavande#EUW");
     // Le retrait vide le réglage côté cœur ; l'écran ouvert doit le relire.
     bridge.removeAccount.mockImplementation(() => {
       stored = { ...stored, myRiotId: "" };
@@ -178,14 +180,18 @@ describe("changement de compte", () => {
   it("remonte l'écran : un formulaire en cours de saisie est relu", async () => {
     setup();
     await userEvent.click(await screen.findByRole("button", { name: "Réglages" }));
-    const url = await screen.findByLabelText("Adresse du serveur");
+    await settingsPage("Serveur", { advanced: true });
+    const url = screen.getByLabelText("Adresse du serveur");
     const saved = (url as HTMLInputElement).value;
     await userEvent.clear(url);
     await userEvent.type(url, "http://brouillon:1");
     await userEvent.click(await card());
     await userEvent.click(within(screen.getByRole("dialog", { name: "Comptes liés" })).getByRole("button", { name: "Pivoine#EUW" }));
     await act(async () => {});
-    expect(await screen.findByLabelText("Adresse du serveur")).toHaveValue(saved);
+    // Remonté : même page des réglages, « Avancé » de nouveau replié.
+    expect(screen.getByRole("heading", { level: 2, name: "Serveur" })).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "Avancé" }));
+    expect(screen.getByLabelText("Adresse du serveur")).toHaveValue(saved);
   });
 
   it("une réponse de profil tardive de l'ancien compte n'écrase pas la carte", async () => {
@@ -248,7 +254,8 @@ describe("Réglages et retrait d'un compte non actif", () => {
     let stored = { ...(await bridge.getSettings()), myRiotId: "Pivoine#EUW" };
     bridge.getSettings.mockImplementation(() => Promise.resolve(stored));
     await userEvent.click(await screen.findByRole("button", { name: "Réglages" }));
-    expect(await screen.findByLabelText("Mon Riot ID")).toHaveValue("Pivoine#EUW");
+    await settingsPage("Comptes");
+    expect(screen.getByLabelText("Mon Riot ID")).toHaveValue("Pivoine#EUW");
     bridge.removeAccount.mockImplementation(() => {
       stored = { ...stored, myRiotId: "" };
       return Promise.resolve({ accounts: [sampleAccount("Lavande")], active: lavande });

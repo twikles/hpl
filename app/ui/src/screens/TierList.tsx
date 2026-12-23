@@ -221,7 +221,7 @@ export default function TierList({ state, catalog, onSettings, onChampion, tierT
             <button type="button" className="seg wide" onClick={() => setNonce((n) => n + 1)}>
               {t("common.retry")}
             </button>
-            <button type="button" className="seg wide" onClick={onSettings}>
+            <button type="button" className="seg wide" onClick={() => onSettings("server")}>
               {t("common.openSettings")}
             </button>
           </div>

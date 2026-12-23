@@ -8,7 +8,7 @@ import type { Bridge } from "./bridge";
 import TopProgress from "./components/TopProgress";
 import { sampleDraft, sampleSettings, sampleState } from "./fixtures";
 import type { AppState } from "./generated/AppState";
-import { fakeBridge } from "./testing";
+import { fakeBridge, settingsPage } from "./testing";
 import css from "./theme.css?raw";
 
 const level = () => document.documentElement.dataset.motion;
@@ -46,7 +46,8 @@ describe("niveau d'animation", () => {
   it("se règle dans Réglages > Application, et agit tout de suite", async () => {
     vi.stubGlobal("matchMedia", () => ({ matches: false, addEventListener() {}, removeEventListener() {} }));
     const bridge = app(idle(), sampleSettings(), "settings");
-    await userEvent.click(await screen.findByRole("combobox", { name: "Animations" }));
+    await settingsPage("Général", { advanced: true });
+    await userEvent.click(screen.getByRole("combobox", { name: "Animations" }));
     await userEvent.click(screen.getByRole("option", { name: "Désactivées" }));
     expect(bridge.setSettings).toHaveBeenLastCalledWith(sampleSettings({ animations: false }));
     await vi.waitFor(() => expect(level()).toBe("reduced"));
