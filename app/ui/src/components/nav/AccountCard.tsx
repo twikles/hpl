@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type FormEvent, type KeyboardEvent } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, type FormEvent, type KeyboardEvent } from "react";
 import { regionLabel } from "../home/dash/dash-data";
 import { readRankCache, useAccounts, writeRankCache, type CachedRank } from "../../account";
 import { useBridge } from "../../bridge";
@@ -97,6 +97,25 @@ export default function AccountCard({ catalog }: { catalog: Catalog | null }) {
 
   useEffect(() => {
     if (open) box.current?.querySelector<HTMLElement>("button, input")?.focus();
+  }, [open]);
+
+  // Placée au-dessus de la carte, et recalculée si la fenêtre ou le menu bouge.
+  useLayoutEffect(() => {
+    if (!open) return;
+    const place = () => {
+      const card = toggle.current?.getBoundingClientRect();
+      if (!card || !box.current) return;
+      box.current.style.left = `${Math.max(card.left, 8)}px`;
+      box.current.style.bottom = `${window.innerHeight - card.top + 8}px`;
+      box.current.style.maxHeight = `${Math.max(card.top - 16, 0)}px`;
+    };
+    place();
+    window.addEventListener("resize", place);
+    window.addEventListener("scroll", place, true);
+    return () => {
+      window.removeEventListener("resize", place);
+      window.removeEventListener("scroll", place, true);
+    };
   }, [open]);
 
   // Boîte non modale : un clic en dehors la ferme (le focus reste où l'utilisateur a cliqué).

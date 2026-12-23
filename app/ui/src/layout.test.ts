@@ -272,3 +272,21 @@ describe("audit des écrans", () => {
     expect(css).toMatch(/--muted: #928ea0;/);
   });
 });
+
+describe("sidebar and home head", () => {
+  it("takes the account list out of the sidebar clipping", () => {
+    expect(rules(".acc-pop")).toContain("position: fixed");
+  });
+
+  it("keeps the account name readable by assistive tech when the menu is collapsed", () => {
+    expect(rules(".collapsed .acc-text")).not.toContain("display: none");
+  });
+
+  it("never truncates the home title", () => {
+    expect(rules(".dashboard .dash-top h1")).toContain("flex: none");
+  });
+
+  it("gives the home row its own height while there is no profile", () => {
+    expect(rules(".dashboard .dash-view:has(> .dash-state)")).toContain("grid-template-rows: var(--head-h) minmax(0, 1fr) auto");
+  });
+});
