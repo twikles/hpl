@@ -331,6 +331,15 @@ impl StaticData {
             .unwrap_or_else(|| format!("Champion {id}"))
     }
 
+    /// The champion's name, empty while unknown: for what HPL writes in the
+    /// client, where an id would stay.
+    pub fn known_champion_name(&self, id: u32) -> String {
+        self.champions
+            .get(&id)
+            .map(|c| c.name.clone())
+            .unwrap_or_default()
+    }
+
     /// Every champion, item, spell and rune with its image URL (profile and
     /// history screens). Ids without a known icon have a name only.
     pub fn catalog(&self) -> Catalog {

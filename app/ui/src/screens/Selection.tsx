@@ -15,6 +15,7 @@ import type { ChampionDetails } from "../generated/ChampionDetails";
 import type { ChampionStats } from "../generated/ChampionStats";
 import type { Settings } from "../generated/Settings";
 import { t } from "../i18n";
+import { isTransient, useRetry } from "../retry";
 import type { TabProps } from "../tabs";
 
 /** Même règle que le cœur : une variante absente garde le build recommandé. */
@@ -64,31 +65,45 @@ export default function Selection({ state, catalog, onNavigate, onChampion }: Ta
   const champion = inSelect ? (state.selection?.championId ?? null) : null;
   const role = state?.role ?? state?.stats?.role ?? null;
 
+  // Kit et détail manqués à cause d'un serveur injoignable : redemandés.
+  const [kitFailed, setKitFailed] = useState(false);
+  const [detailsFailed, setDetailsFailed] = useState(false);
+  const [kitTick] = useRetry(kitFailed ? "transient" : kit.length > 0 ? "done" : "pending");
+  const [detailsTick] = useRetry(detailsFailed ? "transient" : details !== null ? "done" : "pending");
+
   useEffect(() => {
     setKit([]);
+    setKitFailed(false);
     if (champion === null) return;
     let alive = true;
     bridge
       .getChampionKit(champion)
       .then((k) => alive && setKit(k))
-      .catch(() => undefined);
+      .catch((err: unknown) => {
+        console.error("get_champion_kit", err);
+        if (alive) setKitFailed(isTransient(err));
+      });
     return () => {
       alive = false;
     };
-  }, [bridge, champion]);
+  }, [bridge, champion, kitTick]);
 
   useEffect(() => {
     setDetails(null);
+    setDetailsFailed(false);
     if (champion === null) return;
     let alive = true;
     bridge
       .getChampionDetails(champion, role, tier, max)
       .then((d) => alive && setDetails(d))
-      .catch(() => undefined);
+      .catch((err: unknown) => {
+        console.error("get_champion_details", err);
+        if (alive) setDetailsFailed(isTransient(err));
+      });
     return () => {
       alive = false;
     };
-  }, [bridge, champion, role, tier, max]);
+  }, [bridge, champion, role, tier, max, detailsTick]);
 
   const lastName = state?.labels?.championName;
   useEffect(() => {

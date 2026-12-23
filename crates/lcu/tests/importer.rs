@@ -69,6 +69,7 @@ fn names(fake: &FakeLcu) -> Vec<String> {
 fn title_format() {
     assert_eq!(page_title("Ahri", Role::Mid), "HPL · Ahri Mid");
     assert_eq!(page_title("Jinx", Role::Adc), "HPL · Jinx ADC");
+    assert_eq!(page_title("", Role::Mid), "HPL · Mid");
 }
 
 #[tokio::test]
@@ -80,8 +81,11 @@ async fn creates_page_with_exact_payload_and_replaces_old_hpl_page() {
     import_runes(&lcu, "HPL · Ahri Mid", &rune_page())
         .await
         .unwrap();
-    assert_eq!(names(&fake), vec!["Ma page", "HPL · Ahri Mid"]);
-    let created = fake.state.lock().unwrap().pages[1].clone();
+    // Our old page is rewritten in place and selected; the user's is untouched.
+    assert_eq!(names(&fake), vec!["HPL · Ahri Mid", "Ma page"]);
+    let created = fake.state.lock().unwrap().pages[0].clone();
+    assert_eq!(created["id"], 1);
+    assert_eq!(fake.state.lock().unwrap().current_page_puts, vec![1]);
     assert_eq!(created["name"], "HPL · Ahri Mid");
     assert_eq!(created["primaryStyleId"], 8100);
     assert_eq!(created["subStyleId"], 8200);
@@ -180,18 +184,90 @@ async fn failed_replace_leaves_user_page_untouched() {
 }
 
 #[tokio::test]
-async fn deleting_old_hpl_page_frees_slot_so_current_page_is_kept() {
+async fn old_hpl_page_is_reused_so_current_page_is_kept() {
     let fake = FakeLcu::start().await;
     {
         let mut st = fake.state.lock().unwrap();
         st.owned_page_count = 2;
+        st.lagging_delete = true;
         st.pages = vec![page(1, "HPL · Zed Mid", false), page(2, "B", true)];
     }
     let lcu = LcuClient::new(&fake.creds);
     import_runes(&lcu, "HPL · Ahri Mid", &rune_page())
         .await
         .unwrap();
-    assert_eq!(names(&fake), vec!["B", "HPL · Ahri Mid"]);
+    assert_eq!(names(&fake), vec!["HPL · Ahri Mid", "B"]);
+    assert!(fake.state.lock().unwrap().deleted_page_ids.is_empty());
+    fake.stop().await;
+}
+
+/// A preset page of the client is selected and every slot is taken: our own
+/// page is still there to be rewritten.
+#[tokio::test]
+async fn preset_selected_with_full_slots_rewrites_our_page() {
+    let fake = FakeLcu::start().await;
+    let preset = json!({"id": 50, "name": "Préréglage", "isEditable": false,
+        "isDeletable": false, "isActive": true, "current": true, "isValid": true});
+    {
+        let mut st = fake.state.lock().unwrap();
+        st.owned_page_count = 2;
+        st.lagging_delete = true;
+        st.pages = vec![
+            preset.clone(),
+            page(1, "A", false),
+            page(2, "HPL · Zed Mid", false),
+        ];
+    }
+    let lcu = LcuClient::new(&fake.creds);
+    import_runes(&lcu, "HPL · Ahri Mid", &rune_page())
+        .await
+        .unwrap();
+    assert_eq!(names(&fake), vec!["Préréglage", "A", "HPL · Ahri Mid"]);
+    {
+        let st = fake.state.lock().unwrap();
+        assert!(st.deleted_page_ids.is_empty());
+        assert_eq!(st.current_page_puts, vec![2]);
+    }
+    fake.stop().await;
+}
+
+/// The client says a page can be added: a temporary page does not take a
+/// slot, so the player's current page is not overwritten.
+#[tokio::test]
+async fn can_add_custom_page_wins_over_counting_pages() {
+    let fake = FakeLcu::start().await;
+    let mut temporary = page(7, "Recommandée", false);
+    temporary["isTemporary"] = json!(true);
+    {
+        let mut st = fake.state.lock().unwrap();
+        st.owned_page_count = 3;
+        st.can_add_custom_page = Some(true);
+        st.pages = vec![page(1, "A", true), temporary];
+    }
+    let lcu = LcuClient::new(&fake.creds);
+    import_runes(&lcu, "HPL · Ahri Mid", &rune_page())
+        .await
+        .unwrap();
+    assert!(fake.state.lock().unwrap().put_page_bodies.is_empty());
+    assert_eq!(names(&fake), vec!["A", "Recommandée", "HPL · Ahri Mid"]);
+    fake.stop().await;
+}
+
+#[tokio::test]
+async fn temporary_pages_do_not_count_as_taken_slots() {
+    let fake = FakeLcu::start().await;
+    let mut temporary = page(7, "Recommandée", false);
+    temporary["isTemporary"] = json!(true);
+    {
+        let mut st = fake.state.lock().unwrap();
+        st.owned_page_count = 2;
+        st.pages = vec![page(1, "A", true), temporary];
+    }
+    let lcu = LcuClient::new(&fake.creds);
+    import_runes(&lcu, "HPL · Ahri Mid", &rune_page())
+        .await
+        .unwrap();
+    assert!(fake.state.lock().unwrap().put_page_bodies.is_empty());
     fake.stop().await;
 }
 
@@ -215,106 +291,47 @@ async fn errors_instead_of_deleting_when_current_page_not_editable() {
 }
 
 #[tokio::test]
-async fn failed_delete_of_old_hpl_page_does_not_abort_import() {
+async fn failed_delete_of_an_extra_hpl_page_does_not_abort_import() {
     let fake = FakeLcu::start().await;
     {
         let mut st = fake.state.lock().unwrap();
-        st.owned_page_count = 5;
+        st.owned_page_count = 3;
         st.fail_delete_pages = true;
-        st.pages = vec![page(1, "HPL · Zed Mid", false), page(2, "Ma page", true)];
+        st.pages = vec![
+            page(1, "HPL · Zed Mid", false),
+            page(2, "Ma page", true),
+            page(3, "HPL · Lux Mid", false),
+        ];
     }
     let lcu = LcuClient::new(&fake.creds);
     import_runes(&lcu, "HPL · Ahri Mid", &rune_page())
         .await
         .unwrap();
-    assert_eq!(fake.state.lock().unwrap().deleted_page_ids, vec![1]);
+    assert_eq!(fake.state.lock().unwrap().deleted_page_ids, vec![3]);
     assert_eq!(
         names(&fake),
-        vec!["HPL · Zed Mid", "Ma page", "HPL · Ahri Mid"]
+        vec!["HPL · Ahri Mid", "Ma page", "HPL · Lux Mid"]
     );
     fake.stop().await;
 }
 
+/// Our page cannot be written: the player's pages stay as they are.
 #[tokio::test]
-async fn is_active_alone_is_the_fallback_when_no_current_page() {
+async fn failed_write_of_our_page_leaves_user_pages_untouched() {
     let fake = FakeLcu::start().await;
+    let before = vec![page(1, "HPL · Zed", false), page(2, "Ma page", true)];
     {
         let mut st = fake.state.lock().unwrap();
         st.owned_page_count = 2;
-        let mut b = page(2, "B", true);
-        b["current"] = json!(false);
-        st.pages = vec![page(1, "A", false), b];
+        st.fail_put_pages = true;
+        st.pages = before.clone();
     }
     let lcu = LcuClient::new(&fake.creds);
-    import_runes(&lcu, "HPL · Ahri Mid", &rune_page())
+    assert!(import_runes(&lcu, "HPL · Ahri Mid", &rune_page())
         .await
-        .unwrap();
-    {
-        let st = fake.state.lock().unwrap();
-        // B overwritten in place: same id, no DELETE, no POST (still 2 pages).
-        assert_eq!(st.put_page_bodies.len(), 1);
-        assert_eq!(st.put_page_bodies[0]["id"], 2);
-        assert!(st.deleted_page_ids.is_empty());
-        let pages = st.clone_pages();
-        assert_eq!(pages.len(), 2);
-        assert_eq!(pages[0], page(1, "A", false));
-        assert_eq!(pages[1]["id"], 2);
-        assert_eq!(pages[1]["name"], "HPL · Ahri Mid");
-    }
-    fake.stop().await;
-}
-
-#[tokio::test]
-async fn errors_when_neither_current_nor_active_page() {
-    let fake = FakeLcu::start().await;
-    {
-        let mut st = fake.state.lock().unwrap();
-        st.owned_page_count = 2;
-        st.pages = vec![page(1, "A", false), page(2, "B", false)];
-    }
-    let lcu = LcuClient::new(&fake.creds);
-    let err = import_runes(&lcu, "HPL · Ahri Mid", &rune_page())
-        .await
-        .unwrap_err();
-    assert!(matches!(err, LcuError::Import(_)), "{err:?}");
-    {
-        let st = fake.state.lock().unwrap();
-        assert!(st.put_page_bodies.is_empty());
-        assert!(st.deleted_page_ids.is_empty());
-        assert_eq!(
-            st.clone_pages(),
-            vec![page(1, "A", false), page(2, "B", false)]
-        );
-    }
-    fake.stop().await;
-}
-
-#[tokio::test]
-async fn failed_delete_with_full_slots_overwrites_current_user_page() {
-    // Known limitation: the failed DELETE leaves no free slot, so the
-    // current user page "Ma page" is overwritten in place (PUT). To improve
-    // later: overwrite the remaining "HPL · " page instead.
-    let fake = FakeLcu::start().await;
-    {
-        let mut st = fake.state.lock().unwrap();
-        st.owned_page_count = 2;
-        st.fail_delete_pages = true;
-        st.pages = vec![page(1, "HPL · Zed", false), page(2, "Ma page", true)];
-    }
-    let lcu = LcuClient::new(&fake.creds);
-    import_runes(&lcu, "HPL · Ahri Mid", &rune_page())
-        .await
-        .unwrap();
-    {
-        let st = fake.state.lock().unwrap();
-        assert_eq!(st.deleted_page_ids, vec![1]);
-        assert_eq!(st.put_page_bodies.len(), 1);
-        assert_eq!(st.put_page_bodies[0]["id"], 2);
-        let pages = st.clone_pages();
-        assert_eq!(pages.len(), 2, "no POST");
-        assert_eq!(pages[0]["name"], "HPL · Zed");
-        assert_eq!(pages[1]["name"], "HPL · Ahri Mid");
-    }
+        .is_err());
+    assert_eq!(fake.state.lock().unwrap().clone_pages(), before);
+    assert!(fake.state.lock().unwrap().deleted_page_ids.is_empty());
     fake.stop().await;
 }
 
@@ -599,5 +616,28 @@ async fn a_failed_rune_import_says_why() {
     let done = import_all(&lcu, &stats([4, 14]), "Ahri", FlashKey::D, ImportParts::ALL).await;
     assert_eq!(done.runes, PartResult::Error);
     assert!(done.runes_error.unwrap().starts_with("aucune place libre"));
+    fake.stop().await;
+}
+
+#[tokio::test]
+async fn failed_spells_and_items_say_why() {
+    let fake = FakeLcu::start().await;
+    {
+        let mut st = fake.state.lock().unwrap();
+        st.fail_patch_selection = true;
+        st.item_sets = json!([]);
+    }
+    let lcu = LcuClient::new(&fake.creds);
+    let done = import_all(&lcu, &stats([4, 14]), "Ahri", FlashKey::D, ImportParts::ALL).await;
+    assert_eq!(done.runes, PartResult::Ok);
+    assert_eq!(done.runes_error, None);
+    assert_eq!(
+        done.spells_error.as_deref(),
+        Some("le client League a refusé les sorts (code 500)")
+    );
+    assert_eq!(
+        done.items_error.as_deref(),
+        Some("réponse inattendue du client : rien n'a été écrasé")
+    );
     fake.stop().await;
 }
