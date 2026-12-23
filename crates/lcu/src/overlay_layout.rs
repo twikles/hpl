@@ -19,6 +19,63 @@ pub struct Area {
     pub height: f64,
 }
 
+/// A screen as Windows gives it: physical pixels on the whole desktop (negative
+/// left of or above the primary one) and its own scale factor. An [`Area`] and a
+/// saved [`OverlayPosition`] are logical pixels from its top left corner, so the
+/// same place holds on whichever screen shows the game.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Screen {
+    pub x: i32,
+    pub y: i32,
+    pub width: u32,
+    pub height: u32,
+    pub scale: f64,
+}
+
+impl Screen {
+    pub fn logical_size(&self) -> (f64, f64) {
+        (
+            f64::from(self.width) / self.scale,
+            f64::from(self.height) / self.scale,
+        )
+    }
+
+    /// Position and size of `area` on the desktop, in physical pixels.
+    pub fn to_physical(&self, area: Area) -> ((i32, i32), (u32, u32)) {
+        let physical = |logical: f64| (logical * self.scale).round();
+        (
+            (
+                self.x + physical(area.x) as i32,
+                self.y + physical(area.y) as i32,
+            ),
+            (physical(area.width) as u32, physical(area.height) as u32),
+        )
+    }
+
+    /// The position to keep for a window dropped at `at` (physical pixels).
+    pub fn snapped(&self, at: (i32, i32), scale: u32) -> OverlayPosition {
+        let logical = |value: i32, origin: i32| f64::from(value - origin) / self.scale;
+        snapped(
+            logical(at.0, self.x),
+            logical(at.1, self.y),
+            self.logical_size(),
+            scale,
+        )
+    }
+
+    fn contains(&self, (x, y): (i32, i32)) -> bool {
+        let inside = |value: i32, origin: i32, length: u32| {
+            (0..i64::from(length)).contains(&(i64::from(value) - i64::from(origin)))
+        };
+        inside(x, self.x, self.width) && inside(y, self.y, self.height)
+    }
+}
+
+/// The screen showing this desktop point.
+pub fn screen_at(screens: &[Screen], point: (i32, i32)) -> Option<usize> {
+    screens.iter().position(|s| s.contains(point))
+}
+
 /// Zoom of the overlay: 70 to 150 %, 0 meaning 100.
 pub fn scale_percent(scale: u32) -> u32 {
     match scale {
@@ -184,5 +241,68 @@ mod tests {
         assert_eq!(exclusive_fullscreen(&mode(1)), Some(false));
         assert_eq!(exclusive_fullscreen(&mode(2)), Some(false));
         assert_eq!(exclusive_fullscreen(&serde_json::json!({})), None);
+    }
+
+    /// Primary in 4K at 150 %, a 1080p screen at 100 % to its right, one above
+    /// at 125 % (negative coordinates).
+    const SCREENS: [Screen; 3] = [
+        Screen {
+            x: 0,
+            y: 0,
+            width: 3840,
+            height: 2160,
+            scale: 1.5,
+        },
+        Screen {
+            x: 3840,
+            y: 200,
+            width: 1920,
+            height: 1080,
+            scale: 1.0,
+        },
+        Screen {
+            x: 100,
+            y: -1440,
+            width: 2560,
+            height: 1440,
+            scale: 1.25,
+        },
+    ];
+
+    #[test]
+    fn a_point_belongs_to_the_screen_showing_it() {
+        assert_eq!(screen_at(&SCREENS, (10, 10)), Some(0));
+        assert_eq!(screen_at(&SCREENS, (3840, 700)), Some(1));
+        assert_eq!(screen_at(&SCREENS, (600, -5)), Some(2));
+        // A minimised window sits far off every screen.
+        assert_eq!(screen_at(&SCREENS, (-32000, -32000)), None);
+    }
+
+    #[test]
+    fn the_panel_is_placed_on_the_screen_of_the_game_at_its_scale() {
+        for (screen, x, y, width) in [
+            // Right edge of each screen: 8 logical pixels from it, 160 down.
+            (SCREENS[0], 3840 - 312, 240, 300),
+            (SCREENS[1], 3840 + 1920 - 208, 360, 200),
+            (SCREENS[2], 100 + 2560 - 260, -1440 + 200, 250),
+        ] {
+            let area = panel_area(screen.logical_size(), None, 100);
+            assert_eq!(
+                screen.to_physical(area),
+                ((x, y), (width, width * 3 / 2)),
+                "{screen:?}"
+            );
+        }
+    }
+
+    #[test]
+    fn a_dragged_window_is_kept_relative_to_its_screen() {
+        // Dropped 100 by 40 logical pixels inside the second screen.
+        let kept = SCREENS[1].snapped((3940, 240), 100);
+        assert_eq!(kept, at(100, 40));
+        // The same place on a screen at 150 %.
+        assert_eq!(SCREENS[0].snapped((150, 60), 100), at(100, 40));
+        let area = panel_area(SCREENS[2].logical_size(), Some(kept), 100);
+        assert_eq!(SCREENS[2].to_physical(area).0, (225, -1390));
     }
 }
