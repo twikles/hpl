@@ -1,6 +1,5 @@
 import { useEffect, useState } from "react";
 import { useBridge } from "../../bridge";
-import { count, pct } from "../../format";
 import type { BanSuggestion } from "../../generated/BanSuggestion";
 import type { BanSuggestions } from "../../generated/BanSuggestions";
 import type { Bracket } from "../../generated/Bracket";

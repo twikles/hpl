@@ -93,7 +93,7 @@ export function SlotItems({ details, catalog }: { details: ChampionDetails; cata
                 <li key={r.value} className={r.games < THIN ? "thin" : undefined}>
                   <Items ids={[r.value]} catalog={catalog} />
                   <strong>{t("champpage.runeWins", { rate: pct(r.winRate) })}</strong>
-                  <small>{t("bans.picked", { rate: games > 0 ? pct(r.games / games) : "\u2014" })}</small>
+                  <small>{t("champpage.picked", { rate: games > 0 ? pct(r.games / games) : "\u2014" })}</small>
                   <small>{t("champpage.games", { n: count(r.games) })}</small>
                 </li>
               ))}
