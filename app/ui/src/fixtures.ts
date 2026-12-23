@@ -847,6 +847,7 @@ export const sampleDetails = (over: Partial<ChampionDetails> = {}): ChampionDeta
   startItems: [{ value: [1056, 2003, 2003], games: 700, winRate: 0.525 }],
   itemPairs: [{ value: [6655, 4645], games: 300, winRate: 0.55 }],
   itemTriples: [{ value: [6655, 4645, 3089], games: 4, winRate: 0.75 }],
+  completedItems: [],
   itemSlots: [[{ value: 6655, games: 600, winRate: 0.54 }], [{ value: 4645, games: 300, winRate: 0.55 }], [{ value: 3089, games: 100, winRate: 0.6 }]],
   byDuration: [
     { fromMin: 15, games: 100, winRate: 0.48 },
