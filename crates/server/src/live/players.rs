@@ -24,11 +24,13 @@ use std::time::{Duration, Instant};
 
 use futures_util::stream::{self, StreamExt};
 use hpl_shared::{
-    LiveDetails, LiveMastery, LiveParticipant, LivePlayerDetail, RankedEntry, RankedQueue,
+    CurrentRank, LiveDetails, LiveMastery, LiveParticipant, LivePlayerDetail, MatchRanks,
+    RankedEntry, RankedQueue,
 };
 
 use super::cache::BoundedTtl;
 use super::{LiveError, LiveService};
+use crate::flights::Flights;
 use crate::riot::client::{LiveApi, PlayerApi, RiotError};
 
 /// Riot calls for one game: 10 ranks + 10 masteries.
@@ -120,6 +122,8 @@ pub struct DetailsState {
     masteries: BoundedTtl<LiveMastery>,
     /// One entry per game being computed (see [`Flight`]).
     flights: Mutex<HashMap<u64, Arc<Flight>>>,
+    /// One rank request per finished game at a time.
+    rank_turns: Flights,
 }
 
 /// Single-flight: requests for the same game that overlap share one set of
@@ -139,6 +143,7 @@ impl DetailsState {
             ranks: BoundedTtl::new(RANK_TTL, MAX_CACHED_PLAYERS),
             masteries: BoundedTtl::new(MASTERY_TTL, MAX_CACHED_PLAYERS),
             flights: Mutex::new(HashMap::new()),
+            rank_turns: Flights::default(),
         }
     }
 }
@@ -254,6 +259,40 @@ impl<R: LiveApi + PlayerApi> LiveService<R> {
         stream::iter(players.iter())
             .for_each_concurrent(n, |p| self.fetch_mastery(spend, p))
             .await;
+    }
+
+    /// Current rank of the players of a finished game (`puuids` in the order
+    /// of the stored summary): at most one ranked call each, same cache and
+    /// window budget as the live game; what is missing makes it `partial`.
+    pub async fn current_ranks(&self, match_id: &str, puuids: &[String]) -> MatchRanks {
+        // A second opening waits, then finds everything in the cache.
+        let _turn = self.details.rank_turns.turn(match_id).await;
+        let spend = Spend {
+            game_calls: AtomicU32::new(0),
+            stop: AtomicBool::new(false),
+            state: &self.details,
+        };
+        // Bots have no account.
+        let is_player = |p: &str| !p.is_empty() && p != "BOT";
+        let players: Vec<&String> = puuids.iter().filter(|p| is_player(p)).collect();
+        let n = self.details.limits.concurrency.max(1);
+        let fetch = stream::iter(players).for_each_concurrent(n, |p| self.fetch_rank(&spend, p));
+        if tokio::time::timeout(self.details.limits.deadline, fetch)
+            .await
+            .is_err()
+        {
+            tracing::debug!("rangs d'une partie terminée : délai dépassé");
+        }
+        let mut out = MatchRanks::default();
+        for p in puuids {
+            let known = self.details.ranks.get(p);
+            out.partial |= known.is_none() && is_player(p);
+            out.current_rank.push(known.map(|r| CurrentRank {
+                solo: r.solo.clone(),
+                flex: r.flex.clone(),
+            }));
+        }
+        out
     }
 
     /// Rank and mastery of the player's live game, within the budget above.
@@ -462,6 +501,59 @@ mod tests {
 
     fn total(f: &Fake) -> usize {
         f.ranked_calls.load(Ordering::Relaxed) + f.mastery_calls.load(Ordering::Relaxed)
+    }
+
+    fn finished() -> Vec<String> {
+        (0..9)
+            .map(|i| format!("p{i}"))
+            .chain(["BOT".to_string()])
+            .collect()
+    }
+
+    #[tokio::test]
+    async fn ranks_of_a_finished_game_cost_one_call_per_player_once() {
+        let (svc, fake) = service(DetailsLimits {
+            concurrency: 4,
+            ..DetailsLimits::default()
+        });
+        *fake.delay.lock().unwrap() = Duration::from_millis(30);
+        let ids = finished();
+        let (a, b) = tokio::join!(svc.current_ranks("M1", &ids), svc.current_ranks("M1", &ids));
+        let again = svc.current_ranks("M1", &ids).await;
+        assert_eq!((&a, &a), (&b, &again));
+        assert!(!a.partial);
+        assert_eq!(a.current_rank.len(), 10);
+        assert_eq!(
+            a.current_rank[3]
+                .as_ref()
+                .unwrap()
+                .solo
+                .as_ref()
+                .unwrap()
+                .tier,
+            "GOLD"
+        );
+        assert_eq!(a.current_rank[3].as_ref().unwrap().flex, None);
+        assert_eq!(a.current_rank[9], None, "a bot is not asked");
+        assert_eq!(total(&fake), 9);
+    }
+
+    #[tokio::test]
+    async fn ranks_of_a_finished_game_stop_at_the_budget_and_at_a_429() {
+        let (svc, fake) = service(DetailsLimits {
+            window_cap: 4,
+            ..limits()
+        });
+        let r = svc.current_ranks("M1", &finished()).await;
+        assert!(r.partial);
+        assert_eq!(r.current_rank.iter().flatten().count(), 4);
+        assert_eq!(total(&fake), 4);
+
+        let (svc, fake) = service(limits());
+        *fake.ranked_status.lock().unwrap() = Some(429);
+        let r = svc.current_ranks("M1", &finished()).await;
+        assert!(r.partial);
+        assert_eq!(total(&fake), 1);
     }
 
     #[tokio::test]

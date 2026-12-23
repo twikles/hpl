@@ -148,3 +148,42 @@ async fn riot_outage_is_its_own_kind() {
         Err(ProfileErrorKind::RiotUnavailable)
     );
 }
+
+#[tokio::test]
+async fn the_detail_of_a_finished_game() {
+    let server = MockServer::start().await;
+    Mock::given(method("GET"))
+        .and(path("/v1/match/EUW1_1/timeline"))
+        .respond_with(ResponseTemplate::new(200).set_body_json(serde_json::json!({
+            "kills": [[1]], "executions": [0], "items": [[{"atMs": 5, "itemId": 1001}]]
+        })))
+        .mount(&server)
+        .await;
+    Mock::given(method("GET"))
+        .and(path("/v1/match/EUW1_1/ranks"))
+        .respond_with(ResponseTemplate::new(200).set_body_json(serde_json::json!({
+            "currentRank": [{"solo": null, "flex": null}, null]
+        })))
+        .mount(&server)
+        .await;
+    Mock::given(method("GET"))
+        .and(path("/v1/match/EUW1_2/timeline"))
+        .respond_with(
+            ResponseTemplate::new(404).set_body_json(serde_json::json!({"error": "not_found"})),
+        )
+        .mount(&server)
+        .await;
+    let client = ProfileClient::new(Arc::new(RwLock::new(hpl_shared::Settings {
+        server_url: server.uri(),
+        ..Default::default()
+    })));
+    let t = client.match_timeline("EUW1_1").await.unwrap();
+    assert_eq!((t.items[0][0].item_id, t.items[0][0].sold), (1001, false));
+    let r = client.match_ranks("EUW1_1").await.unwrap();
+    assert_eq!((r.current_rank.len(), r.partial), (2, false));
+    assert!(r.current_rank[0].is_some() && r.current_rank[1].is_none());
+    assert_eq!(
+        client.match_timeline("EUW1_2").await,
+        Err(hpl_shared::ProfileErrorKind::NotFound)
+    );
+}

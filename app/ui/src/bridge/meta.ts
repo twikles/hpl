@@ -53,8 +53,8 @@ export interface MetaBridge {
   getChampionStats(championId: number, role: string | null, tier: string | null, max: string | null): Promise<ChampionStats>;
   /** Courbe du champion patch par patch (`GET /v1/champion/{id}/patches`) ; rejette `not_found` si inconnu. */
   getChampionPatches(championId: number, role: string | null, tier: string | null, max: string | null): Promise<ChampionTrend>;
-  /** Duels de voie du champion (`GET /v1/champion/{id}/matchups`) ; rejette `not_found` sans données. */
-  /** `widen` : les duels trop courts sont élargis et portent leur étape. */
+  /** Duels de voie du champion (`GET /v1/champion/{id}/matchups`) ; rejette `not_found` sans données.
+   * `widen` : les duels trop courts sont élargis et portent leur étape. */
   getChampionMatchups(championId: number, role: string | null, tier: string | null, max: string | null, widen?: boolean): Promise<MatchupsResponse>;
   /** Contres à montrer pendant la sélection contre `opponentId` ; `recent` : champions des parties récentes. Ne choisit et n'importe rien. */
   getCounters(opponentId: number, role: string, tier: string | null, max: string | null, recent: ChampionSummary[]): Promise<CounterAdvice>;

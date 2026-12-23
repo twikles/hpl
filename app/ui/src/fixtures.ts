@@ -1,3 +1,5 @@
+import type { MatchRanks } from "./generated/MatchRanks";
+import type { MatchTimeline } from "./generated/MatchTimeline";
 import type { Draft } from "./generated/Draft";
 import type { Ability } from "./generated/Ability";
 import type { ChampionDetails } from "./generated/ChampionDetails";
@@ -428,6 +430,33 @@ export function sampleHistory(start = 0, puuid = ME_PUUID, now = Date.now()): Hi
     hasMore: end < total,
     scores: [],
     average: null,
+  };
+}
+
+/** Chronologie inventée d'une partie : chacun tue son vis-à-vis, achète et vend. */
+export function sampleTimeline(): MatchTimeline {
+  const ten = Array.from({ length: 10 }, (_, i) => i);
+  return {
+    kills: ten.map((i) => ten.map((j) => (i < 5 === j < 5 ? 0 : (i + 2 * j) % 3))),
+    executions: ten.map((i) => (i === 7 ? 1 : 0)),
+    items: ten.map((i) => [
+      { atMs: 15_000 + i * 1000, itemId: 1055, sold: false },
+      { atMs: 400_000 + i * 1000, itemId: 3006, sold: false },
+      { atMs: 900_000 + i * 1000, itemId: 1055, sold: true },
+    ]),
+  };
+}
+
+/** Rangs actuels inventés : un non classé (7) et un joueur non lu (9). */
+export function sampleMatchRanks(): MatchRanks {
+  const tiers = ["GOLD", "PLATINUM", "SILVER", "EMERALD"];
+  return {
+    currentRank: Array.from({ length: 10 }, (_, i) => {
+      if (i === 9) return null;
+      const solo = i === 7 ? null : { queue: "solo" as const, tier: tiers[i % 4], division: "II", lp: 10 + i * 7, wins: 40 + i, losses: 35 };
+      return { solo, flex: null };
+    }),
+    partial: true,
   };
 }
 
