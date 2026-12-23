@@ -58,6 +58,7 @@ export const en: Record<keyof typeof fr, string> = {
   "profile.error.rateLimited": "Too many requests right now. Try again in a moment.",
   "profile.error.timeout": "Riot is slow to answer, try again in a moment.",
   "profile.error.riotUnavailable": "The Riot API is not answering right now, try again later.",
+  "profile.error.tooSoon": "Already refreshed less than a minute ago. Try again in a moment.",
   "profile.error.server": "The server could not answer. It may need an update.",
   "queue.custom": "Custom",
   "queue.normal": "Normal",

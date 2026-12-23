@@ -15,7 +15,7 @@ import Art from "../home/dash/Art";
 import { QUEUE_LABEL } from "../home/dash/Dashboard";
 import { regionLabel, centeredOf } from "../home/dash/dash-data";
 import { DashChampions, DashLanes } from "../home/dash/DashSide";
-import { useClientMastery } from "../home/dash/useMastery";
+import { useProfileMastery } from "../home/dash/useMastery";
 import type { OpenMatch } from "../match/match-data";
 import RoleIcon from "../tierlist/RoleIcon";
 import { championResults, recentMatches, roleResults } from "./dashboard-format";
@@ -60,7 +60,7 @@ interface Props {
 /** Profil d'un joueur, disposé comme le tableau de bord : carte, historique, records et colonne de droite. */
 export default function ProfileView({ profile, catalog, source, note, own, tab, onTab, onSearch, onMatch }: Props) {
   const puuid = profile.puuid;
-  const mastery = useClientMastery(profile.gameName, profile.tagLine, own);
+  const mastery = useProfileMastery(puuid, profile.gameName, profile.tagLine, own);
   const bridge = useBridge();
   // Le profil est lu sur la région des réglages.
   const [region, setRegion] = useState<string>();

@@ -136,6 +136,14 @@ pub trait PlayerApi: Send + Sync {
     ) -> impl Future<Output = Result<serde_json::Value, RiotError>> + Send;
 }
 
+/// Every champion mastery of one player, for a viewed profile.
+pub trait MasteryListApi: Send + Sync {
+    fn masteries(
+        &self,
+        puuid: &str,
+    ) -> impl Future<Output = Result<Vec<hpl_shared::ChampionMastery>, RiotError>> + Send;
+}
+
 /// match-v5 timeline, asked when a finished game is opened.
 pub trait TimelineApi: Send + Sync {
     fn match_timeline(
@@ -428,6 +436,40 @@ impl RiotClient {
             &["lol", "platform", "v3", "champion-rotations"],
         );
         self.get(&url).await
+    }
+}
+
+/// An entry of `champion-masteries/by-puuid/{puuid}` (other fields ignored).
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct MasteryEntry {
+    champion_id: u32,
+    champion_level: u32,
+    champion_points: u64,
+}
+
+impl MasteryListApi for RiotClient {
+    async fn masteries(&self, puuid: &str) -> Result<Vec<hpl_shared::ChampionMastery>, RiotError> {
+        let url = Self::url(
+            &self.platform_base,
+            &[
+                "lol",
+                "champion-mastery",
+                "v4",
+                "champion-masteries",
+                "by-puuid",
+                puuid,
+            ],
+        );
+        let all: Vec<MasteryEntry> = self.get(&url).await?;
+        Ok(all
+            .into_iter()
+            .map(|m| hpl_shared::ChampionMastery {
+                champion_id: m.champion_id,
+                level: m.champion_level,
+                points: m.champion_points,
+            })
+            .collect())
     }
 }
 

@@ -109,9 +109,9 @@ export default function Profile({ player, catalog, onSearch, onBack, onNavigate,
   }
 
   return page(
-    status === "loading" && (
+    (status === "loading" || player.notice) && (
       <span className="loading-line" role="status">
-        {t("profile.refreshing")}
+        {status === "loading" ? t("profile.refreshing") : player.notice}
       </span>
     ),
     <>

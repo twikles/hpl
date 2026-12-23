@@ -316,6 +316,8 @@ const demo: Bridge = {
     profileMode === "noid" ? null : { riotId: { gameName: "Lavande", tagLine: "EUW" }, source: "client" as const },
   // Version Data Dragon réellement publiée, pour que les portraits s'affichent.
   getCatalog: async () => demoCatalog(),
+  refreshProfile: (gameName, tagLine) => demo.getProfile(gameName, tagLine),
+  getPlayerMastery: () => wait(400, []),
   getProfile: (gameName, tagLine) => {
     if (profileMode === "loading") return new Promise(() => {});
     if (profileMode === "error") return wait(400, null).then(() => Promise.reject("not_found"));

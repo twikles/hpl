@@ -516,6 +516,8 @@ fn main() {
             commands::player::get_my_riot_id,
             commands::player::get_catalog,
             commands::player::get_profile,
+            commands::player::refresh_profile,
+            commands::player::get_player_mastery,
             commands::player::get_history,
             commands::player::get_lp,
             commands::player::get_match_timeline,

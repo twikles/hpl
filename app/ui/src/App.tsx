@@ -141,6 +141,8 @@ function Shell({ initialTab, activity }: { initialTab: Tab; activity: Activity }
     setHistory((h) => record(h, { tab, championId, championRole, friend, match, opponentId }));
   }, [tab, championId, championRole, friend, match, opponentId]);
   const [reloads, setReloads] = useState(0);
+  const shownTab = useRef(tab);
+  shownTab.current = tab;
   // Seul un joueur que le serveur a trouvé entre dans les recherches récentes.
   useEffect(() => {
     const p = player.profile;
@@ -201,11 +203,22 @@ function Shell({ initialTab, activity }: { initialTab: Tab; activity: Activity }
   const reload = () => {
     // Les Réglages ne se rechargent pas : la saisie non enregistrée serait perdue.
     if (tab === "settings") return;
+    // « Recharger » redemande aussi ce qui était encore récent.
+    const again = () => {
+      bridge.expire?.();
+      setReloads((n) => n + 1);
+    };
+    // Profil déjà lu : le serveur relit d'abord rang et parties, puis l'écran.
+    if (usesPlayer(tab) && tab !== "live" && player.status === "ready" && player.profile && player.renew) {
+      void player.renew().then(() => {
+        // Écran quitté entre-temps : rien à remonter.
+        if (shownTab.current === tab) again();
+      });
+      return;
+    }
     // En cours n'a besoin que de la partie : le profil n'est relu que s'il manque.
     if (usesPlayer(tab) && !(tab === "live" && player.profile)) player.reload();
-    // « Recharger » redemande aussi ce qui était encore récent.
-    bridge.expire?.();
-    setReloads((n) => n + 1);
+    again();
   };
   useAfterGame(state, () => {
     player.refresh?.();

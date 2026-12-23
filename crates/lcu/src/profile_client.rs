@@ -4,8 +4,8 @@
 
 use crate::region;
 use hpl_shared::{
-    EarlyDeaths, HistoryPage, LpHistory, MatchRanks, MatchTimeline, MetPlayers, PlayerProfile,
-    ProfileErrorKind, Region, RiotId, Settings, API_KEY_HEADER,
+    ChampionMastery, EarlyDeaths, HistoryPage, LpHistory, MatchRanks, MatchTimeline, MetPlayers,
+    PlayerProfile, ProfileErrorKind, Region, RiotId, Settings, API_KEY_HEADER,
 };
 use serde::de::DeserializeOwned;
 use std::sync::{Arc, RwLock};
@@ -41,6 +41,7 @@ pub fn kind_for(status: u16, body: &str) -> ProfileErrorKind {
         (401, _) => ProfileErrorKind::Unauthorized,
         (404, "not_found") => ProfileErrorKind::NotFound,
         (400, "bad_request") => ProfileErrorKind::InvalidRiotId,
+        (429, "too_soon") => ProfileErrorKind::TooSoon,
         (429 | 503, "rate_limited") => ProfileErrorKind::RateLimited,
         (502, "riot_unavailable") => ProfileErrorKind::RiotUnavailable,
         // A bare 404 is a server older than the player routes.
@@ -158,6 +159,18 @@ impl ProfileClient {
             .await
     }
 
+    /// The profile read again from Riot (`TooSoon` within a minute of the last
+    /// reading). An older server answers its ordinary profile.
+    pub async fn refresh_profile(&self, id: &RiotId) -> Result<PlayerProfile, ProfileErrorKind> {
+        self.get(&["v1", "profile", &id.game_name, &id.tag_line], "refresh=1")
+            .await
+    }
+
+    /// Champion mastery of a viewed player.
+    pub async fn mastery(&self, puuid: &str) -> Result<Vec<ChampionMastery>, ProfileErrorKind> {
+        self.get(&["v1", "mastery", puuid], "").await
+    }
+
     pub async fn history(
         &self,
         puuid: &str,
@@ -237,6 +250,12 @@ impl ProfileClient {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_refresh_asked_too_early_has_its_own_message() {
+        let body = r#"{"error":"too_soon","message":"x"}"#;
+        assert_eq!(kind_for(429, body), ProfileErrorKind::TooSoon);
+    }
 
     #[test]
     fn error_kinds_from_status_and_code() {

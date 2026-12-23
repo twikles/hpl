@@ -80,6 +80,8 @@ export type FakeBridge = Bridge & {
   getMetPlayers: ReturnType<typeof vi.fn<Bridge["getMetPlayers"]>>;
   getMatchRanks: ReturnType<typeof vi.fn<(matchId: string) => Promise<MatchRanks>>>;
   getEarlyDeaths: ReturnType<typeof vi.fn<Bridge["getEarlyDeaths"]>>;
+  refreshProfile: ReturnType<typeof vi.fn<Bridge["refreshProfile"]>>;
+  getPlayerMastery: ReturnType<typeof vi.fn<Bridge["getPlayerMastery"]>>;
   getTierlist: ReturnType<
     typeof vi.fn<(role: string | null, tier: string | null, max: string | null, patch: string | null, offMeta?: boolean, days?: number | null) => Promise<TierListResponse>>
   >;
@@ -158,7 +160,7 @@ export function fakeBridge(
   const recapListeners = new Set<(r: Recap | null) => void>();
   const autoImportListeners = new Set<(on: boolean) => void>();
   let current = initial;
-  return {
+  const fake: FakeBridge = {
     onAutoImport(cb) {
       autoImportListeners.add(cb);
       return () => autoImportListeners.delete(cb);
@@ -243,6 +245,9 @@ export function fakeBridge(
     getMetPlayers: vi.fn(() => Promise.resolve({ players: [], truncated: false })),
     getMatchRanks: vi.fn((_matchId: string) => Promise.resolve(sampleMatchRanks())),
     getEarlyDeaths: vi.fn(() => Promise.reject("not_found")),
+    // Une relecture est d'abord une lecture de profil.
+    refreshProfile: vi.fn((gameName: string, tagLine: string): Promise<PlayerProfile> => fake.getProfile(gameName, tagLine)),
+    getPlayerMastery: vi.fn(() => Promise.reject("server")),
     getHome: vi.fn(() => Promise.resolve(sampleHome())),
     getRotation: vi.fn(() => Promise.resolve(sampleRotation())),
     getPatchChanges: vi.fn(() => Promise.resolve(samplePatchChanges())),
@@ -309,6 +314,7 @@ export function fakeBridge(
       return Promise.resolve(accountsState);
     }),
   };
+  return fake;
 }
 
 /** Ouvre la liste dessinée `box` et choisit l'option de cette valeur (ou de ce texte). */
