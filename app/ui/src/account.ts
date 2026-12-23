@@ -35,6 +35,8 @@ export interface Accounts {
   remove(id: RiotId): Promise<void>;
   /** Les rangs ont pu changer (fin de partie) : les lecteurs de `revision` relisent. */
   refresh(): void;
+  /** Nombre de ces fins de partie : l'historique affiché est relu à chacune. */
+  played: number;
 }
 
 const same = (a: RiotId, b: RiotId) =>
@@ -142,10 +144,14 @@ export function useAccountsSource(bridge: Bridge, refreshKey: string): Accounts 
     [bridge, apply],
   );
 
-  const refresh = useCallback(() => setRevision((r) => r + 1), []);
+  const [played, setPlayed] = useState(0);
+  const refresh = useCallback(() => {
+    setRevision((r) => r + 1);
+    setPlayed((n) => n + 1);
+  }, []);
 
   const active = useMemo(() => activeOf(state), [state]);
-  return { state, unreadable, active, revision, error, pickerOpen, setPickerOpen, switchTo, add, remove, refresh };
+  return { state, unreadable, active, revision, error, pickerOpen, setPickerOpen, switchTo, add, remove, refresh, played };
 }
 
 export const AccountsContext = createContext<Accounts | null>(null);

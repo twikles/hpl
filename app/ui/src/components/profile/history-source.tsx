@@ -1,4 +1,5 @@
 import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from "react";
+import { useAccounts } from "../../account";
 import { useBridge } from "../../bridge";
 import type { HistoryPage } from "../../generated/HistoryPage";
 
@@ -15,6 +16,8 @@ const Ctx = createContext<HistorySource | null>(null);
 function useFetch(puuid: string, enabled: boolean): HistorySource {
   const bridge = useBridge();
   const [nonce, setNonce] = useState(0);
+  // Fin de partie : relue sans repasser par l'attente.
+  const played = useAccounts()?.played ?? 0;
   const [state, setState] = useState<{ puuid: string; nonce: number; status: "failed" | "ready"; page: HistoryPage | null } | null>(null);
   useEffect(() => {
     if (!enabled) return;
@@ -24,12 +27,16 @@ function useFetch(puuid: string, enabled: boolean): HistorySource {
       .then((page) => alive && setState({ puuid, nonce, status: "ready", page }))
       .catch((err: unknown) => {
         console.error("get_history", err);
-        if (alive) setState({ puuid, nonce, status: "failed", page: null });
+        if (!alive) return;
+        // Relecture ratée : les parties déjà montrées restent.
+        setState((prev) =>
+          prev?.puuid === puuid && prev.nonce === nonce && prev.status === "ready" ? prev : { puuid, nonce, status: "failed", page: null },
+        );
       });
     return () => {
       alive = false;
     };
-  }, [bridge, puuid, enabled, nonce]);
+  }, [bridge, puuid, enabled, nonce, played]);
   const reload = useCallback(() => setNonce((n) => n + 1), []);
   const fresh = state !== null && state.puuid === puuid && state.nonce === nonce;
   return { puuid, status: fresh ? state.status : "loading", page: fresh ? state.page : null, reload };

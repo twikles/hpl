@@ -53,6 +53,8 @@ export function usePlayer(
   const shown = useRef<RiotId | null>(null);
   const quiet = useRef(false);
   const refused = useRef(false);
+  const statusNow = useRef(status);
+  statusNow.current = status;
 
   useEffect(() => {
     if (!active || account !== undefined) return;
@@ -87,7 +89,8 @@ export function usePlayer(
     let alive = true;
     // Le profil précédent reste visible si c'est le même joueur (rechargement).
     const kept = bridge.peek?.("getProfile", who.gameName, who.tagLine);
-    const silent = quiet.current && sameId(shown.current, who);
+    // Discrète seulement si l'écran est au repos : sinon elle remplace un chargement, qu'elle doit conclure.
+    const silent = quiet.current && sameId(shown.current, who) && statusNow.current === "ready";
     quiet.current = false;
     if (!sameId(shown.current, who)) setProfile(kept ?? null);
     if (!silent) {

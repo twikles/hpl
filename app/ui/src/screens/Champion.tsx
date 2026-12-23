@@ -165,6 +165,14 @@ export default function Champion({ state, catalog, championId, championRole, fro
   const imported = state?.selection?.championId === championId ? state.stats : null;
   const samePage =
     !!imported && imported.championId === championId && imported.role === role && bracket === null && !imported.versus && !state?.buildChoice.runes && !state?.buildChoice.core;
+  // La commande part sans attendre le client League : son refus arrive par l'état.
+  const result = samePage ? state?.lastImport?.result : undefined;
+  const refusals = result ? (["runes", "spells", "items"] as const).filter((part) => result[part] === "error") : [];
+  const reasons = [
+    result?.runesError && t("runes.why", { reason: result.runesError }),
+    result?.spellsError && t("runes.whySpells", { reason: result.spellsError }),
+    result?.itemsError && t("runes.whyItems", { reason: result.itemsError }),
+  ].filter(Boolean);
   const importBuild = () => {
     setImportFailed(null);
     bridge.importNow().catch((err: unknown) => {
@@ -331,9 +339,9 @@ export default function Champion({ state, catalog, championId, championRole, fro
           ) : build ? (
             <>
               <BuildSection stats={build} catalog={catalog} kit={kit ?? []} slots={details?.itemSlots ?? []} onImport={samePage ? importBuild : undefined} />
-              {importFailed !== null && importFailed === championId && (
+              {(importFailed === championId || refusals.length > 0) && (
                 <p className="page-warn" role="alert">
-                  {t("runes.importFailed")}
+                  {[t("runes.importFailed"), ...reasons].join(" ")}
                 </p>
               )}
             </>
