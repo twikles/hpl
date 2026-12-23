@@ -7,7 +7,7 @@ use hpl_shared::{
     Ability, ChampionDetails, ChampionRotation, ChampionSouls, ChampionStats, ChampionSummary,
     ChampionSynergies, ChampionTrend, CounterAdvice, DuoResponse, HomeResponse, LadderResponse,
     LiveDetails, LiveGame, MatchupsResponse, PatchChanges, ProfileErrorKind, RankAverages,
-    SeasonImport, SeasonStats, TierListResponse,
+    SeasonImport, SeasonStats, StudioResponse, TierListResponse,
 };
 use tauri::State;
 
@@ -20,6 +20,28 @@ pub async fn get_home(
     max: Option<String>,
 ) -> Result<HomeResponse, ProfileErrorKind> {
     core.meta.home(tier.as_deref(), max.as_deref()).await
+}
+
+/// Une mesure du Data Studio, par champion ou par rang ; `NotFound` sur un
+/// serveur antérieur.
+#[tauri::command]
+pub async fn get_studio(
+    core: State<'_, Core>,
+    metric: String,
+    by: String,
+    role: Option<String>,
+    tier: Option<String>,
+    max: Option<String>,
+) -> Result<StudioResponse, ProfileErrorKind> {
+    core.meta
+        .studio(
+            &metric,
+            &by,
+            role.as_deref(),
+            tier.as_deref(),
+            max.as_deref(),
+        )
+        .await
 }
 
 /// Tier list filtrée ; chaque filtre est facultatif.
