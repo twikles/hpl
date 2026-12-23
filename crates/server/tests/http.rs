@@ -1964,6 +1964,21 @@ async fn keyless_callers_import_a_season_and_cancel_it_within_daily_caps() {
     assert_eq!(st, StatusCode::OK);
 }
 
+/// The puuid of any Riot ID is one keyless call away: by default, only a key
+/// holder may drop an import.
+#[tokio::test]
+async fn by_default_only_key_holders_cancel_an_import() {
+    let (_, app, repo) = open_app(&[]).await;
+    send(&app, "POST", "/v1/season/a/import", &[]).await;
+    let (st, ..) = send(&app, "DELETE", "/v1/season/a/import", &[]).await;
+    assert_eq!(st, StatusCode::TOO_MANY_REQUESTS);
+    assert!(repo.season_progress("a").unwrap().is_some());
+    let key = [("x-hpl-key", "s")];
+    let (st, ..) = send(&app, "DELETE", "/v1/season/a/import", &key).await;
+    assert_eq!(st, StatusCode::OK);
+    assert!(repo.season_progress("a").unwrap().is_none());
+}
+
 #[tokio::test]
 async fn keyless_imports_leave_a_quarter_of_the_places_to_key_holders() {
     let (_, app, _) = open_app(&[("SEASON_MAX_PLAYERS", "4")]).await;
