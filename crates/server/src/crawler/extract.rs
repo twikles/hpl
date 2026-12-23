@@ -8,6 +8,9 @@ use crate::types::{BuildExtra, BuildRow};
 
 const START_WINDOW_MS: u64 = 90_000;
 const SKILL_PATH_LEN: usize = 11;
+/// Elemental dragons a team needs for the soul (Riot gives no « soul » field:
+/// this is the game's rule, applied to the `ELITE_MONSTER_KILL` events).
+const DRAKES_FOR_SOUL: u32 = 4;
 
 struct Purchase {
     item: u32,
@@ -201,6 +204,39 @@ fn extract_one(
     })
 }
 
+/// The dragon soul of a game, from its timeline: `("", 0)` when no team took
+/// one, else its element (`FIRE`, `HEXTECH`…) and the team (100 or 200).
+/// `None` (unknown) when the timeline cannot tell.
+pub fn dragon_soul(timeline: &Value) -> Option<(String, u32)> {
+    let frames = timeline["info"]["frames"]
+        .as_array()
+        .filter(|f| !f.is_empty())?;
+    let mut drakes = [0u32; 2];
+    for ev in frames
+        .iter()
+        .flat_map(|f| f["events"].as_array().into_iter().flatten())
+    {
+        if ev["type"] != "ELITE_MONSTER_KILL" || ev["monsterType"] != "DRAGON" {
+            continue;
+        }
+        let kind = ev["monsterSubType"].as_str()?;
+        if kind == "ELDER_DRAGON" {
+            continue;
+        }
+        let element = kind.strip_suffix("_DRAGON")?;
+        let (side, team) = match ev["killerTeamId"].as_u64()? {
+            100 => (0, 100),
+            200 => (1, 200),
+            _ => continue,
+        };
+        drakes[side] += 1;
+        if drakes[side] == DRAKES_FOR_SOUL {
+            return Some((element.to_string(), team));
+        }
+    }
+    Some((String::new(), 0))
+}
+
 /// One `BuildRow` per participant with a known role and complete runes/spells.
 /// Never panics: unusable participants are skipped.
 pub fn extract_builds(
@@ -236,6 +272,51 @@ mod tests {
 
     fn items() -> HashMap<u32, ItemKind> {
         classify_items(&load("items.json"))
+    }
+
+    fn drake(kind: &str, team: u64) -> Value {
+        serde_json::json!({"type": "ELITE_MONSTER_KILL", "monsterType": "DRAGON",
+            "monsterSubType": kind, "killerTeamId": team})
+    }
+
+    fn game_with(events: Vec<Value>) -> Value {
+        serde_json::json!({"info": {"frames": [{"events": events}]}})
+    }
+
+    #[test]
+    fn the_soul_is_the_fourth_elemental_dragon_of_a_team() {
+        let mut events = vec![
+            drake("WATER_DRAGON", 200),
+            drake("AIR_DRAGON", 100),
+            drake("FIRE_DRAGON", 200),
+            drake("FIRE_DRAGON", 200),
+            drake("ELDER_DRAGON", 200),
+        ];
+        let soul = |e: &[Value]| dragon_soul(&game_with(e.to_vec()));
+        assert_eq!(
+            soul(&events),
+            Some((String::new(), 0)),
+            "three and an elder"
+        );
+        events.push(drake("FIRE_DRAGON", 200));
+        assert_eq!(soul(&events), Some(("FIRE".into(), 200)));
+        let baron = serde_json::json!({"type": "ELITE_MONSTER_KILL",
+            "monsterType": "BARON_NASHOR", "killerTeamId": 100});
+        assert_eq!(soul(&[baron]), Some((String::new(), 0)));
+    }
+
+    #[test]
+    fn a_timeline_that_cannot_tell_is_unknown() {
+        assert_eq!(dragon_soul(&serde_json::json!({})), None);
+        assert_eq!(
+            dragon_soul(&serde_json::json!({"info": {"frames": []}})),
+            None
+        );
+        for missing in ["monsterSubType", "killerTeamId"] {
+            let mut kill = drake("FIRE_DRAGON", 100);
+            kill.as_object_mut().unwrap().remove(missing);
+            assert_eq!(dragon_soul(&game_with(vec![kill])), None, "{missing}");
+        }
     }
 
     #[test]

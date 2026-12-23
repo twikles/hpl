@@ -21,6 +21,7 @@ mod patch_stats;
 #[cfg(test)]
 mod pool_tests;
 mod season;
+mod souls;
 mod summaries;
 mod tierlist_rows;
 mod timelines;
@@ -35,6 +36,7 @@ pub use ladder::{LadderName, LadderRow};
 pub use matchups_rows::{CounterCount, DuelCount};
 pub use pairs_rows::{DayCount, PairCount};
 pub use season::{FollowRules, JobTimes, SeasonJob, SeasonProgress, SeasonSlot};
+pub use souls::SoulRow;
 pub use tierlist_rows::{PatchFigures, RoleCount};
 
 #[derive(Debug, thiserror::Error)]
