@@ -17,7 +17,8 @@ pub(crate) const HPL_PREFIX: &str = "HPL · ";
 
 /// `"HPL · Ahri Mid"`.
 pub fn page_title(champion_name: &str, role: Role) -> String {
-    format!("{HPL_PREFIX}{champion_name} {}", role.label_fr())
+    let title = format!("{champion_name} {}", role.label_fr());
+    format!("{HPL_PREFIX}{}", title.trim_start())
 }
 
 /// The reason shown next to a failed import; `refused` names what was sent.
