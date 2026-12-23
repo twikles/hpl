@@ -69,10 +69,10 @@ describe("only the content scrolls", () => {
 });
 
 describe("content background", () => {
-  it("keeps the two halos and has no grid any more", () => {
+  it("is a plain dark surface: no halo, no grid", () => {
     const bg = rules(".body > main.dashboard");
-    expect(bg.match(/radial-gradient/g)).toHaveLength(2);
-    expect(bg).not.toMatch(/48px 48px/);
+    expect(bg).toContain("background: var(--page)");
+    expect(bg).not.toMatch(/radial-gradient|48px 48px/);
   });
 });
 

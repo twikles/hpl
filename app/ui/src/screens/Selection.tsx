@@ -9,6 +9,7 @@ import ProBuilds from "../components/pro/ProBuilds";
 import Choice from "../components/selection/Choice";
 import GameIcon from "../components/GameIcon";
 import Counters, { opponentOf, revealed } from "../components/selection/Counters";
+import Backdrop from "../components/Backdrop";
 import ImportBar from "../components/selection/ImportBar";
 import Loadout from "../components/selection/Loadout";
 import Runes from "../components/selection/Runes";
@@ -22,7 +23,7 @@ import type { ChampionDetails } from "../generated/ChampionDetails";
 import type { ChampionStats } from "../generated/ChampionStats";
 import type { ChampionSummary } from "../generated/ChampionSummary";
 import type { Settings } from "../generated/Settings";
-import { ROLE_LABEL } from "../format";
+import { ROLE_LABEL, splashUrl } from "../format";
 import { t } from "../i18n";
 import { useFadeOnChange } from "../motion";
 import { championImage, championName } from "../profile-format";
@@ -275,6 +276,7 @@ export default function Selection({ state, player, catalog, onNavigate, onChampi
             ) : (
               <>
               <div className="sx-main" ref={mainFade}>
+                <Backdrop url={splashUrl(state.labels)} />
                 {selection ? (
                   <>
                     {state.statsCached && (
