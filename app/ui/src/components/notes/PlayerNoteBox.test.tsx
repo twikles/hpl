@@ -111,7 +111,7 @@ describe("Rappel des notes", () => {
     bridge.getLivePlayers.mockResolvedValue(sampleLiveDetails());
     bridge.getPlayerNote.mockImplementation((puuid) => Promise.resolve(stored(`note ${puuid}`)));
     await app(bridge, "En cours");
-    const blue = await screen.findByRole("region", { name: "Équipe bleue" });
+    const blue = await screen.findByRole("region", { name: "Ton équipe" });
     expect(await within(blue).findByText("note puuid-live0")).toBeInTheDocument();
     const asked = bridge.getPlayerNote.mock.calls.map(([p]) => p);
     // 2 = moi, 8 = bot, 9 = masqué (puuid connu, Riot ID absent).

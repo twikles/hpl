@@ -59,7 +59,7 @@ describe("En cours", () => {
     bridge.getLivePlayers.mockResolvedValue(sampleLiveDetails());
     await userEvent.click(button);
     expect(bridge.getLiveGame.mock.calls.length).toBe(calls + 1);
-    expect(await screen.findByRole("region", { name: "Équipe bleue" })).toBeInTheDocument();
+    expect(await screen.findByRole("region", { name: "Ton équipe" })).toBeInTheDocument();
   });
 
   it("sort et champion inconnus : un libellé, jamais « # » suivi d'un numéro", async () => {
@@ -70,7 +70,7 @@ describe("En cours", () => {
     bridge.getLivePlayers.mockResolvedValue(sampleLiveDetails());
     show(bridge);
     await nav("En cours");
-    const blue = await screen.findByRole("region", { name: "Équipe bleue" });
+    const blue = await screen.findByRole("region", { name: "Ton équipe" });
     expect(blue).toHaveTextContent("Sort inconnu");
     expect(blue).toHaveTextContent("Champion inconnu");
     expect(blue).not.toHaveTextContent(/#(777|9999)/);
