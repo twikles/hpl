@@ -1,0 +1,224 @@
+//! What the overlay shows. Pure: build from the server's stats, counters from
+//! simple rules on the enemy champions (a guide, not a computed optimum).
+
+use crate::live_game::{LiveGame, LivePlayer};
+use crate::static_data::StaticData;
+use hpl_shared::{ChampionStats, OverlayCounter, OverlayItem, OverlayState};
+
+/// Champions whose healing is a large part of their kit.
+const HEALERS: [&str; 12] = [
+    "Aatrox",
+    "Briar",
+    "DrMundo",
+    "Fiddlesticks",
+    "Illaoi",
+    "Sona",
+    "Soraka",
+    "Swain",
+    "Sylas",
+    "Vladimir",
+    "Warwick",
+    "Yuumi",
+];
+/// Champions with a lot of hard crowd control.
+const CONTROLLERS: [&str; 14] = [
+    "Alistar",
+    "Amumu",
+    "Ashe",
+    "Leona",
+    "Lissandra",
+    "Malzahar",
+    "Maokai",
+    "Morgana",
+    "Nautilus",
+    "Rell",
+    "Sejuani",
+    "Skarner",
+    "Thresh",
+    "Zac",
+];
+const MAX_COUNTERS: usize = 5;
+
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+enum Kind {
+    Physical,
+    Magic,
+    Tank,
+}
+
+fn kind(data: &StaticData, p: &LivePlayer) -> Option<Kind> {
+    let profile = data.champion_profile(data.champion_id_by_key(&p.champion_key)?)?;
+    Some(if profile.tags.first().is_some_and(|t| t == "Tank") {
+        Kind::Tank
+    } else if profile.magic > profile.attack {
+        Kind::Magic
+    } else {
+        Kind::Physical
+    })
+}
+
+/// `(item id, reason)`, most important first.
+fn counter_ids(game: &LiveGame, data: &StaticData) -> Vec<(u32, String)> {
+    let mine = kind(data, &game.me).unwrap_or(Kind::Physical);
+    let count = |f: &dyn Fn(&LivePlayer) -> bool| game.enemies.iter().filter(|p| f(p)).count();
+    let listed = |list: &[&str], p: &LivePlayer| {
+        list.iter().any(|k| k.eq_ignore_ascii_case(&p.champion_key))
+    };
+    let healers = count(&|p| listed(&HEALERS, p));
+    let physical = count(&|p| kind(data, p) == Some(Kind::Physical));
+    let magic = count(&|p| kind(data, p) == Some(Kind::Magic));
+    let tanks = count(&|p| kind(data, p) == Some(Kind::Tank));
+    let control = count(&|p| listed(&CONTROLLERS, p));
+    let by = |physical_id, magic_id, tank_id| match mine {
+        Kind::Physical => physical_id,
+        Kind::Magic => magic_id,
+        Kind::Tank => tank_id,
+    };
+
+    let mut out = Vec::new();
+    if healers > 0 {
+        out.push((
+            by(3033, 3165, 3075),
+            format!("Anti-soin : {healers} soigneur(s) en face"),
+        ));
+    }
+    if tanks >= 2 && mine != Kind::Tank {
+        out.push((
+            by(3036, 3135, 0),
+            format!("Pénétration : {tanks} tanks en face"),
+        ));
+    }
+    if physical >= 3 {
+        let reason = format!("{physical} adversaires physiques");
+        out.push((by(6333, 3157, 3143), reason.clone()));
+        out.push((3047, reason));
+    }
+    if magic >= 3 {
+        let reason = format!("{magic} adversaires magiques");
+        out.push((by(3156, 3102, 4401), reason.clone()));
+        out.push((3111, reason));
+    }
+    if control >= 2 {
+        out.push((
+            3111,
+            format!("Ténacité : {control} champions à gros contrôles"),
+        ));
+    }
+    out
+}
+
+/// Items Data Dragon does not know are left out.
+pub fn overlay_state(
+    game: &LiveGame,
+    data: &StaticData,
+    stats: Option<&ChampionStats>,
+) -> OverlayState {
+    let item = |id: u32| {
+        let (name, icon) = data.item(id)?;
+        let owned = game.me.items.contains(&id);
+        Some(OverlayItem {
+            id,
+            name,
+            icon,
+            owned,
+        })
+    };
+    let mut counters: Vec<OverlayCounter> = Vec::new();
+    for (id, reason) in counter_ids(game, data) {
+        if counters.len() < MAX_COUNTERS && counters.iter().all(|c| c.item.id != id) {
+            if let Some(item) = item(id) {
+                counters.push(OverlayCounter { item, reason });
+            }
+        }
+    }
+    OverlayState {
+        champion_name: data
+            .champion_id_by_key(&game.me.champion_key)
+            .map(|id| data.champion_name(id))
+            .unwrap_or_else(|| game.me.champion_key.clone()),
+        start: stats
+            .map(|s| {
+                s.start_items
+                    .value
+                    .iter()
+                    .filter_map(|id| item(*id))
+                    .collect()
+            })
+            .unwrap_or_default(),
+        build: stats
+            .map(|s| {
+                s.boots
+                    .iter()
+                    .map(|b| b.value)
+                    .chain(s.core_items.value.iter().copied())
+                    .filter_map(item)
+                    .collect()
+            })
+            .unwrap_or_default(),
+        counters,
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use serde_json::{json, Value};
+
+    fn data() -> StaticData {
+        let champ = |key: &str, id: &str, tag: &str, attack: u8, magic: u8| {
+            json!({"key": key, "id": id, "name": id, "tags": [tag],
+                "info": {"attack": attack, "magic": magic}})
+        };
+        let item: serde_json::Map<String, Value> = [3033, 3165, 3075, 3047, 3111, 3143, 6333]
+            .iter()
+            .map(|id| (id.to_string(), json!({"name": format!("Objet {id}")})))
+            .collect();
+        StaticData::from_json(
+            "16.1.1".into(),
+            &json!({"data": {
+                "Caitlyn": champ("51", "Caitlyn", "Marksman", 8, 2),
+                "Soraka": champ("16", "Soraka", "Support", 2, 7),
+                "Zed": champ("238", "Zed", "Assassin", 9, 1),
+                "Darius": champ("122", "Darius", "Fighter", 9, 1),
+                "Jinx": champ("222", "Jinx", "Marksman", 9, 2),
+            }}),
+            &json!([]),
+            &json!({ "data": item }),
+            &json!({"data": {}}),
+        )
+    }
+
+    fn player(key: &str, items: &[u32]) -> LivePlayer {
+        LivePlayer {
+            champion_key: key.into(),
+            position: String::new(),
+            items: items.to_vec(),
+        }
+    }
+
+    #[test]
+    fn counters_healing_then_physical_damage_and_marks_owned_items() {
+        let game = LiveGame {
+            me: player("Caitlyn", &[3047]),
+            enemies: ["Soraka", "Zed", "Darius", "Jinx"]
+                .map(|k| player(k, &[]))
+                .to_vec(),
+        };
+        let o = overlay_state(&game, &data(), None);
+        let ids: Vec<u32> = o.counters.iter().map(|c| c.item.id).collect();
+        assert_eq!(ids, [3033, 6333, 3047]);
+        assert!(o.counters[2].item.owned && !o.counters[0].item.owned);
+        assert!(o.build.is_empty());
+    }
+
+    #[test]
+    fn no_counter_without_a_threat_or_without_item_data() {
+        let game = LiveGame {
+            me: player("Caitlyn", &[]),
+            enemies: vec![player("Jinx", &[])],
+        };
+        assert!(overlay_state(&game, &data(), None).counters.is_empty());
+        let empty = StaticData::default();
+        assert!(overlay_state(&game, &empty, None).counters.is_empty());
+    }
+}

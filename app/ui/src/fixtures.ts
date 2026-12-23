@@ -168,6 +168,7 @@ export const sampleSettings = (over: Partial<Settings> = {}): Settings => ({
   importItems: true,
   notifications: true,
   closeToTray: true,
+  overlayEnabled: false,
   startTab: "home",
   accounts: [],
   activeAccount: null,
