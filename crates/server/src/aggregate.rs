@@ -308,6 +308,7 @@ pub fn aggregate(rows: &[BuildRow], ctx: &AggContext) -> Option<ChampionStats> {
         core_variants,
         // Filled by the caller: it needs the rows of the other roles.
         role_share: Vec::new(),
+        versus: None,
     })
 }
 

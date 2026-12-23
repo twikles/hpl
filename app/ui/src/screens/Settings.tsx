@@ -282,7 +282,7 @@ export default function Settings({ state, catalog = null }: { state?: AppState |
   };
 
   const riotIdInvalid = draft.myRiotId.trim() !== "" && parseRiotId(draft.myRiotId) === null;
-  const toggle = (key: "launchAtStartup" | "closeToTray" | "notifications" | "autoImport" | "overlayEnabled" | "overlayGoldEnabled" | "loadingScreenEnabled" | "hardwareAcceleration" | "notifyReadyCheck" | "notifyImportDone" | "notifyImportFailed" | "recordingEnabled", id: string, label: string, help: string): RowDef => ({
+  const toggle = (key: "launchAtStartup" | "closeToTray" | "notifications" | "autoImport" | "overlayEnabled" | "overlayGoldEnabled" | "loadingScreenEnabled" | "hardwareAcceleration" | "notifyReadyCheck" | "notifyImportDone" | "notifyImportFailed" | "recordingEnabled" | "focusOnSelect" | "focusBackToLeague" | "hideHovers" | "alwaysMatchup", id: string, label: string, help: string): RowDef => ({
     key,
     label,
     help,
@@ -566,6 +566,10 @@ export default function Settings({ state, catalog = null }: { state?: AppState |
           </div>
         ),
       },
+      toggle("focusOnSelect", "focus-on-select", t("settings.focusOnSelect"), t("settings.focusOnSelectHelp")),
+      toggle("focusBackToLeague", "focus-back", t("settings.focusBack"), t("settings.focusBackHelp")),
+      toggle("hideHovers", "hide-hovers", t("settings.hideHovers"), t("settings.hideHoversHelp")),
+      toggle("alwaysMatchup", "always-matchup", t("settings.alwaysMatchup"), t("settings.alwaysMatchupHelp")),
     ],
     pool: [
       {

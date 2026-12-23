@@ -66,6 +66,9 @@ pub struct LadderEntry {
     /// stockées, seulement quand il y en a assez.
     #[serde(default)]
     pub kda: Option<f32>,
+    /// Compte d'un joueur professionnel de la liste du serveur.
+    #[serde(default)]
+    pub pro: bool,
 }
 
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq, TS)]
@@ -82,7 +85,7 @@ pub struct LadderResponse {
     pub updated_at: Option<i64>,
     /// Joueurs du classement de la file.
     pub total: u32,
-    /// Les trois premiers (toujours, quels que soient le filtre et la page).
+    /// Les trois premiers des joueurs retenus par les filtres, quelle que soit la page.
     #[serde(default)]
     pub podium: Vec<LadderEntry>,
     /// Les suivants (à partir de la 4e place), page demandée.
@@ -92,6 +95,16 @@ pub struct LadderResponse {
     /// principales ; sinon `role=` est ignoré.
     #[serde(default)]
     pub role_filter_available: bool,
+    /// Joueurs de la file dont la voie est connue : les seuls qu'un filtre de
+    /// voie peut retrouver.
+    #[serde(default)]
+    pub role_known: u32,
+    /// Des joueurs professionnels figurent dans ce classement.
+    #[serde(default)]
+    pub pro_available: bool,
+    /// Joueurs retenus par les filtres (`total` compte tout le classement).
+    #[serde(default)]
+    pub matched: u32,
 }
 
 /// Un joueur d'apex sur un champion, d'après les parties collectées.

@@ -147,6 +147,9 @@ async fn leaderboard_passes_its_filters_and_reads_the_answer() {
         podium: vec![],
         entries: vec![],
         role_filter_available: false,
+        role_known: 0,
+        pro_available: false,
+        matched: 0,
     };
     Mock::given(method("GET"))
         .and(path("/v1/leaderboard"))
@@ -159,7 +162,7 @@ async fn leaderboard_passes_its_filters_and_reads_the_answer() {
         .await;
     let c = client(&server.uri(), "k");
     let got = c
-        .leaderboard(Some("flex"), None, Some("euw1"))
+        .leaderboard(Some("flex"), None, Some("euw1"), false)
         .await
         .unwrap();
     assert_eq!(got, body);

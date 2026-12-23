@@ -1,6 +1,6 @@
 //! Ladder cache: apex league lists, resolved names and podium icons.
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 
 use hpl_shared::{LadderQueue, Tier};
 use rusqlite::params;
@@ -274,5 +274,58 @@ mod tests {
             (n.game_name.as_str(), n.profile_icon_id),
             ("Nouveau", Some(7))
         );
+    }
+}
+
+/// One ladder player's stored games on a champion and lane.
+#[derive(Debug, Clone, PartialEq)]
+pub struct LadderGames {
+    pub puuid: String,
+    pub champion_id: u32,
+    pub role: Option<String>,
+    pub games: u32,
+    pub kills: u32,
+    pub deaths: u32,
+    pub assists: u32,
+    pub kda_games: u32,
+}
+
+impl Repo {
+    /// Stored solo games of the players of the `queue` ladder (no Riot call).
+    pub fn ladder_apex_games(&self, queue: LadderQueue) -> Result<Vec<LadderGames>> {
+        let all = "kills IS NOT NULL AND deaths IS NOT NULL AND assists IS NOT NULL";
+        let conn = self.read();
+        let mut st = conn.prepare_cached(&format!(
+            "SELECT puuid, champion_id, role, COUNT(*),
+                    CAST(TOTAL(kills) FILTER (WHERE {all}) AS INTEGER),
+                    CAST(TOTAL(deaths) FILTER (WHERE {all}) AS INTEGER),
+                    CAST(TOTAL(assists) FILTER (WHERE {all}) AS INTEGER),
+                    COUNT(*) FILTER (WHERE {all})
+             FROM apex_games
+             WHERE puuid IN (SELECT puuid FROM ladder_entries WHERE queue = ?1)
+             GROUP BY puuid, champion_id, role"
+        ))?;
+        let rows = st.query_map([queue.riot_name()], |r| {
+            Ok(LadderGames {
+                puuid: r.get(0)?,
+                champion_id: r.get(1)?,
+                role: r.get(2)?,
+                games: r.get(3)?,
+                kills: r.get(4)?,
+                deaths: r.get(5)?,
+                assists: r.get(6)?,
+                kda_games: r.get(7)?,
+            })
+        })?;
+        Ok(rows.collect::<rusqlite::Result<_>>()?)
+    }
+
+    /// Players with stored season games.
+    pub fn season_puuids(&self) -> Result<HashSet<String>> {
+        let conn = self.read();
+        let mut st =
+            conn.prepare_cached("SELECT DISTINCT puuid FROM season_games WHERE state = 1")?;
+        let rows = st.query_map([], |r| r.get(0))?;
+        Ok(rows.collect::<rusqlite::Result<_>>()?)
     }
 }
