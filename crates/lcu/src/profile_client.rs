@@ -9,7 +9,9 @@ use serde::de::DeserializeOwned;
 use std::sync::{Arc, RwLock};
 use std::time::Duration;
 
+use crate::etags::{decode, etag_of, Etags};
 use crate::stats_client::normalize_server_url;
+use reqwest::header::IF_NONE_MATCH;
 
 /// A first profile needs ~14 Riot calls paced by the server's rate limiter.
 const REQUEST_TIMEOUT: Duration = Duration::from_secs(45);
@@ -20,6 +22,7 @@ const CONNECT_TIMEOUT: Duration = Duration::from_secs(12);
 pub struct ProfileClient {
     http: reqwest::Client,
     settings: Arc<RwLock<Settings>>,
+    etags: Etags,
 }
 
 #[derive(serde::Deserialize)]
@@ -68,7 +71,11 @@ impl ProfileClient {
                 tracing::error!("failed to build profile http client: {e}");
                 reqwest::Client::default()
             });
-        Self { http, settings }
+        Self {
+            http,
+            settings,
+            etags: Etags::default(),
+        }
     }
 
     /// `base` + path segments (percent-encoded) + query.
@@ -96,27 +103,39 @@ impl ProfileClient {
         let (url, key) = self
             .url(segments, query)
             .ok_or(ProfileErrorKind::Unreachable)?;
+        let address = url.to_string();
+        let kept = self.etags.get(&address);
         let mut req = self.http.get(url);
         if !key.is_empty() {
             req = req.header(API_KEY_HEADER, key);
+        }
+        if let Some(kept) = &kept {
+            req = req.header(IF_NONE_MATCH, &kept.tag);
         }
         let resp = req.send().await.map_err(|e| {
             tracing::debug!("profile request failed: {e}");
             transport_kind(&e)
         })?;
         let status = resp.status();
+        if let (reqwest::StatusCode::NOT_MODIFIED, Some(kept)) = (status, &kept) {
+            return decode(&kept.body);
+        }
         if !status.is_success() {
             let body = resp.text().await.unwrap_or_default();
             return Err(kind_for(status.as_u16(), &body));
         }
-        resp.json::<T>().await.map_err(|e| {
+        let tag = etag_of(&resp);
+        let body = resp.bytes().await.map_err(|e| {
             tracing::warn!("profile body could not be read: {e}");
             if e.is_timeout() {
                 ProfileErrorKind::Timeout
             } else {
                 ProfileErrorKind::Server
             }
-        })
+        })?;
+        let value = decode(&body)?;
+        self.etags.put(&address, tag, &body);
+        Ok(value)
     }
 
     pub async fn profile(&self, id: &RiotId) -> Result<PlayerProfile, ProfileErrorKind> {
