@@ -61,6 +61,9 @@ pub struct Settings {
     /// Overlay en jeu (objets et contres). Désactivé par défaut.
     #[serde(default)]
     pub overlay_enabled: bool,
+    /// Fenêtre de l'écran de chargement. Désactivée par défaut.
+    #[serde(default)]
+    pub loading_screen_enabled: bool,
     /// Réglage de l'indicateur de compétence sur la barre de sorts : décalage
     /// en pixels et taille en % (0 = 100 %), selon la résolution et le HUD.
     #[serde(default)]
@@ -351,6 +354,7 @@ impl Default for Settings {
             close_to_tray: true,
             start_tab: default_start_tab(),
             overlay_enabled: false,
+            loading_screen_enabled: false,
             overlay_skill_x: 0,
             overlay_skill_y: 0,
             overlay_skill_scale: 0,
