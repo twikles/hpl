@@ -18,6 +18,14 @@ const MIN_DURATION_S: u32 = 300;
 pub const LIMIT_DEFAULT: usize = 50;
 pub const LIMIT_MAX: usize = 100;
 
+/// `limit=` : de 1 à [`LIMIT_MAX`], [`LIMIT_DEFAULT`] sans lui.
+pub fn parse_limit(limit: Option<&str>) -> Option<usize> {
+    match limit {
+        None => Some(LIMIT_DEFAULT),
+        Some(l) => l.parse().ok().filter(|n| (1..=LIMIT_MAX).contains(n)),
+    }
+}
+
 /// Un participant d'une partie, tel que gardé si c'est un joueur d'apex.
 #[derive(Clone, Debug, PartialEq)]
 pub struct ApexPlayer {
@@ -122,6 +130,16 @@ mod tests {
     use serde_json::json;
 
     use super::*;
+
+    #[test]
+    fn the_limit_is_bounded() {
+        assert_eq!(parse_limit(None), Some(LIMIT_DEFAULT));
+        assert_eq!(parse_limit(Some("5")), Some(5));
+        assert_eq!(parse_limit(Some("100")), Some(LIMIT_MAX));
+        for bad in ["0", "101", "-1", "beaucoup", ""] {
+            assert_eq!(parse_limit(Some(bad)), None, "{bad}");
+        }
+    }
 
     #[test]
     fn a_game_gives_its_players_with_the_name_it_carries() {

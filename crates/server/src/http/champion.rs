@@ -9,15 +9,16 @@ use axum::response::{IntoResponse, Response};
 use axum::routing::get;
 use axum::{Json, Router};
 use hpl_shared::{
-    Bracket, ChampionDetails, ChampionSouls, ChampionSynergies, ChampionTrend, CountersResponse,
-    DayPoint, DuoResponse, MatchupsResponse, RankAverages, Role, SoulGames, SoulRecord, Synergy,
-    TierRange,
+    Bracket, ChampionDetails, ChampionPlayers, ChampionSouls, ChampionSynergies, ChampionTrend,
+    CountersResponse, DayPoint, DuoResponse, MatchupsResponse, RankAverages, Role, SoulGames,
+    SoulRecord, Synergy, TierRange,
 };
 
 use super::meta::{known_patches, parse_range, previous_of};
 use super::{ApiError, AppDeps};
 use crate::averages::{self, Scope};
 use crate::db::SoulRow;
+use crate::otp::{parse_limit, players};
 use crate::tierlist::TtlCache;
 use crate::trend::point;
 
@@ -35,6 +36,7 @@ pub struct ChampionCaches {
     pub synergies: TtlCache<ChampionSynergies>,
     pub duos: TtlCache<DuoResponse>,
     pub souls: TtlCache<ChampionSouls>,
+    pub players: TtlCache<ChampionPlayers>,
 }
 
 pub fn routes() -> Router<AppDeps> {
@@ -46,6 +48,31 @@ pub fn routes() -> Router<AppDeps> {
         .route("/champion/{id}/details", get(details_of))
         .route("/champion/{id}/synergies", get(synergies_of))
         .route("/champion/{id}/souls", get(souls_of))
+        .route("/champion/{id}/players", get(players_of))
+}
+
+/// `GET /v1/champion/{id}/players?limit=`: the apex players of a champion, by
+/// official rank (stored games only, no Riot call).
+async fn players_of(
+    State(deps): State<AppDeps>,
+    Path(id): Path<String>,
+    Query(q): Query<HashMap<String, String>>,
+) -> Result<Json<ChampionPlayers>, Response> {
+    let bad = || ApiError::BadRequest.into_response();
+    let id = id.parse::<u32>().ok().filter(|&v| v != 0).ok_or_else(bad)?;
+    let limit = parse_limit(q.get("limit").map(String::as_str)).ok_or_else(bad)?;
+    let repo = deps.repo.clone();
+    let out = deps
+        .stats
+        .champions
+        .players
+        .get_or_compute(format!("{id}|{limit}"), move || {
+            Ok::<_, ApiError>(Some(players(&repo, Some(id), limit)?))
+        })
+        .await
+        .map_err(IntoResponse::into_response)?
+        .ok_or_else(|| ApiError::Unavailable.into_response())?;
+    Ok(Json((*out).clone()))
 }
 
 fn parse_champion(id: &str) -> Result<u32, Response> {
