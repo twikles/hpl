@@ -82,6 +82,9 @@ pub struct Settings {
     /// Fenêtre de l'écran de chargement. Désactivée par défaut.
     #[serde(default)]
     pub loading_screen_enabled: bool,
+    /// Région des données demandées au serveur (EUW par défaut).
+    #[serde(default)]
+    pub region: crate::Region,
     /// Enregistrement des parties, sur ce PC. Désactivé par défaut.
     #[serde(default)]
     pub recording_enabled: bool,
@@ -417,6 +420,7 @@ impl Default for Settings {
             language: Language::Fr,
             overlay_enabled: false,
             loading_screen_enabled: false,
+            region: crate::Region::Euw,
             recording_enabled: false,
             recording_max_gb: 0,
             overlay_skill_x: 0,

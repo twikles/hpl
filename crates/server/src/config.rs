@@ -31,6 +31,13 @@ pub struct Config {
     pub platform: String,
     pub regional: String,
     pub db_path: String,
+    /// Korea, served beside the main region (`KR_ENABLED`, default true).
+    pub kr_enabled: bool,
+    /// Collection of Korean games (`KR_CRAWLER_ENABLED`, default true; never
+    /// without `CRAWLER_ENABLED`).
+    pub kr_crawler_enabled: bool,
+    /// Its own database (`KR_DB_PATH`, default `-kr` beside `DB_PATH`).
+    pub kr_db_path: String,
     pub port: u16,
     pub access_keys: Vec<String>,
     pub min_games: u32,
@@ -65,6 +72,9 @@ impl std::fmt::Debug for Config {
             .field("platform", &self.platform)
             .field("regional", &self.regional)
             .field("db_path", &self.db_path)
+            .field("kr_enabled", &self.kr_enabled)
+            .field("kr_crawler_enabled", &self.kr_crawler_enabled)
+            .field("kr_db_path", &self.kr_db_path)
             .field("port", &self.port)
             .field(
                 "access_keys",
@@ -110,6 +120,21 @@ fn number<T: FromStr>(
     match env.get(key).map(|v| v.trim()) {
         Some(v) if !v.is_empty() => v.parse().map_err(|_| ConfigError::Invalid(key)),
         _ => Ok(default),
+    }
+}
+
+/// `/data/hpl.db` → `/data/hpl-kr.db`.
+fn beside(db_path: &str) -> String {
+    if db_path == ":memory:" {
+        return db_path.to_string();
+    }
+    let name_at = db_path.rfind('/').map_or(0, |i| i + 1);
+    match db_path[name_at..].rfind('.').filter(|i| *i > 0) {
+        Some(dot) => {
+            let (stem, extension) = db_path.split_at(name_at + dot);
+            format!("{stem}-kr{extension}")
+        }
+        None => format!("{db_path}-kr"),
     }
 }
 
@@ -182,6 +207,24 @@ fn parse_limits(raw: &str) -> Result<Vec<Limit>, ConfigError> {
 }
 
 impl Config {
+    /// The configuration of the Korean region, or `None` when it is not served.
+    pub fn korea(&self) -> Option<Config> {
+        if !self.kr_enabled
+            || self.platform.eq_ignore_ascii_case("kr")
+            // The same file twice would mix the regions.
+            || (self.kr_db_path == self.db_path && self.db_path != ":memory:")
+        {
+            return None;
+        }
+        Some(Config {
+            platform: "kr".to_string(),
+            regional: "asia".to_string(),
+            db_path: self.kr_db_path.clone(),
+            crawler_enabled: self.crawler_enabled && self.kr_crawler_enabled,
+            ..self.clone()
+        })
+    }
+
     pub fn from_env_map(env: &HashMap<String, String>) -> Result<Config, ConfigError> {
         let riot_api_key = env
             .get("RIOT_API_KEY")
@@ -198,11 +241,15 @@ impl Config {
                     .collect()
             })
             .unwrap_or_default();
+        let db_path = text(env, "DB_PATH", "/data/hpl.db");
         Ok(Config {
+            kr_enabled: boolean(env, "KR_ENABLED", true)?,
+            kr_crawler_enabled: boolean(env, "KR_CRAWLER_ENABLED", true)?,
+            kr_db_path: text(env, "KR_DB_PATH", &beside(&db_path)),
             riot_api_key,
             platform: text(env, "PLATFORM", "euw1"),
             regional: text(env, "REGIONAL", "europe"),
-            db_path: text(env, "DB_PATH", "/data/hpl.db"),
+            db_path,
             port: number(env, "PORT", 8787)?,
             access_keys,
             min_games: number(env, "MIN_GAMES", 100)?,
@@ -384,5 +431,57 @@ mod tests {
         let c = Config::from_env_map(&env(&[("RIOT_API_KEY", "k"), ("CRAWLER_ENABLED", "false")]))
             .unwrap();
         assert!(!c.crawler_enabled);
+    }
+
+    fn cfg(extra: &[(&str, &str)]) -> Config {
+        let mut env = HashMap::from([("RIOT_API_KEY".to_string(), "k".to_string())]);
+        for (k, v) in extra {
+            env.insert(k.to_string(), v.to_string());
+        }
+        Config::from_env_map(&env).unwrap()
+    }
+
+    #[test]
+    fn korea_has_its_own_routing_and_database_and_leaves_euw_alone() {
+        let euw = cfg(&[]);
+        assert_eq!(
+            (euw.platform.as_str(), euw.db_path.as_str()),
+            ("euw1", "/data/hpl.db")
+        );
+        let kr = euw.korea().unwrap();
+        assert_eq!((kr.platform.as_str(), kr.regional.as_str()), ("kr", "asia"));
+        assert_eq!(kr.db_path, "/data/hpl-kr.db");
+        assert!(kr.crawler_enabled);
+        assert_eq!(kr.rate_limits, euw.rate_limits);
+    }
+
+    #[test]
+    fn korea_database_path_can_be_given_or_follows_the_main_one() {
+        for (main, expected) in [
+            ("hpl.db", "hpl-kr.db"),
+            ("/srv/data.v2/base", "/srv/data.v2/base-kr"),
+            (":memory:", ":memory:"),
+        ] {
+            assert_eq!(cfg(&[("DB_PATH", main)]).korea().unwrap().db_path, expected);
+        }
+        let given = cfg(&[("KR_DB_PATH", "/mnt/kr.db")]);
+        assert_eq!(given.korea().unwrap().db_path, "/mnt/kr.db");
+    }
+
+    #[test]
+    fn korea_and_its_collection_can_be_turned_off() {
+        let no_crawl = cfg(&[("KR_CRAWLER_ENABLED", "false")]);
+        assert!(no_crawl.crawler_enabled);
+        assert!(!no_crawl.korea().unwrap().crawler_enabled);
+        // No collection at all means none in Korea either.
+        let none = cfg(&[("CRAWLER_ENABLED", "false"), ("KR_CRAWLER_ENABLED", "true")]);
+        assert!(!none.korea().unwrap().crawler_enabled);
+        assert!(cfg(&[("KR_ENABLED", "false")]).korea().is_none());
+        // A server already pointed at Korea has no second copy of it.
+        assert!(cfg(&[("PLATFORM", "kr"), ("REGIONAL", "asia")])
+            .korea()
+            .is_none());
+        // The same database twice would mix the two regions.
+        assert!(cfg(&[("KR_DB_PATH", "/data/hpl.db")]).korea().is_none());
     }
 }
