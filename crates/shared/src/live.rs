@@ -44,6 +44,12 @@ pub struct LiveParticipant {
     pub primary_style: Option<u32>,
     #[serde(default)]
     pub sub_style: Option<u32>,
+    /// Voie probable, devinée d'après le Châtiment et les voies habituelles du
+    /// champion (Riot ne la donne pas) : à présenter comme une supposition.
+    /// Absente hors Faille, sans données, ou d'un ancien serveur.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub role: Option<crate::Role>,
 }
 
 /// La partie en cours.
