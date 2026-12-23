@@ -63,12 +63,14 @@ interface Props {
   hovered: number | null;
   /** Les contres, en tête de la liste. */
   counters: ReactNode;
+  /** Liste de bans des réglages. */
+  banList: number[];
   /** Affiche le build : rien n'est survolé ni verrouillé dans le client. */
   onOpen(championId: number, role?: Role): void;
 }
 
 /** « Ton choix » : les champions de mon rôle, plusieurs, triés par tier. */
-export default function Choice({ draft, catalog, entries, loading, error, onRetry, lane, tier, max, hovered, counters, onOpen }: Props) {
+export default function Choice({ draft, catalog, entries, loading, error, onRetry, lane, tier, max, hovered, counters, banList, onOpen }: Props) {
   const bridge = useBridge();
   const [offMeta, setOffMeta] = useState(false);
   const [query, setQuery] = useState("");
@@ -109,7 +111,10 @@ export default function Choice({ draft, catalog, entries, loading, error, onRetr
   // Pendant les bans, la question est « qui bannir » ; mon choix reste à un clic.
   const banning = draft.banning === true;
   const [view, setView] = useState<"bans" | "picks">("bans");
-  useEffect(() => setView("bans"), [banning]);
+  useEffect(() => {
+    setView("bans");
+    setQuery("");
+  }, [banning]);
   const bans = banning && view === "bans";
   // Peu de champions : des cartes illustrées plutôt que quelques lignes.
   const few = list.length <= FEW;
@@ -129,6 +134,13 @@ export default function Choice({ draft, catalog, entries, loading, error, onRetr
               {t("choice.title")}
             </button>
           </div>
+        )}
+        {bans && (
+          <label className="sx-search">
+            <span className="sr-only">{t("tierlist.searchPlaceholder")}</span>
+            <input type="search" value={query} placeholder={t("tierlist.searchPlaceholder")} onChange={(e) => setQuery(e.target.value)} />
+            <Icon name="search" size={15} />
+          </label>
         )}
         {!bans && (
           <>
@@ -165,20 +177,7 @@ export default function Choice({ draft, catalog, entries, loading, error, onRetr
       </header>
       <div className="sx-scroll">
         {bans ? (
-          failed ? (
-            <SlowNote alert text={t(error === "unreachable" ? "counters.unreachable" : "counters.failed")} onRetry={onRetry} />
-          ) : loading ? (
-            <>
-              {slow && <SlowNote text={t("common.slow")} onRetry={onRetry} />}
-              <div className="sx-skel-list" role="status" aria-label={t("common.loading")}>
-                <span className="skel block" />
-                <span className="skel block" />
-                <span className="skel block" />
-              </div>
-            </>
-          ) : (
-            <BanAdvice draft={draft} catalog={catalog} entries={entries} lane={lane} onOpen={onOpen} />
-          )
+          <BanAdvice draft={draft} catalog={catalog} lane={lane} tier={tier} max={max} banList={banList} query={query} onOpen={onOpen} />
         ) : (
           <>
             {counters}
