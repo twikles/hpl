@@ -6,9 +6,4 @@ export type OverlayState = { championName: string,
 /**
  * Objets de départ, puis cœur et bottes, d'après les stats du serveur.
  */
-start: Array<OverlayItem>, build: Array<OverlayItem>, counters: Array<OverlayCounter>, 
-/**
- * Or qui manque pour le prochain objet du build (composants possédés
- * déduits) ; `null` sans prochain objet ou sans prix.
- */
-missingGold: number | null, };
+start: Array<OverlayItem>, build: Array<OverlayItem>, counters: Array<OverlayCounter>, };

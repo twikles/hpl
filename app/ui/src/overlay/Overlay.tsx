@@ -7,34 +7,23 @@ import type { OverlayState } from "../generated/OverlayState";
 import { t } from "../i18n";
 import "./overlay.css";
 
-const number = new Intl.NumberFormat("fr-FR", { maximumFractionDigits: 1 });
-
 /** Icône seule ; le nom reste lisible par les lecteurs d'écran. */
-function Tile({ item, next }: { item: OverlayItem; next?: boolean }) {
-  const classes = ["ov-tile", item.owned && "ov-owned", next && "ov-next"];
+function Tile({ item }: { item: OverlayItem }) {
   return (
-    <li className={classes.filter(Boolean).join(" ")}>
+    <li className="ov-tile">
       <GameIcon src={item.icon} className="ov-icon" fallback={<span className="ov-icon" />} />
-      <span className="sr-only">{item.name}{item.owned && `, ${t("overlay.owned")}`}</span>
+      <span className="sr-only">{item.name}</span>
     </li>
   );
 }
 
 export function OverlayPanel({ state }: { state: OverlayState }) {
-  const next = state.build.find((i) => !i.owned);
-  // Le départ ne sert qu'avant le premier objet du build.
-  const started = state.build.some((i) => i.owned);
-  const build = started ? state.build : [...state.start, ...state.build];
+  const build = [...state.start, ...state.build];
   return (
     <main className="ov">
       {build.length > 0 ? (
         <section aria-label={t("overlay.build")}>
-          <ul className="ov-items">{build.map((i, n) => <Tile key={n} item={i} next={i === next} />)}</ul>
-          {state.missingGold !== null && (
-            <p className="ov-gold">
-              {state.missingGold > 0 ? t("overlay.missing", { gold: number.format(state.missingGold) }) : t("overlay.ready")}
-            </p>
-          )}
+          <ul className="ov-items">{build.map((i, n) => <Tile key={n} item={i} />)}</ul>
         </section>
       ) : (
         <p className="muted">{t("overlay.noBuild")}</p>

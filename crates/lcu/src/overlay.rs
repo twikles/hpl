@@ -115,13 +115,11 @@ pub fn overlay_state(
 ) -> OverlayState {
     let item = |id: u32| {
         let (name, icon) = data.item(id)?;
-        let owned = game.me.items.contains(&id);
         Some(OverlayItem {
             id,
             name,
             icon,
             gold: data.item_price(id),
-            owned,
         })
     };
     let mut counters: Vec<OverlayCounter> = Vec::new();
@@ -142,12 +140,7 @@ pub fn overlay_state(
                 .collect()
         })
         .unwrap_or_default();
-    let missing_gold = build.iter().find(|i| !i.owned && i.gold > 0).map(|i| {
-        data.item_cost_left(i.id, &game.me.items)
-            .saturating_sub(game.my_gold)
-    });
     OverlayState {
-        missing_gold,
         champion_name: data
             .champion_id_by_key(&game.me.champion_key)
             .map(|id| data.champion_name(id))
@@ -215,7 +208,7 @@ mod tests {
     }
 
     #[test]
-    fn counters_healing_then_physical_damage_and_marks_owned_items() {
+    fn counters_healing_then_physical_damage() {
         let game = game(
             player("Caitlyn", &[3047]),
             ["Soraka", "Zed", "Darius", "Jinx"]
@@ -225,7 +218,6 @@ mod tests {
         let o = overlay_state(&game, &data(), None);
         let ids: Vec<u32> = o.counters.iter().map(|c| c.item.id).collect();
         assert_eq!(ids, [3033, 6333, 3047]);
-        assert!(o.counters[2].item.owned && !o.counters[0].item.owned);
         assert!(o.build.is_empty());
     }
 
