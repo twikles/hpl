@@ -412,6 +412,7 @@ impl<R: PlayerApi> PlayerService<R> {
             flex: find(&ranked, RankedQueue::Flex),
             top_champions,
             recent,
+            fetched_at_ms: now,
         };
         self.profiles.put(key, profile.clone());
         Ok(profile)
@@ -859,8 +860,11 @@ mod tests {
     #[tokio::test(start_paused = true)]
     async fn profile_and_history_are_cached_for_two_minutes() {
         let (fake, _, svc) = setup();
-        svc.profile("Joueur 0", "EUW").await.unwrap();
-        svc.profile("joueur 0", "euw").await.unwrap();
+        let read = svc.profile("Joueur 0", "EUW").await.unwrap();
+        let cached = svc.profile("joueur 0", "euw").await.unwrap();
+        // L'heure de lecture est celle de Riot, pas celle de la réponse en cache.
+        assert!(read.fetched_at_ms > 0);
+        assert_eq!(cached.fetched_at_ms, read.fetched_at_ms);
         svc.history("puuid-0", 0, HISTORY_PAGE_DEFAULT, None)
             .await
             .unwrap();

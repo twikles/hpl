@@ -159,6 +159,8 @@ export default function ProfileView({ profile, catalog, source, note, own, tab, 
               <span>#{profile.tagLine}</span>
             </h2>
             <span className="sr-only">{t("profile.level", { level: profile.summonerLevel, source })}</span>
+            {/* Absente d'un serveur plus ancien : rien plutôt qu'une date fausse. */}
+            {!!profile.fetchedAtMs && <small className="dhero-fresh">{t("profile.updated", { ago: since(profile.fetchedAtMs, Date.now()) })}</small>}
           </div>
           <div className="droles">
             <div role="group" aria-label={t("dash.role")}>

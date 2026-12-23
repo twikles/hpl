@@ -336,6 +336,7 @@ export const sampleCatalog = (): Catalog => ({
 export const ME_PUUID = "puuid-me";
 
 export const sampleProfile = (over: Partial<PlayerProfile> = {}): PlayerProfile => ({
+  fetchedAtMs: Date.now() - 3 * 60_000,
   puuid: ME_PUUID,
   gameName: "Lavande",
   tagLine: "EUW",

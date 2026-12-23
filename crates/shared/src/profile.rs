@@ -88,6 +88,10 @@ pub struct PlayerProfile {
     /// Champions des parties récentes, du plus joué au moins joué (5 max).
     pub top_champions: Vec<ChampionSummary>,
     pub recent: RecentForm,
+    /// Heure à laquelle le serveur a lu Riot (ms) ; 0 : serveur plus ancien.
+    #[serde(default)]
+    #[ts(type = "number")]
+    pub fetched_at_ms: i64,
 }
 
 /// Chiffres d'un joueur que seuls les corps de partie récents portent.

@@ -1,8 +1,9 @@
-import { act, render, screen } from "@testing-library/react";
+import { act, render, screen, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it } from "vitest";
 import App from "./App";
 import { BridgeContext } from "./bridge";
-import { sampleMastery, sampleState } from "./fixtures";
+import { sampleMastery, sampleProfile, sampleState } from "./fixtures";
 import { fakeBridge, type FakeBridge } from "./testing";
 
 beforeEach(() => localStorage.clear());
@@ -35,5 +36,23 @@ describe("maîtrise sur le profil", () => {
     b.getMyRiotId.mockResolvedValue({ riotId: { gameName: "Quelquun", tagLine: "EUW" }, source: "client" });
     const box = await show(b);
     expect(tips(box).some((tip) => tip.includes("Maîtrise"))).toBe(false);
+  });
+});
+
+describe("fraîcheur du profil", () => {
+  const openProfile = async (b: FakeBridge) => {
+    await show(b);
+    await userEvent.click(await within(screen.getByRole("navigation", { name: "Navigation" })).findByRole("button", { name: /^Ouvrir le profil de/ }));
+    return screen.findByRole("region", { name: "Joueur" });
+  };
+
+  it("dit de quand datent les chiffres", async () => {
+    expect(await openProfile(bridge())).toHaveTextContent("Mis à jour il y a 3 min");
+  });
+
+  it("se tait avec un serveur qui ne le dit pas", async () => {
+    const b = bridge();
+    b.getProfile.mockResolvedValue(sampleProfile({ fetchedAtMs: 0 }));
+    expect(await openProfile(b)).not.toHaveTextContent("Mis à jour");
   });
 });
