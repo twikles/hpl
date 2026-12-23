@@ -10,6 +10,7 @@ tauri-build = { version = "2.8", features = [] }
 [dependencies]
 hpl-shared = { path = "../../crates/shared" }
 hpl-lcu = { path = "../../crates/lcu" }
+hpl-record = { path = "../../crates/record" }
 tauri = { version = "2.13", features = ["tray-icon"] }
 tauri-plugin-autostart = "2"
 tauri-plugin-notification = "2"
