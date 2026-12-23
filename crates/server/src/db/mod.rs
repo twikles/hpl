@@ -36,7 +36,7 @@ mod work_tests;
 
 pub use averages_rows::AverageSums;
 pub use forget::ForgetReport;
-pub use ladder::{LadderName, LadderRow};
+pub use ladder::{LadderGames, LadderName, LadderRow};
 pub use matchups_rows::{CounterCount, DuelCount};
 pub use modes::{ModeChoiceRow, ModePickRow};
 pub use otp::ApexCount;
