@@ -120,6 +120,7 @@ pub fn overlay_state(
             id,
             name,
             icon,
+            gold: data.item_price(id),
             owned,
         })
     };

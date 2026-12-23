@@ -10,6 +10,8 @@ pub struct OverlayItem {
     pub id: u32,
     pub name: String,
     pub icon: String,
+    /// Prix total en or (0 si inconnu).
+    pub gold: u32,
     /// Déjà dans l'inventaire du joueur.
     pub owned: bool,
 }

@@ -202,6 +202,7 @@ export const fr = {
   "settings.overlayHelp": "Affiche les objets conseillés et les contres par-dessus la partie. League doit être en « Sans bordure » ou « Fenêtré ».",
   "overlay.start": "Départ",
   "overlay.build": "Objets à prendre",
+  "overlay.next": "Prochain",
   "overlay.counters": "Contres",
   "overlay.owned": "acheté",
   "overlay.noBuild": "Pas de build disponible.",

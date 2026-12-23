@@ -1,50 +1,74 @@
-import { useEffect, useState, type ReactNode } from "react";
+import { Fragment, useEffect, useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import { subscribe } from "../bridge/core";
 import GameIcon from "../components/GameIcon";
+import Icon from "../components/Icon";
 import type { OverlayItem } from "../generated/OverlayItem";
 import type { OverlayState } from "../generated/OverlayState";
 import { t } from "../i18n";
 import "./overlay.css";
 
-function Item({ item }: { item: OverlayItem }) {
+const gold = new Intl.NumberFormat("fr-FR");
+
+/** Tuile d'un objet : icône seule, prix dessous. Le nom reste lisible par les lecteurs d'écran. */
+function Tile({ item, next, small }: { item: OverlayItem; next?: boolean; small?: boolean }) {
+  const classes = ["ov-tile", small && "ov-small", item.owned && "ov-owned", next && "ov-next"];
   return (
-    <li className={item.owned ? "ov-item ov-owned" : "ov-item"}>
-      <GameIcon src={item.icon} className="ov-icon" fallback={<span className="ov-icon" aria-hidden="true" />} />
-      <span className="ov-name">{item.name}</span>
-      {item.owned && <span className="ov-badge">{t("overlay.owned")}</span>}
+    <li className={classes.filter(Boolean).join(" ")}>
+      <span className="ov-frame">
+        <GameIcon src={item.icon} className="ov-icon" fallback={<span className="ov-icon" />} />
+        {item.owned && (
+          <span className="ov-check">
+            <svg viewBox="0 0 12 12" aria-hidden="true"><path d="M2.5 6.5l2.5 2.5 4.5-5.5" /></svg>
+          </span>
+        )}
+      </span>
+      <span className="sr-only">{item.name}{item.owned && `, ${t("overlay.owned")}`}</span>
+      {!small && item.gold > 0 && <span className="ov-gold">{gold.format(item.gold)}</span>}
     </li>
   );
 }
 
-function Card({ title, children }: { title: string; children: ReactNode }) {
-  return (
-    <section className="ov-card">
-      <h2 className="label">{title}</h2>
-      {children}
-    </section>
-  );
-}
-
 export function OverlayView({ state }: { state: OverlayState }) {
+  const next = state.build.find((i) => !i.owned);
+  // Le départ ne sert qu'avant le premier objet du build.
+  const showStart = state.start.length > 0 && !state.build.some((i) => i.owned);
   return (
     <main className="ov">
-      {state.start.length > 0 && (
-        <Card title={t("overlay.start")}>
-          <ul>{state.start.map((i, n) => <Item key={n} item={i} />)}</ul>
-        </Card>
-      )}
-      <Card title={t("overlay.build")}>
+      <section className="ov-row" aria-label={t("overlay.build")}>
+        <div className="ov-title">
+          <h2>{t("overlay.build")}</h2>
+          {showStart && (
+            <ul className="ov-start" aria-label={t("overlay.start")}>
+              {state.start.map((i, n) => <Tile key={n} item={i} small />)}
+            </ul>
+          )}
+        </div>
         {state.build.length > 0 ? (
-          <ul>{state.build.map((i) => <Item key={i.id} item={i} />)}</ul>
+          <ul className="ov-path">
+            {state.build.map((i, n) => (
+              <Fragment key={i.id}>
+                {n > 0 && <li className="ov-arrow" aria-hidden="true"><Icon name="forward" /></li>}
+                <Tile item={i} next={i === next} />
+              </Fragment>
+            ))}
+          </ul>
         ) : (
           <p className="muted">{t("overlay.noBuild")}</p>
         )}
-      </Card>
+        {next && (
+          <p className="ov-buy">
+            <span>{t("overlay.next")}</span> {next.name}
+          </p>
+        )}
+      </section>
       {state.counters.length > 0 && (
-        <Card title={t("overlay.counters")}>
-          <ul>{state.counters.map((c) => <Item key={c.item.id} item={c.item} />)}</ul>
-        </Card>
+        <section className="ov-row ov-counters" aria-label={t("overlay.counters")}>
+          <div className="ov-title">
+            <h2>{t("overlay.counters")}</h2>
+          </div>
+          <ul className="ov-path">{state.counters.map((c) => <Tile key={c.item.id} item={c.item} />)}</ul>
+        </section>
       )}
     </main>
   );
