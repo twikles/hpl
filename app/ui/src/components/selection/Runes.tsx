@@ -1,3 +1,4 @@
+import { runeTitle } from "../../profile-format";
 import type { ReactNode } from "react";
 import { completeSkillPath, count, nameOr, pct, STATS_ERROR_TEXT } from "../../format";
 import type { Ability } from "../../generated/Ability";
@@ -118,7 +119,7 @@ export default function Runes({ state, stats, catalog, kit, onRetry, tools }: Pr
         {rows.map((row, i) => (
           <div className={primary && i === 0 ? "sx-slot key" : "sx-slot"} key={i}>
             {row.map((id) => (
-              <span key={id} className={taken.has(id) ? "sx-rune on" : "sx-rune"} title={taken.has(id) ? name(id) : nameOr(catalog?.runeNames, id)}>
+              <span key={id} className={taken.has(id) ? "sx-rune on" : "sx-rune"} title={runeTitle(catalog, id, taken.has(id) ? name(id) : nameOr(catalog?.runeNames, id))}>
                 <GameIcon src={icon(id)} fallback={<span className="sx-dot" />} />
                 {taken.has(id) && <span className="sr-only">{name(id)}</span>}
               </span>

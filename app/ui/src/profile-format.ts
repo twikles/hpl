@@ -211,3 +211,9 @@ export function championName(catalog: Catalog | null, id: number, key: string): 
   // Sans catalogue, l'identifiant ne dit rien : on attend les noms.
   return catalog?.championNames[id] ?? (key || (catalog?.version ? t("champion.unknown") : "…"));
 }
+
+/** Bulle d'une rune : son nom, puis ce qu'elle fait quand Data Dragon le dit. */
+export const runeTitle = (catalog: Catalog | null, id: number, name: string) => {
+  const text = catalog?.runeTexts?.[id];
+  return text ? `${name}\n${text}` : name;
+};

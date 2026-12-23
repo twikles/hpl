@@ -34,6 +34,14 @@ itemGold: Record<number, number>,
  */
 itemTexts: Record<number, string>, 
 /**
+ * Composants directs des objets (recettes).
+ */
+itemFrom: Record<number, Array<number>>, 
+/**
+ * Description courte des runes, texte sans balises.
+ */
+runeTexts: Record<number, string>, 
+/**
  * Statistiques de base des champions, telles que Data Dragon les publie.
  */
 championStats: { [key in number]?: BaseStats }, };

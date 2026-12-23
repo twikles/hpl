@@ -594,6 +594,7 @@ export const fr = {
   "champpage.runeTaken": "{name}, prise",
   "champpage.shards": "Fragments",
   "champpage.boots": "Bottes",
+  "champpage.recipe": "Recette : {parts}",
   "champpage.gold": "{n} or",
   "champpage.noBuild": "Pas encore de build pour ce rôle dans cette tranche.",
   "champpage.matchupsOf": "Matchups de {name}",

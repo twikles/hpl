@@ -328,6 +328,8 @@ export const sampleCatalog = (): Catalog => ({
     { id: 8200, slots: [[], [8210], [8237]] },
   ],
   itemGold: { 1056: 400, 2003: 50, 6655: 2850, 4645: 3200, 3089: 3600, 3020: 1100 },
+  itemFrom: {},
+  runeTexts: {},
   itemTexts: { 6655: "100 puissance\n600 mana\nAide de Luden : dégâts en plus." },
 });
 
