@@ -2,6 +2,6 @@
   "$schema": "../gen/schemas/desktop-schema.json",
   "identifier": "overlay",
   "description": "Overlay en jeu : évènements seulement.",
-  "windows": ["overlay"],
+  "windows": ["overlay", "overlay-skills"],
   "permissions": ["core:default"]
 }
