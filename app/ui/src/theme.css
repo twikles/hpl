@@ -3417,3 +3417,10 @@ button.pg-name:hover { text-decoration: underline; }
 .ld .hc-board { max-width: clamp(640px, calc((100vh - 338px) * 2.6), 1200px); padding-bottom: 20px; }
 .page.live > .hc-board { width: 100%; max-width: 1248px; box-sizing: border-box; }
 .page.live > .sr-only { left: 0; }
+
+/* Signalement : plantage du lancement précédent à joindre. */
+.report-crash {
+  display: flex;
+  gap: 8px;
+  align-items: flex-start;
+}

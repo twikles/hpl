@@ -48,6 +48,7 @@ export type FakeBridge = Bridge & {
   getVersion: ReturnType<typeof vi.fn<() => Promise<string>>>;
   checkServer: ReturnType<typeof vi.fn<Bridge["checkServer"]>>;
   sendReport: ReturnType<typeof vi.fn<Bridge["sendReport"]>>;
+  hasLastCrash: ReturnType<typeof vi.fn<Bridge["hasLastCrash"]>>;
   reportUiError: ReturnType<typeof vi.fn<Bridge["reportUiError"]>>;
   checkUpdate: ReturnType<typeof vi.fn<() => Promise<UpdateInfo | null>>>;
   importInvite: ReturnType<typeof vi.fn<Bridge["importInvite"]>>;
@@ -197,6 +198,7 @@ export function fakeBridge(
     getVersion: vi.fn(() => Promise.resolve("0.1.0")),
     checkServer: vi.fn(() => Promise.resolve()),
     sendReport: vi.fn(() => Promise.resolve()),
+    hasLastCrash: vi.fn(() => Promise.resolve(false)),
     reportUiError: vi.fn(() => Promise.resolve()),
     exportLogs: vi.fn(() => Promise.resolve("C:/Users/moi/Downloads/hpl-journaux-1.log")),
     resetLocalData: vi.fn(() => Promise.resolve()),

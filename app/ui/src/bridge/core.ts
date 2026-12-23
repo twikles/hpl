@@ -57,7 +57,9 @@ export interface CoreBridge {
   /** Le serveur HPL répond-il avec la clé des réglages ? Rejette avec le genre de panne. */
   checkServer(): Promise<void>;
   /** « Signaler un problème » : description, version et journaux masqués, au serveur HPL. */
-  sendReport(description: string): Promise<void>;
+  sendReport(description: string, withCrash: boolean): Promise<void>;
+  /** Le lancement précédent s'est terminé sur une panique, pas encore signalée. */
+  hasLastCrash(): Promise<boolean>;
   /** Une erreur de l'interface, à écrire au journal. */
   reportUiError(message: string): Promise<void>;
   /** Version de l'application installée. */
@@ -119,7 +121,8 @@ export const coreBridge: CoreBridge = {
   importInvite: (link, confirmed) => invoke<InviteResult>("import_invite", { link, confirmed }),
   getVersion: () => getVersion(),
   checkServer: () => invoke<void>("check_server"),
-  sendReport: (description) => invoke<void>("send_report", { description }),
+  sendReport: (description, withCrash) => invoke<void>("send_report", { description, withCrash }),
+  hasLastCrash: () => invoke<boolean>("has_last_crash"),
   reportUiError: (message) => invoke<void>("report_ui_error", { message }),
   exportLogs: () => invoke<string>("export_logs"),
   resetLocalData: () => invoke<void>("reset_local_data"),
