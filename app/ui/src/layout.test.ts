@@ -122,6 +122,15 @@ describe("champion page", () => {
   });
 });
 
+describe("ladder rows", () => {
+  it("are 46px high on a 50px step", () => {
+    // La dernière règle de hauteur l'emporte.
+    expect([...css.matchAll(/\.lad-table tbody :is\(th, td\) \{ height: (\d+px)/g)].at(-1)?.[1]).toBe("46px");
+    expect(rules(".lad-table")).toContain("border-spacing: 0 4px");
+    expect(rules(".page.ladder > .lad-list.bare")).toContain("max-width: 760px");
+  });
+});
+
 describe("content security policy", () => {
   it("lets the ward pictures of the local client through, without a new host", () => {
     expect(tauriConf).toContain("img-src 'self' data: https://ddragon.leagueoflegends.com;");
