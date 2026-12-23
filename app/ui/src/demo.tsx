@@ -362,7 +362,7 @@ const demo: Bridge = {
     }),
   getMatchTimeline: () => {
     const curve = (base: number, swing: number) => Array.from({ length: 29 }, (_, m) => Math.round(m * base + Math.sin(m / 5 + swing) * m * 22));
-    return wait(400, { ...sampleTimeline(), gold: Array.from({ length: 10 }, (_, i) => curve(390, i < 5 ? 0 : 1.6)), xp: Array.from({ length: 10 }, (_, i) => curve(470, i < 5 ? 1 : 2.4)) });
+    return wait(400, { ...sampleTimeline(), gold: Array.from({ length: 10 }, (_, i) => curve(390, i < 5 ? 0 : 1.6)), xp: Array.from({ length: 10 }, (_, i) => curve(470, i < 5 ? 1 : 2.4)), cs: Array.from({ length: 10 }, (_, i) => Array.from({ length: 29 }, (_, m) => Math.round(m * (6.4 + (i % 4) * 0.5)))), damage: Array.from({ length: 10 }, (_, i) => Array.from({ length: 29 }, (_, m) => Math.round(m * (520 + (i % 3) * 110)))) });
   },
   getMetPlayers: (_puuid, others) =>
     wait(300, { players: others.slice(0, 2).map((puuid, i) => ({ puuid, games: 4 - i * 2, wins: 2, together: 3 - i * 2, togetherWins: 1, lastAt: Date.now() })), truncated: false }),

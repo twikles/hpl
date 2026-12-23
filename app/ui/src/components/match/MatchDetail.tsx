@@ -7,6 +7,8 @@ import type { RiotId } from "../../generated/RiotId";
 import { numberFormat, t, type TKey } from "../../i18n";
 import { csPerMin, duration, kdaRatio, queueName, rankLabel, since, thousands, tierKey } from "../../profile-format";
 import { useBridge } from "../../bridge";
+import { duelRoles } from "./duel";
+import DuelTab from "./DuelTab";
 import GoldCurves from "./GoldCurves";
 import KillMatrix from "./KillMatrix";
 import Loadout from "./Loadout";
@@ -22,6 +24,7 @@ import { vsAverage } from "./vs-average";
 
 const TABS = [
   ["scoreboard", "game.tab.scoreboard"],
+  ["duel", "game.tab.duel"],
   ["loadout", "game.tab.loadout"],
   ["details", "game.tab.details"],
   ["advanced", "game.tab.advanced"],
@@ -44,19 +47,21 @@ interface Props {
   /** LP gagnés ou perdus ; `lpApprox` : écart entre deux relevés éloignés. */
   lp: number | null;
   lpApprox?: boolean;
+  /** Palier solo du joueur, pour la moyenne du champion du duel. */
+  tier?: string | null;
   /** Absent quand le détail est l'écran lui-même (Récap) : pas de bouton de retour. */
   onBack?(): void;
   onPlayer(id: RiotId): void;
 }
 
 /** Détail d'une partie : carte d'en-tête, cinq chiffres, puis quatre vues. */
-export default function MatchDetail({ open, catalog, rank, lp, lpApprox = false, onBack, onPlayer }: Props) {
+export default function MatchDetail({ open, catalog, rank, lp, lpApprox = false, tier, onBack, onPlayer }: Props) {
   const [view, setView] = useState<View>("scoreboard");
   const tabs = useRef<(HTMLButtonElement | null)[]>([]);
   const back = useRef<HTMLButtonElement>(null);
   const { match, scores, puuid } = open;
   const bridge = useBridge();
-  const timeline = useOnDemand(view === "loadout" || view === "advanced", () => bridge.getMatchTimeline(match.matchId));
+  const timeline = useOnDemand(view === "duel" || view === "loadout" || view === "advanced", () => bridge.getMatchTimeline(match.matchId));
   const ranks = useOnDemand(view === "scoreboard", () => bridge.getMatchRanks(match.matchId), RANKS_DELAY_MS);
   const [compared, setCompared] = useState(() => localStorage.getItem(VS_KEY) === "1");
   const past = useOnDemand(compared, () => bridge.getHistory(puuid, 0, null));
@@ -102,12 +107,14 @@ export default function MatchDetail({ open, catalog, rank, lp, lpApprox = false,
       ["game.band.vision", shown(delta.visionMin, oneDecimal), t("game.vs.perMin")],
     );
   }
+  // Pas de vis-à-vis (ARAM, rôles inconnus) : pas d'onglet Duel.
+  const shownTabs = TABS.filter(([id]) => id !== "duel" || duelRoles(match, puuid).length > 0);
   const onKey = (e: KeyboardEvent, i: number) => {
     const step = STEP[e.key];
     if (!step) return;
     e.preventDefault();
-    const next = (i + step + TABS.length) % TABS.length;
-    setView(TABS[next]![0]);
+    const next = (i + step + shownTabs.length) % shownTabs.length;
+    setView(shownTabs[next]![0]);
     tabs.current[next]?.focus();
   };
 
@@ -173,7 +180,7 @@ export default function MatchDetail({ open, catalog, rank, lp, lpApprox = false,
       <Compare open={open} />
       <div className="gd-tabs" role="tablist" aria-label={t("game.tabs")}>
             <Glider />
-        {TABS.map(([id, label], i) => (
+        {shownTabs.map(([id, label], i) => (
           <button
             key={id}
             ref={(el) => {
@@ -199,6 +206,8 @@ export default function MatchDetail({ open, catalog, rank, lp, lpApprox = false,
             <Scoreboard open={open} catalog={catalog} rankOf={rankOf} onPlayer={onPlayer} />
             <MetPlayers key={match.matchId} open={open} catalog={catalog} />
           </>
+        ) : view === "duel" ? (
+          <DuelTab open={open} catalog={catalog} timeline={timeline} tier={tier ?? rank?.tier ?? null} />
         ) : view === "loadout" ? (
           <Loadout open={open} catalog={catalog} timeline={timeline} />
         ) : view === "details" ? (

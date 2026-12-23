@@ -275,6 +275,7 @@ export default function Recap({ state, catalog, onSearch, onNavigate }: TabProps
           open={last}
           catalog={catalog}
           rank={null}
+          tier={recent?.tier ?? null}
           lp={recap?.lp?.delta ?? null}
           onPlayer={openPlayer}
         />

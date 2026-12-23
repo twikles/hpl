@@ -48,14 +48,14 @@ describe("détail d'une partie", () => {
   it("onglets au clavier ; le tableau des scores est ouvert d'abord", async () => {
     show();
     const tabs = screen.getAllByRole("tab");
-    expect(tabs.map((t) => t.textContent)).toEqual(["Tableau des scores", "Équipement", "Détails", "Avancé"]);
+    expect(tabs.map((t) => t.textContent)).toEqual(["Tableau des scores", "Duel", "Équipement", "Détails", "Avancé"]);
     expect(tabs[0]).toHaveAttribute("aria-selected", "true");
     tabs[0]!.focus();
     await userEvent.keyboard("{ArrowRight}");
     expect(tabs[1]).toHaveFocus();
     expect(tabs[1]).toHaveAttribute("aria-selected", "true");
     await userEvent.keyboard("{ArrowLeft}{ArrowLeft}");
-    expect(tabs[3]).toHaveFocus();
+    expect(tabs[4]).toHaveFocus();
   });
 
   it("tableau des scores : deux équipes, dix joueurs, ma ligne, objectifs et bans", () => {
