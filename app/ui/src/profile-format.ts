@@ -113,6 +113,7 @@ export function duration(s: number): string {
   return `${m}:${String(s % 60).padStart(2, "0")}`;
 }
 
+const dayYearFmt = new Intl.DateTimeFormat("fr-FR", { day: "numeric", month: "short", year: "numeric" });
 const dayFmt = new Intl.DateTimeFormat("fr-FR", {
   day: "numeric",
   month: "short",
@@ -127,7 +128,9 @@ export function since(atMs: number, nowMs: number): string {
   if (h < 24) return t("time.agoHours", { n: h });
   const d = Math.floor(h / 24);
   if (d < 30) return t("time.agoDays", { n: d });
-  return dayFmt.format(new Date(atMs));
+  const day = new Date(atMs);
+  // Une autre année se dit : sinon l'ordre de la liste paraît faux.
+  return day.getFullYear() === new Date(nowMs).getFullYear() ? dayFmt.format(day) : dayYearFmt.format(day);
 }
 
 const ratioFmt = new Intl.NumberFormat("fr-FR", {

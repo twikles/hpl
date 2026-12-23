@@ -47,6 +47,8 @@ export function cachedBridge(base: Bridge, storage: Storage = localStorage, now:
   // Change à chaque effacement : une réponse partie avant n'est pas écrite après.
   let generation = 0;
   let accessKey: string | null = null;
+  // Réponses à redemander même récentes (« Recharger l'écran »).
+  const expired = new Set<string>();
 
   const index = (): Index => {
     try {
@@ -117,11 +119,12 @@ export function cachedBridge(base: Bridge, storage: Storage = localStorage, now:
       const key = keyOf(clean(settings.serverUrl), method, args);
       if (started === generation) useServer(settings.serverUrl, settings.accessKey);
       const kept = read(key);
-      if (kept && now() - kept.at < KEPT[method]) return kept.data;
+      if (kept && !expired.has(key) && now() - kept.at < KEPT[method]) return kept.data;
       const asked = generation;
       try {
         const data = await ask();
         if (asked === generation) write(key, data);
+        expired.delete(key);
         return data;
       } catch (err) {
         if (err === "unauthorized" || err === "not_found") forget(key);
@@ -147,6 +150,9 @@ export function cachedBridge(base: Bridge, storage: Storage = localStorage, now:
     ...base,
     ...(methods as Pick<Bridge, KeptMethod>),
     peek,
+    expire: () => {
+      for (const [key] of index()) expired.add(key);
+    },
     setSettings: async (next) => {
       await base.setSettings(next);
       useServer(next.serverUrl, next.accessKey);

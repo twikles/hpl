@@ -84,7 +84,7 @@ describe("Partie en cours", () => {
     const bridge = mk();
     await open(bridge);
     await screen.findByRole("region", { name: "Équipe bleue" });
-    await userEvent.click(screen.getByRole("button", { name: "Actualiser" }));
+    await userEvent.click(screen.getByRole("button", { name: "Recharger l'écran" }));
     await vi.waitFor(() => expect(bridge.getLiveGame).toHaveBeenCalledTimes(2));
   });
 
@@ -101,9 +101,9 @@ describe("Partie en cours", () => {
     await screen.findByRole("region", { name: "Équipe bleue" });
     let late!: (g: LiveGame) => void;
     bridge.getLiveGame.mockImplementationOnce(() => new Promise<LiveGame>((r) => (late = r)));
-    await userEvent.click(screen.getByRole("button", { name: "Actualiser" }));
+    await userEvent.click(screen.getByRole("button", { name: "Recharger l'écran" }));
     bridge.getLiveGame.mockResolvedValueOnce(sampleLiveGame({ lengthS: 900 }));
-    await userEvent.click(screen.getByRole("button", { name: "Actualiser" }));
+    await userEvent.click(screen.getByRole("button", { name: "Recharger l'écran" }));
     expect(await screen.findByText(/15:00/)).toBeInTheDocument();
     await act(async () => late(sampleLiveGame({ lengthS: 60 })));
     expect(screen.queryByText(/1:00$/)).not.toBeInTheDocument();

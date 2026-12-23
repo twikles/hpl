@@ -17,8 +17,10 @@ function renderApp(bridge = fakeBridge(sampleState({ phase: "idle" })), initialT
 }
 
 async function openPlayer(bridge = fakeBridge(sampleState({ phase: "idle" }))) {
-  renderApp(bridge);
-  await userEvent.click(screen.getByRole("button", { name: "Joueur" }));
+  // La page de recherche, sans joueur choisi (on y revient en changeant de compte).
+  renderApp(bridge, "profile");
+  // La carte du compte a lu mon rang : la suite ne vise que le joueur saisi.
+  await screen.findByRole("button", { name: /^Ouvrir le profil de/ });
   return bridge;
 }
 
@@ -72,7 +74,7 @@ describe("Accueil : mon profil", () => {
   it("the Player screen shows the full profile of a searched player", async () => {
     const bridge = renderApp();
     await screen.findByRole("heading", { name: /Lavande/ });
-    await userEvent.click(screen.getByRole("button", { name: "Joueur" }));
+    await userEvent.click(await screen.findByRole("button", { name: /^Ouvrir le profil de/ }));
     await userEvent.type(await screen.findByLabelText("Riot ID d'un ami"), "Mira Belle#0042{enter}");
     expect(await screen.findByRole("heading", { name: /Mira Belle/ })).toBeInTheDocument();
     for (const name of ["Solo/duo", "Flexible", "Courbe de LP"]) {
@@ -190,6 +192,16 @@ describe("profil d'un joueur : disposition", () => {
 });
 
 describe("Joueur : bannière haute et lignes de parties", () => {
+  it("dit sur quelles saisons portent les moyennes", async () => {
+    const bridge = fakeBridge(sampleState({ phase: "idle" }));
+    const games = sampleHistory(0, "puuid-me", Date.parse("2026-01-02T12:00:00Z"));
+    bridge.getHistory.mockImplementation((puuid) => Promise.resolve(sampleHistory(0, puuid, Date.parse("2026-01-02T12:00:00Z"))));
+    expect(games.matches.length).toBeGreaterThan(1);
+    await openPlayer(bridge);
+    await userEvent.type(await screen.findByLabelText("Riot ID d'un ami"), "Mira Belle#0042{enter}");
+    expect(await screen.findByText(/dernières parties · Saisons 2025 et 2026/)).toBeInTheDocument();
+  });
+
   it("range la recherche de Riot ID dans l'en-tête", async () => {
     await openPlayer();
     const search = await screen.findByRole("search");
@@ -207,6 +219,9 @@ describe("Joueur : bannière haute et lignes de parties", () => {
     for (const row of rows) {
       expect(row.querySelector(".pmatch-time")?.textContent).toMatch(/^\d+:\d{2}$/);
       expect(row.querySelector(".pmatch-ratio")?.textContent).toMatch(/(KDA|Parfait)/);
+      expect(row.querySelector(".pmatch-cs")?.textContent).toMatch(/\d+ CS.*\/min/);
     }
+    // La distinction de la note est la même que dans l'Historique.
+    expect(within(list).getAllByText("MVP").length).toBeGreaterThan(0);
   });
 });

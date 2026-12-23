@@ -27,14 +27,16 @@ interface Props {
 /** Écran « Joueur » : recherche du profil d'un ami ou de n'importe quel joueur par Riot ID (mon profil est à l'Accueil). */
 export default function Profile({ player, catalog, onSearch, onBack, onNavigate, onMatch }: Props) {
   const [tab, setTab] = useState<ProfileTab>("overview");
-  const [refresh, setRefresh] = useState(0);
   const { profile, status, me, friend } = player;
   // Revenir de la recherche ramène à l'Accueil, où se trouve mon profil.
   const back = () => {
     onBack();
     onNavigate("home");
   };
-  const search = <PlayerSearch friend={friend} onSearch={onSearch} onBack={back} canGoBack={Boolean(me)} />;
+  // Mon profil ouvert d'ici (rang du tableau de bord) reste le mien.
+  const own = Boolean(me && friend && sameId(me.riotId, friend));
+
+  const search = <PlayerSearch friend={own ? null : friend} onSearch={onSearch} onBack={back} canGoBack={Boolean(me)} />;
 
   const page = (bar: ReactNode, content: ReactNode, busy?: boolean) => (
     <main className="page profile" aria-busy={busy || undefined}>
@@ -44,16 +46,6 @@ export default function Profile({ player, catalog, onSearch, onBack, onNavigate,
         {bar}
         {friend && profile && (
           <>
-            <button
-              type="button"
-              className="drefresh"
-              onClick={() => {
-                player.reload();
-                setRefresh((n) => n + 1);
-              }}
-            >
-              {t("dash.refresh")}
-            </button>
             <div className="head-tabs" role="group" aria-label={t("profile.tabs")}>
               {(["overview", "champions"] as const).map((v) => (
                 <button key={v} type="button" aria-pressed={tab === v} onClick={() => setTab(v)}>
@@ -67,9 +59,6 @@ export default function Profile({ player, catalog, onSearch, onBack, onNavigate,
       {content}
     </main>
   );
-
-  // Mon profil ouvert d'ici (rang du tableau de bord) reste le mien.
-  const own = Boolean(me && friend && sameId(me.riotId, friend));
 
   if (!friend) {
     return page(
@@ -111,29 +100,31 @@ export default function Profile({ player, catalog, onSearch, onBack, onNavigate,
         {t("profile.refreshing")}
       </span>
     ),
-    <ProfileView
-      own={own}
-      tab={tab}
-      onTab={setTab}
-      refresh={refresh}
-      onSearch={onSearch}
-      onMatch={onMatch}
-      profile={profile}
-      catalog={catalog}
-      source={t(!own ? "profile.sourceFriend" : me?.source === "client" ? "profile.sourceClient" : "profile.sourceMine")}
-      note={
-        profile.puuid && (
-          <>
-            {!own && <FriendActions profile={profile} onNavigate={onNavigate} />}
-            <PlayerNoteBox
-              key={profile.puuid}
-              className="card"
-              puuid={profile.puuid}
-              riotId={{ gameName: profile.gameName, tagLine: profile.tagLine }}
-            />
-          </>
-        )
-      }
-    />,
+    <>
+      <ProfileView
+        own={own}
+        tab={tab}
+        onTab={setTab}
+        onSearch={onSearch}
+        onMatch={onMatch}
+        profile={profile}
+        catalog={catalog}
+        source={t(!own ? "profile.sourceFriend" : me?.source === "client" ? "profile.sourceClient" : "profile.sourceMine")}
+        note={
+          profile.puuid && (
+            <>
+              {!own && <FriendActions profile={profile} onNavigate={onNavigate} />}
+              <PlayerNoteBox
+                key={profile.puuid}
+                className="card"
+                puuid={profile.puuid}
+                riotId={{ gameName: profile.gameName, tagLine: profile.tagLine }}
+              />
+            </>
+          )
+        }
+      />
+      {own && tab === "overview" && <Friends catalog={catalog} onSearch={onSearch} onNavigate={onNavigate} />}
+    </>,
   );
 }

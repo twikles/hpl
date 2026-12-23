@@ -153,6 +153,19 @@ describe("Matchups", () => {
   });
 });
 
+describe("Matchups : champion sans duel", () => {
+  it("propose des duels qui ont des données au lieu de s'arrêter là", async () => {
+    const bridge = mk();
+    bridge.getTierlist.mockResolvedValue(sampleTierlist());
+    bridge.getChampionMatchups.mockImplementation((id) => Promise.resolve(id === 266 ? response({ championId: 266, matchups: [], best: [], worst: [] }) : response()));
+    await open(bridge);
+    await userEvent.click(screen.getByRole("button", { name: "Champion : à choisir" }));
+    await userEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Aatrox" }));
+    expect(await screen.findByText(/Aucun duel/)).toBeInTheDocument();
+    expect(await screen.findByRole("list", { name: "Duels fréquents" })).toBeInTheDocument();
+  });
+});
+
 describe("Matchups : accueil", () => {
   it("grand titre et duels fréquents, choisis d'un clic", async () => {
     const popular = mk();

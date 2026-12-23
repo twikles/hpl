@@ -6,7 +6,6 @@ export const START_TABS = [
   { id: "tierlist", labelKey: "tab.tierlist" },
   { id: "ladder", labelKey: "tab.ladder" },
   { id: "selection", labelKey: "tab.selection" },
-  { id: "profile", labelKey: "tab.profile" },
   { id: "history", labelKey: "tab.history" },
   { id: "collection", labelKey: "tab.collection" },
 ] as const satisfies readonly { id: string; labelKey: TKey }[];

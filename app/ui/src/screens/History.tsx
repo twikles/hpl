@@ -8,8 +8,8 @@ import { lpDelta } from "../components/home/dash/dash-data";
 import { useLp } from "../components/profile/useLp";
 import FilterBar from "../components/filters/FilterBar";
 import { QUEUE_IDS, useFilters } from "../filters";
-import PlayerSearch from "../components/profile/PlayerSearch";
 import EmptyBox from "../components/page/EmptyBox";
+import { sameId } from "../components/search/recent";
 import PageHead from "../components/page/PageHead";
 import Skel from "../components/Skeleton";
 import { t } from "../i18n";
@@ -155,8 +155,11 @@ export default function History({ player, catalog, onSearch, onBack, onSettings,
     // `load` ne dépend que du bridge.
   }, [bridge, puuid, queue]);
 
-  const search = (
-    <PlayerSearch friend={player.friend} onSearch={onSearch} onBack={onBack} canGoBack={Boolean(player.me)} />
+  // On cherche un joueur avec la recherche du haut ; ici, seulement le retour à mon historique.
+  const search = player.friend && player.me && !sameId(player.me.riotId, player.friend) && (
+    <button type="button" className="seg back" onClick={onBack}>
+      {t("search.back")}
+    </button>
   );
   const profile = player.profile;
   const current = pages && puuid && pages.puuid === puuid && pages.queue === queue ? pages : null;

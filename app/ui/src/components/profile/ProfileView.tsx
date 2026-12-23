@@ -48,19 +48,17 @@ interface Props {
   own: boolean;
   tab: ProfileTab;
   onTab(tab: ProfileTab): void;
-  /** Change à chaque « Actualiser » : tout est relu. */
-  refresh: number;
   onSearch(id: RiotId): void;
   onMatch(match: OpenMatch): void;
 }
 
 /** Profil d'un joueur, disposé comme le tableau de bord : carte, historique, records et colonne de droite. */
-export default function ProfileView({ profile, catalog, source, note, own, tab, onTab, refresh, onSearch, onMatch }: Props) {
+export default function ProfileView({ profile, catalog, source, note, own, tab, onTab, onSearch, onMatch }: Props) {
   const puuid = profile.puuid;
   const { queue, setQueue } = useFilters();
   const [role, setRole] = useState<Role | null>(null);
-  const history = usePlayerHistory(puuid, refresh);
-  const lp = useLp(puuid, refresh);
+  const history = usePlayerHistory(puuid);
+  const lp = useLp(puuid);
   const points = lp && "points" in lp ? lp.points : null;
 
   const data = useMemo(() => {
@@ -83,7 +81,13 @@ export default function ProfileView({ profile, catalog, source, note, own, tab, 
   const main = data.champions.top[0] ?? profile.topChampions[0];
   const first = history.loading && history.matches.length === 0;
   const counted = t("dash.countOne", { n: data.window.length });
-  const from = data.window.length > 1 ? t("dash.count", { n: data.window.length }) : counted;
+  const games = data.window.length > 1 ? t("dash.count", { n: data.window.length }) : counted;
+  // Les moyennes portent sur les dernières parties, parfois à cheval sur deux saisons : on le dit.
+  const years = [...new Set(data.window.map((m) => new Date(m.gameCreation).getFullYear()))].sort();
+  const from =
+    years.length === 0
+      ? games
+      : `${games} · ${years.length === 1 ? t("dash.season", { year: years[0]! }) : t("profile.seasons", { from: years[0]!, to: years.at(-1)! })}`;
 
   return (
     <div className="pgrid swap" key={puuid}>
@@ -199,7 +203,7 @@ export default function ProfileView({ profile, catalog, source, note, own, tab, 
       <div className="pside">
         <RankCard label={t("profile.solo")} entry={profile.solo} index={0} />
         <RankCard label={t("profile.flex")} entry={profile.flex} index={1} />
-        <DashChampions {...data.champions} source={from} catalog={catalog} onAll={() => onTab("champions")} />
+        <DashChampions {...data.champions} source={games} catalog={catalog} onAll={() => onTab("champions")} />
         <section className="dbox pwith" aria-label={t("profile.together")}>
           <h2>{t("profile.together")}</h2>
           {data.together.length === 0 ? (
@@ -221,7 +225,7 @@ export default function ProfileView({ profile, catalog, source, note, own, tab, 
             </ul>
           )}
         </section>
-        <DashLanes roles={data.roles} source={from} />
+        <DashLanes roles={data.roles} source={games} />
         {note}
       </div>
     </div>

@@ -43,7 +43,10 @@ export default function Matchups({ name, duels, synergies, catalog, onChampion }
   const bad = (allies ? all.filter((c) => c.winRate < 0.5).reverse() : (duels?.worst ?? []).map((m) => toCard(m.opponentId, m.games, m.winRate))).filter(match).slice(0, 5);
   const empty = all.length === 0 && good.length === 0 && bad.length === 0;
 
-  const cards = (label: TKey, rows: Card[], cls: string) => (
+  const cards = (label: TKey, rows: Card[], cls: string, none?: TKey) =>
+    none && rows.length === 0 ? (
+      <p className="muted">{t(none)}</p>
+    ) : (
     <ul className={`cp-cards ${cls}`} aria-label={t(label)}>
       {rows.map((c) => (
         <li key={c.id}>
@@ -60,7 +63,7 @@ export default function Matchups({ name, duels, synergies, catalog, onChampion }
         </li>
       ))}
     </ul>
-  );
+    );
   const pick = (next: "duels" | "allies") => {
     setMode(next);
     setFull(false);
@@ -97,19 +100,21 @@ export default function Matchups({ name, duels, synergies, catalog, onChampion }
           </button>
         </>
       ) : (
-        <div className="cp-sides">
-          <div>
-            <h3 className="up">{t(allies ? "champpage.goodWith" : "champpage.goodAgainst")}</h3>
-            {cards(allies ? "champpage.goodWith" : "champpage.goodAgainst", good, "good")}
+        <>
+          <div className="cp-sides">
+            <div>
+              <h3 className="up">{t(allies ? "champpage.goodWith" : "champpage.goodAgainst")}</h3>
+              {cards(allies ? "champpage.goodWith" : "champpage.goodAgainst", good, "good", allies ? "champpage.noGoodAlly" : "champpage.noGood")}
+            </div>
+            <div>
+              <h3 className="down">{t(allies ? "champpage.badWith" : "champpage.badAgainst")}</h3>
+              {cards(allies ? "champpage.badWith" : "champpage.badAgainst", bad, "bad", allies ? "champpage.noBadAlly" : "champpage.noBad")}
+            </div>
           </div>
           <button type="button" className="cp-all" onClick={() => setFull(true)}>
             {t("champpage.fullList")}
           </button>
-          <div>
-            <h3 className="down">{t(allies ? "champpage.badWith" : "champpage.badAgainst")}</h3>
-            {cards(allies ? "champpage.badWith" : "champpage.badAgainst", bad, "bad")}
-          </div>
-        </div>
+        </>
       )}
     </section>
   );
