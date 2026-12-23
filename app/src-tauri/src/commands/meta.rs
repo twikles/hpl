@@ -33,6 +33,7 @@ pub async fn get_studio(
     role: Option<String>,
     tier: Option<String>,
     max: Option<String>,
+    patch: Option<String>,
 ) -> Result<StudioResponse, ProfileErrorKind> {
     core.meta
         .studio(
@@ -41,6 +42,7 @@ pub async fn get_studio(
             role.as_deref(),
             tier.as_deref(),
             max.as_deref(),
+            patch.as_deref(),
         )
         .await
 }

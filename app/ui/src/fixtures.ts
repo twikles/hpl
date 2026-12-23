@@ -879,7 +879,7 @@ export const sampleStudio = (over: Partial<StudioResponse> = {}): StudioResponse
     : [row(null, "GOLD", 1200, 6.3), row(null, "DIAMOND", 900, 5.8)];
   return {
     metric: "kills", by, role: null, bracket: by === "tier" ? "ALL" : "DIAMOND", bracketMax: null,
-    patch: "26.10", sinceMs: Date.now() - 6 * 86_400_000, minGames: 30, unit: "count", rows,
+    patch: "26.10", sinceMs: Date.now() - 6 * 86_400_000, minGames: 30, unit: "count", rows, patches: ["26.10"],
     ...over,
   };
 };

@@ -30,6 +30,9 @@ export default function Studio({ state, catalog, onChampion }: TabProps) {
   const [role, setRole] = useState<Role | null>(null);
   const [bracket, setBracket] = useState<Bracket | null>(null);
   const [query, setQuery] = useState("");
+  // `null` : le patch courant. La liste vient de la dernière réponse.
+  const [patch, setPatch] = useState<string | null>(null);
+  const [patches, setPatches] = useState<string[]>([]);
   const [load, setLoad] = useState<Load | null>(null);
   const [attempt, setAttempt] = useState(0);
   const entry = METRICS.find((m) => m.id === id)!;
@@ -45,14 +48,18 @@ export default function Studio({ state, catalog, onChampion }: TabProps) {
   // Par rang, tous les rangs tant qu'aucune tranche n'est choisie ; par champion, celle du joueur.
   const tier = bracket ?? (by === "tier" ? null : (state?.bracket ?? null));
   const max = bracket || by === "tier" ? null : (state?.bracketMax ?? null);
-  const key = `${id}:${by}:${role}:${tier}:${max}:${attempt}`;
+  const key = `${id}:${by}:${role}:${tier}:${max}:${patch}:${attempt}`;
 
   useEffect(() => {
     if (!ready) return;
     // Changement rapide : seule la réponse de la mesure affichée est prise.
     let alive = true;
-    Promise.all(entry.metrics.map((m) => bridge.getStudio(m, by, role, tier, max)))
-      .then((data) => alive && setLoad({ key, data }))
+    Promise.all(entry.metrics.map((m) => (patch ? bridge.getStudio(m, by, role, tier, max, patch) : bridge.getStudio(m, by, role, tier, max))))
+      .then((data) => {
+        if (!alive) return;
+        setPatches(data[0]?.patches ?? []);
+        setLoad({ key, data });
+      })
       .catch((err: unknown) => {
         console.error("get_studio", err);
         if (alive) setLoad({ key, data: null, err });
@@ -115,6 +122,11 @@ export default function Studio({ state, catalog, onChampion }: TabProps) {
             <div className="tl-select">
               <Select<Bracket | ""> label={t("tierlist.bracket")} value={tier ?? "ALL"} onChange={(v) => v && setBracket(v)} options={RANK_OPTIONS} />
             </div>
+            {patches.length > 1 && (
+              <div className="tl-select">
+                <Select label={t("studio.period")} value={patch ?? patches[0]!} onChange={(v) => setPatch(v === patches[0] ? null : v)} options={patches.map((p) => ({ value: p, label: t("champpage.patchChip", { patch: p }) }))} />
+              </div>
+            )}
             {by === "champion" && (
               <label className="tl-search">
                 <span className="sr-only">{t("tierlist.searchPlaceholder")}</span>

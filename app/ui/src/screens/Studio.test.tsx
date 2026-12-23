@@ -37,6 +37,7 @@ describe("Data Studio : registre", () => {
       win_blue: true, win_red: true, win_early: true, win_late: true, solo_kills: true, time_dead: true, first_blood: true, pentakills: true,
       control_wards: true, plates: true, skillshots_dodged: true, pings: true, casts_q: true, casts_w: true, casts_e: true, casts_r: true,
       flash_d: true, flash_f: true, win_flash_d: true, win_flash_f: true, dragons: true, barons: true, cs_15: true, gold_15: true, xp_15: true,
+      kda: true, objectives_stolen: true, void_grubs: true, heralds: true, surrender_win: true, surrender_loss: true, ghost_cleanse: true,
     };
     expect(METRICS.flatMap((m) => [...m.metrics]).sort()).toEqual(Object.keys(all).sort());
     for (const m of METRICS) expect(SECTIONS.map((s) => s.id)).toContain(m.section);
@@ -206,5 +207,29 @@ describe("Data Studio : états", () => {
     await userEvent.keyboard("{Enter}");
     expect(button).toHaveAttribute("aria-current", "page");
     expect(await screen.findByRole("heading", { level: 2, name: "Morts" })).toBeInTheDocument();
+  });
+});
+
+describe("Data Studio : côtés et période", () => {
+  it("montre les côtés bleu et rouge en colonnes et permet de choisir le patch", async () => {
+    const bridge = fakeBridge(sampleState({ lcu: "connected", phase: "idle", selection: null, stats: null }));
+    bridge.getStudio.mockImplementation((metric, by) => {
+      const base = sampleStudio({ metric, by });
+      return Promise.resolve({
+        ...base,
+        patches: ["26.10", "26.9"],
+        rows: [{ championId: 103, tier: null, games: 500, value: 6, perMinute: null, blue: { games: 260, value: 6.5 }, red: { games: 240, value: 5.5 } }],
+      });
+    });
+    render(
+      <BridgeContext.Provider value={bridge}>
+        <App initialTab="studio" />
+      </BridgeContext.Provider>,
+    );
+    expect(await screen.findByRole("columnheader", { name: /Côté bleu/ })).toBeInTheDocument();
+    expect(screen.getByRole("columnheader", { name: /Côté rouge/ })).toBeInTheDocument();
+    expect(screen.getByText("6,50")).toBeInTheDocument();
+    choose(screen.getByRole("combobox", { name: /Période/ }), "26.9");
+    expect(bridge.getStudio).toHaveBeenLastCalledWith("kills", "champion", null, "DIAMOND", null, "26.9");
   });
 });
