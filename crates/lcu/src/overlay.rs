@@ -62,6 +62,12 @@ pub fn gold_matchups(game: &LiveGame, data: &StaticData) -> Vec<OverlayMatchup> 
         .collect()
 }
 
+/// The build written into the client at champion select, variant and matchup
+/// included, when it is the champion being played.
+pub fn imported_for(imported: Option<&ChampionStats>, champion: u32) -> Option<&ChampionStats> {
+    imported.filter(|s| s.champion_id == champion)
+}
+
 /// The build of the champion being played, asked once: an answer, even « no
 /// data », is kept; only a failure is asked again.
 #[derive(Default)]
@@ -351,5 +357,20 @@ mod tests {
         let shows = |build, gold| wanted(build, gold, true).map(|w| (w.build, w.gold));
         assert_eq!(shows(true, false), Some((true, false)));
         assert_eq!(shows(false, true), Some((false, true)));
+    }
+}
+
+#[cfg(test)]
+mod imported_tests {
+    use super::*;
+
+    #[test]
+    fn the_imported_build_is_shown_for_its_champion_only() {
+        let stats: ChampionStats =
+            serde_json::from_str(include_str!("../tests/fixtures/build.json")).unwrap();
+        let id = stats.champion_id;
+        assert_eq!(imported_for(Some(&stats), id), Some(&stats));
+        assert_eq!(imported_for(Some(&stats), id + 1), None);
+        assert_eq!(imported_for(None, id), None);
     }
 }

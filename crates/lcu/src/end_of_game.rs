@@ -460,6 +460,7 @@ mod tests {
             draft: None,
             build_choice: Default::default(),
             off_rift: None,
+            imported_build: None,
         }
     }
 
