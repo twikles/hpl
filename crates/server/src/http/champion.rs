@@ -9,13 +9,15 @@ use axum::response::{IntoResponse, Response};
 use axum::routing::get;
 use axum::{Json, Router};
 use hpl_shared::{
-    Bracket, ChampionDetails, ChampionSynergies, ChampionTrend, CountersResponse, DayPoint,
-    DuoResponse, MatchupsResponse, RankAverages, Role, Synergy, TierRange,
+    Bracket, ChampionDetails, ChampionSouls, ChampionSynergies, ChampionTrend, CountersResponse,
+    DayPoint, DuoResponse, MatchupsResponse, RankAverages, Role, SoulGames, SoulRecord, Synergy,
+    TierRange,
 };
 
 use super::meta::{known_patches, parse_range, previous_of};
 use super::{ApiError, AppDeps};
 use crate::averages::{self, Scope};
+use crate::db::SoulRow;
 use crate::tierlist::TtlCache;
 use crate::trend::point;
 
@@ -32,6 +34,7 @@ pub struct ChampionCaches {
     pub details: TtlCache<ChampionDetails>,
     pub synergies: TtlCache<ChampionSynergies>,
     pub duos: TtlCache<DuoResponse>,
+    pub souls: TtlCache<ChampionSouls>,
 }
 
 pub fn routes() -> Router<AppDeps> {
@@ -42,6 +45,7 @@ pub fn routes() -> Router<AppDeps> {
         .route("/champion/{id}/averages", get(averages_of))
         .route("/champion/{id}/details", get(details_of))
         .route("/champion/{id}/synergies", get(synergies_of))
+        .route("/champion/{id}/souls", get(souls_of))
 }
 
 fn parse_champion(id: &str) -> Result<u32, Response> {
@@ -436,6 +440,79 @@ fn pool(
     }))
 }
 
+/// Totals of the known games; a side under `min_games` is not given, an
+/// element with neither side is left out.
+fn soul_records(rows: &[SoulRow], min_games: u32) -> (u32, u32, Option<i64>, Vec<SoulRecord>) {
+    let (mut games, mut no_soul) = (0, 0);
+    let mut souls: Vec<SoulRecord> = Vec::new();
+    // Rows come sorted by element.
+    for row in rows {
+        games += row.games;
+        if row.element.is_empty() {
+            no_soul += row.games;
+            continue;
+        }
+        if row.games < min_games {
+            continue;
+        }
+        if souls.last().is_none_or(|s| s.element != row.element) {
+            souls.push(SoulRecord {
+                element: row.element.clone(),
+                taken: None,
+                conceded: None,
+            });
+        }
+        let side = Some(SoulGames {
+            games: row.games,
+            wins: row.wins,
+        });
+        if let Some(soul) = souls.last_mut() {
+            if row.taken {
+                soul.taken = side;
+            } else {
+                soul.conceded = side;
+            }
+        }
+    }
+    let since = rows.iter().filter_map(|r| r.first_ms).min();
+    (games, no_soul, since, souls)
+}
+
+/// `GET /v1/champion/{id}/souls?role=&tier=&max=`: same patch and role as the
+/// other boards of the champion page.
+async fn souls_of(
+    State(deps): State<AppDeps>,
+    Path(id): Path<String>,
+    Query(q): Query<HashMap<String, String>>,
+) -> Result<Json<ChampionSouls>, Response> {
+    let min_games = deps.cfg.min_games;
+    let max = parse_range(&q)?.max;
+    champion_answer(
+        deps,
+        id,
+        q,
+        |c| &c.souls,
+        move |repo, champion_id, pool, range| {
+            let rows = repo.champion_souls(&pool.patch, champion_id, pool.role, range)?;
+            let (games, no_soul, since_ms, souls) = soul_records(&rows, min_games);
+            Ok(ChampionSouls {
+                champion_id,
+                role: pool.role,
+                patch: pool.patch,
+                from_previous_patch: pool.from_previous_patch,
+                bracket: range.min,
+                bracket_max: max,
+                games,
+                since_ms,
+                no_soul,
+                min_games,
+                souls,
+            })
+        },
+    )
+    .await
+}
+
 fn no_data() -> Response {
     (
         axum::http::StatusCode::NOT_FOUND,
@@ -563,4 +640,40 @@ async fn synergies_of(
         },
     )
     .await
+}
+
+#[cfg(test)]
+mod soul_tests {
+    use super::*;
+
+    fn row(element: &str, taken: bool, games: u32, wins: u32, first: i64) -> SoulRow {
+        SoulRow {
+            element: element.into(),
+            taken,
+            games,
+            wins,
+            first_ms: Some(first),
+        }
+    }
+
+    #[test]
+    fn a_side_under_the_minimum_is_not_given_but_still_counted() {
+        let rows = [
+            row("", false, 4, 2, 50),
+            row("AIR", true, 2, 2, 60),
+            row("FIRE", false, 3, 1, 40),
+            row("FIRE", true, 12, 9, 20),
+        ];
+        let (games, no_soul, since, souls) = soul_records(&rows, 3);
+        assert_eq!((games, no_soul, since), (21, 4, Some(20)));
+        assert_eq!(
+            souls,
+            [SoulRecord {
+                element: "FIRE".into(),
+                taken: Some(SoulGames { games: 12, wins: 9 }),
+                conceded: Some(SoulGames { games: 3, wins: 1 }),
+            }]
+        );
+        assert_eq!(soul_records(&[], 3), (0, 0, None, Vec::new()));
+    }
 }

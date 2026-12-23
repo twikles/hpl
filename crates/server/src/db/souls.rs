@@ -40,11 +40,12 @@ impl Repo {
         let (lo, hi) = rank_bounds(range);
         let conn = self.read();
         let mut st = conn.prepare_cached(
-            "SELECT m.soul, m.soul <> '' AND COALESCE(b.team_id = m.soul_team, 0),
+            "SELECT m.soul, m.soul <> '' AND b.team_id = m.soul_team,
                     COUNT(*), SUM(b.win), MIN(m.game_creation)
              FROM builds b JOIN matches m ON m.match_id = b.match_id
              WHERE b.patch = ?1 AND b.champion_id = ?2 AND b.role = ?3
                AND b.tier_rank BETWEEN ?4 AND ?5 AND m.soul IS NOT NULL
+               AND (m.soul = '' OR b.team_id IS NOT NULL)
              GROUP BY 1, 2 ORDER BY 1, 2",
         )?;
         let rows = st
@@ -109,6 +110,12 @@ mod tests {
         game("C", 40, false, 100, Some(("FIRE", 200)));
         game("D", 50, true, 100, Some(("", 0)));
         game("OLD", 1, true, 100, None);
+        // A build without its team cannot be put on a side.
+        let mut unknown = build("E", true, 100);
+        unknown.extra.team_id = None;
+        r.insert_match("E", "26.9", Tier::Diamond, 60, &[unknown], &[])
+            .unwrap();
+        r.set_match_soul("E", "FIRE", 100).unwrap();
         let rows = r
             .champion_souls("26.9", 1, Role::Mid, Bracket::Diamond)
             .unwrap();
