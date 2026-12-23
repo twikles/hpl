@@ -358,6 +358,7 @@ fn setup(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>> {
     notify::spawn(app.handle().clone());
     focus::spawn(app.handle().clone());
     app.manage(overlay::Latest::default());
+    app.manage(overlay::Lock::default());
     overlay::spawn(app.handle().clone());
     loading::spawn(app.handle().clone());
     app.manage(recording::Session::default());
@@ -436,6 +437,7 @@ fn main() {
             overlay::set_overlay_editing,
             overlay::drag_overlay,
             overlay::reset_overlay_position,
+            overlay::get_game_fullscreen,
             commands::selection::get_state,
             commands::selection::import_now,
             commands::selection::set_role,

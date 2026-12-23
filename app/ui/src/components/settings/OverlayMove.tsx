@@ -112,3 +112,25 @@ export function OverlayScale({ id, value, onCommit }: { id: string; value: numbe
     </>
   );
 }
+
+/** Opacité du fond translucide ; écrite au relâchement. */
+export function OverlayOpacity({ id, value, disabled, onCommit }: { id: string; value: number; disabled: boolean; onCommit(opacity: number): void }) {
+  const saved = value || 72;
+  const [draft, setDraft] = useState<number | null>(null);
+  const shown = draft ?? saved;
+  useEffect(() => setDraft(null), [saved]);
+  const commit = () => {
+    if (draft === null || draft === saved) return;
+    setDraft(null);
+    onCommit(draft);
+  };
+  const text = percent.format(shown / 100);
+  return (
+    <>
+      <input id={id} className="st-range" type="range" min={30} max={95} step={5} value={shown} disabled={disabled} aria-valuetext={text} onChange={(e) => setDraft(Number(e.target.value))} onPointerUp={commit} onKeyUp={commit} onBlur={commit} />
+      <span className="st-range-value" aria-hidden="true">
+        {text}
+      </span>
+    </>
+  );
+}

@@ -2,6 +2,7 @@ import Select from "../components/Select";
 import { RANK_OPTIONS } from "../components/rank-options";
 import { useEffect, useRef, useState } from "react";
 import { useAccounts } from "../account";
+import type { OverlayState } from "../generated/OverlayState";
 import type { Region } from "../generated/Region";
 import type { UpdateInfo } from "../bridge";
 import { useBridge } from "../bridge";
@@ -11,7 +12,8 @@ import ChampionPoolEditor, { EMPTY_POOL_INPUTS, POOL_MAX } from "../components/s
 import AccountsList from "../components/settings/AccountsList";
 import { Row, Switch, type RowDef } from "../components/settings/Rows";
 import { useRecordingRows } from "../components/settings/Recording";
-import { OverlayScale, useOverlayMove } from "../components/settings/OverlayMove";
+import { OverlayOpacity, OverlayScale, useOverlayMove } from "../components/settings/OverlayMove";
+import { OverlayPanel } from "../overlay/Overlay";
 import { bracketTag } from "../format";
 import PageHead from "../components/page/PageHead";
 import Icon from "../components/Icon";
@@ -72,6 +74,23 @@ const CARDS = {
 
 /** Sans accents ni casse. */
 const fold = (text: string) => text.normalize("NFD").replace(/\p{Diacritic}/gu, "").toLocaleLowerCase(LOCALE);
+
+/** Exemple montré dans les réglages : quelques icônes du catalogue. */
+function overlayPreview(s: SettingsT, catalog: Catalog | null): OverlayState {
+  const pick = (icons: Record<number, string> | undefined, names: Record<number, string> | undefined, n: number) =>
+    Object.entries(icons ?? {})
+      .slice(0, n)
+      .map(([id, icon]) => ({ id: Number(id), name: names?.[Number(id)] ?? "", icon, gold: 0 }));
+  const items = pick(catalog?.itemIcons, catalog?.itemNames, 4);
+  return {
+    championName: "",
+    start: items.slice(0, 1),
+    build: items.slice(1),
+    ...(s.overlayDetails && { spells: pick(catalog?.spellIcons, catalog?.spellNames, 2), runes: pick(catalog?.runeIcons, catalog?.runeNames, 6), skillOrder: ["Q", "E", "W"], skillPath: ["Q", "W", "E", "Q", "Q", "R", "Q", "E", "Q", "E", "R"] }),
+    solid: s.overlaySolid,
+    opacity: s.overlayOpacity,
+  };
+}
 
 export default function Settings({ state, catalog = null }: { state?: AppState | null; catalog?: Catalog | null }) {
   const bridge = useBridge();
@@ -282,7 +301,7 @@ export default function Settings({ state, catalog = null }: { state?: AppState |
   };
 
   const riotIdInvalid = draft.myRiotId.trim() !== "" && parseRiotId(draft.myRiotId) === null;
-  const toggle = (key: "launchAtStartup" | "closeToTray" | "notifications" | "autoImport" | "overlayEnabled" | "overlayGoldEnabled" | "loadingScreenEnabled" | "hardwareAcceleration" | "notifyReadyCheck" | "notifyImportDone" | "notifyImportFailed" | "recordingEnabled" | "focusOnSelect" | "focusBackToLeague" | "hideHovers" | "alwaysMatchup", id: string, label: string, help: string): RowDef => ({
+  const toggle = (key: "launchAtStartup" | "closeToTray" | "notifications" | "autoImport" | "overlayEnabled" | "overlayGoldEnabled" | "loadingScreenEnabled" | "hardwareAcceleration" | "notifyReadyCheck" | "notifyImportDone" | "notifyImportFailed" | "recordingEnabled" | "focusOnSelect" | "focusBackToLeague" | "hideHovers" | "alwaysMatchup" | "overlayDetails" | "overlaySolid", id: string, label: string, help: string): RowDef => ({
     key,
     label,
     help,
@@ -310,6 +329,26 @@ export default function Settings({ state, catalog = null }: { state?: AppState |
         help: t("settings.overlayScaleHelp"),
         htmlFor: "overlay-scale",
         control: <OverlayScale id="overlay-scale" value={saved.overlayScale} onCommit={(v) => apply({ overlayScale: v })} />,
+      },
+      toggle("overlayDetails", "overlay-details", t("settings.overlayDetails"), t("settings.overlayDetailsHelp")),
+      toggle("overlaySolid", "overlay-solid", t("settings.overlaySolid"), t("settings.overlaySolidHelp")),
+      {
+        key: "overlayOpacity",
+        label: t("settings.overlayOpacity"),
+        help: t("settings.overlayOpacityHelp"),
+        htmlFor: "overlay-opacity",
+        control: <OverlayOpacity id="overlay-opacity" value={saved.overlayOpacity} disabled={saved.overlaySolid} onCommit={(v) => apply({ overlayOpacity: v })} />,
+      },
+      {
+        key: "overlayPreview",
+        label: t("settings.overlayPreview"),
+        help: t("settings.overlayPreviewHelp"),
+        control: null,
+        below: (
+          <figure className="ov-preview" aria-label={t("settings.overlayPreview")}>
+            <OverlayPanel state={overlayPreview(saved, catalog)} />
+          </figure>
+        ),
       },
       toggle("loadingScreenEnabled", "loading-screen", t("settings.loadingScreen"), t("settings.loadingScreenHelp")),
       {

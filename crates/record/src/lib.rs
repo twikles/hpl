@@ -12,6 +12,25 @@ use hpl_shared::{Recording, RecordingState};
 mod capture;
 #[cfg(windows)]
 pub use capture::{free_bytes, Recorder};
+/// A global shortcut: Windows modifier bits (Alt 1, Ctrl 2) and virtual key.
+#[derive(Debug, Clone, Copy)]
+pub struct Shortcut {
+    pub modifiers: u32,
+    pub key: u32,
+    pub label: &'static str,
+}
+
+/// Alt+B: lock or unlock the overlay.
+pub const OVERLAY_LOCK: &[Shortcut] = &[Shortcut {
+    modifiers: 1,
+    key: 0x42,
+    label: "Alt+B",
+}];
+
+#[cfg(windows)]
+mod hotkeys;
+#[cfg(windows)]
+pub use hotkeys::Hotkeys;
 #[cfg(windows)]
 mod window;
 #[cfg(windows)]
@@ -19,7 +38,7 @@ pub use window::focus_league_client;
 #[cfg(not(windows))]
 mod unsupported;
 #[cfg(not(windows))]
-pub use unsupported::{free_bytes, Recorder};
+pub use unsupported::{free_bytes, Hotkeys, Recorder};
 
 /// Length of one file: a crash loses at most this much.
 pub const SEGMENT: Duration = Duration::from_secs(5 * 60);

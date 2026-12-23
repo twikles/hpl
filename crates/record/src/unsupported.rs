@@ -23,3 +23,15 @@ impl Recorder {
 
     pub fn stop(self) {}
 }
+
+/// No global shortcut outside Windows.
+pub struct Hotkeys;
+
+impl Hotkeys {
+    pub fn register(
+        _shortcuts: &'static [crate::Shortcut],
+        _on_press: impl Fn(usize) + Send + 'static,
+    ) -> Option<Hotkeys> {
+        None
+    }
+}
