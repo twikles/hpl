@@ -479,6 +479,7 @@ fn main() {
             commands::meta::get_ban_suggestions,
             commands::meta::get_champion_kit,
             commands::meta::get_duo,
+            commands::meta::get_duo_pairs,
             commands::meta::get_patch_changes,
             commands::meta::request_season_import,
             commands::meta::cancel_season_import,

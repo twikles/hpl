@@ -589,6 +589,37 @@ impl MetaClient {
         .await
     }
 
+    /// The figures of given pairs of two allied lanes (`(champion of first,
+    /// champion of second)`, 5 at most). A server older than `only=` answers
+    /// its usual list: the asked pair may then be missing.
+    pub async fn duo_pairs(
+        &self,
+        first: &str,
+        second: &str,
+        pairs: &[(u32, u32)],
+        tier: Option<&str>,
+        max: Option<&str>,
+    ) -> Result<DuoResponse, ProfileErrorKind> {
+        champion_filters(1, Some(first), tier, max)?;
+        champion_filters(1, Some(second), None, None)?;
+        let valid = (1..=5).contains(&pairs.len()) && pairs.iter().all(|&(a, b)| a != 0 && b != 0);
+        if first == second || !valid {
+            return Err(ProfileErrorKind::InvalidRiotId);
+        }
+        let only: Vec<String> = pairs.iter().map(|(a, b)| format!("{a}-{b}")).collect();
+        self.get(
+            &["v1", "duo"],
+            &[
+                ("first", Some(first)),
+                ("second", Some(second)),
+                ("tier", tier),
+                ("max", max),
+                ("only", Some(&only.join(","))),
+            ],
+        )
+        .await
+    }
+
     /// Pairs of two allied roles (`GET /v1/duo`).
     pub async fn duo(
         &self,

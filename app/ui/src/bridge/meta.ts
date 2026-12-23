@@ -69,6 +69,8 @@ export interface MetaBridge {
   getChampionSynergies(championId: number, role: string | null, tier: string | null, max: string | null): Promise<ChampionSynergies>;
   /** Paires de deux rôles alliés (`GET /v1/duo`). */
   getDuo(first: string, second: string, tier: string | null, max: string | null, patch: string | null): Promise<DuoResponse>;
+  /** Paires précises `[champion de first, champion de second]`, 5 au plus. */
+  getDuoPairs(first: string, second: string, pairs: [number, number][], tier: string | null, max: string | null): Promise<DuoResponse>;
   /** Passif et sorts (Data Dragon) ; liste vide tant qu'il n'est pas chargé. */
   getChampionKit(championId: number): Promise<Ability[]>;
   getLeaderboard(queue: string | null, role: string | null, region: string | null, pro?: boolean): Promise<LadderResponse>;
@@ -116,6 +118,7 @@ export const metaBridge: MetaBridge = {
   getStudio: (metric, by, role, tier, max, patch = null) => invoke<StudioResponse>("get_studio", { metric, by, role, tier, max, patch }),
   getChampionSynergies: (championId, role, tier, max) => invoke<ChampionSynergies>("get_champion_synergies", { championId, role, tier, max }),
   getDuo: (first, second, tier, max, patch) => invoke<DuoResponse>("get_duo", { first, second, tier, max, patch }),
+  getDuoPairs: (first, second, pairs, tier, max) => invoke<DuoResponse>("get_duo_pairs", { first, second, pairs, tier, max }),
   getChampionKit: (championId) => invoke<Ability[]>("get_champion_kit", { championId }),
   getLeaderboard: (queue, role, region, pro = false) => invoke<LadderResponse>("get_leaderboard", { queue, role, region, pro }),
   getRotation: () => invoke<ChampionRotation>("get_rotation"),

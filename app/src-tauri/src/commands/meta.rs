@@ -401,6 +401,21 @@ pub async fn get_duo(
         .await
 }
 
+/// Synergie de paires précises de deux voies alliées (écran de sélection).
+#[tauri::command]
+pub async fn get_duo_pairs(
+    core: State<'_, Core>,
+    first: String,
+    second: String,
+    pairs: Vec<(u32, u32)>,
+    tier: Option<String>,
+    max: Option<String>,
+) -> Result<DuoResponse, ProfileErrorKind> {
+    core.meta
+        .duo_pairs(&first, &second, &pairs, tier.as_deref(), max.as_deref())
+        .await
+}
+
 /// Passif et sorts d'un champion (Data Dragon) ; vide tant qu'il n'est pas chargé.
 #[tauri::command]
 pub async fn get_champion_kit(
