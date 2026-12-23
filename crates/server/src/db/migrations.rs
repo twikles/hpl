@@ -34,6 +34,7 @@ const MIGRATIONS: &[Migration] = &[
     v13_match_souls,
     v14_studio,
     v15_apex_games,
+    v16_modes,
 ];
 
 /// Latest schema version.
@@ -515,6 +516,35 @@ fn v15_apex_games(conn: &Connection) -> Result<()> {
     Ok(())
 }
 
+/// ARAM and Flex, apart from the solo tables: no existing query reads these,
+/// and none holds a player identifier. Additive, so a version 7 binary that
+/// reads `schema_compat` can still open the database.
+fn v16_modes(conn: &Connection) -> Result<()> {
+    conn.execute_batch(
+        "CREATE TABLE IF NOT EXISTS mode_matches(
+           match_id TEXT PRIMARY KEY, queue_id INTEGER NOT NULL, patch TEXT NOT NULL,
+           created INTEGER NOT NULL, state INTEGER NOT NULL
+         ) WITHOUT ROWID;
+         CREATE INDEX IF NOT EXISTS mode_matches_queue
+           ON mode_matches(queue_id, patch, state, created);
+         CREATE TABLE IF NOT EXISTS mode_picks(
+           queue_id INTEGER NOT NULL, patch TEXT NOT NULL, role TEXT NOT NULL,
+           champion_id INTEGER NOT NULL, games INTEGER NOT NULL, wins INTEGER NOT NULL,
+           pentas INTEGER NOT NULL,
+           PRIMARY KEY(queue_id, patch, champion_id, role)
+         ) WITHOUT ROWID;
+         CREATE TABLE IF NOT EXISTS mode_choices(
+           queue_id INTEGER NOT NULL, patch TEXT NOT NULL, role TEXT NOT NULL,
+           champion_id INTEGER NOT NULL, kind TEXT NOT NULL, choice INTEGER NOT NULL,
+           games INTEGER NOT NULL, wins INTEGER NOT NULL,
+           PRIMARY KEY(queue_id, patch, champion_id, role, kind, choice)
+         ) WITHOUT ROWID;
+         DELETE FROM schema_compat;
+         INSERT INTO schema_compat VALUES(16, 7);",
+    )?;
+    Ok(())
+}
+
 /// Takes the database back to before version 10 (tests).
 #[cfg(test)]
 pub(super) fn drop_totals(conn: &Connection) {
@@ -971,6 +1001,7 @@ mod tests {
             .unwrap();
         // The binaries of the previous deliveries know migrations 1 to 10 (the
         // deploy script rolls back to them), 1 to 9 or 1 to 7.
+        run_with(&mut conn, &MIGRATIONS[..15]).unwrap();
         run_with(&mut conn, &MIGRATIONS[..14]).unwrap();
         run_with(&mut conn, &MIGRATIONS[..13]).unwrap();
         run_with(&mut conn, &MIGRATIONS[..12]).unwrap();
@@ -984,8 +1015,35 @@ mod tests {
                 Ok((r.get(0)?, r.get(1)?))
             })
             .unwrap();
-        assert_eq!(declared, (15, 7));
+        assert_eq!(declared, (16, 7));
         // Anything older is still refused.
         assert!(run_with(&mut conn, &MIGRATIONS[..6]).is_err());
+    }
+
+    #[test]
+    fn v15_database_gains_the_mode_tables_and_keeps_its_games() {
+        let mut conn = Connection::open_in_memory().unwrap();
+        run_with(&mut conn, &MIGRATIONS[..15]).unwrap();
+        conn.execute_batch("INSERT INTO tracked_players VALUES('p', 1)")
+            .unwrap();
+        run(&mut conn).unwrap();
+        for table in ["mode_matches", "mode_picks", "mode_choices"] {
+            let n: i64 = conn
+                .query_row(&format!("SELECT COUNT(*) FROM {table}"), [], |r| r.get(0))
+                .unwrap();
+            assert_eq!(n, 0, "{table}");
+            let puuid: i64 = conn
+                .query_row(
+                    "SELECT COUNT(*) FROM pragma_table_info(?1) WHERE name LIKE '%puuid%'",
+                    [table],
+                    |r| r.get(0),
+                )
+                .unwrap();
+            assert_eq!(puuid, 0, "{table}");
+        }
+        let kept: i64 = conn
+            .query_row("SELECT COUNT(*) FROM tracked_players", [], |r| r.get(0))
+            .unwrap();
+        assert_eq!(kept, 1);
     }
 }

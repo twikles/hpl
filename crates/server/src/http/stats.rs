@@ -324,6 +324,7 @@ async fn meta(State(deps): State<AppDeps>) -> Result<Json<MetaResponse>, ApiErro
             patch,
             region,
             crawler: counters.info(&repo)?,
+            modes: None,
         }))
     })
     .await?

@@ -13,6 +13,7 @@ pub mod http;
 pub mod ladder;
 pub mod live;
 pub mod matchups;
+pub mod modes;
 pub mod otp;
 pub mod patch_diff;
 pub mod player;
