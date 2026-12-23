@@ -1606,4 +1606,9 @@ export const en: Record<keyof typeof fr, string> = {
   "game.vs.perMin": "per minute",
   "game.vs.few": "Not enough games for an average",
   "game.vs.failed": "History unavailable",
+  "settings.diagnostic": "Diagnostic information",
+  "settings.diagnosticHelp": "Versions and client status, to paste into a report. No player name, no key.",
+  "settings.copy": "Copy",
+  "settings.copied": "Copied",
+  "settings.copyFailed": "Could not copy",
 };

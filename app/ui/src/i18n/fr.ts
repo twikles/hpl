@@ -1624,4 +1624,9 @@ export const fr = {
   "game.vs.perMin": "par minute",
   "game.vs.few": "Pas assez de parties pour une moyenne",
   "game.vs.failed": "Historique indisponible",
+  "settings.diagnostic": "Informations de diagnostic",
+  "settings.diagnosticHelp": "Versions et état du client, à coller dans un signalement. Aucun pseudo ni clé.",
+  "settings.copy": "Copier",
+  "settings.copied": "Copié",
+  "settings.copyFailed": "Copie impossible",
 } as const;
