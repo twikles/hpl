@@ -67,7 +67,7 @@ pub enum PlayerError {
 }
 
 /// Runs a synchronous `Repo` access off the async workers.
-async fn blocking<T, F>(repo: &Arc<Repo>, f: F) -> Result<T, PlayerError>
+pub(super) async fn blocking<T, F>(repo: &Arc<Repo>, f: F) -> Result<T, PlayerError>
 where
     T: Send + 'static,
     F: FnOnce(&Repo) -> Result<T, DbError> + Send + 'static,
