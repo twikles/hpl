@@ -929,8 +929,7 @@ mod tests {
         let mut early = match_json("EUW1_2", 420, "26.10.1");
         early["info"]["participants"][0]["gameEndedInEarlySurrender"] = json!(true);
         e.fake.with(|s| {
-            s.ids
-                .push_back(Ok(vec!["EUW1_1".into(), "EUW1_2".into()]));
+            s.ids.push_back(Ok(vec!["EUW1_1".into(), "EUW1_2".into()]));
             s.matches.insert("EUW1_1".into(), Ok(short));
             s.matches.insert("EUW1_2".into(), Ok(early));
         });
@@ -969,10 +968,8 @@ mod tests {
             .unwrap();
         e.fake.with(|s| {
             s.ids.push_back(Ok(vec!["EUN1_1".into(), "EUW1_2".into()]));
-            s.matches.insert(
-                "EUW1_2".into(),
-                Ok(match_json("EUW1_2", 420, "26.10.1")),
-            );
+            s.matches
+                .insert("EUW1_2".into(), Ok(match_json("EUW1_2", 420, "26.10.1")));
         });
         assert_eq!(e.crawler.crawl_one_player().await.unwrap(), 1);
         assert!(!e.fake.calls().iter().any(|c| c.contains("EUN1_1")));

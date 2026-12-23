@@ -929,7 +929,12 @@ mod tests {
                        ('{id}','26.9',2,'top',1,0,0,'[]','[]','[]','[]','[]','[]','[]','[]',6,{duration});"
             )
         };
-        let sql = [game("long", "1800"), game("remake", "120"), game("old", "NULL")].concat();
+        let sql = [
+            game("long", "1800"),
+            game("remake", "120"),
+            game("old", "NULL"),
+        ]
+        .concat();
         conn.execute_batch(&format!("{sql} PRAGMA user_version = 20;"))
             .unwrap();
         run(&mut conn).unwrap();
@@ -941,12 +946,17 @@ mod tests {
         assert_eq!(n("SELECT SUM(games) FROM live_duos"), 2);
         // Still known, so never downloaded again, and purged like any seen game.
         assert_eq!(
-            n("SELECT COUNT(*) FROM matches WHERE match_id = 'remake' AND seen_at = 5
-               AND patch IS NULL AND game_creation IS NULL AND soul IS NULL"),
+            n(
+                "SELECT COUNT(*) FROM matches WHERE match_id = 'remake' AND seen_at = 5
+               AND patch IS NULL AND game_creation IS NULL AND soul IS NULL"
+            ),
             1
         );
         assert_eq!(n("SELECT COUNT(*) FROM matches WHERE patch IS NOT NULL"), 2);
-        assert_eq!(n("SELECT min_version FROM schema_compat WHERE version = 21"), 7);
+        assert_eq!(
+            n("SELECT min_version FROM schema_compat WHERE version = 21"),
+            7
+        );
     }
 
     #[test]
