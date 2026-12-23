@@ -1,3 +1,4 @@
+import CopyImage from "../CopyImage";
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { useBridge } from "../../bridge";
 import { pct, ROLE_LABEL, toned } from "../../format";
@@ -7,7 +8,7 @@ import type { PlayerProfile } from "../../generated/PlayerProfile";
 import type { RiotId } from "../../generated/RiotId";
 import type { Role } from "../../generated/Role";
 import { t, type TKey, numberFormat } from "../../i18n";
-import { championName, profileIconUrl, since, thousands } from "../../profile-format";
+import { championImage, championName, profileIconUrl, rankLabel, since, thousands } from "../../profile-format";
 import GameIcon from "../GameIcon";
 import Lens from "../lens/Lens";
 import Art from "../home/dash/Art";
@@ -143,6 +144,21 @@ export default function ProfileView({ profile, catalog, source, note, own, tab, 
           <span className="dash-count" role="status">
             {history.loading ? t("history.loading") : from}
           </span>
+          <CopyImage
+            card={() => ({
+              title: `${profile.gameName}#${profile.tagLine}`,
+              subtitle: t("profile.level", { level: profile.summonerLevel, source }),
+              image: main && championImage(catalog, main.championId, main.championName),
+              rows: [
+                [t("profile.solo"), profile.solo ? `${rankLabel(profile.solo.tier, profile.solo.division)} \u00b7 ${profile.solo.lp} LP` : t("rank.unranked")],
+                [t("profile.flex"), profile.flex ? `${rankLabel(profile.flex.tier, profile.flex.division)} \u00b7 ${profile.flex.lp} LP` : t("rank.unranked")],
+                ...profile.topChampions.slice(0, 3).map((c): [string, string] => [
+                  championName(catalog, c.championId, c.championName),
+                  `${t("rank.wins", { n: c.wins })} - ${t("rank.losses", { n: c.games - c.wins })}`,
+                ]),
+              ],
+            })}
+          />
         </div>
         <section className="dbox dhero" aria-label={t("profile.player")}>
           {main && <Art className="dbox-art" src={centeredOf(catalog, main.championId, championName(null, main.championId, main.championName))} />}

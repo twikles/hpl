@@ -1,4 +1,6 @@
-import { completeSkillPath, count, nameOr, pct, toned } from "../../format";
+import CopyImage from "../CopyImage";
+import { championImage, championName } from "../../profile-format";
+import { completeSkillPath, count, nameOr, pct, toned, ROLE_LABEL } from "../../format";
 import type { Ability } from "../../generated/Ability";
 import type { Catalog } from "../../generated/Catalog";
 import type { ChampionDetails } from "../../generated/ChampionDetails";
@@ -61,6 +63,21 @@ export default function BuildSection({ stats, catalog, onImport, kit = [], slots
           <small>{t("champpage.games", { n: count(stats.coreItems.games) })}</small>
         </span>
         <span className={toned(stats.coreItems.games) ? "cp-pill" : "cp-pill plain"}>{pct(stats.coreItems.winRate)}</span>
+        <CopyImage
+          card={() => ({
+            title: `${championName(catalog, stats.championId, "")} \u00b7 ${ROLE_LABEL[stats.role]}`,
+            subtitle: `${t("champpage.patchChip", { patch: stats.patch })} \u00b7 ${t("champpage.games", { n: count(stats.coreItems.games) })} \u00b7 ${pct(stats.coreItems.winRate)}`,
+            image: championImage(catalog, stats.championId, ""),
+            rows: [
+              [t("runes.title"), page.perkIds.map((id) => nameOr(catalog?.runeNames, id)).slice(0, 4).join(", ")],
+              ["", page.perkIds.map((id) => nameOr(catalog?.runeNames, id)).slice(4).join(", ")],
+              [t("build.spells"), stats.spells.value.map((id) => nameOr(catalog?.spellNames, id)).join(", ")],
+              [t("build.skills"), stats.skillMaxOrder.join(" > ")],
+              [t("build.start"), stats.startItems.value.map((id) => nameOr(catalog?.itemNames, id)).join(", ")],
+              [t("build.core"), stats.coreItems.value.map((id) => nameOr(catalog?.itemNames, id)).join(" > ")],
+            ],
+          })}
+        />
       </div>
       <div className="cp-panel">
         <div className="cp-runes">
