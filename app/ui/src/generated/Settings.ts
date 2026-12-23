@@ -81,6 +81,14 @@ overlayEnabled: boolean,
  */
 loadingScreenEnabled: boolean, 
 /**
+ * Enregistrement des parties, sur ce PC. Désactivé par défaut.
+ */
+recordingEnabled: boolean, 
+/**
+ * Place maximale des enregistrements, en Go (0 = 20).
+ */
+recordingMaxGb: number, 
+/**
  * Réglage de l'indicateur de compétence sur la barre de sorts : décalage
  * en pixels et taille en % (0 = 100 %), selon la résolution et le HUD.
  */
