@@ -40,6 +40,14 @@ pub struct MatchTimeline {
     #[serde(default)]
     #[ts(as = "Option<Vec<Vec<u32>>>", optional)]
     pub xp: Vec<Vec<u32>>,
+    /// CS (sbires et monstres) et dégâts aux champions cumulés, minute par
+    /// minute. Vides quand la chronologie gardée ou Riot ne les donne pas.
+    #[serde(default)]
+    #[ts(as = "Option<Vec<Vec<u32>>>", optional)]
+    pub cs: Vec<Vec<u32>>,
+    #[serde(default)]
+    #[ts(as = "Option<Vec<Vec<u32>>>", optional)]
+    pub damage: Vec<Vec<u32>>,
     /// Points de compétence de chaque joueur dans l'ordre pris : 1 à 4 pour
     /// A, Z, E, R (Q, W, E, R).
     #[serde(default)]

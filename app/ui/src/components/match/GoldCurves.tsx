@@ -9,7 +9,7 @@ const PAD = 8;
 const MARKS = [10, 15] as const;
 const numbers = numberFormat({ maximumFractionDigits: 0, signDisplay: "exceptZero" });
 /** Avec le vrai signe moins, comme les LP. */
-const signed = (v: number) => numbers.format(v).replace("-", "\u2212");
+export const signed = (v: number) => numbers.format(v).replace("-", "\u2212");
 
 /** Écart de l'équipe du joueur sur l'autre, minute par minute. */
 function lead(series: readonly (readonly number[])[], mine: readonly boolean[]): number[] {
@@ -17,7 +17,8 @@ function lead(series: readonly (readonly number[])[], mine: readonly boolean[]):
   return Array.from({ length: Number.isFinite(minutes) ? minutes : 0 }, (_, m) => series.reduce((sum, s, i) => sum + (mine[i] ? s[m]! : -s[m]!), 0));
 }
 
-function Curve({ values, title }: { values: number[]; title: TKey }) {
+/** `recap` : les chiffres à 10, 15 min et à la fin, écrits sous la courbe. */
+export function Curve({ values, title, recap = false }: { values: number[]; title: TKey; recap?: boolean }) {
   const reach = Math.max(1, ...values.map(Math.abs));
   const step = (W - 2 * PAD) / (values.length - 1);
   const x = (i: number) => PAD + i * step;
@@ -53,14 +54,16 @@ function Curve({ values, title }: { values: number[]; title: TKey }) {
           </rect>
         ))}
       </svg>
-      <dl>
-        {figures.map(([at, v]) => (
-          <div key={at}>
-            <dt>{at}</dt>
-            <dd className="mono">{signed(v)}</dd>
-          </div>
-        ))}
-      </dl>
+      {recap && (
+        <dl>
+          {figures.map(([at, v]) => (
+            <div key={at}>
+              <dt>{at}</dt>
+              <dd className="mono">{signed(v)}</dd>
+            </div>
+          ))}
+        </dl>
+      )}
     </figure>
   );
 }
@@ -88,7 +91,7 @@ export default function GoldCurves({ open, data }: { open: OpenMatch; data: Matc
         <>
           <p className="muted">{t("curves.how")}</p>
           {curves.map((c) => (
-            <Curve key={c.title} {...c} />
+            <Curve key={c.title} {...c} recap />
           ))}
         </>
       )}

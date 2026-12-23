@@ -25,6 +25,11 @@ items: Array<Array<ItemEvent>>,
  */
 gold?: Array<Array<number>>, xp?: Array<Array<number>>, 
 /**
+ * CS (sbires et monstres) et dégâts aux champions cumulés, minute par
+ * minute. Vides quand la chronologie gardée ou Riot ne les donne pas.
+ */
+cs?: Array<Array<number>>, damage?: Array<Array<number>>, 
+/**
  * Points de compétence de chaque joueur dans l'ordre pris : 1 à 4 pour
  * A, Z, E, R (Q, W, E, R).
  */

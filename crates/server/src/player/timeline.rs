@@ -49,23 +49,42 @@ pub fn parse_timeline(body: &Value, summary: &MatchSummary) -> Option<MatchTimel
         gold: vec![Vec::with_capacity(frames.len()); n],
         xp: vec![Vec::with_capacity(frames.len()); n],
         skills: vec![Vec::new(); n],
+        cs: vec![Vec::with_capacity(frames.len()); n],
+        damage: vec![Vec::with_capacity(frames.len()); n],
     };
+    let (mut has_cs, mut has_damage) = (false, false);
     for frame in frames {
-        let mut read = vec![(0, 0); n];
+        let mut read = vec![(0, 0, 0, 0); n];
         for (id, p) in frame["participantFrames"].as_object().into_iter().flatten() {
             let player = id.parse::<u64>().ok().and_then(|i| at(&Value::from(i)));
             if let Some(slot) = player.and_then(|i| read.get_mut(i)) {
                 let number = |key: &str| u32::try_from(p[key].as_u64().unwrap_or(0));
+                let minions = p["minionsKilled"].as_u64();
+                let monsters = p["jungleMinionsKilled"].as_u64();
+                let dealt = p["damageStats"]["totalDamageDoneToChampions"].as_u64();
+                has_cs |= minions.is_some() || monsters.is_some();
+                has_damage |= dealt.is_some();
+                let kept = |v: u64| u32::try_from(v).unwrap_or(u32::MAX);
                 *slot = (
                     number("totalGold").unwrap_or(u32::MAX),
                     number("xp").unwrap_or(u32::MAX),
+                    kept(minions.unwrap_or(0).saturating_add(monsters.unwrap_or(0))),
+                    kept(dealt.unwrap_or(0)),
                 );
             }
         }
-        for (i, (gold, xp)) in read.into_iter().enumerate() {
+        for (i, (gold, xp, cs, damage)) in read.into_iter().enumerate() {
             t.gold[i].push(gold);
             t.xp[i].push(xp);
+            t.cs[i].push(cs);
+            t.damage[i].push(damage);
         }
+    }
+    if !has_cs {
+        t.cs.clear();
+    }
+    if !has_damage {
+        t.damage.clear();
     }
     for ev in frames
         .iter()
@@ -226,5 +245,22 @@ mod tests {
         assert_eq!(t.gold[1], [0, 0]);
         // Evolutions and unknown slots are not skill points.
         assert_eq!(t.skills[0], [1, 3]);
+    }
+
+    #[test]
+    fn cs_and_champion_damage_follow_each_minute_when_riot_gives_them() {
+        let mut body = body(json!([]));
+        body["info"]["frames"] = json!([{"participantFrames": {"10": {
+            "minionsKilled": 80, "jungleMinionsKilled": 12,
+            "damageStats": {"totalDamageDoneToChampions": 4200}
+        }}, "events": []}]);
+        let t = parse_timeline(&body, &summary()).unwrap();
+        assert_eq!((t.cs[0][0], t.damage[0][0]), (92, 4200));
+        assert_eq!((t.cs.len(), t.damage.len()), (10, 10));
+        // Nothing said by any frame: no series rather than zeros.
+        body["info"]["frames"] =
+            json!([{"participantFrames": {"10": {"totalGold": 1}}, "events": []}]);
+        let t = parse_timeline(&body, &summary()).unwrap();
+        assert!(t.cs.is_empty() && t.damage.is_empty());
     }
 }

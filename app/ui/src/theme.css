@@ -3246,6 +3246,33 @@ button.pch-name:hover { color: var(--acc); }
 .gd-curve dl div { display: flex; gap: 6px; }
 .gd-curve dt { color: var(--muted); }
 .gd-curve dd { margin: 0; font-weight: 600; }
+/* Duel : verdict, barres autour d'un axe central, courbe d'or, deux phrases. */
+.duel { --duel-behind: #c98a93; display: flex; flex-direction: column; gap: 22px; padding: 6px 2px; }
+.duel h2 { margin: 0; font-size: 22px; font-weight: 600; }
+.duel p { margin: 4px 0 0; }
+.duel-segs { display: flex; flex-wrap: wrap; gap: 4px; }
+.duel-moments { justify-content: flex-end; margin-bottom: 8px; }
+.duel-sides, .duel-bars li { display: grid; grid-template-columns: 110px minmax(0, 1fr) 80px; gap: 0 16px; align-items: center; }
+.duel-sides { font-size: 12px; grid-template-columns: 110px minmax(0, 1fr) minmax(0, 1fr) 80px; gap: 0; }
+.duel-sides span:first-child { grid-column: 2; padding-left: 16px; }
+.duel-sides span:last-child { grid-column: 3; text-align: right; padding-right: 16px; }
+.duel-bars { margin: 0; padding: 0; list-style: none; font-variant-numeric: tabular-nums; }
+.duel-bars li { padding: 9px 0; }
+.duel-track { position: relative; height: 6px; border-radius: 3px; background: var(--hi2); }
+.duel-track::after { content: ""; position: absolute; left: 50%; top: -5px; width: 1px; height: 16px; background: var(--field-line); }
+.duel-track > span { position: absolute; top: 0; bottom: 0; border-radius: 3px; }
+.duel-track > .up { left: 50%; background: var(--acc); }
+.duel-track > .down { right: 50%; background: var(--duel-behind); }
+.duel-value { text-align: right; }
+.duel-curve, .duel-takeaways { border-top: 1px solid var(--line); padding-top: 18px; }
+.duel-curve .gd-curve-area { display: none; }
+.duel-curve .down { color: var(--duel-behind); }
+.duel-curve figcaption { margin-bottom: 8px; }
+.duel-minutes { display: flex; justify-content: space-between; font-size: 12px; }
+.duel-takeaways { display: grid; grid-template-columns: 1fr 1fr; gap: 16px 48px; }
+.duel-takeaways h3 { margin: 0; font-size: 12px; font-weight: 500; }
+.duel-takeaways p { font-size: 15px; }
+.duel-said { cursor: help; }
 
 /* En cours : voie probable. */
 .live-role { display: inline-flex; align-items: center; gap: 4px; font-size: 11px; color: var(--muted); }

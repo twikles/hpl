@@ -65,6 +65,8 @@ mod tests {
     fn timeline() -> MatchTimeline {
         MatchTimeline {
             gold: vec![vec![500]; 10],
+            cs: vec![vec![12]; 10],
+            damage: vec![vec![300]; 10],
             xp: Vec::new(),
             skills: vec![vec![1, 2]; 10],
             kills: vec![vec![1; 10]; 10],
