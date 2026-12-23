@@ -162,3 +162,11 @@ describe("content security policy", () => {
     expect(tauriConf).toContain("img-src 'self' data: https://ddragon.leagueoflegends.com;");
   });
 });
+
+describe("dropdowns above the content that follows", () => {
+  it("lets no fade-in of a whole block keep a stacking context once it has played", () => {
+    for (const block of [".page.selection > *", ".sx-center", ".mu-chips", ".col-wards", ".body > main > .st-layout", ".body > main > .dash-top ~ *"]) {
+      expect(rules(block), block).toMatch(/animation: fade-in [^;]*backwards;/);
+    }
+  });
+});
