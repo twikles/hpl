@@ -61,6 +61,16 @@ pub struct TierListResponse {
     pub matches: u64,
     /// Meilleurs d'abord ; champions sous le minimum de parties exclus.
     pub entries: Vec<TierEntry>,
+    /// Période demandée (`days`) ; `null` : la réponse est celle d'un patch.
+    /// Sur une période, `patch` est vide et il n'y a pas d'écart.
+    #[serde(default)]
+    #[ts(optional = nullable)]
+    pub days: Option<u32>,
+    /// Début RÉEL des parties comptées (millisecondes) : la base peut couvrir
+    /// moins que la période. `null` sans partie ou sans période.
+    #[serde(default)]
+    #[ts(optional, type = "number | null")]
+    pub since_ms: Option<i64>,
 }
 
 /// Les meilleurs champions d'un rôle (accueil).

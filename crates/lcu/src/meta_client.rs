@@ -274,7 +274,9 @@ impl MetaClient {
         max: Option<&str>,
         patch: Option<&str>,
         off_meta: bool,
+        days: Option<u32>,
     ) -> Result<TierListResponse, ProfileErrorKind> {
+        let days = days.map(|d| d.to_string());
         self.get(
             &["v1", "tierlist"],
             &[
@@ -283,6 +285,7 @@ impl MetaClient {
                 ("max", max),
                 ("patch", patch),
                 ("offmeta", off_meta.then_some("1")),
+                ("days", days.as_deref()),
             ],
         )
         .await

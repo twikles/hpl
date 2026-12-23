@@ -385,7 +385,8 @@ const demo: Bridge = {
   },
   getChampionAverages: () =>
     wait(200, { championId: 103, role: "mid" as const, patch: "26.10", fromPreviousPatch: false, bracket: "DIAMOND" as const, bracketMax: null, games: 1650, lowData: false, durationS: 1830, kills: 6.4, deaths: 4.9, assists: 7.2, csPerMin: 7.1, goldPerMin: 412, damagePerMin: 760, damageTakenPerMin: 610, visionPerMin: 0.82 }),
-  getTierlist: () => wait(300, demoTierlist()),
+  getTierlist: (_role, _tier, _max, _patch, _offMeta, days) =>
+    wait(300, days ? { ...demoTierlist(), patch: "", previousPatch: null, days, sinceMs: Date.now() - Math.min(days, 12) * 86_400_000 } : demoTierlist()),
   getPlayerNote: (puuid) =>
     wait(100, puuid === "puuid-live0" ? { text: "Très bon en début de partie.", updatedAtMs: Date.now() } : null),
   setPlayerNote: (_puuid, text) => wait(100, text ? { text, updatedAtMs: Date.now() } : null),

@@ -35,6 +35,8 @@ fn tierlist() -> TierListResponse {
         bracket_max: None,
         matches: 12,
         entries: vec![],
+        days: None,
+        since_ms: None,
     }
 }
 
@@ -86,9 +88,16 @@ async fn tierlist_passes_every_filter() {
         .await;
     let c = client(&server.uri(), "");
     assert_eq!(
-        c.tierlist(Some("mid"), Some("DIAMOND"), None, Some("26.9"), false)
-            .await
-            .unwrap(),
+        c.tierlist(
+            Some("mid"),
+            Some("DIAMOND"),
+            None,
+            Some("26.9"),
+            false,
+            None
+        )
+        .await
+        .unwrap(),
         tierlist()
     );
 }
@@ -113,7 +122,7 @@ async fn errors_map_to_kinds() {
     );
     // A filter the server rejects is a server-side problem, not a bad Riot ID.
     assert_eq!(
-        c.tierlist(None, Some("NOPE"), None, None, false)
+        c.tierlist(None, Some("NOPE"), None, None, false, None)
             .await
             .unwrap_err(),
         ProfileErrorKind::Server
@@ -549,7 +558,7 @@ async fn details_synergies_duo_and_off_meta_reach_their_routes() {
         .await
         .is_ok());
     assert!(c.duo("mid", "jungle", None, None, None).await.is_ok());
-    assert!(c.tierlist(None, None, None, None, true).await.is_ok());
+    assert!(c.tierlist(None, None, None, None, true, None).await.is_ok());
     assert_eq!(
         c.duo("mid", "mid", None, None, None).await.unwrap_err(),
         ProfileErrorKind::InvalidRiotId
@@ -611,4 +620,27 @@ async fn matchups_ask_to_widen_only_on_demand() {
         .map(|r| r.url.query().map(str::to_string))
         .collect();
     assert_eq!(queries, [Some("widen=1".to_string()), None]);
+}
+
+#[tokio::test]
+async fn the_tier_list_of_a_period() {
+    let server = MockServer::start().await;
+    let answer = TierListResponse {
+        days: Some(7),
+        since_ms: Some(5),
+        ..tierlist()
+    };
+    Mock::given(method("GET"))
+        .and(path("/v1/tierlist"))
+        .and(query_param("days", "7"))
+        .respond_with(ResponseTemplate::new(200).set_body_json(&answer))
+        .expect(1)
+        .mount(&server)
+        .await;
+    let c = client(&server.uri(), "");
+    let got = c
+        .tierlist(None, None, None, None, false, Some(7))
+        .await
+        .unwrap();
+    assert_eq!(got, answer);
 }
