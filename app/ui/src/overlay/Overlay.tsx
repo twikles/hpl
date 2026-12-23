@@ -28,11 +28,6 @@ export function OverlayPanel({ state }: { state: OverlayState }) {
       ) : (
         <p className="muted">{t("overlay.noBuild")}</p>
       )}
-      {state.counters.length > 0 && (
-        <section className="ov-counters" aria-label={t("overlay.counters")}>
-          <ul className="ov-items">{state.counters.map((c) => <Tile key={c.item.id} item={c.item} />)}</ul>
-        </section>
-      )}
     </main>
   );
 }
