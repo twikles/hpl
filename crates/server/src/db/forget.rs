@@ -50,6 +50,8 @@ impl Repo {
             ladder_entries: tx.execute("DELETE FROM ladder_entries WHERE puuid = ?1", [puuid])?,
             ladder_names: tx.execute("DELETE FROM ladder_names WHERE puuid = ?1", [puuid])?,
         };
+        // The trigger on `forgotten_puuids` only fires the first time.
+        tx.execute("DELETE FROM apex_games WHERE puuid = ?1", [puuid])?;
         tx.execute("DELETE FROM season_players WHERE puuid = ?1", [puuid])?;
         tx.execute("DELETE FROM season_games WHERE puuid = ?1", [puuid])?;
         tx.execute(
@@ -94,6 +96,8 @@ impl Repo {
                 // Data Studio sums: derived from Riot data, no player in them.
                 "studio_sums",
                 "studio_since",
+                // Games of the apex players: keyed by puuid.
+                "apex_games",
             ] {
                 tx.execute_batch(&format!("DELETE FROM {table}"))?;
             }
