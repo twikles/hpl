@@ -11,6 +11,7 @@ import { t, LOCALE } from "../../i18n";
 import { championImage, championName } from "../../profile-format";
 import GameIcon from "../GameIcon";
 import Icon from "../Icon";
+import SlowNote, { useSlow } from "./SlowNote";
 
 const fold = (s: string) => s.normalize("NFD").replace(/[^\p{L}\p{N}]/gu, "").toLocaleLowerCase(LOCALE);
 
@@ -46,6 +47,9 @@ interface Props {
   /** Tier list déjà chargée pour les cartes (sans hors-méta). */
   entries: TierEntry[];
   loading: boolean;
+  /** La liste n'a pas pu être lue. */
+  error: unknown;
+  onRetry(): void;
   lane: Role | null;
   tier: Bracket | null;
   max: Tier | null;
@@ -58,7 +62,7 @@ interface Props {
 }
 
 /** « Ton choix » : les champions de mon rôle, plusieurs, triés par tier. */
-export default function Choice({ draft, catalog, entries, loading, lane, tier, max, hovered, counters, onOpen }: Props) {
+export default function Choice({ draft, catalog, entries, loading, error, onRetry, lane, tier, max, hovered, counters, onOpen }: Props) {
   const bridge = useBridge();
   const [offMeta, setOffMeta] = useState(false);
   const [query, setQuery] = useState("");
@@ -96,6 +100,8 @@ export default function Choice({ draft, catalog, entries, loading, lane, tier, m
     // Sans voie connue, un champion peut venir de plusieurs voies : une ligne.
     .filter((e) => !seen.has(e.championId) && seen.add(e.championId));
   const waiting = offMeta ? wide === null : loading;
+  const slow = useSlow(waiting);
+  const failed = !offMeta && error !== null;
 
   return (
     <section className="sx-choice" aria-label={t("choice.title")}>
@@ -133,7 +139,10 @@ export default function Choice({ draft, catalog, entries, loading, lane, tier, m
       <div className="sx-scroll">
         {counters}
         <h3 className="sx-pool-title">{t("choice.all")}</h3>
-        {waiting ? (
+        {slow && <SlowNote text={t("common.slow")} onRetry={onRetry} />}
+        {failed ? (
+          <SlowNote alert text={t(error === "unreachable" ? "counters.unreachable" : "counters.failed")} onRetry={onRetry} />
+        ) : waiting ? (
           <div className="sx-skel-list" role="status" aria-label={t("common.loading")}>
             <span className="skel block" />
             <span className="skel block" />

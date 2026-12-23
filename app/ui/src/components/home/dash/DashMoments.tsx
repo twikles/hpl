@@ -52,7 +52,7 @@ export default function DashMoments({ moments, matches, loading, catalog, onAll 
           </span>
         </div>
       ) : (
-        <p className="dbox-empty">{t(loading ? "tiles.loading" : "dash.moments.empty")}</p>
+        loading ? <span className="skel fill" aria-hidden="true" /> : <p className="dbox-empty">{t("dash.moments.empty")}</p>
       )}
       <div className="dmoment-list">
         <ul>

@@ -178,11 +178,11 @@ describe("Classements : avatars et vide entre les colonnes", () => {
     await vi.waitFor(() => expect(table.querySelector(".lad-avatar img")?.getAttribute("src")).toContain("/profileicon/29.png"));
   });
 
-  it("resserre le tableau quand aucune colonne de parties n'est connue", async () => {
+  it("sans colonne de parties connue, le tableau garde sa largeur", async () => {
     const bridge = mk();
     const bare = ladderEntry(4, { mainRole: null, kda: null, topChampions: [] });
     bridge.getLeaderboard.mockResolvedValue(sampleLadder({ entries: [bare] }));
     await open(bridge);
-    expect((await screen.findByRole("table")).closest(".lad-list")).toHaveClass("bare");
+    expect((await screen.findByRole("table")).closest(".lad-list")).not.toHaveClass("bare");
   });
 });

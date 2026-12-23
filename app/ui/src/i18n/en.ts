@@ -823,6 +823,7 @@ export const en: Record<keyof typeof fr, string> = {
   "page.tierlist.queue": "Ranked Solo/Duo",
   "page.ladder.sub": "The best ranked players on the server, queue by queue.",
   "page.history.sub": "Your recent games, filtered by queue, champion and result.",
+  "profile.title": "Profile",
   "page.profile.sub": "A player's profile: ranks, games, records and champions.",
   "page.champion.sub": "Figures by lane, matchups and build of the champion.",
   "page.champion.title": "Champion",

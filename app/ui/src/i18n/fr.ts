@@ -841,6 +841,7 @@ export const fr = {
   "page.tierlist.queue": "Classée solo/duo",
   "page.ladder.sub": "Les meilleurs joueurs classés du serveur, file par file.",
   "page.history.sub": "Tes parties récentes, filtrées par file, champion et résultat.",
+  "profile.title": "Profil",
   "page.profile.sub": "Le profil d'un joueur : rangs, parties, records et champions.",
   "page.champion.sub": "Chiffres par voie, duels et build du champion.",
   "page.champion.title": "Champion",

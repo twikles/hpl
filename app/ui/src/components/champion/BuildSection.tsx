@@ -68,11 +68,10 @@ export default function BuildSection({ stats, catalog, onImport, kit = [], slots
             {SHARD_ROWS.map((row, i) => (
               <div className="cp-rune-row" key={i}>
                 {row.map((id) => (
-                  <span key={id} className={page.shardIds[i] === id ? "cp-shard on" : "cp-shard"} title={nameOr(catalog?.runeNames, id)} />
+                  <Rune key={id} id={id} catalog={catalog} on={page.shardIds[i] === id} />
                 ))}
               </div>
             ))}
-            <span className="sr-only">{page.shardIds.map((id) => nameOr(catalog?.runeNames, id)).join(", ")}</span>
           </div>
         </div>
         <div className="cp-mid">

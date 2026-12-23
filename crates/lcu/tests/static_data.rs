@@ -231,6 +231,11 @@ async fn catalog_lists_the_whole_game_with_image_urls() {
         c.rune_icons[&8100],
         format!("{img}/img/perk-images/Styles/7200_Domination.png")
     );
+    // Data Dragon has no shard list, but it serves their icons.
+    assert_eq!(
+        c.rune_icons[&5008],
+        format!("{img}/img/perk-images/StatMods/StatModsAdaptiveForceIcon.png")
+    );
     // Before Data Dragon loads, the catalog is empty.
     assert_eq!(
         StaticData::default().catalog(),

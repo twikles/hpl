@@ -24,6 +24,7 @@ import RoleIcon from "../../tierlist/RoleIcon";
 import Art from "./Art";
 import { inSeason, regionLabel, seasonYear, splashOf } from "./dash-data";
 import { championsLine, recentSource, seasonChampions, seasonReason, seasonRoles, seasonSource, usableSeason } from "./dash-season";
+import { SideSkeleton, TilesSkeleton } from "./DashSkeleton";
 import DashMoments from "./DashMoments";
 import DashSpotlight from "./DashSpotlight";
 import { DashChampions, DashLanes, DashMatches, DashRank } from "./DashSide";
@@ -181,7 +182,7 @@ export default function Dashboard({ profile, catalog, source, meta, onNavigate, 
                 </button>
               </div>
             ) : !ready ? (
-              <p className="dhero-note">{t("tiles.loading")}</p>
+              <TilesSkeleton />
             ) : data.tiles.length === 0 ? (
               <p className="dhero-note" role="status">
                 {t("tiles.notEnough", { n: MIN_GAMES })}
@@ -236,7 +237,7 @@ export default function Dashboard({ profile, catalog, source, meta, onNavigate, 
               <DashLanes roles={shown ? seasonRoles(shown) : data.roles} source={shown ? seasonSource(shown, queue) : recentSource(data.windowCount, data.scanned)} />
             </>
           ) : (
-            <p className="dbox dbox-empty dwait">{t(history.status === "failed" ? "tiles.error" : "tiles.loading")}</p>
+            history.status === "failed" ? <p className="dbox dbox-empty dwait">{t("tiles.error")}</p> : <SideSkeleton />
           )}
         </div>
       </div>

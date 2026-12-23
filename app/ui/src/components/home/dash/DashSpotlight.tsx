@@ -76,8 +76,10 @@ export default function DashSpotlight({ matches, puuid, region, loading, catalog
       <p className="sr-only" aria-live="polite">
         {live.length > 0 ? t("friends.playingNames", { names: playing.map((p) => p.friend.riotId.gameName).join(", ") }) : ""}
       </p>
-      {!slide ? (
-        <p className="dbox-empty">{t(loading ? "tiles.loading" : "dash.spot.empty")}</p>
+      {!slide && loading ? (
+        <span className="skel fill" aria-hidden="true" />
+      ) : !slide ? (
+        <p className="dbox-empty">{t("dash.spot.empty")}</p>
       ) : (
         <>
           <p className={`dspot-badge ${slide.kind}`}>

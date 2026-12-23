@@ -30,6 +30,10 @@ interface Props {
   catalog: Catalog | null;
   /** Tier list : devine la voie des adversaires et donne les choix généraux. */
   entries: TierEntry[];
+  /** La tier list n'est pas encore là. */
+  loading: boolean;
+  /** Elle n'a pas pu être lue : « Ton choix » le dit, rien à répéter ici. */
+  failed: boolean;
   /** Ma voie ; `null` tant qu'on ne la connaît pas. */
   lane: Role | null;
   tier: Bracket | null;
@@ -62,7 +66,7 @@ export function opponentOf(draft: Draft, entries: TierEntry[], lane: Role | null
 type Loaded = { key: string; advice: CounterAdvice | null; err?: unknown };
 
 /** Contres à l'adversaire de voie. La place est réservée dès le début. */
-export default function Counters({ draft, catalog, entries, lane, tier, max, recent, mine, picked, onPick, onOpen }: Props) {
+export default function Counters({ draft, catalog, entries, loading, failed: listFailed, lane, tier, max, recent, mine, picked, onPick, onOpen }: Props) {
   const bridge = useBridge();
   const enemies = revealed(draft);
   const opponent = opponentOf(draft, entries, lane, picked);
@@ -131,8 +135,19 @@ export default function Counters({ draft, catalog, entries, lane, tier, max, rec
 
   let title: string = t("counters.title");
   let body;
+  const skeleton = (
+    <div className="sx-skel-list" role="status" aria-label={t("common.loading")}>
+      <span className="skel block" />
+      <span className="skel block" />
+      <span className="skel block" />
+    </div>
+  );
   if (lane === null) body = note(t("counters.noLane"));
-  else if (mine !== null) {
+  // Sans tier list, ni adversaire deviné ni choix généraux : rien à conclure.
+  else if (opponent === null && (loading || listFailed)) {
+    if (mine === null) title = t("counters.general", { role: ROLE_LABEL[lane] });
+    body = loading ? skeleton : null;
+  } else if (mine !== null) {
     // Verrouillé : il ne reste que mon duel.
     const duel = advice?.locked;
     if (opponent === null) body = note(t("counters.noOpponent"));
@@ -161,13 +176,7 @@ export default function Counters({ draft, catalog, entries, lane, tier, max, rec
       );
   } else if (!current) {
     title = t("counters.against", { name: name(opponent), role: ROLE_LABEL[lane] });
-    body = (
-      <div className="sx-skel-list" role="status" aria-label={t("common.loading")}>
-        <span className="skel block" />
-        <span className="skel block" />
-        <span className="skel block" />
-      </div>
-    );
+    body = skeleton;
   } else if (current.err !== undefined) {
     body = note(errorText(current.err), current.err !== "not_found");
   } else {
