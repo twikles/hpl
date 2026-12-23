@@ -1,9 +1,11 @@
 import Icon from "../components/Icon";
-import GameIcon from "../components/GameIcon";
-import RoleIcon from "../components/tierlist/RoleIcon";
 import EmptyBox from "../components/page/EmptyBox";
 import PageHead from "../components/page/PageHead";
 import PlayerNoteBox from "../components/notes/PlayerNoteBox";
+import PlayerCard, { Versus, type Side } from "../components/live/PlayerCard";
+import { portraitOf } from "../components/home/dash/dash-data";
+import { rankLabel } from "../profile-format";
+import type { LiveTags } from "../generated/LiveTags";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useBridge } from "../bridge";
 import { BLUE, RED, bansOf, clock, rankText, team } from "../components/live/live-format";
@@ -13,7 +15,7 @@ import type { LiveGame } from "../generated/LiveGame";
 import type { LiveParticipant } from "../generated/LiveParticipant";
 import { count, ROLE_BUTTONS, ROLE_LABEL } from "../format";
 import { t } from "../i18n";
-import { championImage, championName, profileErrorText, queueName } from "../profile-format";
+import { championName, profileErrorText, queueName } from "../profile-format";
 import { isTransient, useRetry } from "../retry";
 import type { TabProps } from "../tabs";
 import RecentChampions from "./RecentChampions";
@@ -29,73 +31,70 @@ type Load =
   | { status: "failed"; err: unknown }
   | { status: "ready"; game: LiveGame; details: LiveDetails | null; stale?: boolean };
 
-function Player({ p, details, catalog, onOpen }: { p: LiveParticipant; details: LiveDetails | null; catalog: Catalog | null; onOpen(p: LiveParticipant): void }) {
-  const champ = championName(catalog, p.championId, "");
-  const img = championImage(catalog, p.championId, "");
+/** Ce qui ne tient pas sur la carte : voie, sorts, rang détaillé, maîtrise. */
+function facts(p: LiveParticipant, details: LiveDetails | null, catalog: Catalog | null) {
   const d = details?.players.find((x) => x.puuid === p.puuid);
   const spells = [p.spell1Id, p.spell2Id].map((id) => catalog?.spellNames[id] ?? t("live.unknownSpell")).join(" / ");
+  // « Non classé » seulement si le serveur a bien répondu, sans partiel, avec ce joueur et sans rang.
+  const unranked = !!d && !d.solo && !details?.partial;
+  return {
+    short: d?.solo ? rankLabel(d.solo.tier, d.solo.division) : unranked ? t("account.unranked") : "",
+    lines: [
+      p.role ? ["live-role", t("live.role", { role: ROLE_LABEL[p.role] })] : null,
+      ["live-spells", spells],
+      !p.bot && d?.solo ? ["live-rank", rankText(d.solo)] : null,
+      !p.bot && d?.mastery ? ["live-mastery", t("live.mastery", { level: d.mastery.level, points: count(d.mastery.points) })] : null,
+    ].filter((line): line is string[] => !!line),
+  };
+}
+
+function Card({ p, me, details, tags, catalog, onOpen }: { p: LiveParticipant; me: boolean; details: LiveDetails | null; tags: LiveTags | null; catalog: Catalog | null; onOpen(p: LiveParticipant): void }) {
   const name = p.riotId ? `${p.riotId.gameName}#${p.riotId.tagLine}` : null;
+  // Rien sur un joueur masqué ni un bot, quoi que dise le serveur.
+  const seen = !p.bot && !!p.riotId && !!p.puuid;
+  const { short, lines } = facts(p, details, catalog);
   return (
-    <li className="live-player">
-      <GameIcon src={img || undefined} fallback={<span className="tl-noimg" aria-hidden="true" />} />
-      <span className="live-id">
-        <strong>{champ}</strong>
-        {p.role && (
-          <span className="live-role">
-            <RoleIcon role={p.role} />
-            {t("live.role", { role: ROLE_LABEL[p.role] })}
-          </span>
-        )}
-        {p.bot ? (
-          <span className="muted">{t("live.bot")}</span>
-        ) : name ? (
-          <button type="button" className="tl-sort" aria-label={t("live.open", { name })} onClick={() => onOpen(p)}>
-            {name}
-          </button>
-        ) : (
-          <span className="muted">{t("live.hidden")}</span>
-        )}
-        <span className="muted live-spells">{spells}</span>
-        {/* Jamais sur un bot ni un joueur masqué (sans Riot ID) : pas de dé-anonymisation. */}
-        {!p.bot && p.riotId && p.puuid && <PlayerNoteBox key={p.puuid} puuid={p.puuid} riotId={p.riotId} />}
-      </span>
-      {!p.bot && (
-        <span className="live-rank mono">
-          {/* « Non classé » seulement si le serveur a bien répondu, sans partiel, avec ce joueur et sans rang. */}
-          {d?.solo ? rankText(d.solo) : d && !details?.partial ? t("account.unranked") : "\u2014"}
-          {d?.mastery && (
-            <span className="muted">
-              {t("live.mastery", { level: d.mastery.level, points: count(d.mastery.points) })}
-            </span>
-          )}
-        </span>
-      )}
-    </li>
+    <PlayerCard
+      name={p.bot ? t("live.bot") : me ? t("loading.you") : (p.riotId?.gameName ?? t("live.hidden"))}
+      onOpen={name && !p.bot ? () => onOpen(p) : undefined}
+      openLabel={name ? t("live.open", { name }) : undefined}
+      champion={championName(catalog, p.championId, "")}
+      art={portraitOf(catalog, p.championId, "")}
+      rank={p.bot ? "" : short}
+      read={seen ? tags?.players.find((x) => x.puuid === p.puuid) : undefined}
+      me={me}
+      hint={[name, ...lines.map((l) => l[1])].filter(Boolean).join(" \u00b7 ")}
+      details={lines.map(([kind, text]) => (
+        <p key={kind} className={kind}>
+          {text}
+        </p>
+      ))}
+      // Jamais sur un bot ni un joueur masqué (sans Riot ID) : pas de dé-anonymisation.
+      extra={seen && p.riotId ? <PlayerNoteBox key={p.puuid} puuid={p.puuid} riotId={p.riotId} /> : undefined}
+    />
   );
 }
 
-function Team({ id, game, details, catalog, onOpen }: { id: number; game: LiveGame; details: LiveDetails | null; catalog: Catalog | null; onOpen(p: LiveParticipant): void }) {
-  const label = id === BLUE ? t("match.blueTeam") : t("match.redTeam");
-  const bans = bansOf(game.bans, id);
+/** Les deux équipes, la mienne d'abord. */
+function sides({ game, me, details, tags, catalog, onOpen }: { game: LiveGame; me: string; details: LiveDetails | null; tags: LiveTags | null; catalog: Catalog | null; onOpen(p: LiveParticipant): void }): Side[] {
+  const mine = game.participants.find((p) => p.puuid === me)?.teamId;
   const rank = (p: LiveParticipant) => ROLE_BUTTONS.findIndex((r) => r.role === p.role);
-  const players = team(game.participants, id);
-  // Rangés par voie seulement quand les cinq en ont une.
-  if (players.every((p) => p.role)) players.sort((a, b) => rank(a) - rank(b));
-  return (
-    <section className={`card live-team ${id === BLUE ? "blue" : "red"}`} aria-label={label}>
-      <h2 className="label">{label}</h2>
-      <ul className="live-list">
-        {players.map((p) => (
-          <Player key={p.puuid} p={p} details={details} catalog={catalog} onOpen={onOpen} />
-        ))}
-      </ul>
-      {bans.length > 0 && (
-        <p className="muted live-bans">
-          {t("live.bans")} {bans.map((b) => championName(catalog, b.championId, "")).join(", ")}
-        </p>
-      )}
-    </section>
-  );
+  return [BLUE, RED]
+    .sort((a, b) => (a === mine ? -1 : b === mine ? 1 : a - b))
+    .map((id) => {
+      const players = team(game.participants, id);
+      // Rangés par voie seulement quand les cinq en ont une.
+      if (players.every((p) => p.role)) players.sort((a, b) => rank(a) - rank(b));
+      const bans = bansOf(game.bans, id);
+      const banned = bans.length ? `${t("live.bans")} ${bans.map((b) => championName(catalog, b.championId, "")).join(", ")}` : undefined;
+      return {
+        label: mine !== undefined ? t(id === mine ? "loading.yourTeam" : "loading.enemyTeam") : t(id === BLUE ? "match.blueTeam" : "match.redTeam"),
+        foe: mine !== undefined ? id !== mine : id === RED,
+        hint: banned,
+        details: banned && <p className="sr-only live-bans">{banned}</p>,
+        cards: players.map((p, i) => <Card key={p.puuid || `bot-${i}`} p={p} me={p.puuid === me} details={details} tags={tags} catalog={catalog} onOpen={onOpen} />),
+      };
+    });
 }
 
 /** Partie en cours du joueur affiché : consultation seulement, aucun overlay. */
@@ -103,6 +102,8 @@ export default function Live({ player, catalog, onSearch, onNavigate, onSettings
   const bridge = useBridge();
   const puuid = player.status === "ready" ? player.profile?.puuid : undefined;
   const [load, setLoad] = useState<Load>({ status: "loading" });
+  // Étiquettes : un plus, lu à part ; un échec garde les précédentes.
+  const [tags, setTags] = useState<LiveTags | null>(null);
   // Numéro de la requête en cours : une réponse plus ancienne que la dernière est ignorée.
   const seq = useRef(0);
   const refresh = useCallback(
@@ -118,6 +119,10 @@ export default function Live({ player, catalog, onSearch, onNavigate, onSettings
             return null;
           });
           if (mine !== seq.current) return;
+          bridge.getLiveTags(who).then(
+            (found) => mine === seq.current && setTags(found),
+            (err: unknown) => err !== "not_found" && console.error("get_live_tags", err),
+          );
           // Détails manqués : ceux de la même partie restent à l'écran.
           setLoad((prev) => ({ status: "ready", game, details: details ?? (prev.status === "ready" && prev.game.gameId === game.gameId ? prev.details : null) }));
         })
@@ -200,12 +205,11 @@ export default function Live({ player, catalog, onSearch, onNavigate, onSettings
     );
   } else {
     const { game, details } = load;
+    const read = tags?.gameId === game.gameId ? tags : null;
     body = (
       <>
-        <p className="page-note">
-          <strong>
-            {queueName(game.queueId)} {"\u00b7"} {clock(game.lengthS)}
-          </strong>
+        <p className="sr-only">
+          {queueName(game.queueId)} {"\u00b7"} {clock(game.lengthS)}
         </p>
         {load.stale && (
           <p role="status" className="muted">
@@ -213,21 +217,23 @@ export default function Live({ player, catalog, onSearch, onNavigate, onSettings
           </p>
         )}
         {(!details || details.partial) && (
-          <p role="status" className="page-warn">
+          <p role="status" className="sr-only">
             {t("live.partial")}
           </p>
         )}
-        {game.participants.some((p) => p.role) && <p className="muted live-guess">{t("live.roleGuess")}</p>}
-        <div className="live-teams">
-          <Team id={BLUE} game={game} details={details} catalog={catalog} onOpen={open} />
-          <Team id={RED} game={game} details={details} catalog={catalog} onOpen={open} />
-        </div>
+        {game.participants.some((p) => p.role) && <p className="sr-only">{t("live.roleGuess")}</p>}
+        <Versus sides={sides({ game, me: puuid, details, tags: read, catalog, onOpen: open })} />
       </>
     );
   }
   return (
     <main className="page live" aria-label={t("live.title")}>
-      <PageHead icon={<Icon name="live" size={22} />} title={t("live.title")} subtitle={t("page.live.sub")} />
+      {/* La partie affichée suit la maquette, sans en-tête de page. */}
+      {load.status === "ready" && puuid ? (
+        <h1 className="sr-only">{t("live.title")}</h1>
+      ) : (
+        <PageHead icon={<Icon name="live" size={22} />} title={t("live.title")} subtitle={t("page.live.sub")} />
+      )}
       {body}
     </main>
   );

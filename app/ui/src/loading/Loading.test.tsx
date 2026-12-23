@@ -110,7 +110,7 @@ describe("écran de chargement", () => {
     render(<Loading bridge={bridge} />);
     await tick();
     expect(bridge.getProfile).toHaveBeenCalledWith("Lavande", "EUW");
-    expect(screen.getAllByRole("heading", { level: 2 }).map((h) => h.textContent)).toEqual(["Ton équipe", "Équipe adverse"]);
+    expect(screen.getAllByRole("heading", { level: 2 }).map((h) => h.textContent)).toEqual(["Ton équipe", "En face"]);
     expect(row("Moi").textContent).toContain("Toi");
   });
 

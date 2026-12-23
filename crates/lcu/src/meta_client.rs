@@ -9,9 +9,9 @@ use crate::region;
 use hpl_shared::{
     BanSuggestions, Bracket, ChampionDetails, ChampionPlayers, ChampionRotation, ChampionSouls,
     ChampionStats, ChampionSynergies, ChampionTrend, CountersResponse, DeviceList, DeviceState,
-    DuoResponse, GameMode, HomeResponse, LadderResponse, LiveDetails, LiveGame, LoadingScreen,
-    MatchupsResponse, ModeChampionStats, ModeTierList, PatchChanges, ProBuilds, ProList,
-    ProfileErrorKind, RankAverages, Region, Role, SeasonImport, SeasonStats, Settings,
+    DuoResponse, GameMode, HomeResponse, LadderResponse, LiveDetails, LiveGame, LiveTags,
+    LoadingScreen, MatchupsResponse, ModeChampionStats, ModeTierList, PatchChanges, ProBuilds,
+    ProList, ProfileErrorKind, RankAverages, Region, Role, SeasonImport, SeasonStats, Settings,
     StudioMetric, StudioOverview, StudioResponse, Tier, TierListResponse, API_KEY_HEADER,
 };
 use serde::de::DeserializeOwned;
@@ -423,6 +423,15 @@ impl MetaClient {
             return Err(ProfileErrorKind::InvalidRiotId);
         }
         self.get(&["v1", "live", puuid, "players"], &[]).await
+    }
+
+    /// Tags of the players of that game, from the server's stored matches.
+    /// `NotFound` on an older server.
+    pub async fn live_tags(&self, puuid: &str) -> Result<LiveTags, ProfileErrorKind> {
+        if !valid_puuid(puuid) {
+            return Err(ProfileErrorKind::InvalidRiotId);
+        }
+        self.get(&["v1", "live", puuid, "tags"], &[]).await
     }
 
     /// Loading screen of the player's game. `NotFound` when the player is not

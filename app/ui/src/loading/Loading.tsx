@@ -1,14 +1,17 @@
 import { useCallback, useEffect, useState } from "react";
 import type { Bridge } from "../bridge";
-import GameIcon from "../components/GameIcon";
-import { count, initials } from "../format";
+import { count } from "../format";
 import type { Catalog } from "../generated/Catalog";
 import type { LoadingPlayer } from "../generated/LoadingPlayer";
 import type { LoadingRecord } from "../generated/LoadingRecord";
 import type { LoadingScreen } from "../generated/LoadingScreen";
 import { plural, t } from "../i18n";
 import { useCatalog } from "../player";
-import { championImage, championName, profileErrorText, queueName, rankLabel, tierKey } from "../profile-format";
+import { championName, profileErrorText, rankLabel } from "../profile-format";
+import PlayerCard, { Versus, type Side } from "../components/live/PlayerCard";
+import { portraitOf } from "../components/home/dash/dash-data";
+import { useLiveTags } from "../components/live/useLiveTags";
+import type { LiveTags } from "../generated/LiveTags";
 import "./loading.css";
 
 const RETRY_MS = 20_000;
@@ -113,84 +116,63 @@ function recordText(r: LoadingRecord): string {
   });
 }
 
-function Period({ label, record }: { label: string; record: LoadingRecord | null }) {
-  return (
-    <div className="ld-period">
-      <dt>{label}</dt>
-      <dd>
-        {record ? recordText(record) : <span className="muted">{t("loading.unknown")}</span>}
-        {record && !record.complete && <span className="ld-flag">{t("loading.incomplete")}</span>}
-      </dd>
-    </div>
-  );
-}
-
-function Rank({ player }: { player: LoadingPlayer }) {
-  if (!player.rankKnown) return <span className="ld-rank muted">{t("loading.rankUnknown")}</span>;
+/** Le rang tient sur la carte ; le détail et les bilans sont dits au survol et aux lecteurs d'écran. */
+function facts(player: LoadingPlayer) {
   const solo = player.solo;
-  if (!solo) return <span className="ld-rank muted">{t("loading.unranked")}</span>;
-  return (
-    <span className={`ld-rank tier-${tierKey(solo.tier)}`}>
-      {t("loading.rank", { rank: rankLabel(solo.tier, solo.division), lp: count(solo.lp) })}
-    </span>
-  );
+  const short = !player.rankKnown ? "" : solo ? rankLabel(solo.tier, solo.division) : t("loading.unranked");
+  const rank = !player.rankKnown ? t("loading.rankUnknown") : solo ? t("loading.rank", { rank: short, lp: count(solo.lp) }) : short;
+  const periods = [
+    [t("loading.days3"), player.days3],
+    [t("loading.days30"), player.days30],
+  ] as const;
+  const records = periods.map(([label, record]) => ({
+    label,
+    text: record ? recordText(record) : t("loading.unknown"),
+    flag: record && !record.complete ? t("loading.incomplete") : "",
+  }));
+  return { short, rank, records };
 }
 
-function Player({ player, catalog, me }: { player: LoadingPlayer; catalog: Catalog | null; me: boolean }) {
+function Card({ player, tags, catalog, me }: { player: LoadingPlayer; tags: LiveTags | null; catalog: Catalog | null; me: boolean }) {
   const champion = championName(catalog, player.championId, "");
-  const name = player.hidden ? t("loading.hidden") : (player.riotId?.gameName ?? t("common.unknown"));
+  const found = player.hidden ? null : facts(player);
   return (
-    <li className={`ld-player${me ? " ld-me" : ""}`}>
-      <GameIcon
-        src={championImage(catalog, player.championId, "")}
-        className="ld-champ"
-        fallback={
-          <span className="ld-champ" aria-hidden="true">
-            {initials(champion)}
-          </span>
-        }
-      />
-      <div className="ld-body">
-        <p className="ld-head">
-          <span className="ld-name">{name}</span>
-          {me && <span className="ld-flag ld-you">{t("loading.you")}</span>}
-          <span className="ld-champion muted">{champion}</span>
-          {!player.hidden && <Rank player={player} />}
-        </p>
-        {!player.hidden && (
-          <dl className="ld-records">
-            <Period label={t("loading.days3")} record={player.days3} />
-            <Period label={t("loading.days30")} record={player.days30} />
-          </dl>
-        )}
-      </div>
-    </li>
+    <PlayerCard
+      name={player.hidden ? t("loading.hidden") : me ? t("loading.you") : (player.riotId?.gameName ?? t("common.unknown"))}
+      champion={champion}
+      art={portraitOf(catalog, player.championId, "")}
+      rank={found?.short ?? ""}
+      read={found ? tags?.players.find((x) => x.puuid === player.puuid) : undefined}
+      me={me}
+      hint={found ? [player.riotId?.gameName, found.rank, ...found.records.map((r) => `${r.label} : ${r.text}`)].join(" \u00b7 ") : undefined}
+      details={
+        found && (
+          <>
+            {me && <span>{player.riotId?.gameName}</span>}
+            <span>{found.rank}</span>
+            {found.records.map((r) => (
+              <p key={r.label}>
+                {r.label} : {r.text} {r.flag && <span>{r.flag}</span>}
+              </p>
+            ))}
+          </>
+        )
+      }
+    />
   );
 }
 
-function Teams({ data, me, catalog }: { data: LoadingScreen; me: string; catalog: Catalog | null }) {
+function Teams({ data, me, tags, catalog }: { data: LoadingScreen; me: string; tags: LiveTags | null; catalog: Catalog | null }) {
   const mine = data.players.find((p) => !!me && p.puuid === me)?.teamId;
-  const sides = [...new Set(data.players.map((p) => p.teamId))].sort((a, b) => (a === mine ? -1 : b === mine ? 1 : a - b));
-  const label = (team: number) => {
-    if (mine !== undefined) return t(team === mine ? "loading.yourTeam" : "loading.enemyTeam");
-    return t(team === BLUE ? "loading.blueTeam" : "loading.redTeam");
-  };
-  return (
-    <div className="ld-teams">
-      {sides.map((team) => (
-        <section key={team} aria-label={label(team)} data-side={team === BLUE ? "blue" : "red"}>
-          <h2>{label(team)}</h2>
-          <ul>
-            {data.players
-              .filter((p) => p.teamId === team)
-              .map((p, i) => (
-                <Player key={p.puuid || `hidden-${i}`} player={p} catalog={catalog} me={!!me && p.puuid === me} />
-              ))}
-          </ul>
-        </section>
-      ))}
-    </div>
-  );
+  const order = [...new Set(data.players.map((p) => p.teamId))].sort((a, b) => (a === mine ? -1 : b === mine ? 1 : a - b));
+  const sides: Side[] = order.map((team) => ({
+    label: mine !== undefined ? t(team === mine ? "loading.yourTeam" : "loading.enemyTeam") : t(team === BLUE ? "loading.blueTeam" : "loading.redTeam"),
+    foe: mine !== undefined ? team !== mine : team !== BLUE,
+    cards: data.players
+      .filter((p) => p.teamId === team)
+      .map((p, i) => <Card key={p.puuid || `hidden-${i}`} player={p} tags={tags} catalog={catalog} me={!!me && p.puuid === me} />),
+  }));
+  return <Versus sides={sides} />;
 }
 
 const STATUS_TEXT = {
@@ -203,6 +185,7 @@ const STATUS_TEXT = {
 export default function Loading({ bridge }: { bridge: Bridge }) {
   const { data, me, status, retry } = useLoadingScreen(bridge);
   const catalog = useCatalog(bridge, true);
+  const tags = useLiveTags(bridge, me, data && !data.custom ? data.gameId : undefined);
   const message = data
     ? data.custom
       ? t("loading.custom")
@@ -214,13 +197,9 @@ export default function Loading({ bridge }: { bridge: Bridge }) {
       : STATUS_TEXT[status.kind];
   return (
     <main className="ld">
-      <header className="ld-top">
-        <h1>{t("loading.title")}</h1>
-        {data && <span className="muted">{queueName(data.queueId)}</span>}
-        <span className="ld-note muted">{t("loading.soloDuoOnly")}</span>
-      </header>
+      <h1 className="sr-only">{t("loading.title")}</h1>
       {/* Toujours présent : les changements d'état sont annoncés. */}
-      <p className={!data || data.custom ? "ld-status ld-empty" : data.partial ? "ld-status muted" : "sr-only"} role="status">
+      <p className={!data || data.custom ? "ld-status ld-empty" : "sr-only"} role="status">
         {message}
       </p>
       {!data && status.kind !== "searching" && (
@@ -228,7 +207,7 @@ export default function Loading({ bridge }: { bridge: Bridge }) {
           {t("loading.retry")}
         </button>
       )}
-      {data && !data.custom && <Teams data={data} me={me} catalog={catalog} />}
+      {data && !data.custom && <Teams data={data} me={me} tags={tags} catalog={catalog} />}
     </main>
   );
 }

@@ -7,7 +7,7 @@ use axum::routing::get;
 use axum::{Json, Router};
 use std::collections::HashMap;
 
-use hpl_shared::{Bracket, LiveDetails, LiveGame, LoadingScreen};
+use hpl_shared::{Bracket, LiveDetails, LiveGame, LiveTags, LoadingScreen};
 
 use super::meta::known_patches;
 use super::{bad_request, error_with_message, ApiError, AppDeps};
@@ -18,6 +18,7 @@ pub fn routes() -> Router<AppDeps> {
         .route("/live/{puuid}", get(live))
         .route("/live/{puuid}/players", get(players))
         .route("/live/{puuid}/loading", get(loading))
+        .route("/live/{puuid}/tags", get(tags))
 }
 
 /// A puuid as Riot issues them (base64url, at most 100 characters).
@@ -117,4 +118,14 @@ async fn loading(
         .await
         .map(Json)
         .map_err(live_error)
+}
+
+async fn tags(
+    State(deps): State<AppDeps>,
+    Path(puuid): Path<String>,
+) -> Result<Json<LiveTags>, Response> {
+    if !valid_puuid(&puuid) {
+        return Err(bad_request("Identifiant de joueur invalide."));
+    }
+    deps.live.tags(&puuid).await.map(Json).map_err(live_error)
 }

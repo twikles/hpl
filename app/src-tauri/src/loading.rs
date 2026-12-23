@@ -12,8 +12,8 @@ use tauri::{AppHandle, Manager, WebviewUrl, WebviewWindowBuilder};
 
 const WINDOW: &str = "loading";
 const POLL: Duration = Duration::from_secs(2);
-const WIDTH: f64 = 1000.0;
-const HEIGHT: f64 = 640.0;
+const WIDTH: f64 = 1280.0;
+const HEIGHT: f64 = 800.0;
 
 /// Avec ses décorations : le joueur peut la déplacer ou la fermer.
 fn open(app: &AppHandle) -> tauri::Result<()> {
