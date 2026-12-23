@@ -27,6 +27,16 @@ pub struct PatchFigures {
     pub bans: HashMap<u32, u64>,
 }
 
+/// Picks and wins of a patch still crawled.
+pub(super) const PICKS_SQL: &str = "SELECT champion_id, role, COUNT(*), SUM(win) FROM builds
+     WHERE patch = ?1 AND tier_rank BETWEEN ?2 AND ?3 AND (?4 IS NULL OR role = ?4)
+     GROUP BY champion_id, role";
+/// Bans of a patch still crawled.
+pub(super) const BANS_SQL: &str = "SELECT b.champion_id, COUNT(*) FROM bans b
+     JOIN matches m ON m.match_id = b.match_id
+     WHERE m.patch = ?1 AND m.tier_rank BETWEEN ?2 AND ?3
+     GROUP BY b.champion_id";
+
 impl Repo {
     /// Patches kept only as aggregates, newest data included.
     pub fn archived_patches(&self) -> Result<Vec<String>> {
@@ -58,13 +68,8 @@ impl Repo {
             .exists([patch])?;
         let (picks_sql, bans_sql, matches_sql) = if live {
             (
-                "SELECT champion_id, role, COUNT(*), SUM(win) FROM builds
-                 WHERE patch = ?1 AND tier_rank BETWEEN ?2 AND ?3 AND (?4 IS NULL OR role = ?4)
-                 GROUP BY champion_id, role",
-                "SELECT b.champion_id, COUNT(*) FROM bans b
-                 JOIN matches m ON m.match_id = b.match_id
-                 WHERE m.patch = ?1 AND m.tier_rank BETWEEN ?2 AND ?3
-                 GROUP BY b.champion_id",
+                PICKS_SQL,
+                BANS_SQL,
                 "SELECT COUNT(*) FROM matches WHERE patch = ?1 AND tier_rank BETWEEN ?2 AND ?3",
             )
         } else {

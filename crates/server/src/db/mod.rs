@@ -20,6 +20,8 @@ mod patch_stats;
 mod season;
 mod summaries;
 mod tierlist_rows;
+#[cfg(test)]
+mod work_tests;
 
 pub use averages_rows::AverageSums;
 pub use forget::ForgetReport;

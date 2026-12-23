@@ -2,10 +2,12 @@
 //! stored games. Allies are the players of the same match with the same result
 //! (no team column needed: rows stored before v4 have none of their own).
 
-use hpl_shared::{Role, TierRange};
-use rusqlite::params;
+use std::collections::HashMap;
 
-use super::{parse_role, rank_bounds, role_str, Repo, Result};
+use hpl_shared::{Role, TierRange};
+use rusqlite::{params, ToSql};
+
+use super::{json, parse_role, rank_bounds, role_str, Repo, Result};
 
 /// Games of two allied champions.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -105,40 +107,63 @@ impl Repo {
         days: u32,
     ) -> Result<Vec<DayCount>> {
         let (lo, hi) = rank_bounds(range);
+        // Named to reach the index of `builds`, which starts with the patch.
+        let patches = json(&self.patches()?)?;
         let conn = self.lock();
         let mut st = conn.prepare_cached(
             "SELECT m.game_creation / 86400000 AS day, MAX(m.patch), COUNT(*), SUM(b.win)
              FROM builds b JOIN matches m ON m.match_id = b.match_id
-             WHERE b.champion_id = ?1 AND b.role = ?2 AND b.tier_rank BETWEEN ?3 AND ?4
+             WHERE b.patch IN (SELECT value FROM json_each(?6))
+               AND b.champion_id = ?1 AND b.role = ?2 AND b.tier_rank BETWEEN ?3 AND ?4
                AND m.game_creation IS NOT NULL
              GROUP BY day ORDER BY day DESC LIMIT ?5",
         )?;
         let mut out = st
-            .query_map(params![champion_id, role_str(role), lo, hi, days], |r| {
-                Ok(DayCount {
-                    day: r.get(0)?,
-                    patch: r.get(1)?,
-                    matches: 0,
-                    games: r.get(2)?,
-                    wins: r.get(3)?,
-                    bans: 0,
-                })
-            })?
+            .query_map(
+                params![champion_id, role_str(role), lo, hi, days, patches],
+                |r| {
+                    Ok(DayCount {
+                        day: r.get(0)?,
+                        patch: r.get(1)?,
+                        matches: 0,
+                        games: r.get(2)?,
+                        wins: r.get(3)?,
+                        bans: 0,
+                    })
+                },
+            )?
             .collect::<rusqlite::Result<Vec<_>>>()?;
-        let mut matches = conn.prepare_cached(
-            "SELECT COUNT(*) FROM matches WHERE game_creation BETWEEN ?1 AND ?2
-               AND tier_rank BETWEEN ?3 AND ?4",
+        let Some(oldest) = out.last().map(|d| d.day) else {
+            return Ok(out);
+        };
+        let since = i64::try_from(oldest).unwrap_or(0) * 86_400_000;
+        // One pass for all the days: a query per day read every match each time.
+        let per_day = |sql: &str, args: &[&dyn ToSql]| -> Result<HashMap<u64, u64>> {
+            let mut st = conn.prepare_cached(sql)?;
+            let v = st
+                .query_map(args, |r| Ok((r.get(0)?, r.get(1)?)))?
+                .collect::<rusqlite::Result<HashMap<_, _>>>()?;
+            Ok(v)
+        };
+        let matches = per_day(
+            "SELECT game_creation / 86400000, COUNT(*) FROM matches
+             WHERE patch IN (SELECT value FROM json_each(?4))
+               AND tier_rank BETWEEN ?1 AND ?2 AND game_creation >= ?3
+             GROUP BY 1",
+            params![lo, hi, since, patches],
         )?;
-        let mut bans = conn.prepare_cached(
-            "SELECT COUNT(*) FROM matches m JOIN bans x ON x.match_id = m.match_id
-             WHERE m.game_creation BETWEEN ?1 AND ?2 AND m.tier_rank BETWEEN ?3 AND ?4
-               AND x.champion_id = ?5",
+        // From the champion's bans, as in `ban_count`.
+        let bans = per_day(
+            "SELECT m.game_creation / 86400000, COUNT(*)
+             FROM bans x CROSS JOIN matches m ON m.match_id = x.match_id
+             WHERE x.champion_id = ?1 AND m.tier_rank BETWEEN ?2 AND ?3
+               AND m.game_creation >= ?4
+             GROUP BY 1",
+            params![champion_id, lo, hi, since],
         )?;
         for d in &mut out {
-            let from = i64::try_from(d.day).unwrap_or(0) * 86_400_000;
-            let to = from + 86_399_999;
-            d.matches = matches.query_row(params![from, to, lo, hi], |r| r.get(0))?;
-            d.bans = bans.query_row(params![from, to, lo, hi, champion_id], |r| r.get(0))?;
+            d.matches = matches.get(&d.day).copied().unwrap_or(0);
+            d.bans = bans.get(&d.day).copied().unwrap_or(0);
         }
         out.reverse();
         Ok(out)
