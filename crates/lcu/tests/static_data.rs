@@ -72,6 +72,7 @@ fn stats() -> ChampionStats {
         bracket_max: None,
         rune_variants: vec![],
         core_variants: vec![],
+        builds: Vec::new(),
         role_share: vec![],
         versus: None,
     }

@@ -83,6 +83,7 @@ export const sampleStats = (): ChampionStats => ({
   bracketMax: null,
   runeVariants: [],
   coreVariants: [],
+  builds: [],
   roleShare: [{ role: "mid", games: 18402, share: 1 }],
 });
 
