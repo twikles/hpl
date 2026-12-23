@@ -74,11 +74,28 @@ pub fn imported_for(imported: Option<&ChampionStats>, champion: u32) -> Option<&
 pub struct BuildMemo {
     key: Option<(u32, Option<Role>, TierRange)>,
     stats: Option<ChampionStats>,
+    /// Question en échec, nombre d'échecs de suite et tours encore à passer.
+    failed: Option<(u32, Option<Role>, TierRange)>,
+    failures: u32,
+    skip: u32,
 }
 
+/// Tours passés au plus entre deux essais (une minute à 5 s par tour).
+const MAX_SKIP: u32 = 11;
+
 impl BuildMemo {
-    pub fn needs(&self, champion: u32, role: Option<Role>, tier: TierRange) -> bool {
-        self.key != Some((champion, role, tier))
+    /// À appeler une fois par tour : un échec est redemandé de moins en moins
+    /// souvent.
+    pub fn needs(&mut self, champion: u32, role: Option<Role>, tier: TierRange) -> bool {
+        let asked = Some((champion, role, tier));
+        if self.key == asked {
+            return false;
+        }
+        if self.failed == asked && self.skip > 0 {
+            self.skip -= 1;
+            return false;
+        }
+        true
     }
 
     pub fn answer(
@@ -89,7 +106,16 @@ impl BuildMemo {
         answer: Result<ChampionStats, StatsError>,
     ) {
         let settled = !matches!(&answer, Err(e) if e.0 != StatsErrorKind::NoData);
-        self.key = settled.then_some((champion, role, tier));
+        let asked = Some((champion, role, tier));
+        self.key = asked.filter(|_| settled);
+        self.failures = match (settled, self.failed == asked) {
+            (true, _) => 0,
+            (false, true) => self.failures.saturating_add(1),
+            (false, false) => 1,
+        };
+        self.failed = asked.filter(|_| !settled);
+        let doublings = self.failures.saturating_sub(1).min(8);
+        self.skip = ((1 << doublings) - 1).min(MAX_SKIP);
         self.stats = answer.ok();
     }
 
@@ -100,6 +126,25 @@ impl BuildMemo {
 
     pub fn clear(&mut self) {
         *self = Self::default();
+    }
+}
+
+/// Missed reads of the game in a row before the overlay closes.
+const MAX_MISSES: u32 = 3;
+
+/// One slow answer of a busy game does not close the window.
+#[derive(Default)]
+pub struct Misses(u32);
+
+impl Misses {
+    pub fn answered(&mut self) {
+        self.0 = 0;
+    }
+
+    /// `true`: the game is gone.
+    pub fn missed(&mut self) -> bool {
+        self.0 = self.0.saturating_add(1);
+        self.0 >= MAX_MISSES
     }
 }
 
@@ -372,5 +417,37 @@ mod imported_tests {
         assert_eq!(imported_for(Some(&stats), id), Some(&stats));
         assert_eq!(imported_for(Some(&stats), id + 1), None);
         assert_eq!(imported_for(None, id), None);
+    }
+}
+
+#[cfg(test)]
+mod retry_tests {
+    use super::*;
+
+    #[test]
+    fn an_absent_server_is_asked_less_and_less_often() {
+        let tier = TierRange::from(hpl_shared::Bracket::Gold);
+        let mut memo = BuildMemo::default();
+        let mut asked = Vec::new();
+        for tick in 0..60 {
+            if memo.needs(1, None, tier) {
+                asked.push(tick);
+                memo.answer(1, None, tier, Err(StatsError(StatsErrorKind::Unreachable)));
+            }
+        }
+        assert_eq!(asked, [0, 1, 3, 7, 15, 27, 39, 51]);
+        // Another champion is asked at once.
+        assert!(memo.needs(2, None, tier));
+    }
+
+    #[test]
+    fn the_overlay_closes_after_three_missed_reads_only() {
+        let mut reads = Misses::default();
+        assert!(!reads.missed());
+        assert!(!reads.missed());
+        reads.answered();
+        assert!(!reads.missed());
+        assert!(!reads.missed());
+        assert!(reads.missed());
     }
 }

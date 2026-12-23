@@ -11,7 +11,7 @@ use hpl_lcu::overlay_layout::{
 };
 use hpl_lcu::{
     add_details, gold_matchups, imported_for, overlay_state, wanted as overlay_wanted, BuildMemo,
-    LiveGameClient, StatsClient, StatsSource,
+    LiveGameClient, Misses, StatsClient, StatsSource,
 };
 use hpl_shared::{GameflowPhase, OverlayPosition, OverlayState, Role, TierRange};
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -297,7 +297,14 @@ fn watch_editing(app: AppHandle) {
 
 fn close(app: &AppHandle) {
     let lock = app.state::<Lock>();
-    lock.unlocked.store(false, Ordering::SeqCst);
+    // Déplacé sans avoir été reverrouillé : la nouvelle place est gardée.
+    if lock.unlocked.swap(false, Ordering::SeqCst) {
+        if let Some(window) = app.get_webview_window(WINDOW) {
+            if let Err(e) = keep_position(app, &window) {
+                tracing::warn!("position de l'overlay non enregistrée : {e}");
+            }
+        }
+    }
     // Dropped outside the lock: it waits for the shortcut thread.
     let keys = lock.keys.lock().unwrap_or_else(|e| e.into_inner()).take();
     drop(keys);
@@ -326,6 +333,7 @@ pub fn spawn(app: AppHandle) {
         let stats_client = StatsClient::new(app.state::<Core>().settings.clone());
         // Build déjà demandé pour ce champion, ce rôle et cette tranche.
         let mut build = BuildMemo::default();
+        let mut reads = Misses::default();
         loop {
             tokio::time::sleep(POLL).await;
             let (wanted, bracket) = {
@@ -349,9 +357,12 @@ pub fn spawn(app: AppHandle) {
                 continue;
             };
             let Some(game) = client.read().await else {
-                close(&app);
+                if reads.missed() {
+                    close(&app);
+                }
                 continue;
             };
+            reads.answered();
             let data = app.state::<Core>().static_data.borrow().clone();
             let champion = data.champion_id_by_key(&game.me.champion_key);
             let role = role_of(&game.me.position);
