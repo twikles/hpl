@@ -190,7 +190,7 @@ describe("profil d'un joueur : disposition", () => {
     await open();
     const games = await screen.findByRole("list", { name: "Parties" });
     await userEvent.click(within(games).getAllByRole("button")[0]!);
-    expect(await screen.findByRole("region", { name: "Résumé de la partie" })).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { level: 2, name: "Tableau des scores" })).toBeInTheDocument();
     await userEvent.click(screen.getByRole("button", { name: "Écran précédent" }));
     expect(await screen.findByRole("heading", { name: /Mira Belle/ })).toBeInTheDocument();
   });

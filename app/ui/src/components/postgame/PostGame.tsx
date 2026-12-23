@@ -3,6 +3,7 @@ import { useEffect, useState, type ReactNode } from "react";
 import { useBridge } from "../../bridge";
 import type { Catalog } from "../../generated/Catalog";
 import type { MatchSummary } from "../../generated/MatchSummary";
+import type { RankedEntry } from "../../generated/RankedEntry";
 import type { RiotId } from "../../generated/RiotId";
 import { numberFormat, t, type TKey } from "../../i18n";
 import { championName, duration, queueName, since, thousands } from "../../profile-format";
@@ -28,6 +29,12 @@ interface Props {
   catalog: Catalog | null;
   tier: string | null;
   lp: number | null;
+  /** LP estimés entre deux relevés : écrits avec « ≈ ». */
+  lpApprox?: boolean;
+  /** Rang actuel du joueur dans la file, pour le tableau détaillé. */
+  rank?: RankedEntry | null;
+  /** La partie n'est pas la dernière : la mission est dite « de cette partie ». */
+  past?: boolean;
   onPlayer(id: RiotId): void;
   /** Faux pendant la sélection ou la partie suivante : aucun conseil à l'écran. */
   coaching?: boolean;
@@ -64,12 +71,12 @@ function useEarlyDeaths(puuid: string, ids: string[]) {
   return early.data;
 }
 
-function Mission({ history, puuid, ids, current }: { history: readonly MatchSummary[]; puuid: string; ids: string[]; current: string }) {
+function Mission({ history, puuid, ids, current, past }: { history: readonly MatchSummary[]; puuid: string; ids: string[]; current: string; past: boolean }) {
   const next = mission(history, puuid, useEarlyDeaths(puuid, ids), current);
   const top = Math.max(1, ...(next?.games.map((g) => g.value) ?? []));
   return (
     <section>
-      <Head title="postgame.mission" />
+      <Head title="postgame.mission" aside={past ? t("postgame.asOf") : undefined} />
       {!next ? (
         <p className="muted">{t("postgame.noMission")}</p>
       ) : (
@@ -114,7 +121,7 @@ function Averages({ open, history, catalog }: Pick<Props, "open" | "history" | "
   );
 }
 
-export default function PostGame({ open, history, catalog, tier, lp, onPlayer, footer, coaching = true }: Props) {
+export default function PostGame({ open, history, catalog, tier, lp, onPlayer, footer, coaching = true, lpApprox = false, rank = null, past = false }: Props) {
   const bridge = useBridge();
   const { match, puuid } = open;
   const timeline = useOnDemand(true, () => bridge.getMatchTimeline(match.matchId));
@@ -134,7 +141,7 @@ export default function PostGame({ open, history, catalog, tier, lp, onPlayer, f
           <h1>{t(result)}</h1>
           <p className="pg-meta">
             {[queueName(match.queueId), duration(match.durationS), since(match.gameCreation, Date.now())].join(" · ")}
-            {lp !== null && ` · ${lp > 0 ? "+" : "\u2212"}${Math.abs(lp)} LP`}
+            {lp !== null && ` · ${lpApprox ? "\u2248 " : ""}${lp > 0 ? "+" : "\u2212"}${Math.abs(lp)} LP`}
           </p>
           <p className="pg-phrase">
             {t("postgame.line", { champion, kda: `${me.kills} / ${me.deaths} / ${me.assists}` })}
@@ -156,7 +163,7 @@ export default function PostGame({ open, history, catalog, tier, lp, onPlayer, f
               </TimelineGate>
             </section>
             <div className="pg-pair">
-              <Mission key={`${puuid}:${ids.join()}`} history={history} puuid={puuid} ids={ids} current={match.matchId} />
+              <Mission key={`${puuid}:${ids.join()}`} history={history} puuid={puuid} ids={ids} current={match.matchId} past={past} />
               <Averages open={open} history={history} catalog={catalog} />
             </div>
           </>
@@ -167,7 +174,7 @@ export default function PostGame({ open, history, catalog, tier, lp, onPlayer, f
           </button>
           {footer}
         </div>
-        {more && <MatchDetail bare initialView="duel" timeline={timeline} open={open} catalog={catalog} rank={null} tier={tier} lp={lp} onPlayer={onPlayer} />}
+        {more && <MatchDetail bare initialView="duel" timeline={timeline} open={open} catalog={catalog} rank={rank} tier={tier} lp={lp} lpApprox={lpApprox} onPlayer={onPlayer} />}
       </div>
     </>
   );

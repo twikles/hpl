@@ -1865,6 +1865,7 @@ export const fr = {
   "postgame.thread": "Le fil de la partie",
   "postgame.threadAside": "écart d'or de ton équipe · clique un moment",
   "postgame.mission": "Ta prochaine mission",
+  "postgame.asOf": "au moment de cette partie",
   "postgame.average": "Contre ta moyenne",
   "postgame.on": "sur {champion}",
   "postgame.more": "Duel et détails",

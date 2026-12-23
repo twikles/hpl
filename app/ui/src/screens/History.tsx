@@ -5,6 +5,9 @@ import MatchRow from "../components/profile/MatchRow";
 import useAutoLoad from "../components/profile/useAutoLoad";
 import { AUTO_LOAD_MAX, usePlayerHistory } from "../components/profile/usePlayerHistory";
 import MatchDetail from "../components/match/MatchDetail";
+import { inGame, onRift } from "../components/postgame/moments";
+import MatchCopy from "../components/postgame/MatchCopy";
+import PostGame from "../components/postgame/PostGame";
 import type { OpenMatch } from "../components/match/match-data";
 import { matchLp } from "../components/home/dash/dash-data";
 import { useLp } from "../components/profile/useLp";
@@ -15,6 +18,7 @@ import { sameId } from "../components/search/recent";
 import PageHead from "../components/page/PageHead";
 import Skel from "../components/Skeleton";
 import { t } from "../i18n";
+import type { AppState } from "../generated/AppState";
 import type { Catalog } from "../generated/Catalog";
 import type { MatchSummary } from "../generated/MatchSummary";
 import type { RiotId } from "../generated/RiotId";
@@ -29,28 +33,54 @@ interface Props {
   onNavigate(tab: string): void;
   match: OpenMatch | null;
   onMatch(match: OpenMatch | null): void;
+  state: AppState | null;
 }
 
-/** Détail d'une partie : rang actuel et LP ne concernent que le joueur dont le profil est chargé. */
-function Detail({ open, player, catalog, onSearch, onNavigate, onMatch }: { open: OpenMatch } & Pick<Props, "player" | "catalog" | "onSearch" | "onNavigate" | "onMatch">) {
+/** En deçà, les parties d'avant sont trop peu pour la mission et la moyenne. */
+const BEFORE_WANTED = 10;
+
+type DetailProps = { open: OpenMatch; history: readonly MatchSummary[] } & Pick<Props, "player" | "catalog" | "state" | "onSearch" | "onNavigate" | "onMatch">;
+
+/** Détail d'une partie : rang actuel et LP ne concernent que le joueur dont le profil est chargé.
+ * Sur la Faille, c'est l'écran d'après-partie ; les autres files gardent le détail ordinaire. */
+function Detail({ open, history, player, catalog, state, onSearch, onNavigate, onMatch }: DetailProps) {
   const lp = useLp(open.puuid);
   const profile = player.profile?.puuid === open.puuid ? player.profile : null;
   const queueId = open.match.queueId;
   const change = lp && "points" in lp ? matchLp(open.match, open.puuid, lp.points, lp.games) : null;
+  const rank = (queueId === 420 ? profile?.solo : queueId === 440 ? profile?.flex : null) ?? null;
+  const openPlayer = (id: RiotId) => {
+    onSearch(id);
+    onNavigate("profile");
+  };
+  const rift = onRift(queueId);
+  const back = useRef<HTMLButtonElement>(null);
+  useEffect(() => back.current?.focus(), [rift, open.match.matchId]);
+  if (!rift)
+    return (
+      <main className="page history">
+        <MatchDetail key={open.match.matchId} open={open} catalog={catalog} rank={rank} lp={change?.delta ?? null} lpApprox={change?.approx} onBack={() => onMatch(null)} onPlayer={openPlayer} />
+      </main>
+    );
   return (
-    <main className="page history">
-      <MatchDetail
+    <main className="page history postgame" aria-label={t("tab.history")}>
+      <button ref={back} type="button" className="gd-back pg-back" onClick={() => onMatch(null)}>
+        {t("game.back")}
+      </button>
+      <PostGame
         key={open.match.matchId}
         open={open}
+        // La partie ouverte et ce qui la précède : les suivantes n'existaient pas encore.
+        history={[open.match, ...history.filter((m) => m.matchId !== open.match.matchId && open.match.gameCreation >= m.gameCreation)]}
+        past={history.some((m) => m.gameCreation > open.match.gameCreation)}
         catalog={catalog}
-        rank={(queueId === 420 ? profile?.solo : queueId === 440 ? profile?.flex : null) ?? null}
+        rank={rank}
+        tier={profile?.solo?.tier ?? null}
         lp={change?.delta ?? null}
         lpApprox={change?.approx}
-        onBack={() => onMatch(null)}
-        onPlayer={(id) => {
-          onSearch(id);
-          onNavigate("profile");
-        }}
+        onPlayer={openPlayer}
+        coaching={!inGame(state?.phase)}
+        footer={<MatchCopy open={open} catalog={catalog} />}
       />
     </main>
   );
@@ -78,7 +108,7 @@ function RowsSkeleton({ n }: { n: number }) {
   );
 }
 
-export default function History({ player, catalog, onSearch, onBack, onSettings, onNavigate, match, onMatch }: Props) {
+export default function History({ player, catalog, onSearch, onBack, onSettings, onNavigate, match, onMatch, state }: Props) {
   const puuid = player.status === "ready" ? player.profile?.puuid : undefined;
   // File : demandée à Riot (recharge). Champion et résultat : filtrent les parties déjà chargées.
   const filters = useFilters();
@@ -99,6 +129,15 @@ export default function History({ player, catalog, onSearch, onBack, onSettings,
   const history = usePlayerHistory(puuid ?? "", queue);
   // La suite arrive en défilant ; au-delà de la limite ou après une erreur, c'est au bouton.
   const end = useAutoLoad(history.hasMore && !history.loading && !history.error && history.matches.length < AUTO_LOAD_MAX, history.loadMore);
+
+  // Partie ancienne ouverte : charger ce qui la précède, une page à la fois.
+  const mine = match?.puuid === puuid ? match : null;
+  const before = mine ? history.matches.filter((m) => mine.match.gameCreation > m.gameCreation).length : BEFORE_WANTED;
+  useEffect(() => {
+    if (BEFORE_WANTED > before && history.hasMore && !history.loading && !history.error) history.loadMore();
+    // `loadMore` change à chaque rendu : seuls ces états décident d'une nouvelle page.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [before, history.hasMore, history.loading, history.error]);
 
   // Champion et résultat sont ceux d'un joueur : un autre joueur affiché les remet à zéro.
   const shownPuuid = useRef<string | undefined>(undefined);
@@ -220,7 +259,7 @@ export default function History({ player, catalog, onSearch, onBack, onSettings,
 
   // La liste chargée reste en mémoire pendant qu'une partie est ouverte.
   if (match) {
-    return <Detail open={match} player={player} catalog={catalog} onSearch={onSearch} onNavigate={onNavigate} onMatch={onMatch} />;
+    return <Detail open={match} history={match.puuid === puuid ? history.matches : []} player={player} catalog={catalog} state={state} onSearch={onSearch} onNavigate={onNavigate} onMatch={onMatch} />;
   }
 
   return (

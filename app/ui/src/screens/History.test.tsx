@@ -57,16 +57,68 @@ describe("Historique", () => {
     expect(screen.getAllByText("MVP")).toHaveLength(2);
   });
 
-  it("ouvre le détail d'une partie et revient à la liste sans la recharger", async () => {
+  it("ouvre l'écran d'après-partie d'une partie et revient à la liste sans la recharger", async () => {
     const bridge = await openHistory();
     await screen.findAllByText("Victoire");
+    expect(bridge.getMatchTimeline).not.toHaveBeenCalled();
     await userEvent.click(rows()[0]!);
-    expect(screen.getByRole("region", { name: "Résumé de la partie" })).toHaveTextContent("Lavande");
-    expect(screen.getAllByRole("rowheader")).toHaveLength(10);
+    expect(screen.getByRole("heading", { level: 2, name: "Tableau des scores" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Duel et détails" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Copier en image" })).toBeInTheDocument();
+    expect(bridge.getMatchTimeline).toHaveBeenCalledTimes(1);
+    // Le retour a le focus : Entrée suffit pour revenir.
+    expect(screen.getByRole("button", { name: "← Historique" })).toHaveFocus();
     const calls = bridge.getHistory.mock.calls.length;
-    await userEvent.click(screen.getByRole("button", { name: "← Historique" }));
+    await userEvent.keyboard("{Enter}");
     expect(rows()).toHaveLength(20);
     expect(bridge.getHistory.mock.calls.length).toBe(calls);
+  });
+
+  it("une partie ARAM garde le détail ordinaire", async () => {
+    await openHistory();
+    await screen.findAllByText("Victoire");
+    await userEvent.click(rows().find((r) => r.textContent!.includes("ARAM"))!);
+    expect(screen.getByRole("region", { name: "Résumé de la partie" })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Duel et détails" })).not.toBeInTheDocument();
+  });
+
+  it("mission et moyenne ne regardent que la partie ouverte et celles d'avant", async () => {
+    // Hors partie : pendant une sélection ou une partie, aucun conseil n'est montré.
+    const bridge = fakeBridge({ ...sampleState(), phase: "lobby" });
+    const page = sampleHistory(0, "puuid-me");
+    const base = page.matches[0]!;
+    // Les 6 plus récentes : 12 morts ; les précédentes : 2.
+    const matches = Array.from({ length: 20 }, (_, i) => ({
+      ...base,
+      matchId: `EUW1_${900 - i}`,
+      gameCreation: base.gameCreation - i * 3_600_000,
+      participants: base.participants.map((p) => (p.puuid === "puuid-me" ? { ...p, deaths: i < 6 ? 12 : 2, cs: 400, kills: 20, assists: 20, controlWardsPlaced: 2, visionScore: 90 } : p)),
+    }));
+    bridge.getHistory.mockResolvedValue({ ...page, matches, hasMore: false });
+    await openHistory(bridge);
+    await screen.findAllByText("Victoire");
+    await userEvent.click(rows()[0]!);
+    expect(screen.getByText("Reste sous 7 morts")).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "← Historique" }));
+    await userEvent.click(rows()[6]!);
+    expect(screen.queryByText("Reste sous 7 morts")).not.toBeInTheDocument();
+    expect(screen.getByText("au moment de cette partie")).toBeInTheDocument();
+    expect(screen.getByText("moy. 2")).toBeInTheDocument();
+  });
+
+  it("aucun conseil pendant une partie en cours", async () => {
+    await openHistory(fakeBridge({ ...sampleState(), phase: "inProgress" }));
+    await screen.findAllByText("Victoire");
+    await userEvent.click(rows()[0]!);
+    expect(screen.getByRole("heading", { level: 2, name: "Tableau des scores" })).toBeInTheDocument();
+    expect(screen.queryByRole("heading", { level: 2, name: "Ta prochaine mission" })).not.toBeInTheDocument();
+  });
+
+  it("une partie ancienne fait charger les parties qui la précèdent", async () => {
+    const bridge = await openHistory();
+    await screen.findAllByText("Victoire");
+    await userEvent.click(rows()[19]!);
+    await vi.waitFor(() => expect(bridge.getHistory).toHaveBeenCalledWith("puuid-me", 20, null));
   });
 
   it("au retour, le focus revient sur la partie consultée", async () => {
@@ -84,7 +136,7 @@ describe("Historique", () => {
     await userEvent.click(screen.getByRole("button", { name: "Écran précédent" }));
     expect(rows()).toHaveLength(20);
     await userEvent.click(screen.getByRole("button", { name: "Écran suivant" }));
-    expect(screen.getByRole("region", { name: "Résumé de la partie" })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { level: 2, name: "Tableau des scores" })).toBeInTheDocument();
   });
 
   it("« Charger plus » appends the next page until the end", async () => {
