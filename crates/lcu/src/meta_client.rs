@@ -5,12 +5,13 @@
 //! Errors reuse [`ProfileErrorKind`] (unreachable, unauthorized, timeout,
 //! server...); a `400` (a filter the server does not know) is a `Server` error.
 
+use crate::region;
 use hpl_shared::{
     Bracket, ChampionDetails, ChampionPlayers, ChampionRotation, ChampionSouls, ChampionStats,
     ChampionSynergies, ChampionTrend, CountersResponse, DuoResponse, GameMode, HomeResponse,
     LadderResponse, LiveDetails, LiveGame, LoadingScreen, MatchupsResponse, ModeChampionStats,
-    ModeTierList, PatchChanges, ProfileErrorKind, RankAverages, Role, SeasonImport, SeasonStats,
-    Settings, StudioMetric, StudioResponse, Tier, TierListResponse, API_KEY_HEADER,
+    ModeTierList, PatchChanges, ProfileErrorKind, RankAverages, Region, Role, SeasonImport,
+    SeasonStats, Settings, StudioMetric, StudioResponse, Tier, TierListResponse, API_KEY_HEADER,
 };
 use serde::de::DeserializeOwned;
 use std::sync::{Arc, RwLock};
@@ -91,10 +92,14 @@ impl MetaClient {
         &self,
         segments: &[&str],
         query: &[(&str, Option<&str>)],
-    ) -> Option<(reqwest::Url, String)> {
-        let (base, key) = {
+    ) -> Option<(reqwest::Url, String, Region)> {
+        let (base, key, region) = {
             let s = self.settings.read().unwrap_or_else(|e| e.into_inner());
-            (normalize_server_url(&s.server_url), s.access_key.clone())
+            (
+                normalize_server_url(&s.server_url),
+                s.access_key.clone(),
+                s.region,
+            )
         };
         let mut url = reqwest::Url::parse(&base).ok()?;
         url.path_segments_mut()
@@ -112,7 +117,8 @@ impl MetaClient {
         if url.query() == Some("") {
             url.set_query(None);
         }
-        Some((url, key))
+        region::ask(&mut url, region);
+        Some((url, key, region))
     }
 
     async fn get<T: DeserializeOwned>(
@@ -129,7 +135,7 @@ impl MetaClient {
         segments: &[&str],
         query: &[(&str, Option<&str>)],
     ) -> Result<T, ProfileErrorKind> {
-        let (url, key) = self
+        let (url, key, region) = self
             .url(segments, query)
             .ok_or(ProfileErrorKind::Unreachable)?;
         let read = method == reqwest::Method::GET;
@@ -147,6 +153,9 @@ impl MetaClient {
             transport_kind(&e)
         })?;
         let status = resp.status();
+        if !region::honoured(region, status, resp.headers()) {
+            return Err(ProfileErrorKind::Server);
+        }
         if let (reqwest::StatusCode::NOT_MODIFIED, Some(kept)) = (status, &kept) {
             return decode(&kept.body);
         }

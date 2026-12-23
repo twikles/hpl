@@ -186,6 +186,16 @@ describe("Réglages : jeu", () => {
     expect(bridge.setSettings).toHaveBeenLastCalledWith(sampleSettings({ autoImport: false, importItems: false, flashKey: "D" }));
   });
 
+  it("région : EUW par défaut, Corée au choix", async () => {
+    const bridge = renderSettings();
+    await game();
+    const select = screen.getByLabelText("Région");
+    expect(select).toHaveAttribute("data-value", "euw");
+    expect(optionsOf(select).map((o) => o.textContent)).toEqual(["Europe de l'Ouest (EUW)", "Corée (KR)"]);
+    choose(select, "Corée (KR)");
+    expect(bridge.setSettings).toHaveBeenLastCalledWith(sampleSettings({ region: "kr" }));
+  });
+
   it("« Rang des stats » : Auto par défaut", async () => {
     const bridge = renderSettings();
     await game();

@@ -22,6 +22,7 @@ pub mod overlay;
 pub mod overlay_layout;
 pub mod profile_client;
 pub mod ranked;
+mod region;
 pub mod static_data;
 mod stats_cache;
 pub mod stats_client;

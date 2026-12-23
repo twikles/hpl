@@ -2,9 +2,10 @@
 //! `/v1/history/{puuid}` and `/v1/lp/{puuid}`. Same address and access key as
 //! the stats ([`StatsClient`](crate::StatsClient)), read on every request.
 
+use crate::region;
 use hpl_shared::{
-    HistoryPage, LpHistory, MatchRanks, MatchTimeline, PlayerProfile, ProfileErrorKind, RiotId,
-    Settings, API_KEY_HEADER,
+    HistoryPage, LpHistory, MatchRanks, MatchTimeline, PlayerProfile, ProfileErrorKind, Region,
+    RiotId, Settings, API_KEY_HEADER,
 };
 use serde::de::DeserializeOwned;
 use std::sync::{Arc, RwLock};
@@ -80,10 +81,14 @@ impl ProfileClient {
     }
 
     /// `base` + path segments (percent-encoded) + query.
-    fn url(&self, segments: &[&str], query: &str) -> Option<(reqwest::Url, String)> {
-        let (base, key) = {
+    fn url(&self, segments: &[&str], query: &str) -> Option<(reqwest::Url, String, Region)> {
+        let (base, key, region) = {
             let s = self.settings.read().unwrap_or_else(|e| e.into_inner());
-            (normalize_server_url(&s.server_url), s.access_key.clone())
+            (
+                normalize_server_url(&s.server_url),
+                s.access_key.clone(),
+                s.region,
+            )
         };
         let mut url = reqwest::Url::parse(&base).ok()?;
         url.path_segments_mut()
@@ -93,7 +98,8 @@ impl ProfileClient {
         if !query.is_empty() {
             url.set_query(Some(query));
         }
-        Some((url, key))
+        region::ask(&mut url, region);
+        Some((url, key, region))
     }
 
     async fn get<T: DeserializeOwned>(
@@ -101,7 +107,7 @@ impl ProfileClient {
         segments: &[&str],
         query: &str,
     ) -> Result<T, ProfileErrorKind> {
-        let (url, key) = self
+        let (url, key, region) = self
             .url(segments, query)
             .ok_or(ProfileErrorKind::Unreachable)?;
         let address = url.to_string();
@@ -118,6 +124,9 @@ impl ProfileClient {
             transport_kind(&e)
         })?;
         let status = resp.status();
+        if !region::honoured(region, status, resp.headers()) {
+            return Err(ProfileErrorKind::Server);
+        }
         if let (reqwest::StatusCode::NOT_MODIFIED, Some(kept)) = (status, &kept) {
             return decode(&kept.body);
         }
