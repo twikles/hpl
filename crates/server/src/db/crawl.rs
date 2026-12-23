@@ -138,8 +138,34 @@ impl Repo {
         builds: &[BuildRow],
         banned: &[u32],
     ) -> Result<()> {
+        let none = crate::studio::GameFigures::default();
+        self.insert_match_with_studio(match_id, patch, tier, game_creation, builds, banned, &none)
+    }
+
+    /// [`Repo::insert_match`] that also adds the game to the Data Studio sums,
+    /// in the same transaction and only the first time the match is stored.
+    #[allow(clippy::too_many_arguments)]
+    pub fn insert_match_with_studio(
+        &self,
+        match_id: &str,
+        patch: &str,
+        tier: Tier,
+        game_creation: i64,
+        builds: &[BuildRow],
+        banned: &[u32],
+        studio: &crate::studio::GameFigures,
+    ) -> Result<()> {
         let mut conn = self.lock();
         let tx = conn.transaction()?;
+        // Asked before the upsert: a match stored again adds nothing more.
+        let stored: bool = tx.query_row(
+            "SELECT EXISTS(SELECT 1 FROM matches WHERE match_id = ?1 AND patch IS NOT NULL)",
+            [match_id],
+            |r| r.get(0),
+        )?;
+        if !stored {
+            super::studio::add_figures(&tx, patch, tier.rank(), game_creation, studio)?;
+        }
         tx.execute(
             "INSERT INTO matches(match_id, patch, game_creation, tier_rank) VALUES(?1, ?2, ?3, ?4)
              ON CONFLICT(match_id) DO UPDATE SET
@@ -345,7 +371,8 @@ impl Repo {
             let conn = self.lock();
             let mut st = conn.prepare(
                 "SELECT patch FROM matches WHERE patch IS NOT NULL
-                 UNION SELECT patch FROM builds",
+                 UNION SELECT patch FROM builds
+                 UNION SELECT patch FROM studio_since",
             )?;
             let v = st
                 .query_map([], |r| r.get::<_, String>(0))?
@@ -375,7 +402,13 @@ impl Repo {
                 if last {
                     // Builds left without a match row.
                     tx.execute("DELETE FROM builds WHERE patch = ?1", [p])?;
-                    for table in ["live_picks", "live_bans", "live_duos"] {
+                    for table in [
+                        "live_picks",
+                        "live_bans",
+                        "live_duos",
+                        "studio_sums",
+                        "studio_since",
+                    ] {
                         tx.execute(&format!("DELETE FROM {table} WHERE patch = ?1"), [p])?;
                     }
                 }

@@ -10,6 +10,7 @@ mod open;
 mod player;
 mod season;
 mod stats;
+mod studio;
 mod wire;
 
 use std::sync::{Arc, RwLock};
@@ -96,6 +97,7 @@ pub fn router(deps: AppDeps) -> Router {
         .merge(live::routes())
         .merge(player::routes())
         .merge(season::routes())
+        .merge(studio::routes())
         .route_layer(middleware::from_fn_with_state(
             (deps.clone(), gates),
             require_key,

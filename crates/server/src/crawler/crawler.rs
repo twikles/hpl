@@ -581,8 +581,15 @@ impl<R: RiotApi> Crawler<R> {
         let timeline = self.riot.timeline(id).await?;
         let builds = extract_builds(&m, &timeline, items);
         let created = info["gameCreation"].as_i64().unwrap_or(0);
-        self.repo
-            .insert_match(id, &patch, tier, created, &builds, &banned_champions(info))?;
+        self.repo.insert_match_with_studio(
+            id,
+            &patch,
+            tier,
+            created,
+            &builds,
+            &banned_champions(info),
+            &crate::studio::figures(&m, &timeline),
+        )?;
         if let Some((element, team)) = dragon_soul(&timeline) {
             self.repo.set_match_soul(id, &element, team)?;
         }
@@ -1345,6 +1352,41 @@ mod tests {
         });
         e.crawler.crawl_one_player().await.unwrap();
         assert_eq!(e.repo.match_summary("EUW1_7").unwrap(), None);
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn a_crawled_match_feeds_the_studio_without_another_call() {
+        use hpl_shared::{StudioBy, StudioMetric};
+        let e = env().await;
+        e.repo
+            .upsert_players(&[("p1".into(), "DIAMOND".into())])
+            .unwrap();
+        let mut full: Value =
+            serde_json::from_str(include_str!("../../tests/fixtures/match_full.json")).unwrap();
+        full["metadata"]["matchId"] = json!("EUW1_7");
+        e.fake.with(|s| {
+            s.ids.push_back(Ok(vec!["EUW1_7".into()]));
+            s.matches.insert("EUW1_7".into(), Ok(full));
+        });
+        e.crawler.crawl_one_player().await.unwrap();
+        let patch = e.repo.patches().unwrap().remove(0);
+        let rows = e
+            .repo
+            .studio_sums(
+                &patch,
+                StudioMetric::Kills,
+                StudioBy::Champion,
+                None,
+                (0, 9),
+            )
+            .unwrap();
+        assert!(!rows.is_empty() && rows.iter().all(|r| r.games == 1));
+        let calls = e.fake.calls();
+        assert_eq!(
+            calls.iter().filter(|c| c.contains("EUW1_7")).count(),
+            2,
+            "{calls:?}"
+        );
     }
 
     /// The same database and Riot API, as the process of the next deploy sees them.

@@ -32,6 +32,7 @@ const MIGRATIONS: &[Migration] = &[
     v11_crawler_state,
     v12_match_timelines,
     v13_match_souls,
+    v14_studio,
 ];
 
 /// Latest schema version.
@@ -471,6 +472,26 @@ fn v13_match_souls(conn: &Connection) -> Result<()> {
     Ok(())
 }
 
+/// Data Studio sums (see `db/studio.rs`), filled from the stored builds for the
+/// figures they hold. Only adds tables: older binaries ignore them.
+fn v14_studio(conn: &Connection) -> Result<()> {
+    conn.execute_batch(
+        "CREATE TABLE IF NOT EXISTS studio_sums(
+           metric TEXT NOT NULL, patch TEXT NOT NULL, role TEXT NOT NULL,
+           tier_rank INTEGER NOT NULL, champion_id INTEGER NOT NULL,
+           games INTEGER NOT NULL, total INTEGER NOT NULL, seconds INTEGER NOT NULL,
+           PRIMARY KEY(metric, patch, role, tier_rank, champion_id)
+         ) WITHOUT ROWID;
+         CREATE TABLE IF NOT EXISTS studio_since(
+           patch TEXT NOT NULL, metric TEXT NOT NULL, first_ms INTEGER NOT NULL,
+           PRIMARY KEY(patch, metric)
+         ) WITHOUT ROWID;
+         DELETE FROM schema_compat;
+         INSERT INTO schema_compat VALUES(14, 7);",
+    )?;
+    super::studio::backfill(conn)
+}
+
 /// Takes the database back to before version 10 (tests).
 #[cfg(test)]
 pub(super) fn drop_totals(conn: &Connection) {
@@ -860,6 +881,42 @@ mod tests {
     }
 
     #[test]
+    fn migration_14_fills_the_studio_from_the_stored_builds() {
+        let mut conn = Connection::open_in_memory().unwrap();
+        run_with(&mut conn, &MIGRATIONS[..13]).unwrap();
+        conn.execute_batch(
+            "INSERT INTO matches(match_id, patch, game_creation, tier_rank)
+               VALUES('M1', '26.9', 77, 6);
+             INSERT INTO builds(match_id, patch, champion_id, role, win, primary_style_id,
+               sub_style_id, perk_ids, shard_ids, spells, start_items, core_items,
+               core_times_min, boots, skill_path, skill_max_order, tier_rank, team_id,
+               duration_s, platform, kills)
+               VALUES('M1', '26.9', 1, 'mid', 1, 0, 0, '[]', '[]', '[4,14]', '[]', '[]',
+               '[]', NULL, '[]', '[]', 6, 100, 1800, 'euw1', 3);",
+        )
+        .unwrap();
+        run(&mut conn).unwrap();
+        let kills: (i64, i64, i64) = conn
+            .query_row(
+                "SELECT games, total, seconds FROM studio_sums WHERE metric = 'kills'",
+                [],
+                |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)),
+            )
+            .unwrap();
+        assert_eq!(kills, (1, 3, 1800));
+        let since: i64 = conn
+            .query_row(
+                "SELECT first_ms FROM studio_since WHERE metric = 'kills'",
+                [],
+                |r| r.get(0),
+            )
+            .unwrap();
+        assert_eq!(since, 77);
+        // The previous binary (13 migrations) still starts.
+        run_with(&mut conn, &MIGRATIONS[..13]).unwrap();
+    }
+
+    #[test]
     fn the_previous_binary_still_starts_on_a_v8_database() {
         let mut conn = Connection::open_in_memory().unwrap();
         run(&mut conn).unwrap();
@@ -867,6 +924,7 @@ mod tests {
             .unwrap();
         // The binaries of the previous deliveries know migrations 1 to 10 (the
         // deploy script rolls back to them), 1 to 9 or 1 to 7.
+        run_with(&mut conn, &MIGRATIONS[..13]).unwrap();
         run_with(&mut conn, &MIGRATIONS[..12]).unwrap();
         run_with(&mut conn, &MIGRATIONS[..11]).unwrap();
         run_with(&mut conn, &MIGRATIONS[..10]).unwrap();
@@ -878,7 +936,7 @@ mod tests {
                 Ok((r.get(0)?, r.get(1)?))
             })
             .unwrap();
-        assert_eq!(declared, (13, 7));
+        assert_eq!(declared, (14, 7));
         // Anything older is still refused.
         assert!(run_with(&mut conn, &MIGRATIONS[..6]).is_err());
     }
