@@ -66,10 +66,8 @@ describe("Sélection", () => {
 
   it("shows no-data message and disables import", () => {
     renderApp(sampleState({ stats: null, statsError: "no_data" }));
-    expect(
-      screen.getByText("Pas encore assez de parties pour ce champion sur ce rôle."),
-    ).toBeInTheDocument();
-    expect(importButton()).toBeDisabled();
+    expect(screen.getByText("Pas assez de parties sur ce patch pour ce champion à ce rôle.")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Importer runes, sorts et objets" })).not.toBeInTheDocument();
     expect(screen.getByRole("heading", { name: "Ahri" })).toBeInTheDocument();
   });
 
@@ -213,7 +211,7 @@ describe("Sélection : équipes et estimation", () => {
     renderDraft(inDraft({ draft: sampleDraft({ endsAtMs: Date.now() + 30_000 }) }));
     const timer = await screen.findByRole("timer");
     expect(timer).toHaveTextContent("La partie commence dans");
-    expect(timer).toHaveTextContent(/(29|30) s/);
+    expect(timer).toHaveTextContent(/0:(29|30)/);
   });
 
   it("estimation : winrate moyen des deux équipes, seulement avec assez de champions", async () => {
@@ -308,7 +306,7 @@ describe("Sélection : builds, sorts et objets", () => {
 
 describe("Sélection : places réservées et serveur absent", () => {
   it("l'estimation et la colonne de droite gardent leur place sans données", async () => {
-    renderDraft(inDraft({ stats: null, statsError: "no_data" }), (b) => b.getTierlist.mockResolvedValue(sampleTierlist({ entries: [] })));
+    renderDraft(inDraft({ stats: null, statsError: "unreachable" }), (b) => b.getTierlist.mockResolvedValue(sampleTierlist({ entries: [] })));
     expect(await screen.findByRole("region", { name: "Estimation" })).toHaveTextContent("Pas encore assez de champions pour comparer");
     const right = screen.getByRole("region", { name: "Sorts et objets" });
     expect(right).toHaveTextContent("Sorts");

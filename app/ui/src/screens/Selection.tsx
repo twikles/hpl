@@ -3,8 +3,11 @@ import { useBridge } from "../bridge";
 import Icon from "../components/Icon";
 import EmptyBox from "../components/page/EmptyBox";
 import PageHead from "../components/page/PageHead";
+import Select from "../components/Select";
 import Builds from "../components/selection/Builds";
-import Counters from "../components/selection/Counters";
+import Choice from "../components/selection/Choice";
+import GameIcon from "../components/GameIcon";
+import Counters, { opponentOf, revealed } from "../components/selection/Counters";
 import ImportBar from "../components/selection/ImportBar";
 import Loadout from "../components/selection/Loadout";
 import Runes from "../components/selection/Runes";
@@ -19,6 +22,7 @@ import type { ChampionSummary } from "../generated/ChampionSummary";
 import type { Settings } from "../generated/Settings";
 import { t } from "../i18n";
 import { useFadeOnChange } from "../motion";
+import { championImage, championName } from "../profile-format";
 import { isTransient, useRetry } from "../retry";
 import type { TabProps } from "../tabs";
 
@@ -53,6 +57,7 @@ export default function Selection({ state, player, catalog, onNavigate, onChampi
   const [importFailed, setImportFailed] = useState(false);
   const [kit, setKit] = useState<Ability[]>([]);
   const [details, setDetails] = useState<ChampionDetails | null>(null);
+  const [picked, setPicked] = useState<number | null>(null);
 
   useEffect(() => {
     let alive = true;
@@ -175,8 +180,26 @@ export default function Selection({ state, player, catalog, onNavigate, onChampi
   const selection = state.selection;
   const me = draft?.allies.find((p) => p.me);
   const lane = state.role ?? selection?.role ?? me?.role ?? state.stats?.role ?? null;
-  // Sans voie (ARAM, Arena, URF…), le bloc des contres n'a pas de sens.
-  const counters = draft && !(state.queueId !== null && LANELESS.has(state.queueId)) && (
+  // Sans voie (ARAM, Arena, URF…), ni contres ni écran de choix.
+  const laneless = state.queueId !== null && LANELESS.has(state.queueId);
+  // Pendant les picks, tant que mon champion n'est pas verrouillé.
+  const choosing = draft !== null && !laneless && (draft.phase === "PLANNING" || draft.phase === "BAN_PICK") && !selection?.locked;
+  const noBuild = !choosing && selection !== null && !state.stats && state.statsError === "no_data";
+  const opponents = draft && !laneless ? revealed(draft) : [];
+  const opponent = draft ? opponentOf(draft, entries, lane, picked) : null;
+  const face = (id: number) => <GameIcon src={championImage(catalog, id, "")} fallback={null} />;
+  const versus = selection?.locked && opponents.length > 0 && (
+    <span className="sx-vs">
+      <i aria-hidden="true">{t("draft.vs")}</i>
+      <Select
+        label={t("counters.opponent")}
+        value={opponent === null ? "" : String(opponent)}
+        onChange={(v) => setPicked(Number(v))}
+        options={opponents.map((p) => ({ value: String(p.championId), label: championName(catalog, p.championId, ""), icon: face(p.championId) }))}
+      />
+    </span>
+  );
+  const counters = draft && !laneless && (
     <Counters
       draft={draft}
       catalog={catalog}
@@ -186,6 +209,8 @@ export default function Selection({ state, player, catalog, onNavigate, onChampi
       max={max}
       recent={player.profile?.topChampions ?? NO_CHAMPIONS}
       mine={selection?.locked ? selection.championId : null}
+      picked={picked}
+      onPick={setPicked}
       onOpen={onChampion}
     />
   );
@@ -194,54 +219,81 @@ export default function Selection({ state, player, catalog, onNavigate, onChampi
     <main className="page selection">
       {/* Pas de bandeau de titre ici : toute la hauteur sert à la sélection. */}
       <h1 className="sr-only">{t("tab.selection")}</h1>
-      {draft && <Teams draft={draft} catalog={catalog} entries={entries} loading={loading} axesOf={axesOf} />}
-      <div className="sx-grid">
-        <Builds
-          state={state}
-          selection={selection}
-          catalog={catalog}
-          counters={counters}
-          onRole={(r) => {
-            bridge.setRole(r).catch((err: unknown) => console.error("set_role", err));
-          }}
-          onChoose={(runes, core) => {
-            bridge.chooseBuild(runes, core).catch((err: unknown) => console.error("choose_build", err));
-          }}
-        />
-        <div className="sx-main" ref={mainFade}>
-          {selection ? (
-            <>
-              <ImportBar
-                last={state.lastImport}
-                blocked={!stats}
-                autoImport={settings?.autoImport ?? null}
-                onAutoImport={(autoImport) => save({ autoImport })}
-                importing={importing}
-                failed={importFailed}
-                onImport={onImport}
+      <div className={choosing ? "sx-root choosing" : "sx-root"}>
+        {draft && <Teams draft={draft} catalog={catalog} entries={entries} loading={loading} axesOf={axesOf} />}
+        {choosing ? (
+          <Choice
+            draft={draft}
+            catalog={catalog}
+            entries={entries}
+            loading={loading}
+            lane={lane}
+            tier={tier}
+            max={max}
+            hovered={selection?.championId || null}
+            counters={counters}
+            onOpen={onChampion}
+          />
+        ) : (
+          <div className={noBuild ? "sx-grid no-build" : "sx-grid"}>
+            <Builds
+              state={state}
+              selection={selection}
+              catalog={catalog}
+              counters={counters}
+              versus={versus}
+              onRole={(r) => {
+                bridge.setRole(r).catch((err: unknown) => console.error("set_role", err));
+              }}
+              onChoose={(runes, core) => {
+                bridge.chooseBuild(runes, core).catch((err: unknown) => console.error("choose_build", err));
+              }}
+            />
+            {noBuild ? (
+              <div className="sx-nobuild" role="status">
+                <h2>{t("draft.noBuildTitle")}</h2>
+                <p>{t("draft.noBuildWhy")}</p>
+              </div>
+            ) : (
+              <>
+              <div className="sx-main" ref={mainFade}>
+                {selection ? (
+                  <>
+                    <ImportBar
+                      last={state.lastImport}
+                      blocked={!stats}
+                      autoImport={settings?.autoImport ?? null}
+                      onAutoImport={(autoImport) => save({ autoImport })}
+                      importing={importing}
+                      failed={importFailed}
+                      onImport={onImport}
+                    />
+                    {state.statsCached && (
+                      <p className="banner" role="status">
+                        {t("draft.cached")}
+                      </p>
+                    )}
+                    <Runes state={state} stats={stats} catalog={catalog} kit={kit} onRetry={onImport} />
+                  </>
+                ) : (
+                  <EmptyBox pulse>
+                    <p>{t("selection.choose")}</p>
+                  </EmptyBox>
+                )}
+              </div>
+              <Loadout
+                ref={loadoutFade}
+                state={state}
+                stats={stats}
+                details={details}
+                catalog={catalog}
+                flashKey={settings?.flashKey ?? null}
+                onSwap={() => save({ flashKey: settings?.flashKey === "D" ? "F" : "D" })}
               />
-              {state.statsCached && (
-                <p className="banner" role="status">
-                  {t("draft.cached")}
-                </p>
-              )}
-              <Runes state={state} stats={stats} catalog={catalog} kit={kit} onRetry={onImport} />
-            </>
-          ) : (
-            <EmptyBox pulse>
-              <p>{t("selection.choose")}</p>
-            </EmptyBox>
-          )}
-        </div>
-        <Loadout
-          ref={loadoutFade}
-          state={state}
-          stats={stats}
-          details={details}
-          catalog={catalog}
-          flashKey={settings?.flashKey ?? null}
-          onSwap={() => save({ flashKey: settings?.flashKey === "D" ? "F" : "D" })}
-        />
+              </>
+            )}
+          </div>
+        )}
       </div>
     </main>
   );

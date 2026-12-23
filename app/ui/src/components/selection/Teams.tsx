@@ -43,7 +43,7 @@ function Timer({ draft }: { draft: Draft }) {
       <span>{t(label)}</span>
       {left !== null && (
         <>
-          <strong>{t("draft.seconds", { n: left })}</strong>
+          <strong>{`${Math.floor(left / 60)}:${String(left % 60).padStart(2, "0")}`}</strong>
           <i className="sx-track" aria-hidden="true">
             <b style={{ transform: `scaleX(${total.seconds > 0 ? left / total.seconds : 0})` }} />
           </i>
