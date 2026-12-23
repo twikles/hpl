@@ -30,6 +30,28 @@ import { LADDER_VIEW, TABS, usesCatalog, usesPlayer, type Tab, type TierTab } fr
 const isTft = (queue: number | null | undefined) =>
   queue != null && ((queue >= 1090 && queue <= 1199) || queue === 1210 || queue === 1220);
 
+/** Riot publie une partie avec un peu de retard : on relit une seconde fois après. */
+const PUBLISHED_MS = 120_000;
+
+/** Appelle `read` à la sortie d'une partie, puis une fois encore plus tard. */
+function useAfterGame(state: AppState | null, read: () => void) {
+  const latest = useRef(read);
+  latest.current = read;
+  const playing = state === null || typeof state.phase !== "string" ? null : state.phase === "inProgress";
+  const was = useRef(false);
+  const later = useRef<ReturnType<typeof setTimeout>>(undefined);
+  useEffect(() => {
+    if (playing === null) return;
+    const ended = was.current && !playing;
+    was.current = playing;
+    if (!ended) return;
+    latest.current();
+    clearTimeout(later.current);
+    later.current = setTimeout(() => latest.current(), PUBLISHED_MS);
+  }, [playing]);
+  useEffect(() => () => clearTimeout(later.current), []);
+}
+
 export default function App({ initialTab = "home" }: { initialTab?: Tab }) {
   const base = useBridge();
   // Tous les écrans passent par le pont suivi : la barre du haut sait quand ils attendent.
@@ -184,6 +206,10 @@ function Shell({ initialTab, activity }: { initialTab: Tab; activity: Activity }
     bridge.expire?.();
     setReloads((n) => n + 1);
   };
+  useAfterGame(state, () => {
+    player.refresh?.();
+    accounts.refresh();
+  });
   useMotionLevel(bridge, state?.phase === "inProgress");
   // Les apparitions en cascade ne jouent qu'à l'ouverture d'un écran : ensuite
   // (tri, filtre, rafraîchissement) les lignes arrivent sans bouger.

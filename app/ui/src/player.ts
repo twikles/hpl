@@ -21,6 +21,8 @@ export interface PlayerView {
   profile: PlayerProfile | null;
   error: string;
   reload(): void;
+  /** Relit le même joueur sans rien effacer ni montrer d'attente. */
+  refresh?(): void;
 }
 
 const RETRY_MS = 30_000;
@@ -47,6 +49,7 @@ export function usePlayer(
   const [error, setError] = useState("");
   const [nonce, setNonce] = useState(0);
   const shown = useRef<RiotId | null>(null);
+  const quiet = useRef(false);
 
   useEffect(() => {
     if (!active || account !== undefined) return;
@@ -81,9 +84,13 @@ export function usePlayer(
     let alive = true;
     // Le profil précédent reste visible si c'est le même joueur (rechargement).
     const kept = bridge.peek?.("getProfile", who.gameName, who.tagLine);
+    const silent = quiet.current && sameId(shown.current, who);
+    quiet.current = false;
     if (!sameId(shown.current, who)) setProfile(kept ?? null);
-    setStatus("loading");
-    setError("");
+    if (!silent) {
+      setStatus("loading");
+      setError("");
+    }
     bridge
       .getProfile(who.gameName, who.tagLine)
       .then((p) => {
@@ -94,7 +101,8 @@ export function usePlayer(
       })
       .catch((err: unknown) => {
         console.error("get_profile", err);
-        if (!alive) return;
+        // Relecture discrète ratée : ce qui est affiché reste.
+        if (!alive || silent) return;
         // Serveur injoignable : le profil gardé reste à l'écran.
         if (kept && isTransient(err)) {
           shown.current = who;
@@ -111,6 +119,10 @@ export function usePlayer(
   }, [bridge, active, who, meKnown, friendKey, nonce]);
 
   const reload = useCallback(() => setNonce((n) => n + 1), []);
+  const refresh = useCallback(() => {
+    quiet.current = true;
+    setNonce((n) => n + 1);
+  }, []);
   // Serveur occupé ou plafond atteint : on redemande tout seul, quelques fois.
   const retries = useRef(0);
   useEffect(() => {
@@ -125,7 +137,7 @@ export function usePlayer(
     }, RETRY_MS);
     return () => clearTimeout(timer);
   }, [status, active, reload]);
-  return { me, friend, status, profile, error, reload };
+  return { me, friend, status, profile, error, reload, refresh };
 }
 
 /** Catalogue Data Dragon ; redemandé toutes les 15 s tant qu'il est vide. */
