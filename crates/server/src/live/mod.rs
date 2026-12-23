@@ -15,13 +15,16 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use futures_util::future::BoxFuture;
-use hpl_shared::{LiveBan, LiveDetails, LiveGame, LiveParticipant, MatchRanks, RiotId};
+use hpl_shared::{
+    LiveBan, LiveDetails, LiveGame, LiveParticipant, LoadingScreen, MatchRanks, RiotId,
+};
 
 use crate::riot::client::{CurrentGameDto, LiveApi, PlayerApi, RiotError};
 use cache::BoundedTtl;
 
 pub mod cache;
 
+pub mod loading;
 pub mod players;
 
 use players::{DetailsLimits, DetailsState};
@@ -61,6 +64,8 @@ pub trait LiveQueries: Send + Sync {
     fn presence<'a>(&'a self, puuid: &'a str) -> BoxFuture<'a, Result<Arc<LiveGame>, LiveError>>;
     /// Rank and mastery of the ten players, within the call budget.
     fn details<'a>(&'a self, puuid: &'a str) -> BoxFuture<'a, Result<LiveDetails, LiveError>>;
+    /// Rank and records of the players, for the loading screen.
+    fn loading<'a>(&'a self, puuid: &'a str) -> BoxFuture<'a, Result<LoadingScreen, LiveError>>;
     /// Current rank of the players of a finished game, within the same budget.
     fn ranks<'a>(&'a self, match_id: &'a str, puuids: Vec<String>) -> BoxFuture<'a, MatchRanks>;
 }
@@ -115,6 +120,7 @@ pub struct LiveService<R> {
     /// The same answers, kept [`PRESENCE_TTL`] for friend-list checks only.
     presence: BoundedTtl<Option<LiveGame>>,
     details: DetailsState,
+    loading: loading::LoadingState,
 }
 
 impl<R: LiveApi> LiveService<R> {
@@ -133,6 +139,7 @@ impl<R: LiveApi> LiveService<R> {
             games: BoundedTtl::new(ttl, MAX_CACHED_GAMES),
             presence: BoundedTtl::new(PRESENCE_TTL, MAX_CACHED_GAMES),
             details: DetailsState::new(limits),
+            loading: loading::LoadingState::default(),
         }
     }
 
@@ -206,6 +213,10 @@ impl<R: LiveApi + PlayerApi + 'static> LiveQueries for LiveService<R> {
         Box::pin(LiveService::details(self, puuid))
     }
 
+    fn loading<'a>(&'a self, puuid: &'a str) -> BoxFuture<'a, Result<LoadingScreen, LiveError>> {
+        Box::pin(LiveService::loading(self, puuid))
+    }
+
     fn ranks<'a>(&'a self, match_id: &'a str, puuids: Vec<String>) -> BoxFuture<'a, MatchRanks> {
         Box::pin(async move { self.current_ranks(match_id, &puuids).await })
     }
@@ -233,6 +244,9 @@ mod tests {
                     retry_after: None,
                 }),
             }
+        }
+        async fn ranked_ids_since(&self, _: &str, _: i64) -> Result<Vec<String>, RiotError> {
+            Ok(Vec::new())
         }
         async fn mastery_of(&self, _: &str, _: u32) -> Result<MasteryDto, RiotError> {
             Err(RiotError::Http {
@@ -398,6 +412,9 @@ mod tests {
     impl LiveApi for Arc<Queued> {
         async fn current_game(&self, _: &str) -> Result<CurrentGameDto, RiotError> {
             std::future::pending().await
+        }
+        async fn ranked_ids_since(&self, _: &str, _: i64) -> Result<Vec<String>, RiotError> {
+            Ok(Vec::new())
         }
         async fn mastery_of(&self, _: &str, _: u32) -> Result<MasteryDto, RiotError> {
             std::future::pending().await
