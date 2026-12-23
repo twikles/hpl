@@ -20,26 +20,28 @@ pub fn page_title(champion_name: &str, role: Role) -> String {
     format!("{HPL_PREFIX}{champion_name} {}", role.label_fr())
 }
 
-/// The reason shown next to a failed rune import.
-fn rune_failure(e: &LcuError) -> String {
+/// The reason shown next to a failed import; `refused` names what was sent.
+fn failure(e: &LcuError, refused: &str) -> String {
     match e {
         LcuError::Import(m) if m.starts_with("no free rune page slot") => {
             "aucune place libre : supprime une page de runes dans le client, \
              ou sélectionne une de tes pages pour que HPL la remplace"
                 .into()
         }
-        LcuError::Http(code) => format!("le client League a refusé la page (code {code})"),
+        LcuError::Import(_) => "réponse inattendue du client : rien n'a été écrasé".into(),
+        LcuError::Http(code) => format!("le client League a refusé {refused} (code {code})"),
         LcuError::Net(_) => "le client League n'a pas répondu".into(),
-        other => format!("échec inattendu ({other})"),
+        LcuError::Json(_) => "réponse illisible du client League".into(),
     }
 }
 
-fn part<T, E: std::fmt::Display>(name: &str, r: Result<T, E>) -> PartResult {
+/// Outcome of one part, with the player-facing reason when it failed.
+fn part(name: &str, refused: &str, r: Result<(), LcuError>) -> (PartResult, Option<String>) {
     match r {
-        Ok(_) => PartResult::Ok,
+        Ok(()) => (PartResult::Ok, None),
         Err(e) => {
             tracing::warn!("import {name} failed: {e}");
-            PartResult::Error
+            (PartResult::Error, Some(failure(&e, refused)))
         }
     }
 }
@@ -55,31 +57,31 @@ pub async fn import_all(
     parts: ImportParts,
 ) -> ImportResult {
     let title = page_title(champion_name, stats.role);
-    let mut runes_error = None;
-    let runes = if parts.runes {
+    let skipped = (PartResult::Ok, None);
+    let (runes, runes_error) = if parts.runes {
         let done = import_runes(lcu, &title, &stats.runes.value).await;
-        runes_error = done.as_ref().err().map(rune_failure);
-        part("runes", done)
+        part("runes", "la page", done)
     } else {
-        PartResult::Ok
+        skipped.clone()
     };
-    let spells = if parts.spells {
-        part(
-            "spells",
-            import_spells(lcu, stats.spells.value, flash).await,
-        )
+    let (spells, spells_error) = if parts.spells {
+        let done = import_spells(lcu, stats.spells.value, flash).await;
+        part("spells", "les sorts", done)
     } else {
-        PartResult::Ok
+        skipped.clone()
     };
-    let items = if parts.items {
-        part("items", import_item_set(lcu, &title, stats).await)
+    let (items, items_error) = if parts.items {
+        let done = import_item_set(lcu, &title, stats).await;
+        part("items", "les objets", done)
     } else {
-        PartResult::Ok
+        skipped
     };
     ImportResult {
         runes,
         spells,
         items,
         runes_error,
+        spells_error,
+        items_error,
     }
 }

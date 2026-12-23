@@ -155,6 +155,19 @@ describe("Sélection", () => {
     );
     expect(screen.getByText("runes ✓ · sorts ✓ · objets ✗")).toBeInTheDocument();
   });
+
+  it("says why spells or items were not imported", () => {
+    renderApp(
+      sampleState({
+        lastImport: {
+          atMs: Date.now(),
+          result: { runes: "ok", spells: "error", items: "error", spellsError: "refus A", itemsError: "refus B" },
+        },
+      }),
+    );
+    expect(screen.getByText("Sorts : refus A.")).toBeInTheDocument();
+    expect(screen.getByText("Objets : refus B.")).toBeInTheDocument();
+  });
 });
 
 const inDraft = (over: Partial<AppState> = {}) => sampleState({ draft: sampleDraft(), ...over });

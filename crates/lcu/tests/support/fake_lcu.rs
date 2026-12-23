@@ -48,6 +48,8 @@ pub struct FakeState {
     /// Test knob: `GET /lol-perks/v1/pages` keeps listing deleted pages, like
     /// the client right after a delete.
     pub lagging_delete: bool,
+    /// Test knob: the champ-select selection PATCH answers 500.
+    pub fail_patch_selection: bool,
     pub ghost_pages: Vec<Value>,
     /// Ids received by `PUT /lol-perks/v1/currentpage`, in order.
     pub current_page_puts: Vec<u64>,
@@ -459,6 +461,9 @@ async fn get_session(State(s): State<Shared>) -> Response {
 }
 
 async fn patch_selection(State(s): State<Shared>, Json(body): Json<Value>) -> StatusCode {
+    if lock(&s).fail_patch_selection {
+        return StatusCode::INTERNAL_SERVER_ERROR;
+    }
     lock(&s).my_selection = Some(body);
     StatusCode::NO_CONTENT
 }

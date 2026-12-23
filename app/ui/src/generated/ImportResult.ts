@@ -5,4 +5,12 @@ export type ImportResult = { runes: PartResult, spells: PartResult, items: PartR
 /**
  * Pourquoi les runes ont échoué, en clair pour le joueur.
  */
-runesError?: string, };
+runesError?: string, 
+/**
+ * Idem pour les sorts.
+ */
+spellsError?: string, 
+/**
+ * Idem pour les objets.
+ */
+itemsError?: string, };
