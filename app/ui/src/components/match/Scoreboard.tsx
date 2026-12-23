@@ -179,7 +179,7 @@ function Side({ team, open, catalog, onPlayer, rank }: Props & { team: number })
   );
 }
 
-function Compare({ open }: { open: OpenMatch }) {
+export function Compare({ open }: { open: OpenMatch }) {
   const blue = sideTotals(open.match, 100);
   const red = sideTotals(open.match, 200);
   const cells: [TKey, string, string][] = [
@@ -211,7 +211,6 @@ export default function Scoreboard(props: Props) {
     <>
       <Side {...props} team={100} />
       <Side {...props} team={200} />
-      <Compare open={props.open} />
     </>
   );
 }

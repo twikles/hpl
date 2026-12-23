@@ -9,7 +9,7 @@ import { csPerMin, duration, kdaRatio, queueName, rankLabel, since, thousands, t
 import Loadout from "./Loadout";
 import { hasExtended, killParticipation, sideTotals, UNKNOWN, type OpenMatch } from "./match-data";
 import { champOf, ChampFace, nameOfPlayer, ScoreRing, SpellsRunes } from "./parts";
-import Scoreboard from "./Scoreboard";
+import Scoreboard, { Compare } from "./Scoreboard";
 import StatMatrix from "./StatMatrix";
 
 const TABS = [
@@ -111,6 +111,7 @@ export default function MatchDetail({ open, catalog, rank, lp, onBack, onPlayer 
           </li>
         ))}
       </ul>
+      <Compare open={open} />
       <div className="gd-tabs" role="tablist" aria-label={t("game.tabs")}>
             <Glider />
         {TABS.map(([id, label], i) => (
