@@ -15,7 +15,7 @@ use super::stats::{CrawlSnapshot, HomeCached};
 use super::{ApiError, AppDeps};
 use crate::db::{PatchFigures, Repo};
 use crate::player::service::now_ms;
-use crate::tierlist::{ban_suggestions, compute, compute_with_off_meta};
+use crate::tierlist::{ban_suggestions, compute, compute_with_off_meta, promote_s_plus};
 
 /// Fewest games for a pair to show up as off-meta.
 const OFF_META_MIN: u32 = 10;
@@ -279,20 +279,31 @@ async fn tierlist(
         Some("1") => true,
         Some(_) => return Err(bad()),
     };
-    let key = format!("{current:?}|{wanted:?}|{days:?}|{role:?}|{range:?}|{off_meta}");
+    let s_plus = match q.get("splus").map(String::as_str) {
+        None | Some("0") => false,
+        Some("1") => true,
+        Some(_) => return Err(bad()),
+    };
+    let key = format!("{current:?}|{wanted:?}|{days:?}|{role:?}|{range:?}|{off_meta}|{s_plus}");
     let repo = deps.repo.clone();
     let min_games = deps.cfg.min_games;
     let compute = move || {
         let entries = |cur: &PatchFigures, prev: Option<&PatchFigures>| {
-            if off_meta {
+            let mut out = if off_meta {
                 compute_with_off_meta(cur, prev, min_games, OFF_META_MIN.min(min_games))
             } else {
                 compute(cur, prev, min_games)
+            };
+            if s_plus {
+                promote_s_plus(&mut out);
             }
+            // Filtered here: the lane shares need every lane.
+            out.retain(|e| role.is_none_or(|r| e.role == r));
+            out
         };
         if let Some(days) = days {
             let since = now_ms() - i64::from(days) * 86_400_000;
-            let (figures, first) = repo.period_figures(since, range, role)?;
+            let (figures, first) = repo.period_figures(since, range, None)?;
             // No delta: there is no previous period to compare with.
             return Ok::<_, ApiError>(Some(TierListResponse {
                 entries: entries(&figures, None),
@@ -319,9 +330,9 @@ async fn tierlist(
             },
         };
         let previous = previous_of(&patch, &known);
-        let cur = repo.patch_figures(&patch, range, role)?;
+        let cur = repo.patch_figures(&patch, range, None)?;
         let prev = match &previous {
-            Some(p) => Some(repo.patch_figures(p, range, role)?),
+            Some(p) => Some(repo.patch_figures(p, range, None)?),
             None => None,
         };
         Ok::<_, ApiError>(Some(TierListResponse {
