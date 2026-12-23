@@ -553,7 +553,7 @@ h1, h2, p { margin: 0; }
   padding: 12px 18px;
   border-bottom: 1px solid var(--line);
   font-size: 13px;
-  animation: rise 380ms var(--ease) both;
+  animation: rise 380ms var(--ease) backwards;
   transition: background-color 160ms ease;
 }
 .field:last-child { border-bottom: 0; }
@@ -619,7 +619,7 @@ select.text-input { font-family: inherit; color: inherit; cursor: pointer; }
   padding: 18px;
   background: linear-gradient(180deg, var(--panel2) -60%, var(--panel) 40%);
   box-shadow: var(--card);
-  animation: rise 420ms var(--ease) both;
+  animation: rise 420ms var(--ease) backwards;
 }
 .pcol:nth-child(2) .card { animation-delay: 60ms; }
 .pcol:nth-child(2) .card + .card { animation-delay: 120ms; }
