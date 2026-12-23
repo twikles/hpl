@@ -1,5 +1,6 @@
 import Icon from "../components/Icon";
 import GameIcon from "../components/GameIcon";
+import RoleIcon from "../components/tierlist/RoleIcon";
 import EmptyBox from "../components/page/EmptyBox";
 import PageHead from "../components/page/PageHead";
 import PlayerNoteBox from "../components/notes/PlayerNoteBox";
@@ -10,7 +11,7 @@ import type { Catalog } from "../generated/Catalog";
 import type { LiveDetails } from "../generated/LiveDetails";
 import type { LiveGame } from "../generated/LiveGame";
 import type { LiveParticipant } from "../generated/LiveParticipant";
-import { count } from "../format";
+import { count, ROLE_BUTTONS, ROLE_LABEL } from "../format";
 import { t } from "../i18n";
 import { championImage, championName, profileErrorText, queueName } from "../profile-format";
 import { isTransient, useRetry } from "../retry";
@@ -39,6 +40,12 @@ function Player({ p, details, catalog, onOpen }: { p: LiveParticipant; details: 
       <GameIcon src={img || undefined} fallback={<span className="tl-noimg" aria-hidden="true" />} />
       <span className="live-id">
         <strong>{champ}</strong>
+        {p.role && (
+          <span className="live-role">
+            <RoleIcon role={p.role} />
+            {t("live.role", { role: ROLE_LABEL[p.role] })}
+          </span>
+        )}
         {p.bot ? (
           <span className="muted">{t("live.bot")}</span>
         ) : name ? (
@@ -70,11 +77,15 @@ function Player({ p, details, catalog, onOpen }: { p: LiveParticipant; details: 
 function Team({ id, game, details, catalog, onOpen }: { id: number; game: LiveGame; details: LiveDetails | null; catalog: Catalog | null; onOpen(p: LiveParticipant): void }) {
   const label = id === BLUE ? t("match.blueTeam") : t("match.redTeam");
   const bans = bansOf(game.bans, id);
+  const rank = (p: LiveParticipant) => ROLE_BUTTONS.findIndex((r) => r.role === p.role);
+  const players = team(game.participants, id);
+  // Rangés par voie seulement quand les cinq en ont une.
+  if (players.every((p) => p.role)) players.sort((a, b) => rank(a) - rank(b));
   return (
     <section className={`card live-team ${id === BLUE ? "blue" : "red"}`} aria-label={label}>
       <h2 className="label">{label}</h2>
       <ul className="live-list">
-        {team(game.participants, id).map((p) => (
+        {players.map((p) => (
           <Player key={p.puuid} p={p} details={details} catalog={catalog} onOpen={onOpen} />
         ))}
       </ul>
@@ -201,6 +212,7 @@ export default function Live({ player, catalog, onSearch, onNavigate, onSettings
             {t("live.partial")}
           </p>
         )}
+        {game.participants.some((p) => p.role) && <p className="muted live-guess">{t("live.roleGuess")}</p>}
         <div className="live-teams">
           <Team id={BLUE} game={game} details={details} catalog={catalog} onOpen={open} />
           <Team id={RED} game={game} details={details} catalog={catalog} onOpen={open} />

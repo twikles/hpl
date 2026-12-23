@@ -352,9 +352,19 @@ const demo: Bridge = {
     });
     return wait(start ? 800 : 400, page);
   },
-  getLp: (puuid) => wait(300, puuid === "puuid-me" ? sampleLp(puuid) : { puuid, points: [] }),
-  getMatchTimeline: () => wait(400, sampleTimeline()),
-  getMetPlayers: () => wait(300, { players: [], truncated: false }),
+  getLp: (puuid) =>
+    wait(300, {
+      puuid,
+      points: puuid === "puuid-me" ? sampleLp(puuid).points : [],
+      // LP attribués par le serveur à quelques parties : montrés avec « ≈ ».
+      games: sampleHistory(0, puuid).matches.filter((m) => m.queueId === 420 && !m.remake).map((m) => ({ matchId: m.matchId, delta: m.participants.find((p) => p.puuid === puuid)?.win ? 21 : -17 })),
+    }),
+  getMatchTimeline: () => {
+    const curve = (base: number, swing: number) => Array.from({ length: 29 }, (_, m) => Math.round(m * base + Math.sin(m / 5 + swing) * m * 22));
+    return wait(400, { ...sampleTimeline(), gold: Array.from({ length: 10 }, (_, i) => curve(390, i < 5 ? 0 : 1.6)), xp: Array.from({ length: 10 }, (_, i) => curve(470, i < 5 ? 1 : 2.4)) });
+  },
+  getMetPlayers: (_puuid, others) =>
+    wait(300, { players: others.slice(0, 2).map((puuid, i) => ({ puuid, games: 4 - i * 2, wins: 2, together: 3 - i * 2, togetherWins: 1, lastAt: Date.now() })), truncated: false }),
   getMatchRanks: () => wait(400, sampleMatchRanks()),
   getHome: () => wait(300, sampleHome()),
   getRotation: () => wait(300, sampleRotation()),
@@ -366,7 +376,11 @@ const demo: Bridge = {
   closeWindow: () => Promise.resolve(),
   cancelSeasonImport: () => wait(100, demoSeason(null).import),
   getSeasonStats: (_puuid, queue) => wait(200, demoSeason(queue)),
-  getLiveGame: () => wait(200, sampleLiveGame()),
+  getLiveGame: () => {
+    const game = sampleLiveGame();
+    game.participants.forEach((p, i) => (p.role = (["mid", "adc", "support", "jungle", "top"] as const)[i % 5]));
+    return wait(200, game);
+  },
   getLivePlayers: () => wait(300, sampleLiveDetails()),
   getLeaderboard: () => wait(300, demoLadder()),
   getChampionStats: () => wait(200, sampleStats()),
