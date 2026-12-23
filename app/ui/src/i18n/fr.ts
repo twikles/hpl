@@ -82,6 +82,7 @@ export const fr = {
   // Écran Sélection
   "selection.launch": "Lance League of Legends : HPL se connecte tout seul.",
   "selection.waiting": "En attente d'une sélection de champion…",
+  "selection.reading": "Sélection en cours : lecture des équipes…",
   "champion.aria": "Champion",
   "champion.label": "Champion · {state}",
   "champion.locked": "verrouillé",
@@ -316,6 +317,7 @@ export const fr = {
   "nav.label": "Navigation",
   "nav.section.hpl": "HPL",
   "nav.section.players": "Joueurs",
+  "nav.section.live": "En jeu",
   "nav.section.game": "Partie",
   "nav.collapse": "Replier le menu",
   "nav.expand": "Déplier le menu",
