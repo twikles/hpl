@@ -5,7 +5,7 @@ use hpl_server::config::Config;
 use hpl_server::crawler::crawler::{CrawlCounters, Crawler};
 use hpl_server::db::Repo;
 use hpl_server::ddragon::DDragon;
-use hpl_server::http::{router, AppDeps, StatsService};
+use hpl_server::http::{router_with, AppDeps, StatsService};
 use hpl_server::live::LiveService;
 use hpl_server::player::service::{run_lp_refresher, PlayerService};
 use hpl_server::riot::client::RiotClient;
@@ -13,7 +13,9 @@ use hpl_server::riot::rate_limiter::{Priority, RateLimiter};
 use hpl_server::season::{run_importer, Season, SeasonSettings};
 use hpl_server::shutdown::run_bounded;
 use hpl_shared::CrawlerStatus;
+use tokio::task::JoinHandle;
 use tokio_util::sync::CancellationToken;
+use tracing::Instrument;
 
 /// Resolves on ctrl-c or (unix) SIGTERM.
 async fn shutdown_signal() {
@@ -62,46 +64,53 @@ async fn run_admin(cmd: Result<admin::Command, String>, cfg: Config) -> i32 {
             }
         };
     }
-    let _lock = match admin::lock_db(&cfg.db_path) {
-        Ok(l) => l,
-        Err(e) => {
-            eprintln!("{e}");
-            return 1;
+    // All locked and opened before anything is erased: a deletion that only
+    // reached one region must not look done.
+    let mut repos = Vec::new();
+    for path in admin::databases(&cfg) {
+        let lock = match admin::lock_db(&path) {
+            Ok(l) => l,
+            Err(e) => {
+                eprintln!("{e}");
+                return 1;
+            }
+        };
+        match Repo::open(&path) {
+            Ok(repo) => repos.push((path, repo, lock)),
+            Err(e) => {
+                eprintln!("Impossible d'ouvrir la base {path} : {e}");
+                return 1;
+            }
         }
-    };
-    let repo = match Repo::open(&cfg.db_path) {
-        Ok(r) => r,
-        Err(e) => {
-            eprintln!("Impossible d'ouvrir la base {} : {e}", cfg.db_path);
-            return 1;
-        }
-    };
+    }
     let done = match cmd {
         admin::Command::Invite { .. } => return 0,
-        admin::Command::PurgeAll => repo
-            .purge_all()
-            .map(|()| {
-                println!("Toutes les données issues de Riot sont supprimées.");
-                // The data is gone: a failed VACUUM only leaves the file big.
-                if let Err(e) = repo.vacuum() {
-                    eprintln!("Avertissement : la base n'a pas été compactée ({e}).");
-                }
-            })
-            .map_err(|e| e.to_string()),
+        admin::Command::PurgeAll => repos.iter().try_for_each(|(path, repo, _)| {
+            repo.purge_all().map_err(|e| format!("{path} : {e}"))?;
+            println!("{path} : toutes les données issues de Riot sont supprimées.");
+            // The data is gone: a failed VACUUM only leaves the file big.
+            if let Err(e) = repo.vacuum() {
+                eprintln!("Avertissement : la base n'a pas été compactée ({e}).");
+            }
+            Ok(())
+        }),
         admin::Command::Forget(target) => {
+            // Account-v1 answers for every region from the main routing.
             let riot = RiotClient::new(&cfg, Arc::new(RateLimiter::new(cfg.rate_limits.clone())))
                 .with_priority(Priority::Interactive);
             match admin::resolve(&target, &riot).await {
-                Ok(puuid) => admin::forget(&repo, &puuid).map(|r| {
+                Ok(puuid) => repos.iter().try_for_each(|(path, repo, _)| {
+                    let r = admin::forget(repo, &puuid)?;
                     println!(
-                        "Supprimé : {} partie(s) résumée(s), {} relevé(s) de LP, {} suivi(s), {} file du crawler, {} ligne(s) et {} nom(s) de classement. Le joueur est mis sur la liste d'exclusion.",
+                        "{path} : {} partie(s) résumée(s), {} relevé(s) de LP, {} suivi(s), {} file du crawler, {} ligne(s) et {} nom(s) de classement supprimés. Le joueur est mis sur la liste d'exclusion.",
                         r.summaries,
                         r.lp_snapshots,
                         r.tracked,
                         r.crawl_queue,
                         r.ladder_entries,
                         r.ladder_names
-                    )
+                    );
+                    Ok(())
                 }),
                 Err(e) => Err(e),
             }
@@ -129,6 +138,97 @@ fn main() {
     };
     run_bounded(rt, serve(), EXIT_GRACE);
 }
+
+/// Everything one region needs: its database, its own Riot limiter (quotas are
+/// counted per region), its services and its background tasks.
+fn start_region(
+    cfg: Config,
+    repo: Arc<Repo>,
+    ddragon: Arc<DDragon>,
+    cancel: &CancellationToken,
+) -> (AppDeps, Vec<JoinHandle<()>>) {
+    let span = tracing::Span::current();
+    let spawn = |task| tokio::spawn(Instrument::instrument(task, span.clone()));
+    let stats = Arc::new(StatsService::new(
+        repo.clone(),
+        ddragon.clone(),
+        cfg.min_games,
+    ));
+    // One limiter for the key in this region: players' requests (interactive)
+    // go ahead of the crawler and of the LP refresh (background).
+    let limiter = Arc::new(RateLimiter::new(cfg.rate_limits.clone()));
+    let players = Arc::new(PlayerService::new(
+        RiotClient::new(&cfg, limiter.clone()).with_priority(Priority::Interactive),
+        repo.clone(),
+    ));
+    let rotation = Arc::new(hpl_server::rotation::RotationService::new(RiotClient::new(
+        &cfg,
+        limiter.clone(),
+    )));
+    let mut tasks = vec![spawn(Box::pin(run_lp_refresher(
+        RiotClient::new(&cfg, limiter.clone()),
+        repo.clone(),
+        cfg.summary_keep_days,
+        cancel.clone(),
+    )) as Task)];
+    let mut crawl_counters = Arc::new(CrawlCounters::default());
+    let crawler_status = if cfg.crawler_enabled {
+        tasks.push(spawn(Box::pin(hpl_server::ladder::run_ladder_refresher(
+            RiotClient::new(&cfg, limiter.clone()),
+            repo.clone(),
+            cancel.clone(),
+        ))));
+        let riot = RiotClient::new(&cfg, limiter.clone());
+        let crawler = Crawler::new(riot, repo.clone(), ddragon.clone(), cfg.clone());
+        let status = crawler.status_handle();
+        crawl_counters = crawler.counters_handle();
+        tasks.push(spawn(Box::pin(crawler.run(cancel.clone()))));
+        status
+    } else {
+        tracing::info!("crawler désactivé");
+        Arc::new(RwLock::new(CrawlerStatus::Idle))
+    };
+
+    let live = Arc::new(
+        LiveService::new(
+            RiotClient::new(&cfg, limiter.clone()).with_priority(Priority::Interactive),
+        )
+        // Friend-list checks are automatic: they wait behind the players.
+        .with_background(RiotClient::new(&cfg, limiter.clone()))
+        .with_repo(repo.clone()),
+    );
+    let season = Arc::new(Season::new(
+        repo.clone(),
+        SeasonSettings {
+            start_s: cfg.season_start_s,
+            max_players: cfg.season_max_players,
+            max_games: cfg.season_max_games,
+        },
+    ));
+    // Bulk priority: players' requests go first, and the crawler keeps most
+    // of the background share while the import runs.
+    tasks.push(spawn(Box::pin(run_importer(
+        RiotClient::new(&cfg, limiter.clone()).with_priority(Priority::Bulk),
+        season.clone(),
+        cancel.clone(),
+    ))));
+    let deps = AppDeps {
+        stats,
+        repo,
+        ddragon,
+        crawler_status,
+        crawl_counters,
+        limiter,
+        cfg: Arc::new(cfg),
+        players,
+        rotation,
+        live,
+        season,
+    };
+    (deps, tasks)
+}
+
+type Task = std::pin::Pin<Box<dyn std::future::Future<Output = ()> + Send>>;
 
 async fn serve() {
     tracing_subscriber::fmt()
@@ -170,88 +270,34 @@ async fn serve() {
         }
     };
     let ddragon = Arc::new(DDragon::new(None));
-    let stats = Arc::new(StatsService::new(
-        repo.clone(),
-        ddragon.clone(),
-        cfg.min_games,
-    ));
-
     let cancel = CancellationToken::new();
-    // One limiter for the whole Riot key: players' requests (interactive)
-    // go ahead of the crawler and of the LP refresh (background).
-    let limiter = Arc::new(RateLimiter::new(cfg.rate_limits.clone()));
-    let players = Arc::new(PlayerService::new(
-        RiotClient::new(&cfg, limiter.clone()).with_priority(Priority::Interactive),
-        repo.clone(),
-    ));
-    let rotation = Arc::new(hpl_server::rotation::RotationService::new(RiotClient::new(
-        &cfg,
-        limiter.clone(),
-    )));
-    let lp_task = tokio::spawn(run_lp_refresher(
-        RiotClient::new(&cfg, limiter.clone()),
-        repo.clone(),
-        cfg.summary_keep_days,
-        cancel.clone(),
-    ));
-    let ladder_task = cfg.crawler_enabled.then(|| {
-        tokio::spawn(hpl_server::ladder::run_ladder_refresher(
-            RiotClient::new(&cfg, limiter.clone()),
-            repo.clone(),
-            cancel.clone(),
-        ))
-    });
-    let mut crawler_task = None;
-    let mut crawl_counters = Arc::new(CrawlCounters::default());
-    let crawler_status = if cfg.crawler_enabled {
-        let riot = RiotClient::new(&cfg, limiter.clone());
-        let crawler = Crawler::new(riot, repo.clone(), ddragon.clone(), cfg.clone());
-        let status = crawler.status_handle();
-        crawl_counters = crawler.counters_handle();
-        crawler_task = Some(tokio::spawn(crawler.run(cancel.clone())));
-        status
-    } else {
-        tracing::info!("crawler désactivé (CRAWLER_ENABLED=false)");
-        Arc::new(RwLock::new(CrawlerStatus::Idle))
-    };
-
-    let live = Arc::new(
-        LiveService::new(
-            RiotClient::new(&cfg, limiter.clone()).with_priority(Priority::Interactive),
-        )
-        // Friend-list checks are automatic: they wait behind the players.
-        .with_background(RiotClient::new(&cfg, limiter.clone()))
-        .with_repo(repo.clone()),
-    );
-    let season = Arc::new(Season::new(
-        repo.clone(),
-        SeasonSettings {
-            start_s: cfg.season_start_s,
-            max_players: cfg.season_max_players,
-            max_games: cfg.season_max_games,
-        },
-    ));
-    // Bulk priority: players' requests go first, and the crawler keeps most
-    // of the background share while the import runs.
-    let season_task = tokio::spawn(run_importer(
-        RiotClient::new(&cfg, limiter.clone()).with_priority(Priority::Bulk),
-        season.clone(),
-        cancel.clone(),
-    ));
     let port = cfg.port;
-    let app = router(AppDeps {
-        stats,
-        repo,
-        ddragon,
-        crawler_status,
-        crawl_counters,
-        limiter,
-        cfg: Arc::new(cfg),
-        players,
-        rotation,
-        live,
-        season,
+    // Korea is optional: if its database cannot be used, EUW still starts.
+    let korea_cfg = cfg.korea();
+    let (euw, mut tasks) = start_region(cfg, repo, ddragon.clone(), &cancel);
+    let korea = korea_cfg.and_then(|kr| {
+        let lock = admin::lock_db(&kr.db_path);
+        let opened = lock.and_then(|lock| {
+            let repo = Repo::open(&kr.db_path).map_err(|e| e.to_string())?;
+            Ok((repo, lock))
+        });
+        match opened {
+            Ok((repo, lock)) => {
+                let _region = tracing::info_span!("region", name = "kr").entered();
+                tracing::info!("Corée servie, base {}", kr.db_path);
+                let (deps, more) = start_region(kr, Arc::new(repo), ddragon.clone(), &cancel);
+                tasks.extend(more);
+                Some((deps, lock))
+            }
+            Err(e) => {
+                tracing::error!("Corée non servie, base {} inutilisable : {e}", kr.db_path);
+                None
+            }
+        }
     });
+    // Held, like the main lock, until the end.
+    let (korea, _korea_lock) = korea.map_or((None, None), |(deps, lock)| (Some(deps), lock));
+    let app = router_with(euw, korea);
     let listener = match tokio::net::TcpListener::bind(("0.0.0.0", port)).await {
         Ok(l) => l,
         Err(e) => {
@@ -274,14 +320,9 @@ async fn serve() {
             tracing::error!("erreur serveur HTTP : {e}");
         }
         cancel.cancel();
-        if let Some(t) = crawler_task {
-            let _ = t.await;
+        for task in tasks {
+            let _ = task.await;
         }
-        if let Some(t) = ladder_task {
-            let _ = t.await;
-        }
-        let _ = lp_task.await;
-        let _ = season_task.await;
     };
     let deadline = async {
         cancel.cancelled().await;

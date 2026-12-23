@@ -90,6 +90,8 @@ Valeurs possibles de `crawler.status` dans `/v1/meta` : `"ok"`, `"auth_error"` (
 
 Les variables (`PLATFORM`, `REGIONAL`, `MIN_GAMES`, `RATE_LIMITS`, `ACCESS_KEYS`, `CRAWLER_ENABLED`, …) sont documentées dans `.env.example`. Si `ACCESS_KEYS` n'est pas vide, les requêtes doivent envoyer l'en-tête `x-hpl-key`.
 
+**Régions.** Le serveur sert la région de `PLATFORM` (EUW) et la Corée : `?region=euw|kr` sur toute route `/v1` (absent = EUW). Riot compte ses limites par région : la Corée a son limiteur, sa collecte et sa base (`hpl-kr.db`), et la base EUW n'est pas migrée. `KR_CRAWLER_ENABLED=false` arrête la collecte coréenne, `KR_ENABLED=false` ne la sert plus (réponse 503 `region_unavailable`). `forget` et `purge-all` agissent sur les deux bases.
+
 Avec `OPEN_ACCESS=true`, une requête sans clé (ou avec une clé inconnue) est servie elle aussi, avec toutes les fonctions, dans les plafonds `ANON_*` de `.env.example` ; les porteurs d'une clé n'y sont pas soumis et ne sont pas mis en attente derrière elle. Au-delà d'un plafond : 429, ou 503 `rate_limited` pour le budget Riot. Les compteurs du crawler ne sont montrés qu'aux porteurs d'une clé. Les limites par adresse supposent un relais qui pose `X-Forwarded-For` (Tailscale Funnel) : sans lui l'en-tête se falsifie et seuls les plafonds globaux tiennent.
 
 ## Sur Windows (Docker Desktop)

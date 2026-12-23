@@ -53,6 +53,7 @@ export function cachedBridge(base: Bridge, storage: Storage = localStorage, now:
   // Change à chaque effacement : une réponse partie avant n'est pas écrite après.
   let generation = 0;
   let accessKey: string | null = null;
+  let region: string | null = null;
   // Réponses à redemander même récentes (« Recharger l'écran »).
   const expired = new Set<string>();
 
@@ -105,10 +106,14 @@ export function cachedBridge(base: Bridge, storage: Storage = localStorage, now:
     }
   };
 
-  const useServer = (url: string, key: string) => {
-    if (accessKey !== null && accessKey !== key) clear();
+  // L'adresse telle que les réponses sont rangées ; l'EUW garde celles d'avant les régions.
+  const serverOf = (url: string, of: string) => (of === "kr" ? `${clean(url)}#kr` : clean(url));
+  const useServer = (url: string, key: string, of: string) => {
+    // Une réponse de l'autre région encore en route ne doit pas être écrite.
+    if ((accessKey !== null && accessKey !== key) || (region !== null && region !== of)) clear();
     accessKey = key;
-    storage.setItem(SERVER, clean(url));
+    region = of;
+    storage.setItem(SERVER, serverOf(url, of));
   };
   const keyOf = (server: string, method: string, args: unknown[]) => JSON.stringify([server, method, ...args]);
 
@@ -122,8 +127,8 @@ export function cachedBridge(base: Bridge, storage: Storage = localStorage, now:
       // Relu à chaque fois : l'adresse peut changer sans passer par les réglages (invitation).
       const settings = await base.getSettings().catch(() => null);
       if (!settings?.serverUrl) return ask();
-      const key = keyOf(clean(settings.serverUrl), method, args);
-      if (started === generation) useServer(settings.serverUrl, settings.accessKey);
+      const key = keyOf(serverOf(settings.serverUrl, settings.region), method, args);
+      if (started === generation) useServer(settings.serverUrl, settings.accessKey, settings.region);
       const kept = read(key);
       if (kept && !expired.has(key) && now() - kept.at < KEPT[method]) return kept.data;
       const asked = generation;
@@ -161,7 +166,7 @@ export function cachedBridge(base: Bridge, storage: Storage = localStorage, now:
     },
     setSettings: async (next) => {
       await base.setSettings(next);
-      useServer(next.serverUrl, next.accessKey);
+      useServer(next.serverUrl, next.accessKey, next.region);
     },
     resetLocalData: async () => {
       await base.resetLocalData();

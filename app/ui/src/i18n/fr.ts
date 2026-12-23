@@ -297,6 +297,10 @@ export const fr = {
   "settings.bracketAuto": "Auto",
   "settings.current": "Stats en cours",
   "settings.currentValue": "patch {patch} · EUW · {bracket}",
+  "settings.region": "Région",
+  "settings.regionHelp": "Statistiques, profils et parties en direct de cette région. La Corée demande un serveur à jour.",
+  "settings.regionEuw": "Europe de l'Ouest (EUW)",
+  "settings.regionKr": "Corée (KR)",
   "settings.bracketTitle":
     "Auto : ton rang en solo/duo et le rang juste au-dessus (ex. Argent–Or ; Diamant+ et Maître+ en haut ; Tous si non classé)",
   "settings.startup": "Lancer au démarrage de Windows",

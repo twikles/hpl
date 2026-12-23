@@ -9,7 +9,7 @@ use axum::extract::{Query, State};
 use axum::response::{IntoResponse, Response};
 use axum::routing::get;
 use axum::{Extension, Json, Router};
-use hpl_shared::{ChampionPlayers, LadderQueue, LadderResponse, Role};
+use hpl_shared::{ChampionPlayers, LadderQueue, LadderResponse, Region, Role};
 
 use super::{ApiError, AppDeps};
 use crate::ladder::{build_response, LIMIT_DEFAULT, LIMIT_MAX, OFFSET_MAX};
@@ -54,11 +54,12 @@ async fn leaderboard(
         None => LadderQueue::Solo,
         Some(s) => LadderQueue::parse(s).ok_or_else(bad)?,
     };
-    // One region for now: the platform this server crawls.
+    // `region` already chose these dependencies (see `region.rs`): it only
+    // has to name the platform they crawl.
     let region = deps.cfg.platform.clone();
-    if q.get("region")
-        .is_some_and(|r| !r.eq_ignore_ascii_case(&region))
-    {
+    if q.get("region").is_some_and(|r| {
+        !r.eq_ignore_ascii_case(&region) && Region::parse(r) != Region::parse(&region)
+    }) {
         return Err(bad());
     }
     let role = match q.get("role") {
