@@ -115,6 +115,13 @@ describe("duo table", () => {
   });
 });
 
+describe("champion page", () => {
+  it("draws the tier badge as the shield of the tier list, everywhere", () => {
+    expect(rules(".tl-grade")).toContain("polygon(0 0, 100% 0, 100% 64%, 50% 100%, 0 64%)");
+    expect(rules(".tl-grade")).not.toContain("50% 0, 100% 24%");
+  });
+});
+
 describe("content security policy", () => {
   it("lets the ward pictures of the local client through, without a new host", () => {
     expect(tauriConf).toContain("img-src 'self' data: https://ddragon.leagueoflegends.com;");

@@ -213,7 +213,8 @@ export default function Champion({ state, catalog, championId, onNavigate, onCha
             </div>
             <span className="cp-patch">{t("champpage.patchChip", { patch: load.data.patch })}</span>
             <button type="button" className="cp-versus" aria-label={t("champpage.pickOpponent")} aria-expanded={finder} onClick={() => setFinder(!finder)}>
-              {chosen && championImage(catalog, chosen.opponentId, "") ? <img src={championImage(catalog, chosen.opponentId, "")!} alt="" /> : "?"}
+              {chosen && championImage(catalog, chosen.opponentId, "") && <img src={championImage(catalog, chosen.opponentId, "")!} alt="" />}
+              {t("champpage.opponent")}
             </button>
             {finder && (
               <div className="cp-finder" role="dialog" aria-label={t("champpage.opponents")} onKeyDown={(e) => e.key === "Escape" && setFinder(false)}>
