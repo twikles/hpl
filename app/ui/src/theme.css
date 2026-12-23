@@ -3136,3 +3136,10 @@ button.pch-name:hover { color: var(--acc); }
 .sx-center .sx-shard-row .sx-rune img { width: max(14px, calc(22 * var(--d))); height: max(14px, calc(22 * var(--d))); }
 .sx-grid > .sx-main { gap: 0; padding: 0; }
 .sx-main > .banner { margin: 6px 12px 0; }
+
+/* Récap : un point à travailler */
+.progress { display: flex; flex-direction: column; gap: 8px; align-items: flex-start; }
+.progress h3 { margin: 8px 0 0; }
+.progress-main { font-size: 18px; font-weight: 600; }
+.progress-others { list-style: none; margin: 0; padding: 0; align-self: stretch; display: flex; flex-direction: column; gap: 6px; }
+.progress-others li { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; }
