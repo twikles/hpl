@@ -1,3 +1,4 @@
+import type { Role } from "../../generated/Role";
 import type { Catalog } from "../../generated/Catalog";
 import { count, pct, ROLE_LABEL, toned } from "../../format";
 import { t, type TKey } from "../../i18n";
@@ -25,7 +26,7 @@ interface Props {
   onSort(key: SortKey, dir: SortDir): void;
   /** Le patch précédent existe : sinon aucun écart n'est affiché. */
   hasPrevious: boolean;
-  onChampion(id: number): void;
+  onChampion(id: number, role: Role): void;
 }
 
 function Delta({ value, games }: { value: number | null | undefined; games: number }) {
@@ -76,7 +77,7 @@ export default function TierTable({ rows, catalog, sort, onSort, hasPrevious, on
             const img = championImage(catalog, e.championId, "");
             return (
               // Toute la ligne ouvre la page ; le bouton du nom sert au clavier.
-              <tr key={`${e.championId}-${e.role}`} className={e.offMeta ? "off" : undefined} onClick={() => onChampion(e.championId)}>
+              <tr key={`${e.championId}-${e.role}`} className={e.offMeta ? "off" : undefined} onClick={() => onChampion(e.championId, e.role)}>
                 <td className="c-rank">{rank}</td>
                 <th scope="row" className="c-champ">
                   {img ? <img src={img} alt="" width="52" height="29" /> : <span className="tl-noimg" aria-hidden="true" />}
