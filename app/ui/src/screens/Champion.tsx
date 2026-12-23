@@ -7,6 +7,7 @@ import { useBridge } from "../bridge";
 import BuildSection from "../components/champion/BuildSection";
 import { ByDuration, Daily } from "../components/champion/Curves";
 import Souls from "../components/champion/Souls";
+import TopPlayers from "../components/champion/TopPlayers";
 import Matchups, { edge, isAllRanks, stepNote, tooFew } from "../components/champion/Matchups";
 import { Averages, Tables } from "../components/champion/Tables";
 import { statLabel } from "../components/home/stat-labels";
@@ -20,6 +21,7 @@ import type { Ability } from "../generated/Ability";
 import type { Bracket } from "../generated/Bracket";
 import type { ChampionChange } from "../generated/ChampionChange";
 import type { ChampionDetails } from "../generated/ChampionDetails";
+import type { ChampionPlayers } from "../generated/ChampionPlayers";
 import type { ChampionSouls } from "../generated/ChampionSouls";
 import type { ChampionStats } from "../generated/ChampionStats";
 import type { ChampionSynergies } from "../generated/ChampionSynergies";
@@ -63,7 +65,7 @@ function useFetched<T>(run: (() => Promise<T>) | null, deps: readonly unknown[],
 }
 
 /** Page d'un champion : identité, filtres, chiffres, build, duels, courbes et tableaux. */
-export default function Champion({ state, catalog, championId, championRole, fromSelection, onNavigate, onChampion }: TabProps) {
+export default function Champion({ state, catalog, championId, championRole, fromSelection, onNavigate, onChampion, onSearch, onOtps }: TabProps) {
   const bridge = useBridge();
   const [load, setLoad] = useState<Load>({ status: "loading" });
   const [changes, setChanges] = useState<{ patch: string; change: ChampionChange | null } | null>(null);
@@ -125,6 +127,12 @@ export default function Champion({ state, catalog, championId, championRole, fro
     on === null ? null : () => bridge.getChampionSouls(on, role, tier, max).catch((err: unknown) => (err === "not_found" ? "none" : Promise.reject(err))),
     at,
     () => bridge.peek?.("getChampionSouls", on!, role, tier, max),
+  );
+  // Tous rôles et tous rangs : la liste ne dépend que du champion.
+  const players = useFetched<ChampionPlayers | "old">(
+    on === null ? null : () => bridge.getChampionPlayers(on, 5).catch((err: unknown) => (err === "not_found" ? "old" : Promise.reject(err))),
+    [championId],
+    () => bridge.peek?.("getChampionPlayers", on!, 5),
   );
   const kit = useFetched<Ability[]>(championId === null ? null : () => bridge.getChampionKit(championId), [championId]);
   // Autre rôle ou autre build : la partie « build » arrive en fondu.
@@ -304,6 +312,17 @@ export default function Champion({ state, catalog, championId, championRole, fro
           )}
 
           {role !== null && <Souls data={souls} />}
+          {role !== null && (
+            <TopPlayers
+              data={players}
+              catalog={catalog}
+              onOpen={(gameName, tagLine) => {
+                onSearch({ gameName, tagLine });
+                onNavigate("profile");
+              }}
+              onAll={() => onOtps?.(championId)}
+            />
+          )}
         </>
       )}
 
