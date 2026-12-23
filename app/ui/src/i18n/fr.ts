@@ -1618,4 +1618,10 @@ export const fr = {
   "accounts.games": "Dernières parties",
   "accounts.winRate": "Winrate",
   "accounts.total": "Total",
+  "game.vs.toggle": "Écart à la moyenne",
+  "game.vs.help": "Chaque chiffre comparé à la moyenne des autres parties récentes de ce joueur",
+  "game.vs.over": "sur {n} parties",
+  "game.vs.perMin": "par minute",
+  "game.vs.few": "Pas assez de parties pour une moyenne",
+  "game.vs.failed": "Historique indisponible",
 } as const;

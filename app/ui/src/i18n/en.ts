@@ -1600,4 +1600,10 @@ export const en: Record<keyof typeof fr, string> = {
   "accounts.games": "Recent games",
   "accounts.winRate": "Win rate",
   "accounts.total": "Total",
+  "game.vs.toggle": "Versus average",
+  "game.vs.help": "Each figure compared with this player's other recent games",
+  "game.vs.over": "over {n} games",
+  "game.vs.perMin": "per minute",
+  "game.vs.few": "Not enough games for an average",
+  "game.vs.failed": "History unavailable",
 };
