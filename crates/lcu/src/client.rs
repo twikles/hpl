@@ -55,6 +55,9 @@ impl LcuClient {
         let http = reqwest::Client::builder()
             .danger_accept_invalid_certs(true)
             .no_proxy()
+            // Local: nothing to gain from compression.
+            .no_gzip()
+            .no_brotli()
             .timeout(timeout)
             .connect_timeout(connect_timeout)
             .build()

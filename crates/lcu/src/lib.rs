@@ -6,6 +6,7 @@ pub mod collection;
 pub mod connection;
 pub mod credentials;
 pub mod end_of_game;
+mod etags;
 pub mod friends;
 pub mod gameflow;
 pub mod importer;
