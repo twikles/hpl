@@ -305,3 +305,20 @@ describe("Historique : la suite arrive en défilant", () => {
     expect(pages(bridge)).toEqual([0, 20, 20]);
   });
 });
+
+describe("Historique : clavier", () => {
+  it("« Charger plus » garde le focus pendant le chargement et ne demande rien de plus", async () => {
+    const bridge = await openHistory();
+    await screen.findAllByText("Victoire");
+    const button = screen.getByRole("button", { name: "Charger plus" });
+    bridge.getHistory.mockReturnValue(new Promise(() => {}));
+    await userEvent.click(button);
+    const calls = bridge.getHistory.mock.calls.length;
+    expect(button).toHaveAccessibleName("Chargement…");
+    expect(button).toHaveAttribute("aria-disabled", "true");
+    expect(button).toBeEnabled();
+    expect(button).toHaveFocus();
+    await userEvent.click(button);
+    expect(bridge.getHistory.mock.calls.length).toBe(calls);
+  });
+});
