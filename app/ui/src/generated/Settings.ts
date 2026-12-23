@@ -2,6 +2,7 @@
 import type { Bracket } from "./Bracket";
 import type { ChampionPool } from "./ChampionPool";
 import type { FlashKey } from "./FlashKey";
+import type { Language } from "./Language";
 import type { LinkedAccount } from "./LinkedAccount";
 import type { RiotId } from "./RiotId";
 
@@ -52,6 +53,10 @@ closeToTray: boolean,
  * Onglet affiché à l'ouverture (identifiant du menu).
  */
 startTab: string, 
+/**
+ * Langue de l'application. Absent des réglages anciens (= français).
+ */
+language: Language, 
 /**
  * Overlay en jeu (objets et contres). Désactivé par défaut.
  */

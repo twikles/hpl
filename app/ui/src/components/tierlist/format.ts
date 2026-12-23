@@ -1,5 +1,6 @@
 import type { Role } from "../../generated/Role";
 import type { TierEntry } from "../../generated/TierEntry";
+import { LANG, LOCALE } from "../../i18n";
 
 export type SortKey = "rank" | "champion" | "grade" | "winRate" | "pickRate" | "banRate" | "games";
 export type SortDir = "asc" | "desc";
@@ -15,7 +16,7 @@ export interface Row {
 
 /** Minuscules sans accents : `Cho'Gath` → `cho'gath`, `Évelynn` → `evelynn`. */
 export function fold(s: string): string {
-  return s.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLocaleLowerCase("fr-FR");
+  return s.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLocaleLowerCase(LOCALE);
 }
 
 /** % de jeu de chaque couple champion/voie parmi les parties du champion (toutes voies de la réponse). */
@@ -67,7 +68,7 @@ const VALUE: Record<Exclude<SortKey, "champion">, (r: Row) => number> = {
 export function sortRows(rows: readonly Row[], key: SortKey, dir: SortDir): Row[] {
   const sign = dir === "asc" ? 1 : -1;
   const out = rows.slice();
-  if (key === "champion") return out.sort((a, b) => sign * a.name.localeCompare(b.name, "fr"));
+  if (key === "champion") return out.sort((a, b) => sign * a.name.localeCompare(b.name, LANG));
   const val = VALUE[key];
   return out.sort((a, b) => sign * (val(a) - val(b)) || a.rank - b.rank);
 }

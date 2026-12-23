@@ -5,7 +5,7 @@ import type { Catalog } from "../../generated/Catalog";
 import type { PlayerProfile } from "../../generated/PlayerProfile";
 import type { RiotId } from "../../generated/RiotId";
 import type { Role } from "../../generated/Role";
-import { t, type TKey } from "../../i18n";
+import { t, type TKey, numberFormat } from "../../i18n";
 import { championName, profileIconUrl, since, thousands } from "../../profile-format";
 import GameIcon from "../GameIcon";
 import Lens from "../lens/Lens";
@@ -35,7 +35,7 @@ const RECORD: Record<RecordId, TKey> = {
   csMin: "profile.record.csMin",
   vision: "profile.record.vision",
 };
-const one = new Intl.NumberFormat("fr-FR", { maximumFractionDigits: 1 });
+const one = numberFormat({ maximumFractionDigits: 1 });
 
 export type ProfileTab = "overview" | "champions" | "lens";
 

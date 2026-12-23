@@ -1,7 +1,7 @@
-//! Data Dragon static data (fr_FR): champion, rune, item and summoner spell
+//! Data Dragon static data (fr_FR or en_US): champion, rune, item and summoner spell
 //! names and image URLs.
 
-use hpl_shared::{Ability, Catalog, ChampionStats, Labels, RuneTree};
+use hpl_shared::{Ability, Catalog, ChampionStats, Labels, Language, RuneTree};
 use serde_json::Value;
 use std::collections::HashMap;
 use std::path::Path;
@@ -10,7 +10,6 @@ use std::time::Duration;
 const DEFAULT_BASE: &str = "https://ddragon.leagueoflegends.com";
 /// Images are always served by the real CDN (loaded by the UI's webview).
 const IMAGE_BASE: &str = "https://ddragon.leagueoflegends.com";
-const LOCALE: &str = "fr_FR";
 const REQUEST_TIMEOUT: Duration = Duration::from_secs(15);
 
 /// Stat shards are not listed in `runesReforged.json`. Single source of the
@@ -26,6 +25,18 @@ const SHARDS_FR: [(u32, &str); 9] = [
     (5010, "Vitesse de déplacement"),
     (5011, "PV"),
     (5013, "Ténacité et résistance aux ralentissements"),
+];
+
+const SHARDS_EN: [(u32, &str); 9] = [
+    (5001, "Health Scaling"),
+    (5002, "Armor"),
+    (5003, "Magic Resist"),
+    (5005, "Attack Speed"),
+    (5007, "Ability Haste"),
+    (5008, "Adaptive Force"),
+    (5010, "Move Speed"),
+    (5011, "Health"),
+    (5013, "Tenacity and Slow Resist"),
 ];
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -51,6 +62,9 @@ pub struct ChampionProfile {
 #[derive(serde::Serialize, serde::Deserialize)]
 struct Docs {
     version: String,
+    /// Absent des listes gardées avant le choix de la langue (= français).
+    #[serde(default)]
+    language: Language,
     champion: Value,
     runes: Value,
     items: Value,
@@ -66,6 +80,7 @@ impl Docs {
             &self.items,
             &self.summoner,
         )
+        .in_language(self.language)
     }
 
     /// Written beside, then renamed: a cut write never leaves half a file.
@@ -79,11 +94,12 @@ impl Docs {
     }
 }
 
-/// fr_FR names for the UI. `Default` is an empty set (every lookup falls back),
+/// Localised names for the UI. `Default` is an empty set (every lookup falls back),
 /// usable when Data Dragon is unreachable.
 #[derive(Debug, Clone, Default)]
 pub struct StaticData {
     pub version: String,
+    language: Language,
     champions: HashMap<u32, Champion>,
     runes: HashMap<u32, String>,
     items: HashMap<u32, String>,
@@ -109,7 +125,16 @@ impl StaticData {
     /// The set kept in `cache` by a previous run, for an immediate start.
     /// `None` when there is no file or it cannot be read.
     pub fn cached(cache: &Path) -> Option<StaticData> {
+        Self::cached_in(cache, Language::Fr)
+    }
+
+    /// Like [`StaticData::cached`]: `None` too when the set kept is in
+    /// another language.
+    pub fn cached_in(cache: &Path, language: Language) -> Option<StaticData> {
         let docs: Docs = serde_json::from_slice(&std::fs::read(cache).ok()?).ok()?;
+        if docs.language != language {
+            return None;
+        }
         Some(docs.build()).filter(|d| !d.champions.is_empty())
     }
 
@@ -118,6 +143,15 @@ impl StaticData {
     pub async fn load_keeping(
         base: Option<String>,
         cache: Option<&Path>,
+    ) -> Result<StaticData, reqwest::Error> {
+        Self::load_in(base, cache, Language::Fr).await
+    }
+
+    /// Like [`StaticData::load_keeping`], in the given language.
+    pub async fn load_in(
+        base: Option<String>,
+        cache: Option<&Path>,
+        language: Language,
     ) -> Result<StaticData, reqwest::Error> {
         let base = base.unwrap_or_else(|| DEFAULT_BASE.to_string());
         let base = base.trim_end_matches('/');
@@ -137,11 +171,12 @@ impl StaticData {
         let kept = cache
             .and_then(|p| std::fs::read(p).ok())
             .and_then(|b| serde_json::from_slice::<Docs>(&b).ok())
-            .filter(|d| d.version == version);
+            .filter(|d| d.version == version && d.language == language);
         if let Some(docs) = kept {
             return Ok(docs.build());
         }
-        let data = |file: &str| format!("/cdn/{version}/data/{LOCALE}/{file}");
+        let locale = language.ddragon_locale();
+        let data = |file: &str| format!("/cdn/{version}/data/{locale}/{file}");
         let (champion, runes, items, summoner) = tokio::try_join!(
             get(data("champion.json")),
             get(data("runesReforged.json")),
@@ -150,6 +185,7 @@ impl StaticData {
         )?;
         let docs = Docs {
             version,
+            language,
             champion,
             runes,
             items,
@@ -306,6 +342,7 @@ impl StaticData {
 
         StaticData {
             version,
+            language: Language::Fr,
             champions,
             runes,
             items,
@@ -332,9 +369,10 @@ impl StaticData {
         };
         let base = base.unwrap_or_else(|| DEFAULT_BASE.to_string());
         let url = format!(
-            "{}/cdn/{}/data/{LOCALE}/champion/{}.json",
+            "{}/cdn/{}/data/{}/champion/{}.json",
             base.trim_end_matches('/'),
             self.version,
+            self.language.ddragon_locale(),
             champion.key
         );
         let http = reqwest::Client::builder()
@@ -427,10 +465,25 @@ impl StaticData {
 
     /// Every champion, item, spell and rune with its image URL (profile and
     /// history screens). Ids without a known icon have a name only.
+    pub fn language(&self) -> Language {
+        self.language
+    }
+
+    /// Stat shards are not in Data Dragon: their names follow the language here.
+    fn in_language(mut self, language: Language) -> Self {
+        self.language = language;
+        if language == Language::En {
+            self.runes
+                .extend(SHARDS_EN.iter().map(|(id, n)| (*id, (*n).to_string())));
+        }
+        self
+    }
+
     pub fn catalog(&self) -> Catalog {
         let version = &self.version;
         Catalog {
             version: version.clone(),
+            language: self.language,
             champion_names: self
                 .champions
                 .iter()

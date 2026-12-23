@@ -1,7 +1,7 @@
 import Select from "../Select";
 import type { ReactNode } from "react";
 import { count } from "../../format";
-import { t } from "../../i18n";
+import { t, LANG } from "../../i18n";
 import Icon from "../Icon";
 import RoleFilter from "../page/RoleFilter";
 import { activeCount, AVAILABILITIES, availabilityOf, NO_FILTERS, RARITIES, rarityLabel, tally, type Filters, type Item, type Status, type Tally, type View } from "./format";
@@ -62,7 +62,7 @@ export default function FilterColumn({ view, all, filters, onChange, roles }: Pr
   const set = (part: Partial<Filters>) => onChange({ ...filters, ...part });
   const active = activeCount(filters);
   const skins = view === "skins" ? all : [];
-  const alpha = (m: Map<string, Tally>) => [...m].sort((a, b) => a[1].label.localeCompare(b[1].label, "fr"));
+  const alpha = (m: Map<string, Tally>) => [...m].sort((a, b) => a[1].label.localeCompare(b[1].label, LANG));
   const champions = alpha(tally(skins, (i) => String(i.championId), (i) => i.champion));
   const lines = alpha(tally(skins, (i) => i.line, (_, v) => v));
   const rarities = tally(skins, (i) => i.rarity, (_, v) => v);

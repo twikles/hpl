@@ -2,7 +2,7 @@ import { useEffect, useRef, useState, type KeyboardEvent } from "react";
 import { createPortal } from "react-dom";
 import { initials } from "../../format";
 import type { Catalog } from "../../generated/Catalog";
-import { t } from "../../i18n";
+import { t, LANG } from "../../i18n";
 import { championImage } from "../../profile-format";
 import GameIcon from "../GameIcon";
 import { fold } from "../tierlist/format";
@@ -27,7 +27,7 @@ export default function ChampionPicker({ title, catalog, exclude, onPick, onClos
   const list = Object.entries(catalog?.championNames ?? {})
     .map(([id, name]) => ({ id: Number(id), name: name ?? "" }))
     .filter((c) => c.id !== exclude && fold(c.name).includes(needle))
-    .sort((a, b) => a.name.localeCompare(b.name, "fr"));
+    .sort((a, b) => a.name.localeCompare(b.name, LANG));
 
   const onKeyDown = (e: KeyboardEvent<HTMLDivElement>) => {
     const key = e.key.toLowerCase();

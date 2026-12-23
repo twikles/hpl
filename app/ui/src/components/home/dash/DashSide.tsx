@@ -7,7 +7,7 @@ import type { LpPoint } from "../../../generated/LpPoint";
 import type { MatchScores } from "../../../generated/MatchScores";
 import type { MatchSummary } from "../../../generated/MatchSummary";
 import type { PlayerProfile } from "../../../generated/PlayerProfile";
-import { t } from "../../../i18n";
+import { t, numberFormat, plural } from "../../../i18n";
 import { championImage, championName, duration, entryGames, kdaRatio, queueName, rankLabel, since, tierKey, winRate } from "../../../profile-format";
 import GameIcon from "../../GameIcon";
 import type { ChampionResult, RoleResult } from "../../profile/dashboard-format";
@@ -144,7 +144,7 @@ export function DashMatches({ matches, scores, puuid, lp, catalog, onOpen, onAll
   );
 }
 
-const one = new Intl.NumberFormat("fr-FR", { minimumFractionDigits: 1, maximumFractionDigits: 1 });
+const one = numberFormat({ minimumFractionDigits: 1, maximumFractionDigits: 1 });
 
 interface ChampionsProps {
   top: ChampionResult[];
@@ -214,7 +214,7 @@ export function DashLanes({ roles, source }: { roles: RoleResult[]; source: stri
             <span className="sr-only">{ROLE_LABEL[r.role]}</span>
             <strong>{r.winRate === null ? "—" : pct(r.winRate)}</strong>
             <small>
-              {r.games} {t(r.games > 1 ? "games.many" : "games.one")}
+              {r.games} {t(plural(r.games) ? "games.many" : "games.one")}
             </small>
           </li>
         ))}

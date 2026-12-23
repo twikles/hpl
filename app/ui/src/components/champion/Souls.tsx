@@ -1,9 +1,9 @@
 import type { ChampionSouls } from "../../generated/ChampionSouls";
 import type { SoulGames } from "../../generated/SoulGames";
 import { count, pct } from "../../format";
-import { t, type TKey } from "../../i18n";
+import { t, type TKey, dateFormat } from "../../i18n";
 
-const sinceFmt = new Intl.DateTimeFormat("fr-FR", { day: "numeric", month: "short" });
+const sinceFmt = dateFormat({ day: "numeric", month: "short" });
 
 const ELEMENTS: Record<string, TKey> = {
   FIRE: "souls.FIRE", WATER: "souls.WATER", EARTH: "souls.EARTH", AIR: "souls.AIR", HEXTECH: "souls.HEXTECH", CHEMTECH: "souls.CHEMTECH",

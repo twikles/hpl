@@ -1,4 +1,4 @@
-import { t, type TKey } from "../../../i18n";
+import { t, type TKey, dateFormat } from "../../../i18n";
 import type { Catalog } from "../../../generated/Catalog";
 import type { MatchSummary } from "../../../generated/MatchSummary";
 import { championImage, championName, duration, queueName, since } from "../../../profile-format";
@@ -14,7 +14,7 @@ const KIND: Record<MomentKind, TKey> = {
   firstBlood: "dash.moment.firstBlood",
 };
 
-const day = new Intl.DateTimeFormat("fr-FR", { day: "numeric", month: "short" });
+const day = dateFormat({ day: "numeric", month: "short" });
 
 /** Le dernier fait marquant en grand, les deux précédents à côté. */
 interface Props {

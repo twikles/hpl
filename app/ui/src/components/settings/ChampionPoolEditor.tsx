@@ -3,7 +3,7 @@ import { ROLE_BUTTONS, ROLE_LABEL } from "../../format";
 import type { Catalog } from "../../generated/Catalog";
 import type { ChampionPool } from "../../generated/ChampionPool";
 import type { Role } from "../../generated/Role";
-import { t } from "../../i18n";
+import { t, LANG, LOCALE } from "../../i18n";
 import { championImage, championName } from "../../profile-format";
 
 /** Même limite que côté Rust (`settings::POOL_MAX`). */
@@ -11,7 +11,7 @@ export const POOL_MAX = 10;
 export const EMPTY_POOL_INPUTS: Record<Role, string> = { top: "", jungle: "", mid: "", adc: "", support: "" };
 
 /** Sans accents, casse, espaces ni ponctuation : « kaisa » trouve « Kai'Sa ». */
-const fold = (text: string) => text.normalize("NFD").replace(/[^\p{L}\p{N}]/gu, "").toLocaleLowerCase("fr-FR");
+const fold = (text: string) => text.normalize("NFD").replace(/[^\p{L}\p{N}]/gu, "").toLocaleLowerCase(LOCALE);
 
 interface Props {
   pool: ChampionPool;
@@ -26,7 +26,7 @@ export default function ChampionPoolEditor({ pool, catalog, inputs, onInputs, on
   const [problem, setProblem] = useState<{ role: Role; text: string } | null>(null);
   const champions = Object.entries(catalog?.championNames ?? {})
     .map(([id, name]) => ({ id: Number(id), name }))
-    .sort((a, b) => a.name.localeCompare(b.name, "fr"));
+    .sort((a, b) => a.name.localeCompare(b.name, LANG));
 
   const write = (role: Role, text: string) => {
     setProblem(null);

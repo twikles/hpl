@@ -4,6 +4,7 @@ import { createRoot } from "react-dom/client";
 import App from "./App";
 import { BridgeContext, bridge } from "./bridge";
 import { cachedBridge } from "./bridge/cache";
+import { followLanguage, takeReturnTab } from "./language-boot";
 import Overlay from "./overlay/Overlay";
 
 declare global {
@@ -15,6 +16,8 @@ declare global {
 // Les réponses du serveur sont gardées : affichage immédiat, pas de doublons.
 const kept = cachedBridge(bridge);
 const root = document.getElementById("root");
+void followLanguage(kept);
+const back = takeReturnTab();
 if (root) {
   createRoot(root).render(
     <StrictMode>
@@ -22,7 +25,7 @@ if (root) {
         <Overlay />
       ) : (
         <BridgeContext.Provider value={kept}>
-          <App />
+          <App initialTab={back} />
         </BridgeContext.Provider>
       )}
     </StrictMode>,

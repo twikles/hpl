@@ -3,7 +3,7 @@
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
-use crate::{AccountOrigin, AccountsState, Bracket, LinkedAccount, RiotId, Role};
+use crate::{AccountOrigin, AccountsState, Bracket, Language, LinkedAccount, RiotId, Role};
 
 #[derive(Serialize, Deserialize, Clone, Copy, Debug, PartialEq, Eq, TS)]
 #[ts(export, export_to = "../../../app/ui/src/generated/")]
@@ -58,6 +58,9 @@ pub struct Settings {
     /// Onglet affiché à l'ouverture (identifiant du menu).
     #[serde(default = "default_start_tab")]
     pub start_tab: String,
+    /// Langue de l'application. Absent des réglages anciens (= français).
+    #[serde(default)]
+    pub language: Language,
     /// Overlay en jeu (objets et contres). Désactivé par défaut.
     #[serde(default)]
     pub overlay_enabled: bool,
@@ -162,6 +165,8 @@ pub struct ImportParts {
     pub runes: bool,
     pub spells: bool,
     pub items: bool,
+    /// Langue des blocs d'objets et des messages d'échec.
+    pub language: Language,
 }
 
 impl ImportParts {
@@ -169,12 +174,14 @@ impl ImportParts {
         runes: true,
         spells: true,
         items: true,
+        language: Language::Fr,
     };
 }
 
 impl Settings {
     pub fn import_parts(&self) -> ImportParts {
         ImportParts {
+            language: self.language,
             runes: self.import_runes,
             spells: self.import_spells,
             items: self.import_items,
@@ -353,6 +360,7 @@ impl Default for Settings {
             active_account: None,
             close_to_tray: true,
             start_tab: default_start_tab(),
+            language: Language::Fr,
             overlay_enabled: false,
             loading_screen_enabled: false,
             overlay_skill_x: 0,
@@ -419,7 +427,8 @@ mod tests {
             ImportParts {
                 runes: true,
                 spells: true,
-                items: false
+                items: false,
+                language: Language::Fr,
             }
         );
     }
