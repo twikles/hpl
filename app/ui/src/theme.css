@@ -2330,12 +2330,12 @@ button.gd-name:hover { color: var(--acc); }
 .sx-hover { position: absolute; top: 4px; right: 4px; padding: 1px 5px; border-radius: 4px; background: var(--bg-72); font-size: 10px; color: var(--text2); }
 .sx-noimg { display: grid; place-items: center; width: 100%; height: 100%; background: var(--panel2); font-size: 11px; color: var(--text2); }
 .sx-list { display: flex; flex-direction: column; gap: 4px; margin: 0; padding: 0; list-style: none; }
-.sx-list button { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; grid-template-areas: "title icons pill"; gap: 2px 8px; align-items: center; width: 100%; min-height: max(48px, calc(58 * var(--d))); padding: 6px 8px; border: 0; border-left: 2px solid transparent; border-radius: 0; background: transparent; color: var(--text); text-align: left; }
+.sx-list button { display: grid; grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "title pill" "icons pill"; gap: 4px 8px; align-items: center; width: 100%; min-height: max(48px, calc(58 * var(--d))); padding: 6px 8px; border: 0; border-left: 2px solid transparent; border-radius: 0; background: transparent; color: var(--text); text-align: left; }
 .sx-list button:hover { background: var(--panel2); border-color: var(--line2); }
 .sx-list button[aria-pressed="true"] { background: var(--panel2); border-left-color: var(--acc); }
 .sx-list button:focus-visible { outline-offset: -2px; }
-.sx-row-title { grid-area: title; display: flex; flex-direction: column; min-width: 0; line-height: 1.25; white-space: nowrap; }
-.sx-row-title strong { overflow: hidden; text-overflow: ellipsis; }
+.sx-row-title { grid-area: title; display: flex; flex-direction: column; min-width: 0; line-height: 1.25; }
+.sx-row-title strong { display: -webkit-box; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow-wrap: anywhere; }
 .sx-list [aria-pressed="true"] strong { color: var(--acc); }
 .sx-row-title small { color: var(--muted); font-size: 10px; }
 .sx-row-icons { grid-area: icons; display: flex; gap: 3px; min-height: 20px; }
@@ -3064,7 +3064,7 @@ button.pch-name:hover { color: var(--acc); }
 .sx-builds .sx-roles button[aria-pressed="true"] { border-color: var(--acc); }
 .sx-grid .sx-builds h3.sx-label, .sx-builds .pro-head h3 { display: flex; align-items: center; height: calc(35 * var(--d)); margin: 0; padding: calc(7 * var(--d)) calc(9 * var(--d)) 0; color: var(--muted); font-size: max(10px, calc(12 * var(--d))); font-weight: 700; letter-spacing: 0.04em; text-transform: uppercase; }
 .sx-builds .sx-list { gap: 0; }
-.sx-builds .sx-list button { gap: calc(10 * var(--d)); height: calc(58 * var(--d)); min-height: 40px; padding: 0 calc(14 * var(--d)) 0 calc(9 * var(--d)); }
+.sx-builds .sx-list button { gap: calc(5 * var(--d)) calc(10 * var(--d)); min-height: max(40px, calc(58 * var(--d))); padding: calc(8 * var(--d)) calc(14 * var(--d)) calc(8 * var(--d)) calc(9 * var(--d)); }
 .sx-builds .sx-row-title strong { font-size: max(12px, calc(16 * var(--d))); font-weight: 600; }
 .sx-builds .sx-row-title small { font-size: max(10px, calc(13 * var(--d))); }
 .sx-builds .sx-row-icons { align-items: center; gap: calc(3 * var(--d)); }

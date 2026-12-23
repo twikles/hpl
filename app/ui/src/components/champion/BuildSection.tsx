@@ -57,7 +57,7 @@ export default function BuildSection({ stats, catalog, onImport, kit = [], slots
       <div className="cp-build-tab">
         <Items ids={head} catalog={catalog} />
         <span className="cp-build-name">
-          <strong>{head[0] === undefined ? t("champpage.build") : nameOr(catalog?.itemNames, head[0])}</strong>
+          <strong>{head[0] === undefined ? t("champpage.build") : `${nameOr(catalog?.runeNames, page.perkIds[0]!)} · ${nameOr(catalog?.itemNames, head[0])}`}</strong>
           <small>{t("champpage.games", { n: count(stats.coreItems.games) })}</small>
         </span>
         <span className={toned(stats.coreItems.games) ? "cp-pill" : "cp-pill plain"}>{pct(stats.coreItems.winRate)}</span>

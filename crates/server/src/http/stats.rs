@@ -192,6 +192,7 @@ fn versus(
         stats.skill_max_order = duel.skill_max_order;
         stats.rune_variants = duel.rune_variants;
         stats.core_variants = duel.core_variants;
+        stats.builds = duel.builds;
         stats.versus = Some(hpl_shared::Versus {
             champion_id: opponent,
             games: duel.games,

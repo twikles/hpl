@@ -35,6 +35,19 @@ pub struct Rated<T> {
     pub win_rate: f64,
 }
 
+/// Un build complet : tous ses chiffres portent sur les mêmes parties.
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export, export_to = "../../../app/ui/src/generated/")]
+pub struct BuildOption {
+    /// Page de runes la plus jouée de ces parties.
+    pub runes: RunePage,
+    /// Cœur de trois objets le plus joué de ces parties.
+    pub core: Vec<u32>,
+    pub games: u32,
+    pub win_rate: f64,
+}
+
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq, TS)]
 #[serde(rename_all = "camelCase")]
 #[ts(export, export_to = "../../../app/ui/src/generated/")]
@@ -74,6 +87,11 @@ pub struct ChampionStats {
     /// Cœurs de 3 objets les plus joués (3 au plus), comme `rune_variants`.
     #[serde(default)]
     pub core_variants: Vec<Rated<Vec<u32>>>,
+    /// Builds complets (rune clé et premier objet du cœur) : d'abord celui de la
+    /// rune clé la plus jouée, puis par nombre de parties, 3 au plus. Le premier
+    /// est aussi `runes` et `core_items`. Vide chez un serveur d'avant les builds.
+    #[serde(default)]
+    pub builds: Vec<BuildOption>,
     /// Répartition des parties du champion par rôle (tous rôles de la tranche
     /// et du patch), la plus jouée d'abord. Vide chez un ancien serveur.
     #[serde(default)]
@@ -299,6 +317,7 @@ mod tests {
             bracket_max: None,
             rune_variants: vec![],
             core_variants: vec![],
+            builds: Vec::new(),
             role_share: vec![],
             versus: None,
         }

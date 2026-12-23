@@ -9,7 +9,8 @@ use crate::stats_cache::StatsCache;
 use crate::stats_client::{StatsError, StatsSource};
 use hpl_shared::{
     AppState, BuildChoice, ChampionStats, FlashKey, GameflowPhase, ImportParts, ImportResult,
-    LastImport, LcuState, Region, Role, Selection, Settings, StatsErrorKind, Tier, TierRange,
+    LastImport, LcuState, Rated, Region, Role, Selection, Settings, StatsErrorKind, Tier,
+    TierRange,
 };
 use serde_json::Value;
 use std::collections::HashSet;
@@ -96,16 +97,26 @@ pub enum Command {
     ChooseBuild(BuildChoice),
 }
 
-/// The stats with the chosen variants in place of the recommended build. A
-/// variant that does not exist keeps the recommended one.
+/// The stats with the chosen build in place of the default one. `choice.runes`
+/// is its rank in `stats.builds`; the first is already `runes` and `core_items`,
+/// and an unknown rank keeps it.
 pub fn chosen(stats: &ChampionStats, choice: BuildChoice) -> ChampionStats {
     let mut out = stats.clone();
-    let index = |n: u32| (n as usize).checked_sub(1);
-    if let Some(runes) = index(choice.runes).and_then(|i| stats.rune_variants.get(i)) {
-        out.runes = runes.clone();
-    }
-    if let Some(core) = index(choice.core).and_then(|i| stats.core_variants.get(i)) {
-        out.core_items = core.clone();
+    let picked = (choice.runes as usize)
+        .checked_sub(1)
+        .and_then(|_| stats.builds.get(choice.runes as usize));
+    if let Some(build) = picked {
+        out.runes = Rated {
+            value: build.runes.clone(),
+            games: build.games,
+            win_rate: build.win_rate,
+        };
+        out.core_items = Rated {
+            value: build.core.clone(),
+            games: build.games,
+            win_rate: build.win_rate,
+        };
+        out.core_timings_min = Vec::new();
     }
     out
 }
@@ -864,6 +875,7 @@ mod tests {
             bracket_max: None,
             rune_variants: vec![],
             core_variants: vec![],
+            builds: Vec::new(),
             role_share: vec![],
             versus: None,
         }
@@ -1128,13 +1140,21 @@ mod tests {
         let mut stats = stats_for(champion_id, Role::Mid);
         let mut page = stats.runes.value.clone();
         page.perk_ids[0] = 8128;
-        stats.rune_variants = vec![rated(page)];
-        stats.core_variants = vec![rated(vec![3089, 4645, 3020])];
+        let build = |runes: &hpl_shared::RunePage, core: Vec<u32>| hpl_shared::BuildOption {
+            runes: runes.clone(),
+            core,
+            games: 100,
+            win_rate: 0.5,
+        };
+        stats.builds = vec![
+            build(&stats.runes.value, stats.core_items.value.clone()),
+            build(&page, vec![3089, 4645, 3020]),
+        ];
         stats
     }
 
     #[test]
-    fn a_choice_swaps_runes_and_core_and_ignores_missing_variants() {
+    fn a_choice_swaps_runes_and_core_and_ignores_missing_builds() {
         let stats = with_variants(103);
         let pick = |runes, core| chosen(&stats, BuildChoice { runes, core });
         assert_eq!(pick(0, 0), stats);
