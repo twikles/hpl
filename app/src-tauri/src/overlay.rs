@@ -3,8 +3,8 @@
 //! Rien n'est injecté dans le jeu : en plein écran exclusif elle reste derrière.
 
 use crate::Core;
-use hpl_lcu::{overlay_state, LiveGameClient, StatsClient, StatsSource};
-use hpl_shared::{ChampionStats, GameflowPhase, OverlayState, Role, TierRange};
+use hpl_lcu::{overlay_state, BuildMemo, LiveGameClient, StatsClient, StatsSource};
+use hpl_shared::{GameflowPhase, OverlayState, Role, TierRange};
 use std::sync::Mutex;
 use std::time::Duration;
 use tauri::{
@@ -72,7 +72,12 @@ fn show(app: &AppHandle, label: &str, kind: &str, area: Area) -> tauri::Result<(
         .focusable(false)
         .resizable(false)
         .build()?;
-    window.set_ignore_cursor_events(true)
+    // Sans clics traversants, la fenêtre avalerait ceux du jeu : on la ferme.
+    if let Err(e) = window.set_ignore_cursor_events(true) {
+        let _ = window.destroy();
+        return Err(e);
+    }
+    Ok(())
 }
 
 fn open(app: &AppHandle) -> tauri::Result<()> {
@@ -103,11 +108,11 @@ pub fn spawn(app: AppHandle) {
             }
         };
         let stats_client = StatsClient::new(app.state::<Core>().settings.clone());
-        // Build déjà lu pour ce champion et ce rôle.
-        let mut build: Option<(u32, Option<Role>, ChampionStats)> = None;
+        // Build déjà demandé pour ce champion, ce rôle et cette tranche.
+        let mut build = BuildMemo::default();
         loop {
             tokio::time::sleep(POLL).await;
-            let (enabled, in_game, bracket, data) = {
+            let (enabled, in_game, bracket) = {
                 let core = app.state::<Core>();
                 let enabled = core
                     .settings
@@ -119,37 +124,31 @@ pub fn spawn(app: AppHandle) {
                     min: state.bracket,
                     max: state.bracket_max,
                 };
-                let in_game = state.phase == GameflowPhase::InProgress;
-                drop(state);
-                let data = core.static_data.borrow().clone();
-                (enabled, in_game, bracket, data)
+                (enabled, state.phase == GameflowPhase::InProgress, bracket)
             };
-            let game = if enabled && in_game {
-                client.read().await
-            } else {
-                build = None;
-                None
-            };
-            let Some(game) = game else {
+            // Réglage désactivé ou hors partie : rien n'est lu ni copié.
+            if !(enabled && in_game) {
+                build.clear();
+                close(&app);
+                continue;
+            }
+            let Some(game) = client.read().await else {
                 close(&app);
                 continue;
             };
+            let data = app.state::<Core>().static_data.borrow().clone();
             let champion = data.champion_id_by_key(&game.me.champion_key);
             let role = role_of(&game.me.position);
             if let Some(champion) = champion {
-                if !matches!(&build, Some((c, r, _)) if *c == champion && *r == role) {
-                    match stats_client.stats(champion, role, bracket).await {
-                        Ok(s) => build = Some((champion, role, s)),
-                        // Sans build, les contres restent affichés ; nouvel essai ensuite.
-                        Err(e) => tracing::debug!("overlay, build indisponible : {e}"),
+                if build.needs(champion, role, bracket) {
+                    let answer = stats_client.stats(champion, role, bracket).await;
+                    if let Err(e) = &answer {
+                        tracing::debug!("overlay, build indisponible : {e}");
                     }
+                    build.answer(champion, role, bracket, answer);
                 }
             }
-            let stats = build
-                .as_ref()
-                .filter(|(c, _, _)| Some(*c) == champion)
-                .map(|(_, _, s)| s);
-            let view = overlay_state(&game, &data, stats);
+            let view = overlay_state(&game, &data, build.stats());
             *app.state::<Latest>()
                 .0
                 .lock()

@@ -40,7 +40,7 @@ pub use orchestrator::{
     chosen, spawn_orchestrator, Command, Importer, ImporterFactory, LcuImporter, LcuRank,
     RankSource,
 };
-pub use overlay::overlay_state;
+pub use overlay::{overlay_state, BuildMemo};
 pub use profile_client::ProfileClient;
 pub use ranked::fetch_solo_tier;
 pub use static_data::StaticData;

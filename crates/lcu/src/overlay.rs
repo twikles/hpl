@@ -4,7 +4,43 @@
 
 use crate::live_game::LiveGame;
 use crate::static_data::StaticData;
-use hpl_shared::{ChampionStats, OverlayItem, OverlayState};
+use crate::stats_client::StatsError;
+use hpl_shared::{ChampionStats, OverlayItem, OverlayState, Role, StatsErrorKind, TierRange};
+
+/// The build of the champion being played, asked once: an answer, even « no
+/// data », is kept; only a failure is asked again.
+#[derive(Default)]
+pub struct BuildMemo {
+    key: Option<(u32, Option<Role>, TierRange)>,
+    stats: Option<ChampionStats>,
+}
+
+impl BuildMemo {
+    pub fn needs(&self, champion: u32, role: Option<Role>, tier: TierRange) -> bool {
+        self.key != Some((champion, role, tier))
+    }
+
+    pub fn answer(
+        &mut self,
+        champion: u32,
+        role: Option<Role>,
+        tier: TierRange,
+        answer: Result<ChampionStats, StatsError>,
+    ) {
+        let settled = !matches!(&answer, Err(e) if e.0 != StatsErrorKind::NoData);
+        self.key = settled.then_some((champion, role, tier));
+        self.stats = answer.ok();
+    }
+
+    /// The build of the last answer.
+    pub fn stats(&self) -> Option<&ChampionStats> {
+        self.stats.as_ref()
+    }
+
+    pub fn clear(&mut self) {
+        *self = Self::default();
+    }
+}
 
 /// Items Data Dragon does not know are left out.
 pub fn overlay_state(
@@ -128,6 +164,22 @@ mod tests {
             }}),
             &json!({"data": {}}),
         )
+    }
+
+    #[test]
+    fn a_build_is_asked_once_and_an_absence_is_remembered() {
+        use hpl_shared::StatsErrorKind::{NoData, Unreachable};
+        let tier = TierRange::default();
+        let mut memo = BuildMemo::default();
+        assert!(memo.needs(1, None, tier));
+        memo.answer(1, None, tier, Err(StatsError(Unreachable)));
+        assert!(memo.needs(1, None, tier), "a failure is asked again");
+        memo.answer(1, None, tier, Err(StatsError(NoData)));
+        assert!(!memo.needs(1, None, tier), "no data is not asked again");
+        assert!(memo.stats().is_none());
+        assert!(memo.needs(2, None, tier));
+        memo.clear();
+        assert!(memo.needs(1, None, tier));
     }
 
     #[test]
