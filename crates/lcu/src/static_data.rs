@@ -1,7 +1,7 @@
 //! Data Dragon static data (fr_FR or en_US): champion, rune, item and summoner spell
 //! names and image URLs.
 
-use hpl_shared::{Ability, Catalog, ChampionStats, Labels, Language, RuneTree};
+use hpl_shared::{Ability, BaseStats, Catalog, ChampionStats, Labels, Language, RuneTree};
 use serde_json::Value;
 use std::collections::HashMap;
 use std::path::Path;
@@ -59,6 +59,7 @@ struct Champion {
     /// Localised display name (`Wukong`).
     name: String,
     profile: ChampionProfile,
+    stats: Option<BaseStats>,
 }
 
 /// What Data Dragon says of a champion's class and damage.
@@ -249,6 +250,7 @@ impl StaticData {
                             .unwrap_or(&id)
                             .to_string(),
                         name: name_of(&v)?,
+                        stats: base_stats(&v),
                         profile: ChampionProfile {
                             tags: v["tags"]
                                 .as_array()
@@ -532,6 +534,11 @@ impl StaticData {
             rune_trees: self.rune_trees.clone(),
             item_gold: self.item_gold.clone(),
             item_texts: self.item_texts.clone(),
+            champion_stats: self
+                .champions
+                .iter()
+                .filter_map(|(id, c)| Some((*id, c.stats.clone()?)))
+                .collect(),
         }
     }
 
@@ -630,6 +637,35 @@ impl StaticData {
     }
 }
 
+/// `stats`, `tags` et `partype` d'une entrée de `champion.json` ; `None` sans statistiques.
+fn base_stats(champion: &Value) -> Option<BaseStats> {
+    let stats = champion["stats"].as_object()?;
+    let n = |key: &str| stats.get(key).and_then(Value::as_f64).unwrap_or(0.0);
+    Some(BaseStats {
+        hp: n("hp"),
+        hp_per_level: n("hpperlevel"),
+        mp: n("mp"),
+        mp_per_level: n("mpperlevel"),
+        armor: n("armor"),
+        armor_per_level: n("armorperlevel"),
+        magic_resist: n("spellblock"),
+        magic_resist_per_level: n("spellblockperlevel"),
+        attack_damage: n("attackdamage"),
+        attack_damage_per_level: n("attackdamageperlevel"),
+        attack_speed: n("attackspeed"),
+        attack_speed_per_level: n("attackspeedperlevel"),
+        move_speed: n("movespeed"),
+        range: n("attackrange"),
+        tags: champion["tags"]
+            .as_array()
+            .into_iter()
+            .flatten()
+            .filter_map(|t| t.as_str().map(str::to_string))
+            .collect(),
+        resource: champion["partype"].as_str().unwrap_or_default().to_string(),
+    })
+}
+
 /// Passive then Q, W, E, R from a `champion/{key}.json` document.
 fn kit_from_json(version: &str, key: &str, doc: &Value) -> Vec<Ability> {
     let champion = &doc["data"][key];
@@ -696,6 +732,39 @@ mod tests {
         // Only the built-in stat shards.
         assert_eq!(d.runes.len(), SHARDS_FR.len());
         assert_eq!(d.patch(), "1.2");
+    }
+
+    #[test]
+    fn catalog_carries_champion_base_stats_tags_and_resource() {
+        let champion = json!({"data": {
+            "Ahri": {"id": "Ahri", "key": "103", "name": "Ahri", "tags": ["Mage", "Assassin"], "partype": "Mana",
+                "stats": {"hp": 590, "hpperlevel": 104, "mp": 418, "armor": 21, "spellblock": 30,
+                    "attackdamage": 53, "attackdamageperlevel": 3, "attackspeed": 0.668, "movespeed": 330, "attackrange": 550}},
+            "Vide": {"id": "Vide", "key": "1", "name": "Vide"}
+        }});
+        let c = StaticData::from_json(
+            "16.1.1".into(),
+            &champion,
+            &json!([]),
+            &json!({}),
+            &json!({}),
+        )
+        .catalog();
+        let ahri = &c.champion_stats[&103];
+        assert_eq!(
+            (ahri.hp, ahri.hp_per_level, ahri.magic_resist),
+            (590.0, 104.0, 30.0)
+        );
+        assert_eq!(
+            (ahri.attack_speed, ahri.move_speed, ahri.range),
+            (0.668, 330.0, 550.0)
+        );
+        assert_eq!(
+            (ahri.tags.clone(), ahri.resource.as_str()),
+            (vec!["Mage".to_string(), "Assassin".into()], "Mana")
+        );
+        // Sans statistiques publiées : pas d'entrée plutôt que des zéros.
+        assert!(!c.champion_stats.contains_key(&1));
     }
 
     #[test]

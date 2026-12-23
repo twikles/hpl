@@ -4,7 +4,7 @@ import { pct } from "../../format";
 import type { Catalog } from "../../generated/Catalog";
 import type { RankedEntry } from "../../generated/RankedEntry";
 import type { RiotId } from "../../generated/RiotId";
-import { t, type TKey } from "../../i18n";
+import { numberFormat, t, type TKey } from "../../i18n";
 import { csPerMin, duration, kdaRatio, queueName, rankLabel, since, thousands, tierKey } from "../../profile-format";
 import { useBridge } from "../../bridge";
 import KillMatrix from "./KillMatrix";
@@ -16,6 +16,7 @@ import Scoreboard, { Compare } from "./Scoreboard";
 import StatMatrix from "./StatMatrix";
 import TimelineGate from "./Timeline";
 import { useOnDemand } from "./useOnDemand";
+import { vsAverage } from "./vs-average";
 
 const TABS = [
   ["scoreboard", "game.tab.scoreboard"],
@@ -26,6 +27,11 @@ const TABS = [
 type View = (typeof TABS)[number][0];
 /** Une partie refermée plus vite que ça ne coûte aucun appel de rang. */
 const RANKS_DELAY_MS = 500;
+/** Choix gardé d'une partie à l'autre. */
+const VS_KEY = "hpl.vsAverage";
+const oneDecimal = numberFormat({ maximumFractionDigits: 2, signDisplay: "exceptZero" });
+const points = numberFormat({ style: "percent", maximumFractionDigits: 0, signDisplay: "exceptZero" });
+const whole = numberFormat({ maximumFractionDigits: 0, signDisplay: "exceptZero" });
 const STEP: Partial<Record<string, number>> = { ArrowRight: 1, ArrowLeft: -1 };
 
 interface Props {
@@ -49,6 +55,12 @@ export default function MatchDetail({ open, catalog, rank, lp, onBack, onPlayer 
   const bridge = useBridge();
   const timeline = useOnDemand(view === "loadout" || view === "advanced", () => bridge.getMatchTimeline(match.matchId));
   const ranks = useOnDemand(view === "scoreboard", () => bridge.getMatchRanks(match.matchId), RANKS_DELAY_MS);
+  const [compared, setCompared] = useState(() => localStorage.getItem(VS_KEY) === "1");
+  const past = useOnDemand(compared, () => bridge.getHistory(puuid, 0, null));
+  const toggle = () => {
+    localStorage.setItem(VS_KEY, compared ? "0" : "1");
+    setCompared(!compared);
+  };
   // La ligne cliquée a disparu avec la liste : le focus suit dans le détail.
   useEffect(() => back.current?.focus(), [match.matchId]);
   const p = match.participants.find((x) => x.puuid === puuid);
@@ -72,6 +84,21 @@ export default function MatchDetail({ open, catalog, rank, lp, onBack, onPlayer 
     ["game.band.damage", thousands(p.damage), teamDamage > 0 ? t("game.band.share", { pct: pct(p.damage / teamDamage) }) : undefined],
     ["game.band.vision", hasExtended(p) ? String(p.visionScore) : UNKNOWN],
   ];
+  const against = compared && past.data ? vsAverage(match, past.data.matches, puuid, past.data.scores) : null;
+  if (against) {
+    const { delta, games } = against;
+    const note = t("game.vs.over", { n: games });
+    const shown = (v: number | null, format: Intl.NumberFormat, scale = 1) => (v === null ? UNKNOWN : format.format(v * scale));
+    band.splice(
+      0,
+      band.length,
+      ["game.band.kda", shown(delta.kda, oneDecimal), note],
+      ["game.band.kp", shown(delta.kp, points), note],
+      ["game.band.cs", shown(delta.csMin, oneDecimal), t("game.vs.perMin")],
+      ["game.band.damage", shown(delta.dmgMin, whole), t("game.vs.perMin")],
+      ["game.band.vision", shown(delta.visionMin, oneDecimal), t("game.vs.perMin")],
+    );
+  }
   const onKey = (e: KeyboardEvent, i: number) => {
     const step = STEP[e.key];
     if (!step) return;
@@ -118,6 +145,16 @@ export default function MatchDetail({ open, catalog, rank, lp, onBack, onPlayer 
           <strong>{result}</strong>
         </div>
       </section>
+      <div className="gd-vs">
+        <button type="button" className="seg" aria-pressed={compared} title={t("game.vs.help")} onClick={toggle}>
+          {t("game.vs.toggle")}
+        </button>
+        {compared && !against && (
+          <span className="muted" role="status">
+            {t(past.data ? "game.vs.few" : past.error ? "game.vs.failed" : "common.loading")}
+          </span>
+        )}
+      </div>
       <ul className="gd-band" aria-label={t("game.keyStats")}>
         {band.map(([label, value, hint]) => (
           <li key={label}>

@@ -8,6 +8,7 @@ import ProBuilds from "../components/pro/ProBuilds";
 import BuildSection from "../components/champion/BuildSection";
 import { ByDuration, Daily } from "../components/champion/Curves";
 import Souls from "../components/champion/Souls";
+import Sheet from "../components/champion/Sheet";
 import TopPlayers from "../components/champion/TopPlayers";
 import ModeStats from "../components/champion/ModeStats";
 import Matchups, { edge, isAllRanks, stepNote, tooFew } from "../components/champion/Matchups";
@@ -355,6 +356,8 @@ export default function Champion({ state, catalog, championId, championRole, fro
           )}
         </>
       )}
+
+      {championId !== null && <Sheet championId={championId} catalog={catalog} />}
 
       {!aram && changes && (
         <section className="card" aria-label={t("champpage.changes", { patch: changes.patch })}>

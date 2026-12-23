@@ -661,7 +661,39 @@ pub struct Catalog {
     #[serde(default)]
     #[ts(type = "Record<number, string>")]
     pub item_texts: HashMap<u32, String>,
+    /// Statistiques de base des champions, telles que Data Dragon les publie.
+    #[serde(default)]
+    pub champion_stats: HashMap<u32, BaseStats>,
 }
+
+/// Statistiques de base d'un champion : niveau 1 et gain par niveau.
+#[derive(Serialize, Deserialize, Clone, Debug, Default, PartialEq, TS)]
+#[serde(rename_all = "camelCase", default)]
+#[ts(export, export_to = "../../../app/ui/src/generated/")]
+pub struct BaseStats {
+    pub hp: f64,
+    pub hp_per_level: f64,
+    pub mp: f64,
+    pub mp_per_level: f64,
+    pub armor: f64,
+    pub armor_per_level: f64,
+    pub magic_resist: f64,
+    pub magic_resist_per_level: f64,
+    pub attack_damage: f64,
+    pub attack_damage_per_level: f64,
+    pub attack_speed: f64,
+    /// En pourcentage par niveau.
+    pub attack_speed_per_level: f64,
+    pub move_speed: f64,
+    pub range: f64,
+    /// Rôles Data Dragon, en anglais (`Mage`, `Assassin`).
+    pub tags: Vec<String>,
+    /// Ressource, dans la langue des données (`Mana`, `Énergie`).
+    pub resource: String,
+}
+
+/// Valeurs lues dans du JSON : jamais de NaN.
+impl Eq for BaseStats {}
 
 /// Un arbre de runes : ses lignes, la première étant les runes clés.
 #[derive(Serialize, Deserialize, Clone, Debug, Default, PartialEq, TS)]

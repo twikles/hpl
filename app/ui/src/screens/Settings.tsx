@@ -10,6 +10,7 @@ import EmptyBox from "../components/page/EmptyBox";
 import ChampionListEditor, { ChampionOptions } from "../components/settings/ChampionListEditor";
 import ChampionPoolEditor, { EMPTY_POOL_INPUTS, POOL_MAX } from "../components/settings/ChampionPoolEditor";
 import AccountsList from "../components/settings/AccountsList";
+import { diagnostic } from "../components/settings/diagnostic";
 import { Row, Switch, type RowDef } from "../components/settings/Rows";
 import { clipRows, useRecordingRows } from "../components/settings/Recording";
 import { OverlayOpacity, OverlayScale, useOverlayMove } from "../components/settings/OverlayMove";
@@ -113,6 +114,7 @@ export default function Settings({ state, catalog = null }: { state?: AppState |
   const [page, setPage] = useState<Page>("general");
   const [query, setQuery] = useState("");
   const [version, setVersion] = useState("");
+  const [copied, setCopied] = useState<boolean | null>(null);
   const [check, setCheck] = useState<"idle" | "checking" | "uptodate" | "found" | "error">("idle");
   const [found, setFound] = useState<UpdateInfo | null>(null);
   const [checkError, setCheckError] = useState("");
@@ -438,6 +440,31 @@ export default function Settings({ state, catalog = null }: { state?: AppState |
             {check === "uptodate" && t("settings.upToDate")}
             {check === "found" && found && t("update.available", { version: found.version })}
             {check === "error" && checkError}
+          </p>
+        ),
+      },
+      {
+        key: "diagnostic",
+        label: t("settings.diagnostic"),
+        help: t("settings.diagnosticHelp"),
+        control: (
+          <button
+            type="button"
+            className="st-btn"
+            onClick={() => {
+              const text = diagnostic({ version, state, language: navigator.language, system: navigator.userAgent });
+              navigator.clipboard.writeText(text).then(
+                () => setCopied(true),
+                () => setCopied(false),
+              );
+            }}
+          >
+            {t("settings.copy")}
+          </button>
+        ),
+        below: (
+          <p className="st-note" role="status">
+            {copied !== null && t(copied ? "settings.copied" : "settings.copyFailed")}
           </p>
         ),
       },
