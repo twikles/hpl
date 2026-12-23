@@ -206,8 +206,11 @@ impl Repo {
         tx.execute("DELETE FROM builds WHERE match_id = ?1", [match_id])?;
         {
             let mut st = tx.prepare("INSERT INTO bans(match_id, champion_id) VALUES(?1, ?2)")?;
-            for c in banned {
-                st.execute(params![match_id, c])?;
+            // Both teams may ban the same champion: the game counts once.
+            for (i, c) in banned.iter().enumerate() {
+                if !banned[..i].contains(c) {
+                    st.execute(params![match_id, c])?;
+                }
             }
             let mut st = tx.prepare(
                 "INSERT OR REPLACE INTO builds(match_id, patch, champion_id, role, win,

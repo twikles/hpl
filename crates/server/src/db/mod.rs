@@ -240,6 +240,20 @@ mod tests {
     const ALL: Bracket = Bracket::All;
 
     #[test]
+    fn a_champion_banned_by_both_teams_counts_once_per_game() {
+        let r = Repo::open(":memory:").unwrap();
+        put(&r, "EUW1_1", "26.9", 103, Role::Mid, &[7, 7, 8]);
+        put(&r, "EUW1_2", "26.9", 103, Role::Mid, &[7]);
+        assert_eq!(r.ban_count("26.9", 7, D).unwrap(), 2);
+        assert_eq!(r.ban_count("26.9", 8, D).unwrap(), 1);
+        let stored: i64 = r
+            .lock()
+            .query_row("SELECT SUM(bans) FROM live_bans", [], |x| x.get(0))
+            .unwrap();
+        assert_eq!(stored, 3);
+    }
+
+    #[test]
     fn build_row_round_trips() {
         let r = Repo::open(":memory:").unwrap();
         let b = row("EUW1_1", "26.9", 103, Role::Mid);
@@ -356,9 +370,9 @@ mod tests {
     fn most_played_role_and_counts() {
         let r = Repo::open(":memory:").unwrap();
         assert_eq!(r.most_played_role("26.9", 1, D).unwrap(), None);
-        put(&r, "a", "26.9", 1, Role::Mid, &[5, 5]);
+        put(&r, "a", "26.9", 1, Role::Mid, &[5]);
         put(&r, "b", "26.9", 1, Role::Top, &[]);
-        put(&r, "c", "26.9", 1, Role::Mid, &[]);
+        put(&r, "c", "26.9", 1, Role::Mid, &[5]);
         assert_eq!(r.most_played_role("26.9", 1, D).unwrap(), Some(Role::Mid));
         assert_eq!(r.ban_count("26.9", 5, D).unwrap(), 2);
         assert_eq!(r.match_count("26.9", D).unwrap(), 3);
