@@ -25,6 +25,10 @@ export default function ReportDialog({ onClose }: { onClose(): void }) {
   const bridge = useBridge();
   const [text, setText] = useState("");
   const [step, setStep] = useState<Step>({ kind: "idle" });
+  // Proposé, coché ; rien ne part sans « Envoyer ».
+  const [crashed, setCrashed] = useState(false);
+  const [attach, setAttach] = useState(true);
+  const withCrash = crashed && attach;
   const box = useRef<HTMLDivElement>(null);
   const field = useRef<HTMLTextAreaElement>(null);
 
@@ -34,9 +38,13 @@ export default function ReportDialog({ onClose }: { onClose(): void }) {
     return () => before?.focus();
   }, []);
 
+  useEffect(() => {
+    bridge.hasLastCrash().then(setCrashed, () => {});
+  }, [bridge]);
+
   const send = () => {
     setStep({ kind: "sending" });
-    bridge.sendReport(text.trim()).then(
+    bridge.sendReport(text.trim() || t("report.crashDescription"), withCrash).then(
       () => setStep({ kind: "sent" }),
       (err: unknown) => setStep({ kind: "failed", message: why(err) }),
     );
@@ -46,7 +54,7 @@ export default function ReportDialog({ onClose }: { onClose(): void }) {
   const onKeyDown = (e: KeyboardEvent) => {
     if (DIALOG_KEYS[e.key] === "close") return onClose();
     if (DIALOG_KEYS[e.key] !== "move") return;
-    const stops = Array.from(box.current?.querySelectorAll<HTMLElement>("button:not(:disabled), textarea") ?? []);
+    const stops = Array.from(box.current?.querySelectorAll<HTMLElement>("button:not(:disabled), textarea, input") ?? []);
     const edge = e.shiftKey ? stops[0] : stops[stops.length - 1];
     if (document.activeElement !== edge) return;
     e.preventDefault();
@@ -68,9 +76,15 @@ export default function ReportDialog({ onClose }: { onClose(): void }) {
           <>
             <label htmlFor="report-text">{t("report.what")}</label>
             <textarea id="report-text" className="st-input" ref={field} rows={5} maxLength={MAX_CHARS} value={text} onChange={(e) => setText(e.target.value)} />
+            {crashed && (
+              <label className="report-crash">
+                <input type="checkbox" checked={attach} onChange={(e) => setAttach(e.target.checked)} />
+                {t("report.crash")}
+              </label>
+            )}
             <p className="report-note">{t("report.note")}</p>
             {step.kind === "failed" && <p role="alert">{step.message}</p>}
-            <button type="button" className="st-btn primary" disabled={!text.trim() || step.kind === "sending"} onClick={send}>
+            <button type="button" className="st-btn primary" disabled={(!text.trim() && !withCrash) || step.kind === "sending"} onClick={send}>
               {step.kind === "sending" ? t("report.sending") : t("report.send")}
             </button>
           </>

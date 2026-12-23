@@ -298,6 +298,7 @@ const demo: Bridge = {
     if (down) throw down;
   },
   sendReport: async () => {},
+  hasLastCrash: async () => false,
   reportUiError: async () => {},
   getVersion: async () => "0.1.0",
   isWindowVisible: async () => true,

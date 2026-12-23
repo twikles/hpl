@@ -8,7 +8,7 @@ export interface Activity {
 }
 
 /** Faits en coulisse : la barre de chargement ne s'allume pas pour eux. */
-const QUIET: PropertyKey[] = ["checkServer", "reportUiError"];
+const QUIET: PropertyKey[] = ["checkServer", "reportUiError", "hasLastCrash"];
 
 /** Les abonnements (`on…`) rendent une fonction, pas une promesse : ils ne comptent pas. */
 export function trackBridge(base: Bridge): Activity {

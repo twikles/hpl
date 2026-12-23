@@ -86,7 +86,8 @@ describe("StatusButton", () => {
     expect(send).toBeDisabled();
     await userEvent.type(within(form).getByRole("textbox"), "L'overlay reste vide");
     await userEvent.click(send);
-    expect(bridge.sendReport).toHaveBeenCalledWith("L'overlay reste vide");
+    expect(bridge.sendReport).toHaveBeenCalledWith("L'overlay reste vide", false);
+    expect(within(form).queryByRole("checkbox")).not.toBeInTheDocument();
     expect(await within(form).findByText("Envoyé. Merci !")).toBeInTheDocument();
     await userEvent.click(within(form).getByRole("button", { name: "Fermer la fenêtre de signalement" }));
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
@@ -105,5 +106,31 @@ describe("StatusButton", () => {
     expect(await within(form).findByRole("alert")).toHaveTextContent("ne prend pas encore les signalements");
     await userEvent.keyboard("{Escape}");
     expect(screen.queryByRole("dialog", { name: "Signaler un problème" })).not.toBeInTheDocument();
+  });
+
+  it("offers to attach the crash of the last launch, and sends nothing by itself", async () => {
+    const { bridge } = setup("connected", (b) => b.hasLastCrash.mockResolvedValue(true));
+    await open();
+    await userEvent.click(screen.getByRole("button", { name: "Signaler un problème" }));
+    const form = screen.getByRole("dialog", { name: "Signaler un problème" });
+    const attach = await within(form).findByRole("checkbox", { name: /Joindre le détail du plantage/i });
+    expect(attach).toBeChecked();
+    expect(bridge.sendReport).not.toHaveBeenCalled();
+    // Nothing to type: the crash is enough.
+    await userEvent.click(within(form).getByRole("button", { name: "Envoyer" }));
+    expect(bridge.sendReport).toHaveBeenCalledWith("Plantage au lancement précédent.", true);
+  });
+
+  it("leaves the crash out when the box is unticked", async () => {
+    const { bridge } = setup("connected", (b) => b.hasLastCrash.mockResolvedValue(true));
+    await open();
+    await userEvent.click(screen.getByRole("button", { name: "Signaler un problème" }));
+    const form = screen.getByRole("dialog", { name: "Signaler un problème" });
+    await userEvent.click(await within(form).findByRole("checkbox"));
+    const send = within(form).getByRole("button", { name: "Envoyer" });
+    expect(send).toBeDisabled();
+    await userEvent.type(within(form).getByRole("textbox"), "boum");
+    await userEvent.click(send);
+    expect(bridge.sendReport).toHaveBeenCalledWith("boum", false);
   });
 });

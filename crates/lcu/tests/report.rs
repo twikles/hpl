@@ -1,6 +1,6 @@
 //! « Signaler un problème » : contenu filtré, remontée limitée, envoi.
 
-use hpl_lcu::report::{build, recent_logs, secrets, ErrorWatch};
+use hpl_lcu::report::{build, previous_crash, recent_logs, secrets, with_crash, ErrorWatch};
 use hpl_lcu::MetaClient;
 use hpl_shared::{
     LinkedAccount, ProfileErrorKind, Report, ReportKind, RiotId, Settings, API_KEY_HEADER,
@@ -157,4 +157,47 @@ async fn refusals_say_why() {
             .await,
         Err(ProfileErrorKind::Unreachable)
     );
+}
+
+const START: &str = "2026-12-23T10:00:00.1Z  INFO hpl: HPL 0.67.0 démarre\n";
+const PANIC: &str =
+    "2026-12-23T10:05:00.1Z ERROR hpl::commands::report: panique : panicked at src/a.rs:1:2: boum\n";
+
+#[test]
+fn a_panic_of_the_previous_run_is_found() {
+    let logs = format!("{START}{PANIC}{START}");
+    assert_eq!(previous_crash(&logs).as_deref(), Some(PANIC.trim_end()));
+    // Its start line may be further back than what was read.
+    assert!(previous_crash(&format!("{PANIC}{START}")).is_some());
+}
+
+#[test]
+fn older_crashes_and_the_running_one_are_not() {
+    for logs in [
+        String::new(),
+        START.to_string(),
+        PANIC.to_string(),
+        format!("{START}{PANIC}{START}{START}"),
+        format!("{START}{START}{PANIC}"),
+        // An ordinary error is not a crash.
+        format!("{START}2026-12-23T10:05:00Z ERROR hpl: interface : panique : boum\n{START}"),
+    ] {
+        assert_eq!(previous_crash(&logs), None, "{logs}");
+    }
+}
+
+#[test]
+fn an_attached_crash_leaves_scrubbed_and_survives_the_size_limit() {
+    let logs = "une ligne\n".repeat(10_000);
+    let crash = "panique : C:\\Users\\Jeannot\\x Lavande";
+    let known = vec!["Lavande".to_string()];
+    let report = build(
+        ReportKind::Manual,
+        "1",
+        "d",
+        &with_crash(&logs, crash),
+        &known,
+    );
+    assert!(report.logs.contains("panique : "), "kept at the end");
+    assert!(!report.logs.contains("Jeannot") && !report.logs.contains("Lavande"));
 }
