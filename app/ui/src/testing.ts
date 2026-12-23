@@ -73,7 +73,7 @@ export type FakeBridge = Bridge & {
   getDuo: ReturnType<typeof vi.fn<Bridge["getDuo"]>>;
   getChampionKit: ReturnType<typeof vi.fn<Bridge["getChampionKit"]>>;
   getChampionPatches: ReturnType<typeof vi.fn<(championId: number, role: string | null, tier: string | null, max: string | null) => Promise<ChampionTrend>>>;
-  getChampionMatchups: ReturnType<typeof vi.fn<(championId: number, role: string | null, tier: string | null, max: string | null) => Promise<MatchupsResponse>>>;
+  getChampionMatchups: ReturnType<typeof vi.fn<(championId: number, role: string | null, tier: string | null, max: string | null, widen?: boolean) => Promise<MatchupsResponse>>>;
   getChampionAverages: ReturnType<typeof vi.fn<(championId: number, role: string | null, tier: string | null, max: string | null) => Promise<RankAverages>>>;
   getCounters: ReturnType<typeof vi.fn<(opponentId: number, role: string, tier: string | null, max: string | null, recent: ChampionSummary[]) => Promise<CounterAdvice>>>;
   getHome: ReturnType<typeof vi.fn<(tier: string | null, max: string | null) => Promise<HomeResponse>>>;

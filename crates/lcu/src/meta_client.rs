@@ -400,19 +400,26 @@ impl MetaClient {
         .await
     }
 
-    /// A champion's lane duels (`GET /v1/champion/{id}/matchups`).
+    /// A champion's lane duels (`GET /v1/champion/{id}/matchups`); `widen`
+    /// asks for the duels short of games to be widened step by step.
     pub async fn champion_matchups(
         &self,
         champion_id: u32,
         role: Option<&str>,
         tier: Option<&str>,
         max: Option<&str>,
+        widen: bool,
     ) -> Result<MatchupsResponse, ProfileErrorKind> {
         champion_filters(champion_id, role, tier, max)?;
         let id = champion_id.to_string();
         self.get(
             &["v1", "champion", &id, "matchups"],
-            &[("role", role), ("tier", tier), ("max", max)],
+            &[
+                ("role", role),
+                ("tier", tier),
+                ("max", max),
+                ("widen", widen.then_some("1")),
+            ],
         )
         .await
     }

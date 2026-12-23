@@ -144,6 +144,7 @@ pub async fn get_champion_matchups(
     role: Option<String>,
     tier: Option<String>,
     max: Option<String>,
+    widen: Option<bool>,
 ) -> Result<MatchupsResponse, ProfileErrorKind> {
     core.meta
         .champion_matchups(
@@ -151,6 +152,7 @@ pub async fn get_champion_matchups(
             role.as_deref(),
             tier.as_deref(),
             max.as_deref(),
+            widen.unwrap_or(false),
         )
         .await
 }
