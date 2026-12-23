@@ -44,7 +44,7 @@ export async function renderCard(card: ImageCard): Promise<Blob> {
   const text = color("--text", "#e8e6ef");
   const muted = color("--muted", "#928ea0");
   const accent = color("--acc", "#a9b4ff");
-  const family = color("--ui", "Manrope");
+  const family = color("--ui", "monospace");
   const font = (size: number, weight = 500) => `${weight} ${size}px ${family}`;
 
   ctx.fillStyle = color("--page", "#111114");
