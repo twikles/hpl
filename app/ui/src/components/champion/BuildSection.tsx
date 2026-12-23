@@ -1,14 +1,15 @@
-import { completeSkillPath, count, nameOr, pct } from "../../format";
+import { completeSkillPath, count, nameOr, pct, toned } from "../../format";
 import type { Ability } from "../../generated/Ability";
 import type { Catalog } from "../../generated/Catalog";
 import type { ChampionDetails } from "../../generated/ChampionDetails";
 import type { ChampionStats } from "../../generated/ChampionStats";
 import { t } from "../../i18n";
 import SkillGrid from "../SkillGrid";
+import TreeRow from "../TreeRow";
 import { Items, Rune, Spells } from "./Icons";
 
 /** Fragments proposés par le jeu, ligne par ligne (Data Dragon ne les publie pas). */
-const SHARD_ROWS = [
+export const SHARD_ROWS = [
   [5008, 5005, 5007],
   [5008, 5010, 5001],
   [5011, 5013, 5001],
@@ -34,7 +35,8 @@ export default function BuildSection({ stats, catalog, onImport, kit = [], slots
   const tree = (id: number) => catalog?.runeTrees?.find((s) => s.id === id);
   const runeRows = (styleId: number, slots: number[][], name: string) => (
     <div className="cp-tree" role="group" aria-label={name}>
-      <Rune id={styleId} catalog={catalog} on />
+      {catalog?.runeTrees?.length ? <TreeRow chosen={styleId} catalog={catalog} /> : <Rune id={styleId} catalog={catalog} on />}
+      {/* La rangée ne dit rien aux lecteurs d'écran : le nom du groupe le fait. */}
       {slots.map((slot, i) => (
         <div className="cp-rune-row" key={i}>
           {slot.map((id) => (
@@ -58,7 +60,7 @@ export default function BuildSection({ stats, catalog, onImport, kit = [], slots
           <strong>{head[0] === undefined ? t("champpage.build") : nameOr(catalog?.itemNames, head[0])}</strong>
           <small>{t("champpage.games", { n: count(stats.coreItems.games) })}</small>
         </span>
-        <span className="cp-pill">{pct(stats.coreItems.winRate)}</span>
+        <span className={toned(stats.coreItems.games) ? "cp-pill" : "cp-pill plain"}>{pct(stats.coreItems.winRate)}</span>
       </div>
       <div className="cp-panel">
         <div className="cp-runes">
@@ -89,7 +91,7 @@ export default function BuildSection({ stats, catalog, onImport, kit = [], slots
               );
             })}
           </ol>
-          <SkillGrid prefix={path} maxOrder={stats.skillMaxOrder} />
+          <SkillGrid prefix={path} maxOrder={stats.skillMaxOrder} kit={kit} />
         </div>
         <div className="cp-mid">
           <h3>{t("champpage.boots")}</h3>

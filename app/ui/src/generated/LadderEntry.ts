@@ -31,4 +31,8 @@ topChampions: Array<number>,
  * (éliminations + assistances) / morts sur les parties de la file déjà
  * stockées, seulement quand il y en a assez.
  */
-kda: number | null, };
+kda: number | null, 
+/**
+ * Compte d'un joueur professionnel de la liste du serveur.
+ */
+pro: boolean, };

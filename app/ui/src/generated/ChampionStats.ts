@@ -6,6 +6,7 @@ import type { RoleShare } from "./RoleShare";
 import type { RunePage } from "./RunePage";
 import type { Skill } from "./Skill";
 import type { Tier } from "./Tier";
+import type { Versus } from "./Versus";
 
 export type ChampionStats = { championId: number, role: Role, patch: string, fromPreviousPatch: boolean, lowData: boolean, games: number, winRate: number, pickRate: number, banRate: number, runes: Rated<RunePage>, spells: Rated<[number, number]>, startItems: Rated<Array<number>>, coreItems: Rated<Array<number>>, coreTimingsMin: Array<number>, boots: Rated<number> | null, 
 /**
@@ -37,4 +38,10 @@ coreVariants: Array<Rated<Array<number>>>,
  * Répartition des parties du champion par rôle (tous rôles de la tranche
  * et du patch), la plus jouée d'abord. Vide chez un ancien serveur.
  */
-roleShare: Array<RoleShare>, };
+roleShare: Array<RoleShare>, 
+/**
+ * Présent quand le build (runes, sorts, objets, sorts montés) est celui
+ * joué contre cet adversaire de voie ; les autres chiffres restent ceux
+ * du champion.
+ */
+versus?: Versus, };

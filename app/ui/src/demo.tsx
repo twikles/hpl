@@ -92,7 +92,10 @@ const demoCatalog = () => {
     c.championImages[Number(id)] = `https://ddragon.leagueoflegends.com/cdn/16.24.1/img/champion/${key}.png`;
     c.championNames[Number(id)] = demoCollection.champions.find((x) => x.id === Number(id))!.name;
   }
-  c.runeTrees = demoTrees;
+  // Les cinq arbres, pour les captures : trois ne portent que leur icône.
+  const others: [number, string][] = [[8000, "7201_Precision"], [8400, "7204_Resolve"], [8300, "7203_Whimsy"]];
+  c.runeTrees = [...demoTrees, ...others.filter(([id]) => !demoTrees.some((tree) => tree.id === id)).map(([id]) => ({ id, slots: [] }))];
+  for (const [id, file] of others) c.runeIcons[id] = `${PERKS}Styles/${file}.png`;
   for (const [id, path] of Object.entries(demoRuneIcons)) c.runeIcons[Number(id)] = PERKS + path;
   for (const id of [1056, 2003, ...Object.keys(c.itemIcons).map(Number)]) c.itemIcons[id] = `${DD}/item/${id}.png`;
   c.itemNames[1056] = "Anneau de Doran";
@@ -145,7 +148,10 @@ const demoTierlist = () => {
   return {
     ...base,
     // `?rows=N` : une liste longue (défilement), champions et voies en boucle.
-    entries: Array.from({ length: Math.min(60, Number(params.get("rows") ?? 12)) }, (_, n) => n).map((n) => {
+    // `?many` : tout un rôle de champions différents, pour « Ton choix » rempli.
+    entries: params.has("many")
+      ? Object.keys(demoCatalog().championImages).map(Number).slice(0, 40).map((championId, n) => ({ ...base.entries[0]!, championId, role: "mid" as const, grade: grades[Math.floor(n / 4) % grades.length]!, score: 1 - n / 100, games: 1500 - n * 36, winRate: 0.548 - n * 0.0017 }))
+      : Array.from({ length: Math.min(60, Number(params.get("rows") ?? 12)) }, (_, n) => n).map((n) => {
       const i = n % DEMO_CHAMPS.length;
       const [championId] = DEMO_CHAMPS[i]!;
       return {

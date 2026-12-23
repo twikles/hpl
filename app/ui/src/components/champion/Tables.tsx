@@ -51,21 +51,21 @@ function RatedTable<T>({ title, rows, games, render }: TableProps<T>) {
 
 const SLOTS: readonly TKey[] = ["champpage.item1", "champpage.item2", "champpage.item3", "champpage.item4", "champpage.item5"];
 
-/** Colonne gauche : sorts, compétences, bottes, départ, objets, puis toutes les runes. */
+/** Colonne gauche : sorts, compétences, bottes, départ et ensembles d'objets. */
 export function Tables({ details, catalog }: { details: ChampionDetails; catalog: Catalog | null }) {
   const [size, setSize] = useState<2 | 3>(2);
   const games = details.games;
   const items = (ids: number[]) => <Items ids={ids} catalog={catalog} arrows />;
   const one = (id: number) => <Items ids={[id]} catalog={catalog} />;
-  const share = new Map(details.perks.map((p) => [p.value, p]));
-  const percent = (r: Rated<number> | undefined) => (r && games > 0 ? pct(r.games / games) : pct(0));
 
   return (
     <>
-      <RatedTable title={t("build.spells")} rows={details.spells} games={games} render={(v) => <Spells ids={v} catalog={catalog} />} />
-      <RatedTable title={t("champpage.skillOrder")} rows={details.skillOrders} games={games} render={(v) => <span className="cp-order">{v.join(" \u203a ")}</span>} />
-      <RatedTable title={t("champpage.boots")} rows={details.boots} games={games} render={one} />
-      <RatedTable title={t("build.start")} rows={details.startItems} games={games} render={(v) => <Items ids={v} catalog={catalog} />} />
+      <div className="cp-small">
+        <RatedTable title={t("build.spells")} rows={details.spells} games={games} render={(v) => <Spells ids={v} catalog={catalog} />} />
+        <RatedTable title={t("champpage.skillOrder")} rows={details.skillOrders} games={games} render={(v) => <span className="cp-order">{v.join(" \u203a ")}</span>} />
+        <RatedTable title={t("champpage.boots")} rows={details.boots} games={games} render={one} />
+        <RatedTable title={t("build.start")} rows={details.startItems} games={games} render={(v) => <Items ids={v} catalog={catalog} />} />
+      </div>
       <div className="cp-toggle" role="group" aria-label={t("champpage.itemSets")}>
         {([2, 3] as const).map((n) => (
           <button key={n} type="button" aria-pressed={size === n} onClick={() => setSize(n)}>
@@ -74,42 +74,76 @@ export function Tables({ details, catalog }: { details: ChampionDetails; catalog
         ))}
       </div>
       <RatedTable title={t("champpage.itemSets")} rows={size === 2 ? details.itemPairs : details.itemTriples} games={games} render={items} />
-      {SLOTS.slice(0, Math.max(3, details.itemSlots.filter((s) => s.length > 0).length)).map((key, i) => (
-        <RatedTable key={key} title={t(key)} rows={details.itemSlots[i] ?? []} games={games} render={one} />
-      ))}
-      <section className="cp-box">
-        <h2>{t("champpage.allRunes")}</h2>
-        <div className="cp-runegrid">
-          {(catalog?.runeTrees ?? []).map((tree) => (
-            <div key={tree.id} className="cp-tree" role="group" aria-label={nameOr(catalog?.runeNames, tree.id)}>
-              <Rune id={tree.id} catalog={catalog} on />
-              {tree.slots.map((slot, i) => (
-                <div className="cp-rune-row" key={i}>
-                  {slot.map((id) => (
-                    <span key={id} className="cp-pct">
-                      <Rune id={id} catalog={catalog} on={(share.get(id)?.games ?? 0) * 4 > games} />
-                      <small>{percent(share.get(id))}</small>
-                      {(share.get(id)?.games ?? 0) > 0 && <small className="cp-runewr">{t("champpage.runeWins", { rate: pct(share.get(id)!.winRate) })}</small>}
-                    </span>
-                  ))}
-                </div>
-              ))}
-            </div>
-          ))}
-        </div>
-        <div className="cp-shards">
-          {details.shards.map((row, i) => (
-            <ul key={i} aria-label={t("champpage.shardRow", { n: i + 1 })}>
-              {row.map((s) => (
-                <li key={s.value}>
-                  <span>{nameOr(catalog?.runeNames, s.value)}</span> <small>{percent(s)}</small>
+    </>
+  );
+}
+
+/** Les objets de chaque emplacement, une colonne par emplacement. */
+export function SlotItems({ details, catalog }: { details: ChampionDetails; catalog: Catalog | null }) {
+  const games = details.games;
+  return (
+    <section className="cp-box" aria-label={t("champpage.slots")}>
+      <h2>{t("champpage.slots")}</h2>
+      <div className="cp-slots">
+        {SLOTS.slice(0, Math.max(3, details.itemSlots.filter((s) => s.length > 0).length)).map((key, i) => (
+          <div key={key} role="group" aria-label={t(key)}>
+            <h3>{t(key)}</h3>
+            <ul>
+              {(details.itemSlots[i] ?? []).map((r) => (
+                <li key={r.value} className={r.games < THIN ? "thin" : undefined}>
+                  <Items ids={[r.value]} catalog={catalog} />
+                  <strong>{t("champpage.runeWins", { rate: pct(r.winRate) })}</strong>
+                  <small>{t("champpage.picked", { rate: games > 0 ? pct(r.games / games) : "\u2014" })}</small>
+                  <small>{t("champpage.games", { n: count(r.games) })}</small>
                 </li>
               ))}
             </ul>
-          ))}
-        </div>
-      </section>
-    </>
+            {(details.itemSlots[i] ?? []).length === 0 && <p className="muted">{t("champpage.noRows")}</p>}
+          </div>
+        ))}
+      </div>
+    </section>
+  );
+}
+
+/** Toutes les runes et les fragments, avec leur part des parties et leur winrate. */
+export function AllRunes({ details, catalog }: { details: ChampionDetails; catalog: Catalog | null }) {
+  const games = details.games;
+  const share = new Map(details.perks.map((p) => [p.value, p]));
+  const percent = (r: Rated<number> | undefined) => (r && games > 0 ? pct(r.games / games) : pct(0));
+  return (
+    <section className="cp-box">
+      <h2>{t("champpage.allRunes")}</h2>
+      <div className="cp-runegrid">
+        {(catalog?.runeTrees ?? []).map((tree) => (
+          <div key={tree.id} className="cp-tree" role="group" aria-label={nameOr(catalog?.runeNames, tree.id)}>
+            <Rune id={tree.id} catalog={catalog} on />
+            {tree.slots.map((slot, i) => (
+              <div className="cp-rune-row" key={i}>
+                {slot.map((id) => (
+                  <span key={id} className="cp-pct">
+                    <Rune id={id} catalog={catalog} on={(share.get(id)?.games ?? 0) * 4 > games} />
+                    <small>{percent(share.get(id))}</small>
+                    {(share.get(id)?.games ?? 0) > 0 && <small className="cp-runewr">{t("champpage.runeWins", { rate: pct(share.get(id)!.winRate) })}</small>}
+                  </span>
+                ))}
+              </div>
+            ))}
+          </div>
+        ))}
+      </div>
+      <div className="cp-shards">
+        {details.shards.map((row, i) => (
+          <ul key={i} aria-label={t("champpage.shardRow", { n: i + 1 })}>
+            {row.map((s) => (
+              <li key={s.value}>
+                <span>{nameOr(catalog?.runeNames, s.value)}</span> <small>{percent(s)}</small>
+              </li>
+            ))}
+          </ul>
+        ))}
+      </div>
+    </section>
   );
 }
 

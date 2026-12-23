@@ -1,6 +1,6 @@
 import { useEffect, useState, type ReactNode } from "react";
 import { useBridge } from "../../bridge";
-import { count, initials, pct } from "../../format";
+import { count, pct, toned } from "../../format";
 import type { Bracket } from "../../generated/Bracket";
 import type { Catalog } from "../../generated/Catalog";
 import type { Draft } from "../../generated/Draft";
@@ -8,16 +8,11 @@ import type { Role } from "../../generated/Role";
 import type { Tier } from "../../generated/Tier";
 import type { TierEntry } from "../../generated/TierEntry";
 import { t, LOCALE } from "../../i18n";
-import { championImage, championName } from "../../profile-format";
-import GameIcon from "../GameIcon";
-import Art from "../home/dash/Art";
-import { splashOf } from "../home/dash/dash-data";
+import { championName } from "../../profile-format";
 import BanAdvice from "./BanAdvice";
+import ChampionCard from "./ChampionCard";
 import Icon from "../Icon";
 import SlowNote, { useSlow } from "./SlowNote";
-
-/** Au-delà, la liste serrée ; en deçà, des cartes illustrées. */
-const FEW = 12;
 
 const fold = (s: string) => s.normalize("NFD").replace(/[^\p{L}\p{N}]/gu, "").toLocaleLowerCase(LOCALE);
 
@@ -116,8 +111,6 @@ export default function Choice({ draft, catalog, entries, loading, error, onRetr
     setQuery("");
   }, [banning]);
   const bans = banning && view === "bans";
-  // Peu de champions : des cartes illustrées plutôt que quelques lignes.
-  const few = list.length <= FEW;
   const slow = useSlow(waiting);
   const failed = !offMeta && error !== null;
 
@@ -196,23 +189,22 @@ export default function Choice({ draft, catalog, entries, loading, error, onRetr
                 {t("choice.none")}
               </p>
             ) : (
-              <ul className={few ? "sx-pool few" : "sx-pool"} aria-label={t("choice.list")}>
+              <ul className="sx-cards" aria-label={t("choice.list")}>
                 {list.map((e) => (
                   <li key={e.championId}>
-                    <button type="button" onClick={() => onOpen(e.championId, lane ?? e.role)}>
-                      {few && (
-                    <span className="sx-pool-art" aria-hidden="true">
-                      <Art src={splashOf(catalog, e.championId, "")} />
-                    </span>
-                  )}
-                  <span className="sx-face" aria-hidden="true">
-                        <GameIcon src={championImage(catalog, e.championId, "")} fallback={initials(name(e.championId))} />
-                      </span>
-                      <span className="sx-pool-name">{name(e.championId)}</span>
-                      <span className={`sx-grade g-${e.grade.toLowerCase().replace("+", "plus")}`}>{e.grade}</span>
-                      <span className="sx-pool-rate">{pct(e.winRate)}</span>
-                      <span className="sx-pool-games">{t("champpage.games", { n: count(e.games) })}</span>
-                    </button>
+                    <ChampionCard
+                      championId={e.championId}
+                      name={name(e.championId)}
+                      catalog={catalog}
+                      head={
+                        <>
+                          <span className={`sx-grade g-${e.grade.toLowerCase().replace("+", "plus")}`}>{e.grade}</span>
+                          <span className={toned(e.games) ? "sx-pick-rate" : "sx-pick-rate thin"}>{pct(e.winRate)}</span>
+                        </>
+                      }
+                      detail={t("champpage.games", { n: count(e.games) })}
+                      onClick={() => onOpen(e.championId, lane ?? e.role)}
+                    />
                   </li>
                 ))}
               </ul>

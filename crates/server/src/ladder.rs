@@ -16,14 +16,14 @@
 //! keeps 30 % of every window for players and lets them go first. One pass
 //! never exceeds [`MAX_CALLS_PER_PASS`] calls.
 
-use std::collections::HashSet;
+use std::collections::{BTreeMap, HashMap, HashSet};
 use std::sync::Arc;
 use std::time::Duration;
 
-use hpl_shared::{LadderEntry, LadderQueue, LadderResponse, Role, Tier};
+use hpl_shared::{LadderEntry, LadderQueue, LadderResponse, Role, Tier, ROLES};
 use tokio_util::sync::CancellationToken;
 
-use crate::db::{DbError, LadderRow, Repo};
+use crate::db::{DbError, LadderGames, LadderRow, ProState, Repo};
 use crate::player::performance::breakdown;
 use crate::player::service::now_ms;
 use crate::riot::client::{PlayerApi, RiotError};
@@ -49,6 +49,11 @@ pub const PODIUM: usize = 3;
 pub const ICONS_PER_PASS: usize = 20;
 /// Stored games of the queue needed before saying anything about a player.
 pub const MIN_SEASON_GAMES: usize = 5;
+/// Fewer are asked of the apex games, the crawl only seeing a sample of each
+/// player's games.
+pub const MIN_APEX_GAMES: u32 = 3;
+/// Champions shown per player.
+const TOP_CHAMPIONS: usize = 4;
 /// Calls of one pass at most: 6 lists, the names and the icons.
 pub const MAX_CALLS_PER_PASS: usize = 6 + NAMES_PER_PASS + ICONS_PER_PASS;
 pub const LIMIT_DEFAULT: usize = 300;
@@ -280,16 +285,27 @@ pub async fn run_ladder_refresher<R: LadderApi + PlayerApi>(
     }
 }
 
-/// Main role, most played champions and KDA of a ladder player, from the
-/// season games already stored for them (only followed players have any).
-fn fill_from_season(repo: &Repo, queue: LadderQueue, e: &mut LadderEntry) -> Result<(), DbError> {
+/// What the stored games say of a ladder player.
+#[derive(Default, Clone)]
+struct Profile {
+    main_role: Option<Role>,
+    top_champions: Vec<u32>,
+    kda: Option<f32>,
+}
+
+fn kda(kills: u32, deaths: u32, assists: u32) -> f32 {
+    kills.saturating_add(assists) as f32 / deaths.max(1) as f32
+}
+
+/// From the season games of a followed player; `None` with too few of them.
+fn from_season(repo: &Repo, queue: LadderQueue, puuid: &str) -> Result<Option<Profile>, DbError> {
     let queue_id = match queue {
         LadderQueue::Solo => 420,
         LadderQueue::Flex => 440,
     };
-    let lines = repo.season_lines(&e.puuid, Some(queue_id))?;
+    let lines = repo.season_lines(puuid, Some(queue_id))?;
     if lines.len() < MIN_SEASON_GAMES {
-        return Ok(());
+        return Ok(None);
     }
     let (mut kills, mut deaths, mut assists) = (0u32, 0u32, 0u32);
     for l in &lines {
@@ -298,28 +314,109 @@ fn fill_from_season(repo: &Repo, queue: LadderQueue, e: &mut LadderEntry) -> Res
         assists = assists.saturating_add(l.assists);
     }
     let (_, champions, roles) = breakdown(lines.into_iter());
-    e.main_role = roles.first().map(|r| r.role);
-    e.top_champions = champions.iter().take(4).map(|c| c.champion_id).collect();
-    e.kda = Some(kills.saturating_add(assists) as f32 / deaths.max(1) as f32);
-    Ok(())
+    Ok(Some(Profile {
+        main_role: roles.first().map(|r| r.role),
+        top_champions: champions
+            .iter()
+            .take(TOP_CHAMPIONS)
+            .map(|c| c.champion_id)
+            .collect(),
+        kda: Some(kda(kills, deaths, assists)),
+    }))
 }
 
-/// Reads the ladder of `queue` from the base. `role` is not applied: main roles
-/// are only known for a few players, so `role_filter_available` stays false.
+/// From one player's apex games, grouped by champion and lane.
+fn from_apex(rows: &[LadderGames]) -> Option<Profile> {
+    if rows.iter().map(|r| r.games).sum::<u32>() < MIN_APEX_GAMES {
+        return None;
+    }
+    let mut champions: BTreeMap<u32, u32> = BTreeMap::new();
+    let mut roles: HashMap<Role, u32> = HashMap::new();
+    let (mut k, mut d, mut a, mut known) = (0u32, 0u32, 0u32, 0u32);
+    for r in rows {
+        *champions.entry(r.champion_id).or_default() += r.games;
+        if let Some(role) = r.role.as_deref().and_then(|s| {
+            serde_json::from_value::<Role>(serde_json::Value::String(s.to_ascii_lowercase())).ok()
+        }) {
+            *roles.entry(role).or_default() += r.games;
+        }
+        (k, d, a) = (
+            k.saturating_add(r.kills),
+            d.saturating_add(r.deaths),
+            a.saturating_add(r.assists),
+        );
+        known += r.kda_games;
+    }
+    let mut champions: Vec<(u32, u32)> = champions.into_iter().collect();
+    champions.sort_by_key(|(_, games)| std::cmp::Reverse(*games));
+    Some(Profile {
+        // Ties go to the first lane of the usual order.
+        main_role: ROLES
+            .into_iter()
+            .rev()
+            .filter(|r| roles.contains_key(r))
+            .max_by_key(|r| roles[r]),
+        top_champions: champions
+            .iter()
+            .take(TOP_CHAMPIONS)
+            .map(|(id, _)| *id)
+            .collect(),
+        kda: (known > 0).then(|| kda(k, d, a)),
+    })
+}
+
+/// Profiles of the players of a ladder, from stored games only: the season of
+/// a followed player, else (solo queue) the apex games of the crawl.
+fn profiles(
+    repo: &Repo,
+    queue: LadderQueue,
+    ranked: &[LadderRow],
+) -> Result<HashMap<String, Profile>, DbError> {
+    let mut apex: HashMap<String, Vec<LadderGames>> = HashMap::new();
+    if queue == LadderQueue::Solo {
+        for row in repo.ladder_apex_games(queue)? {
+            apex.entry(row.puuid.clone()).or_default().push(row);
+        }
+    }
+    let followed = repo.season_puuids()?;
+    let mut out = HashMap::new();
+    for r in ranked {
+        let season = match followed.contains(&r.puuid) {
+            true => from_season(repo, queue, &r.puuid)?,
+            false => None,
+        };
+        if let Some(p) = season.or_else(|| apex.get(&r.puuid).and_then(|rows| from_apex(rows))) {
+            out.insert(r.puuid.clone(), p);
+        }
+    }
+    Ok(out)
+}
+
+/// Reads the ladder of `queue` from the base. `role` (only when some main role
+/// is known) and `pro` narrow the players, who keep their official place.
 pub fn build_response(
     repo: &Repo,
     queue: LadderQueue,
     region: &str,
-    _role: Option<Role>,
+    role: Option<Role>,
+    pro: bool,
     limit: usize,
     offset: usize,
 ) -> Result<LadderResponse, DbError> {
     let ranked = rank_rows(repo.ladder_rows(queue)?);
     let names = repo.ladder_names(queue)?;
+    let known = profiles(repo, queue, &ranked)?;
+    let pros: HashSet<String> = repo
+        .pro_accounts()?
+        .into_iter()
+        .filter(|a| a.state == ProState::Resolved)
+        .filter_map(|a| a.puuid)
+        .collect();
     let entry = |i: usize, r: &LadderRow| {
         // An empty name is a remembered resolution failure: shown as unknown.
         let name = names.get(&r.puuid).filter(|n| !n.game_name.is_empty());
         let games = r.wins + r.losses;
+        let profile = known.get(&r.puuid).cloned().unwrap_or_default();
         LadderEntry {
             rank: u32::try_from(i + 1).unwrap_or(u32::MAX),
             puuid: r.puuid.clone(),
@@ -336,36 +433,46 @@ pub fn build_response(
                 f64::from(r.wins) / f64::from(games)
             },
             profile_icon_id: name.and_then(|n| n.profile_icon_id),
-            main_role: None,
-            top_champions: Vec::new(),
-            kda: None,
+            main_role: profile.main_role,
+            top_champions: profile.top_champions,
+            kda: profile.kda,
+            pro: pros.contains(&r.puuid),
         }
     };
-    let mut podium: Vec<LadderEntry> = ranked
+    let role_known = known.values().filter(|p| p.main_role.is_some()).count();
+    let role = role.filter(|_| role_known > 0);
+    let kept: Vec<(usize, &LadderRow)> = ranked
         .iter()
         .enumerate()
-        .take(PODIUM)
-        .map(|(i, r)| entry(i, r))
+        .filter(|(_, r)| !pro || pros.contains(&r.puuid))
+        .filter(|(_, r)| {
+            role.is_none_or(|role| known.get(&r.puuid).and_then(|p| p.main_role) == Some(role))
+        })
         .collect();
-    let mut entries: Vec<LadderEntry> = ranked
+    let podium = kept
         .iter()
-        .enumerate()
+        .take(PODIUM)
+        .map(|(i, r)| entry(*i, r))
+        .collect();
+    let entries = kept
+        .iter()
         .skip(PODIUM)
         .skip(offset)
         .take(limit)
-        .map(|(i, r)| entry(i, r))
+        .map(|(i, r)| entry(*i, r))
         .collect();
-    for e in podium.iter_mut().chain(entries.iter_mut()) {
-        fill_from_season(repo, queue, e)?;
-    }
+    let count = |n: usize| u32::try_from(n).unwrap_or(u32::MAX);
     Ok(LadderResponse {
         queue,
         region: region.to_string(),
         updated_at: repo.ladder_updated_at(queue)?,
-        total: u32::try_from(ranked.len()).unwrap_or(u32::MAX),
+        total: count(ranked.len()),
         podium,
         entries,
-        role_filter_available: false,
+        role_filter_available: role_known > 0,
+        role_known: count(role_known),
+        pro_available: ranked.iter().any(|r| pros.contains(&r.puuid)),
+        matched: count(kept.len()),
     })
 }
 
@@ -374,7 +481,6 @@ mod tests {
     use super::*;
     use crate::riot::client::{Account, Summoner};
     use crate::riot::ladder::{LeagueItem, LeagueList};
-    use std::collections::HashMap;
     use std::future::Future;
     use std::sync::Mutex;
 
@@ -540,7 +646,7 @@ mod tests {
         let f = fixture();
         assert_eq!(refresh_lists(&f, &repo, 1_000).await.unwrap(), 6);
         // Names not resolved yet: the ladder is served anyway.
-        let r = build_response(&repo, LadderQueue::Solo, "euw1", None, 100, 0).unwrap();
+        let r = build_response(&repo, LadderQueue::Solo, "euw1", None, false, 100, 0).unwrap();
         assert_eq!(r.total, 5); // one duplicate and one entry without puuid dropped
         let order: Vec<&str> = r
             .podium
@@ -557,11 +663,11 @@ mod tests {
         assert_eq!(r.updated_at, Some(1_000));
         assert!(!r.role_filter_available);
         // Paging.
-        let p = build_response(&repo, LadderQueue::Solo, "euw1", None, 1, 1).unwrap();
+        let p = build_response(&repo, LadderQueue::Solo, "euw1", None, false, 1, 1).unwrap();
         assert_eq!(p.entries.len(), 1);
         assert_eq!(p.entries[0].puuid, "m1");
         // Flex is empty but answers.
-        let flex = build_response(&repo, LadderQueue::Flex, "euw1", None, 100, 0).unwrap();
+        let flex = build_response(&repo, LadderQueue::Flex, "euw1", None, false, 100, 0).unwrap();
         assert_eq!((flex.total, flex.podium.len()), (0, 0));
     }
 
@@ -583,7 +689,7 @@ mod tests {
         refresh_lists(&f, &repo, 0).await.unwrap();
         f.with(|s| s.list_err = Some(429));
         assert!(refresh_lists(&f, &repo, 3_600_000).await.is_err());
-        let r = build_response(&repo, LadderQueue::Solo, "euw1", None, 100, 0).unwrap();
+        let r = build_response(&repo, LadderQueue::Solo, "euw1", None, false, 100, 0).unwrap();
         assert_eq!(r.total, 5);
     }
 
@@ -627,7 +733,7 @@ mod tests {
             .count();
         assert_eq!(asked_master, MASTER_NAMED);
         // Names show in the ladder.
-        let r = build_response(&repo, LadderQueue::Solo, "euw1", None, 300, 0).unwrap();
+        let r = build_response(&repo, LadderQueue::Solo, "euw1", None, false, 300, 0).unwrap();
         assert_eq!(r.podium[0].game_name.as_deref(), Some("Nom c00"));
         // Expired names are asked again after a week.
         let n = f.calls().len();
@@ -644,7 +750,7 @@ mod tests {
         });
         refresh_lists(&f, &repo, 0).await.unwrap();
         assert_eq!(resolve_names(&f, &repo, 0).await.unwrap(), 4);
-        let r = build_response(&repo, LadderQueue::Solo, "euw1", None, 100, 0).unwrap();
+        let r = build_response(&repo, LadderQueue::Solo, "euw1", None, false, 100, 0).unwrap();
         assert!(r.podium[0].game_name.is_none());
         assert!(r.podium[1].game_name.is_some());
         // The failure is remembered: not asked again before NAME_RETRY, then retried.
@@ -717,7 +823,7 @@ mod tests {
                 repo.season_fill(&m).unwrap();
             }
         }
-        let r = build_response(&repo, LadderQueue::Solo, "euw1", None, 100, 0).unwrap();
+        let r = build_response(&repo, LadderQueue::Solo, "euw1", None, false, 100, 0).unwrap();
         let known = &r.podium[0];
         assert_eq!(known.main_role, Some(Role::Mid));
         assert_eq!(known.top_champions, [103]);
@@ -726,8 +832,9 @@ mod tests {
         let few = &r.podium[1];
         assert_eq!((few.main_role, few.kda), (None, None));
         assert!(few.top_champions.is_empty());
-        // Partial knowledge: a role filter would hide most players.
-        assert!(!r.role_filter_available);
+        // The filter is offered, and says for how many players the lane is known.
+        assert!(r.role_filter_available);
+        assert_eq!(r.role_known, 1);
     }
 
     #[tokio::test]
@@ -754,7 +861,7 @@ mod tests {
         // first pass already has them (names come best first).
         run_pass(&f, &repo, 0).await.unwrap();
         assert!(f.calls().len() <= MAX_CALLS_PER_PASS, "{}", f.calls().len());
-        let r = build_response(&repo, LadderQueue::Solo, "euw1", None, 100, 0).unwrap();
+        let r = build_response(&repo, LadderQueue::Solo, "euw1", None, false, 100, 0).unwrap();
         assert_eq!(r.podium[0].profile_icon_id, Some(4321));
         // A later pass goes on down the ranks: nobody is asked twice in a day.
         run_pass(&f, &repo, 60_000).await.unwrap();
@@ -807,7 +914,7 @@ mod tests {
                 "Flex-03"
             ]
         );
-        let r = build_response(&repo, LadderQueue::Solo, "euw1", None, 100, 0).unwrap();
+        let r = build_response(&repo, LadderQueue::Solo, "euw1", None, false, 100, 0).unwrap();
         assert_eq!(r.entries[0].rank, 4);
         assert_eq!(r.entries[0].profile_icon_id, Some(4321));
         // The next pass goes on where the budget stopped.
