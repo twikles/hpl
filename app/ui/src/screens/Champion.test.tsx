@@ -294,3 +294,12 @@ describe("Page champion : carte de build et duels", () => {
     for (const card of within(good).getAllByRole("listitem")) expect(card.querySelector(".cp-lane-tag")).toHaveTextContent("Mid");
   });
 });
+
+describe("duels : des parties mais aucun adversaire à 50", () => {
+  it("écrit le nombre de parties", async () => {
+    const bridge = idle();
+    bridge.getChampionMatchups.mockResolvedValue({ championId: 103, role: "mid", patch: "26.10", fromPreviousPatch: false, bracket: "DIAMOND", bracketMax: null, games: 212, matchups: [], best: [], worst: [] });
+    await openChampion(bridge, "Ahri");
+    expect(await screen.findByText("212 parties, aucun adversaire n'atteint 50.")).toBeInTheDocument();
+  });
+});

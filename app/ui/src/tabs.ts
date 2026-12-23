@@ -1,4 +1,5 @@
 // Registre des onglets : un écran = un fichier + une ligne ici.
+import type { Role } from "./generated/Role";
 import type { ComponentType } from "react";
 import type { IconName } from "./components/Icon";
 import type { OpenMatch } from "./components/match/match-data";
@@ -34,8 +35,11 @@ export interface TabProps {
   championId: number | null;
   /** La page Champion a été ouverte depuis la Sélection. */
   fromSelection?: boolean;
+  /** Voie demandée avec la page champion (depuis la sélection). */
+  championRole?: Role | null;
+
   /** Ouvre la page d'un champion. */
-  onChampion(id: number): void;
+  onChampion(id: number, role?: Role): void;
   /** Ouvre la page Matchups sur ce champion. */
   onMatchups(championId: number): void;
   /** Partie ouverte en détail ; `null` : aucune. */

@@ -12,6 +12,9 @@ const signed = new Intl.NumberFormat("fr-FR", { style: "percent", minimumFractio
 /** Écart à l'équilibre : 0,56 → « +6,0 % ». */
 export const edge = (winRate: number): string => signed.format(winRate - 0.5);
 
+/** Des parties, mais aucun duel assez joué pour être montré. */
+export const tooFew = (games: number): string => t(games > 1 ? "matchups.tooFew" : "matchups.tooFewOne", { n: count(games) });
+
 interface Card {
   id: number;
   games: number;
@@ -91,7 +94,7 @@ export default function Matchups({ name, duels, synergies, catalog, onChampion }
           {t("champpage.loading")}
         </p>
       ) : empty ? (
-        <p className="muted">{t(allies ? "champpage.noSynergies" : "champpage.noDuels")}</p>
+        <p className="muted">{allies ? t("champpage.noSynergies") : duels ? tooFew(duels.games) : t("champpage.noDuels")}</p>
       ) : full ? (
         <>
           <div className="cp-carousel">{cards(allies ? "champpage.allAllies" : "champpage.allDuels", all.filter(match), "all")}</div>

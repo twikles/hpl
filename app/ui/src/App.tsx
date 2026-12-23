@@ -1,4 +1,5 @@
 import { t } from "./i18n";
+import type { Role } from "./generated/Role";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { FiltersProvider } from "./filters";
 import { AccountsContext, useAccountsSource } from "./account";
@@ -44,6 +45,8 @@ function Shell({ initialTab, activity }: { initialTab: Tab; activity: Activity }
   // Profil et Historique ne chargent rien avant la première visite.
   const [playerUsed, setPlayerUsed] = useState(usesPlayer(initialTab));
   const [championId, setChampionId] = useState<number | null>(null);
+  // Voie demandée avec le champion (contres de la sélection).
+  const [championRole, setChampionRole] = useState<Role | null>(null);
   const [friend, setFriend] = useState<RiotId | null>(null);
   const [match, setMatch] = useState<OpenMatch | null>(null);
   // Comptes liés : le compte client est lié à la connexion, d'où la relecture quand l'état du client change.
@@ -213,9 +216,11 @@ function Shell({ initialTab, activity }: { initialTab: Tab; activity: Activity }
     onSettings: () => onTab("settings"),
     championId,
     fromSelection,
-    onChampion: (id: number) => {
+    championRole,
+    onChampion: (id: number, role?: Role) => {
       if (tab !== "champion") setFromSelection(tab === "selection");
       setChampionId(id);
+      setChampionRole(role ?? null);
       onTab("champion");
     },
     onMatchups: (id: number) => {

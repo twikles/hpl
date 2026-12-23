@@ -1,3 +1,5 @@
+import type { ChampionSummary } from "./generated/ChampionSummary";
+import type { CounterAdvice } from "./generated/CounterAdvice";
 import { fireEvent } from "@testing-library/react";
 import type { ChampionStats } from "./generated/ChampionStats";
 import type { ChampionTrend } from "./generated/ChampionTrend";
@@ -73,6 +75,7 @@ export type FakeBridge = Bridge & {
   getChampionPatches: ReturnType<typeof vi.fn<(championId: number, role: string | null, tier: string | null, max: string | null) => Promise<ChampionTrend>>>;
   getChampionMatchups: ReturnType<typeof vi.fn<(championId: number, role: string | null, tier: string | null, max: string | null) => Promise<MatchupsResponse>>>;
   getChampionAverages: ReturnType<typeof vi.fn<(championId: number, role: string | null, tier: string | null, max: string | null) => Promise<RankAverages>>>;
+  getCounters: ReturnType<typeof vi.fn<(opponentId: number, role: string, tier: string | null, max: string | null, recent: ChampionSummary[]) => Promise<CounterAdvice>>>;
   getHome: ReturnType<typeof vi.fn<(tier: string | null, max: string | null) => Promise<HomeResponse>>>;
   listAccounts: ReturnType<typeof vi.fn<() => Promise<AccountsState>>>;
   addAccount: ReturnType<typeof vi.fn<(gameName: string, tagLine: string) => Promise<AccountsState>>>;
@@ -193,6 +196,7 @@ export function fakeBridge(
     getChampionPatches: vi.fn(() => Promise.reject("not_found")),
     getChampionMatchups: vi.fn(() => Promise.reject("not_found")),
     getChampionAverages: vi.fn(() => Promise.reject("not_found")),
+    getCounters: vi.fn(() => Promise.reject("not_found")),
     getTierlist: vi.fn(() => Promise.resolve(sampleTierlist())),
     getPlayerNote: vi.fn((_puuid: string) => Promise.resolve(null)),
     setPlayerNote: vi.fn((_puuid: string, text: string) => Promise.resolve(text ? { text, updatedAtMs: 1 } : null)),

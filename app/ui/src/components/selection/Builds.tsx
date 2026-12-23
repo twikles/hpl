@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import { count, nameOr, pct, ROLE_BUTTONS, ROLE_LABEL } from "../../format";
 import type { AppState } from "../../generated/AppState";
 import type { Catalog } from "../../generated/Catalog";
@@ -12,12 +13,14 @@ interface Props {
   /** `null` : pas encore de champion survolé ni verrouillé. */
   selection: Selection | null;
   catalog: Catalog | null;
+  /** Bloc des contres, au-dessus des builds. */
+  counters?: ReactNode;
   onRole(role: Role): void;
   onChoose(runes: number, core: number): void;
 }
 
 /** Colonne gauche : champion, rôle, chiffres et liste des builds. */
-export default function Builds({ state, selection, catalog, onRole, onChoose }: Props) {
+export default function Builds({ state, selection, catalog, counters, onRole, onChoose }: Props) {
   const { stats, labels, buildChoice } = state;
   const name = selection ? labels?.championName || t("champion.fallbackName", { id: selection.championId }) : t("draft.empty");
   const role = state.role ?? selection?.role ?? stats?.role ?? null;
@@ -70,6 +73,7 @@ export default function Builds({ state, selection, catalog, onRole, onChoose }: 
           </small>
         )}
       </div>
+      {counters}
       <h3>{t("draft.builds")}</h3>
       {builds.length === 0 ? (
         state.loading ? (
