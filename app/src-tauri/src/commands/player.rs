@@ -3,8 +3,8 @@
 use crate::{settings, Core};
 use hpl_lcu::{discover_credentials, fetch_current_account, resolve_my_riot_id, LcuClient};
 use hpl_shared::{
-    Catalog, HistoryPage, LinkedAccount, LpHistory, MyRiotId, PlayerProfile, ProfileErrorKind,
-    RiotId, HISTORY_PAGE_DEFAULT, HISTORY_PAGE_MAX,
+    Catalog, HistoryPage, LinkedAccount, LpHistory, MatchRanks, MatchTimeline, MyRiotId,
+    PlayerProfile, ProfileErrorKind, RiotId, HISTORY_PAGE_DEFAULT, HISTORY_PAGE_MAX,
 };
 use tauri::State;
 
@@ -103,4 +103,23 @@ pub async fn get_history(
 #[tauri::command]
 pub async fn get_lp(core: State<'_, Core>, puuid: String) -> Result<LpHistory, ProfileErrorKind> {
     core.profiles.lp(&puuid).await
+}
+
+/// Qui a tué qui et les achats d'une partie terminée ; `NotFound` quand elle
+/// est indisponible. À demander à l'ouverture de l'onglet qui les montre.
+#[tauri::command]
+pub async fn get_match_timeline(
+    core: State<'_, Core>,
+    match_id: String,
+) -> Result<MatchTimeline, ProfileErrorKind> {
+    core.profiles.match_timeline(&match_id).await
+}
+
+/// Rang actuel des joueurs de cette partie (peut être partiel : `partial`).
+#[tauri::command]
+pub async fn get_match_ranks(
+    core: State<'_, Core>,
+    match_id: String,
+) -> Result<MatchRanks, ProfileErrorKind> {
+    core.profiles.match_ranks(&match_id).await
 }
