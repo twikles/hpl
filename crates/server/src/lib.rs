@@ -6,6 +6,7 @@ pub mod crawler;
 pub mod db;
 pub mod ddragon;
 pub mod details;
+pub mod flights;
 pub mod guest;
 pub mod home;
 pub mod http;

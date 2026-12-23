@@ -22,6 +22,7 @@ use std::time::{Duration, Instant};
 use hpl_shared::{Role, TierEntry, TierGrade, ROLES};
 
 use crate::db::PatchFigures;
+use crate::flights::Flights;
 
 /// z of the 95 % confidence interval.
 const WILSON_Z: f64 = 1.96;
@@ -171,9 +172,24 @@ pub fn compute_with_off_meta(
 
 /// Answers kept for [`CACHE_TTL`], keyed by the request.
 pub struct TtlCache<V> {
-    entries: Mutex<HashMap<String, (Instant, Arc<V>)>>,
+    entries: Entries<V>,
+    flights: Arc<Flights>,
     ttl: Duration,
     max_entries: usize,
+}
+
+type Entries<V> = Arc<Mutex<HashMap<String, (Instant, Arc<V>)>>>;
+
+/// Clones share the entries and the computations in progress.
+impl<V> Clone for TtlCache<V> {
+    fn clone(&self) -> Self {
+        Self {
+            entries: self.entries.clone(),
+            flights: self.flights.clone(),
+            ttl: self.ttl,
+            max_entries: self.max_entries,
+        }
+    }
 }
 
 /// Entries kept at most (the oldest go first); keys come from request
@@ -189,7 +205,8 @@ impl<V> Default for TtlCache<V> {
 impl<V> TtlCache<V> {
     pub fn with_ttl(ttl: Duration) -> Self {
         Self {
-            entries: Mutex::new(HashMap::new()),
+            entries: Default::default(),
+            flights: Default::default(),
             ttl,
             max_entries: CACHE_MAX_ENTRIES,
         }
@@ -201,6 +218,10 @@ impl<V> TtlCache<V> {
             max_entries: max_entries.max(1),
             ..Self::with_ttl(ttl)
         }
+    }
+
+    pub(crate) fn flights(&self) -> &Flights {
+        &self.flights
     }
 
     /// A hit never extends the entry's life: only [`TtlCache::put`] does.
