@@ -1,0 +1,20 @@
+[package]
+name = "hpl-record"
+edition.workspace = true
+version.workspace = true
+
+[dependencies]
+hpl-shared = { path = "../shared" }
+tracing.workspace = true
+
+# Capture de la fenêtre du jeu par les API de Windows (Windows.Graphics.Capture
+# et MediaTranscoder) : ni injection, ni lecture mémoire. Version figée.
+[target.'cfg(windows)'.dependencies]
+windows-capture = "=2.0.0"
+windows = { version = "0.62.2", features = [
+    "Win32_Storage_FileSystem",
+    "Win32_System_SystemInformation",
+] }
+
+[dev-dependencies]
+tempfile.workspace = true
