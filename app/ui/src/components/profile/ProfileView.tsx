@@ -1,4 +1,5 @@
-import { useMemo, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useState, type ReactNode } from "react";
+import { useBridge } from "../../bridge";
 import { pct, ROLE_LABEL, toned } from "../../format";
 import { QUEUE_IDS, QUEUE_KEYS, useFilters } from "../../filters";
 import type { Catalog } from "../../generated/Catalog";
@@ -57,6 +58,19 @@ interface Props {
 /** Profil d'un joueur, disposé comme le tableau de bord : carte, historique, records et colonne de droite. */
 export default function ProfileView({ profile, catalog, source, note, own, tab, onTab, onSearch, onMatch }: Props) {
   const puuid = profile.puuid;
+  const bridge = useBridge();
+  // Le profil est lu sur la région des réglages.
+  const [region, setRegion] = useState<string>();
+  useEffect(() => {
+    let alive = true;
+    bridge
+      .getSettings()
+      .then((s) => alive && setRegion(s.region))
+      .catch((err: unknown) => console.error("get_settings", err));
+    return () => {
+      alive = false;
+    };
+  }, [bridge]);
   const { queue, setQueue } = useFilters();
   const [role, setRole] = useState<Role | null>(null);
   const history = usePlayerHistory(puuid);
@@ -132,7 +146,7 @@ export default function ProfileView({ profile, catalog, source, note, own, tab, 
           {main && <Art className="dbox-art" src={centeredOf(catalog, main.championId, championName(null, main.championId, main.championName))} />}
           <div className="dhero-id">
             <span className="dhero-av">
-              <span className="dhero-region">{regionLabel("euw1")}</span>
+              {region && <span className="dhero-region">{regionLabel(region)}</span>}
               <GameIcon src={profileIconUrl(catalog, profile.profileIconId)} fallback={<span className="dnoimg">{profile.gameName.slice(0, 1)}</span>} />
               <span className="dhero-level" title={t("profile.levelTitle")}>
                 {profile.summonerLevel}
