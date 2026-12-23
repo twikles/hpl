@@ -1,9 +1,10 @@
 import { Fragment, useRef, useState, type KeyboardEvent } from "react";
-import { t } from "../../i18n";
+import { t, type TKey } from "../../i18n";
 import type { Catalog } from "../../generated/Catalog";
 import type { RiotId } from "../../generated/RiotId";
 import { useAccounts } from "../../account";
 import AccountCard from "./AccountCard";
+import Glider from "../Glider";
 import Icon from "../Icon";
 import GameIcon from "../GameIcon";
 import { profileIconUrl } from "../../profile-format";
@@ -33,9 +34,12 @@ export default function Sidebar({ tab, onTab, catalog = null, onProfile, selecti
   const nav = useRef<HTMLElement>(null);
   const active = useAccounts()?.active;
   const me = active?.riotId;
-  const groups = SECTIONS.map((s) => ({ ...s, tabs: TABS.filter((def) => def.section === s.id && !("hidden" in def && def.hidden)) })).filter(
-    (g) => g.tabs.length > 0,
-  );
+  const shown = TABS.filter((def) => !("hidden" in def && def.hidden));
+  // Pendant la sélection, son entrée passe dans un groupe « En jeu » à part.
+  const groups = [
+    ...SECTIONS.map((s) => ({ id: s.id as string, labelKey: s.labelKey as TKey, tabs: shown.filter((def) => def.section === s.id && !(selecting && def.id === "selection")) })),
+    { id: "live", labelKey: "nav.section.live" as TKey, tabs: selecting ? shown.filter((def) => def.id === "selection") : [] },
+  ].filter((g) => g.tabs.length > 0);
 
   const onKeyDown = (e: KeyboardEvent) => {
     const step = NAV_KEY_STEP[e.key];
@@ -55,8 +59,9 @@ export default function Sidebar({ tab, onTab, catalog = null, onProfile, selecti
       aria-label={t("nav.label")}
       onKeyDown={onKeyDown}
     >
+      <Glider vertical />
       {groups.map((g) => (
-        <div key={g.id} className="nav-section" role="group" aria-label={t(g.labelKey)}>
+        <div key={g.id} className={g.id === "live" ? "nav-section live" : "nav-section"} role="group" aria-label={t(g.labelKey)}>
           <div className="nav-title">{t(g.labelKey)}</div>
           {g.tabs.map((def) => (
             <Fragment key={def.id}>

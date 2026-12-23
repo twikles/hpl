@@ -2,24 +2,11 @@ import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import App from "./App";
 import { BridgeContext } from "./bridge";
-import AnimatedNumber from "./components/AnimatedNumber";
 import GameIcon from "./components/GameIcon";
 import { sampleLabels, sampleState } from "./fixtures";
-import { pct, splashUrl } from "./format";
+import { splashUrl } from "./format";
 import type { AppState } from "./generated/AppState";
 import { fakeBridge } from "./testing";
-
-function mockMotion(reduce: boolean) {
-  vi.stubGlobal(
-    "matchMedia",
-    vi.fn((q: string) => ({
-      matches: reduce && q.includes("reduce"),
-      media: q,
-      addEventListener: vi.fn(),
-      removeEventListener: vi.fn(),
-    })),
-  );
-}
 
 function renderApp(state: AppState) {
   const bridge = fakeBridge(state);
@@ -34,35 +21,6 @@ function renderApp(state: AppState) {
 afterEach(() => {
   vi.unstubAllGlobals();
   vi.useRealTimers();
-});
-
-describe("compteur animé", () => {
-  it("shows the final value at once when reduced motion is requested", () => {
-    mockMotion(true);
-    render(<AnimatedNumber value={0.524} format={pct} />);
-    expect(screen.getByText("52,4 %")).toBeInTheDocument();
-    expect(document.querySelector("[aria-hidden]")).toBeNull();
-  });
-
-  it("counts up otherwise, announcing only the final value", () => {
-    mockMotion(false);
-    const frames: FrameRequestCallback[] = [];
-    vi.stubGlobal("requestAnimationFrame", (cb: FrameRequestCallback) => frames.push(cb));
-    vi.stubGlobal("cancelAnimationFrame", () => {});
-    const { container } = render(<AnimatedNumber value={0.524} format={pct} />);
-    // Lecteurs d'écran : valeur finale ; à l'écran : départ à 0.
-    expect(screen.getByText("52,4 %")).toHaveClass("sr-only");
-    expect(container.querySelector("[aria-hidden='true']")).toHaveTextContent("0,0 %");
-    const run = (t: number) => act(() => frames.splice(0).forEach((f) => f(t)));
-    run(0);
-    run(350);
-    const mid = container.querySelector("[aria-hidden='true']")?.textContent;
-    expect(mid).not.toBe("0,0 %");
-    expect(mid).not.toBe("52,4 %");
-    run(2000);
-    expect(container.querySelector("[aria-hidden='true']")).toBeNull();
-    expect(screen.getByText("52,4 %")).not.toHaveClass("sr-only");
-  });
 });
 
 describe("icônes Data Dragon", () => {

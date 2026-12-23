@@ -164,9 +164,13 @@ describe("content security policy", () => {
 });
 
 describe("dropdowns above the content that follows", () => {
+  it("never keeps transform or opacity after an animation has played", () => {
+    expect(css.replace(/\/\*[\s\S]*?\*\//g, "")).not.toMatch(/animation(-fill-mode)?:[^;}]*\b(both|forwards)\b/);
+  });
+
   it("lets no fade-in of a whole block keep a stacking context once it has played", () => {
     for (const block of [".page.selection > *", ".sx-center", ".mu-chips", ".col-wards", ".body > main > .st-layout", ".body > main > .dash-top ~ *"]) {
-      expect(rules(block), block).toMatch(/animation: fade-in [^;]*backwards;/);
+      expect(rules(block), block).toMatch(/animation: (fade-in|rise) [^;]*backwards;/);
     }
   });
 });
@@ -174,5 +178,31 @@ describe("dropdowns above the content that follows", () => {
 describe("cards that may hold a dropdown", () => {
   it("do not keep a stacking context once they have risen", () => {
     for (const block of [".card", ".field"]) expect(rules(block), block).toMatch(/animation: rise [^;]*backwards;/);
+  });
+});
+
+describe("champion select, DPM reference layout (1511x812)", () => {
+  it("measures in reference pixels scaled with the interface", () => {
+    expect(rules(".page.selection")).toContain("--sx: calc(var(--ui-size) / 11.03)");
+  });
+
+  it("has three columns 266 / fluid / 210 down to the bottom, each scrolling", () => {
+    expect(rules(".sx-grid")).toContain("grid-template-columns: calc(266 * var(--sx)) minmax(0, 1fr) calc(210 * var(--sx))");
+    expect(rules(".sx-grid")).toContain("flex: 1 1 0");
+    expect(rules(".sx-grid > *")).toContain("overflow-y: auto");
+    expect(rules(".body > main.page.selection:not(.waiting)")).toContain("overflow: hidden");
+  });
+
+  it("keeps the columns side by side at every supported width", () => {
+    expect(css).not.toMatch(/\.sx-loadout \{ grid-column: 1 \/ -1/);
+  });
+
+  it("has 100x150 cards and a 585 px probability bar, 8 px high", () => {
+    expect(rules(".sx-team")).toContain("grid-template-columns: repeat(5, minmax(0, calc(100 * var(--sx))))");
+    expect(rules(".sx-card")).toContain("aspect-ratio: 2 / 3");
+    expect(rules(".sx-estimate")).toContain("width: min(calc(585 * var(--sx))");
+    expect(rules(".sx-bar")).toContain("height: calc(8 * var(--sx))");
+    // Sans chiffres, la barre est neutre : ni bleue ni rouge.
+    expect(rules(".sx-bar.none")).toContain("background: var(--line)");
   });
 });

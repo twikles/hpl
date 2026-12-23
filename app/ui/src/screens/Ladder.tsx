@@ -1,3 +1,4 @@
+import Glider from "../components/Glider";
 import Icon from "../components/Icon";
 import GameIcon from "../components/GameIcon";
 import { useEffect, useState } from "react";
@@ -93,6 +94,7 @@ export default function Ladder({ catalog, onSearch, onNavigate, onSettings }: Ta
     <main className="page ladder" aria-label={t("ladder.title")}>
       <PageHead icon={<Icon name="trophy" size={22} />} title={t("tab.ladder")} subtitle={t("page.ladder.sub")}>
         <div className="head-tabs" role="group" aria-label={t("ladder.queues")}>
+            <Glider />
           {QUEUES.map((q) => (
             <button key={q.id} type="button" aria-pressed={queue === q.id} onClick={() => setQueue(q.id)}>
               {t(q.label)}

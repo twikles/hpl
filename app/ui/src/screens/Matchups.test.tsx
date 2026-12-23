@@ -161,7 +161,7 @@ describe("Matchups : champion sans duel", () => {
     await open(bridge);
     await userEvent.click(screen.getByRole("button", { name: "Champion : à choisir" }));
     await userEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Aatrox" }));
-    expect(await screen.findByText(/Aucun duel/)).toBeInTheDocument();
+    expect(await screen.findByText(/\d+ parties, aucun adversaire n'atteint 50\./)).toBeInTheDocument();
     expect(await screen.findByRole("list", { name: "Duels fréquents" })).toBeInTheDocument();
   });
 });

@@ -20,7 +20,8 @@ function setup(initial: AppState = idle()): FakeBridge {
   return bridge;
 }
 
-const current = () => screen.getByRole("navigation", { name: "Navigation" }).querySelector('[aria-current="page"]')?.getAttribute("aria-label");
+// L'écran courant est marqué dans le menu, ou sur la roue des réglages en haut.
+const current = () => document.querySelector('.sidebar [aria-current="page"], header [aria-current="page"]')?.getAttribute("aria-label");
 const go = (bridge: FakeBridge, over: Partial<AppState>) => act(() => bridge.emit(idle(over)));
 
 /** Le profil s'ouvre par le rappel du compte, sous « Tableau de bord ». */
