@@ -9,7 +9,7 @@ use serde_json::Value;
 use tokio::time::Instant;
 use tokio_util::sync::CancellationToken;
 
-use super::extract::extract_builds;
+use super::extract::{dragon_soul, extract_builds};
 use crate::config::Config;
 use crate::db::{DbError, Repo};
 use crate::ddragon::{patch_of, DDragon, ItemKind};
@@ -583,6 +583,9 @@ impl<R: RiotApi> Crawler<R> {
         let created = info["gameCreation"].as_i64().unwrap_or(0);
         self.repo
             .insert_match(id, &patch, tier, created, &builds, &banned_champions(info))?;
+        if let Some((element, team)) = dragon_soul(&timeline) {
+            self.repo.set_match_soul(id, &element, team)?;
+        }
         Ok(true)
     }
 
@@ -1028,6 +1031,31 @@ mod tests {
         assert_eq!(repo.patches().unwrap(), ["20.1"]);
         cancel.cancel();
         task.await.unwrap();
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn a_crawled_match_keeps_its_dragon_soul_without_another_call() {
+        let e = env().await;
+        e.repo
+            .upsert_players(&[("p1".into(), "DIAMOND".into())])
+            .unwrap();
+        e.fake.with(|s| {
+            s.ids.push_back(Ok(vec!["EUW1_1".into()]));
+            s.matches
+                .insert("EUW1_1".into(), Ok(match_json("EUW1_1", 420, "26.10.1.1")));
+        });
+        assert_eq!(e.crawler.crawl_one_player().await.unwrap(), 1);
+        let rows = e
+            .repo
+            .champion_souls("26.10", 103, hpl_shared::Role::Mid, Bracket::Diamond)
+            .unwrap();
+        assert_eq!(rows.iter().map(|r| r.games).sum::<u32>(), 1);
+        assert_eq!(rows[0].element, "");
+        let calls = e.fake.calls();
+        assert_eq!(
+            calls.iter().filter(|c| c.starts_with("timeline ")).count(),
+            1
+        );
     }
 
     #[test]

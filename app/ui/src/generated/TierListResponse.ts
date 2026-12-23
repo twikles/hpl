@@ -16,4 +16,14 @@ matches: number,
 /**
  * Meilleurs d'abord ; champions sous le minimum de parties exclus.
  */
-entries: Array<TierEntry>, };
+entries: Array<TierEntry>, 
+/**
+ * Période demandée (`days`) ; `null` : la réponse est celle d'un patch.
+ * Sur une période, `patch` est vide et il n'y a pas d'écart.
+ */
+days?: number | null, 
+/**
+ * Début RÉEL des parties comptées (millisecondes) : la base peut couvrir
+ * moins que la période. `null` sans partie ou sans période.
+ */
+sinceMs?: number | null, };

@@ -3,6 +3,7 @@ import type { CounterAdvice } from "../generated/CounterAdvice";
 import { invoke } from "@tauri-apps/api/core";
 import type { Ability } from "../generated/Ability";
 import type { ChampionDetails } from "../generated/ChampionDetails";
+import type { ChampionSouls } from "../generated/ChampionSouls";
 import type { ChampionSynergies } from "../generated/ChampionSynergies";
 import type { DuoResponse } from "../generated/DuoResponse";
 import type { PatchChanges } from "../generated/PatchChanges";
@@ -23,12 +24,17 @@ import type { SeasonStats } from "../generated/SeasonStats";
 export interface MetaBridge {
   /** Accueil en un appel (`GET /v1/home`) ; `null` = tranche automatique. Rejette si le serveur est injoignable. */
   getHome(tier: string | null, max: string | null): Promise<HomeResponse>;
-  /** Tier list (`GET /v1/tierlist`) ; chaque filtre `null` = défaut du serveur. Rejette si le serveur est injoignable. */
-  getTierlist(role: string | null, tier: string | null, max: string | null, patch: string | null, offMeta?: boolean): Promise<TierListResponse>;
+  /** Tier list (`GET /v1/tierlist`) ; chaque filtre `null` = défaut du serveur. Rejette si le serveur est injoignable.
+   * `days` (7, 14 ou 30) exclut `patch` ; la réponse porte alors `days` et `sinceMs`, le début réel des
+   * parties comptées. Un serveur ancien ignore `days` et répond sans lui. */
+  getTierlist(role: string | null, tier: string | null, max: string | null, patch: string | null, offMeta?: boolean, days?: number | null): Promise<TierListResponse>;
   /** Classement Challenger/Grandmaster/Maître (`GET /v1/leaderboard`) ; `queue` : `solo` ou `flex`. Rejette si le serveur est injoignable. */
   /** Tableaux de build (`GET /v1/champion/{id}/details`) ; rejette `not_found` sans données ou serveur trop ancien. */
   getChampionDetails(championId: number, role: string | null, tier: string | null, max: string | null): Promise<ChampionDetails>;
   /** Meilleurs alliés (`GET /v1/champion/{id}/synergies`). */
+  /** Victoires selon les âmes de dragon (`GET /v1/champion/{id}/souls`) ; `games` à 0 = données en
+   * cours ; rejette `not_found` sans données ou serveur trop ancien. */
+  getChampionSouls(championId: number, role: string | null, tier: string | null, max: string | null): Promise<ChampionSouls>;
   getChampionSynergies(championId: number, role: string | null, tier: string | null, max: string | null): Promise<ChampionSynergies>;
   /** Paires de deux rôles alliés (`GET /v1/duo`). */
   getDuo(first: string, second: string, tier: string | null, max: string | null, patch: string | null): Promise<DuoResponse>;
@@ -64,8 +70,9 @@ export interface MetaBridge {
 
 export const metaBridge: MetaBridge = {
   getHome: (tier, max) => invoke<HomeResponse>("get_home", { tier, max }),
-  getTierlist: (role, tier, max, patch, offMeta = false) => invoke<TierListResponse>("get_tierlist", { role, tier, max, patch, offMeta }),
+  getTierlist: (role, tier, max, patch, offMeta = false, days = null) => invoke<TierListResponse>("get_tierlist", { role, tier, max, patch, offMeta, days }),
   getChampionDetails: (championId, role, tier, max) => invoke<ChampionDetails>("get_champion_details", { championId, role, tier, max }),
+  getChampionSouls: (championId, role, tier, max) => invoke<ChampionSouls>("get_champion_souls", { championId, role, tier, max }),
   getChampionSynergies: (championId, role, tier, max) => invoke<ChampionSynergies>("get_champion_synergies", { championId, role, tier, max }),
   getDuo: (first, second, tier, max, patch) => invoke<DuoResponse>("get_duo", { first, second, tier, max, patch }),
   getChampionKit: (championId) => invoke<Ability[]>("get_champion_kit", { championId }),
