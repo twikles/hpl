@@ -77,6 +77,10 @@ describe("content background", () => {
 });
 
 describe("menu", () => {
+  it("writes its entries 12 % larger than before (1.1em)", () => {
+    expect(rules(".app .sidebar .nav-item")).toContain("font-size: 1.23em");
+  });
+
   it("draws the profile entry with a rounded elbow, a small rounded avatar and a light background", () => {
     expect(rules(".app .sidebar .nav-elbow")).toContain("border-bottom-left-radius");
     expect(rules(".app .sidebar .nav-avatar")).toContain("width: 21px");
