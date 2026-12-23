@@ -1,3 +1,4 @@
+import type { RankAverages } from "./generated/RankAverages";
 import type { Recording } from "./generated/Recording";
 import type { LoadingScreen } from "./generated/LoadingScreen";
 import type { ChampionMastery } from "./generated/ChampionMastery";
@@ -1010,5 +1011,26 @@ export const sampleBans = (over: Partial<BanSuggestions> = {}): BanSuggestions =
     const pickRate = 0.14 - i * 0.01;
     return { championId, games: 900 - i * 60, winRate, pickRate, gain: (winRate - 0.5) * pickRate };
   }),
+  ...over,
+});
+
+export const sampleAverages = (over: Partial<RankAverages> = {}): RankAverages => ({
+  championId: 103,
+  role: "mid",
+  patch: "26.10",
+  fromPreviousPatch: false,
+  bracket: "DIAMOND",
+  bracketMax: null,
+  games: 900,
+  lowData: false,
+  durationS: 1820,
+  kills: 6.1,
+  deaths: 4.8,
+  assists: 7.3,
+  csPerMin: 7.8,
+  goldPerMin: 410,
+  damagePerMin: 720,
+  damageTakenPerMin: 540,
+  visionPerMin: 0.9,
   ...over,
 });

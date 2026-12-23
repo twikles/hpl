@@ -4,7 +4,7 @@ import { TABS, tabLabel, usesPlayer } from "./tabs";
 
 describe("registre d'onglets", () => {
   it("garde l'ordre et les identifiants de la barre", () => {
-    expect(TABS.map((t) => t.id)).toEqual(["home", "selection", "profile", "history", "collection", "tierlist", "ladder", "matchups", "studio", "live", "recap", "champion", "settings"]);
+    expect(TABS.map((t) => t.id)).toEqual(["home", "selection", "profile", "history", "collection", "tierlist", "ladder", "matchups", "compare", "studio", "live", "recap", "champion", "settings"]);
   });
 
   it("a des identifiants uniques et un libellé traduit", () => {
@@ -13,7 +13,7 @@ describe("registre d'onglets", () => {
       expect(tab.labelKey in fr).toBe(true);
       expect(tabLabel(tab.labelKey)).not.toBe("");
     }
-    expect(TABS.map((t) => tabLabel(t.labelKey))).toEqual(["Tableau de bord", "Sélection", "Joueur", "Historique", "Collection", "Tier list & Builds", "Classements", "Matchups", "Data Studio", "En cours", "Récap", "Champion", "Réglages"]);
+    expect(TABS.map((t) => tabLabel(t.labelKey))).toEqual(["Tableau de bord", "Sélection", "Joueur", "Historique", "Collection", "Tier list & Builds", "Classements", "Matchups", "Comparateur", "Data Studio", "En cours", "Récap", "Champion", "Réglages"]);
   });
 
   it("seuls Accueil, Joueur, Historique et Partie en cours lisent le joueur", () => {

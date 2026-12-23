@@ -3136,3 +3136,35 @@ button.pch-name:hover { color: var(--acc); }
 .sx-center .sx-shard-row .sx-rune img { width: max(14px, calc(22 * var(--d))); height: max(14px, calc(22 * var(--d))); }
 .sx-grid > .sx-main { gap: 0; padding: 0; }
 .sx-main > .banner { margin: 6px 12px 0; }
+
+/* Comparateur (P4-08, P5-10). */
+.cmp-picks, .cmp-totals { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.cmp-pick { display: flex; flex-direction: column; align-items: center; gap: 10px; }
+.cmp-face { display: flex; flex-direction: column; align-items: center; gap: 8px; border: 0; background: transparent; color: inherit; }
+.cmp-face > span { display: grid; place-items: center; width: 64px; height: 64px; overflow: hidden; border: 1px solid var(--line2); border-radius: 12px; font-size: 22px; color: var(--muted); }
+.cmp-face img { width: 100%; height: 100%; object-fit: cover; }
+.cmp-face:hover > span { border-color: var(--acc); }
+.cmp-filters { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+.cmp-card h2 { margin-bottom: 10px; }
+.cmp-table { width: 100%; table-layout: fixed; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+.cmp-table th, .cmp-table td { padding: 7px 8px; border-top: 1px solid var(--line); text-align: center; vertical-align: middle; }
+.cmp-table thead th, .cmp-table thead td { border-top: 0; }
+.cmp-table tbody th { width: 34%; text-align: left; font-weight: 500; color: var(--muted); }
+.cmp-table td small, .cmp-matches small { display: block; font-size: 11px; font-weight: 500; color: var(--muted); }
+.cmp-table td .cp-items { justify-content: center; }
+.cmp-table td .cp-rune, .cmp-table td .cp-spell { display: inline-block; width: 28px; height: 28px; }
+.cmp-table td .cp-rune img, .cmp-table td .cp-spell img { width: 100%; height: 100%; }
+.cmp-best { font-weight: 800; background: var(--acc-06); }
+.cmp-form { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 12px; }
+.cmp-form label { display: flex; flex: 1 1 220px; flex-direction: column; gap: 6px; font-size: 12px; color: var(--muted); }
+.cmp-form input { height: 36px; padding: 0 10px; border: 1px solid var(--line2); border-radius: 6px; background: transparent; color: var(--text); font: inherit; }
+.cmp-form p { flex-basis: 100%; margin: 0; }
+.cmp-totals { margin-bottom: 12px; }
+.cmp-totals > div { display: flex; flex-direction: column; gap: 4px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 8px; }
+.cmp-totals h3 { margin: 0; font-size: 12px; font-weight: 500; color: var(--muted); }
+.cmp-matches { display: flex; flex-direction: column; gap: 6px; margin: 0; padding: 0; list-style: none; }
+.cmp-matches li { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); align-items: center; gap: 10px; padding: 8px 12px; border: 1px solid var(--win-line); border-radius: 8px; background: var(--win-bg); }
+.cmp-matches li.cmp-lost { border-color: var(--loss-line); background: var(--loss-bg); }
+.cmp-player { display: flex; align-items: center; gap: 8px; min-width: 0; font-size: 13px; }
+.cmp-player img { width: 28px; height: 28px; border-radius: 6px; }
+.cmp-more { align-self: center; }
