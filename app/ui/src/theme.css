@@ -1925,7 +1925,11 @@ button.gd-name:hover { color: var(--acc); }
 .tl-off { display: inline-block; width: 6px; height: 6px; margin-left: 6px; border-radius: 50%; background: #fcce81; vertical-align: middle; }
 .tl-foot { color: var(--muted); font-size: 11px; }
 .tl-state { padding: 40px; text-align: center; color: var(--text2); }
-.duo .c-champ .duo-champ { display: inline-flex; align-items: center; width: 50%; }
+.duo .c-champ .duo-champ { display: inline-flex; align-items: center; width: 50%; white-space: nowrap; }
+.tl-box .tl-table.duo .c-rank { width: 8%; }
+.tl-box .tl-table.duo .c-lane { width: 9%; }
+.tl-box .tl-table.duo .c-champ { width: 46%; }
+.tl-box .tl-table.duo :is(.c-wr, .c-pick, .c-games) { width: 12%; }
 .duo-roles { display: inline-flex; gap: 8px; }
 .duo-syn { color: var(--acc); font-weight: 700; }
 .duo-syn.top { color: #fcce81; }
