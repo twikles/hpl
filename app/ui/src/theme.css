@@ -2998,3 +2998,10 @@ button.pch-name:hover { color: var(--acc); }
 }
 .sx-choice .sx-who-vs { justify-content: flex-start; margin-right: auto; }
 .sx-choice .sx-who-vs > * { margin-left: 0; margin-right: 0; }
+
+/* Réglages : choix subordonnés à un interrupteur, et curseur. */
+.st-row.st-sub { padding-left: 20px; }
+.st-switch:disabled { opacity: .4; cursor: default; }
+.st-row.st-sub:has(.st-switch:disabled) :is(.st-label, p) { color: var(--muted); }
+.st-range { width: 190px; height: 24px; margin: 0; accent-color: var(--acc); cursor: pointer; }
+.st-range-value { min-width: 48px; text-align: right; font-weight: 600; }

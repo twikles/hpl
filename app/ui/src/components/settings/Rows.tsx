@@ -10,11 +10,13 @@ export interface RowDef {
   control: ReactNode;
   /** Contenu sous la ligne (confirmation, liste). */
   below?: ReactNode;
+  /** Choix subordonné à la ligne au-dessus : en retrait. */
+  sub?: boolean;
 }
 
-export function Row({ label, help, htmlFor, control, below }: RowDef) {
+export function Row({ label, help, htmlFor, control, below, sub }: RowDef) {
   return (
-    <div className="st-row">
+    <div className={sub ? "st-row st-sub" : "st-row"}>
       <div className="st-text">
         {htmlFor ? (
           <label className="st-label" htmlFor={htmlFor}>
@@ -31,6 +33,6 @@ export function Row({ label, help, htmlFor, control, below }: RowDef) {
   );
 }
 
-export function Switch({ id, checked, onChange }: { id: string; checked: boolean; onChange(value: boolean): void }) {
-  return <input id={id} className="st-switch" type="checkbox" role="switch" checked={checked} onChange={(e) => onChange(e.target.checked)} />;
+export function Switch({ id, checked, disabled, onChange }: { id: string; checked: boolean; disabled?: boolean; onChange(value: boolean): void }) {
+  return <input id={id} className="st-switch" type="checkbox" role="switch" checked={checked} disabled={disabled} onChange={(e) => onChange(e.target.checked)} />;
 }

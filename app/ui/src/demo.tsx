@@ -9,6 +9,7 @@ import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import App from "./App";
 import Loading from "./loading/Loading";
+import OverlayEdit from "./overlay/OverlayEdit";
 import demoCollection from "./demo-collection.json";
 import { BridgeContext, type Bridge } from "./bridge";
 import type { ModeTierList } from "./generated/ModeTierList";
@@ -448,7 +449,9 @@ const loadingDemo = (mode: string | null): Bridge => ({
 
 createRoot(document.getElementById("root")!).render(
   <StrictMode>
-    {params.has("loading") ? (
+    {params.has("overlayEdit") ? (
+      <OverlayEdit bridge={demo} />
+    ) : params.has("loading") ? (
       <Loading bridge={loadingDemo(params.get("loading"))} />
     ) : (
       <BridgeContext.Provider value={demo}>

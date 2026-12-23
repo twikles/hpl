@@ -7,6 +7,7 @@ import { cachedBridge } from "./bridge/cache";
 import { followLanguage, takeReturnTab } from "./language-boot";
 import Loading from "./loading/Loading";
 import Overlay from "./overlay/Overlay";
+import OverlayEdit from "./overlay/OverlayEdit";
 
 declare global {
   interface Window {
@@ -23,7 +24,9 @@ const back = takeReturnTab();
 if (root) {
   createRoot(root).render(
     <StrictMode>
-      {"__HPL_OVERLAY__" in window ? (
+      {window.__HPL_OVERLAY__ === "edit" ? (
+        <OverlayEdit bridge={bridge} />
+      ) : "__HPL_OVERLAY__" in window ? (
         <Overlay />
       ) : "__HPL_LOADING__" in window ? (
         // Sans cache : chaque nouvel essai doit interroger le serveur.

@@ -28,3 +28,24 @@ html.ov-root #root {
   border: 1px solid var(--line2);
   background: var(--cell);
 }
+
+/* Fenêtre de déplacement : un cadre bien visible, à glisser. */
+.ov-edit {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  height: 100%;
+  padding: 12px;
+  border: 2px dashed var(--acc);
+  border-radius: 10px;
+  background: var(--panel);
+  text-align: center;
+  cursor: move;
+  user-select: none;
+  -webkit-user-select: none;
+}
+.ov-edit h1 { font-size: 16px; }
+.ov-edit p { color: var(--text2); font-size: 12px; line-height: 1.5; }
+.ov-edit button { cursor: pointer; }
