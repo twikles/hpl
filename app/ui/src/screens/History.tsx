@@ -1,3 +1,4 @@
+import type { SettingsPage } from "../settings-pages";
 import Icon from "../components/Icon";
 import { useEffect, useRef } from "react";
 import MatchRow from "../components/profile/MatchRow";
@@ -24,7 +25,7 @@ interface Props {
   catalog: Catalog | null;
   onSearch(id: RiotId): void;
   onBack(): void;
-  onSettings(): void;
+  onSettings(page?: SettingsPage): void;
   onNavigate(tab: string): void;
   match: OpenMatch | null;
   onMatch(match: OpenMatch | null): void;
@@ -133,7 +134,7 @@ export default function History({ player, catalog, onSearch, onBack, onSettings,
     body = (
       <EmptyBox pulse>
         <p>{t("history.noId")}</p>
-        <button type="button" className="seg wide" onClick={onSettings}>
+        <button type="button" className="seg wide" onClick={() => onSettings("accounts")}>
           {t("common.openSettings")}
         </button>
       </EmptyBox>

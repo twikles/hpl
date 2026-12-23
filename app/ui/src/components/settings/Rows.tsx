@@ -12,6 +12,10 @@ export interface RowDef {
   below?: ReactNode;
   /** Choix subordonné à la ligne au-dessus : en retrait. */
   sub?: boolean;
+  /** Sans effet tant que son interrupteur est coupé : masqué, sauf dans la recherche. */
+  off?: boolean;
+  /** Réglage fin, replié sous « Avancé ». */
+  advanced?: boolean;
 }
 
 export function Row({ label, help, htmlFor, control, below, sub }: RowDef) {

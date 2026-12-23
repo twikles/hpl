@@ -2151,6 +2151,8 @@ button.gd-name:hover { color: var(--acc); }
 .st-card { padding: 4px 16px; border: 1px solid var(--line); border-radius: 10px; background: var(--panel); scroll-margin-top: 8px; }
 .st-card.danger { border-color: #5a2c38; }
 .st-card h2 { margin: 0; padding: 10px 0 4px; color: var(--muted); font-size: 10px; letter-spacing: .06em; text-transform: uppercase; }
+.st-advanced h2 button { display: flex; align-items: center; gap: 6px; width: 100%; padding: 0 0 6px; border: 0; background: none; color: inherit; font: inherit; letter-spacing: inherit; text-transform: inherit; text-align: left; cursor: pointer; }
+.st-advanced h2 button:hover { color: var(--text); }
 .st-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 4px 16px; align-items: center; padding: 11px 0; }
 .st-row + .st-row { border-top: 1px solid var(--line); }
 .st-label { font-size: 13px; font-weight: 600; color: var(--text); }

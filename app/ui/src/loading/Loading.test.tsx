@@ -191,6 +191,7 @@ describe("réglage de l'écran de chargement", () => {
       </BridgeContext.Provider>,
     );
     await tick();
+    fireEvent.click(screen.getByRole("button", { name: "Overlay en jeu" }));
     const box = screen.getByRole("switch", { name: /Écran de chargement/ });
     expect((box as HTMLInputElement).checked ?? box.getAttribute("aria-checked")).toBeFalsy();
     fireEvent.click(box);

@@ -1,4 +1,5 @@
 import { fireEvent, render, screen, within } from "@testing-library/react";
+import { settingsPage } from "../../../testing";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it } from "vitest";
 import App from "../../../App";
@@ -257,7 +258,8 @@ describe("tableau de bord", () => {
   it("« Recharger » ne remonte pas les Réglages : la saisie en cours reste", async () => {
     show();
     await userEvent.click(screen.getByRole("button", { name: "Réglages" }));
-    const field = await screen.findByLabelText("Adresse du serveur");
+    await settingsPage("Serveur", { advanced: true });
+    const field = screen.getByLabelText("Adresse du serveur");
     await userEvent.clear(field);
     await userEvent.type(field, "http://ailleurs:1234");
     await userEvent.click(screen.getByRole("button", { name: "Recharger l'écran" }));

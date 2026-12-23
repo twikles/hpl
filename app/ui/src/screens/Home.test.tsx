@@ -48,7 +48,7 @@ describe("Accueil", () => {
     const me = await screen.findByRole("region", { name: "Moi" });
     expect(await within(me).findByText(/Aucun compte lié/)).toBeInTheDocument();
     await userEvent.click(within(me).getByRole("button", { name: "Ouvrir les Réglages" }));
-    expect(await screen.findByLabelText("Adresse du serveur")).toBeInTheDocument();
+    expect(await screen.findByLabelText("Mon Riot ID")).toBeInTheDocument();
   });
 
   it("serveur injoignable : message et accès aux réglages", async () => {

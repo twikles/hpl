@@ -149,7 +149,7 @@ export default function Live({ player, catalog, onSearch, onNavigate, onSettings
     body = (
       <EmptyBox pulse>
         <p>{t("live.noId")}</p>
-        <button type="button" className="seg wide" onClick={onSettings}>
+        <button type="button" className="seg wide" onClick={() => onSettings("accounts")}>
           {t("common.openSettings")}
         </button>
       </EmptyBox>

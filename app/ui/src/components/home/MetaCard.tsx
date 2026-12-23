@@ -1,3 +1,4 @@
+import type { SettingsPage } from "../../settings-pages";
 import type { Catalog } from "../../generated/Catalog";
 import type { HomeResponse } from "../../generated/HomeResponse";
 import type { TierEntry } from "../../generated/TierEntry";
@@ -33,7 +34,7 @@ interface Props {
   home: HomeResponse | null;
   failed: boolean;
   catalog: Catalog | null;
-  onSettings(): void;
+  onSettings(page?: SettingsPage): void;
   onNavigate(tab: string): void;
 }
 
@@ -48,7 +49,7 @@ export default function MetaCard({ home, failed, catalog, onSettings, onNavigate
       {failed ? (
         <div className="home-empty">
           <p role="alert">{t("home.meta.unreachable")}</p>
-          <button type="button" className="seg wide" onClick={onSettings}>
+          <button type="button" className="seg wide" onClick={() => onSettings("server")}>
             {t("common.openSettings")}
           </button>
         </div>

@@ -1,4 +1,5 @@
 // Registre des onglets : un écran = un fichier + une ligne ici.
+import type { SettingsPage } from "./settings-pages";
 import type { Role } from "./generated/Role";
 import type { ComponentType } from "react";
 import type { IconName } from "./components/Icon";
@@ -42,7 +43,10 @@ export interface TabProps {
   catalog: Catalog | null;
   onSearch(id: RiotId): void;
   onBack(): void;
-  onSettings(): void;
+  onSettings(page?: SettingsPage): void;
+  /** Page des réglages demandée par un autre écran. */
+  settingsTarget?: { page: SettingsPage } | null;
+  onSettingsPage?(page: SettingsPage): void;
   /** Ouvre un autre écran du registre. */
   onNavigate(tab: string): void;
   ladder?: LadderView;

@@ -3,37 +3,42 @@ import { afterEach, describe, expect, it } from "vitest";
 import { BridgeContext } from "../bridge";
 import { sampleSettings } from "../fixtures";
 import type { Settings as SettingsT } from "../generated/Settings";
-import { fakeBridge, type FakeBridge } from "../testing";
+import { fakeBridge, type FakeBridge, settingsPage } from "../testing";
 import Settings from "./Settings";
 
 afterEach(cleanup);
 
 async function open(over: Partial<SettingsT> = {}, prepare?: (b: FakeBridge) => void) {
-  const bridge = fakeBridge(null, sampleSettings(over));
+  const bridge = fakeBridge(null, sampleSettings({ overlayEnabled: true, ...over }));
   prepare?.(bridge);
   render(
     <BridgeContext.Provider value={bridge}>
       <Settings />
     </BridgeContext.Provider>,
   );
-  await screen.findByRole("switch", { name: "Partie trouvée" });
+  await settingsPage("Overlay en jeu", { advanced: true });
   return bridge;
 }
 const toggle = (name: string) => screen.getByRole<HTMLInputElement>("switch", { name });
 const button = (name: string) => screen.getByRole("button", { name });
 
 describe("notifications une par une", () => {
-  const names = ["Partie trouvée", "Import terminé", "Import incomplet"];
+  const names = ["Notification : partie trouvée", "Notification : import terminé", "Notification : import incomplet"];
+  const general = async (over: Partial<SettingsT> = {}) => {
+    const bridge = await open(over);
+    await settingsPage("Général", { advanced: true });
+    return bridge;
+  };
 
-  it("sont grisées quand les notifications sont coupées", async () => {
-    await open({ notifications: false });
-    for (const n of names) expect(toggle(n).disabled).toBe(true);
+  it("sont masquées quand les notifications sont coupées", async () => {
+    await general({ notifications: false });
+    for (const n of names) expect(screen.queryByRole("switch", { name: n })).toBeNull();
   });
 
   it("se coupent une par une", async () => {
-    const bridge = await open();
+    const bridge = await general();
     for (const n of names) expect(toggle(n).disabled).toBe(false);
-    fireEvent.click(toggle("Import terminé"));
+    fireEvent.click(toggle("Notification : import terminé"));
     await waitFor(() =>
       expect(bridge.setSettings).toHaveBeenCalledWith(expect.objectContaining({ notifyImportDone: false, notifyReadyCheck: true })),
     );

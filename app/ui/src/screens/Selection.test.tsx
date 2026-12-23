@@ -5,7 +5,7 @@ import App from "../App";
 import { BridgeContext } from "../bridge";
 import { sampleDetails, sampleDraft, sampleLabels, sampleSettings, sampleState, sampleStats, sampleTierlist, tierEntry } from "../fixtures";
 import type { AppState } from "../generated/AppState";
-import { fakeBridge, type FakeBridge } from "../testing";
+import { fakeBridge, type FakeBridge, settingsPage } from "../testing";
 
 function renderApp(state: AppState | null, settings = sampleSettings(), initialTab: "selection" | "settings" = "selection") {
   const bridge = fakeBridge(state, settings);
@@ -18,9 +18,9 @@ function renderApp(state: AppState | null, settings = sampleSettings(), initialT
 }
 
 /** Patch et tranche : affichés dans les Réglages depuis P0-12. */
-/** « Stats en cours » est sur la page Jeu des réglages. */
+/** « Stats en cours » est sur la page « Sélection des champions ». */
 const current = async (text: string) => {
-  await userEvent.click(await screen.findByRole("button", { name: "Jeu" }));
+  await settingsPage("Sélection des champions", { advanced: true });
   return screen.findByText((c) => c.endsWith(text) && c.startsWith("patch "));
 };
 

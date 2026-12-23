@@ -1,4 +1,4 @@
-import DeviceBanner from "./components/devices/DeviceBanner";
+import type { SettingsPage } from "./settings-pages";
 import { t } from "./i18n";
 import type { Role } from "./generated/Role";
 import { useEffect, useMemo, useRef, useState } from "react";
@@ -222,13 +222,20 @@ function Shell({ initialTab, activity }: { initialTab: Tab; activity: Activity }
 
   // D'où vient la page Champion : le menu et son retour suivent.
   const [fromSelection, setFromSelection] = useState(false);
+  const [settingsTarget, setSettingsTarget] = useState<{ page: SettingsPage } | null>(null);
+  const openSettings = (page?: SettingsPage) => {
+    setSettingsTarget(page ? { page } : null);
+    onTab("settings");
+  };
   const screenProps = {
     state,
     player,
     catalog,
     onSearch: (id: RiotId) => setFriend(id),
     onBack: () => setFriend(null),
-    onSettings: () => onTab("settings"),
+    onSettings: openSettings,
+    settingsTarget,
+    onSettingsPage: (page: SettingsPage) => setSettingsTarget({ page }),
     ladder,
     tierTab,
     onTierTab: setTierTab,
@@ -283,8 +290,8 @@ function Shell({ initialTab, activity }: { initialTab: Tab; activity: Activity }
       <Header
         actions={
           <>
-          <StatusButton lcu={state?.lcu} onSettings={() => onTab("settings")} />
-          <button type="button" className="topbar-btn" aria-label={t("tab.settings")} title={t("tab.settings")} aria-current={tab === "settings" ? "page" : undefined} onClick={() => onTab("settings")}>
+          <StatusButton lcu={state?.lcu} onSettings={() => openSettings("server")} />
+          <button type="button" className="topbar-btn" aria-label={t("tab.settings")} title={t("tab.settings")} aria-current={tab === "settings" ? "page" : undefined} onClick={() => openSettings()}>
             <Icon name="settings" size={18} />
           </button>
           </>
@@ -316,12 +323,6 @@ function Shell({ initialTab, activity }: { initialTab: Tab; activity: Activity }
         />
       </Header>
       <UpdateBanner />
-      <DeviceBanner
-        onApproved={() => {
-          bridge.expire?.();
-          setReloads((n) => n + 1);
-        }}
-      />
       <FullscreenWarning />
       <div className="body" ref={body}>
         <Sidebar
