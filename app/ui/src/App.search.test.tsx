@@ -122,7 +122,7 @@ describe("joueurs", () => {
     expect(asked()).toBe(0);
     expect(options()).toHaveLength(1);
     await user.keyboard("{Enter}");
-    await waitFor(() => screen.getByRole("heading", { level: 1, name: "Joueur" }));
+    await waitFor(() => screen.getByRole("heading", { level: 1, name: "Profil" }));
     await waitFor(() => expect(asked()).toBe(1));
     await user.keyboard("{Control>}k{/Control}");
     await waitFor(() => expect(list().getByRole("option", { name: /Copain#EUW/ })).toBeInTheDocument());
@@ -189,7 +189,7 @@ describe("précédent, suivant, recharger", () => {
     expect(nav("Écran précédent")).toHaveAttribute("aria-disabled", "true");
     await user.click(nav("Écran suivant"));
     await user.click(nav("Écran suivant"));
-    screen.getByRole("heading", { level: 1, name: "Joueur" });
+    screen.getByRole("heading", { level: 1, name: "Profil" });
     expect(await screen.findByRole("heading", { name: /Copain/ })).toBeInTheDocument();
     expect(nav("Écran suivant")).toHaveAttribute("aria-disabled", "true");
   });
@@ -198,7 +198,7 @@ describe("précédent, suivant, recharger", () => {
     const { user } = setup("ladder");
     const [name] = await screen.findAllByRole("button", { name: /^Ouvrir le profil de/ });
     await user.click(name!);
-    screen.getByRole("heading", { level: 1, name: "Joueur" });
+    screen.getByRole("heading", { level: 1, name: "Profil" });
     await user.click(nav("Écran précédent"));
     tabShown("Classements");
     expect(nav("Écran précédent")).toHaveAttribute("aria-disabled", "true");

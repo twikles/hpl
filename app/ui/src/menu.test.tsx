@@ -27,7 +27,7 @@ describe("menu : le profil sous le tableau de bord", () => {
     expect(link).toHaveTextContent("Lavande#EUW");
     expect(link).not.toHaveAttribute("aria-current");
     await userEvent.click(link);
-    expect(await screen.findByRole("heading", { level: 1, name: "Joueur" })).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { level: 1, name: "Profil" })).toBeInTheDocument();
     expect(await me()).toHaveAttribute("aria-current", "page");
   });
 

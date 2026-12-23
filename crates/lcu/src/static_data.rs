@@ -39,6 +39,19 @@ const SHARDS_EN: [(u32, &str); 9] = [
     (5013, "Tenacity and Slow Resist"),
 ];
 
+/// Data Dragon serves the shard images without listing them.
+const SHARD_ICONS: [(u32, &str); 9] = [
+    (5001, "HealthScaling"),
+    (5002, "Armor"),
+    (5003, "MagicRes"),
+    (5005, "AttackSpeed"),
+    (5007, "CDRScaling"),
+    (5008, "AdaptiveForce"),
+    (5010, "MovementSpeed"),
+    (5011, "HealthPlus"),
+    (5013, "Tenacity"),
+];
+
 #[derive(Debug, Clone, PartialEq, Eq)]
 struct Champion {
     /// Data Dragon id used in image paths (`MonkeyKing`).
@@ -514,6 +527,16 @@ impl StaticData {
                 .rune_icons
                 .iter()
                 .map(|(id, path)| (*id, format!("{IMAGE_BASE}/cdn/img/{path}")))
+                // Nothing before Data Dragon is loaded, like the other icons.
+                .chain(
+                    SHARD_ICONS
+                        .iter()
+                        .filter(|_| !version.is_empty())
+                        .map(|(id, name)| {
+                            let path = format!("perk-images/StatMods/StatMods{name}Icon.png");
+                            (*id, format!("{IMAGE_BASE}/cdn/img/{path}"))
+                        }),
+                )
                 .collect(),
             rune_trees: self.rune_trees.clone(),
             item_gold: self.item_gold.clone(),

@@ -86,24 +86,13 @@ describe("Sélection : contres", () => {
     expect(bridge.getCounters).toHaveBeenLastCalledWith(99, "mid", expect.anything(), null, expect.any(Array));
   });
 
-  it("sans adversaire de voie : trois bons choix généraux de la tier list, titrés comme tels", async () => {
+  it("sans adversaire révélé : rien à répéter de la liste, le bloc s'efface", async () => {
     const draft = sampleDraft();
     draft.enemies = draft.enemies.map((p) => ({ ...p, championId: 0 }));
     const bridge = show(picking({ draft }));
-    const list = await rows();
-    expect(list).toHaveLength(3);
-    expect(await block()).toHaveTextContent("Bons choix généraux (Mid)");
-    expect(list[0]).toHaveTextContent(/55,0\s%/);
-    // Ahri, déjà prise dans la sélection, et les bannis ne sont pas proposés.
+    await screen.findByRole("list", { name: "Ton équipe" });
+    expect(screen.queryByRole("region", { name: "Contres" })).not.toBeInTheDocument();
     expect(bridge.getCounters).not.toHaveBeenCalled();
-  });
-
-  it("les bannis ne sont pas proposés parmi les choix généraux", async () => {
-    const draft = sampleDraft({ bans: [1] });
-    draft.enemies = draft.enemies.map((p) => ({ ...p, championId: 0 }));
-    show(picking({ draft }));
-    const list = await rows();
-    expect(list[0]).toHaveTextContent(/54,0\s%/);
   });
 
   it("un seul contre est un chiffre, pas un conseil", async () => {

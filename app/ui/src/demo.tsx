@@ -67,7 +67,7 @@ const states: Record<string, AppState> = {
   nodata: sampleState({ stats: null, statsError: "no_data", draft: demoDraft() }),
   early: sampleState({
     selection: null, stats: null, labels: null,
-    draft: sampleDraft({ phase: "BAN_PICK", endsAtMs: Date.now() + 27000, allies: sampleDraft().allies.map((p, i) => ({ ...p, championId: i === 1 ? 64 : 0, hovering: i === 1 })), enemies: sampleDraft().enemies.map((p) => ({ ...p, championId: 0 })) }),
+    draft: sampleDraft({ phase: "BAN_PICK", banning: true, endsAtMs: Date.now() + 27000, allies: sampleDraft().allies.map((p, i) => ({ ...p, championId: i === 1 ? 64 : 0, hovering: i === 1 })), enemies: sampleDraft().enemies.map((p) => ({ ...p, championId: 0 })) }),
   }),
   picking: sampleState({ selection: null, stats: null, labels: null, draft: sampleDraft({ phase: "BAN_PICK", myTurn: true, endsAtMs: Date.now() + 27000, allies: sampleDraft().allies.map((p) => (p.me ? { ...p, championId: 0 } : p)) }) }),
   disconnected: sampleState({ lcu: "disconnected", selection: null, stats: null, labels: null }),
@@ -298,6 +298,7 @@ const demo: Bridge = {
     return wait(500, sampleProfile(gameName === "Lavande" ? {} : friend));
   },
   getHistory: (puuid, start, _queue) => {
+    if (params.get("history") === "slow") return new Promise<never>(() => {});
     // Notes et multikills d'exemple : le tableau de bord les affiche.
     const page = sampleHistory(start, puuid);
     if (start === 0) {
@@ -373,7 +374,15 @@ const demo: Bridge = {
   getOtps: () => wait(200, sampleChampionPlayers({ championId: null })),
   getPros: () => wait(200, sampleProList()),
   // `?pro=empty|old` : collecte en cours ou serveur trop ancien.
-  getBanSuggestions: (roles) => wait(250, sampleBans(roles.length ? { roles } : {})),
+  getBanSuggestions: (roles) =>
+    wait(
+      250,
+      sampleBans({
+        ...(roles.length ? { roles } : {}),
+        // Des champions connus du catalogue de démonstration, deux au-dessus de 1 %.
+        entries: sampleBans().entries.map((e, i) => ({ ...e, championId: [238, 103, 99, 61, 105, 245, 134, 1][i]!, gain: [0.0142, 0.0108, 0.0071, 0.0052, 0.0031, 0.0018, 0.0004, -0.0012][i]! })),
+      }),
+    ),
   getProBuilds: (championId) =>
     params.get("pro") === "old" ? Promise.reject("not_found") : wait(250, sampleProBuilds({ championId, ...(params.get("pro") === "empty" ? { games: [] } : {}) })),
   getDuo: () => wait(200, sampleDuo()),
@@ -411,7 +420,7 @@ const demo: Bridge = {
   getChampionAverages: () =>
     wait(200, { championId: 103, role: "mid" as const, patch: "26.10", fromPreviousPatch: false, bracket: "DIAMOND" as const, bracketMax: null, games: 1650, lowData: false, durationS: 1830, kills: 6.4, deaths: 4.9, assists: 7.2, csPerMin: 7.1, goldPerMin: 412, damagePerMin: 760, damageTakenPerMin: 610, visionPerMin: 0.82 }),
   getTierlist: (_role, _tier, _max, _patch, _offMeta, days) =>
-    wait(300, days ? { ...demoTierlist(), patch: "", previousPatch: null, days, sinceMs: Date.now() - Math.min(days, 12) * 86_400_000 } : demoTierlist()),
+    params.get("tierlist") === "slow" ? new Promise<never>(() => {}) : params.get("tierlist") === "fail" ? Promise.reject("unreachable") : wait(300, days ? { ...demoTierlist(), patch: "", previousPatch: null, days, sinceMs: Date.now() - Math.min(days, 12) * 86_400_000 } : demoTierlist()),
   getPlayerNote: (puuid) =>
     wait(100, puuid === "puuid-live0" ? { text: "Très bon en début de partie.", updatedAtMs: Date.now() } : null),
   setPlayerNote: (_puuid, text) => wait(100, text ? { text, updatedAtMs: Date.now() } : null),

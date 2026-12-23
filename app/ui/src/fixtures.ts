@@ -120,6 +120,11 @@ export const sampleLabels = (): Labels => ({
       8106: "Styles/Domination/UltimateHunter/UltimateHunter.png",
       8210: "Styles/Sorcery/Transcendence/Transcendence.png",
       8237: "Styles/Sorcery/Scorch/Scorch.png",
+      ...Object.fromEntries(
+        [[5001, "HealthScaling"], [5005, "AttackSpeed"], [5007, "CDRScaling"], [5008, "AdaptiveForce"], [5010, "MovementSpeed"], [5011, "HealthPlus"], [5013, "Tenacity"]].map(
+          ([id, name]) => [id, `StatMods/StatMods${name}Icon.png`],
+        ),
+      ),
     }).map(([id, path]) => [id, `${DDRAGON}/cdn/img/perk-images/${path}`]),
   ),
   itemIcons: Object.fromEntries(

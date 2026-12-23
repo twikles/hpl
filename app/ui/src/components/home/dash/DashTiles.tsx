@@ -57,7 +57,7 @@ export function StrongTile({ point, loading }: { point: StrongPoint | null; load
           </p>
         </>
       ) : (
-        <p className="dbox-empty">{t(loading ? "tiles.loading" : "dash.strong.empty")}</p>
+        loading ? <span className="skel fill" aria-hidden="true" /> : <p className="dbox-empty">{t("dash.strong.empty")}</p>
       )}
     </section>
   );

@@ -73,7 +73,7 @@ describe("bascule automatique", () => {
     go(bridge, { phase: "champSelect", lcu: "champ_select" });
     await openProfile();
     go(bridge, { phase: "champSelect", lcu: "champ_select", loading: true });
-    expect(screen.getByRole("heading", { level: 1, name: "Joueur" })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { level: 1, name: "Profil" })).toBeInTheDocument();
   });
 
   it("une phase inconnue ne bouge rien", async () => {
@@ -107,7 +107,7 @@ describe("bascule automatique", () => {
     go(bridge, { phase: "champSelect", lcu: "champ_select" });
     await openProfile();
     go(bridge, { phase: "idle" });
-    expect(screen.getByRole("heading", { level: 1, name: "Joueur" })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { level: 1, name: "Profil" })).toBeInTheDocument();
   });
 
   it("la fin de partie ne déplace pas quelqu'un parti sur Réglages", async () => {

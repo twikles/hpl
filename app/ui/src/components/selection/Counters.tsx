@@ -14,10 +14,7 @@ import { t, type TKey } from "../../i18n";
 import { championImage, championName } from "../../profile-format";
 import { isTransient, useRetry } from "../../retry";
 import GameIcon from "../GameIcon";
-import { entryOf, MIN_GAMES } from "./estimate";
-
-/** Contres et choix généraux proposés au plus. */
-const PICKS = 3;
+import { entryOf } from "./estimate";
 
 const STEPS: Record<CounterStep, TKey> = {
   tier: "counters.stepTier",
@@ -28,8 +25,12 @@ const STEPS: Record<CounterStep, TKey> = {
 interface Props {
   draft: Draft;
   catalog: Catalog | null;
-  /** Tier list : devine la voie des adversaires et donne les choix généraux. */
+  /** Tier list : devine la voie des adversaires. */
   entries: TierEntry[];
+  /** La tier list n'est pas encore là. */
+  loading: boolean;
+  /** Elle n'a pas pu être lue : « Ton choix » le dit, rien à répéter ici. */
+  failed: boolean;
   /** Ma voie ; `null` tant qu'on ne la connaît pas. */
   lane: Role | null;
   tier: Bracket | null;
@@ -62,7 +63,7 @@ export function opponentOf(draft: Draft, entries: TierEntry[], lane: Role | null
 type Loaded = { key: string; advice: CounterAdvice | null; err?: unknown };
 
 /** Contres à l'adversaire de voie. La place est réservée dès le début. */
-export default function Counters({ draft, catalog, entries, lane, tier, max, recent, mine, picked, onPick, onOpen }: Props) {
+export default function Counters({ draft, catalog, entries, loading, failed: listFailed, lane, tier, max, recent, mine, picked, onPick, onOpen }: Props) {
   const bridge = useBridge();
   const enemies = revealed(draft);
   const opponent = opponentOf(draft, entries, lane, picked);
@@ -131,8 +132,18 @@ export default function Counters({ draft, catalog, entries, lane, tier, max, rec
 
   let title: string = t("counters.title");
   let body;
+  const skeleton = (
+    <div className="sx-skel-list" role="status" aria-label={t("common.loading")}>
+      <span className="skel block" />
+      <span className="skel block" />
+      <span className="skel block" />
+    </div>
+  );
   if (lane === null) body = note(t("counters.noLane"));
-  else if (mine !== null) {
+  // Sans tier list, l'adversaire ne se devine pas : rien à conclure.
+  else if (opponent === null && (loading || listFailed)) {
+    body = loading ? skeleton : null;
+  } else if (mine !== null) {
     // Verrouillé : il ne reste que mon duel.
     const duel = advice?.locked;
     if (opponent === null) body = note(t("counters.noOpponent"));
@@ -145,29 +156,12 @@ export default function Counters({ draft, catalog, entries, lane, tier, max, rec
           : t("counters.lockedNone", { mine: name(mine), theirs: name(opponent) }),
       );
   } else if (opponent === null) {
-    title = t("counters.general", { role: ROLE_LABEL[lane] });
-    const out = new Set([...(draft.bans ?? []), ...[...draft.allies, ...draft.enemies].filter((p) => !p.hovering).map((p) => p.championId)]);
-    const best = entries
-      .filter((e) => e.role === lane && e.games >= MIN_GAMES && !out.has(e.championId))
-      .sort((a, b) => b.score - a.score)
-      .slice(0, PICKS);
-    body =
-      best.length >= 2 ? (
-        <ul className="sx-clist" aria-label={t("counters.list")}>
-          {best.map((e) => row(e.championId, e.winRate, e.games, [t("counters.tierlist", { grade: e.grade })]))}
-        </ul>
-      ) : (
-        note(t("counters.noGeneral"))
-      );
+    // « Ton choix » classe déjà tous les champions : rien à répéter ici.
+    if (enemies.length === 0) return null;
+    body = note(t("counters.pickOpponent"));
   } else if (!current) {
     title = t("counters.against", { name: name(opponent), role: ROLE_LABEL[lane] });
-    body = (
-      <div className="sx-skel-list" role="status" aria-label={t("common.loading")}>
-        <span className="skel block" />
-        <span className="skel block" />
-        <span className="skel block" />
-      </div>
-    );
+    body = skeleton;
   } else if (current.err !== undefined) {
     body = note(errorText(current.err), current.err !== "not_found");
   } else {

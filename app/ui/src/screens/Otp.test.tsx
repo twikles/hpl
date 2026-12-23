@@ -108,7 +108,7 @@ describe("Classements : onglet OTP", () => {
   it("ouvrir un profil puis revenir rend l'onglet OTP", async () => {
     await otpTab(mk());
     await userEvent.click(await screen.findByRole("button", { name: "Ouvrir le profil de Exemple#EUW" }));
-    await screen.findByRole("heading", { level: 1, name: "Joueur" });
+    await screen.findByRole("heading", { level: 1, name: "Profil" });
     await userEvent.click(screen.getByRole("button", { name: "Écran précédent" }));
     expect(await screen.findByRole("table", { name: "OTP" })).toBeInTheDocument();
   });
