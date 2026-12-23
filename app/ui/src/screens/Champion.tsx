@@ -26,6 +26,7 @@ import type { TierListResponse } from "../generated/TierListResponse";
 import { count, pct, ROLE_BUTTONS, ROLE_LABEL } from "../format";
 import { t } from "../i18n";
 import { championImage, championName, profileErrorText } from "../profile-format";
+import { isTransient, useRetry } from "../retry";
 import type { TabProps } from "../tabs";
 
 type Load = { status: "loading" } | { status: "failed"; err: unknown } | { status: "ready"; data: TierListResponse };
@@ -34,20 +35,25 @@ const num = new Intl.NumberFormat("fr-FR", { maximumFractionDigits: 2 });
 
 /** `undefined` : en cours ; `null` : aucune donnée, route absente ou serveur en erreur. */
 function useFetched<T>(run: (() => Promise<T>) | null, deps: readonly unknown[]): T | null | undefined {
-  const [value, setValue] = useState<{ key: string; data: T | null }>();
+  const [value, setValue] = useState<{ key: string; data: T | null; err?: unknown }>();
   const key = JSON.stringify(deps);
+  const current = value && value.key === key ? value : undefined;
+  const [tick] = useRetry(current === undefined ? "pending" : isTransient(current.err) ? "transient" : "done");
   useEffect(() => {
     if (!run) return;
     let alive = true;
     run()
       .then((data) => alive && setValue({ key, data }))
-      .catch(() => alive && setValue({ key, data: null }));
+      .catch((err: unknown) => {
+        console.error("champion", err);
+        if (alive) setValue({ key, data: null, err });
+      });
     return () => {
       alive = false;
     };
     // `key` résume les entrées de `run`.
-  }, [key, run === null]);
-  return value && value.key === key ? value.data : undefined;
+  }, [key, run === null, tick]);
+  return current?.data;
 }
 
 /** Page d'un champion : identité, filtres, chiffres, build, duels, courbes et tableaux. */
@@ -64,6 +70,9 @@ export default function Champion({ state, catalog, championId, onNavigate, onCha
   const ready = state !== null && championId !== null;
   const tier = bracket ?? state?.bracket ?? null;
   const max = bracket ? null : (state?.bracketMax ?? null);
+  const [tick, retry] = useRetry(
+    load.status === "loading" ? "pending" : load.status === "failed" && isTransient(load.err) ? "transient" : "done",
+  );
 
   useEffect(() => {
     if (!ready) return;
@@ -79,7 +88,7 @@ export default function Champion({ state, catalog, championId, onNavigate, onCha
     return () => {
       alive = false;
     };
-  }, [bridge, ready, tier, max, championId]);
+  }, [bridge, ready, tier, max, championId, tick]);
 
   // Changements du patch : facultatif (ancien serveur ou erreur : la section n'apparaît pas).
   useEffect(() => {
@@ -172,6 +181,9 @@ export default function Champion({ state, catalog, championId, onNavigate, onCha
       ) : load.status === "failed" ? (
         <EmptyBox>
           <p role="alert">{load.err === "unreachable" ? t("champpage.unreachable") : profileErrorText(load.err)}</p>
+          <button type="button" className="seg" onClick={retry}>
+            {t("common.retry")}
+          </button>
         </EmptyBox>
       ) : mine.length === 0 ? (
         <EmptyBox>

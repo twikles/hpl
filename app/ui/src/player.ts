@@ -134,7 +134,10 @@ export function useCatalog(bridge: Bridge, active: boolean): Catalog | null {
           setCatalog(c);
           if (!c.version) timer = setTimeout(load, 15_000);
         })
-        .catch((err: unknown) => console.error("get_catalog", err));
+        .catch((err: unknown) => {
+          console.error("get_catalog", err);
+          if (alive) timer = setTimeout(load, 15_000);
+        });
     };
     load();
     return () => {
