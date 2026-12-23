@@ -8,6 +8,7 @@ import "./main-styles";
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import App from "./App";
+import Loading from "./loading/Loading";
 import demoCollection from "./demo-collection.json";
 import { BridgeContext, type Bridge } from "./bridge";
 import type { ModeTierList } from "./generated/ModeTierList";
@@ -427,11 +428,28 @@ addEventListener("keydown", (e) => {
   });
 });
 
+/** `?loading=` : fenêtre de l'écran de chargement (`searching`, `custom`, `error`, sinon une partie). */
+const loadingDemo = (mode: string | null): Bridge => ({
+  ...demo,
+  getLoadingScreen: async () => {
+    if (mode === "searching") return Promise.reject("not_found");
+    if (mode === "error") return Promise.reject("unreachable");
+    if (mode === "custom") return wait(200, sampleLoadingScreen({ custom: true, players: [], partial: false, queueId: 0 }));
+    const screen = sampleLoadingScreen();
+    const me = await demo.getMyRiotId().then((id) => id && demo.getProfile(id.riotId.gameName, id.riotId.tagLine));
+    return wait(200, { ...screen, players: screen.players.map((p, i) => (i === 2 && me ? { ...p, puuid: me.puuid, riotId: me } : p)) });
+  },
+});
+
 createRoot(document.getElementById("root")!).render(
   <StrictMode>
-    <BridgeContext.Provider value={demo}>
-      <App initialTab={tab} />
-    </BridgeContext.Provider>
+    {params.has("loading") ? (
+      <Loading bridge={loadingDemo(params.get("loading"))} />
+    ) : (
+      <BridgeContext.Provider value={demo}>
+        <App initialTab={tab} />
+      </BridgeContext.Provider>
+    )}
   </StrictMode>,
 );
 
