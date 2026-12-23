@@ -1,7 +1,7 @@
 import { render, screen, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 import type { MatchupsResponse } from "../../generated/MatchupsResponse";
-import Matchups, { verdict } from "./Matchups";
+import Matchups, { stepNote, verdict } from "./Matchups";
 
 describe("verdict d'un duel", () => {
   it.each([
@@ -35,5 +35,23 @@ describe("verdict d'un duel", () => {
     expect(bad).not.toHaveTextContent(/favorable|équilibré/i);
     expect(screen.getByText("Verdict d'après le taux de victoire : favorable à partir de 52 %, défavorable à 48 % ou moins, à partir de 50 parties.")).toBeInTheDocument();
     expect(document.body).not.toHaveTextContent("voie gagnée");
+  });
+});
+
+describe("duel élargi", () => {
+  it("n'est signalé que s'il sort de ce que les filtres affichent", () => {
+    expect(stepNote(undefined, false)).toBeNull();
+    expect(stepNote("tier", false)).toBeNull();
+    expect(stepNote("allRanks", false)).toBe("tous rangs");
+    // « Tous rangs » est déjà le choix : la première étape n'élargit rien.
+    expect(stepNote("allRanks", true)).toBeNull();
+    expect(stepNote("twoPatches", true)).toBe("tous rangs, 2 patchs");
+  });
+
+  it("porte son étape sur la carte", () => {
+    const rows = [{ opponentId: 1, games: 60, winRate: 0.56, step: "allRanks" }];
+    const duels = { championId: 103, role: "mid", bracket: "GOLD", bracketMax: null, games: 9, matchups: rows, best: rows, worst: [] } as unknown as MatchupsResponse;
+    render(<Matchups name="Ahri" duels={duels} synergies={null} catalog={null} onChampion={() => {}} />);
+    expect(within(screen.getByRole("list", { name: "Bon contre" })).getByRole("listitem")).toHaveTextContent("tous rangs");
   });
 });

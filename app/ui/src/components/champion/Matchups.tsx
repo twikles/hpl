@@ -2,6 +2,7 @@ import { useState } from "react";
 import { count, ROLE_LABEL } from "../../format";
 import type { Catalog } from "../../generated/Catalog";
 import type { ChampionSynergies } from "../../generated/ChampionSynergies";
+import type { CounterStep } from "../../generated/CounterStep";
 import type { MatchupsResponse } from "../../generated/MatchupsResponse";
 import { t, type TKey } from "../../i18n";
 import { championImage, championName } from "../../profile-format";
@@ -12,8 +13,9 @@ const signed = new Intl.NumberFormat("fr-FR", { style: "percent", minimumFractio
 /** Écart à l'équilibre : 0,56 → « +6,0 % ». */
 export const edge = (winRate: number): string => signed.format(winRate - 0.5);
 
-/** Des parties, mais aucun duel assez joué pour être montré. */
-export const tooFew = (games: number): string => t(games > 1 ? "matchups.tooFew" : "matchups.tooFewOne", { n: count(games) });
+/** Aucun duel assez joué pour être montré. Sans partie dans la tranche (réponse élargie), pas de « 0 parties ». */
+export const tooFew = (games: number): string =>
+  games === 0 ? t("matchups.noneReaches") : t(games > 1 ? "matchups.tooFew" : "matchups.tooFewOne", { n: count(games) });
 
 /** Seuils sur le taux de victoire : HPL ne connaît pas le résultat de la voie. */
 export const FAVORABLE_FROM = 0.52;
@@ -33,7 +35,21 @@ const VERDICT: Record<Verdict, TKey> = {
   unfavorable: "champpage.verdict.unfavorable",
 };
 
+/**
+ * Étape d'un duel élargi, à écrire à côté de ses chiffres ; `null` quand il
+ * porte sur ce que les filtres affichent. « Tous rangs » choisi, la première
+ * étape n'élargit rien.
+ */
+export function stepNote(step: CounterStep | undefined, allRanks: boolean): string | null {
+  if (step === "twoPatches") return t("counters.stepTwoPatches");
+  return step === "allRanks" && !allRanks ? t("counters.stepAllRanks") : null;
+}
+
+/** La sélection de rangs de la réponse est-elle déjà « tous rangs » ? */
+export const isAllRanks = (d: MatchupsResponse): boolean => d.bracket === "ALL" && !d.bracketMax;
+
 interface Card {
+  step?: CounterStep;
   id: number;
   games: number;
   winRate: number;
@@ -59,14 +75,15 @@ export default function Matchups({ name, duels, synergies, catalog, onChampion }
   const [full, setFull] = useState(false);
   const [query, setQuery] = useState("");
   const allies = mode === "allies";
-  const toCard = (id: number, games: number, winRate: number): Card => ({ id, games, winRate });
+  const toCard = (id: number, games: number, winRate: number, step?: CounterStep): Card => ({ id, games, winRate, step });
+  const note = (c: Card) => (duels && !allies ? stepNote(c.step, isAllRanks(duels)) : null);
   const all: Card[] = allies
     ? (synergies?.partners ?? []).map((p) => toCard(p.championId, p.games, p.winRate))
-    : (duels?.matchups ?? []).map((m) => toCard(m.opponentId, m.games, m.winRate));
+    : (duels?.matchups ?? []).map((m) => toCard(m.opponentId, m.games, m.winRate, m.step));
   const needle = query.trim().toLocaleLowerCase("fr-FR");
   const match = (c: Card) => championName(catalog, c.id, "").toLocaleLowerCase("fr-FR").includes(needle);
-  const good = (allies ? all.filter((c) => c.winRate > 0.5) : (duels?.best ?? []).map((m) => toCard(m.opponentId, m.games, m.winRate))).filter(match).slice(0, 5);
-  const bad = (allies ? all.filter((c) => c.winRate < 0.5).reverse() : (duels?.worst ?? []).map((m) => toCard(m.opponentId, m.games, m.winRate))).filter(match).slice(0, 5);
+  const good = (allies ? all.filter((c) => c.winRate > 0.5) : (duels?.best ?? []).map((m) => toCard(m.opponentId, m.games, m.winRate, m.step))).filter(match).slice(0, 5);
+  const bad = (allies ? all.filter((c) => c.winRate < 0.5).reverse() : (duels?.worst ?? []).map((m) => toCard(m.opponentId, m.games, m.winRate, m.step))).filter(match).slice(0, 5);
   const empty = all.length === 0 && good.length === 0 && bad.length === 0;
 
   const cards = (label: TKey, rows: Card[], cls: string, none?: TKey) =>
@@ -85,6 +102,7 @@ export default function Matchups({ name, duels, synergies, catalog, onChampion }
             <span className="cp-card-name">{championName(catalog, c.id, "")}</span>
             <span className={c.winRate >= 0.5 ? "cp-edge up" : "cp-edge down"}>{edge(c.winRate)}</span>
             <small>{t("champpage.games", { n: count(c.games) })}</small>
+            {note(c) && <small className="cp-step">{note(c)}</small>}
             {!allies && <Pill rate={c.winRate} games={c.games} />}
           </button>
         </li>

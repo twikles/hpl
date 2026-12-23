@@ -2013,6 +2013,7 @@ button.gd-name:hover { color: var(--acc); }
 .cp-import { align-self: flex-start; margin-top: 14px; }
 .cp-core { display: flex; flex-direction: column; }
 .cp-matchups header { display: flex; align-items: center; gap: 12px; margin-bottom: 8px; }
+.cp-cards small.cp-step { color: var(--text2); font-size: 9px; line-height: 1.15; text-align: center; }
 .cp-verdict-why { margin: 0 0 6px; font-size: 11px; }
 .cp-verdict { align-self: center; padding: 1px 4px; border: 1px solid currentColor; border-radius: 999px; font-size: 9px; font-weight: 700; white-space: nowrap; }
 .cp-verdict.favorable { color: #b6f698; }

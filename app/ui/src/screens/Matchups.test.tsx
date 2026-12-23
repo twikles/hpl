@@ -73,7 +73,7 @@ describe("Matchups", () => {
   it("duel : les deux taux, l'échantillon, le patch ; puces vers les adversaires connus", async () => {
     const bridge = await open();
     await pick("Champion", "Ahri");
-    expect(bridge.getChampionMatchups).toHaveBeenLastCalledWith(103, null, sampleState().bracket, null);
+    expect(bridge.getChampionMatchups).toHaveBeenLastCalledWith(103, null, sampleState().bracket, null, true);
     const chips = await screen.findByRole("list", { name: "Duels connus" });
     await userEvent.click(within(chips).getByRole("button", { name: /Jinx/ }));
     const duel = screen.getByRole("region", { name: "Ahri contre Jinx" });
@@ -97,7 +97,7 @@ describe("Matchups", () => {
     await pick("Champion", "Ahri");
     await screen.findByRole("list", { name: "Duels connus" });
     await userEvent.click(screen.getByRole("button", { name: "Top" }));
-    expect(bridge.getChampionMatchups).toHaveBeenLastCalledWith(103, "top", sampleState().bracket, null);
+    expect(bridge.getChampionMatchups).toHaveBeenLastCalledWith(103, "top", sampleState().bracket, null, true);
   });
 
   it("aucune donnée pour ce champion", async () => {
@@ -177,5 +177,50 @@ describe("Matchups : accueil", () => {
     expect(await screen.findByRole("button", { name: /^Adversaire : Jinx/ })).toBeInTheDocument();
     expect(screen.queryByRole("list", { name: "Duels fréquents" })).not.toBeInTheDocument();
     expect(bridge.getTierlist).toHaveBeenCalled();
+  });
+});
+
+describe("duels élargis", () => {
+  const widened = () => {
+    const bridge = mk();
+    bridge.getChampionMatchups.mockResolvedValue(
+      response({
+        games: 12,
+        matchups: [
+          { opponentId: 222, games: 310, winRate: 0.56, step: "tier" },
+          { opponentId: 412, games: 90, winRate: 0.44, step: "twoPatches" },
+        ],
+      }),
+    );
+    return bridge;
+  };
+
+  it("écrit l'étape, et pas « N parties, patch X » à côté d'un duel élargi", async () => {
+    await open(widened());
+    await pick("Champion", "Ahri");
+    await pick("Adversaire", "Thresh");
+    const duel = await screen.findByRole("region", { name: "Ahri contre Thresh" });
+    expect(duel).toHaveTextContent("Élargi : tous rangs, 2 patchs");
+    expect(duel).not.toHaveTextContent("sur cette voie, patch");
+    const chips = screen.getByRole("list", { name: "Duels connus" });
+    expect(within(chips).getByRole("button", { name: /Thresh/ })).toHaveTextContent("90 parties · tous rangs, 2 patchs");
+    expect(within(chips).getByRole("button", { name: /Jinx/ })).not.toHaveTextContent("rang");
+  });
+
+  it("un duel à l'étape de la tranche garde son contexte", async () => {
+    await open(widened());
+    await pick("Champion", "Ahri");
+    await pick("Adversaire", "Jinx");
+    const duel = await screen.findByRole("region", { name: "Ahri contre Jinx" });
+    expect(duel).toHaveTextContent("12 parties sur cette voie, patch 26.24");
+    expect(duel).not.toHaveTextContent("Élargi");
+  });
+
+  it("aucun duel et aucune partie dans la tranche : pas de « 0 parties »", async () => {
+    const bridge = mk();
+    bridge.getChampionMatchups.mockResolvedValue(response({ games: 0, matchups: [], best: [], worst: [] }));
+    await open(bridge);
+    await pick("Champion", "Ahri");
+    expect(await screen.findByText("Aucun adversaire n'atteint 50 parties.")).toBeInTheDocument();
   });
 });

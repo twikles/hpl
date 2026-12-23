@@ -6,7 +6,7 @@ import { useEffect, useState } from "react";
 import { useBridge } from "../bridge";
 import BuildSection from "../components/champion/BuildSection";
 import { ByDuration, Daily } from "../components/champion/Curves";
-import Matchups, { edge, tooFew } from "../components/champion/Matchups";
+import Matchups, { edge, isAllRanks, stepNote, tooFew } from "../components/champion/Matchups";
 import { Averages, Tables } from "../components/champion/Tables";
 import { statLabel } from "../components/home/stat-labels";
 import EmptyBox from "../components/page/EmptyBox";
@@ -115,7 +115,7 @@ export default function Champion({ state, catalog, championId, championRole, fro
   const at = [championId, role, tier, max];
   const stats = useFetched<ChampionStats>(on === null ? null : () => bridge.getChampionStats(on, role!, tier, max), at, () => bridge.peek?.("getChampionStats", on!, role!, tier, max));
   const details = useFetched<ChampionDetails>(on === null ? null : () => bridge.getChampionDetails(on, role, tier, max), at, () => bridge.peek?.("getChampionDetails", on!, role, tier, max));
-  const duels = useFetched<MatchupsResponse>(on === null ? null : () => bridge.getChampionMatchups(on, role, tier, max), at, () => bridge.peek?.("getChampionMatchups", on!, role, tier, max));
+  const duels = useFetched<MatchupsResponse>(on === null ? null : () => bridge.getChampionMatchups(on, role, tier, max, true), at, () => bridge.peek?.("getChampionMatchups", on!, role, tier, max, true));
   const allies = useFetched<ChampionSynergies>(on === null ? null : () => bridge.getChampionSynergies(on, role, tier, max), at, () => bridge.peek?.("getChampionSynergies", on!, role, tier, max));
   const averages = useFetched<RankAverages>(on === null ? null : () => bridge.getChampionAverages(on, role!, tier, max), at, () => bridge.peek?.("getChampionAverages", on!, role!, tier, max));
   const kit = useFetched<Ability[]>(championId === null ? null : () => bridge.getChampionKit(championId), [championId]);
@@ -142,6 +142,7 @@ export default function Champion({ state, catalog, championId, championRole, fro
   // Build du serveur ; à défaut, celui de la sélection en cours pour ce champion.
   const build = stats ?? (state?.stats?.championId === championId ? state.stats : null);
   const opponents = duels?.matchups ?? [];
+  const stepOf = (step: Parameters<typeof stepNote>[0]) => (duels ? stepNote(step, isAllRanks(duels)) : null);
   const needle = query.trim().toLocaleLowerCase("fr-FR");
   const chosen = versus?.champion === championId ? opponents.find((m) => m.opponentId === versus.id) : undefined;
   const band: [string, string][] = [
@@ -233,7 +234,10 @@ export default function Champion({ state, catalog, championId, championRole, fro
                             setFinder(false);
                           }}
                         >
-                          <span>{championName(catalog, m.opponentId, "")}</span> <small>{t("champpage.games", { n: count(m.games) })}</small>
+                          <span>{championName(catalog, m.opponentId, "")}</span> <small>
+                            {t("champpage.games", { n: count(m.games) })}
+                            {stepOf(m.step) && ` · ${stepOf(m.step)}`}
+                          </small>
                         </button>
                       </li>
                     ))}
@@ -245,6 +249,7 @@ export default function Champion({ state, catalog, championId, championRole, fro
           {chosen && (
             <p className="cp-duel" role="status" aria-label={t("champpage.chosen")}>
               {t("champpage.versus", { name: championName(catalog, chosen.opponentId, ""), winRate: pct(chosen.winRate), edge: edge(chosen.winRate), n: count(chosen.games) })}
+              {stepOf(chosen.step) && ` (${stepOf(chosen.step)})`}
               <button type="button" onClick={() => setVersus(null)}>
                 {t("champpage.clear")}
               </button>
