@@ -40,9 +40,11 @@ const Loadout = forwardRef<HTMLElement, Props>(function Loadout({ state, stats, 
   const flash = spells.indexOf(FLASH);
   if (flash >= 0 && flashKey && flash !== (flashKey === "D" ? 0 : 1)) spells.reverse();
 
-  // Fréquence de chaque objet parmi les trois premiers achats légendaires.
+  // Fréquence de chaque objet acheté ; les listes par emplacement, tronquées, ne
+  // servent qu'avec un serveur qui ne donne pas le compte complet.
+  const all = details?.completedItems ?? [];
   const seen = new Map<number, number>();
-  for (const slot of details?.itemSlots ?? []) for (const r of slot) seen.set(r.value, (seen.get(r.value) ?? 0) + r.games);
+  for (const r of all.length > 0 ? all : (details?.itemSlots.flat() ?? [])) seen.set(r.value, (seen.get(r.value) ?? 0) + r.games);
   const share = (id: number) => (details && details.games > 0 && seen.has(id) ? pct(seen.get(id)! / details.games) : null);
   const taken = new Set([...(stats?.coreItems.value ?? []), stats?.boots?.value ?? 0]);
   const situational = [...seen].filter(([id]) => !taken.has(id)).sort((a, b) => b[1] - a[1]).slice(0, COMPLETED + SITUATIONAL);
