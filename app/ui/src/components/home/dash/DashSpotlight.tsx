@@ -11,7 +11,7 @@ import Icon from "../../Icon";
 import RoleIcon from "../../tierlist/RoleIcon";
 import { useFriendsWatch } from "../useFriendsWatch";
 import Art from "./Art";
-import { splashOf } from "./dash-data";
+import { centeredOf } from "./dash-data";
 import { lastSlide, liveSlide, type Seat, type Slide } from "./live-slot";
 
 /** Dernières parties que les flèches font défiler. */
@@ -32,7 +32,7 @@ function Player({ seat, others, catalog }: { seat: Seat; others: Seat[]; catalog
   return (
     <li>
       <span className="dspot-cut">
-        <Art className="dbox-art" src={splashOf(catalog, seat.championId, seat.championName)} />
+        <Art className="dbox-art" src={centeredOf(catalog, seat.championId, seat.championName)} />
       </span>
       <span className="dspot-who">
         <strong>{seat.name || champion}</strong>
