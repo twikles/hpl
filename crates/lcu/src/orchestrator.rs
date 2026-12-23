@@ -452,6 +452,8 @@ where
             Command::SetRole(role) => {
                 if let Some(sel) = &self.app.selection {
                     self.manual_role = Some((sel.champion_id, role));
+                    // The import was the previous role's build.
+                    self.app.last_import = None;
                     self.refresh_target();
                 }
             }
@@ -465,7 +467,13 @@ where
                 }
             }
             Command::Refresh => self.refetch(),
-            Command::ChooseBuild(choice) => self.app.build_choice = choice,
+            Command::ChooseBuild(choice) => {
+                // The shown import is the other build's.
+                if choice != self.app.build_choice {
+                    self.app.last_import = None;
+                }
+                self.app.build_choice = choice;
+            }
         }
     }
 
@@ -1023,6 +1031,33 @@ mod tests {
         assert_eq!(both.runes.value.perk_ids[0], 8128);
         assert_eq!(both.core_items.value, vec![3089, 4645, 3020]);
         assert_eq!(pick(7, 7), stats);
+    }
+
+    /// Another build or role is shown: the previous import says nothing of it.
+    #[tokio::test(start_paused = true)]
+    async fn another_variant_or_role_forgets_the_shown_import() {
+        let h = H::new(false);
+        *h.stats.variants.lock().unwrap() = true;
+        h.connect().await;
+        h.session(103, true).await;
+        settle().await;
+        h.command(Command::ImportNow).await;
+        settle().await;
+        assert!(h.now().last_import.is_some());
+        h.command(Command::ChooseBuild(BuildChoice::default()))
+            .await;
+        settle().await;
+        assert!(h.now().last_import.is_some(), "same build");
+        h.command(Command::ChooseBuild(BuildChoice { runes: 1, core: 1 }))
+            .await;
+        settle().await;
+        assert_eq!(h.now().last_import, None);
+        h.command(Command::ImportNow).await;
+        settle().await;
+        assert!(h.now().last_import.is_some());
+        h.command(Command::SetRole(Role::Jungle)).await;
+        settle().await;
+        assert_eq!(h.now().last_import, None);
     }
 
     #[tokio::test(start_paused = true)]

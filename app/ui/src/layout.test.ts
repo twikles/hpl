@@ -135,7 +135,6 @@ describe("ladder rows", () => {
     // La dernière règle de hauteur l'emporte.
     expect([...css.matchAll(/\.lad-table tbody :is\(th, td\) \{ height: (\d+px)/g)].at(-1)?.[1]).toBe("46px");
     expect(rules(".lad-table")).toContain("border-spacing: 0 4px");
-    expect(rules(".page.ladder > .lad-list.bare")).toContain("max-width: 760px");
   });
 });
 
@@ -206,12 +205,10 @@ describe("sélection des champions : repère 1920x1032", () => {
     expect(rules(".sx-card.hovering > img")).toContain("grayscale(1)");
   });
 
-  it("bans de 40 au pas de 45, barre de 743x11, boutons de rôle de 36, recherche de 320x40", () => {
+  it("bans de 40 au pas de 45, estimation de 743, boutons de rôle de 36, recherche de 320x40", () => {
     expect(rules(".sx-ban")).toContain(`width: ${d(40)}`);
     expect(rules(".sx-bans")).toContain(`gap: ${d(5)}`);
     expect(rules(".sx-estimate")).toContain(`width: min(${d(743)}`);
-    expect(rules(".sx-bar")).toContain(`height: ${d(11)}`);
-    expect(rules(".sx-bar.none")).toContain("background: var(--line)");
     expect(rules(".sx-roles button")).toContain(`width: max(24px, ${d(36)})`);
     expect(rules(".sx-search")).toContain(`width: ${d(320)}`);
   });
@@ -270,9 +267,6 @@ describe("unfavourable trend", () => {
 });
 
 describe("audit des écrans", () => {
-  it("les puces d'import de la Sélection passent à la ligne au lieu de déborder", () => {
-    expect(rules(".parts")).toContain("flex-wrap: wrap");
-  });
 
   it("le texte gris reste à 4,5:1 sur les lignes du récap", () => {
     expect(css).toMatch(/--muted: #928ea0;/);

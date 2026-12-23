@@ -15,12 +15,14 @@ import Runes from "../components/selection/Runes";
 import Teams from "../components/selection/Teams";
 import { useDraftData } from "../components/selection/useDraftData";
 import RecentChampions from "./RecentChampions";
+import type { Role } from "../generated/Role";
 import type { Ability } from "../generated/Ability";
 import type { BuildChoice } from "../generated/BuildChoice";
 import type { ChampionDetails } from "../generated/ChampionDetails";
 import type { ChampionStats } from "../generated/ChampionStats";
 import type { ChampionSummary } from "../generated/ChampionSummary";
 import type { Settings } from "../generated/Settings";
+import { ROLE_LABEL } from "../format";
 import { t } from "../i18n";
 import { useFadeOnChange } from "../motion";
 import { championImage, championName } from "../profile-format";
@@ -42,10 +44,11 @@ const NO_CHAMPIONS: ChampionSummary[] = [];
 
 const LAST_KEY = "hpl.lastSelection";
 
-function readLast(): { id: number; name: string } | null {
+function readLast(): { id: number; name: string; role?: Role } | null {
   try {
-    const v = JSON.parse(localStorage.getItem(LAST_KEY) ?? "null") as { id?: unknown; name?: unknown } | null;
-    return v && typeof v.id === "number" && typeof v.name === "string" ? { id: v.id, name: v.name } : null;
+    const v = JSON.parse(localStorage.getItem(LAST_KEY) ?? "null") as { id?: unknown; name?: unknown; role?: unknown } | null;
+    const role = typeof v?.role === "string" && v.role in ROLE_LABEL ? (v.role as Role) : undefined;
+    return v && typeof v.id === "number" && typeof v.name === "string" ? { id: v.id, name: v.name, role } : null;
   } catch {
     return null;
   }
@@ -75,7 +78,7 @@ export default function Selection({ state, player, catalog, onNavigate, onChampi
   const draft = inSelect ? state.draft : null;
   const tier = state?.bracket ?? null;
   const max = state?.bracketMax ?? null;
-  const { entries, loading, axesOf } = useDraftData(draft, tier, max);
+  const { entries, loading, error: listError, retry: retryList, axesOf } = useDraftData(draft, tier, max);
   const champion = inSelect ? (state.selection?.championId ?? null) : null;
   // Changement de build : les runes et les objets arrivent en fondu.
   const build = `${champion}:${state?.role ?? ""}:${state?.buildChoice.runes}:${state?.buildChoice.core}`;
@@ -124,9 +127,11 @@ export default function Selection({ state, player, catalog, onNavigate, onChampi
   }, [bridge, champion, role, tier, max, detailsTick]);
 
   const lastName = state?.labels?.championName;
+  // La voie jouée, pour que « Revoir » ne retombe pas sur la plus fréquente.
+  const lastRole = state?.role ?? state?.selection?.role ?? state?.stats?.role;
   useEffect(() => {
-    if (champion !== null && lastName) localStorage.setItem(LAST_KEY, JSON.stringify({ id: champion, name: lastName }));
-  }, [champion, lastName]);
+    if (champion !== null && lastName) localStorage.setItem(LAST_KEY, JSON.stringify({ id: champion, name: lastName, role: lastRole }));
+  }, [champion, lastName, lastRole]);
 
   const head = <PageHead icon={<Icon name="swords" size={22} />} title={t("tab.selection")} subtitle={t("page.selection.sub")} />;
   const idle = (text: string, outOfGame = true) => {
@@ -138,7 +143,7 @@ export default function Selection({ state, player, catalog, onNavigate, onChampi
           <p>{text}</p>
           <div className="sx-shortcuts">
             {last && (
-              <button type="button" className="seg" onClick={() => onChampion(last.id)}>
+              <button type="button" className="seg" onClick={() => onChampion(last.id, last.role)}>
                 {t("selection.last", { name: last.name })}
               </button>
             )}
@@ -205,6 +210,8 @@ export default function Selection({ state, player, catalog, onNavigate, onChampi
       draft={draft}
       catalog={catalog}
       entries={entries}
+      loading={loading}
+      failed={listError !== null}
       lane={lane}
       tier={tier}
       max={max}
@@ -228,11 +235,14 @@ export default function Selection({ state, player, catalog, onNavigate, onChampi
             catalog={catalog}
             entries={entries}
             loading={loading}
+            error={listError}
+            onRetry={retryList}
             lane={lane}
             tier={tier}
             max={max}
             hovered={selection?.championId || null}
             counters={counters}
+            banList={settings?.banList ?? []}
             onOpen={onChampion}
           />
         ) : (
@@ -255,6 +265,11 @@ export default function Selection({ state, player, catalog, onNavigate, onChampi
               <div className="sx-nobuild" role="status">
                 <h2>{t("draft.noBuildTitle")}</h2>
                 <p>{t("draft.noBuildWhy")}</p>
+                {selection && selection.championId > 0 && (
+                  <button type="button" className="seg wide" onClick={() => onChampion(selection.championId, lane ?? undefined)}>
+                    {t("draft.openChampion")}
+                  </button>
+                )}
               </div>
             ) : (
               <>

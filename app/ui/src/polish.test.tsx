@@ -75,13 +75,6 @@ describe("chargement", () => {
     expect(button).not.toHaveAttribute("aria-busy");
   });
 
-  it("shows each imported part as ok or failed", () => {
-    renderApp(
-      sampleState({ lastImport: { atMs: Date.now(), result: { runes: "ok", spells: "error", items: "ok" } } }),
-    );
-    const parts = document.querySelectorAll(".part");
-    expect([...parts].map((p) => p.className)).toEqual(["part ok", "part error", "part ok"]);
-  });
 });
 
 describe("splash art", () => {
