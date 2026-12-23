@@ -10,6 +10,7 @@ import { createRoot } from "react-dom/client";
 import App from "./App";
 import demoCollection from "./demo-collection.json";
 import { BridgeContext, type Bridge } from "./bridge";
+import type { ModeTierList } from "./generated/ModeTierList";
 import type { Collection } from "./generated/Collection";
 import type { SeasonStats } from "./generated/SeasonStats";
 import type { Tab } from "./tabs";
@@ -18,7 +19,7 @@ import {
   sampleDetails,
   sampleDuo,
   sampleKit,
-  sampleSouls, sampleStudio, sampleChampionPlayers, sampleSynergies,
+  sampleSouls, sampleStudio, sampleChampionPlayers, sampleModeTierList, sampleModeChampion, sampleSynergies,
   sampleHistory,
   sampleHome,
   sampleLadder,
@@ -352,6 +353,8 @@ const demo: Bridge = {
   chooseBuild: async (runes, core) => push({ buildChoice: { runes, core } }),
   getChampionSynergies: () => wait(200, sampleSynergies()),
   getChampionSouls: () => wait(200, sampleSouls()),
+  getModeTierList: (mode, role) => wait(200, sampleModeTierList({ mode, role: mode === "flex" ? (role as ModeTierList["role"]) : null })),
+  getModeChampion: (mode, championId) => wait(200, sampleModeChampion({ mode, championId })),
   getStudio: (metric, by) => wait(200, sampleStudio({ metric, by })),
   getChampionPlayers: (championId) => wait(200, sampleChampionPlayers({ championId })),
   getOtps: () => wait(200, sampleChampionPlayers({ championId: null })),

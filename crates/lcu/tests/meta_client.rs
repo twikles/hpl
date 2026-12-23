@@ -2,7 +2,7 @@
 
 use hpl_lcu::MetaClient;
 use hpl_shared::{
-    Bracket, HomeResponse, ProfileErrorKind, SeasonImportState, Settings, TierListResponse,
+    Bracket, HomeResponse, ProfileErrorKind, Role, SeasonImportState, Settings, TierListResponse,
     API_KEY_HEADER,
 };
 use serde_json::json;
@@ -744,4 +744,50 @@ async fn player_routes_send_the_limit_and_an_old_server_is_not_found() {
         ProfileErrorKind::NotFound
     );
     assert_eq!(c.otps(None).await.unwrap_err(), ProfileErrorKind::NotFound);
+}
+
+#[tokio::test]
+async fn mode_routes_send_the_queue_and_role_and_an_older_server_is_not_found() {
+    let server = MockServer::start().await;
+    Mock::given(method("GET"))
+        .and(path("/v1/modes/flex/tierlist"))
+        .and(query_param("role", "adc"))
+        .respond_with(ResponseTemplate::new(200).set_body_json(serde_json::json!({
+            "mode": "flex", "patch": "26.10", "role": "adc", "matches": 7,
+            "sinceMs": null, "minGames": 100, "champions": []
+        })))
+        .mount(&server)
+        .await;
+    Mock::given(method("GET"))
+        .and(path("/v1/modes/aram/champion/22"))
+        .respond_with(ResponseTemplate::new(200).set_body_json(serde_json::json!({
+            "mode": "aram", "patch": "26.10", "championId": 22, "role": null,
+            "matches": 3, "sinceMs": 5, "games": 2, "wins": 1, "presence": 0.5,
+            "pentas": 0, "lowData": true, "minGames": 100, "minChoiceGames": 30,
+            "finalItems": [], "keystones": [], "spells": []
+        })))
+        .mount(&server)
+        .await;
+    let c = client(&server.uri(), "k");
+    let list = c.mode_tier_list("flex", Some("adc")).await.unwrap();
+    assert_eq!((list.matches, list.role), (7, Some(Role::Adc)));
+    let stats = c.mode_champion("aram", 22, None).await.unwrap();
+    assert!(stats.low_data);
+    for bad in [
+        c.mode_tier_list("arena", None).await.map(|_| ()),
+        c.mode_tier_list("flex", Some("feeder")).await.map(|_| ()),
+        c.mode_champion("aram", 0, None).await.map(|_| ()),
+    ] {
+        assert_eq!(bad.unwrap_err(), ProfileErrorKind::InvalidRiotId);
+    }
+    let old = MockServer::start().await;
+    let c = client(&old.uri(), "k");
+    assert_eq!(
+        c.mode_tier_list("aram", None).await.unwrap_err(),
+        ProfileErrorKind::NotFound
+    );
+    assert_eq!(
+        c.mode_champion("flex", 22, None).await.unwrap_err(),
+        ProfileErrorKind::NotFound
+    );
 }
