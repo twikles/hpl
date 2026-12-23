@@ -79,6 +79,11 @@ language: Language,
  */
 overlayEnabled: boolean, 
 /**
+ * Écart d'or en jeu, estimé sur les objets. Réglage à part, désactivé par
+ * défaut.
+ */
+overlayGoldEnabled: boolean, 
+/**
  * Fenêtre de l'écran de chargement. Désactivée par défaut.
  */
 loadingScreenEnabled: boolean, 

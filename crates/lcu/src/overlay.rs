@@ -1,11 +1,64 @@
 //! What the overlay shows: the server's build for the champion and role being
-//! played, known before the game. Nothing is drawn from the game itself (Riot:
-//! no conclusion drawn during gameplay, no decision dictated).
+//! played, known before the game, and, behind its own setting (off by
+//! default), the item gold difference per lane, shown as an estimate. Nothing
+//! else is drawn from the running game.
 
-use crate::live_game::LiveGame;
+use crate::live_game::{LiveGame, LivePlayer};
 use crate::static_data::StaticData;
 use crate::stats_client::StatsError;
-use hpl_shared::{ChampionStats, OverlayItem, OverlayState, Role, StatsErrorKind, TierRange};
+use hpl_shared::{
+    ChampionStats, OverlayItem, OverlayMatchup, OverlayState, Role, StatsErrorKind, TierRange,
+    ROLES,
+};
+
+/// What the overlay must show, each part with its own setting.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Wanted {
+    pub build: bool,
+    pub gold: bool,
+}
+
+/// `None` outside a game or with both settings off: nothing is read then.
+pub fn wanted(build: bool, gold: bool, in_game: bool) -> Option<Wanted> {
+    (in_game && (build || gold)).then_some(Wanted { build, gold })
+}
+
+/// Item value of both players of each lane, from the items the game lists for
+/// everybody: an estimate, unspent gold being unknown. A lane without a player
+/// on each side is left out.
+pub fn gold_matchups(game: &LiveGame, data: &StaticData) -> Vec<OverlayMatchup> {
+    let side = |players: &[LivePlayer], role: Role| {
+        let p = players
+            .iter()
+            .find(|p| Role::from_team_position(&p.position) == Some(role))?;
+        let id = data.champion_id_by_key(&p.champion_key)?;
+        let value = p
+            .items
+            .iter()
+            .fold(0u32, |sum, &i| sum.saturating_add(data.item_price(i)));
+        Some((
+            data.champion_name(id),
+            data.champion_image(id)?,
+            i32::try_from(value).unwrap_or(i32::MAX),
+        ))
+    };
+    ROLES
+        .into_iter()
+        .filter_map(|role| {
+            let (ally_name, ally_icon, ally) = side(&game.allies, role)?;
+            let (enemy_name, enemy_icon, enemy) = side(&game.enemies, role)?;
+            Some(OverlayMatchup {
+                role,
+                ally_name,
+                ally_icon,
+                enemy_name,
+                enemy_icon,
+                diff: ally.saturating_sub(enemy),
+                mine: Role::from_team_position(&game.me.position) == Some(role),
+            })
+        })
+        .collect()
+}
 
 /// The build of the champion being played, asked once: an answer, even « no
 /// data », is kept; only a failure is asked again.
@@ -82,6 +135,8 @@ pub fn overlay_state(
             })
             .unwrap_or_default(),
         build,
+        matchups: Vec::new(),
+        build_hidden: false,
     }
 }
 
@@ -134,8 +189,7 @@ mod tests {
         }
     }
 
-    /// Riot: nothing drawn from the running game, no decision dictated. The
-    /// overlay carries the build known before the game, and nothing else.
+    /// The build part carries what is known before the game, and nothing else.
     #[test]
     fn the_overlay_only_carries_static_data() {
         let mut g = game(
@@ -166,6 +220,20 @@ mod tests {
         )
     }
 
+    fn pictured() -> StaticData {
+        let champ = |key: &str, id: &str| json!({"key": key, "id": id, "name": id, "image": {"full": format!("{id}.png")}});
+        StaticData::from_json(
+            "16.1.1".into(),
+            &json!({"data": {"Jinx": champ("222", "Jinx"), "Ashe": champ("22", "Ashe")}}),
+            &json!([]),
+            &json!({"data": {
+                "1": {"name": "Petit", "gold": {"total": 300}},
+                "2": {"name": "Moyen", "gold": {"total": 900}},
+            }}),
+            &json!({"data": {}}),
+        )
+    }
+
     #[test]
     fn a_build_is_asked_once_and_an_absence_is_remembered() {
         use hpl_shared::StatsErrorKind::{NoData, Unreachable};
@@ -189,5 +257,29 @@ mod tests {
         assert_eq!(d.item_cost_left(3, &[2]), 2100);
         assert_eq!(d.item_cost_left(3, &[1]), 2700);
         assert_eq!(d.item_cost_left(2, &[1, 1, 1]), 300);
+    }
+
+    #[test]
+    fn the_gold_difference_is_the_item_value_of_the_same_lane() {
+        let lane = |key: &str, position: &str, items: &[u32]| LivePlayer {
+            position: position.into(),
+            ..player(key, items)
+        };
+        let g = game(
+            lane("Jinx", "BOTTOM", &[2]),
+            vec![lane("Ashe", "BOTTOM", &[1]), lane("Ashe", "TOP", &[3])],
+        );
+        let m = gold_matchups(&g, &pictured());
+        assert_eq!(m.len(), 1, "a lane needs a player on both sides");
+        assert_eq!((m[0].role, m[0].diff, m[0].mine), (Role::Adc, 600, true));
+    }
+
+    #[test]
+    fn nothing_is_read_outside_a_game_or_with_both_settings_off() {
+        assert_eq!(wanted(false, false, true), None);
+        assert_eq!(wanted(true, true, false), None);
+        let shows = |build, gold| wanted(build, gold, true).map(|w| (w.build, w.gold));
+        assert_eq!(shows(true, false), Some((true, false)));
+        assert_eq!(shows(false, true), Some((false, true)));
     }
 }

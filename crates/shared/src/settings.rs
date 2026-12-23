@@ -79,6 +79,10 @@ pub struct Settings {
     /// Overlay en jeu (objets et contres). Désactivé par défaut.
     #[serde(default)]
     pub overlay_enabled: bool,
+    /// Écart d'or en jeu, estimé sur les objets. Réglage à part, désactivé par
+    /// défaut.
+    #[serde(default)]
+    pub overlay_gold_enabled: bool,
     /// Fenêtre de l'écran de chargement. Désactivée par défaut.
     #[serde(default)]
     pub loading_screen_enabled: bool,
@@ -435,6 +439,7 @@ impl Default for Settings {
             start_tab: default_start_tab(),
             language: Language::Fr,
             overlay_enabled: false,
+            overlay_gold_enabled: false,
             loading_screen_enabled: false,
             region: crate::Region::Euw,
             recording_enabled: false,
@@ -582,6 +587,15 @@ mod tests {
             [157, 238, 1, 2, 3, 4, 5, 6, 7, 8],
             "order kept"
         );
+    }
+
+    #[test]
+    fn the_gold_difference_is_off_until_asked_for_on_its_own() {
+        assert!(!Settings::default().overlay_gold_enabled);
+        let old = r#"{"serverUrl":"u","accessKey":"k","autoImport":true,"flashKey":"F",
+            "launchAtStartup":true,"overlayEnabled":true}"#;
+        let s: Settings = serde_json::from_str(old).unwrap();
+        assert!(s.overlay_enabled && !s.overlay_gold_enabled);
     }
 
     fn account(name: &str, origin: AccountOrigin, used: u64) -> LinkedAccount {
