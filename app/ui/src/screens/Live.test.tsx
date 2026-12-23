@@ -30,23 +30,23 @@ describe("Partie en cours", () => {
   it("deux équipes, champions, sorts, rang et maîtrise, bans", async () => {
     const bridge = mk();
     await open(bridge);
-    const blue = await screen.findByRole("region", { name: "Équipe bleue" });
+    const blue = await screen.findByRole("region", { name: "Ton équipe" });
     expect(bridge.getLiveGame).toHaveBeenCalledWith("puuid-me");
     expect(within(blue).getAllByRole("listitem")).toHaveLength(5);
     expect(within(blue).getByText(/Émeraude II · 42 LP/)).toBeInTheDocument();
     expect(within(blue).getAllByText(/maîtrise 7 \(123\s456 pts\)/).length).toBeGreaterThan(0);
     expect(within(blue).getByText(/Bannis : Aatrox/)).toBeInTheDocument();
-    const red = screen.getByRole("region", { name: "Équipe rouge" });
+    const red = screen.getByRole("region", { name: "En face" });
     expect(within(red).getByText(/Bannis : Lee Sin/)).toBeInTheDocument();
     expect(screen.getByText(/12:05/)).toBeInTheDocument();
   });
 
   it("bot sans rang, joueur masqué, joueur non classé", async () => {
     await open(mk());
-    const red = await screen.findByRole("region", { name: "Équipe rouge" });
+    const red = await screen.findByRole("region", { name: "En face" });
     expect(within(red).getByText("Bot")).toBeInTheDocument();
     expect(within(red).getByText("Joueur masqué")).toBeInTheDocument();
-    const blue = screen.getByRole("region", { name: "Équipe bleue" });
+    const blue = screen.getByRole("region", { name: "Ton équipe" });
     expect(within(blue).getByText(/Non classé/)).toBeInTheDocument();
   });
 
@@ -61,7 +61,7 @@ describe("Partie en cours", () => {
     const bridge = mk();
     bridge.getLivePlayers.mockRejectedValue("rate_limited");
     await open(bridge);
-    expect(await screen.findByRole("region", { name: "Équipe bleue" })).toBeInTheDocument();
+    expect(await screen.findByRole("region", { name: "Ton équipe" })).toBeInTheDocument();
     expect(screen.getByText(/Informations incomplètes/)).toBeInTheDocument();
   });
 
@@ -83,7 +83,7 @@ describe("Partie en cours", () => {
   it("actualisation manuelle", async () => {
     const bridge = mk();
     await open(bridge);
-    await screen.findByRole("region", { name: "Équipe bleue" });
+    await screen.findByRole("region", { name: "Ton équipe" });
     await userEvent.click(screen.getByRole("button", { name: "Recharger l'écran" }));
     await vi.waitFor(() => expect(bridge.getLiveGame).toHaveBeenCalledTimes(2));
   });
@@ -98,7 +98,7 @@ describe("Partie en cours", () => {
   it("réponse tardive d'une actualisation précédente ignorée", async () => {
     const bridge = mk();
     await open(bridge);
-    await screen.findByRole("region", { name: "Équipe bleue" });
+    await screen.findByRole("region", { name: "Ton équipe" });
     let late!: (g: LiveGame) => void;
     bridge.getLiveGame.mockImplementationOnce(() => new Promise<LiveGame>((r) => (late = r)));
     await userEvent.click(screen.getByRole("button", { name: "Recharger l'écran" }));
@@ -114,7 +114,7 @@ describe("Partie en cours", () => {
     vi.useFakeTimers({ shouldAdvanceTime: true });
     const bridge = mk();
     await open(bridge);
-    await screen.findByRole("region", { name: "Équipe bleue" });
+    await screen.findByRole("region", { name: "Ton équipe" });
     const n = bridge.getLiveGame.mock.calls.length;
     // Page cachée : le tic n'appelle rien.
     const vis = vi.spyOn(document, "visibilityState", "get").mockReturnValue("hidden");
@@ -130,7 +130,7 @@ describe("Partie en cours", () => {
     vi.useFakeTimers({ shouldAdvanceTime: true });
     const bridge = mk();
     await open(bridge);
-    await screen.findByRole("region", { name: "Équipe bleue" });
+    await screen.findByRole("region", { name: "Ton équipe" });
     const n = bridge.getLiveGame.mock.calls.length;
     act(() => bridge.emitVisible(false));
     await act(async () => void vi.advanceTimersByTime(REFRESH_MS * 3));
@@ -144,7 +144,7 @@ describe("Partie en cours", () => {
     vi.useFakeTimers({ shouldAdvanceTime: true });
     const bridge = mk();
     await open(bridge);
-    await screen.findByRole("region", { name: "Équipe bleue" });
+    await screen.findByRole("region", { name: "Ton équipe" });
     await userEvent.click(screen.getByRole("button", { name: "Tableau de bord" }));
     const n = bridge.getLiveGame.mock.calls.length;
     await act(async () => void vi.advanceTimersByTime(REFRESH_MS * 3));
@@ -153,29 +153,30 @@ describe("Partie en cours", () => {
 
   it("rang des bots absent ; bans sans champion (id 0) écartés", async () => {
     await open(mk());
-    const red = await screen.findByRole("region", { name: "Équipe rouge" });
+    const red = await screen.findByRole("region", { name: "En face" });
     const bot = within(red).getByText("Bot").closest("li")!;
     expect(bot.querySelector(".live-rank")).toBeNull();
-    const blue = screen.getByRole("region", { name: "Équipe bleue" });
+    const blue = screen.getByRole("region", { name: "Ton équipe" });
     // Un ban à 0 (pas de ban) ne laisse ni « #0 » ni virgule orpheline.
     expect(blue.querySelector(".live-bans")).toHaveTextContent(/^Bannis : Aatrox$/);
   });
 
-  it("détails partiels : « — » plutôt que « Non classé » ; réponse complète sans rang : « Non classé »", async () => {
+  it("détails partiels : rang vide plutôt que « Non classé » ; réponse complète sans rang : « Non classé »", async () => {
     const bridge = mk();
     const full = sampleLiveDetails();
     bridge.getLivePlayers.mockResolvedValue({ ...full, partial: true, players: full.players.map((p, i) => (i === 3 ? { ...p, solo: null } : p)) });
     await open(bridge);
-    const blue = await screen.findByRole("region", { name: "Équipe bleue" });
+    const blue = await screen.findByRole("region", { name: "Ton équipe" });
     expect(within(blue).queryByText(/Non classé/)).not.toBeInTheDocument();
-    expect(within(blue).getAllByText("\u2014").length).toBeGreaterThan(0);
+    // Comme la maquette : emplacement vide plutôt qu'un tiret.
+    expect(blue.querySelectorAll(".hc-rank")[3]!.textContent!.trim()).toBe("");
   });
 
-  it("détails indisponibles : « — » pour tous, jamais « Non classé »", async () => {
+  it("détails indisponibles : rang vide pour tous, jamais « Non classé »", async () => {
     const bridge = mk();
     bridge.getLivePlayers.mockRejectedValue("server");
     await open(bridge);
-    const blue = await screen.findByRole("region", { name: "Équipe bleue" });
+    const blue = await screen.findByRole("region", { name: "Ton équipe" });
     expect(within(blue).queryByText(/Non classé/)).not.toBeInTheDocument();
   });
 
@@ -183,11 +184,11 @@ describe("Partie en cours", () => {
     vi.useFakeTimers({ shouldAdvanceTime: true });
     const bridge = mk();
     await open(bridge);
-    await screen.findByRole("region", { name: "Équipe bleue" });
+    await screen.findByRole("region", { name: "Ton équipe" });
     bridge.getLiveGame.mockRejectedValue("unreachable");
     await act(async () => void vi.advanceTimersByTime(REFRESH_MS));
     expect(await screen.findByText(/Actualisation impossible/)).toBeInTheDocument();
-    expect(screen.getByRole("region", { name: "Équipe bleue" })).toBeInTheDocument();
+    expect(screen.getByRole("region", { name: "Ton équipe" })).toBeInTheDocument();
     expect(screen.queryByRole("alert")).not.toBeInTheDocument();
     // Une réussite efface la mention.
     bridge.getLiveGame.mockResolvedValue(sampleLiveGame());
@@ -199,7 +200,7 @@ describe("Partie en cours", () => {
     vi.useFakeTimers({ shouldAdvanceTime: true });
     const bridge = mk();
     await open(bridge);
-    await screen.findByRole("region", { name: "Équipe bleue" });
+    await screen.findByRole("region", { name: "Ton équipe" });
     bridge.getLiveGame.mockRejectedValue("not_found");
     await act(async () => void vi.advanceTimersByTime(REFRESH_MS));
     expect(await screen.findByText(/n'est pas en partie/)).toBeInTheDocument();
