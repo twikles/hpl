@@ -38,23 +38,34 @@ interface Props {
   recent: ChampionSummary[];
   /** Mon champion une fois verrouillé. */
   mine: number | null;
+  /** Adversaire choisi à la main ; `null` : deviné. */
+  picked: number | null;
+  onPick(championId: number): void;
   /** Affiche le build d'un champion : rien n'est sélectionné ni importé. */
   onOpen(championId: number, role: Role): void;
+}
+
+/** Adversaires dont le champion est pris. */
+export const revealed = (draft: Draft) => draft.enemies.filter((p) => p.championId !== 0 && !p.hovering);
+
+/** Celui choisi à la main, sinon celui dont la voie la plus jouée est la mienne. */
+export function opponentOf(draft: Draft, entries: TierEntry[], lane: Role | null, picked: number | null): number | null {
+  const enemies = revealed(draft);
+  if (enemies.some((p) => p.championId === picked)) return picked;
+  const guessed = enemies
+    .map((p) => entryOf({ ...p, role: null }, entries))
+    .filter((e): e is TierEntry => e !== undefined && e.role === lane)
+    .sort((a, b) => b.games - a.games)[0];
+  return guessed?.championId ?? null;
 }
 
 type Loaded = { key: string; advice: CounterAdvice | null; err?: unknown };
 
 /** Contres à l'adversaire de voie. La place est réservée dès le début. */
-export default function Counters({ draft, catalog, entries, lane, tier, max, recent, mine, onOpen }: Props) {
+export default function Counters({ draft, catalog, entries, lane, tier, max, recent, mine, picked, onPick, onOpen }: Props) {
   const bridge = useBridge();
-  const enemies = draft.enemies.filter((p) => p.championId !== 0 && !p.hovering);
-  // Deviné : l'adversaire dont la voie la plus jouée est la mienne.
-  const guessed = enemies
-    .map((p) => entryOf({ ...p, role: null }, entries))
-    .filter((e): e is TierEntry => e !== undefined && e.role === lane)
-    .sort((a, b) => b.games - a.games)[0]?.championId;
-  const [picked, setPicked] = useState<number | null>(null);
-  const opponent = enemies.some((p) => p.championId === picked) ? picked : (guessed ?? null);
+  const enemies = revealed(draft);
+  const opponent = opponentOf(draft, entries, lane, picked);
 
   const [loaded, setLoaded] = useState<Loaded | null>(null);
   const target = opponent !== null && lane !== null ? `${opponent}:${lane}:${tier}:${max}` : null;
@@ -179,17 +190,19 @@ export default function Counters({ draft, catalog, entries, lane, tier, max, rec
   return (
     <section className={mine === null ? "sx-counters" : "sx-counters locked"} aria-label={t("counters.title")}>
       <h3>{title}</h3>
-      {enemies.length > 0 && (
+      {/* Verrouillé, l'adversaire se choisit dans la liste à côté des rôles. */}
+      {mine === null && enemies.length > 0 && (
         <div className="sx-who-vs" role="group" aria-label={t("counters.opponent")}>
           <span aria-hidden="true">{t("counters.opponent")}</span>
           {enemies.map((p) => (
-            <button key={p.championId} type="button" aria-pressed={opponent === p.championId} aria-label={name(p.championId)} title={name(p.championId)} onClick={() => setPicked(p.championId)}>
+            <button key={p.championId} type="button" aria-pressed={opponent === p.championId} aria-label={name(p.championId)} title={name(p.championId)} onClick={() => onPick(p.championId)}>
               {face(p.championId)}
             </button>
           ))}
         </div>
       )}
       {body}
+      {mine !== null && opponent !== null && <small className="sx-cwarn">{t("counters.sameBuild")}</small>}
       {mine === null && advice && !advice.ownedChecked && advice.picks.length > 0 && <small className="sx-cwarn">{t("counters.unowned")}</small>}
     </section>
   );

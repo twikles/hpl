@@ -181,29 +181,42 @@ describe("cards that may hold a dropdown", () => {
   });
 });
 
-describe("champion select, DPM reference layout (1511x812)", () => {
-  it("measures in reference pixels scaled with the interface", () => {
-    expect(rules(".page.selection")).toContain("--sx: calc(var(--ui-size) / 11.03)");
-  });
+describe("sélection des champions : repère 1920x1032", () => {
+  const d = (n: number) => `calc(${n} * var(--d))`;
 
-  it("has three columns 266 / fluid / 210 down to the bottom, each scrolling", () => {
-    expect(rules(".sx-grid")).toContain("grid-template-columns: calc(266 * var(--sx)) minmax(0, 1fr) calc(210 * var(--sx))");
-    expect(rules(".sx-grid")).toContain("flex: 1 1 0");
-    expect(rules(".sx-grid > *")).toContain("overflow-y: auto");
+  it("se mesure en pixels du repère, à l'échelle de la place disponible", () => {
     expect(rules(".body > main.page.selection:not(.waiting)")).toContain("overflow: hidden");
+    expect(rules(".body > main.page.selection:not(.waiting)")).toContain("container-type: size");
+    expect(rules(".sx-root")).toContain("--d: clamp(0.6px, min(calc(100cqw / 1679), calc(100cqh / 988)), 1.34px)");
   });
 
-  it("keeps the columns side by side at every supported width", () => {
+  it("trois colonnes 338 / reste / 267 sur toute la largeur, chacune défilant", () => {
+    expect(rules(".sx-grid")).toContain(`grid-template-columns: minmax(200px, ${d(338)}) minmax(0, 1fr) minmax(170px, ${d(267)})`);
+    expect(rules(".sx-grid > *")).toContain("overflow-y: auto");
     expect(css).not.toMatch(/\.sx-loadout \{ grid-column: 1 \/ -1/);
   });
 
-  it("has 100x150 cards and a 585 px probability bar, 8 px high", () => {
-    expect(rules(".sx-team")).toContain("grid-template-columns: repeat(5, minmax(0, calc(100 * var(--sx))))");
-    expect(rules(".sx-card")).toContain("aspect-ratio: 2 / 3");
-    expect(rules(".sx-estimate")).toContain("width: min(calc(585 * var(--sx))");
-    expect(rules(".sx-bar")).toContain("height: calc(8 * var(--sx))");
-    // Sans chiffres, la barre est neutre : ni bleue ni rouge.
+  it("cartes de 127 px, écart 5, hautes de 190 ou 286 pendant le choix", () => {
+    expect(rules(".sx-team")).toContain(`grid-template-columns: repeat(5, minmax(0, ${d(127)}))`);
+    expect(rules(".sx-team")).toContain(`gap: ${d(5)}`);
+    expect(rules(".sx-card")).toContain(`height: ${d(190)}`);
+    expect(rules(".sx-root.choosing .sx-card")).toContain(`height: ${d(286)}`);
+    expect(rules(".sx-card")).toMatch(/transition: [^;]*height 250ms/);
+    expect(rules(".sx-card.hovering > img")).toContain("grayscale(1)");
+  });
+
+  it("bans de 40 au pas de 45, barre de 743x11, boutons de rôle de 36, recherche de 320x40", () => {
+    expect(rules(".sx-ban")).toContain(`width: ${d(40)}`);
+    expect(rules(".sx-bans")).toContain(`gap: ${d(5)}`);
+    expect(rules(".sx-estimate")).toContain(`width: min(${d(743)}`);
+    expect(rules(".sx-bar")).toContain(`height: ${d(11)}`);
     expect(rules(".sx-bar.none")).toContain("background: var(--line)");
+    expect(rules(".sx-roles button")).toContain(`width: ${d(36)}`);
+    expect(rules(".sx-search")).toContain(`width: ${d(320)}`);
+  });
+
+  it("respecte la réduction des animations", () => {
+    expect(css).toMatch(/@media \(prefers-reduced-motion: reduce\)[\s\S]*\.sx-root \*[^{]*\{[^}]*(animation|transition): none/);
   });
 });
 
