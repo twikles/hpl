@@ -48,29 +48,7 @@ export function OverlayPanel({ state }: { state: OverlayState }) {
   );
 }
 
-/** Repère posé sur la barre de sorts : seule la compétence à monter est marquée. */
-export function SkillMarker({ state }: { state: OverlayState }) {
-  const skills = state.skills;
-  if (!skills?.next) return null;
-  return (
-    <main className="ov-bar">
-      {(["Q", "W", "E", "R"] as const).map((k) => (
-        <div key={k} className={skills.ready ? "ov-slot ov-up" : "ov-slot"}>
-          {skills.next === k && (
-            <>
-              <span className="ov-arrow">
-                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 15l7-7 7 7" /></svg>
-              </span>
-              <span className="ov-ring"><span className="sr-only">{`${t("overlay.levelNow")} ${k}`}</span></span>
-            </>
-          )}
-        </div>
-      ))}
-    </main>
-  );
-}
-
-export default function Overlay({ kind }: { kind: unknown }) {
+export default function Overlay() {
   const [state, setState] = useState<OverlayState | null>(null);
   useEffect(() => {
     document.documentElement.classList.add("ov-root");
@@ -81,5 +59,5 @@ export default function Overlay({ kind }: { kind: unknown }) {
     return stop;
   }, []);
   if (!state) return null;
-  return kind === "skills" ? <SkillMarker state={state} /> : <OverlayPanel state={state} />;
+  return <OverlayPanel state={state} />;
 }
