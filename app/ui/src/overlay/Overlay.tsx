@@ -3,6 +3,7 @@ import { invoke } from "@tauri-apps/api/core";
 import { subscribe } from "../bridge/core";
 import GameIcon from "../components/GameIcon";
 import type { OverlayItem } from "../generated/OverlayItem";
+import type { OverlayObjective } from "../generated/OverlayObjective";
 import type { OverlayMatchup } from "../generated/OverlayMatchup";
 import type { OverlayState } from "../generated/OverlayState";
 import { t } from "../i18n";
@@ -43,10 +44,39 @@ function Gold({ matchups }: { matchups: OverlayMatchup[] }) {
   );
 }
 
+/** « 2:05 ». */
+const clock = (s: number) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
+
+/** Effets du Nashor et de l'ancestral : le décompte avance entre deux lectures du jeu. */
+function Objectives({ objectives }: { objectives: OverlayObjective[] }) {
+  const [elapsed, setElapsed] = useState(0);
+  useEffect(() => {
+    setElapsed(0);
+    const id = setInterval(() => setElapsed((n) => n + 1), 1000);
+    return () => clearInterval(id);
+  }, [objectives]);
+  const running = objectives.filter((o) => o.remainingS > elapsed);
+  if (running.length === 0) return null;
+  return (
+    <section aria-label={t("overlay.objectives")}>
+      <ul className="ov-objectives">
+        {running.map((o) => (
+          <li key={o.kind} className={o.ally ? "ov-ally" : "ov-enemy"}>
+            <span>{t(o.kind === "baron" ? "overlay.baron" : "overlay.elder")}</span>
+            <span className="ov-team">{t(o.ally ? "overlay.ally" : "overlay.enemy")}</span>
+            <strong>{clock(o.remainingS - elapsed)}</strong>
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}
+
 export function OverlayPanel({ state }: { state: OverlayState }) {
   const build = [...state.start, ...state.build];
   return (
     <main className="ov">
+      {state.objectives && state.objectives.length > 0 && <Objectives objectives={state.objectives} />}
       {state.buildHidden ? null : build.length > 0 ? (
         <section aria-label={t("overlay.build")}>
           <ul className="ov-items">{build.map((i, n) => <Tile key={n} item={i} />)}</ul>

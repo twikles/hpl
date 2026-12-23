@@ -83,6 +83,10 @@ pub struct Settings {
     /// défaut.
     #[serde(default)]
     pub overlay_gold_enabled: bool,
+    /// Temps restant des effets du Nashor et du dragon ancestral. Désactivé par
+    /// défaut.
+    #[serde(default)]
+    pub overlay_timers_enabled: bool,
     /// Fenêtre de l'écran de chargement. Désactivée par défaut.
     #[serde(default)]
     pub loading_screen_enabled: bool,
@@ -440,6 +444,7 @@ impl Default for Settings {
             language: Language::Fr,
             overlay_enabled: false,
             overlay_gold_enabled: false,
+            overlay_timers_enabled: false,
             loading_screen_enabled: false,
             region: crate::Region::Euw,
             recording_enabled: false,

@@ -45,3 +45,10 @@ test("la fenêtre de l'overlay ne peut qu'écouter les évènements", () => {
   expect(capability.windows).toEqual(["overlay"]);
   expect(capability.permissions).toEqual(["core:event:allow-listen", "core:event:allow-unlisten"]);
 });
+
+test("les effets d'objectifs disent l'équipe et le temps restant", () => {
+  render(<OverlayPanel state={{ ...state, objectives: [{ kind: "baron", ally: false, remainingS: 125 }] }} />);
+  expect(screen.getByText("Nashor")).toBeTruthy();
+  expect(screen.getByText("Ennemis")).toBeTruthy();
+  expect(screen.getByText("2:05")).toBeTruthy();
+});

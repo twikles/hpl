@@ -84,6 +84,11 @@ overlayEnabled: boolean,
  */
 overlayGoldEnabled: boolean, 
 /**
+ * Temps restant des effets du Nashor et du dragon ancestral. Désactivé par
+ * défaut.
+ */
+overlayTimersEnabled: boolean, 
+/**
  * Fenêtre de l'écran de chargement. Désactivée par défaut.
  */
 loadingScreenEnabled: boolean, 
