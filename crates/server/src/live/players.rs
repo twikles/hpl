@@ -118,7 +118,7 @@ pub struct DetailsState {
     pub limits: DetailsLimits,
     budget: CallBudget,
     games: BoundedTtl<LiveDetails>,
-    ranks: BoundedTtl<Ranks>,
+    pub(super) ranks: BoundedTtl<Ranks>,
     masteries: BoundedTtl<LiveMastery>,
     /// One entry per game being computed (see [`Flight`]).
     flights: Mutex<HashMap<u64, Arc<Flight>>>,
@@ -172,30 +172,40 @@ fn ranks_of(dtos: &[crate::riot::client::RankedEntryDto]) -> Ranks {
 }
 
 /// Shared by the calls of one request.
-struct Spend<'a> {
-    game_calls: AtomicU32,
+pub(super) struct Spend<'a> {
+    /// Calls made for this game, out of `per_game`.
+    pub(super) game_calls: Arc<AtomicU32>,
+    pub(super) per_game: u32,
     /// Set on a 429: no further call is made by this request.
-    stop: AtomicBool,
-    state: &'a DetailsState,
+    pub(super) stop: AtomicBool,
+    pub(super) state: &'a DetailsState,
 }
 
 impl Spend<'_> {
     /// Takes one call from the game's and the window's budgets.
-    fn permit(&self) -> bool {
+    pub(super) fn permit(&self) -> bool {
         if self.stop.load(Ordering::Relaxed) {
             return false;
         }
-        if self.game_calls.fetch_add(1, Ordering::Relaxed) >= self.state.limits.per_game {
+        let taken = self
+            .game_calls
+            .fetch_update(Ordering::Relaxed, Ordering::Relaxed, |n| {
+                (n < self.per_game).then_some(n + 1)
+            });
+        if taken.is_err() {
             return false;
         }
         // A keyless request out of Riot budget would only waste the window's.
-        if crate::guest::current().is_some_and(|g| g.riot.full()) {
-            return false;
+        let granted = !crate::guest::current().is_some_and(|g| g.riot.full())
+            && self.state.budget.try_spend();
+        if !granted {
+            // No call was made: the game keeps it for a later request.
+            self.game_calls.fetch_sub(1, Ordering::Relaxed);
         }
-        self.state.budget.try_spend()
+        granted
     }
 
-    fn on_error(&self, e: &RiotError) {
+    pub(super) fn on_error(&self, e: &RiotError) {
         if matches!(e, RiotError::Http { status: 429, .. }) {
             self.stop.store(true, Ordering::Relaxed);
         }
@@ -203,7 +213,7 @@ impl Spend<'_> {
 }
 
 impl<R: LiveApi + PlayerApi> LiveService<R> {
-    async fn fetch_rank(&self, spend: &Spend<'_>, puuid: &str) {
+    pub(super) async fn fetch_rank(&self, spend: &Spend<'_>, puuid: &str) {
         if self.details.ranks.get(puuid).is_some() || !spend.permit() {
             return;
         }
@@ -268,7 +278,8 @@ impl<R: LiveApi + PlayerApi> LiveService<R> {
         // A second opening waits, then finds everything in the cache.
         let _turn = self.details.rank_turns.turn(match_id).await;
         let spend = Spend {
-            game_calls: AtomicU32::new(0),
+            game_calls: Arc::default(),
+            per_game: self.details.limits.per_game,
             stop: AtomicBool::new(false),
             state: &self.details,
         };
@@ -335,10 +346,12 @@ impl<R: LiveApi + PlayerApi> LiveService<R> {
         let players: Vec<&LiveParticipant> = game
             .participants
             .iter()
-            .filter(|p| !p.bot && !p.puuid.is_empty())
+            // No name shown in game: the player is hidden, never looked up.
+            .filter(|p| !p.bot && !p.puuid.is_empty() && p.riot_id.is_some())
             .collect();
         let spend = Spend {
-            game_calls: AtomicU32::new(0),
+            game_calls: Arc::default(),
+            per_game: self.details.limits.per_game,
             stop: AtomicBool::new(false),
             state: &self.details,
         };
@@ -400,6 +413,8 @@ mod tests {
     struct Fake {
         ranked_calls: AtomicUsize,
         mastery_calls: AtomicUsize,
+        /// The first player hides their name.
+        unnamed: AtomicBool,
         /// Status every ranked call fails with, if any.
         ranked_status: Mutex<Option<u16>>,
         /// Players (puuid) who never played their champion.
@@ -424,6 +439,8 @@ mod tests {
                         champion_id: 100 + i,
                         team_id: if i < 5 { 100 } else { 200 },
                         puuid: Some(format!("p{i}")),
+                        riot_id: (!self.unnamed.load(Ordering::Relaxed) || i != 0)
+                            .then(|| format!("Joueur{i}#EUW")),
                         ..Default::default()
                     })
                     .chain([CurrentParticipantDto {
@@ -435,6 +452,9 @@ mod tests {
                     .collect(),
                 ..Default::default()
             })
+        }
+        async fn ranked_ids_since(&self, _: &str, _: i64) -> Result<Vec<String>, RiotError> {
+            Ok(Vec::new())
         }
         async fn mastery_of(&self, puuid: &str, _: u32) -> Result<MasteryDto, RiotError> {
             self.mastery_calls.fetch_add(1, Ordering::Relaxed);
@@ -692,5 +712,17 @@ mod tests {
         assert!(!b.try_spend());
         std::thread::sleep(Duration::from_millis(60));
         assert!(b.try_spend());
+    }
+
+    /// Streamer mode: spectator may still give a puuid; it is not used.
+    #[tokio::test]
+    async fn a_player_without_a_name_is_never_looked_up() {
+        let (svc, fake) = service(limits());
+        fake.unnamed.store(true, Ordering::Relaxed);
+        let details = svc.details("me").await.unwrap();
+        assert_eq!(total(&fake), 18);
+        assert_eq!(details.players[0].solo, None);
+        assert_eq!(details.players[0].mastery, None);
+        assert!(!details.partial);
     }
 }
