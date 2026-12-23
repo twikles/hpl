@@ -31,6 +31,15 @@ pub struct Draft {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[ts(optional)]
     pub bans: Option<Vec<u32>>,
+    /// Bans de mon équipe, dans l'ordre du client, 5 au plus ; absent tant
+    /// qu'il n'y en a aucun.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub ally_bans: Option<Vec<u32>>,
+    /// Bans de l'équipe adverse, mêmes règles.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub enemy_bans: Option<Vec<u32>>,
     /// `Some(true)` quand le client attend une action du joueur (bannir ou choisir).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[ts(optional)]
@@ -40,6 +49,17 @@ pub struct Draft {
     /// Fin de la phase (ms depuis l'époque) ; `None` si le client ne le dit pas.
     #[ts(type = "number | null")]
     pub ends_at_ms: Option<u64>,
+}
+
+/// Maîtrise d'un champion du joueur connecté, lue dans le client League.
+#[derive(Serialize, Deserialize, Clone, Copy, Debug, Default, PartialEq, Eq, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export, export_to = "../../../app/ui/src/generated/")]
+pub struct ChampionMastery {
+    pub champion_id: u32,
+    pub level: u32,
+    #[ts(type = "number")]
+    pub points: u64,
 }
 
 /// Build choisi à l'écran : 0 = recommandé, `n` = n-ième variante.
