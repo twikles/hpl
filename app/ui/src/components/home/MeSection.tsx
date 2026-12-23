@@ -106,6 +106,11 @@ export default function MeSection({ player, active, catalog, meta, onSettings, o
   const source = player.me?.source === "client" ? t("profile.sourceClient") : t("profile.sourceMine");
   return (
     <HistoryProvider puuid={profile.puuid}>
+      {player.notice && (
+        <p className="muted" role="status">
+          {player.notice}
+        </p>
+      )}
       <Dashboard key={profile.puuid} profile={profile} catalog={catalog} source={source} meta={meta} onNavigate={onNavigate} onSearch={onSearch} onMatch={onMatch} />
     </HistoryProvider>
   );

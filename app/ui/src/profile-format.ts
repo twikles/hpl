@@ -172,6 +172,7 @@ export const PROFILE_ERROR_TEXT: Record<ProfileErrorKind, string> = {
   timeout: t("profile.error.timeout"),
   riot_unavailable: t("profile.error.riotUnavailable"),
   server: t("profile.error.server"),
+  too_soon: t("profile.error.tooSoon"),
 };
 
 /** Message d'une erreur de `getProfile`/`getHistory`/`getLp`. */
