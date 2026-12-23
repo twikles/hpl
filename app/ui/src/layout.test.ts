@@ -141,6 +141,14 @@ describe("history and search", () => {
   });
 });
 
+describe("waiting screens", () => {
+  it("lay out Sélection like En cours: same page width, same narrow card", () => {
+    expect(rules(".page.selection.waiting > *")).toContain("max-width: var(--w-detail)");
+    expect(rules(".page.selection.waiting > .page-empty")).toContain("max-width: 720px");
+    expect(rules(".page.live > .page-empty")).toContain("max-width: 720px");
+  });
+});
+
 describe("content security policy", () => {
   it("lets the ward pictures of the local client through, without a new host", () => {
     expect(tauriConf).toContain("img-src 'self' data: https://ddragon.leagueoflegends.com;");

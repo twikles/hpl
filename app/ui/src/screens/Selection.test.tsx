@@ -329,6 +329,19 @@ describe("Sélection et En cours : repères hors partie", () => {
     expect(await screen.findByRole("img", { name: "Sélection en cours" })).toBeInTheDocument();
   });
 
+  it("la page champion ouverte depuis la Sélection reste dans « Sélection » et y revient", async () => {
+    const bridge = renderDraft(inDraft());
+    await screen.findByRole("list", { name: "Builds" });
+    act(() => bridge.emit(sampleState({ lcu: "connected", phase: "idle", selection: null, stats: null, labels: null })));
+    const menu = within(screen.getByRole("navigation", { name: "Navigation" }));
+    await userEvent.click(menu.getByRole("button", { name: "Sélection" }));
+    await userEvent.click(await screen.findByRole("button", { name: "Revoir la dernière sélection : Ahri" }));
+    expect(menu.getByRole("button", { name: "Sélection" })).toHaveAttribute("aria-current", "page");
+    expect(menu.getByRole("button", { name: "Tier list & Builds" })).not.toHaveAttribute("aria-current");
+    await userEvent.click(await screen.findByRole("button", { name: "Retour à la sélection" }));
+    expect(await screen.findByRole("button", { name: "Revoir la dernière sélection : Ahri" })).toBeInTheDocument();
+  });
+
   it("hors sélection : la dernière sélection et la tier list sont à portée", async () => {
     const bridge = renderDraft(inDraft());
     await screen.findByRole("list", { name: "Builds" });

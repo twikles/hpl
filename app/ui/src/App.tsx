@@ -186,6 +186,8 @@ function Shell({ initialTab, activity }: { initialTab: Tab; activity: Activity }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [inEndOfGame]);
 
+  // D'où vient la page Champion : le menu et son retour suivent.
+  const [fromSelection, setFromSelection] = useState(false);
   const screenProps = {
     state,
     player,
@@ -194,7 +196,9 @@ function Shell({ initialTab, activity }: { initialTab: Tab; activity: Activity }
     onBack: () => setFriend(null),
     onSettings: () => onTab("settings"),
     championId,
+    fromSelection,
     onChampion: (id: number) => {
+      if (tab !== "champion") setFromSelection(tab === "selection");
       setChampionId(id);
       onTab("champion");
     },
@@ -248,7 +252,7 @@ function Shell({ initialTab, activity }: { initialTab: Tab; activity: Activity }
       </Header>
       <div className="body">
         <Sidebar
-          tab={tab}
+          tab={tab === "champion" && fromSelection ? "selection" : tab}
           onTab={onTab}
           catalog={catalog}
           selecting={state?.lcu === "champ_select"}
