@@ -108,6 +108,13 @@ describe("dashboard", () => {
   });
 });
 
+describe("duo table", () => {
+  it("gives the pair enough room to keep both names on one line", () => {
+    expect(rules(".tl-box .tl-table.duo .c-champ")).toContain("width: 46%");
+    expect(rules(".duo .c-champ .duo-champ")).toContain("white-space: nowrap");
+  });
+});
+
 describe("content security policy", () => {
   it("lets the ward pictures of the local client through, without a new host", () => {
     expect(tauriConf).toContain("img-src 'self' data: https://ddragon.leagueoflegends.com;");
