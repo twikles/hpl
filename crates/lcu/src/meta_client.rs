@@ -9,7 +9,7 @@ use hpl_shared::{
     Bracket, ChampionDetails, ChampionRotation, ChampionSouls, ChampionStats, ChampionSynergies,
     ChampionTrend, CountersResponse, DuoResponse, HomeResponse, LadderResponse, LiveDetails,
     LiveGame, MatchupsResponse, PatchChanges, ProfileErrorKind, RankAverages, Role, SeasonImport,
-    SeasonStats, Settings, Tier, TierListResponse, API_KEY_HEADER,
+    SeasonStats, Settings, StudioMetric, StudioResponse, Tier, TierListResponse, API_KEY_HEADER,
 };
 use serde::de::DeserializeOwned;
 use std::sync::{Arc, RwLock};
@@ -157,6 +157,10 @@ impl MetaClient {
             }
             // « Pas en partie » (404 `not_in_game`) : pour l'UI, c'est un introuvable.
             if status.as_u16() == 404 && body.contains("\"not_in_game\"") {
+                return Err(ProfileErrorKind::NotFound);
+            }
+            // The studio route has no 404 of its own: a server older than it.
+            if status.as_u16() == 404 && segments == ["v1", "studio"] {
                 return Err(ProfileErrorKind::NotFound);
             }
             return Err(match kind_for(status.as_u16(), &body) {
@@ -371,6 +375,33 @@ impl MetaClient {
         self.get(
             &["v1", "champion", &id, "souls"],
             &[("role", role), ("tier", tier), ("max", max)],
+        )
+        .await
+    }
+
+    /// A Data Studio metric (`GET /v1/studio`); `NotFound` on an older server.
+    pub async fn studio(
+        &self,
+        metric: &str,
+        by: &str,
+        role: Option<&str>,
+        tier: Option<&str>,
+        max: Option<&str>,
+    ) -> Result<StudioResponse, ProfileErrorKind> {
+        if StudioMetric::parse(metric).is_none() || !matches!(by, "champion" | "tier") {
+            return Err(ProfileErrorKind::InvalidRiotId);
+        }
+        // No champion here: any id passes the champion check.
+        champion_filters(1, role, tier, max)?;
+        self.get(
+            &["v1", "studio"],
+            &[
+                ("metric", Some(metric)),
+                ("by", Some(by)),
+                ("role", role),
+                ("tier", tier),
+                ("max", max),
+            ],
         )
         .await
     }
