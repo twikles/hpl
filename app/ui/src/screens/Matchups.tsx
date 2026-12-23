@@ -9,7 +9,7 @@ import EmptyBox from "../components/page/EmptyBox";
 import PageHead from "../components/page/PageHead";
 import RoleFilter from "../components/page/RoleFilter";
 import Skel from "../components/Skeleton";
-import { count, initials, pct, ROLE_LABEL } from "../format";
+import { count, initials, pct, ROLE_LABEL, toned } from "../format";
 import type { MatchupsResponse } from "../generated/MatchupsResponse";
 import type { Role } from "../generated/Role";
 import { t } from "../i18n";
@@ -131,7 +131,7 @@ export default function Matchups({ state, catalog, championId, onMatchups, oppon
             {found ? (
               <>
                 <div className="mu-rates">
-                  <p className={found.winRate >= 0.5 ? "up" : undefined}>
+                  <p className={found.winRate >= 0.5 && toned(found.games) ? "up" : undefined}>
                     <strong>{pct(found.winRate)}</strong>
                     <small>{t("matchups.winRate")}</small>
                   </p>
@@ -139,7 +139,7 @@ export default function Matchups({ state, catalog, championId, onMatchups, oppon
                     <strong>{t("matchups.games", { n: count(found.games) })}</strong>
                     <small>{edge(found.winRate)}</small>
                   </p>
-                  <p className={found.winRate < 0.5 ? "up" : undefined}>
+                  <p className={found.winRate < 0.5 && toned(found.games) ? "up" : undefined}>
                     <strong>{pct(1 - found.winRate)}</strong>
                     <small>{t("matchups.winRate")}</small>
                   </p>
