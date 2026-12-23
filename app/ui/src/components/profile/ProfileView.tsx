@@ -187,6 +187,7 @@ export default function ProfileView({ profile, catalog, source, note, own, tab, 
               puuid={puuid}
               catalog={catalog}
               points={points}
+              lpGames={lp && "points" in lp ? lp.games : undefined}
               loading={history.loading}
               error={history.error}
               hasMore={history.hasMore}

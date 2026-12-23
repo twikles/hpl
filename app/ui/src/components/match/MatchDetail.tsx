@@ -7,8 +7,10 @@ import type { RiotId } from "../../generated/RiotId";
 import { numberFormat, t, type TKey } from "../../i18n";
 import { csPerMin, duration, kdaRatio, queueName, rankLabel, since, thousands, tierKey } from "../../profile-format";
 import { useBridge } from "../../bridge";
+import GoldCurves from "./GoldCurves";
 import KillMatrix from "./KillMatrix";
 import Loadout from "./Loadout";
+import MetPlayers from "./MetPlayers";
 import { hasExtended, killParticipation, sideTotals, UNKNOWN, type OpenMatch } from "./match-data";
 import { champOf, ChampFace, nameOfPlayer, ScoreRing, SpellsRunes } from "./parts";
 import { rankQueue, RankNote, type SlotRank } from "./Ranks";
@@ -39,15 +41,16 @@ interface Props {
   catalog: Catalog | null;
   /** Rang actuel du joueur dans la file de la partie, s'il est connu. */
   rank: RankedEntry | null;
-  /** LP gagnés ou perdus, seulement quand ils sont certains. */
+  /** LP gagnés ou perdus ; `lpApprox` : écart entre deux relevés éloignés. */
   lp: number | null;
+  lpApprox?: boolean;
   /** Absent quand le détail est l'écran lui-même (Récap) : pas de bouton de retour. */
   onBack?(): void;
   onPlayer(id: RiotId): void;
 }
 
 /** Détail d'une partie : carte d'en-tête, cinq chiffres, puis quatre vues. */
-export default function MatchDetail({ open, catalog, rank, lp, onBack, onPlayer }: Props) {
+export default function MatchDetail({ open, catalog, rank, lp, lpApprox = false, onBack, onPlayer }: Props) {
   const [view, setView] = useState<View>("scoreboard");
   const tabs = useRef<(HTMLButtonElement | null)[]>([]);
   const back = useRef<HTMLButtonElement>(null);
@@ -132,8 +135,9 @@ export default function MatchDetail({ open, catalog, rank, lp, onBack, onPlayer 
           <p>
             {[champOf(p, catalog), queueName(match.queueId), duration(match.durationS), since(match.gameCreation, Date.now())].join(" · ")}
             {lp !== null && (
-              <strong className={lp < 0 ? "lp-down" : "lp-up"}>
+              <strong className={lp < 0 ? "lp-down" : "lp-up"} title={lpApprox ? t("lp.approx") : undefined}>
                 {" "}
+                {lpApprox && "≈ "}
                 {lp > 0 ? "+" : "−"}
                 {Math.abs(lp)} LP
               </strong>
@@ -193,6 +197,7 @@ export default function MatchDetail({ open, catalog, rank, lp, onBack, onPlayer 
           <>
             <RankNote ranks={ranks} queueId={match.queueId} players={match.participants.length} />
             <Scoreboard open={open} catalog={catalog} rankOf={rankOf} onPlayer={onPlayer} />
+            <MetPlayers key={match.matchId} open={open} catalog={catalog} />
           </>
         ) : view === "loadout" ? (
           <Loadout open={open} catalog={catalog} timeline={timeline} />
@@ -200,7 +205,12 @@ export default function MatchDetail({ open, catalog, rank, lp, onBack, onPlayer 
           <StatMatrix open={open} catalog={catalog} />
         ) : (
           <TimelineGate timeline={timeline} players={match.participants.length}>
-            {(data) => <KillMatrix open={open} catalog={catalog} data={data} />}
+            {(data) => (
+              <>
+                <GoldCurves open={open} data={data} />
+                <KillMatrix open={open} catalog={catalog} data={data} />
+              </>
+            )}
           </TimelineGate>
         )}
       </div>

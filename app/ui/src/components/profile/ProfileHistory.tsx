@@ -1,11 +1,12 @@
 import useAutoLoad from "./useAutoLoad";
 import type { Catalog } from "../../generated/Catalog";
+import type { LpGame } from "../../generated/LpGame";
 import type { LpPoint } from "../../generated/LpPoint";
 import type { MatchScores } from "../../generated/MatchScores";
 import type { MatchSummary } from "../../generated/MatchSummary";
 import { t } from "../../i18n";
 import { csPerMin, duration, kdaRatio, queueName, since } from "../../profile-format";
-import { lpDelta } from "../home/dash/dash-data";
+import { matchLp } from "../home/dash/dash-data";
 import { ChampFace, Items, ScoreRing, SpellsRunes } from "../match/parts";
 import { scoreOf } from "./score-format";
 import { AUTO_LOAD_MAX } from "./usePlayerHistory";
@@ -18,6 +19,7 @@ interface Props {
   puuid: string;
   catalog: Catalog | null;
   points: readonly LpPoint[] | null;
+  lpGames?: readonly LpGame[];
   loading: boolean;
   error: string;
   hasMore: boolean;
@@ -28,7 +30,7 @@ interface Props {
 
 /** Liste compacte des parties ; les plus anciennes arrivent en défilant. */
 export default function ProfileHistory(props: Props) {
-  const { matches, loaded, scores, puuid, catalog, points, loading, error, hasMore, onMore, onRetry, onOpen } = props;
+  const { matches, loaded, scores, puuid, catalog, points, lpGames, loading, error, hasMore, onMore, onRetry, onOpen } = props;
   const end = useAutoLoad(hasMore && !loading && !error && loaded < AUTO_LOAD_MAX, onMore);
 
   return (
@@ -41,7 +43,7 @@ export default function ProfileHistory(props: Props) {
               const p = m.participants.find((x) => x.puuid === puuid);
               if (!p) return null;
               const score = scoreOf(scores, m.matchId, puuid);
-              const lp = points ? lpDelta(m, puuid, points) : null;
+              const lp = points ? matchLp(m, puuid, points, lpGames) : null;
               const outcome = m.remake ? "remake" : p.win ? "win" : "loss";
               return (
                 <li key={m.matchId}>
@@ -55,10 +57,11 @@ export default function ProfileHistory(props: Props) {
                       <small>
                         {since(m.gameCreation, Date.now())}
                         {lp !== null && (
-                          <b className={lp < 0 ? "down" : "up"}>
+                          <b className={lp.delta < 0 ? "down" : "up"} title={lp.approx ? t("lp.approx") : undefined}>
                             {" "}
-                            {lp > 0 ? "+" : "−"}
-                            {Math.abs(lp)} LP
+                            {lp.approx && "≈ "}
+                            {lp.delta > 0 ? "+" : "−"}
+                            {Math.abs(lp.delta)} LP
                           </b>
                         )}
                       </small>

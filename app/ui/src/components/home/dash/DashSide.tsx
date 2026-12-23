@@ -3,6 +3,7 @@ import Icon from "../../Icon";
 import RoleIcon from "../../tierlist/RoleIcon";
 import { ROLE_LABEL, pct } from "../../../format";
 import type { Catalog } from "../../../generated/Catalog";
+import type { LpGame } from "../../../generated/LpGame";
 import type { LpPoint } from "../../../generated/LpPoint";
 import type { MatchScores } from "../../../generated/MatchScores";
 import type { MatchSummary } from "../../../generated/MatchSummary";
@@ -13,7 +14,7 @@ import GameIcon from "../../GameIcon";
 import type { ChampionResult, RoleResult } from "../../profile/dashboard-format";
 import { TierGem } from "../../profile/RankCard";
 import { ordinal, scoreOf, scoreTone } from "../../profile/score-format";
-import { lpDelta } from "./dash-data";
+import { matchLp } from "./dash-data";
 import { lastSlide } from "./live-slot";
 
 /** Rang de la file choisie (Flex), sinon solo/duo ; ouvre le profil complet (courbe de LP). */
@@ -49,6 +50,7 @@ interface MatchesProps {
   scores: MatchScores[];
   puuid: string;
   lp: readonly LpPoint[];
+  lpGames?: readonly LpGame[];
   catalog: Catalog | null;
   /** Une partie de la liste. */
   onOpen(match: MatchSummary): void;
@@ -56,7 +58,7 @@ interface MatchesProps {
   onAll(): void;
 }
 
-export function DashMatches({ matches, scores, puuid, lp, catalog, onOpen, onAll }: MatchesProps) {
+export function DashMatches({ matches, scores, puuid, lp, lpGames, catalog, onOpen, onAll }: MatchesProps) {
   const now = Date.now();
   return (
     <>
@@ -66,19 +68,20 @@ export function DashMatches({ matches, scores, puuid, lp, catalog, onOpen, onAll
           const p = m.participants.find((x) => x.puuid === puuid);
           if (!p) return null;
           const score = scoreOf(scores, m.matchId, puuid);
-          const delta = lpDelta(m, puuid, lp);
+          const change = matchLp(m, puuid, lp, lpGames);
           const foe = lastSlide(m, puuid)?.foe;
           return (
             <li key={m.matchId}>
               <button type="button" className={`dmatch ${p.win ? "win" : "loss"}`} onClick={() => onOpen(m)}>
                 <span className="dmatch-when">
                   <span>
-                    {delta === null ? (
+                    {change === null ? (
                       <strong>{duration(m.durationS)}</strong>
                     ) : (
-                      <strong className={delta < 0 ? "lp-down" : "lp-up"}>
-                        {delta > 0 ? "+" : "−"}
-                        {Math.abs(delta)} LP
+                      <strong className={change.delta < 0 ? "lp-down" : "lp-up"} title={change.approx ? t("lp.approx") : undefined}>
+                        {change.approx && "≈ "}
+                        {change.delta > 0 ? "+" : "−"}
+                        {Math.abs(change.delta)} LP
                       </strong>
                     )}{" "}
                     <small>{since(m.gameCreation + m.durationS * 1000, now)}</small>
