@@ -400,6 +400,7 @@ fn main() {
             commands::selection::import_now,
             commands::selection::set_role,
             commands::selection::choose_build,
+            commands::selection::get_champion_mastery,
             commands::settings::get_settings,
             commands::settings::set_settings,
             commands::settings::import_invite,
