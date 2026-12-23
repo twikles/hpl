@@ -1,21 +1,27 @@
 //! Overlay en jeu : une petite fenêtre au premier plan, qui laisse passer les
 //! clics, visible seulement pendant une partie et si le réglage est activé.
 //! Rien n'est injecté dans le jeu : en plein écran exclusif elle reste derrière.
+//!
+//! Le déplacement se fait hors partie, dans une fenêtre à part : celle de la
+//! partie n'est jamais cliquable.
 
-use crate::Core;
+use crate::{settings, CommandError, Core};
+use hpl_lcu::overlay_layout::{game_running, panel_area, scale_percent, snapped, Area};
 use hpl_lcu::{overlay_state, BuildMemo, LiveGameClient, StatsClient, StatsSource};
-use hpl_shared::{GameflowPhase, OverlayState, Role, TierRange};
+use hpl_shared::{GameflowPhase, OverlayPosition, OverlayState, Role, TierRange};
 use std::sync::Mutex;
 use std::time::Duration;
 use tauri::{
-    AppHandle, Emitter, LogicalPosition, LogicalSize, Manager, WebviewUrl, WebviewWindowBuilder,
+    AppHandle, Emitter, LogicalPosition, LogicalSize, Manager, WebviewUrl, WebviewWindow,
+    WebviewWindowBuilder, WindowEvent,
 };
 
 const WINDOW: &str = "overlay";
 const EVENT: &str = "hpl://overlay";
 const POLL: Duration = Duration::from_secs(5);
-const WIDTH: f64 = 200.0;
-const HEIGHT: f64 = 300.0;
+/// Fenêtre du mode déplacement, et l'évènement qui dit s'il est actif.
+const EDIT_WINDOW: &str = "overlay-edit";
+const EDIT_EVENT: &str = "hpl://overlay-editing";
 
 /// Dernier contenu, pour la fenêtre qui vient de s'ouvrir.
 #[derive(Default)]
@@ -26,25 +32,6 @@ pub fn get_overlay(latest: tauri::State<'_, Latest>) -> Option<OverlayState> {
     latest.0.lock().unwrap_or_else(|e| e.into_inner()).clone()
 }
 
-/// Position et taille, en pixels logiques.
-#[derive(Debug, Clone, Copy, PartialEq)]
-struct Area {
-    x: f64,
-    y: f64,
-    width: f64,
-    height: f64,
-}
-
-/// Panneau : bord droit de l'écran.
-fn panel_area(screen_width: f64) -> Area {
-    Area {
-        x: (screen_width - WIDTH - 8.0).max(0.0),
-        y: 160.0,
-        width: WIDTH,
-        height: HEIGHT,
-    }
-}
-
 fn screen_size(app: &AppHandle) -> tauri::Result<(f64, f64)> {
     Ok(app.primary_monitor()?.map_or((1920.0, 1080.0), |m| {
         let size = m.size().to_logical::<f64>(m.scale_factor());
@@ -52,12 +39,26 @@ fn screen_size(app: &AppHandle) -> tauri::Result<(f64, f64)> {
     }))
 }
 
-/// Ouvre la fenêtre, ou la replace (un réglage a pu changer).
-fn show(app: &AppHandle, label: &str, kind: &str, area: Area) -> tauri::Result<()> {
-    if let Some(window) = app.get_webview_window(label) {
-        window.set_size(LogicalSize::new(area.width, area.height))?;
-        return window.set_position(LogicalPosition::new(area.x, area.y));
-    }
+/// Position et taille voulues par les réglages, dans l'écran principal.
+fn wanted(app: &AppHandle) -> tauri::Result<(Area, f64)> {
+    let screen = screen_size(app)?;
+    let core = app.state::<Core>();
+    let s = core.settings.read().unwrap_or_else(|e| e.into_inner());
+    Ok((
+        panel_area(screen, s.overlay_position, s.overlay_scale),
+        f64::from(scale_percent(s.overlay_scale)) / 100.0,
+    ))
+}
+
+fn place(window: &WebviewWindow, area: Area, zoom: f64) -> tauri::Result<()> {
+    window.set_size(LogicalSize::new(area.width, area.height))?;
+    window.set_position(LogicalPosition::new(area.x, area.y))?;
+    window.set_zoom(zoom)
+}
+
+/// Une fenêtre transparente au premier plan ; `editing` la rend cliquable.
+fn build(app: &AppHandle, label: &str, kind: &str, editing: bool) -> tauri::Result<WebviewWindow> {
+    let (area, zoom) = wanted(app)?;
     let window = WebviewWindowBuilder::new(app, label, WebviewUrl::App("index.html".into()))
         .initialization_script(format!("window.__HPL_OVERLAY__ = '{kind}';"))
         .title("HPL overlay")
@@ -69,9 +70,20 @@ fn show(app: &AppHandle, label: &str, kind: &str, area: Area) -> tauri::Result<(
         .always_on_top(true)
         .skip_taskbar(true)
         .focused(false)
-        .focusable(false)
+        .focusable(editing)
         .resizable(false)
         .build()?;
+    window.set_zoom(zoom)?;
+    Ok(window)
+}
+
+/// Ouvre la fenêtre de la partie, ou la replace (un réglage a pu changer).
+fn open(app: &AppHandle) -> tauri::Result<()> {
+    if let Some(window) = app.get_webview_window(WINDOW) {
+        let (area, zoom) = wanted(app)?;
+        return place(&window, area, zoom);
+    }
+    let window = build(app, WINDOW, "panel", false)?;
     // Sans clics traversants, la fenêtre avalerait ceux du jeu : on la ferme.
     if let Err(e) = window.set_ignore_cursor_events(true) {
         let _ = window.destroy();
@@ -80,9 +92,136 @@ fn show(app: &AppHandle, label: &str, kind: &str, area: Area) -> tauri::Result<(
     Ok(())
 }
 
-fn open(app: &AppHandle) -> tauri::Result<()> {
-    let screen = screen_size(app)?;
-    show(app, WINDOW, "panel", panel_area(screen.0))
+fn store_position(core: &Core, position: Option<OverlayPosition>) -> Result<(), CommandError> {
+    let mut current = core.settings.write().unwrap_or_else(|e| e.into_inner());
+    let mut next = current.clone();
+    next.overlay_position = position;
+    settings::save(&core.config_dir, &next)?;
+    *current = next;
+    Ok(())
+}
+
+fn announce(app: &AppHandle, editing: bool) {
+    if let Err(e) = app.emit(EDIT_EVENT, editing) {
+        tracing::warn!("émission de {EDIT_EVENT} impossible : {e}");
+    }
+}
+
+/// Enregistre la position de la fenêtre de déplacement, calée sur la grille.
+fn keep_position(app: &AppHandle, window: &WebviewWindow) -> Result<(), CommandError> {
+    let read = || -> tauri::Result<OverlayPosition> {
+        let at = window
+            .outer_position()?
+            .to_logical::<f64>(window.scale_factor()?);
+        let scale = app
+            .state::<Core>()
+            .settings
+            .read()
+            .unwrap_or_else(|e| e.into_inner())
+            .overlay_scale;
+        Ok(snapped(at.x, at.y, screen_size(app)?, scale))
+    };
+    match read() {
+        Ok(position) => store_position(&app.state::<Core>(), Some(position)),
+        Err(e) => {
+            tracing::warn!("position de l'overlay illisible : {e}");
+            Ok(())
+        }
+    }
+}
+
+/// Quitte le mode déplacement : position enregistrée, fenêtre fermée.
+fn finish_editing(app: &AppHandle) -> Result<(), CommandError> {
+    let Some(window) = app.get_webview_window(EDIT_WINDOW) else {
+        return Ok(());
+    };
+    let kept = keep_position(app, &window);
+    if let Err(e) = window.destroy() {
+        tracing::warn!("fermeture du déplacement de l'overlay : {e}");
+    }
+    announce(app, false);
+    kept
+}
+
+fn phase(app: &AppHandle) -> GameflowPhase {
+    app.state::<Core>().state.borrow().phase.clone()
+}
+
+#[tauri::command]
+pub fn get_overlay_editing(app: AppHandle) -> bool {
+    app.get_webview_window(EDIT_WINDOW).is_some()
+}
+
+/// Active ou quitte le mode déplacement ; rend l'état obtenu (faux pendant
+/// une partie). `async` : créer une fenêtre depuis une commande synchrone
+/// bloque sous Windows.
+#[tauri::command]
+pub async fn set_overlay_editing(app: AppHandle, editing: bool) -> Result<bool, CommandError> {
+    if !editing || game_running(&phase(&app)) {
+        finish_editing(&app)?;
+        return Ok(false);
+    }
+    if app.get_webview_window(EDIT_WINDOW).is_none() {
+        match build(&app, EDIT_WINDOW, "edit", true) {
+            Ok(window) => {
+                // Fermée au clavier : la position est gardée quand même.
+                let (handle, closing) = (app.clone(), window.clone());
+                window.on_window_event(move |event| {
+                    if let WindowEvent::CloseRequested { .. } = event {
+                        if let Err(e) = keep_position(&handle, &closing) {
+                            tracing::warn!("position de l'overlay non enregistrée : {e}");
+                        }
+                        announce(&handle, false);
+                    }
+                });
+            }
+            Err(e) => {
+                tracing::warn!("déplacement de l'overlay impossible : {e}");
+                return Ok(false);
+            }
+        }
+    }
+    announce(&app, true);
+    Ok(true)
+}
+
+/// Fait suivre la souris à la fenêtre de déplacement, et à elle seule.
+#[tauri::command]
+pub fn drag_overlay(window: WebviewWindow) {
+    if window.label() == EDIT_WINDOW {
+        if let Err(e) = window.start_dragging() {
+            tracing::warn!("déplacement de l'overlay : {e}");
+        }
+    }
+}
+
+/// Revient au bord droit de l'écran.
+#[tauri::command]
+pub async fn reset_overlay_position(app: AppHandle) -> Result<(), CommandError> {
+    store_position(&app.state::<Core>(), None)?;
+    for label in [EDIT_WINDOW, WINDOW] {
+        if let Some(window) = app.get_webview_window(label) {
+            let moved = wanted(&app).and_then(|(area, zoom)| place(&window, area, zoom));
+            if let Err(e) = moved {
+                tracing::warn!("replacement de l'overlay : {e}");
+            }
+        }
+    }
+    Ok(())
+}
+
+/// Une partie qui démarre ferme le mode déplacement.
+fn watch_editing(app: AppHandle) {
+    let mut state = app.state::<Core>().state.clone();
+    tauri::async_runtime::spawn(async move {
+        while state.changed().await.is_ok() {
+            if game_running(&state.borrow_and_update().phase) {
+                if let Err(e) = finish_editing(&app) {
+                    tracing::warn!("position de l'overlay non enregistrée : {e}");
+                }
+            }
+        }
+    });
 }
 
 fn close(app: &AppHandle) {
@@ -99,6 +238,7 @@ fn role_of(position: &str) -> Option<Role> {
 }
 
 pub fn spawn(app: AppHandle) {
+    watch_editing(app.clone());
     tauri::async_runtime::spawn(async move {
         let client = match LiveGameClient::new() {
             Ok(c) => c,

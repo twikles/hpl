@@ -47,6 +47,8 @@ pub async fn set_settings(
         // venue de l'écran Réglages ne doit pas les écraser.
         settings.accounts = current.accounts.clone();
         settings.active_account = current.active_account.clone();
+        // Même règle : la position ne change que par le mode déplacement.
+        settings.overlay_position = current.overlay_position;
         settings.migrate_accounts();
         settings::save(&core.config_dir, &settings)?;
         let refresh = needs_refresh(&current, &settings);
