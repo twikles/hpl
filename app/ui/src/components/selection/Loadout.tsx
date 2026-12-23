@@ -1,4 +1,4 @@
-import { forwardRef } from "react";
+import { forwardRef, Fragment } from "react";
 import { initials, nameOr, pct } from "../../format";
 import type { AppState } from "../../generated/AppState";
 import type { Catalog } from "../../generated/Catalog";
@@ -12,6 +12,8 @@ import { Imported } from "./Runes";
 
 /** Identifiant Data Dragon du Saut éclair. */
 const FLASH = 4;
+/** Objets hors du build principal : les plus pris d'abord, puis les autres. */
+const COMPLETED = 3;
 const SITUATIONAL = 15;
 
 interface Props {
@@ -43,7 +45,9 @@ const Loadout = forwardRef<HTMLElement, Props>(function Loadout({ state, stats, 
   for (const slot of details?.itemSlots ?? []) for (const r of slot) seen.set(r.value, (seen.get(r.value) ?? 0) + r.games);
   const share = (id: number) => (details && details.games > 0 && seen.has(id) ? pct(seen.get(id)! / details.games) : null);
   const taken = new Set([...(stats?.coreItems.value ?? []), stats?.boots?.value ?? 0]);
-  const situational = [...seen].filter(([id]) => !taken.has(id)).sort((a, b) => b[1] - a[1]).slice(0, SITUATIONAL);
+  const situational = [...seen].filter(([id]) => !taken.has(id)).sort((a, b) => b[1] - a[1]).slice(0, COMPLETED + SITUATIONAL);
+  const completed = situational.slice(0, COMPLETED);
+  const others = situational.slice(COMPLETED);
 
   const cell = (id: number, note?: string | null, extra?: string | null) => (
     <>
@@ -115,15 +119,23 @@ const Loadout = forwardRef<HTMLElement, Props>(function Loadout({ state, stats, 
           <li key={id}>{cell(id, stats.coreTimingsMin[i] !== undefined ? t("build.minutes", { n: stats.coreTimingsMin[i]! }) : null, share(id))}</li>
         ))}
       </ol>
-      {situational.length > 0 && (
-        <>
-          <h4>{t("draft.situational")}</h4>
-          <ul className="sx-items grid" aria-label={t("draft.situational")}>
-            {situational.map(([id]) => (
-              <li key={id}>{cell(id, share(id))}</li>
-            ))}
-          </ul>
-        </>
+      {(
+        [
+          ["draft.completed", completed, false],
+          ["draft.situational", others, true],
+        ] as const
+      ).map(
+        ([key, items, grid]) =>
+          items.length > 0 && (
+            <Fragment key={key}>
+              <h4>{t(key)}</h4>
+              <ul className={grid ? "sx-items grid" : "sx-items"} aria-label={t(key)}>
+                {items.map(([id]) => (
+                  <li key={id}>{cell(id, share(id))}</li>
+                ))}
+              </ul>
+            </Fragment>
+          ),
       )}
     </section>
   );

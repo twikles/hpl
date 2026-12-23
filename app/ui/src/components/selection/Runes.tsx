@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import { completeSkillPath, count, nameOr, pct, STATS_ERROR_TEXT } from "../../format";
 import type { Ability } from "../../generated/Ability";
 import type { AppState } from "../../generated/AppState";
@@ -5,6 +6,7 @@ import type { Catalog } from "../../generated/Catalog";
 import type { ChampionStats } from "../../generated/ChampionStats";
 import type { Skill } from "../../generated/Skill";
 import { t } from "../../i18n";
+import { SHARD_ROWS } from "../champion/BuildSection";
 import GameIcon from "../GameIcon";
 import { SkillIcon } from "../SkillGrid";
 import TreeRow from "../TreeRow";
@@ -61,10 +63,12 @@ interface Props {
   catalog: Catalog | null;
   kit: Ability[];
   onRetry(): void;
+  /** Import : bouton, import automatique et dernier résultat. */
+  tools?: ReactNode;
 }
 
 /** Centre : les deux arbres (runes prises en couleur), les fragments et les compétences. */
-export default function Runes({ state, stats, catalog, kit, onRetry }: Props) {
+export default function Runes({ state, stats, catalog, kit, onRetry, tools }: Props) {
   const { labels } = state;
   const name = (id: number) => nameOr(labels?.runeNames, id);
   const icon = (id: number) => labels?.runeIcons?.[id] ?? catalog?.runeIcons?.[id];
@@ -73,6 +77,7 @@ export default function Runes({ state, stats, catalog, kit, onRetry }: Props) {
     const blocked = state.statsError ? STATS_ERROR_TEXT[state.statsError] : state.loading ? t("runes.loading") : t("runes.noStats");
     return (
       <section className="sx-center" aria-label={t("runes.aria")}>
+        {tools && <header className="sx-runes-head">{tools}</header>}
         <div className="notice-row">
           <p className="notice" id="import-blocked" role={state.statsError ? "alert" : "status"}>
             {blocked}
@@ -126,10 +131,11 @@ export default function Runes({ state, stats, catalog, kit, onRetry }: Props) {
 
   return (
     <section className="sx-center" aria-label={t("runes.aria")}>
-      <header className="sx-head">
+      <header className="sx-runes-head">
         <h3>{t("runes.title")}</h3>
         <Imported on={state.lastImport?.result.runes === "ok"} />
         <small>{t("runes.meta", { wr: pct(stats.runes.winRate), share: pct(stats.games ? stats.runes.games / stats.games : 0) })}</small>
+        {tools}
       </header>
       {(stats.fromPreviousPatch || stats.lowData) && (
         <div className="flags">
@@ -147,12 +153,21 @@ export default function Runes({ state, stats, catalog, kit, onRetry }: Props) {
           {tree(page.subStyleId, page.perkIds.slice(4), false)}
           <div className="sx-shards">
             <span className="label">{t("runes.shards")}</span>
-            {page.shardIds.map((id, i) => (
-              <span className="chip" key={i}>
-                <GameIcon src={catalog?.runeIcons?.[id]} fallback={null} />
-                {name(id)}
-              </span>
-            ))}
+            {SHARD_ROWS.map((row, i) => {
+              const chosen = page.shardIds[i];
+              // Un fragment pris absent de la grille connue reste visible.
+              const ids = chosen !== undefined && !row.includes(chosen) ? [...row.slice(0, 2), chosen] : row;
+              return (
+                <div className="sx-shard-row" key={i}>
+                  {ids.map((id) => (
+                    <span key={id} className={id === chosen ? "sx-rune on" : "sx-rune"} title={id === chosen ? name(id) : nameOr(catalog?.runeNames, id)}>
+                      <GameIcon src={icon(id)} fallback={<span className="sx-dot" />} />
+                      {id === chosen && <span className="sr-only">{name(id)}</span>}
+                    </span>
+                  ))}
+                </div>
+              );
+            })}
           </div>
         </div>
       </div>

@@ -217,6 +217,7 @@ export default function Selection({ state, player, catalog, onNavigate, onChampi
       max={max}
       recent={player.profile?.topChampions ?? NO_CHAMPIONS}
       mine={selection?.locked ? selection.championId : null}
+      matchup={state.stats?.versus !== undefined}
       picked={picked}
       onPick={setPicked}
       onOpen={onChampion}
@@ -276,21 +277,29 @@ export default function Selection({ state, player, catalog, onNavigate, onChampi
               <div className="sx-main" ref={mainFade}>
                 {selection ? (
                   <>
-                    <ImportBar
-                      last={state.lastImport}
-                      blocked={!stats}
-                      autoImport={settings?.autoImport ?? null}
-                      onAutoImport={(autoImport) => save({ autoImport })}
-                      importing={importing}
-                      failed={importFailed}
-                      onImport={onImport}
-                    />
                     {state.statsCached && (
                       <p className="banner" role="status">
                         {t("draft.cached")}
                       </p>
                     )}
-                    <Runes state={state} stats={stats} catalog={catalog} kit={kit} onRetry={onImport} />
+                    <Runes
+                      state={state}
+                      stats={stats}
+                      catalog={catalog}
+                      kit={kit}
+                      onRetry={onImport}
+                      tools={
+                        <ImportBar
+                          last={state.lastImport}
+                          blocked={!stats}
+                          autoImport={settings?.autoImport ?? null}
+                          onAutoImport={(autoImport) => save({ autoImport })}
+                          importing={importing}
+                          failed={importFailed}
+                          onImport={onImport}
+                        />
+                      }
+                    />
                   </>
                 ) : (
                   <EmptyBox pulse>

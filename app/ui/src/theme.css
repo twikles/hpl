@@ -2258,6 +2258,39 @@ button.gd-name:hover { color: var(--acc); }
 .sx-radar text { fill: var(--muted); font-size: 19px; }
 
 /* Trois colonnes jusqu'au bas de la fenêtre, chacune avec son défilement. */
+.sx-choice .sx-counters:not(.locked) { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: calc(8 * var(--d)) calc(24 * var(--d)); padding-block: 0 calc(10 * var(--d)); border-top: 0; }
+.sx-choice .sx-counters:not(.locked) > :not(h3, .sx-who-vs) { grid-column: 1 / -1; }
+.sx-choice .sx-counters:not(.locked) .sx-who-vs { justify-self: start; margin: 0; }
+.sx-cards.sx-clist { display: flex; flex-wrap: wrap; --h: clamp(56px, 8vh, 96px); }
+.sx-cards.sx-clist li { flex: 0 1 max(150px, calc(230 * var(--d))); }
+.sx-clist .sx-adv-art img { object-position: center 18%; }
+.sx-grid > .sx-builds { container-type: inline-size; }
+@container (max-width: 300px) {
+  .sx-builds .sx-list button { grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "title pill" "icons icons"; }
+}
+.sx-runes-head .check, .sx-runes-head .sx-import .last { font-size: 11px; }
+.sx-runes-head .sx-import { gap: 4px 10px; }
+.sx-label { color: var(--muted); font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; }
+.sx-grid h3.sx-label { font-size: max(10px, calc(13 * var(--d))); }
+.sx-against { margin: 0; color: var(--text2); font-size: max(10px, calc(13 * var(--d))); }
+.sx-counters.locked h3 { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+.sx-runes-head { display: flex; flex-wrap: wrap; align-items: center; gap: 4px calc(10 * var(--d)); }
+.sx-runes-head small { color: var(--muted); font-size: 11px; }
+.sx-runes-head .sx-import { flex: 1 1 auto; justify-content: flex-end; }
+.sx-runes-head .sx-import .last { flex: 0 1 auto; min-height: 0; }
+.sx-shards { display: flex; flex-direction: column; align-items: center; gap: calc(6 * var(--d)); margin-top: calc(8 * var(--d)); }
+.sx-shard-row { display: flex; gap: calc(14 * var(--d)); }
+.sx-shard-row .sx-rune { width: max(24px, calc(32 * var(--d))); height: max(24px, calc(32 * var(--d))); background: var(--cell); }
+.sx-shard-row img { width: max(16px, calc(22 * var(--d))); height: max(16px, calc(22 * var(--d))); }
+.sx-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(max(104px, calc(146 * var(--d))), 1fr)); gap: calc(14 * var(--d)) calc(9 * var(--d)); margin: 0; padding: 0; list-style: none; --h: clamp(104px, 13vh, 232px); }
+.sx-cards li { min-width: 0; }
+.sx-cards button { display: flex; flex-direction: column; gap: 4px; width: 100%; padding: 0; border: 0; background: none; color: var(--text); text-align: center; }
+.sx-cards button:hover .sx-adv-art, .sx-cards button:focus-visible .sx-adv-art { outline: 2px solid var(--acc); outline-offset: -2px; }
+.sx-cards .sx-adv-art { height: var(--h); }
+.sx-pick-head { display: flex; align-items: baseline; justify-content: center; gap: calc(8 * var(--d)); }
+.sx-pick-head .sx-grade { font-size: max(14px, calc(20 * var(--d))); font-weight: 800; }
+.sx-pick-rate { font-size: max(14px, calc(20 * var(--d))); font-weight: 700; font-variant-numeric: tabular-nums; }
+.sx-pick-rate.thin { color: var(--muted); }
 .sx-grid { display: grid; flex: 1 1 0; min-height: 0; grid-template-columns: minmax(200px, calc(338 * var(--d))) minmax(0, 1fr) minmax(170px, calc(267 * var(--d))); grid-template-rows: minmax(0, 1fr); border-top: 1px solid var(--line); }
 .sx-grid.no-build { grid-template-columns: minmax(200px, calc(338 * var(--d))) minmax(0, 1fr); }
 .sx-nobuild { justify-content: center; align-items: center; text-align: center; color: var(--muted); }
@@ -2287,9 +2320,6 @@ button.gd-name:hover { color: var(--acc); }
 .sx-who h2 { max-width: 100%; font-size: calc(19.1 * var(--d)); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .sx-who small { display: flex; flex-wrap: wrap; gap: 0 calc(7.6 * var(--d)); color: var(--muted); }
 .sx-who small span + span::before { content: "·"; margin-right: calc(7.6 * var(--d)); }
-.sx-figures { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 4px 8px; margin: 0; }
-.sx-figures dt { font-size: max(10px, calc(12.7 * var(--d))); color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.sx-figures dd { margin: 0; font-size: calc(16.5 * var(--d)); font-weight: 700; }
 .sx-trees { display: grid; grid-template-columns: calc(266 * var(--d)) calc(164 * var(--d)); column-gap: calc(60 * var(--d)); justify-content: center; align-items: start; }
 .sx-tree { display: flex; flex-direction: column; align-items: center; gap: calc(7.6 * var(--d)); }
 .sx-tree h4 { display: flex; align-items: center; gap: 6px; margin: 0; color: var(--text2); }
@@ -2315,7 +2345,6 @@ button.gd-name:hover { color: var(--acc); }
 .sx-items small { color: var(--muted); font-size: max(10px, calc(11.4 * var(--d))); white-space: nowrap; }
 .sx-loadout .cp-item > button { width: calc(35.6 * var(--d)); height: calc(35.6 * var(--d)); }
 .sx-card.blank .sx-name { background: none; color: var(--muted); white-space: normal; line-height: 1.2; }
-.sx-figures .skel.line { width: 40px; height: 12px; }
 .sx-spells kbd { position: absolute; right: -2px; bottom: -3px; padding: 0 3px; border-radius: 3px; background: var(--bg); font: 700 10px var(--ui); color: var(--text2); }
 .sx-items.path li + li { position: relative; margin-left: calc(12.7 * var(--d)); }
 .sx-items.path li + li::before { content: "›"; position: absolute; left: calc(-14 * var(--d)); top: calc(7.6 * var(--d)); color: var(--muted); }
@@ -2324,11 +2353,11 @@ button.gd-name:hover { color: var(--acc); }
 .sx-hover { position: absolute; top: 4px; right: 4px; padding: 1px 5px; border-radius: 4px; background: var(--bg-72); font-size: 10px; color: var(--text2); }
 .sx-noimg { display: grid; place-items: center; width: 100%; height: 100%; background: var(--panel2); font-size: 11px; color: var(--text2); }
 .sx-list { display: flex; flex-direction: column; gap: 4px; margin: 0; padding: 0; list-style: none; }
-.sx-list button { display: grid; grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "title pill" "icons icons"; gap: 4px 8px; align-items: center; width: 100%; min-height: max(52px, calc(58 * var(--d))); padding: 6px 8px; border: 1px solid transparent; border-left: 3px solid transparent; border-radius: 8px; background: var(--cell); text-align: left; transition: background-color var(--d-fast) ease-out, border-color var(--d-fast) ease-out; }
+.sx-list button { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; grid-template-areas: "title icons pill"; gap: 2px 8px; align-items: center; width: 100%; min-height: max(48px, calc(58 * var(--d))); padding: 6px 8px; border: 0; border-left: 2px solid transparent; border-radius: 0; background: transparent; color: var(--text); text-align: left; }
 .sx-list button:hover { background: var(--panel2); border-color: var(--line2); }
 .sx-list button[aria-pressed="true"] { background: var(--panel2); border-left-color: var(--acc); }
 .sx-list button:focus-visible { outline-offset: -2px; }
-.sx-row-title { grid-area: title; display: flex; align-items: baseline; flex-wrap: wrap; column-gap: 6px; min-width: 0; white-space: nowrap; }
+.sx-row-title { grid-area: title; display: flex; flex-direction: column; min-width: 0; line-height: 1.25; white-space: nowrap; }
 .sx-row-title strong { overflow: hidden; text-overflow: ellipsis; }
 .sx-list [aria-pressed="true"] strong { color: var(--acc); }
 .sx-row-title small { color: var(--muted); font-size: 10px; }
@@ -2344,10 +2373,6 @@ button.gd-name:hover { color: var(--acc); }
 .sx-imported::before { content: "✓ "; }
 .sx-center { display: flex; flex-direction: column; gap: 8px; min-width: 0; animation: fade-in var(--d-close) ease-out backwards; }
 .sx-dot { width: 12px; height: 12px; border-radius: 50%; background: var(--line2); }
-.sx-shards { display: flex; flex-wrap: wrap; justify-content: center; gap: 3px; margin-top: 4px; }
-.sx-shards .label { width: 100%; text-align: center; }
-.sx-shards .chip { white-space: nowrap; display: inline-flex; align-items: center; gap: 5px; padding: 2px 8px; font-size: max(10px, calc(13.3 * var(--d))); }
-.sx-shards .chip img { width: max(14px, calc(18 * var(--d))); height: max(14px, calc(18 * var(--d))); }
 .sx-skills { display: flex; flex-direction: column; gap: calc(6.3 * var(--d)); padding-top: calc(7.6 * var(--d)); border-top: 1px solid var(--line); }
 .sx-order { display: flex; gap: 6px; }
 .sx-order span { display: flex; align-items: center; gap: 6px; }
@@ -2738,9 +2763,6 @@ circle[pathLength="100"] { animation: arc 400ms var(--ease) backwards; }
 .sx-who-vs button[aria-pressed="true"] { border-color: var(--sx-theirs); }
 .sx-face { display: grid; flex: none; place-items: center; width: calc(33 * var(--d)); height: calc(33 * var(--d)); border-radius: calc(6.3 * var(--d)); overflow: hidden; background: var(--panel2); font-size: 10px; color: var(--text2); }
 .sx-face img { width: 100%; height: 100%; }
-.sx-clist { display: flex; flex-direction: column; gap: calc(3.8 * var(--d)); margin: 0; padding: 0; list-style: none; }
-.sx-clist button { display: flex; align-items: center; gap: calc(10.2 * var(--d)); width: 100%; min-height: calc(43.2 * var(--d)); padding: 2px calc(7.6 * var(--d)); border: 0; border-radius: calc(7.6 * var(--d)); background: var(--cell); text-align: left; transition: background-color var(--d-fast) ease-out; }
-.sx-clist button:hover { background: var(--panel2); }
 .sx-cname, .sx-crate { display: flex; flex-direction: column; min-width: 0; line-height: 1.2; white-space: nowrap; }
 .sx-cname { flex: 1; }
 .sx-cname strong, .sx-cname small { overflow: hidden; text-overflow: ellipsis; }
@@ -2956,18 +2978,9 @@ button.pch-name:hover { color: var(--acc); }
 .sx-search { display: flex; align-items: center; gap: 8px; width: calc(320 * var(--d)); min-width: 180px; height: max(30px, calc(40 * var(--d))); padding: 0 12px; border: 1px solid var(--field-line); border-radius: 8px; background: var(--panel); color: var(--muted); }
 .sx-search:focus-within { outline: 2px solid var(--acc); outline-offset: 1px; }
 .sx-search input { flex: 1; min-width: 0; border: 0; outline: 0; background: transparent; color: var(--text); font: inherit; }
-.sx-scroll { display: flex; flex: 1; flex-direction: column; gap: calc(12 * var(--d)); min-height: 0; overflow-y: auto; scrollbar-width: thin; padding-bottom: calc(12 * var(--d)); }
+.sx-scroll { position: relative; display: flex; flex: 1; flex-direction: column; gap: calc(12 * var(--d)); min-height: 0; overflow-y: auto; scrollbar-width: thin; padding-bottom: calc(12 * var(--d)); }
 .sx-scroll .sx-counters { flex: none; min-height: 0; }
-.sx-scroll .sx-clist { flex-direction: row; flex-wrap: wrap; }
-.sx-scroll .sx-clist li { flex: 1 1 calc(300 * var(--d)); }
-.sx-pool { display: grid; grid-template-columns: repeat(auto-fill, minmax(max(240px, calc(320 * var(--d))), 1fr)); gap: calc(6 * var(--d)); margin: 0; padding: 0; list-style: none; }
-.sx-pool button { display: grid; grid-template-columns: auto minmax(0, 1fr) auto auto; grid-template-areas: "face name grade rate" "face games grade rate"; align-items: center; column-gap: 10px; width: 100%; padding: 6px 10px; border: 1px solid var(--line); border-radius: 8px; background: var(--panel); text-align: left; }
-.sx-pool button:hover { background: var(--panel2); border-color: var(--line2); }
-.sx-pool .sx-face { grid-area: face; width: max(30px, calc(40 * var(--d))); height: max(30px, calc(40 * var(--d))); }
-.sx-pool-name { grid-area: name; overflow: hidden; font-weight: 700; white-space: nowrap; text-overflow: ellipsis; }
-.sx-pool-games { grid-area: games; color: var(--muted); font-size: max(10px, calc(12 * var(--d))); }
 .sx-grade { grid-area: grade; min-width: 2em; font-weight: 800; text-align: center; color: var(--acc); }
-.sx-pool-rate { grid-area: rate; min-width: 4em; font-variant-numeric: tabular-nums; text-align: right; }
 .sx-none { margin: auto; max-width: 420px; text-align: center; color: var(--muted); }
 @media (prefers-reduced-motion: reduce) { .sx-root * { animation: none; transition: none; } }
 
@@ -2991,7 +3004,6 @@ button.pch-name:hover { color: var(--acc); }
 .sx-mastery { display: flex; align-items: center; gap: 8px; color: var(--muted); font-size: max(10px, calc(13 * var(--d))); }
 .sx-mastery input { width: calc(116 * var(--d)); min-width: 80px; height: 24px; accent-color: var(--acc); }
 .sx-mastery output { min-width: 9em; color: var(--text); }
-.sx-pool-title { flex: none; margin: 0; font-size: max(11px, calc(13 * var(--d))); font-weight: 700; color: var(--text2); }
 .sx-views { display: flex; gap: 4px; margin-right: auto; }
 .sx-tools h2:has(+ .sx-views) { margin-right: 0; }
 .sx-advice { display: flex; flex-wrap: wrap; align-items: flex-end; gap: calc(9 * var(--d)); margin: 0; padding: 0; list-style: none; --h: clamp(110px, calc(48cqh - 190px), calc(375 * var(--d))); }
@@ -3010,11 +3022,6 @@ button.pch-name:hover { color: var(--acc); }
 .sx-adv-mine { position: absolute; top: 5px; left: 5px; padding: 1px 6px; border-radius: 4px; background: var(--bg-72); color: var(--acc); font-size: 10px; font-weight: 700; }
 .sx-tools .sx-views ~ .sx-search:last-child { margin-left: auto; }
 .sx-adv-why { margin: 0; color: var(--muted); font-size: max(11px, calc(13 * var(--d))); }
-.sx-pool.few { grid-template-columns: repeat(auto-fill, minmax(max(150px, calc(190 * var(--d))), max(190px, calc(240 * var(--d))))); }
-.sx-pool.few button { grid-template-columns: auto minmax(0, 1fr) auto; grid-template-areas: "art art art" "face name grade" "face games rate"; row-gap: 2px; }
-.sx-pool-art { grid-area: art; height: clamp(64px, calc(33cqh - 128px), 220px); margin: 0 -4px 6px; border-radius: 6px; overflow: hidden; background: var(--panel2); }
-.sx-pool.few .sx-pool-games { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
-.sx-pool-art img { width: 100%; height: 100%; object-fit: cover; object-position: top; }
 /* Plancher de lisibilité à la taille minimale de la fenêtre. */
 @container (max-width: 1000px) {
   .sx-root small, .sx-root .sx-cname, .sx-root .sx-crate, .sx-root dt, .sx-root dd, .sx-root .sx-counters span, .sx-root .sx-builds span, .sx-root .sx-estimate p, .sx-root .sx-imported, .sx-root .import { font-size: 10px; }
