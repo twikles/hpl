@@ -53,6 +53,9 @@ export default function Profile({ player, catalog, onSearch, onBack, onNavigate,
               <button type="button" aria-pressed={tab === "champions"} onClick={() => setTab(tab === "champions" ? "overview" : "champions")}>
                 {t("profile.tab.champions")}
               </button>
+              <button type="button" aria-pressed={tab === "lens"} onClick={() => setTab(tab === "lens" ? "overview" : "lens")}>
+                {t("profile.tab.lens")}
+              </button>
             </div>
           </>
         )}

@@ -2841,3 +2841,32 @@ button.pch-name:hover { color: var(--acc); }
   .pchamps thead th { font-size: 10px; white-space: normal; }
   .pchamps td small { display: block; min-width: 0; margin-left: 0; font-size: 10px; }
 }
+
+/* Lens : le profil comparé à lui-même ou à sa tranche. */
+.lens { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+.lens-head { display: flex; flex-direction: row; flex-wrap: wrap; align-items: center; gap: 8px 12px; padding: 10px 12px; }
+.lens-head .lens-note { width: 100%; }
+.lens button:disabled { opacity: .45; cursor: default; }
+.lens-summary { margin: 0; color: var(--text); font-size: 12px; font-weight: 600; }
+.lens-note { margin: 0; color: var(--text2); font-size: 12px; }
+.lens-hint { margin: 0; color: var(--muted); font-size: 11px; }
+.lens-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 10px; align-items: start; }
+.lens-card { padding: 10px 12px; }
+.lens-card h2 { margin: 0 0 4px; }
+.lens-card dl { margin: 0; min-width: 0; }
+.lens-card dl > div { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 2px 8px; padding: 6px 0; border-top: 1px solid var(--line); font-size: 12px; }
+.lens-card dt { color: var(--text2); }
+.lens-card dd { display: contents; }
+.lens-card dd strong { grid-column: 2; grid-row: 1; justify-self: end; }
+.lens-card dd small { grid-column: 1; grid-row: 2; color: var(--muted); font-size: 11px; }
+.lens-gap { grid-column: 2; grid-row: 2; justify-self: end; color: var(--text2); font-size: 11px; font-weight: 700; }
+.lens-gap.good { color: var(--acc); }
+.lens-gap.bad { color: #f07c86; }
+.lens-overview > div { display: grid; grid-template-columns: minmax(0, 260px) minmax(0, 1fr) minmax(0, 1fr); gap: 16px; align-items: start; }
+.lens-overview > div > svg { align-self: center; }
+.lens-radar { width: 100%; }
+.lens-radar .grid { fill: none; stroke: var(--line2); }
+.lens-radar .typical { stroke-dasharray: 3 3; }
+.lens-radar .before { fill: none; stroke: var(--muted); stroke-width: 1.5; stroke-dasharray: 4 3; }
+.lens-radar .now { fill: var(--acc-35); stroke: var(--acc); stroke-width: 2; }
+.lens-radar text { fill: var(--text2); font-size: 11px; }
