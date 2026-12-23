@@ -62,3 +62,17 @@ fn a_long_read_does_not_fail_a_write_and_later_reads_see_it() {
     drop(snapshot);
     assert_eq!(count(&slow), 1);
 }
+
+/// `forget` and `purge-all` close the base right after: what they deleted must
+/// not linger in the main file behind a log left on disk.
+#[test]
+fn closing_the_base_folds_the_log_back_into_the_file() {
+    let file = File::new("close");
+    let repo = file.open();
+    repo.touch_tracked("p", 1).unwrap();
+    let mut log = file.0.clone().into_os_string();
+    log.push("-wal");
+    assert!(std::path::Path::new(&log).exists());
+    drop(repo);
+    assert!(!std::path::Path::new(&log).exists());
+}
