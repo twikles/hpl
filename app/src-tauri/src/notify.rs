@@ -159,6 +159,8 @@ mod tests {
                 spells: PartResult::Ok,
                 items,
                 runes_error: None,
+                spells_error: None,
+                items_error: None,
             },
         });
         s

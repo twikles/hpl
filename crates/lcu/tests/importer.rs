@@ -616,3 +616,26 @@ async fn a_failed_rune_import_says_why() {
     assert!(done.runes_error.unwrap().starts_with("aucune place libre"));
     fake.stop().await;
 }
+
+#[tokio::test]
+async fn failed_spells_and_items_say_why() {
+    let fake = FakeLcu::start().await;
+    {
+        let mut st = fake.state.lock().unwrap();
+        st.fail_patch_selection = true;
+        st.item_sets = json!([]);
+    }
+    let lcu = LcuClient::new(&fake.creds);
+    let done = import_all(&lcu, &stats([4, 14]), "Ahri", FlashKey::D, ImportParts::ALL).await;
+    assert_eq!(done.runes, PartResult::Ok);
+    assert_eq!(done.runes_error, None);
+    assert_eq!(
+        done.spells_error.as_deref(),
+        Some("le client League a refusé les sorts (code 500)")
+    );
+    assert_eq!(
+        done.items_error.as_deref(),
+        Some("réponse inattendue du client : rien n'a été écrasé")
+    );
+    fake.stop().await;
+}
