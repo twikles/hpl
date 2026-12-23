@@ -1,16 +1,19 @@
 import type { CSSProperties } from "react";
 import { completeSkillPath } from "../format";
 import { t } from "../i18n";
+import type { Ability } from "../generated/Ability";
 import type { Skill } from "../generated/Skill";
 
 interface Props {
   prefix: Skill[];
   maxOrder: [Skill, Skill, Skill];
+  /** Sorts du champion : leur icône ouvre chaque ligne. */
+  kit?: readonly Ability[];
 }
 
 const KEYS: Skill[] = ["Q", "W", "E", "R"];
 
-export default function SkillGrid({ prefix, maxOrder }: Props) {
+export default function SkillGrid({ prefix, maxOrder, kit = [] }: Props) {
   const path = completeSkillPath(prefix, maxOrder);
   return (
     <div>
@@ -21,7 +24,10 @@ export default function SkillGrid({ prefix, maxOrder }: Props) {
       <div className="skills" role="img" aria-label={t("skills.aria", { path: path.join(" ") })}>
         {KEYS.map((k) => (
           <div className="skill-row" key={k}>
-            <span>{k}</span>
+            <span>
+              <SkillIcon ability={kit.find((a) => a.key === k)} />
+              {k}
+            </span>
             {path.map((s, i) => (
               <div
                 key={i}
@@ -34,4 +40,8 @@ export default function SkillGrid({ prefix, maxOrder }: Props) {
       </div>
     </div>
   );
+}
+
+export function SkillIcon({ ability }: { ability: Ability | undefined }) {
+  return ability ? <img src={ability.image} alt="" title={ability.name} /> : null;
 }

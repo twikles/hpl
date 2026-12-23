@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import { count, nameOr, pct, ROLE_BUTTONS, ROLE_LABEL } from "../../format";
+import { count, nameOr, pct, ROLE_BUTTONS, ROLE_LABEL, toned } from "../../format";
 import type { AppState } from "../../generated/AppState";
 import type { Catalog } from "../../generated/Catalog";
 import type { Role } from "../../generated/Role";
@@ -112,7 +112,7 @@ export default function Builds({ state, selection, catalog, counters, versus, pr
                     <GameIcon key={id} src={labels?.itemIcons?.[id] ?? catalog?.itemIcons?.[id]} fallback={null} />
                   ))}
                 </span>
-                <span className={b.rated.winRate >= 0.5 ? "sx-pill up" : "sx-pill down"}>{pct(b.rated.winRate)}</span>
+                <span className={!toned(b.rated.games) ? "sx-pill" : b.rated.winRate >= 0.5 ? "sx-pill up" : "sx-pill down"}>{pct(b.rated.winRate)}</span>
               </button>
             </li>
           ))}

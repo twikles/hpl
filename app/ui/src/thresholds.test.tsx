@@ -1,6 +1,6 @@
 import { render, screen, within } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
-import { Tables } from "./components/champion/Tables";
+import { AllRunes } from "./components/champion/Tables";
 import Souls from "./components/champion/Souls";
 import Grade from "./components/page/Grade";
 import TierTable from "./components/tierlist/TierTable";
@@ -47,7 +47,7 @@ describe("Winrate sous 50 parties : ni vert ni rouge", () => {
 
 describe("Page champion : toutes les runes", () => {
   it("le winrate accompagne le taux de choix, et rien pour une rune jamais prise", () => {
-    render(<Tables details={sampleDetails()} catalog={sampleCatalog()} />);
+    render(<AllRunes details={sampleDetails()} catalog={sampleCatalog()} />);
     const grid = document.querySelector<HTMLElement>(".cp-runegrid")!;
     const cells = within(grid).getAllByText(/victoires/);
     expect(cells.map((c) => c.textContent!.replace(/\s/g, " "))).toEqual(["53,0 % victoires", "51,0 % victoires"]);

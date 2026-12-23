@@ -2036,6 +2036,23 @@ button.gd-name:hover { color: var(--acc); }
 .cp-line circle { fill: #fcce81; }
 .cp-mark { stroke: var(--muted); stroke-dasharray: 3 3; }
 .cp-axis { display: flex; justify-content: space-between; margin: 0; color: var(--muted); font-size: 9px; }
+.cp-small { display: grid; grid-template-columns: repeat(auto-fit, minmax(270px, 1fr)); gap: 10px; align-items: start; }
+.cp-slots { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 8px; margin-top: 8px; }
+.cp-slots h3 { margin: 0 0 4px; color: var(--muted); font-size: 10px; text-transform: uppercase; }
+.cp-slots ul { display: flex; flex-direction: column; gap: 6px; margin: 0; padding: 0; list-style: none; }
+.cp-slots li { display: grid; grid-template-columns: auto minmax(0, 1fr); column-gap: 7px; align-items: center; font-size: 11px; line-height: 1.25; }
+.cp-slots li > :first-child { grid-row: span 3; }
+.cp-slots li small { color: var(--muted); font-size: 10px; white-space: nowrap; }
+.cp-slots li.thin { opacity: .45; }
+.tree-row { display: flex; justify-content: center; gap: 6px; }
+.tree-row span { display: grid; place-items: center; width: 24px; height: 24px; border-radius: 50%; opacity: .35; }
+.tree-row span.on { opacity: 1; box-shadow: 0 0 0 2px var(--acc); }
+.tree-row img { width: 18px; height: 18px; }
+.cp-pill.plain { background: var(--panel2); color: var(--text2); }
+.skill-row > span img { width: 18px; height: 18px; border-radius: 4px; }
+.skill-row > span:has(img) { display: flex; align-items: center; gap: 3px; width: 32px; }
+.sx-levels > div > span:first-child:has(img) { display: flex; align-items: center; justify-content: center; gap: 2px; }
+.sx-levels > div > span:first-child img { width: max(14px, calc(22 * var(--d))); height: max(14px, calc(22 * var(--d))); border-radius: 4px; }
 .cp-cols { display: grid; grid-template-columns: minmax(0, 1fr) 300px; gap: 12px; align-items: start; }
 .cp-cols > div { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
 .cp-table { width: 100%; border-collapse: collapse; border: 1px solid var(--line); background: var(--panel); font-size: 12px; }
@@ -2286,7 +2303,7 @@ button.gd-name:hover { color: var(--acc); }
 .sx-slot.key .sx-rune { width: calc(64 * var(--d)); height: calc(64 * var(--d)); }
 .sx-slot.key img { width: calc(56 * var(--d)); height: calc(56 * var(--d)); }
 .sx-levels { display: flex; flex-direction: column; align-items: center; gap: calc(9 * var(--d)); }
-.sx-levels > div { display: grid; grid-template-columns: calc(20 * var(--d)) repeat(18, minmax(0, calc(27 * var(--d)))); justify-content: center; gap: calc(4 * var(--d)); align-items: center; width: 100%; }
+.sx-levels > div { display: grid; grid-template-columns: max(34px, calc(46 * var(--d))) repeat(18, minmax(0, calc(27 * var(--d)))); justify-content: center; gap: calc(4 * var(--d)); align-items: center; width: 100%; }
 .sx-levels span { display: grid; place-items: center; height: calc(27 * var(--d)); border-radius: calc(5 * var(--d)); font-size: max(10px, calc(12 * var(--d))); font-weight: 700; }
 .sx-levels span:not(:first-child) { background: var(--cell); }
 .sx-levels span.on { background: var(--sx-mine); color: var(--on-acc); }
