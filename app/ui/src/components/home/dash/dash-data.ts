@@ -1,9 +1,9 @@
 // Petites données du tableau de bord : LP d'une partie et illustrations.
-import { splashUrl } from "../../../format";
 import type { Catalog } from "../../../generated/Catalog";
 import type { LpPoint } from "../../../generated/LpPoint";
 import type { MatchSummary } from "../../../generated/MatchSummary";
 import { championImage, ladder } from "../../../profile-format";
+import { ART_KEYS } from "../../collection/format";
 
 const SOLO_QUEUE = 420;
 /** Un relevé plus loin de la partie peut cacher un dodge ou une perte d'inactivité. */
@@ -37,11 +37,16 @@ export function lpDelta(match: MatchSummary, puuid: string, points: readonly LpP
 /** Sigle de la région d'un compte (« euw1 » → « EUW ») ; `null` quand elle est inconnue. */
 export const regionLabel = (region: string | undefined): string | null => region?.replace(/\d+$/, "").toUpperCase() || null;
 
-/** Splash art d'un champion, déduite de son portrait Data Dragon ; `null` sans catalogue. */
-export function splashOf(catalog: Catalog | null, id: number, key: string): string | null {
-  const portrait = championImage(catalog, id, key);
-  return portrait ? splashUrl({ championImage: portrait, championSplash: "" }) : null;
-}
+const art = (kind: "loading" | "centered", catalog: Catalog | null, id: number, key: string): string | null => {
+  const m = /^(https:\/\/ddragon\.leagueoflegends\.com)\/cdn\/[^/]+\/img\/champion\/([A-Za-z0-9]+)\.png$/.exec(championImage(catalog, id, key) ?? "");
+  return m ? `${m[1]}/cdn/img/champion/${kind}/${ART_KEYS[m[2]!] ?? m[2]}_0.jpg` : null;
+};
+
+/** Cadre vertical : le visuel de l'écran de chargement, fait pour montrer le champion debout. */
+export const portraitOf = (catalog: Catalog | null, id: number, key: string) => art("loading", catalog, id, key);
+
+/** Cadre large : la splash recadrée par Riot sur le champion. */
+export const centeredOf = (catalog: Catalog | null, id: number, key: string) => art("centered", catalog, id, key);
 
 /** Année de la saison importée, d'après son début ; `null` tant qu'il est inconnu. */
 export function seasonYear(start: number | undefined): number | null {

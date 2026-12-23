@@ -22,7 +22,7 @@ import { useLinkedSeasons } from "../../season/linked-seasons";
 import { useSeasonStats } from "../../season/useSeasonStats";
 import RoleIcon from "../../tierlist/RoleIcon";
 import Art from "./Art";
-import { inSeason, regionLabel, seasonYear, splashOf } from "./dash-data";
+import { inSeason, regionLabel, seasonYear, centeredOf } from "./dash-data";
 import { championsLine, recentSource, seasonChampions, seasonReason, seasonRoles, seasonSource, usableSeason } from "./dash-season";
 import { SideSkeleton, TilesSkeleton } from "./DashSkeleton";
 import DashMoments from "./DashMoments";
@@ -144,7 +144,7 @@ export default function Dashboard({ profile, catalog, source, meta, onNavigate, 
       <div className="dash-grid">
         <div className="dash-left">
           <section className="dbox dhero" aria-label={t("profile.player")}>
-            {main && <Art className="dbox-art" src={splashOf(catalog, main.championId, championName(null, main.championId, main.championName))} />}
+            {main && <Art className="dbox-art" src={centeredOf(catalog, main.championId, championName(null, main.championId, main.championName))} />}
             <div className="dhero-id">
               <span className="dhero-av">
                 {region && <span className="dhero-region">{region}</span>}

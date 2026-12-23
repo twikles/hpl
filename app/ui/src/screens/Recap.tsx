@@ -7,7 +7,7 @@ import MatchDetail from "../components/match/MatchDetail";
 import type { OpenMatch } from "../components/match/match-data";
 import ScoreChip from "../components/profile/ScoreChip";
 import Art from "../components/home/dash/Art";
-import { splashOf } from "../components/home/dash/dash-data";
+import { centeredOf } from "../components/home/dash/dash-data";
 import EmptyBox from "../components/page/EmptyBox";
 import PageHead from "../components/page/PageHead";
 import { count, initials, nameOr } from "../format";
@@ -281,7 +281,7 @@ export default function Recap({ state, catalog, onSearch, onNavigate }: TabProps
       {head}
       {account && which(t("recap.justFinished", { account: idText(account) }))}
       <section className="card recap-head">
-        {recap.championId !== null && <Art className="dbox-art" src={splashOf(catalog, recap.championId, "")} />}
+        {recap.championId !== null && <Art className="dbox-art" src={centeredOf(catalog, recap.championId, "")} />}
         <GameIcon src={image} fallback={<span className={catalog ? "tl-noimg" : "tl-noimg skel"} aria-hidden="true" />} />
         <div>
           <p className={`recap-result${recap.win ? " win" : ""}`}>{t(result)}</p>

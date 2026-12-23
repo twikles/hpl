@@ -292,8 +292,6 @@ export default function Selection({ state, player, catalog, onNavigate, onChampi
                         <ImportBar
                           last={state.lastImport}
                           blocked={!stats}
-                          autoImport={settings?.autoImport ?? null}
-                          onAutoImport={(autoImport) => save({ autoImport })}
                           importing={importing}
                           failed={importFailed}
                           onImport={onImport}

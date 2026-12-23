@@ -110,8 +110,8 @@ export default function Runes({ state, stats, catalog, kit, onRetry, tools }: Pr
     for (const id of perks) if (!rows.some((r) => r.includes(id))) rows.push([id]);
     return (
       <div className={primary ? "sx-tree primary" : "sx-tree"}>
-        <TreeRow chosen={style} catalog={catalog} icon={icon} />
-        <h4>
+        <TreeRow chosen={style} catalog={catalog} icon={icon} without={primary ? undefined : page.primaryStyleId} />
+        <h4 className="sr-only">
           {!catalog?.runeTrees?.length && <GameIcon src={icon(style)} fallback={null} />}
           {name(style)}
         </h4>
@@ -134,7 +134,7 @@ export default function Runes({ state, stats, catalog, kit, onRetry, tools }: Pr
       <header className="sx-runes-head">
         <h3>{t("runes.title")}</h3>
         <Imported on={state.lastImport?.result.runes === "ok"} />
-        <small>{t("runes.meta", { wr: pct(stats.runes.winRate), share: pct(stats.games ? stats.runes.games / stats.games : 0) })}</small>
+        <small className="sr-only">{t("runes.meta", { wr: pct(stats.runes.winRate), share: pct(stats.games ? stats.runes.games / stats.games : 0) })}</small>
         {tools}
       </header>
       {(stats.fromPreviousPatch || stats.lowData) && (
@@ -152,7 +152,7 @@ export default function Runes({ state, stats, catalog, kit, onRetry, tools }: Pr
         <div>
           {tree(page.subStyleId, page.perkIds.slice(4), false)}
           <div className="sx-shards">
-            <span className="label">{t("runes.shards")}</span>
+            <span className="label sr-only">{t("runes.shards")}</span>
             {SHARD_ROWS.map((row, i) => {
               const chosen = page.shardIds[i];
               // Un fragment pris absent de la grille connue reste visible.

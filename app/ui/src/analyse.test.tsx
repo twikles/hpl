@@ -148,7 +148,7 @@ describe("A6 : l'import n'est dit qu'une fois", () => {
 
   it("tout importé : un badge par bloc, ni bouton ni puces", async () => {
     start(imported("ok"));
-    expect(await screen.findByRole("checkbox", { name: "Import auto au verrouillage" })).toBeInTheDocument();
+    expect(await screen.findByRole("list", { name: "Build principal" })).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Importer runes, sorts et objets" })).toBeNull();
     expect(document.querySelector(".sx-import .part")).toBeNull();
     expect(screen.getAllByText("Importé")).toHaveLength(3);

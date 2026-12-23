@@ -9,7 +9,7 @@ import { championImage, championName, DDRAGON } from "../../profile-format";
 import { fold } from "../tierlist/format";
 
 /** Champions dont les visuels Data Dragon ne suivent pas la casse de la clé. */
-const ART_KEYS: Record<string, string> = { Fiddlesticks: "FiddleSticks" };
+export const ART_KEYS: Record<string, string> = { Fiddlesticks: "FiddleSticks" };
 
 /**
  * Visuel vertical (écran de chargement) sur Data Dragon. La clé du champion vient de l'URL

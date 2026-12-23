@@ -11,7 +11,7 @@ import { LOCALE, t } from "../../i18n";
 import { championName } from "../../profile-format";
 import { isTransient, useRetry } from "../../retry";
 import Art from "../home/dash/Art";
-import { splashOf } from "../home/dash/dash-data";
+import { portraitOf } from "../home/dash/dash-data";
 import { unavailable } from "./Choice";
 import SlowNote, { useSlow } from "./SlowNote";
 
@@ -126,7 +126,7 @@ export default function BanAdvice({ draft, catalog, lane, tier, max, banList, qu
               <span className={c.stats && c.stats.gain >= HOT ? "sx-adv-gain hot" : "sx-adv-gain"}>{c.stats ? signed.format(c.stats.gain) : "—"}</span>
               <span className="sx-adv-art">
                 <span aria-hidden="true">
-                  <Art src={splashOf(catalog, c.id, "")} />
+                  <Art src={portraitOf(catalog, c.id, "")} />
                 </span>
                 {c.mine && <span className="sx-adv-mine">{t("bans.mine")}</span>}
                 <span className="sx-adv-name">{name(c.id)}</span>
