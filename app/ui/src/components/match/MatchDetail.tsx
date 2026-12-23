@@ -6,18 +6,26 @@ import type { RankedEntry } from "../../generated/RankedEntry";
 import type { RiotId } from "../../generated/RiotId";
 import { t, type TKey } from "../../i18n";
 import { csPerMin, duration, kdaRatio, queueName, rankLabel, since, thousands, tierKey } from "../../profile-format";
+import { useBridge } from "../../bridge";
+import KillMatrix from "./KillMatrix";
 import Loadout from "./Loadout";
 import { hasExtended, killParticipation, sideTotals, UNKNOWN, type OpenMatch } from "./match-data";
 import { champOf, ChampFace, nameOfPlayer, ScoreRing, SpellsRunes } from "./parts";
+import { rankQueue, RankNote, type SlotRank } from "./Ranks";
 import Scoreboard, { Compare } from "./Scoreboard";
 import StatMatrix from "./StatMatrix";
+import TimelineGate from "./Timeline";
+import { useOnDemand } from "./useOnDemand";
 
 const TABS = [
   ["scoreboard", "game.tab.scoreboard"],
   ["loadout", "game.tab.loadout"],
   ["details", "game.tab.details"],
+  ["advanced", "game.tab.advanced"],
 ] as const satisfies readonly (readonly [string, TKey])[];
 type View = (typeof TABS)[number][0];
+/** Une partie refermée plus vite que ça ne coûte aucun appel de rang. */
+const RANKS_DELAY_MS = 500;
 const STEP: Partial<Record<string, number>> = { ArrowRight: 1, ArrowLeft: -1 };
 
 interface Props {
@@ -32,16 +40,26 @@ interface Props {
   onPlayer(id: RiotId): void;
 }
 
-/** Détail d'une partie : carte d'en-tête, cinq chiffres, puis trois vues. */
+/** Détail d'une partie : carte d'en-tête, cinq chiffres, puis quatre vues. */
 export default function MatchDetail({ open, catalog, rank, lp, onBack, onPlayer }: Props) {
   const [view, setView] = useState<View>("scoreboard");
   const tabs = useRef<(HTMLButtonElement | null)[]>([]);
   const back = useRef<HTMLButtonElement>(null);
   const { match, scores, puuid } = open;
+  const bridge = useBridge();
+  const timeline = useOnDemand(view === "loadout" || view === "advanced", () => bridge.getMatchTimeline(match.matchId));
+  const ranks = useOnDemand(view === "scoreboard", () => bridge.getMatchRanks(match.matchId), RANKS_DELAY_MS);
   // La ligne cliquée a disparu avec la liste : le focus suit dans le détail.
   useEffect(() => back.current?.focus(), [match.matchId]);
   const p = match.participants.find((x) => x.puuid === puuid);
   if (!p) return null;
+  const queue = rankQueue(match.queueId);
+  // La réponse suit l'ordre des participants ; un joueur non lu n'a rien.
+  const rankOf = (id: string): SlotRank => {
+    const read = ranks.data?.currentRank[match.participants.findIndex((x) => x.puuid === id)];
+    if (read) return read[queue];
+    return id === puuid && rank ? rank : undefined;
+  };
   const score = scores?.find((s) => s.puuid === puuid);
   const win = !match.remake && p.win;
   const result = match.remake ? t("match.remake") : p.win ? t("match.win") : t("match.loss");
@@ -135,11 +153,18 @@ export default function MatchDetail({ open, catalog, rank, lp, onBack, onPlayer 
       </div>
       <div className="gd-panel" role="tabpanel" id="gd-panel" aria-labelledby={`gd-tab-${view}`}>
         {view === "scoreboard" ? (
-          <Scoreboard open={open} catalog={catalog} rank={rank} onPlayer={onPlayer} />
+          <>
+            <RankNote ranks={ranks} queueId={match.queueId} players={match.participants.length} />
+            <Scoreboard open={open} catalog={catalog} rankOf={rankOf} onPlayer={onPlayer} />
+          </>
         ) : view === "loadout" ? (
-          <Loadout open={open} catalog={catalog} />
-        ) : (
+          <Loadout open={open} catalog={catalog} timeline={timeline} />
+        ) : view === "details" ? (
           <StatMatrix open={open} catalog={catalog} />
+        ) : (
+          <TimelineGate timeline={timeline} players={match.participants.length}>
+            {(data) => <KillMatrix open={open} catalog={catalog} data={data} />}
+          </TimelineGate>
         )}
       </div>
     </div>
