@@ -65,6 +65,8 @@ pub struct FakeState {
     pub skin_data: Option<Value>,
     pub skin_lines: Option<Value>,
     pub shop: Option<Value>,
+    /// `GET /lol-champion-mastery/v1/local-player/champion-mastery` (404 without).
+    pub mastery: Option<Value>,
     pub wards: Option<Value>,
     next_page_id: u64,
 }
@@ -157,6 +159,10 @@ impl FakeLcu {
             .route("/lol-game-data/assets/v1/skins.json", get(skin_data))
             .route("/lol-game-data/assets/v1/skinlines.json", get(skin_lines))
             .route("/lol-catalog/v1/items/CHAMPION_SKIN", get(shop))
+            .route(
+                "/lol-champion-mastery/v1/local-player/champion-mastery",
+                get(mastery),
+            )
             .route(
                 "/lol-collections/v1/inventories/{id}/ward-skins",
                 get(ward_skins),
@@ -430,6 +436,10 @@ async fn ward_image(Path(file): Path<String>) -> Response {
 
 async fn skin_lines(State(s): State<Shared>) -> Response {
     body_or_404(lock(&s).skin_lines.clone())
+}
+
+async fn mastery(State(s): State<Shared>) -> Response {
+    body_or_404(lock(&s).mastery.clone())
 }
 
 async fn shop(State(s): State<Shared>) -> Response {

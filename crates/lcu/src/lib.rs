@@ -13,6 +13,7 @@ pub mod gameflow;
 pub mod importer;
 pub mod live_game;
 pub mod local_data;
+pub mod mastery;
 pub mod meta_client;
 pub mod notes;
 pub mod orchestrator;
@@ -34,6 +35,7 @@ pub use end_of_game::{run_recap, LcuRecapSource, RecapSource};
 pub use friends::{FriendError, FriendStore};
 pub use importer::{import_all, import_item_set, import_runes, import_spells, page_title};
 pub use live_game::{LiveGame, LiveGameClient};
+pub use mastery::champion_mastery;
 pub use meta_client::MetaClient;
 pub use notes::{NoteError, NoteStore};
 pub use orchestrator::{
