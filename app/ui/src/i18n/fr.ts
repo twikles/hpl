@@ -1520,4 +1520,8 @@ export const fr = {
   "pro.filterAll": "Tous",
   "pro.filterPro": "Pro",
   "champpage.runeWins": "{rate} victoires",
+  "ladder.pro": "Pro",
+  "ladder.noMatch": "Aucun joueur ne correspond à ces filtres.",
+  "ladder.roleKnown": "Voie connue pour {n} joueurs seulement, d'après les parties collectées.",
+  "ladder.otherRegion": "Pour ouvrir un profil de cette région, change la région dans les réglages.",
 } as const;

@@ -1502,4 +1502,8 @@ export const en: Record<keyof typeof fr, string> = {
   "pro.filterAll": "All",
   "pro.filterPro": "Pro",
   "champpage.runeWins": "{rate} wins",
+  "ladder.pro": "Pro",
+  "ladder.noMatch": "No player matches these filters.",
+  "ladder.roleKnown": "Lane known for {n} players only, from the games collected.",
+  "ladder.otherRegion": "To open a profile of this region, change the region in the settings.",
 };
