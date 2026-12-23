@@ -1,3 +1,4 @@
+import { useTheme } from "./theme-choice";
 import type { SettingsPage } from "./settings-pages";
 import { t } from "./i18n";
 import type { Role } from "./generated/Role";
@@ -211,6 +212,7 @@ function Shell({ initialTab, activity }: { initialTab: Tab; activity: Activity }
     accounts.refresh();
   });
   useMotionLevel(bridge, state?.phase === "inProgress");
+  const [theme, setTheme] = useTheme();
   // Les apparitions en cascade ne jouent qu'à l'ouverture d'un écran : ensuite
   // (tri, filtre, rafraîchissement) les lignes arrivent sans bouger.
   const screenKey = `${tab}:${championId}:${friend?.gameName}:${switches}:${reloads}:${match ? "m" : ""}`;
@@ -255,6 +257,8 @@ function Shell({ initialTab, activity }: { initialTab: Tab; activity: Activity }
     onTab("settings");
   };
   const screenProps = {
+    theme,
+    onTheme: setTheme,
     state,
     player,
     catalog,

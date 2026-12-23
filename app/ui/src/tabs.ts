@@ -1,4 +1,5 @@
 // Registre des onglets : un écran = un fichier + une ligne ici.
+import type { Theme } from "./theme-choice";
 import type { SettingsPage } from "./settings-pages";
 import type { Role } from "./generated/Role";
 import type { ComponentType } from "react";
@@ -57,6 +58,9 @@ export interface TabProps {
   /** Champion dont la page montre l'ARAM (les autres montrent le classé). */
   aramFor?: number | null;
   onAramFor?(championId: number | null): void;
+  /** Affichage sombre ou clair (Réglages). */
+  theme?: Theme;
+  onTheme?(theme: Theme): void;
   /** Ouvre l'onglet OTP des Classements sur ce champion. */
   onOtps?(championId: number): void;
   /** Le menu a demandé mon Lens : le profil l'ouvre puis le dit. */
