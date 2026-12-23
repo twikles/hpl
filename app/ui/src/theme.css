@@ -1087,7 +1087,7 @@ html[data-motion="paused"] *, html[data-motion="paused"] *::before, html[data-mo
 .sidebar .acc-icon { width: 42px; height: 42px; border-radius: 8px; }
 .sidebar .acc-name { font-size: 14px; }
 .acc-rank { font-size: 9.5px; font-weight: 700; color: #5fd19a; text-transform: uppercase; }
-.sidebar .nav-toggle { margin-top: 0; padding: 2px 10px; }
+.sidebar .nav-toggle { margin-top: 0; padding: 2px 10px; min-height: 24px; }
 .collapsed .acc { padding: 0; }
 
 /* ---- Tableau de bord (Accueil) ---- */
@@ -1477,7 +1477,7 @@ img.role-pos { width: 16px; height: 16px; flex: none; filter: grayscale(1) brigh
 .drefresh[aria-disabled="true"] { color: var(--muted); cursor: default; }
 .drefresh[aria-disabled="true"]::before { background: var(--line2); }
 .dashboard .dpills { width: 25.4em; margin-left: 1.7em; padding: 0; border-radius: 1.4em; }
-.dashboard .dpills button { flex: 1; min-height: 2.25em; padding: 0; font-size: 0.86em; }
+.dashboard .dpills button { flex: 1; min-height: max(24px, 2.25em); padding: 0; font-size: 0.86em; }
 .dashboard .dash-count { flex: none; width: 13.4em; min-width: 0; margin-left: 1.5em; font-size: 0.86em; text-align: left; white-space: nowrap; }
 
 .dashboard .dash-grid { min-height: 0; grid-template-columns: minmax(0, 1fr) 22.65vw; grid-template-rows: minmax(0, 1fr); gap: 0.96vw; }
@@ -1794,9 +1794,13 @@ img.role-pos { width: 16px; height: 16px; flex: none; filter: grayscale(1) brigh
 .gd-side .c-score { width: 56px; }
 .gd-side tr.me > * { background: var(--acc-12); }
 .gd-side tr.me > :first-child { box-shadow: inset 3px 0 0 var(--acc); }
+/* Sur la ligne surlignée, le gris discret passe sous 4,5:1. */
+.gd-side tr.me .muted, .gd-side tr.me .gd-under { color: var(--text2); }
 .gd-player { display: flex; align-items: center; gap: 9px; min-width: 0; }
 .gd-id { display: flex; align-items: center; gap: 6px; min-width: 0; }
 .gd-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; padding: 0; border: 0; background: transparent; font-size: 12px; font-weight: 600; text-align: left; }
+/* Cible de 24 px sans changer la mise en page. */
+button.gd-name { padding-block: 4px; margin-block: -4px; }
 button.gd-name:hover { color: var(--acc); }
 .gd-you { padding: 0 6px; border-radius: 6px; background: var(--acc); color: var(--on-acc); font-size: 10px; font-weight: 700; text-transform: uppercase; }
 .gd-two span, .gd-two small { display: block; white-space: nowrap; }
@@ -2498,7 +2502,7 @@ button.gd-name:hover { color: var(--acc); }
 .app .header .topbar-search { height: clamp(28px, 3.05vh, 36px); }
 /* Menu remonté et un peu plus grand ; le pas des éléments ne change pas. */
 .app .sidebar { gap: 1.3em; padding-top: 2.1em; }
-.app .sidebar .nav-title { font-size: 0.86em; }
+.app .sidebar .nav-title { font-size: max(10.5px, 0.86em); }
 .app .sidebar .nav-item { min-height: calc(var(--ui-size) * 3); padding-block: 0.3em; font-size: 1.23em; }
 .body > main.page, .body > main.dashboard { background: var(--page); }
 
@@ -3049,6 +3053,7 @@ button.pch-name:hover { color: var(--acc); }
 /* Colonne étroite (fenêtre de 1280) : sans avatar, icônes plus petites. */
 .pro-source { color: var(--muted); font-size: 10.5px; line-height: 1.5; }
 .pro-url { overflow-wrap: anywhere; user-select: text; }
+.sx-builds .pro-source p { display: inline; margin-right: 6px; }
 @media (max-width: 1100px) {
   .pro:not(.compact) .pro-detail, .pro:not(.compact) .pro-vs { display: none; }
 }
@@ -3271,3 +3276,9 @@ button.pch-name:hover { color: var(--acc); }
 
 /* En cours : voie probable. */
 .live-role { display: inline-flex; align-items: center; gap: 4px; font-size: 11px; color: var(--muted); }
+
+/* Fenêtre basse (1100×700) : le menu se resserre pour garder la carte du compte visible. */
+@media (max-height: 760px) {
+  .app .sidebar { gap: 0.5em; padding-top: 0.8em; }
+  .app .sidebar .nav-item { min-height: calc(var(--ui-size) * 2.5); }
+}
