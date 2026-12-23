@@ -10,6 +10,7 @@ const KEPT = {
   getHome: 60_000,
   getTierlist: FRESH,
   getDuo: FRESH,
+  getDuoPairs: FRESH,
   getLeaderboard: FRESH,
   getRotation: FRESH,
   getPatchChanges: FRESH,

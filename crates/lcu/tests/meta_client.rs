@@ -689,13 +689,15 @@ async fn studio_sends_its_filters_and_an_old_server_is_not_found() {
         .await;
     let c = client(&server.uri(), "k");
     let out = c
-        .studio("cs_15", "tier", Some("mid"), Some("GOLD"), None)
+        .studio("cs_15", "tier", Some("mid"), Some("GOLD"), None, None)
         .await
         .unwrap();
     assert_eq!((out.rows.len(), out.since_ms), (1, Some(5)));
     for (metric, by) in [("elo", "tier"), ("kills", "player")] {
         assert_eq!(
-            c.studio(metric, by, None, None, None).await.unwrap_err(),
+            c.studio(metric, by, None, None, None, None)
+                .await
+                .unwrap_err(),
             ProfileErrorKind::InvalidRiotId,
             "{metric} {by}: nothing sent"
         );
@@ -703,7 +705,7 @@ async fn studio_sends_its_filters_and_an_old_server_is_not_found() {
     let old = MockServer::start().await;
     assert_eq!(
         client(&old.uri(), "k")
-            .studio("kills", "champion", None, None, None)
+            .studio("kills", "champion", None, None, None, None)
             .await
             .unwrap_err(),
         ProfileErrorKind::NotFound

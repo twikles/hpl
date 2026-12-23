@@ -236,6 +236,12 @@ export const sampleSettings = (over: Partial<Settings> = {}): Settings => ({
   hideHovers: false,
   alwaysMatchup: false,
   poolAny: [],
+  overlayDetails: false,
+  overlaySolid: false,
+  overlayOpacity: 0,
+  recordingClipsOnly: false,
+  recordingClipMinutes: 0,
+  recordingQuality: 0,
   hardwareAcceleration: true,
   notifyReadyCheck: true,
   notifyImportDone: true,
@@ -847,6 +853,7 @@ export const sampleDetails = (over: Partial<ChampionDetails> = {}): ChampionDeta
   startItems: [{ value: [1056, 2003, 2003], games: 700, winRate: 0.525 }],
   itemPairs: [{ value: [6655, 4645], games: 300, winRate: 0.55 }],
   itemTriples: [{ value: [6655, 4645, 3089], games: 4, winRate: 0.75 }],
+  completedItems: [],
   itemSlots: [[{ value: 6655, games: 600, winRate: 0.54 }], [{ value: 4645, games: 300, winRate: 0.55 }], [{ value: 3089, games: 100, winRate: 0.6 }]],
   byDuration: [
     { fromMin: 15, games: 100, winRate: 0.48 },
@@ -879,7 +886,7 @@ export const sampleStudio = (over: Partial<StudioResponse> = {}): StudioResponse
     : [row(null, "GOLD", 1200, 6.3), row(null, "DIAMOND", 900, 5.8)];
   return {
     metric: "kills", by, role: null, bracket: by === "tier" ? "ALL" : "DIAMOND", bracketMax: null,
-    patch: "26.10", sinceMs: Date.now() - 6 * 86_400_000, minGames: 30, unit: "count", rows,
+    patch: "26.10", sinceMs: Date.now() - 6 * 86_400_000, minGames: 30, unit: "count", rows, patches: ["26.10"],
     ...over,
   };
 };

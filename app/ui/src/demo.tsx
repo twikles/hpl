@@ -370,6 +370,7 @@ const demo: Bridge = {
   setOverlayEditing: (editing) => wait(100, editing),
   onOverlayEditing: () => () => {},
   dragOverlay: () => wait(0, undefined),
+  getGameFullscreen: () => Promise.resolve(false),
   resetOverlayPosition: () => wait(100, undefined),
   getChampionSynergies: () => wait(200, sampleSynergies()),
   getChampionSouls: () => wait(200, sampleSouls()),
@@ -392,6 +393,7 @@ const demo: Bridge = {
   getProBuilds: (championId) =>
     params.get("pro") === "old" ? Promise.reject("not_found") : wait(250, sampleProBuilds({ championId, ...(params.get("pro") === "empty" ? { games: [] } : {}) })),
   getDuo: () => wait(200, sampleDuo()),
+  getDuoPairs: () => wait(200, sampleDuo()),
   getChampionKit: () => wait(100, sampleKit().map((a) => ({ ...a, image: a.key === "P" ? `${DD}/champion/Ahri.png` : `${DD}/spell/Ahri${a.key}.png` }))),
   getChampionPatches: () => Promise.reject("not_found"),
   // `?duels=slow|none|fail` : chargement, aucune donnée, serveur en erreur.

@@ -32,7 +32,7 @@ interface Line {
   cells: (StudioRow | undefined)[];
 }
 
-type Column = "name" | "games" | "perMinute" | 0 | 1;
+type Column = "name" | "games" | "perMinute" | "blue" | "red" | 0 | 1;
 type Sort = { column: Column; dir: "asc" | "desc" };
 
 interface Props {
@@ -72,11 +72,18 @@ export default function StudioTable({ entry, by, data, query, catalog, onChampio
   const kept = [...lines.values()].filter((l) => l.cells.some(enough));
   const hidden = lines.size - kept.length;
   const perMinute = !pair && kept.some((l) => l.cells[0]?.perMinute != null);
+  // Les deux côtés de la carte, quand le serveur les connaît.
+  const sided = !pair && kept.some((l) => l.cells[0]?.blue || l.cells[0]?.red);
+  const sideOf = (l: Line, side: "blue" | "red") => {
+    const found = l.cells[0]?.[side];
+    return found && found.games >= minGames ? found : undefined;
+  };
 
   const keyOf = (l: Line): number | null => {
     if (sort.column === "name") return l.tier ? TIERS.indexOf(l.tier) : null;
     if (sort.column === "games") return Math.max(...l.cells.map((c) => c?.games ?? 0));
     if (sort.column === "perMinute") return l.cells[0]?.perMinute ?? null;
+    if (sort.column === "blue" || sort.column === "red") return sideOf(l, sort.column)?.value ?? null;
     const cell = l.cells[sort.column];
     return enough(cell) ? cell.value : null;
   };
@@ -146,6 +153,8 @@ export default function StudioTable({ entry, by, data, query, catalog, onChampio
                 ) : (
                   <>
                     {header(0, t("studio.value"))}
+                    {sided && header("blue", t("studio.side.blue"), "num")}
+                    {sided && header("red", t("studio.side.red"), "num")}
                     {perMinute && header("perMinute", t("studio.perMinute"), "num")}
                     {header("games", t("tierlist.col.games"), "num")}
                   </>
@@ -183,6 +192,7 @@ export default function StudioTable({ entry, by, data, query, catalog, onChampio
                         )}
                       </td>
                     ))}
+                    {sided && (["blue", "red"] as const).map((side) => <td key={side} className="num">{sideOf(line, side) ? show(unit, sideOf(line, side)!.value) : "\u2014"}</td>)}
                     {!pair && perMinute && <td className="num">{line.cells[0]?.perMinute != null ? show("count", line.cells[0].perMinute) : "\u2014"}</td>}
                     {!pair && <td className="num">{count(line.cells[0]!.games)}</td>}
                   </tr>

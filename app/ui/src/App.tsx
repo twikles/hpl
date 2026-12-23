@@ -7,6 +7,7 @@ import { BridgeContext, useBridge } from "./bridge";
 import { trackBridge, type Activity } from "./bridge/activity";
 import Backdrop from "./components/Backdrop";
 import Icon from "./components/Icon";
+import FullscreenWarning from "./components/FullscreenWarning";
 import Header from "./components/Header";
 import type { OpenMatch } from "./components/match/match-data";
 import Sidebar from "./components/nav/Sidebar";
@@ -311,6 +312,7 @@ function Shell({ initialTab, activity }: { initialTab: Tab; activity: Activity }
           onMatchups={screenProps.onMatchups}
         />
       </Header>
+      <FullscreenWarning />
       <div className="body" ref={body}>
         <Sidebar
           tab={tab === "champion" && fromSelection ? "selection" : tab}

@@ -56,3 +56,11 @@ html.ov-root #root {
 .ov-edit h1 { font-size: 16px; }
 .ov-edit p { color: var(--text2); font-size: 12px; line-height: 1.5; }
 .ov-edit button { cursor: pointer; }
+
+.ov-solid { background: var(--panel); }
+.ov-unlocked { border: 2px dashed var(--acc); cursor: move; user-select: none; }
+.ov-order { margin: 0; font-weight: 700; text-align: center; }
+.ov-path { list-style: none; margin: 3px 0 0; padding: 0; display: grid; grid-template-columns: repeat(11, 1fr); gap: 1px; max-width: 176px; font-size: 9px; text-align: center; }
+.ov-preview { display: inline-block; margin: 0; padding: 10px; border-radius: 10px; background: linear-gradient(135deg, #24384a, #3b2f4a 55%, #1f3d2e); }
+.ov-preview .ov { margin: 0; }
+.fs-warning { margin: 0; padding: 6px 14px; background: rgba(240, 165, 90, 0.16); border-bottom: 1px solid rgba(240, 165, 90, 0.45); font-size: 12px; text-align: center; }

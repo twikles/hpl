@@ -15,4 +15,9 @@ export type StudioResponse = { metric: StudioMetric, by: StudioBy, role: Role | 
 /**
  * Début de la plus ancienne partie comptée pour cette mesure.
  */
-sinceMs: number | null, minGames: number, unit: StudioUnit, rows: Array<StudioRow>, };
+sinceMs: number | null, minGames: number, unit: StudioUnit, rows: Array<StudioRow>, 
+/**
+ * Patchs que le serveur a, du plus récent au plus ancien ; vide chez un
+ * ancien serveur, qui ne sait pas en choisir un.
+ */
+patches: Array<string>, };

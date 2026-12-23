@@ -83,6 +83,16 @@ pub struct Settings {
     /// défaut.
     #[serde(default)]
     pub overlay_gold_enabled: bool,
+    /// Runes, sorts et ordre des sorts dans le panneau de l'overlay, en plus
+    /// des objets. Désactivé par défaut.
+    #[serde(default)]
+    pub overlay_details: bool,
+    /// Fond de l'overlay opaque ; translucide sinon.
+    #[serde(default)]
+    pub overlay_solid: bool,
+    /// Opacité du fond translucide, en % (0 = 72).
+    #[serde(default)]
+    pub overlay_opacity: u32,
     /// Fenêtre de l'écran de chargement. Désactivée par défaut.
     #[serde(default)]
     pub loading_screen_enabled: bool,
@@ -92,6 +102,15 @@ pub struct Settings {
     /// Enregistrement des parties, sur ce PC. Désactivé par défaut.
     #[serde(default)]
     pub recording_enabled: bool,
+    /// Ne garder que des clips : la partie n'est pas conservée en entier.
+    #[serde(default)]
+    pub recording_clips_only: bool,
+    /// Durée d'un clip en minutes (1 à 5, 0 = 2).
+    #[serde(default)]
+    pub recording_clip_minutes: u32,
+    /// Préréglage de qualité : 0 conseillé, 1 léger, 2 fluide, 3 élevé.
+    #[serde(default)]
+    pub recording_quality: u32,
     /// Place maximale des enregistrements, en Go (0 = 20).
     #[serde(default)]
     pub recording_max_gb: u32,
@@ -431,6 +450,12 @@ impl std::fmt::Debug for Settings {
             .field("hide_hovers", &self.hide_hovers)
             .field("always_matchup", &self.always_matchup)
             .field("pool_any", &self.pool_any)
+            .field("overlay_details", &self.overlay_details)
+            .field("overlay_solid", &self.overlay_solid)
+            .field("overlay_opacity", &self.overlay_opacity)
+            .field("recording_clips_only", &self.recording_clips_only)
+            .field("recording_clip_minutes", &self.recording_clip_minutes)
+            .field("recording_quality", &self.recording_quality)
             .field("hardware_acceleration", &self.hardware_acceleration)
             .finish()
     }
@@ -494,6 +519,12 @@ impl Default for Settings {
             hide_hovers: false,
             always_matchup: false,
             pool_any: BanList::default(),
+            overlay_details: false,
+            overlay_solid: false,
+            overlay_opacity: 0,
+            recording_clips_only: false,
+            recording_clip_minutes: 0,
+            recording_quality: 0,
             hardware_acceleration: true,
         }
     }

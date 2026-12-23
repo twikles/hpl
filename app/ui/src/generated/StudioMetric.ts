@@ -3,4 +3,4 @@
 /**
  * Une mesure du Data Studio. Le nom en requête est [`StudioMetric::as_str`].
  */
-export type StudioMetric = "kills" | "deaths" | "assists" | "cs" | "gold" | "damage" | "damage_taken" | "vision" | "duration" | "win_blue" | "win_red" | "win_early" | "win_late" | "solo_kills" | "time_dead" | "first_blood" | "pentakills" | "control_wards" | "plates" | "skillshots_dodged" | "pings" | "casts_q" | "casts_w" | "casts_e" | "casts_r" | "flash_d" | "flash_f" | "win_flash_d" | "win_flash_f" | "dragons" | "barons" | "cs_15" | "gold_15" | "xp_15";
+export type StudioMetric = "kills" | "deaths" | "assists" | "cs" | "gold" | "damage" | "damage_taken" | "vision" | "duration" | "win_blue" | "win_red" | "win_early" | "win_late" | "solo_kills" | "time_dead" | "first_blood" | "pentakills" | "control_wards" | "plates" | "skillshots_dodged" | "pings" | "casts_q" | "casts_w" | "casts_e" | "casts_r" | "flash_d" | "flash_f" | "win_flash_d" | "win_flash_f" | "dragons" | "barons" | "cs_15" | "gold_15" | "xp_15" | "kda" | "objectives_stolen" | "void_grubs" | "heralds" | "surrender_win" | "surrender_loss" | "ghost_cleanse";

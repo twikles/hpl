@@ -3,6 +3,8 @@
 //! default), the item gold difference per lane, shown as an estimate. Nothing
 //! else is drawn from the running game.
 
+use std::collections::HashMap;
+
 use crate::live_game::{LiveGame, LivePlayer};
 use crate::static_data::StaticData;
 use crate::stats_client::StatsError;
@@ -137,13 +139,45 @@ pub fn overlay_state(
         build,
         matchups: Vec::new(),
         build_hidden: false,
+        ..OverlayState::default()
     }
+}
+
+/// Adds what the detailed panel shows: the build's runes, spells and skill
+/// order. All of it is known before the game; nothing follows the game.
+pub fn add_details(view: &mut OverlayState, data: &StaticData, stats: &ChampionStats) {
+    let mut labels = data.labels_for(stats.champion_id, Some(stats));
+    labels.rune_icons.extend(data.shard_icons());
+    let tile = |id: u32, names: &HashMap<u32, String>, icons: &HashMap<u32, String>| {
+        Some(OverlayItem {
+            id,
+            name: names.get(&id)?.clone(),
+            icon: icons.get(&id)?.clone(),
+            gold: 0,
+        })
+    };
+    let runes = &stats.runes.value;
+    view.runes = runes
+        .perk_ids
+        .iter()
+        .chain(&runes.shard_ids)
+        .filter_map(|&id| tile(id, &labels.rune_names, &labels.rune_icons))
+        .collect();
+    view.spells = stats
+        .spells
+        .value
+        .iter()
+        .filter_map(|&id| tile(id, &labels.spell_names, &labels.spell_icons))
+        .collect();
+    view.skill_order = stats.skill_max_order.to_vec();
+    view.skill_path = stats.skill_path.value.clone();
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
     use crate::live_game::LivePlayer;
+    use hpl_shared::Skill;
     use serde_json::{json, Value};
 
     fn data() -> StaticData {
@@ -218,6 +252,42 @@ mod tests {
             }}),
             &json!({"data": {}}),
         )
+    }
+
+    /// The static panel: the runes, spells and skill order of the pre-game build.
+    #[test]
+    fn the_detailed_panel_adds_runes_spells_and_skill_order() {
+        let data = StaticData::from_json(
+            "16.1.1".into(),
+            &json!({"data": {}}),
+            &json!([{"id": 8100, "key": "Domination", "name": "Domination", "icon": "d.png",
+                "slots": [{"runes": [{"id": 8112, "name": "Électrocution", "icon": "e.png"}]}]}]),
+            &json!({"data": {}}),
+            &json!({"data": {"SummonerFlash": {"key": "4", "name": "Saut éclair",
+                "image": {"full": "SummonerFlash.png"}}}}),
+        );
+        let stats: ChampionStats = serde_json::from_value(json!({
+            "championId": 238, "role": "mid", "patch": "16.1", "fromPreviousPatch": false,
+            "lowData": false, "games": 100, "winRate": 0.5, "pickRate": 0.1, "banRate": 0.0,
+            "runes": {"value": {"primaryStyleId": 8100, "subStyleId": 8200,
+                "perkIds": [8112, 9999], "shardIds": [5008]}, "games": 80, "winRate": 0.5},
+            "spells": {"value": [4, 77], "games": 90, "winRate": 0.5},
+            "startItems": {"value": [], "games": 0, "winRate": 0.0},
+            "coreItems": {"value": [], "games": 0, "winRate": 0.0},
+            "coreTimingsMin": [], "boots": null,
+            "skillPath": {"value": ["Q", "W", "E"], "games": 50, "winRate": 0.5},
+            "skillMaxOrder": ["Q", "E", "W"]
+        }))
+        .unwrap();
+        let mut view = OverlayState::default();
+        add_details(&mut view, &data, &stats);
+        let names = |l: &[OverlayItem]| l.iter().map(|i| i.name.clone()).collect::<Vec<_>>();
+        // What Data Dragon does not know is left out; shards have their own art.
+        assert_eq!(names(&view.runes), ["Électrocution", "Force adaptative"]);
+        assert_eq!(names(&view.spells), ["Saut éclair"]);
+        assert!(view.runes[0].icon.ends_with("e.png"));
+        assert_eq!(view.skill_order, [Skill::Q, Skill::E, Skill::W]);
+        assert_eq!(view.skill_path, [Skill::Q, Skill::W, Skill::E]);
     }
 
     fn pictured() -> StaticData {
