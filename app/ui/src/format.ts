@@ -18,9 +18,9 @@ export const pct = (ratio: number): string => pctFmt.format(ratio);
 /** `18402` → `18 402`. */
 export const count = (n: number): string => intFmt.format(n);
 
-/** Nom connu, sinon `#id` (les labels omettent les ids qu'ils ne savent pas nommer). */
+/** Nom connu, sinon un libellé générique (les labels omettent les ids qu'ils ne savent pas nommer) : jamais un numéro. */
 export function nameOr(names: Record<number, string> | undefined, id: number): string {
-  return names?.[id] ?? `#${id}`;
+  return names?.[id] ?? t("common.unknown");
 }
 
 /**

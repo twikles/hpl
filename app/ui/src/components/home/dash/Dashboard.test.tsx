@@ -208,13 +208,13 @@ describe("tableau de bord", () => {
     expect(screen.queryByRole("region", { name: "Serveur" })).toBeNull();
   });
 
-  it("annonce les overlays comme à venir : ni bouton, ni carte de rotation", async () => {
+  it("la carte Overlay mène au réglage « Overlay en jeu », sans « bientôt »", async () => {
     show();
     await tiles();
-    const card = screen.getByRole("region", { name: "Overlays" });
-    expect(card).toHaveTextContent("Bientôt disponible");
-    expect(within(card).queryByRole("button")).toBeNull();
-    expect(screen.queryByRole("button", { name: "Rotation gratuite" })).toBeNull();
+    const card = screen.getByRole("region", { name: "Overlay en jeu" });
+    expect(card).not.toHaveTextContent("Bientôt");
+    await userEvent.click(within(card).getByRole("button", { name: "Ouvrir le réglage" }));
+    expect(await screen.findByRole("switch", { name: /Overlay en jeu/ })).toBeInTheDocument();
   });
 
   it("peu de parties : la colonne de droite se tasse, « Performance par champion » remonte", async () => {

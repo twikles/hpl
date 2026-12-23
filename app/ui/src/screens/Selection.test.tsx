@@ -111,22 +111,23 @@ describe("Sélection", () => {
     expect(screen.getByText("En attente d'une sélection de champion…")).toBeInTheDocument();
   });
 
-  it("falls back to ids for unnamed runes and items", () => {
+  it("unnamed runes and items: a generic label, never « #id »", () => {
     const labels = sampleLabels();
     delete labels.runeNames[8112];
     delete labels.itemNames[6655];
     renderApp(sampleState({ labels }));
-    expect(screen.getByText("#8112")).toBeInTheDocument();
-    expect(screen.getByText("#6655")).toBeInTheDocument();
+    expect(screen.getAllByText("Inconnu")).toHaveLength(2);
+    expect(document.body).not.toHaveTextContent(/#(8112|6655)/);
   });
 
-  it("shows shard names from the core's labels, #id otherwise", () => {
+  it("shows shard names from the core's labels, a generic one otherwise", () => {
     const labels = sampleLabels();
     delete labels.runeNames[5001];
     renderApp(sampleState({ labels }));
     expect(screen.getByText("Vitesse d'attaque")).toBeInTheDocument();
     expect(screen.getByText("Force adaptative")).toBeInTheDocument();
-    expect(screen.getByText("#5001")).toBeInTheDocument();
+    expect(screen.getByText("Inconnu")).toBeInTheDocument();
+    expect(document.body).not.toHaveTextContent("#5001");
   });
 
   it("flags previous-patch and low-data stats", () => {
