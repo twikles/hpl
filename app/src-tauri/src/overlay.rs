@@ -3,8 +3,8 @@
 //! Rien n'est injecté dans le jeu : en plein écran exclusif elle reste derrière.
 
 use crate::Core;
-use hpl_lcu::{overlay_state, LiveGameClient, StatsClient, StatsSource};
-use hpl_shared::{ChampionStats, GameflowPhase, OverlayState, Role, TierRange};
+use hpl_lcu::{overlay_state, BuildMemo, LiveGameClient, StatsClient, StatsSource};
+use hpl_shared::{GameflowPhase, OverlayState, Role, TierRange};
 use std::sync::Mutex;
 use std::time::Duration;
 use tauri::{
@@ -14,7 +14,6 @@ use tauri::{
 const WINDOW: &str = "overlay";
 const EVENT: &str = "hpl://overlay";
 const POLL: Duration = Duration::from_secs(5);
-const SKILLS_WINDOW: &str = "overlay-skills";
 const WIDTH: f64 = 200.0;
 const HEIGHT: f64 = 300.0;
 
@@ -46,27 +45,6 @@ fn panel_area(screen_width: f64) -> Area {
     }
 }
 
-/// Fenêtre posée sur les quatre sorts Q W E R : quatre colonnes, les icônes en
-/// bas, la flèche au-dessus. Proportions du HUD par défaut estimées sur la
-/// hauteur de l'écran (non vérifiées en jeu) : les réglages les corrigent.
-fn skills_area(screen: (f64, f64), dx: i32, dy: i32, scale: u32) -> Area {
-    let (screen_width, screen_height) = screen;
-    let scale = if scale == 0 {
-        1.0
-    } else {
-        f64::from(scale.clamp(50, 200)) / 100.0
-    };
-    let pitch = screen_height * 0.047 * scale;
-    let first_center = screen_width / 2.0 - screen_height * 0.135 * scale;
-    let icons_center = screen_height - screen_height * 0.085 * scale;
-    Area {
-        x: first_center - pitch / 2.0 + f64::from(dx),
-        y: icons_center - pitch * 1.5 + f64::from(dy),
-        width: pitch * 4.0,
-        height: pitch * 2.0,
-    }
-}
-
 fn screen_size(app: &AppHandle) -> tauri::Result<(f64, f64)> {
     Ok(app.primary_monitor()?.map_or((1920.0, 1080.0), |m| {
         let size = m.size().to_logical::<f64>(m.scale_factor());
@@ -94,32 +72,24 @@ fn show(app: &AppHandle, label: &str, kind: &str, area: Area) -> tauri::Result<(
         .focusable(false)
         .resizable(false)
         .build()?;
-    window.set_ignore_cursor_events(true)
+    // Sans clics traversants, la fenêtre avalerait ceux du jeu : on la ferme.
+    if let Err(e) = window.set_ignore_cursor_events(true) {
+        let _ = window.destroy();
+        return Err(e);
+    }
+    Ok(())
 }
 
 fn open(app: &AppHandle) -> tauri::Result<()> {
     let screen = screen_size(app)?;
-    let (dx, dy, scale) = {
-        let core = app.state::<Core>();
-        let s = core.settings.read().unwrap_or_else(|e| e.into_inner());
-        (s.overlay_skill_x, s.overlay_skill_y, s.overlay_skill_scale)
-    };
-    show(app, WINDOW, "panel", panel_area(screen.0))?;
-    show(
-        app,
-        SKILLS_WINDOW,
-        "skills",
-        skills_area(screen, dx, dy, scale),
-    )
+    show(app, WINDOW, "panel", panel_area(screen.0))
 }
 
 fn close(app: &AppHandle) {
-    for label in [WINDOW, SKILLS_WINDOW] {
-        if let Some(window) = app.get_webview_window(label) {
-            // `destroy` : pas de `CloseRequested`, réservé à la fenêtre principale.
-            if let Err(e) = window.destroy() {
-                tracing::warn!("fermeture de l'overlay : {e}");
-            }
+    if let Some(window) = app.get_webview_window(WINDOW) {
+        // `destroy` : pas de `CloseRequested`, réservé à la fenêtre principale.
+        if let Err(e) = window.destroy() {
+            tracing::warn!("fermeture de l'overlay : {e}");
         }
     }
 }
@@ -138,11 +108,11 @@ pub fn spawn(app: AppHandle) {
             }
         };
         let stats_client = StatsClient::new(app.state::<Core>().settings.clone());
-        // Build déjà lu pour ce champion et ce rôle.
-        let mut build: Option<(u32, Option<Role>, ChampionStats)> = None;
+        // Build déjà demandé pour ce champion, ce rôle et cette tranche.
+        let mut build = BuildMemo::default();
         loop {
             tokio::time::sleep(POLL).await;
-            let (enabled, in_game, bracket, data) = {
+            let (enabled, in_game, bracket) = {
                 let core = app.state::<Core>();
                 let enabled = core
                     .settings
@@ -154,37 +124,31 @@ pub fn spawn(app: AppHandle) {
                     min: state.bracket,
                     max: state.bracket_max,
                 };
-                let in_game = state.phase == GameflowPhase::InProgress;
-                drop(state);
-                let data = core.static_data.borrow().clone();
-                (enabled, in_game, bracket, data)
+                (enabled, state.phase == GameflowPhase::InProgress, bracket)
             };
-            let game = if enabled && in_game {
-                client.read().await
-            } else {
-                build = None;
-                None
-            };
-            let Some(game) = game else {
+            // Réglage désactivé ou hors partie : rien n'est lu ni copié.
+            if !(enabled && in_game) {
+                build.clear();
+                close(&app);
+                continue;
+            }
+            let Some(game) = client.read().await else {
                 close(&app);
                 continue;
             };
+            let data = app.state::<Core>().static_data.borrow().clone();
             let champion = data.champion_id_by_key(&game.me.champion_key);
             let role = role_of(&game.me.position);
             if let Some(champion) = champion {
-                if !matches!(&build, Some((c, r, _)) if *c == champion && *r == role) {
-                    match stats_client.stats(champion, role, bracket).await {
-                        Ok(s) => build = Some((champion, role, s)),
-                        // Sans build, les contres restent affichés ; nouvel essai ensuite.
-                        Err(e) => tracing::debug!("overlay, build indisponible : {e}"),
+                if build.needs(champion, role, bracket) {
+                    let answer = stats_client.stats(champion, role, bracket).await;
+                    if let Err(e) = &answer {
+                        tracing::debug!("overlay, build indisponible : {e}");
                     }
+                    build.answer(champion, role, bracket, answer);
                 }
             }
-            let stats = build
-                .as_ref()
-                .filter(|(c, _, _)| Some(*c) == champion)
-                .map(|(_, _, s)| s);
-            let view = overlay_state(&game, &data, stats);
+            let view = overlay_state(&game, &data, build.stats());
             *app.state::<Latest>()
                 .0
                 .lock()
@@ -193,26 +157,9 @@ pub fn spawn(app: AppHandle) {
                 tracing::warn!("ouverture de l'overlay : {e}");
                 continue;
             }
-            for label in [WINDOW, SKILLS_WINDOW] {
-                if let Err(e) = app.emit_to(label, EVENT, &view) {
-                    tracing::warn!("émission de {EVENT} impossible : {e}");
-                }
+            if let Err(e) = app.emit_to(WINDOW, EVENT, &view) {
+                tracing::warn!("émission de {EVENT} impossible : {e}");
             }
         }
     });
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn skill_window_stays_at_the_bottom_and_follows_the_settings() {
-        let base = skills_area((1920.0, 1080.0), 0, 0, 0);
-        assert!(base.x > 0.0 && base.x + base.width < 1920.0);
-        assert!(base.y + base.height < 1080.0 && base.y > 800.0);
-        let moved = skills_area((1920.0, 1080.0), 10, -5, 100);
-        assert_eq!((moved.x, moved.y), (base.x + 10.0, base.y - 5.0));
-        assert!(skills_area((1920.0, 1080.0), 0, 0, 150).width > base.width);
-    }
 }
