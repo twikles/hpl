@@ -272,21 +272,25 @@ async fn temporary_pages_do_not_count_as_taken_slots() {
 }
 
 #[tokio::test]
-async fn errors_instead_of_deleting_when_current_page_not_editable() {
+async fn replaces_the_oldest_page_when_a_preset_is_selected_and_slots_are_full() {
     let fake = FakeLcu::start().await;
     {
         let mut st = fake.state.lock().unwrap();
         st.owned_page_count = 2;
         let mut preset = page(2, "Preset", true);
         preset["isEditable"] = json!(false);
-        st.pages = vec![page(1, "A", false), page(3, "C", false), preset];
+        let mut recent = page(1, "A", false);
+        recent["lastModified"] = json!(200);
+        let mut old = page(3, "C", false);
+        old["lastModified"] = json!(100);
+        st.pages = vec![recent, old, preset];
     }
     let lcu = LcuClient::new(&fake.creds);
-    let err = import_runes(&lcu, "HPL · Ahri Mid", &rune_page())
+    import_runes(&lcu, "HPL · Ahri Mid", &rune_page())
         .await
-        .unwrap_err();
-    assert!(matches!(err, LcuError::Import(_)), "{err:?}");
-    assert_eq!(names(&fake), vec!["A", "C", "Preset"]);
+        .unwrap();
+    assert_eq!(names(&fake), vec!["A", "HPL · Ahri Mid", "Preset"]);
+    assert!(fake.state.lock().unwrap().deleted_page_ids.is_empty());
     fake.stop().await;
 }
 
