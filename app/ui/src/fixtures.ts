@@ -222,6 +222,7 @@ export const sampleSettings = (over: Partial<Settings> = {}): Settings => ({
   notifications: true,
   closeToTray: true,
   overlayEnabled: false,
+  overlayGoldEnabled: false,
   loadingScreenEnabled: false,
   championPool: { top: [], jungle: [], mid: [], adc: [], support: [] },
   banList: [],

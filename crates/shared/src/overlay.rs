@@ -1,8 +1,10 @@
-//! Contenu de l'overlay en jeu : le build connu avant la partie, rien de plus
-//! (règles Riot : ni conclusion tirée de la partie, ni décision dictée).
+//! Contenu de l'overlay en jeu : le build connu avant la partie et, sur
+//! réglage à part, l'écart d'or par voie estimé sur les objets. Rien d'autre.
 
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
+
+use crate::Role;
 
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Eq, TS)]
 #[serde(rename_all = "camelCase")]
@@ -15,6 +17,22 @@ pub struct OverlayItem {
     pub gold: u32,
 }
 
+/// Écart de valeur d'objets entre les deux joueurs d'une voie.
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Eq, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export, export_to = "../../../app/ui/src/generated/")]
+pub struct OverlayMatchup {
+    pub role: Role,
+    pub ally_name: String,
+    pub ally_icon: String,
+    pub enemy_name: String,
+    pub enemy_icon: String,
+    /// Positif : l'allié a plus d'or en objets. Une estimation : le jeu ne
+    /// donne pas l'or non dépensé des autres joueurs.
+    pub diff: i32,
+    pub mine: bool,
+}
+
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Eq, Default, TS)]
 #[serde(rename_all = "camelCase")]
 #[ts(export, export_to = "../../../app/ui/src/generated/")]
@@ -23,4 +41,12 @@ pub struct OverlayState {
     /// Objets de départ, puis cœur et bottes, d'après les stats du serveur.
     pub start: Vec<OverlayItem>,
     pub build: Vec<OverlayItem>,
+    /// Écart d'or par voie ; vide tant que son réglage est coupé.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    #[ts(as = "Option<Vec<OverlayMatchup>>", optional)]
+    pub matchups: Vec<OverlayMatchup>,
+    /// Le build est coupé : seul l'écart d'or se montre.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    #[ts(as = "Option<bool>", optional)]
+    pub build_hidden: bool,
 }
