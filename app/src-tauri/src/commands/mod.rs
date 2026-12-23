@@ -5,5 +5,6 @@
 pub mod meta;
 pub mod player;
 pub mod recap;
+pub mod report;
 pub mod selection;
 pub mod settings;

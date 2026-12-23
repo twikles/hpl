@@ -7,6 +7,9 @@ export interface Activity {
   subscribe(listener: () => void): () => void;
 }
 
+/** Faits en coulisse : la barre de chargement ne s'allume pas pour eux. */
+const QUIET: PropertyKey[] = ["checkServer", "reportUiError"];
+
 /** Les abonnements (`on…`) rendent une fonction, pas une promesse : ils ne comptent pas. */
 export function trackBridge(base: Bridge): Activity {
   let waiting = 0;
@@ -19,7 +22,7 @@ export function trackBridge(base: Bridge): Activity {
   const bridge = new Proxy(base, {
     get(target, prop) {
       const value = Reflect.get(target, prop);
-      if (typeof value !== "function") return value;
+      if (typeof value !== "function" || QUIET.includes(prop)) return typeof value === "function" ? value.bind(target) : value;
       let call = wrapped.get(prop);
       if (!call) {
         // Relu à chaque appel : un test peut remplacer la méthode.

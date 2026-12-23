@@ -3136,3 +3136,25 @@ button.pch-name:hover { color: var(--acc); }
 .sx-center .sx-shard-row .sx-rune img { width: max(14px, calc(22 * var(--d))); height: max(14px, calc(22 * var(--d))); }
 .sx-grid > .sx-main { gap: 0; padding: 0; }
 .sx-main > .banner { margin: 6px 12px 0; }
+
+/* État de HPL (serveur, client League) et « Signaler un problème ». */
+.hstat { position: relative; flex: none; }
+.hstat-btn { display: flex; align-items: center; justify-content: center; gap: 6px; min-width: 26px; height: 26px; padding: 0 8px; border: 1px solid transparent; border-radius: 8px; background: transparent; color: var(--text2); font-size: 11px; white-space: nowrap; }
+.hstat-btn:hover, .hstat-btn[aria-expanded="true"] { background: var(--acc-12); color: var(--text); }
+.hstat-btn.bad { border-color: var(--loss-line); background: var(--loss-bg); color: var(--text); }
+.hstat-dot { width: 8px; height: 8px; border: 1.5px solid var(--muted); border-radius: 50%; }
+.hstat-dot.ok { border-color: var(--acc); background: var(--acc); }
+.hstat-panel { position: absolute; right: 0; top: calc(100% + 6px); z-index: 30; width: 280px; display: flex; flex-direction: column; align-items: flex-start; gap: 6px; padding: 14px; border: 1px solid var(--line2); border-radius: 12px; background: var(--panel2); box-shadow: var(--shadow); text-align: left; }
+.hstat-panel h2 { font-size: 11px; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); }
+.hstat-panel p { font-size: 12px; line-height: 1.45; color: var(--text); }
+.hstat-actions { display: flex; gap: 6px; flex-wrap: wrap; }
+.hstat-report { margin-top: 8px; }
+.report-veil { position: fixed; inset: 0; z-index: 100; display: grid; place-items: center; padding: 20px; background: var(--bg-72); }
+.report { width: min(420px, 100%); max-height: 100%; overflow-y: auto; display: flex; flex-direction: column; gap: 10px; padding: 18px; border: 1px solid var(--line2); border-radius: 14px; background: var(--panel); box-shadow: var(--shadow); font-size: 13px; text-align: left; }
+.report header { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.report h2 { font-size: 15px; }
+.report textarea { width: 100%; max-width: none; height: auto; padding: 8px 10px; resize: vertical; font-size: 13px; line-height: 1.45; }
+.report-note { font-size: 11px; line-height: 1.45; color: var(--muted); }
+.report > .st-btn { align-self: flex-end; }
+.hstat-panel .st-btn { height: 28px; padding: 0 10px; border: 1px solid var(--line2); border-radius: 8px; background: var(--panel); color: var(--text); font-size: 12px; }
+.hstat-panel .st-btn:hover { border-color: var(--field-line); }

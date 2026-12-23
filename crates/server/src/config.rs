@@ -68,6 +68,9 @@ pub struct Config {
     /// Part of the crawler's Riot calls spent on ARAM and Flex
     /// (`MODES_SHARE_PERCENT`, 0 = off, 20 at most).
     pub modes_share_percent: u32,
+    /// Folder of the apps' problem reports (`REPORTS_DIR`, default `reports`
+    /// beside `DB_PATH`; empty = none are kept).
+    pub reports_dir: String,
 }
 
 impl std::fmt::Debug for Config {
@@ -100,6 +103,7 @@ impl std::fmt::Debug for Config {
             .field("season_max_players", &self.season_max_players)
             .field("season_max_games", &self.season_max_games)
             .field("modes_share_percent", &self.modes_share_percent)
+            .field("reports_dir", &self.reports_dir)
             .finish()
     }
 }
@@ -143,6 +147,15 @@ fn beside(db_path: &str) -> String {
         }
         None => format!("{db_path}-kr"),
     }
+}
+
+/// `/data/hpl.db` → `/data/reports`; nothing for a database in memory.
+fn reports_beside(db_path: &str) -> String {
+    if db_path == ":memory:" {
+        return String::new();
+    }
+    let folder = db_path.rfind('/').map_or("", |i| &db_path[..=i]);
+    format!("{folder}reports")
 }
 
 /// 2026-01-08 (patch 26.1) as `YYYY-MM-DD`.
@@ -249,7 +262,9 @@ impl Config {
             })
             .unwrap_or_default();
         let db_path = text(env, "DB_PATH", "/data/hpl.db");
+        let reports_dir = text(env, "REPORTS_DIR", &reports_beside(&db_path));
         Ok(Config {
+            reports_dir,
             kr_enabled: boolean(env, "KR_ENABLED", true)?,
             kr_crawler_enabled: boolean(env, "KR_CRAWLER_ENABLED", true)?,
             kr_db_path: text(env, "KR_DB_PATH", &beside(&db_path)),
@@ -315,6 +330,19 @@ mod tests {
     fn missing_key_is_error() {
         let err = Config::from_env_map(&HashMap::new()).unwrap_err();
         assert!(matches!(err, ConfigError::Missing("RIOT_API_KEY")));
+    }
+
+    #[test]
+    fn reports_sit_beside_the_database_unless_told_otherwise() {
+        let dir = |pairs: &[(&str, &str)]| {
+            let mut all = vec![("RIOT_API_KEY", "k")];
+            all.extend_from_slice(pairs);
+            Config::from_env_map(&env(&all)).unwrap().reports_dir
+        };
+        assert_eq!(dir(&[]), "/data/reports");
+        assert_eq!(dir(&[("DB_PATH", "hpl.db")]), "reports");
+        assert_eq!(dir(&[("DB_PATH", ":memory:")]), "");
+        assert_eq!(dir(&[("REPORTS_DIR", "/srv/r")]), "/srv/r");
     }
 
     #[test]

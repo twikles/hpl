@@ -11,6 +11,7 @@ mod open;
 mod player;
 mod pros;
 mod region;
+mod reports;
 mod season;
 mod stats;
 mod studio;
@@ -33,6 +34,7 @@ use crate::crawler::crawler::CrawlCounters;
 use crate::db::{DbError, Repo};
 use crate::ddragon::DDragon;
 use crate::player::service::PlayerQueries;
+use crate::reports::{ReportLimits, ReportStore};
 use crate::riot::rate_limiter::RateLimiter;
 use crate::rotation::RotationQueries;
 
@@ -100,9 +102,20 @@ pub fn router_with(deps: AppDeps, korea: Option<AppDeps>) -> Router {
     // The same routes without the outer checks: those run once, before the
     // region is chosen, so keyless callers have one budget for both regions.
     let pros = pros::Pros::new(&deps, korea.as_ref());
-    let korea = korea.map(|k| routes().layer(Extension(pros.clone())).with_state(k));
+    // One store: reports are not per region.
+    let store = Arc::new(ReportStore::new(
+        &deps.cfg.reports_dir,
+        ReportLimits::default(),
+    ));
+    let korea = korea.map(|k| {
+        routes()
+            .layer(Extension(pros.clone()))
+            .layer(Extension(store.clone()))
+            .with_state(k)
+    });
     let v1 = routes()
         .layer(Extension(pros))
+        .layer(Extension(store))
         .route_layer(middleware::from_fn_with_state(korea, region::switch))
         .route_layer(middleware::from_fn_with_state(
             (deps.clone(), gates),
@@ -131,6 +144,7 @@ fn routes() -> Router<AppDeps> {
         .merge(season::routes())
         .merge(studio::routes())
         .merge(pros::routes())
+        .merge(reports::routes())
 }
 
 /// Equality that takes the same time whatever the position of the first

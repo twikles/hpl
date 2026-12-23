@@ -18,6 +18,7 @@ pub mod otp;
 pub mod patch_diff;
 pub mod player;
 pub mod pros;
+pub mod reports;
 pub mod riot;
 pub mod rotation;
 pub mod season;
