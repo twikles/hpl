@@ -15,7 +15,7 @@ use hpl_server::riot::rate_limiter::{Priority, RateLimiter};
 use hpl_server::rotation::RotationService;
 use hpl_server::season::{Season, SeasonSettings};
 use hpl_server::types::BuildRow;
-use hpl_shared::{CrawlerStatus, Role, Skill, Tier};
+use hpl_shared::{CrawlerStatus, GameMode, Role, Skill, Tier};
 use http_body_util::BodyExt;
 use serde_json::{json, Value};
 use tower::ServiceExt;
@@ -2113,4 +2113,136 @@ async fn widened_matchups_answer_without_any_game_in_the_bracket() {
     assert_eq!(v["matchups"][0]["step"], "allRanks");
     let (st, _) = get(&app, "/v1/champion/777/matchups?widen=1", None).await;
     assert_eq!(st, StatusCode::NOT_FOUND);
+}
+
+fn mode_game(patch: &str, n: usize, role: Option<Role>) -> hpl_server::modes::ModeMatch {
+    hpl_server::modes::ModeMatch {
+        patch: patch.into(),
+        created: 1_700_000_000_000 + n as i64,
+        players: Some(vec![hpl_server::modes::ModePlayer {
+            champion_id: 22,
+            role,
+            win: n.is_multiple_of(4),
+            pentas: u32::from(n == 0),
+            items: vec![6672],
+            keystone: Some(8008),
+            spells: Some((4, 32)),
+        }]),
+    }
+}
+
+#[tokio::test]
+async fn mode_routes_count_their_queue_and_never_fall_back_to_solo() {
+    let app = app_with("26.10.1", &[], 40, |repo| {
+        seed(repo, "26.10", 22, Role::Adc, 60);
+        for n in 0..40 {
+            repo.record_mode_match(
+                &format!("A{n}"),
+                GameMode::Aram,
+                &mode_game("26.10", n, None),
+            )
+            .unwrap();
+        }
+    })
+    .await;
+
+    let (st, v) = get(&app, "/v1/modes/aram/tierlist?role=adc", None).await;
+    assert_eq!(st, StatusCode::OK);
+    assert_eq!(
+        v,
+        json!({
+            "mode": "aram", "patch": "26.10", "role": null, "matches": 40,
+            "sinceMs": 1_700_000_000_000_i64, "minGames": 40,
+            "champions": [
+                {"championId": 22, "games": 40, "wins": 10, "presence": 1.0, "pentas": 1}
+            ]
+        })
+    );
+
+    let (st, v) = get(&app, "/v1/modes/aram/champion/22", None).await;
+    assert_eq!(st, StatusCode::OK);
+    assert_eq!((&v["games"], &v["wins"]), (&json!(40), &json!(10)));
+    assert_eq!(v["lowData"], json!(false));
+    assert_eq!(v["minChoiceGames"], json!(30));
+    assert_eq!(
+        v["finalItems"],
+        json!([{"ids": [6672], "games": 40, "wins": 10}])
+    );
+    assert_eq!(v["keystones"][0]["ids"], json!([8008]));
+    assert_eq!(v["spells"][0]["ids"], json!([4, 32]));
+
+    // A queue with no game: empty, whatever solo holds for this champion.
+    let (st, v) = get(&app, "/v1/modes/flex/tierlist", None).await;
+    assert_eq!(st, StatusCode::OK);
+    assert_eq!(
+        (&v["matches"], &v["champions"], &v["sinceMs"]),
+        (&json!(0), &json!([]), &Value::Null)
+    );
+    let (st, v) = get(&app, "/v1/modes/flex/champion/22?role=adc", None).await;
+    assert_eq!(st, StatusCode::OK);
+    assert_eq!((&v["games"], &v["lowData"]), (&json!(0), &json!(true)));
+    assert_eq!(v["finalItems"], json!([]));
+
+    for bad in [
+        "/v1/modes/arena/tierlist",
+        "/v1/modes/flex/tierlist?role=feeder",
+        "/v1/modes/aram/champion/0",
+        "/v1/modes/aram/champion/x",
+    ] {
+        assert_eq!(
+            get(&app, bad, None).await.0,
+            StatusCode::BAD_REQUEST,
+            "{bad}"
+        );
+    }
+}
+
+#[tokio::test]
+async fn flex_is_filtered_by_role_and_champions_under_the_threshold_are_left_out() {
+    let app = app_with("26.10.1", &[], 40, |repo| {
+        for n in 0..50 {
+            let role = if n < 45 { Role::Adc } else { Role::Mid };
+            repo.record_mode_match(
+                &format!("F{n}"),
+                GameMode::Flex,
+                &mode_game("26.10", n, Some(role)),
+            )
+            .unwrap();
+        }
+    })
+    .await;
+    let (_, v) = get(&app, "/v1/modes/flex/tierlist?role=adc", None).await;
+    assert_eq!(v["role"], json!("adc"));
+    assert_eq!(v["champions"][0]["games"], json!(45));
+    assert_eq!(v["champions"][0]["presence"], json!(0.9));
+    let (_, v) = get(&app, "/v1/modes/flex/tierlist?role=mid", None).await;
+    assert_eq!(v["champions"], json!([]));
+    let (_, v) = get(&app, "/v1/modes/flex/champion/22?role=mid", None).await;
+    assert_eq!((&v["games"], &v["lowData"]), (&json!(5), &json!(true)));
+    assert_eq!(v["keystones"], json!([]), "under 30 games");
+}
+
+#[tokio::test]
+async fn meta_shows_the_mode_share_and_calls_to_key_holders_only() {
+    let app = app_with("26.10.1", &[], 40, |_| {}).await;
+    let (_, v) = get(&app, "/v1/meta", None).await;
+    assert_eq!(
+        v["modes"],
+        json!({"sharePercent": 10, "aramCalls": 0, "flexCalls": 0})
+    );
+
+    let server = MockServer::start().await;
+    let (app, _) = app_env(
+        &server,
+        "26.10.1",
+        &["secreT"],
+        40,
+        &[("OPEN_ACCESS", "true"), ("MODES_SHARE_PERCENT", "5")],
+        |_| {},
+    )
+    .await;
+    let (_, v) = get(&app, "/v1/meta", None).await;
+    assert!(v.get("modes").is_none(), "{v}");
+    let (_, v) = get(&app, "/v1/meta", Some("secreT")).await;
+    assert_eq!(v["modes"]["sharePercent"], json!(5));
 }

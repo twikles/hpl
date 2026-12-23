@@ -10,7 +10,7 @@ use axum::response::{IntoResponse, Response};
 use axum::routing::get;
 use axum::{Json, Router};
 use hpl_shared::{
-    Bracket, CallsPerUsage, ChampionStats, CrawlerInfo, CrawlerStatus, MetaResponse,
+    Bracket, CallsPerUsage, ChampionStats, CrawlerInfo, CrawlerStatus, MetaResponse, ModesInfo,
     PendingPlayers, Role, Tier, TierRange, BRACKETS,
 };
 use serde_json::json;
@@ -324,7 +324,7 @@ async fn meta(State(deps): State<AppDeps>) -> Result<Json<MetaResponse>, ApiErro
             patch,
             region,
             crawler: counters.info(&repo)?,
-            modes: None,
+            modes: counters.modes(),
         }))
     })
     .await?
@@ -338,6 +338,7 @@ pub(super) struct CrawlSnapshot {
     players_crawled: u64,
     matches_stored: u64,
     matches_skipped: u64,
+    modes: ModesInfo,
     /// Keyless caller: the health of the crawler only, none of its counters.
     guest: bool,
 }
@@ -351,8 +352,21 @@ impl CrawlSnapshot {
             players_crawled,
             matches_stored,
             matches_skipped,
+            modes: {
+                let (aram_calls, flex_calls) = deps.crawl_counters.mode_calls();
+                ModesInfo {
+                    share_percent: deps.cfg.modes_share_percent,
+                    aram_calls,
+                    flex_calls,
+                }
+            },
             guest: crate::guest::current().is_some(),
         }
+    }
+
+    /// ARAM and Flex collection, for key holders only.
+    pub(super) fn modes(&self) -> Option<ModesInfo> {
+        (!self.guest).then_some(self.modes)
     }
 
     pub(super) fn info(&self, repo: &Repo) -> Result<CrawlerInfo, crate::db::DbError> {

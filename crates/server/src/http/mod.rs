@@ -6,6 +6,7 @@ mod guard;
 mod ladder;
 mod live;
 mod meta;
+mod modes;
 mod open;
 mod player;
 mod season;
@@ -92,6 +93,7 @@ pub fn router(deps: AppDeps) -> Router {
     let v1 = Router::new()
         .merge(stats::routes())
         .merge(meta::routes())
+        .merge(modes::routes())
         .merge(champion::routes())
         .merge(ladder::routes())
         .merge(live::routes())
