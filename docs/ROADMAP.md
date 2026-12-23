@@ -11,7 +11,52 @@ Mode d'exécution : agents Sonnet par tâche, relus et coordonnés par l'archite
 [`AGENTS.md`](AGENTS.md). Chaque phase livrée part en Release (`vX.Y.Z`) et est proposée
 par la mise à jour auto.
 
-## Ce qui est livré (v0.3.0, dans `main`)
+## Où on en est (mis à jour le 23/12, version 0.24.1)
+
+Ce tableau est tenu à jour à chaque publication. Le détail des tâches est plus bas.
+🟢 fait · 🔵 en cours · ⚪ à faire · 🟠 attend une décision ou une action
+
+### 🔵 En cours
+
+| Lot | Contenu |
+|---|---|
+| Revue de l'appli | Échecs muets, réessais, délais, écritures dans le client LoL |
+| Revue du serveur | Requêtes lentes, blocages, coupure à chaque mise à jour |
+
+### ⚪ Ensuite, dans l'ordre
+
+| # | Lot | Contenu | Tâches liées |
+|---|---|---|---|
+| 1 | Essais sur de vrais PC | Fenêtre sans cadre, images de wards, import des runes | |
+| 2 | Détail d'une partie | Matrice des kills, ordre d'achat minuté | P5-11 |
+| 3 | Data Studio, Lens | Écrans d'analyse du relevé | |
+| 4 | Classements communauté, Regarder | | P9-03, P9-04 |
+| 5 | Autres modes | ARAM, Arena, Flex | P8-01 à P8-04, P4-10 |
+
+### ⚪ En dernier
+
+| Lot | Contenu | Tâches liées |
+|---|---|---|
+| Pros | Suivi des joueurs professionnels et de leurs builds | P11-01 |
+| Vidéo | Enregistrements et clips | P11-02 |
+| Overlays | Écran de chargement et en jeu, dans les limites de Riot | P11-04 |
+
+### 🟠 Attend Antho
+
+| Sujet | Ce qu'il faut |
+|---|---|
+| Pros | La liste de leurs Riot ID |
+| Clé de production Riot | Déposer la demande ([texte prêt](riot-production-key.md)), mettre la page en ligne |
+
+### 🟢 Fait
+
+Sélection avec import runes / sorts / objets · Tableau de bord · Profil, historique, détail d'une
+partie, Récap · Tier list, page champion, Matchups · Classements · Collection (skins et wards) ·
+Recherche, réglages · Accès public au serveur sans clé · Présentation façon DPM.
+
+---
+
+## Première version (v0.3.0)
 
 - [x] Détection de la sélection, import auto runes / sorts / set d'objets, bouton « Réimporter »
 - [x] Serveur de stats maison : crawl **en continu** de l'API Riot (EUW1, solo/duo 420, tous rangs), interface Lavande
@@ -165,7 +210,7 @@ Seuils : `MIN_GAMES` (100) par champion/rôle ; 50 pour afficher une paire de ma
 - [ ] **P5-12 Défis** — lol-challenges-v1 player-data (**à vérifier** sur clé perso). M. Riot 1.
 - [ ] **P5-13 Bilan par patch / saison** — sur un an de parties stockées (rang de fin de saison = dernier relevé `lp_snapshots`). **Dép.** : P2-01, P5-04. M. Riot 0.
 - [ ] **P5-14 Bascule « par rapport à ta moyenne »** — sur l'en-tête du profil et le détail de partie, chaque chiffre peut s'afficher en écart à la moyenne du joueur sur la sélection courante (filtres P3-09) ; nom de la bascule propre à HPL. Distinct de P7-03 (moyenne du rang). **Fichiers** : `player/aggregates.rs`, `screens/Profile.tsx`, `components/profile/*`. **Dép.** : P5-04, P3-09. S. Riot 0. **OK si** : test calcul d'écart ; bascule mémorisée.
-- [ ] **P5-15 Collection** — skins possédés / total (et champions possédés) pour **soi seulement**, via le LCU local (`/lol-inventory/v2/inventory/CHAMPION_SKIN` ou `/lol-champions/v1/inventories/{summonerId}/skins-minimal`, **à vérifier** sur le client : endpoint exposé par le client, non documenté publiquement par Riot) ; total depuis Data Dragon (`championFull.json`, skins par champion). Rien n'est envoyé au serveur. **Fichiers** : `crates/lcu/src/collection.rs(nouveau)`, `app/src-tauri/src/commands/player.rs`, `app/ui/src/screens/Collection.tsx(nouveau)`, `tabs.ts` (une ligne). **Dép.** : P0-04, P3-07. S. Riot 0. **OK si** : faux LCU → compte exact ; client fermé → état vide explicite ; champ absent sans panique.
+- [x] **P5-15 Collection** — skins possédés / total (et champions possédés) pour **soi seulement**, via le LCU local (`/lol-inventory/v2/inventory/CHAMPION_SKIN` ou `/lol-champions/v1/inventories/{summonerId}/skins-minimal`, **à vérifier** sur le client : endpoint exposé par le client, non documenté publiquement par Riot) ; total depuis Data Dragon (`championFull.json`, skins par champion). Rien n'est envoyé au serveur. **Fichiers** : `crates/lcu/src/collection.rs(nouveau)`, `app/src-tauri/src/commands/player.rs`, `app/ui/src/screens/Collection.tsx(nouveau)`, `tabs.ts` (une ligne). **Dép.** : P0-04, P3-07. S. Riot 0. **OK si** : faux LCU → compte exact ; client fermé → état vide explicite ; champ absent sans panique.
 - [ ] **P5-16 Vue multi-comptes** — sur le Profil, cumul ou comparaison des comptes liés (P3-10) : rang de chacun, parties et winrate agrégés sur la sélection P3-09 ; aucune donnée envoyée au serveur au-delà des profils déjà demandés. **Dép.** : P3-10, P5-04. S. Riot 0 (parties stockées).
 - [x] **P5-17 Score par partie branché (note /100, MVP / ACE)** — expose `score_match` (P5-03, prêt) dans `HistoryPage` (note /100 du joueur, rang dans la partie, MVP = meilleur des gagnants, ACE = meilleur des perdants ; noms propres à HPL au besoin) et l'affiche dans l'historique, le détail de partie et les parties récentes de l'accueil ; moyenne sur la sélection pour la tuile P5-04. **Fichiers** : `crates/server/src/player/{score.rs,service.rs}`, `shared/src/profile.rs` (`#[serde(default)]`), `components/profile/{RecentGames,MatchRow}.tsx`. **Dép.** : P5-03 (fait), P5-02 (fait). S. Riot 0. **OK si** : tests de bout en bout (fixture → note dans la réponse) ; application ancienne ↔ serveur nouveau compatible. *Fusionnée (lot 7) : `HistoryPage.scores` et `average` (`#[serde(default)]`), note /100, MVP/ACE dans l'historique.*
 - [x] **P5-17b Score dans l'interface** — note /100 et badge MVP/ACE dans les lignes de partie, les parties récentes de l'Accueil et le podium des classements. **Fichiers** : `app/ui/src/components/profile/{ScoreChip,MatchRow,RecentGames}.tsx`, `components/ladder/Podium.tsx`. **Dép.** : P5-17. S. Riot 0. *Fusionnée (lot 8).*
@@ -227,7 +272,7 @@ citées dans le compte-rendu ; ce que Riot refuse est abandonné, pas contourné
 
 - [ ] **P11-01 Suivi des pros** — comptes de joueurs pros suivis comme des amis (rang, parties récentes, en partie). Sources à trouver : une liste tenue à la main, jamais reprise d'un site concurrent ; budget Riot de fond. **Dép.** : P5-08. M.
 - [ ] **P11-02 Enregistrement vidéo** — capture de la fenêtre du jeu par les API de Windows, fichiers sur le PC seulement, désactivée par défaut, place disque plafonnée. L.
-- [ ] **P11-03 Collection de skins** — reprend P5-15, pour soi seulement, par le client local (**endpoint à vérifier**). M. Riot 0.
+- [x] **P11-03 Collection de skins** — reprend P5-15, pour soi seulement, par le client local (**endpoint à vérifier**). M. Riot 0.
 - [ ] **P11-04 Overlays en jeu** — fenêtre posée par-dessus le jeu, dans les limites Riot : aucune lecture mémoire, aucune injection, aucune automatisation, aucun minuteur ni information que le jeu ne montre pas au joueur. Compatibilité avec l'anti-triche à vérifier avant tout code. L.
 
 ---
@@ -275,7 +320,7 @@ citées dans le compte-rendu ; ce que Riot refuse est abandonné, pas contourné
 | D-06 | **Multi-région** (Corée validée en principe) | Plus tard (P10-07) : même clé = même quota. À revoir après la mesure du débit (P2-05). |
 | D-07 | **Part du quota pour ARAM/Arena** | Solo/duo d'abord ; ARAM à 20 % quand le solo/duo dépasse ~5 000 parties par patch en Émeraude+. |
 | D-08 | **Signature de code Windows** (certificat payant) | Non pour un cercle d'amis ; accepter l'avertissement SmartScreen. |
-| D-09 | **Clé de production Riot** | Pas maintenant (exige un produit public). |
+| D-09 | **Clé de production Riot** | Demande préparée le 22/12 (`riot-production-key.md`), à déposer par Antho. |
 | D-10 | **Hébergement** | **Fait le 18/12** : le serveur tourne dans un conteneur Hyperlite `hpl` (Debian 12, 3 Go), joignable par Tailscale, avec mise à jour automatique depuis `main` (minuteur toutes les 5 min : build puis remplacement, retour arrière si `/health` échoue). L'ancien serveur Windows est à arrêter. |
 
 ## Ordre conseillé
