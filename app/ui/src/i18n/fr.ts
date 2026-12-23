@@ -1113,4 +1113,11 @@ export const fr = {
   "profile.champs.sourceRecent": "Chargées",
   "profile.champs.sourceSeason": "Saison",
   "profile.vsAverage": "vs sa moyenne",
+  "dash.source.label": "Champions et rôles",
+  "dash.source.recent": "Dernières parties",
+  "dash.source.seasonOption": "Saison",
+  "dash.source.roleForced": "Rôle choisi : champions sur les dernières parties",
+  "dash.season.reading": "Saison : lecture en cours",
+  "dash.season.empty": "Saison : aucune partie",
+  "dash.tilesRecent": "Tuiles : dernières parties",
 } as const;

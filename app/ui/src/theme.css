@@ -2639,6 +2639,14 @@ button.gd-name:hover { color: var(--acc); }
 .dashboard .dmoments.solo { position: relative; grid-template-columns: minmax(0, 1fr); }
 .dashboard .dmoments.solo .dmoment-list { position: absolute; right: 0; bottom: 0; padding: 0.9em; }
 .droles > span { padding: 1px 6px; border-radius: 4px; background: rgba(11, 12, 17, 0.82); }
+/* Tableau de bord : source des champions et des rôles. */
+.dashboard .dash-count { white-space: normal; line-height: 1.25; }
+.dsource { display: flex; flex: none; flex-direction: column; align-items: flex-end; gap: 2px; margin-left: 0.9em; font-size: 0.86em; }
+.dsource > span { display: flex; padding: 2px; border-radius: 1.4em; background: var(--panel); }
+.dsource button { min-height: 24px; padding: 0 0.9em; border: 0; border-radius: 1.2em; background: transparent; color: var(--muted); font: inherit; font-weight: 600; white-space: nowrap; cursor: pointer; }
+.dsource button[aria-pressed="true"] { background: var(--tab-on); color: var(--tab-on-text); }
+.dsource button:disabled { opacity: 0.5; cursor: default; }
+.dsource small { max-width: 24em; overflow: hidden; color: var(--muted); font-size: 0.86em; text-overflow: ellipsis; white-space: nowrap; }
 .dash-patch { min-height: 24px; padding: 0 0.6em; border: 0; border-radius: 0.4em; background: transparent; color: var(--text2); font: inherit; font-size: 0.86em; cursor: pointer; }
 .dash-patch:hover { color: var(--text); background: var(--acc-06); }
 
