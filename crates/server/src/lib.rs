@@ -17,6 +17,7 @@ pub mod player;
 pub mod riot;
 pub mod rotation;
 pub mod season;
+pub mod shutdown;
 pub mod tierlist;
 pub mod trend;
 pub mod types;
