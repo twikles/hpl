@@ -12,6 +12,7 @@ mod loading;
 mod notes;
 mod notify;
 mod overlay;
+mod recording;
 mod settings;
 mod tray;
 mod updater;
@@ -357,6 +358,8 @@ fn setup(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>> {
     app.manage(overlay::Latest::default());
     overlay::spawn(app.handle().clone());
     loading::spawn(app.handle().clone());
+    app.manage(recording::Session::default());
+    recording::spawn(app.handle().clone());
     commands::recap::spawn(app.handle().clone());
     if updater::show_on_startup(std::env::args(), AUTOSTART_ARG, after_update) {
         show_main(app.handle());
@@ -424,6 +427,9 @@ fn main() {
         .invoke_handler(tauri::generate_handler![
             is_window_visible,
             overlay::get_overlay,
+            recording::get_recording_status,
+            recording::list_recordings,
+            recording::open_recordings_folder,
             overlay::get_overlay_editing,
             overlay::set_overlay_editing,
             overlay::drag_overlay,
@@ -486,8 +492,13 @@ fn main() {
             updater::check_update,
             updater::install_update
         ])
-        .run(context)
-        .expect("erreur au lancement de HPL");
+        .build(context)
+        .expect("erreur au lancement de HPL")
+        .run(|app, event| {
+            if let tauri::RunEvent::Exit = event {
+                recording::shutdown(app);
+            }
+        });
 }
 
 #[cfg(test)]
