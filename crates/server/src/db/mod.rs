@@ -23,6 +23,7 @@ mod pool_tests;
 mod season;
 mod summaries;
 mod tierlist_rows;
+mod timelines;
 #[cfg(test)]
 mod totals_tests;
 #[cfg(test)]

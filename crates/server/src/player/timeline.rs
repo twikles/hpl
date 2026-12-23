@@ -1,0 +1,175 @@
+//! Compact form of a match-v5 timeline (`MatchTimelineDto`): who killed whom
+//! and what was bought. Participant ids are turned into positions in
+//! `MatchSummary.participants` through the puuids of the body, and no puuid is
+//! kept.
+
+use hpl_shared::{ItemEvent, MatchSummary, MatchTimeline};
+use serde_json::Value;
+
+use crate::crawler::extract::remove_last;
+
+/// Position in the summary of each timeline participant id (index 0 = id 1).
+fn positions(body: &Value, summary: &MatchSummary) -> Vec<usize> {
+    let players = &summary.participants;
+    (1..=players.len())
+        .map(|id| {
+            let puuid = body["info"]["participants"]
+                .as_array()
+                .into_iter()
+                .flatten()
+                .find(|p| p["participantId"].as_u64() == Some(id as u64))
+                .and_then(|p| p["puuid"].as_str())
+                .or_else(|| body["metadata"]["participants"][id - 1].as_str());
+            let mut found = players
+                .iter()
+                .enumerate()
+                .filter(|(_, p)| Some(p.puuid.as_str()) == puuid);
+            match (found.next(), found.next()) {
+                (Some((i, _)), None) => i,
+                // Bots share a puuid: the ids then follow the match body.
+                _ => id - 1,
+            }
+        })
+        .collect()
+}
+
+/// `None` when the body has no frames (unreadable).
+pub fn parse_timeline(body: &Value, summary: &MatchSummary) -> Option<MatchTimeline> {
+    let frames = body["info"]["frames"].as_array()?;
+    let n = summary.participants.len();
+    let positions = positions(body, summary);
+    let at = |v: &Value| {
+        let id = usize::try_from(v.as_u64()?).ok()?;
+        positions.get(id.checked_sub(1)?).copied()
+    };
+    let mut t = MatchTimeline {
+        kills: vec![vec![0; n]; n],
+        executions: vec![0; n],
+        items: vec![Vec::new(); n],
+    };
+    for ev in frames
+        .iter()
+        .flat_map(|f| f["events"].as_array().into_iter().flatten())
+    {
+        let kind = ev["type"].as_str().unwrap_or_default();
+        if kind == "CHAMPION_KILL" {
+            let Some(victim) = at(&ev["victimId"]) else {
+                continue;
+            };
+            if ev["killerId"].as_u64() == Some(0) {
+                t.executions[victim] += 1;
+            } else if let Some(killer) = at(&ev["killerId"]) {
+                t.kills[killer][victim] += 1;
+            }
+            continue;
+        }
+        let Some(player) = at(&ev["participantId"]) else {
+            continue;
+        };
+        let items = &mut t.items[player];
+        match kind {
+            "ITEM_PURCHASED" | "ITEM_SOLD" => {
+                if let (Some(item), Some(ts)) = (ev["itemId"].as_u64(), ev["timestamp"].as_u64()) {
+                    items.push(ItemEvent {
+                        at_ms: u32::try_from(ts).unwrap_or(u32::MAX),
+                        item_id: u32::try_from(item).unwrap_or_default(),
+                        sold: kind == "ITEM_SOLD",
+                    });
+                }
+            }
+            // `beforeId` is the purchase cancelled; `afterId` (with no
+            // `beforeId`) is the item a cancelled sale gives back.
+            "ITEM_UNDO" => {
+                let id = |key: &str| ev[key].as_u64().filter(|i| *i > 0);
+                if let Some(item) = id("beforeId") {
+                    remove_last(items, |e| !e.sold && u64::from(e.item_id) == item);
+                } else if let Some(item) = id("afterId") {
+                    remove_last(items, |e| e.sold && u64::from(e.item_id) == item);
+                }
+            }
+            _ => {}
+        }
+    }
+    Some(t)
+}
+
+#[cfg(test)]
+mod tests {
+    use hpl_shared::ItemEvent;
+    use serde_json::json;
+
+    use super::*;
+
+    fn summary() -> MatchSummary {
+        let mut body: Value =
+            serde_json::from_str(include_str!("../../tests/fixtures/match_full.json")).unwrap();
+        for i in 0..10 {
+            body["info"]["participants"][i]["puuid"] = json!(format!("p{i}"));
+        }
+        super::super::parse::parse_match(&body).unwrap()
+    }
+
+    /// Timeline participant `n` is the summary's player `10 - n` (reversed).
+    fn body(events: Value) -> Value {
+        let participants: Vec<Value> = (1..=10)
+            .map(|n| json!({"participantId": n, "puuid": format!("p{}", 10 - n)}))
+            .collect();
+        json!({"info": {"participants": participants, "frames": [{"events": events}]}})
+    }
+
+    fn ev(kind: &str, pid: u64, ts: u64, extra: Value) -> Value {
+        let mut e = json!({"type": kind, "participantId": pid, "timestamp": ts});
+        for (k, v) in extra.as_object().into_iter().flatten() {
+            e[k] = v.clone();
+        }
+        e
+    }
+
+    #[test]
+    fn kills_follow_the_summary_order_and_executions_stay_apart() {
+        let kill = |k: u64, v: u64| json!({"type": "CHAMPION_KILL", "killerId": k, "victimId": v, "timestamp": 1});
+        let t = parse_timeline(
+            &body(json!([kill(1, 6), kill(1, 6), kill(0, 2)])),
+            &summary(),
+        )
+        .unwrap();
+        assert_eq!((t.kills.len(), t.kills[0].len()), (10, 10));
+        // Ids 1 and 6 are players 9 and 4.
+        assert_eq!(t.kills[9][4], 2);
+        assert_eq!(t.kills.iter().flatten().sum::<u32>(), 2);
+        assert_eq!(t.executions[8], 1);
+        assert_eq!(t.executions.iter().sum::<u32>(), 1);
+    }
+
+    #[test]
+    fn undone_purchases_and_sales_are_absent() {
+        let id = |i: u32| json!({ "itemId": i });
+        let t = parse_timeline(
+            &body(json!([
+                ev("ITEM_PURCHASED", 10, 10, id(1055)),
+                ev("ITEM_PURCHASED", 10, 20, id(2003)),
+                ev("ITEM_UNDO", 10, 25, json!({"beforeId": 2003, "afterId": 0})),
+                ev("ITEM_SOLD", 10, 30, id(1055)),
+                ev("ITEM_UNDO", 10, 35, json!({"beforeId": 0, "afterId": 1055})),
+                ev("ITEM_SOLD", 10, 40, id(1055)),
+                ev("ITEM_DESTROYED", 10, 50, id(9)),
+            ])),
+            &summary(),
+        )
+        .unwrap();
+        let item = |at_ms, sold| ItemEvent {
+            at_ms,
+            item_id: 1055,
+            sold,
+        };
+        assert_eq!(t.items[0], [item(10, false), item(40, true)]);
+        assert_eq!(t.items.len(), 10);
+        assert!(t.items[1..].iter().all(Vec::is_empty));
+        assert!(!serde_json::to_string(&t).unwrap().contains("p0"));
+    }
+
+    #[test]
+    fn a_body_without_frames_is_unreadable() {
+        assert!(parse_timeline(&json!({"status": {}}), &summary()).is_none());
+    }
+}

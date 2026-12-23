@@ -4,3 +4,4 @@ pub mod parse;
 pub mod performance;
 pub mod score;
 pub mod service;
+pub mod timeline;
