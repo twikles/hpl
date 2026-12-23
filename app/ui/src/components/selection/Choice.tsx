@@ -20,6 +20,26 @@ export function unavailable(draft: Draft): Set<number> {
   return new Set([...(draft.bans ?? []), ...(draft.allyBans ?? []), ...(draft.enemyBans ?? []), ...taken]);
 }
 
+/** Crans du curseur : niveau de maîtrise minimal ; 0 = toutes. */
+const STEPS = [0, 1, 3, 5, 7, 10];
+
+/** Niveau par champion, lu dans le client ; `null` tant qu'il n'est pas lisible. */
+function useMastery(): Map<number, number> | null {
+  const bridge = useBridge();
+  const [levels, setLevels] = useState<Map<number, number> | null>(null);
+  useEffect(() => {
+    let alive = true;
+    bridge
+      .getChampionMastery()
+      .then((list) => alive && list.length > 0 && setLevels(new Map(list.map((m) => [m.championId, m.level]))))
+      .catch((err: unknown) => console.error("get_champion_mastery", err));
+    return () => {
+      alive = false;
+    };
+  }, [bridge]);
+  return levels;
+}
+
 interface Props {
   draft: Draft;
   catalog: Catalog | null;
@@ -42,6 +62,10 @@ export default function Choice({ draft, catalog, entries, loading, lane, tier, m
   const bridge = useBridge();
   const [offMeta, setOffMeta] = useState(false);
   const [query, setQuery] = useState("");
+  const levels = useMastery();
+  const [step, setStep] = useState(0);
+  const min = STEPS[step] ?? 0;
+  const level = min === 0 ? t("choice.masteryAll") : t("choice.masteryMin", { n: min });
   const [wide, setWide] = useState<TierEntry[] | null>(null);
 
   useEffect(() => {
@@ -66,6 +90,7 @@ export default function Choice({ draft, catalog, entries, loading, lane, tier, m
   const seen = new Set<number>();
   const list = (offMeta ? (wide ?? []) : entries)
     .filter((e) => (lane === null || e.role === lane) && !out.has(e.championId) && (offMeta || !e.offMeta))
+    .filter((e) => min === 0 || (levels?.get(e.championId) ?? 0) >= min)
     .filter((e) => !needle || fold(name(e.championId)).includes(needle))
     .sort((a, b) => b.score - a.score)
     // Sans voie connue, un champion peut venir de plusieurs voies : une ligne.
@@ -81,6 +106,20 @@ export default function Choice({ draft, catalog, entries, loading, lane, tier, m
             {t("choice.hovered", { name: name(hovered) })}
           </button>
         )}
+        <label className="sx-mastery">
+          <span>{t("choice.mastery")}</span>
+          <input
+            type="range"
+            min={0}
+            max={STEPS.length - 1}
+            value={step}
+            disabled={levels === null}
+            aria-label={t("choice.mastery")}
+            aria-valuetext={level}
+            onChange={(e) => setStep(Number(e.target.value))}
+          />
+          <output>{level}</output>
+        </label>
         <label className="tl-switch">
           <input type="checkbox" role="switch" checked={offMeta} onChange={(e) => setOffMeta(e.target.checked)} />
           {t("tierlist.offMeta")}
@@ -93,6 +132,7 @@ export default function Choice({ draft, catalog, entries, loading, lane, tier, m
       </header>
       <div className="sx-scroll">
         {counters}
+        <h3 className="sx-pool-title">{t("choice.all")}</h3>
         {waiting ? (
           <div className="sx-skel-list" role="status" aria-label={t("common.loading")}>
             <span className="skel block" />

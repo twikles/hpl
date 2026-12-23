@@ -2208,8 +2208,8 @@ button.gd-name:hover { color: var(--acc); }
 .st-tag { padding: 2px 9px; border-radius: 9px; background: #242736; color: var(--acc); font-size: 11px; font-weight: 700; }
 
 /* ---- Sélection des champions ----
-   Mise en page relevée sur DPM (fenêtre 1511×812). Les mesures s'écrivent en
-   pixels de ce repère (--sx) : tout grandit avec la fenêtre, comme le menu. */
+   Repère 1920×1032. Les mesures s'écrivent en
+   pixels de ce repère (--d) : tout suit la place disponible. */
 .page.selection { --sx-mine: #7989eb; --sx-theirs: #ff5f57; }
 .body > main.page.selection:not(.waiting) { overflow: hidden; scrollbar-gutter: auto; padding: 0; gap: 0; container-type: size; }
 .body > main.page.selection:not(.waiting) > * { width: 100%; max-width: none; margin-inline: 0; }
@@ -2235,7 +2235,7 @@ button.gd-name:hover { color: var(--acc); }
 .sx-team.mine { justify-content: start; }
 .sx-team.theirs { justify-content: end; }
 .sx-team li { display: flex; flex-direction: column; align-items: center; gap: calc(7.6 * var(--d)); min-width: 0; }
-.sx-card { position: relative; display: grid; place-items: center; width: 100%; height: calc(190 * var(--d)); border: 1px solid var(--line); border-radius: calc(10 * var(--d)); background: var(--panel); overflow: hidden; transition: height 250ms var(--ease); }
+.sx-card { position: relative; display: grid; place-items: center; width: 100%; height: calc(190 * var(--d)); border: 1px solid var(--line); border-radius: calc(10 * var(--d)); background: var(--panel); overflow: hidden; }
 .sx-root.choosing .sx-card { height: calc(286 * var(--d)); }
 .sx-card:not(.empty) > img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; transition: filter 200ms var(--ease), opacity 200ms var(--ease); }
 .sx-card.hovering > img { opacity: 0.7; filter: grayscale(1); }
@@ -2249,7 +2249,7 @@ button.gd-name:hover { color: var(--acc); }
 .sx-role { display: flex; justify-content: center; height: calc(20.3 * var(--d)); color: var(--muted); }
 .sx-role svg { width: calc(20.3 * var(--d)); height: calc(20.3 * var(--d)); }
 .sx-middle { display: flex; justify-content: center; align-self: stretch; min-width: 0; }
-.sx-radar { align-self: center; width: min(100%, calc(229 * var(--d))); height: auto; aspect-ratio: 346 / 260; overflow: visible; transition: width 250ms var(--ease); }
+.sx-radar { align-self: center; width: min(100%, calc(229 * var(--d))); height: auto; aspect-ratio: 346 / 260; overflow: visible; }
 .sx-root.choosing .sx-radar { width: min(100%, calc(346 * var(--d))); }
 .sx-root.choosing .sx-radar text { font-size: 14px; }
 .sx-radar .grid { fill: none; stroke: var(--line2); }
@@ -2272,11 +2272,11 @@ button.gd-name:hover { color: var(--acc); }
 .sx-pick > img, .sx-pick > .sx-noimg { width: calc(36 * var(--d)); height: calc(36 * var(--d)); border-radius: calc(8 * var(--d)); flex: none; }
 .sx-roles { display: flex; gap: 1px; margin-left: auto; padding-left: calc(3 * var(--d)); border-left: 1px solid var(--line2); }
 .sx-roles button, .sx-spells button { display: grid; place-items: center; width: calc(35.6 * var(--d)); height: calc(35.6 * var(--d)); padding: 0; border: 1px solid var(--line); border-radius: calc(7.6 * var(--d)); background: transparent; color: var(--muted); transition: color 100ms ease-out, border-color 100ms ease-out, background-color 100ms ease-out; }
-.sx-roles button { width: calc(36 * var(--d)); height: calc(36 * var(--d)); }
-.sx-spells button { width: calc(36 * var(--d)); height: calc(36 * var(--d)); }
+.sx-roles button { width: max(24px, calc(36 * var(--d))); height: max(24px, calc(36 * var(--d))); }
+.sx-spells button { width: max(24px, calc(36 * var(--d))); height: max(24px, calc(36 * var(--d))); }
 .sx-vs { display: flex; align-items: center; gap: calc(3 * var(--d)); min-width: 0; }
 .sx-vs i { font-style: normal; color: var(--muted); }
-.sx-vs .sel-button { min-height: calc(36 * var(--d)); padding: 0; gap: 0; border: 0; background: transparent; }
+.sx-vs .sel-button { min-width: 24px; min-height: max(24px, calc(36 * var(--d))); padding: 0; gap: 0; border: 0; background: transparent; }
 .sx-vs .sel-text { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 .sx-vs .sel-icon, .sx-vs .sel-icon img { width: calc(28 * var(--d)); height: calc(28 * var(--d)); border-radius: calc(6 * var(--d)); }
 .sx-vs .sel-list .sel-text { position: static; width: auto; height: auto; clip-path: none; }
@@ -2949,7 +2949,7 @@ button.pch-name:hover { color: var(--acc); }
 .tl-bar.mode .tl-roles { margin-right: auto; }
 
 /* « Ton choix » : les champions à choisir, sous les équipes. */
-.sx-choice { display: flex; flex: 1 1 0; flex-direction: column; gap: calc(12 * var(--d)); min-height: 0; padding: calc(20 * var(--d)) calc(23 * var(--d)) 0; border-top: 1px solid var(--line); }
+.sx-choice { animation: fade-in 150ms var(--ease) backwards; display: flex; flex: 1 1 0; flex-direction: column; gap: calc(12 * var(--d)); min-height: 0; padding: calc(20 * var(--d)) calc(23 * var(--d)) 0; border-top: 1px solid var(--line); }
 .sx-tools { display: flex; flex: none; flex-wrap: wrap; align-items: center; gap: calc(16 * var(--d)); }
 .sx-tools h2 { margin: 0 auto 0 0; font-size: max(13px, calc(16 * var(--d))); font-weight: 700; }
 .sx-search { display: flex; align-items: center; gap: 8px; width: calc(320 * var(--d)); min-width: 180px; height: max(30px, calc(40 * var(--d))); padding: 0 12px; border: 1px solid var(--field-line); border-radius: 8px; background: var(--panel); color: var(--muted); }
@@ -2985,4 +2985,16 @@ button.pch-name:hover { color: var(--acc); }
   .sx-radar text { font-size: 24px; }
   .sx-root.choosing .sx-radar text { font-size: 18px; }
 }
-@container (max-width: 1000px) { .sx-radar text { display: none; } }
+@container (max-width: 1000px) { .sx-radar text { display: none; } .sx-root { font-size: 11.5px; } }
+
+.sx-mastery { display: flex; align-items: center; gap: 8px; color: var(--muted); font-size: max(10px, calc(13 * var(--d))); }
+.sx-mastery input { width: calc(116 * var(--d)); min-width: 80px; height: 24px; accent-color: var(--acc); }
+.sx-mastery output { min-width: 9em; color: var(--text); }
+.sx-pool-title { flex: none; margin: 0; font-size: max(11px, calc(13 * var(--d))); font-weight: 700; color: var(--text2); }
+/* Plancher de lisibilité à la taille minimale de la fenêtre. */
+@container (max-width: 1000px) {
+  .sx-root small, .sx-root .sx-cname, .sx-root .sx-crate, .sx-root dt, .sx-root dd, .sx-root .sx-counters span, .sx-root .sx-builds span, .sx-root .sx-estimate p, .sx-root .sx-imported, .sx-root .import { font-size: 10px; }
+  .sx-root .sx-spells button { width: 24px; height: 24px; min-width: 24px; min-height: 24px; }
+}
+.sx-choice .sx-who-vs { justify-content: flex-start; margin-right: auto; }
+.sx-choice .sx-who-vs > * { margin-left: 0; margin-right: 0; }

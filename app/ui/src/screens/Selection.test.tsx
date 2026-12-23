@@ -352,7 +352,7 @@ describe("Sélection et En cours : repères hors partie", () => {
   });
 });
 
-describe("Sélection : mise en page du repère DPM", () => {
+describe("Sélection : mise en page du repère", () => {
   it("pas de bandeau de titre pendant la sélection : le titre reste lu, pas affiché", async () => {
     renderDraft(inDraft());
     expect(await screen.findByRole("heading", { level: 1, name: "Sélection" })).toHaveClass("sr-only");
