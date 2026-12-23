@@ -127,6 +127,24 @@ fn ensure_incremental_vacuum(conn: &Connection) -> Result<()> {
     Ok(())
 }
 
+/// The databases hold puuids and names: the server's user only. SQLite gives
+/// the files it creates beside one (`-wal`, `-shm`) the same rights.
+fn keep_private(path: &str) {
+    #[cfg(unix)]
+    for suffix in ["", "-wal", "-shm"] {
+        use std::os::unix::fs::PermissionsExt;
+        let file = format!("{path}{suffix}");
+        let private = std::fs::Permissions::from_mode(0o600);
+        match std::fs::set_permissions(&file, private) {
+            Ok(()) => {}
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound => {}
+            Err(e) => tracing::warn!("droits de {file} non restreints : {e}"),
+        }
+    }
+    #[cfg(not(unix))]
+    let _ = path;
+}
+
 impl Repo {
     /// Gives at most `pages` free pages back to the file (no-op on a database
     /// that is not in incremental mode).
@@ -137,8 +155,13 @@ impl Repo {
     }
 
     pub fn open(path: &str) -> Result<Repo> {
-        let mut repo = Repo::from_connection(Connection::open(path)?)?;
-        if !path.is_empty() && path != ":memory:" {
+        let conn = Connection::open(path)?;
+        let on_disk = !path.is_empty() && path != ":memory:";
+        if on_disk {
+            keep_private(path);
+        }
+        let mut repo = Repo::from_connection(conn)?;
+        if on_disk {
             repo.open_readers(path)?;
         }
         Ok(repo)
@@ -204,6 +227,29 @@ mod tests {
     use super::*;
     use crate::types::BuildRow;
     use hpl_shared::{Bracket, LpPoint, MatchSummary, Skill, Tier, TierRange};
+
+    /// The databases hold puuids and names: nobody else on the host reads them.
+    #[cfg(unix)]
+    #[test]
+    fn a_database_and_its_log_are_private() {
+        use std::os::unix::fs::PermissionsExt;
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("hpl-kr.db");
+        // As left by an earlier delivery: readable by all.
+        drop(rusqlite::Connection::open(&path).unwrap());
+        std::fs::set_permissions(&path, std::fs::Permissions::from_mode(0o644)).unwrap();
+        let repo = Repo::open(path.to_str().unwrap()).unwrap();
+        // The log appears with the first write.
+        repo.mark_match_seen("EUW1_1").unwrap();
+        for name in ["hpl-kr.db", "hpl-kr.db-wal", "hpl-kr.db-shm"] {
+            let mode = std::fs::metadata(dir.path().join(name))
+                .unwrap()
+                .permissions()
+                .mode();
+            assert_eq!(mode & 0o777, 0o600, "{name}");
+        }
+        drop(repo);
+    }
 
     fn row(m: &str, patch: &str, champ: u32, role: Role) -> BuildRow {
         BuildRow {

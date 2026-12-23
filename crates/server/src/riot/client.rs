@@ -16,8 +16,15 @@ pub enum RiotError {
         status: u16,
         retry_after: Option<Duration>,
     },
+    /// Without its URL, which holds a Riot ID or a puuid (see [`From`]).
     #[error(transparent)]
-    Net(#[from] reqwest::Error),
+    Net(reqwest::Error),
+}
+
+impl From<reqwest::Error> for RiotError {
+    fn from(e: reqwest::Error) -> Self {
+        RiotError::Net(e.without_url())
+    }
 }
 
 #[derive(Debug, Clone, Deserialize, PartialEq, Eq)]
@@ -175,7 +182,8 @@ pub struct CurrentGameDto {
 #[serde(rename_all = "camelCase", default)]
 pub struct BannedChampionDto {
     pub pick_turn: u32,
-    pub champion_id: u32,
+    /// `-1` for a skipped ban.
+    pub champion_id: i64,
     pub team_id: u32,
 }
 

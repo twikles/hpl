@@ -392,3 +392,18 @@ async fn a_refused_key_is_remembered_until_riot_accepts_it_again() {
     c.match_ids("p", 0).await.unwrap();
     assert_eq!(limiter.key_refused_since(), None);
 }
+
+/// The URL of a failed call holds a Riot ID or a puuid: not for the logs.
+#[tokio::test]
+async fn a_network_error_does_not_name_the_player() {
+    let limiter = Arc::new(RateLimiter::new(cfg().rate_limits));
+    // Nothing listens on port 1.
+    let nowhere = "http://127.0.0.1:1".to_string();
+    let c = RiotClient::new(&cfg(), limiter).with_bases(nowhere.clone(), nowhere);
+    let e = c
+        .account_by_riot_id("Secretname", "TAG1")
+        .await
+        .unwrap_err();
+    let line = hpl_server::error_chain(&e);
+    assert!(!line.contains("Secretname"), "{line}");
+}
