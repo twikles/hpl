@@ -144,7 +144,7 @@ describe("« Ton choix »", () => {
     expect(screen.queryByRole("region", { name: "Contres" })).toBeNull();
     expect(bridge.getCounters).not.toHaveBeenCalled();
     // Peu de champions : des cartes illustrées, pas trois lignes sur un écran vide.
-    expect(pool).toHaveClass("few");
+    expect(pool).toHaveClass("sx-cards");
   });
 });
 
@@ -165,7 +165,7 @@ describe("lisibilité", () => {
   it("les fragments ont leur icône", async () => {
     show(sampleState({ draft: sampleDraft() }));
     await screen.findByText("Fragments");
-    expect(document.querySelectorAll(".sx-shards .chip img")).toHaveLength(3);
+    expect(document.querySelectorAll(".sx-shards .on img")).toHaveLength(3);
   });
 });
 

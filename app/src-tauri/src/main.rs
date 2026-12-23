@@ -7,6 +7,7 @@
 
 mod collection;
 mod commands;
+mod focus;
 mod friends;
 mod loading;
 mod notes;
@@ -355,6 +356,7 @@ fn setup(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>> {
 
     tray::setup(app)?;
     notify::spawn(app.handle().clone());
+    focus::spawn(app.handle().clone());
     app.manage(overlay::Latest::default());
     overlay::spawn(app.handle().clone());
     loading::spawn(app.handle().clone());

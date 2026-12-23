@@ -90,6 +90,7 @@ export default function Settings({ state, catalog = null }: { state?: AppState |
   const lastWrite = useRef<Partial<Record<keyof SettingsT, number>>>({});
   const [poolInputs, setPoolInputs] = useState(EMPTY_POOL_INPUTS);
   const [banInput, setBanInput] = useState("");
+  const [anyInput, setAnyInput] = useState("");
   const [page, setPage] = useState<Page>("general");
   const [query, setQuery] = useState("");
   const [version, setVersion] = useState("");
@@ -282,7 +283,7 @@ export default function Settings({ state, catalog = null }: { state?: AppState |
   };
 
   const riotIdInvalid = draft.myRiotId.trim() !== "" && parseRiotId(draft.myRiotId) === null;
-  const toggle = (key: "launchAtStartup" | "closeToTray" | "notifications" | "autoImport" | "overlayEnabled" | "overlayGoldEnabled" | "overlayTimersEnabled" | "loadingScreenEnabled" | "hardwareAcceleration" | "notifyReadyCheck" | "notifyImportDone" | "notifyImportFailed" | "recordingEnabled", id: string, label: string, help: string): RowDef => ({
+  const toggle = (key: "launchAtStartup" | "closeToTray" | "notifications" | "autoImport" | "overlayEnabled" | "overlayGoldEnabled" | "overlayTimersEnabled" | "loadingScreenEnabled" | "hardwareAcceleration" | "notifyReadyCheck" | "notifyImportDone" | "notifyImportFailed" | "recordingEnabled" | "focusOnSelect" | "focusBackToLeague" | "hideHovers" | "alwaysMatchup", id: string, label: string, help: string): RowDef => ({
     key,
     label,
     help,
@@ -567,6 +568,10 @@ export default function Settings({ state, catalog = null }: { state?: AppState |
           </div>
         ),
       },
+      toggle("focusOnSelect", "focus-on-select", t("settings.focusOnSelect"), t("settings.focusOnSelectHelp")),
+      toggle("focusBackToLeague", "focus-back", t("settings.focusBack"), t("settings.focusBackHelp")),
+      toggle("hideHovers", "hide-hovers", t("settings.hideHovers"), t("settings.hideHoversHelp")),
+      toggle("alwaysMatchup", "always-matchup", t("settings.alwaysMatchup"), t("settings.alwaysMatchupHelp")),
     ],
     pool: [
       {
@@ -576,8 +581,8 @@ export default function Settings({ state, catalog = null }: { state?: AppState |
         control: null,
         below: (
           <>
-            <ChampionPoolEditor pool={saved.championPool} catalog={catalog} inputs={poolInputs} onInputs={setPoolInputs} onChange={(championPool) => apply({ championPool })} />
-            {failed.championPool && (
+            <ChampionPoolEditor pool={saved.championPool} catalog={catalog} inputs={poolInputs} onInputs={setPoolInputs} onChange={(championPool) => apply({ championPool })} any={{ ids: saved.poolAny, input: anyInput, onInput: setAnyInput, onChange: (poolAny) => apply({ poolAny }) }} />
+            {(failed.championPool || failed.poolAny) && (
               <p className="st-note warn" role="alert">
                 {t("settings.poolFailed")}
               </p>

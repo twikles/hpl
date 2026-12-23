@@ -119,6 +119,22 @@ pub struct Settings {
     /// doublon, [`POOL_MAX`] au plus ; gardés sur ce PC.
     #[serde(default)]
     pub ban_list: BanList,
+    /// La fenêtre de HPL passe devant quand la sélection commence.
+    #[serde(default)]
+    pub focus_on_select: bool,
+    /// League revient devant quand un pick ou un ban du joueur est fait.
+    #[serde(default)]
+    pub focus_back_to_league: bool,
+    /// Ne pas montrer les champions des autres tant qu'ils sont seulement
+    /// survolés.
+    #[serde(default)]
+    pub hide_hovers: bool,
+    /// Build joué contre l'adversaire de voie dès qu'il est verrouillé.
+    #[serde(default)]
+    pub always_matchup: bool,
+    /// Pool « tous les rôles » : sert au rôle dont le pool est vide.
+    #[serde(default)]
+    pub pool_any: BanList,
     /// Accélération matérielle de la fenêtre ; lue au démarrage seulement.
     /// Absent des réglages anciens (= oui).
     #[serde(default = "default_true")]
@@ -215,6 +231,24 @@ impl<'de> Deserialize<'de> for BanList {
 }
 
 impl ChampionPool {
+    /// Le même pool, `any` tenant lieu des rôles laissés vides.
+    pub fn or_any(&self, any: &[u32]) -> ChampionPool {
+        let fill = |mine: &Vec<u32>| {
+            if mine.is_empty() {
+                any.to_vec()
+            } else {
+                mine.clone()
+            }
+        };
+        ChampionPool {
+            top: fill(&self.top),
+            jungle: fill(&self.jungle),
+            mid: fill(&self.mid),
+            adc: fill(&self.adc),
+            support: fill(&self.support),
+        }
+    }
+
     pub fn of(&self, role: Role) -> &[u32] {
         match role {
             Role::Top => &self.top,
@@ -396,6 +430,11 @@ impl std::fmt::Debug for Settings {
             .field("active_account", &self.active_account)
             .field("champion_pool", &self.champion_pool)
             .field("ban_list", &self.ban_list)
+            .field("focus_on_select", &self.focus_on_select)
+            .field("focus_back_to_league", &self.focus_back_to_league)
+            .field("hide_hovers", &self.hide_hovers)
+            .field("always_matchup", &self.always_matchup)
+            .field("pool_any", &self.pool_any)
             .field("hardware_acceleration", &self.hardware_acceleration)
             .finish()
     }
@@ -455,6 +494,11 @@ impl Default for Settings {
             animations: true,
             champion_pool: ChampionPool::default(),
             ban_list: BanList::default(),
+            focus_on_select: false,
+            focus_back_to_league: false,
+            hide_hovers: false,
+            always_matchup: false,
+            pool_any: BanList::default(),
             hardware_acceleration: true,
         }
     }
@@ -750,5 +794,31 @@ mod tests {
         assert_eq!(d.flash_key, FlashKey::F);
         assert_eq!(d.stats_bracket, None);
         assert_eq!(API_KEY_HEADER, "x-hpl-key");
+    }
+}
+
+#[cfg(test)]
+mod select_tests {
+    use super::*;
+
+    #[test]
+    fn champ_select_settings_are_off_for_an_old_file() {
+        let old = r#"{"serverUrl":"","accessKey":"","autoImport":true,"flashKey":"D","launchAtStartup":false}"#;
+        let s: Settings = serde_json::from_str(old).unwrap();
+        assert!(!s.focus_on_select && !s.focus_back_to_league);
+        assert!(!s.hide_hovers && !s.always_matchup);
+        assert!(s.pool_any.0.is_empty());
+    }
+
+    #[test]
+    fn the_any_role_pool_serves_the_roles_left_empty() {
+        let pool = ChampionPool {
+            mid: vec![103],
+            ..ChampionPool::default()
+        };
+        let filled = pool.or_any(&[1, 2]);
+        assert_eq!(filled.mid, [103]);
+        assert_eq!((filled.top, filled.support), (vec![1, 2], vec![1, 2]));
+        assert_eq!(pool.or_any(&[]), pool);
     }
 }

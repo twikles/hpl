@@ -21,6 +21,9 @@ use crate::db::Repo;
 use crate::ddragon::DDragon;
 
 const CACHE_TTL: Duration = Duration::from_secs(15 * 60);
+/// Games against the lane opponent needed to show their build instead of the
+/// champion's usual one.
+const MIN_MATCHUP_GAMES: usize = 30;
 
 pub fn routes() -> Router<AppDeps> {
     Router::new()
@@ -124,6 +127,76 @@ impl StatsService {
         })
         .await?
     }
+
+    /// Puts in `stats` the build played against the lane opponent among
+    /// `enemies` (the one whose usual lane is ours), when enough games exist.
+    pub async fn against(
+        &self,
+        stats: ChampionStats,
+        enemies: Vec<u32>,
+        bracket: TierRange,
+    ) -> Result<ChampionStats, ApiError> {
+        let repo = self.repo.clone();
+        tokio::task::spawn_blocking(move || versus(&repo, stats, &enemies, bracket)).await?
+    }
+}
+
+fn versus(
+    repo: &Repo,
+    mut stats: ChampionStats,
+    enemies: &[u32],
+    bracket: TierRange,
+) -> Result<ChampionStats, ApiError> {
+    let mut opponent: Option<(u32, u32)> = None;
+    for &enemy in enemies {
+        let lanes = repo.role_counts(&stats.patch, enemy, bracket)?;
+        if let Some(&(role, games)) = lanes.iter().max_by_key(|(_, games)| *games) {
+            if role == stats.role && opponent.is_none_or(|(_, most)| games > most) {
+                opponent = Some((enemy, games));
+            }
+        }
+    }
+    let Some((opponent, _)) = opponent else {
+        return Ok(stats);
+    };
+    let rows = repo.builds_against(
+        &stats.patch,
+        stats.champion_id,
+        stats.role,
+        bracket,
+        opponent,
+    )?;
+    if rows.len() < MIN_MATCHUP_GAMES {
+        return Ok(stats);
+    }
+    // Only the build of these games is kept: rates and counts stay general.
+    let ctx = AggContext {
+        champion_id: stats.champion_id,
+        role: stats.role,
+        from_previous_patch: stats.from_previous_patch,
+        bracket,
+        min_games: 0,
+        match_count: rows.len() as u64,
+        ban_count: 0,
+        patch: stats.patch.clone(),
+    };
+    if let Some(duel) = aggregate(&rows, &ctx) {
+        stats.runes = duel.runes;
+        stats.spells = duel.spells;
+        stats.start_items = duel.start_items;
+        stats.core_items = duel.core_items;
+        stats.core_timings_min = duel.core_timings_min;
+        stats.boots = duel.boots;
+        stats.skill_path = duel.skill_path;
+        stats.skill_max_order = duel.skill_max_order;
+        stats.rune_variants = duel.rune_variants;
+        stats.core_variants = duel.core_variants;
+        stats.versus = Some(hpl_shared::Versus {
+            champion_id: opponent,
+            games: duel.games,
+        });
+    }
+    Ok(stats)
 }
 
 fn cached(cache: &Cache, key: &CacheKey) -> Option<ChampionStats> {
@@ -273,7 +346,26 @@ async fn stats(
         },
     };
     let bracket = TierRange { min, max };
+    // Enemy champions picked, for the build against the one in this lane.
+    let enemies = match q.get("vs") {
+        None => Vec::new(),
+        Some(list) => {
+            let ids = list
+                .split(',')
+                .map(|id| id.parse::<u32>().ok().filter(|&id| id != 0))
+                .collect::<Option<Vec<_>>>()
+                .filter(|ids| ids.len() <= 5);
+            ids.ok_or_else(|| ApiError::BadRequest.into_response())?
+        }
+    };
     match deps.stats.get(champion_id, role, bracket).await {
+        // Without a role there is no lane opponent to speak of.
+        Ok(Some(s)) if role.is_some() && !enemies.is_empty() => deps
+            .stats
+            .against(s, enemies, bracket)
+            .await
+            .map(Json)
+            .map_err(IntoResponse::into_response),
         Ok(Some(s)) => Ok(Json(s)),
         Ok(None) => {
             Err((StatusCode::NOT_FOUND, Json(json!({ "error": "no_data" }))).into_response())
