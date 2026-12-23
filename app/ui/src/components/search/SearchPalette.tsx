@@ -19,7 +19,7 @@ export interface PaletteProps {
   friends?: readonly RiotId[];
   onPlayer(id: RiotId): void;
   onChampion(championId: number): void;
-  onMatchups(championId: number): void;
+  onMatchups(championId: number, opponentId?: number): void;
   onClose(): void;
   /** Texte saisi, gardé d'une ouverture à l'autre. */
   query: string;
@@ -48,7 +48,11 @@ const SECTION: Record<Exclude<Category, "all">, TKey> = {
 };
 
 const keyOf = (r: SearchResult) =>
-  r.kind === "champion" ? `c${r.championId}` : `p${r.id.gameName}#${r.id.tagLine}`.toLowerCase();
+  r.kind === "champion"
+    ? `c${r.championId}`
+    : r.kind === "duel"
+      ? `d${r.mine.championId}-${r.theirs.championId}`
+      : `p${r.id.gameName}#${r.id.tagLine}`.toLowerCase();
 
 /** Fenêtre de recherche : une liste au clavier ; aucun appel Riot avant la validation. */
 export default function SearchPalette({ catalog, friends, onPlayer, onChampion, onMatchups, onClose, query, onQuery, ladder, onLadder }: PaletteProps) {
@@ -102,6 +106,7 @@ export default function SearchPalette({ catalog, friends, onPlayer, onChampion, 
     onQuery("");
     onClose();
     if (r.kind === "player") onPlayer(r.id);
+    else if (r.kind === "duel") onMatchups(r.mine.championId, r.theirs.championId);
     else if (matchups) onMatchups(r.championId);
     else onChampion(r.championId);
   };
@@ -141,7 +146,20 @@ export default function SearchPalette({ catalog, friends, onPlayer, onChampion, 
           ? t("palette.none")
           : t("palette.noCatalog");
 
+  const duelRow = (r: Extract<SearchResult, { kind: "duel" }>, i: number) => (
+    <div key={keyOf(r)} id={optionId(i)} className="palette-option" role="option" aria-selected={i === selected} onMouseMove={() => setAt(i)} onClick={() => choose(r)}>
+      {[r.mine, r.theirs].map((c) => (
+        <span key={c.championId} className="palette-icon" aria-hidden="true">
+          <GameIcon src={championImage(catalog, c.championId, "")} fallback={initials(c.name)} />
+        </span>
+      ))}
+      <span className="palette-name">{t("palette.duel", { a: r.mine.name, b: r.theirs.name })}</span>
+      <span className="muted">{t("palette.matchups")}</span>
+    </div>
+  );
+
   const option = (r: SearchResult, i: number) => {
+    if (r.kind === "duel") return duelRow(r, i);
     const entry = r.kind === "player" ? r.entry : undefined;
     const icon = entry && entry.profileIconId !== null ? profileIconUrl(catalog, entry.profileIconId) : undefined;
     return (

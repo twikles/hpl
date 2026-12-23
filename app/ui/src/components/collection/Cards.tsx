@@ -2,6 +2,8 @@ import { t } from "../../i18n";
 import GameIcon from "../GameIcon";
 import { rarityLabel, rp, type Item } from "./format";
 
+type Open = (id: number, from: HTMLElement) => void;
+
 /** Prix boutique, sinon « Obtenu » ; un manquant le dit en toutes lettres. */
 function Caption({ item, skin }: { item: Item; skin: boolean }) {
   const price = item.price === null ? null : rp(item.price);
@@ -15,7 +17,7 @@ function Caption({ item, skin }: { item: Item; skin: boolean }) {
 }
 
 /** Une carte en portrait : visuel décoratif, losange de rareté, nom et prix sur un dégradé. */
-function Card({ item, skin }: { item: Item; skin: boolean }) {
+function Card({ item, skin, onOpen }: { item: Item; skin: boolean; onOpen?: Open }) {
   const initials = <span className="col-noimg" aria-hidden="true">{item.name.slice(0, 1)}</span>;
   return (
     <li className={`col-card${item.owned ? "" : " missing"}${item.rarity ? ` r-${item.rarity}` : ""}`}>
@@ -32,15 +34,18 @@ function Card({ item, skin }: { item: Item; skin: boolean }) {
         <strong>{item.name}</strong>
         <Caption item={item} skin={skin} />
       </span>
+      {onOpen && (
+        <button type="button" className="col-open" aria-label={t("collection.viewer.open", { name: item.name })} onClick={(e) => onOpen(item.id, e.currentTarget)} />
+      )}
     </li>
   );
 }
 
-export default function Cards({ list, skin }: { list: readonly Item[]; skin: boolean }) {
+export default function Cards({ list, skin, onOpen }: { list: readonly Item[]; skin: boolean; onOpen?: Open }) {
   return (
     <ul className="col-grid">
       {list.map((item) => (
-        <Card key={item.id} item={item} skin={skin} />
+        <Card key={item.id} item={item} skin={skin} onOpen={onOpen} />
       ))}
     </ul>
   );

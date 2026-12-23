@@ -40,8 +40,12 @@ export interface TabProps {
 
   /** Ouvre la page d'un champion. */
   onChampion(id: number, role?: Role): void;
-  /** Ouvre la page Matchups sur ce champion. */
-  onMatchups(championId: number): void;
+  /** Ouvre la page Matchups sur ce champion, et sur cet adversaire s'il est donné. */
+  onMatchups(championId: number, opponentId?: number): void;
+  /** Adversaire du duel affiché par la page Matchups. */
+  opponentId?: number | null;
+  /** L'adversaire a été changé sur la page Matchups. */
+  onOpponent?(opponentId: number): void;
   /** Partie ouverte en détail ; `null` : aucune. */
   match: OpenMatch | null;
   /** Ouvre le détail d'une partie (dans l'Historique), ou le referme. */

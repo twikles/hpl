@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { Fragment, useEffect, useId, useState } from "react";
 import { useBridge } from "../../bridge";
 import { initials, pct } from "../../format";
 import type { Catalog } from "../../generated/Catalog";
@@ -8,6 +8,7 @@ import type { SeasonStats } from "../../generated/SeasonStats";
 import { t, type TKey } from "../../i18n";
 import { championImage, championName, thousands } from "../../profile-format";
 import GameIcon from "../GameIcon";
+import ChampionGames from "./ChampionGames";
 import { championTable, type ChampionLine } from "./profile-data";
 
 type Sort = "games" | "winRate" | "kda";
@@ -40,12 +41,15 @@ interface Props {
   /** La saison est-elle comparable aux filtres en cours (pas de voie choisie) ? */
   seasonAllowed: boolean;
   catalog: Catalog | null;
+  onOpen?(match: MatchSummary): void;
 }
 
 /** Onglet « Champions » : parties chargées, ou la saison quand le serveur l'a déjà importée. */
-export default function ProfileChampions({ puuid, matches, scores, seasonQueue, seasonAllowed, catalog }: Props) {
+export default function ProfileChampions({ puuid, matches, scores, seasonQueue, seasonAllowed, catalog, onOpen }: Props) {
   const bridge = useBridge();
   const [sort, setSort] = useState<Sort>("games");
+  const [open, setOpen] = useState<number | null>(null);
+  const panel = useId();
   const [wantSeason, setSeason] = useState(false);
   const [stats, setStats] = useState<SeasonStats | null>(null);
   // Lecture seule : ce que le serveur a déjà, sans jamais demander d'import (appels Riot).
@@ -77,18 +81,35 @@ export default function ProfileChampions({ puuid, matches, scores, seasonQueue, 
   );
   const row = (l: ChampionLine, index: number | null) => {
     const name = index === null ? t("profile.champs.all") : championName(catalog, l.championId, l.championName);
-    return (
-      <tr key={index === null ? "all" : l.championId}>
+    const unfolded = index !== null && open === l.championId;
+    const face = (
+      <>
+        {index !== null && (
+          <span className="pch-icon">
+            <GameIcon src={championImage(catalog, l.championId, l.championName)} fallback={<span aria-hidden="true">{initials(name)}</span>} />
+          </span>
+        )}
+        {name}
+      </>
+    );
+    const line = (
+      <tr>
         <td className="num mono muted">{index}</td>
         <th scope="row">
-          <span className="pch-name">
-            {index !== null && (
-              <span className="pch-icon">
-                <GameIcon src={championImage(catalog, l.championId, l.championName)} fallback={<span aria-hidden="true">{initials(name)}</span>} />
-              </span>
-            )}
-            {name}
-          </span>
+          {index === null ? (
+            <span className="pch-name">{face}</span>
+          ) : (
+            <button
+              type="button"
+              className="pch-name"
+              aria-expanded={unfolded}
+              aria-controls={unfolded ? `${panel}${l.championId}` : undefined}
+              onClick={() => setOpen(unfolded ? null : l.championId)}
+            >
+              {face}
+              <span className="pch-caret" aria-hidden="true" />
+            </button>
+          )}
         </th>
         <td className="num mono">{l.games}</td>
         <td className="num mono">
@@ -112,6 +133,23 @@ export default function ProfileChampions({ puuid, matches, scores, seasonQueue, 
           </span>
         </td>
       </tr>
+    );
+    return (
+      <Fragment key={index === null ? "all" : l.championId}>
+        {line}
+        {unfolded && (
+          <tr className="pch-open">
+            <td colSpan={10} id={`${panel}${l.championId}`}>
+              <ChampionGames
+                name={name}
+                games={matches.filter((m) => !m.remake && m.participants.some((p) => p.puuid === puuid && p.championId === l.championId))}
+                puuid={puuid}
+                onOpen={onOpen}
+              />
+            </td>
+          </tr>
+        )}
+      </Fragment>
     );
   };
 
