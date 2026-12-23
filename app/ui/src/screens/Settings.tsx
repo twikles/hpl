@@ -595,7 +595,7 @@ export default function Settings({ state, catalog = null }: { state?: AppState |
           <div className="st-pool">
             <ChampionOptions catalog={catalog} />
             <ChampionListEditor
-              title={t("bans.title")}
+              title={t("settings.short.bans")}
               groupLabel={t("settings.banListGroup")}
               addLabel={t("settings.banListAdd")}
               ids={saved.banList}
