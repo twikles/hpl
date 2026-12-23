@@ -13,7 +13,6 @@ use hpl_shared::{
     TierRange,
 };
 use serde_json::Value;
-use std::collections::HashSet;
 use std::future::Future;
 use std::path::PathBuf;
 use std::sync::{Arc, RwLock};
@@ -172,7 +171,7 @@ where
         importing: false,
         importing_for: 0,
         import_now_queued: false,
-        imported: HashSet::new(),
+        imported: None,
         session: None,
         assigned: None,
         assigned_deadline: None,
@@ -258,8 +257,9 @@ struct Orchestrator<S, I, R> {
     importing_for: u32,
     /// An `ImportNow` arrived while an import was running.
     import_now_queued: bool,
-    /// Auto-import keys (see [`import_key`]) already imported.
-    imported: HashSet<String>,
+    /// [`import_key`] of what was last written into the client: an earlier
+    /// champion or role taken back is written again.
+    imported: Option<String>,
     /// Latest champ-select session (re-read when the assignment becomes stable).
     session: Option<Value>,
     /// Champion assigned without a pick turn (ARAM...) and since when.
@@ -414,7 +414,7 @@ where
                 self.app.lcu = LcuState::Connected;
                 // Champ select is over: the next one may reuse the same key
                 // (custom games always report gameId 0).
-                self.imported.clear();
+                self.imported = None;
                 self.clear_session();
                 self.set_selection(None);
             }
@@ -460,7 +460,7 @@ where
             Some(champion) => {
                 if self.assigned.map(|(c, _)| c) != Some(champion) {
                     self.assigned = Some((champion, Instant::now()));
-                    self.imported.clear();
+                    self.imported = None;
                 }
             }
             None => self.assigned = None,
@@ -541,7 +541,7 @@ where
             return;
         }
         // Another opponent (or none any more): that build is imported again.
-        self.imported.clear();
+        self.imported = None;
         self.app.last_import = None;
         self.show(stats, false);
     }
@@ -759,7 +759,7 @@ where
             return;
         }
         let key = import_key(sel, stats);
-        if self.imported.contains(&key) {
+        if self.imported.as_ref() == Some(&key) {
             return;
         }
         self.start_import();
@@ -780,7 +780,7 @@ where
         let Some(client) = self.client.clone() else {
             return;
         };
-        self.imported.insert(key);
+        self.imported = Some(key);
         let name = self.data.known_champion_name(stats.champion_id);
         let settings = self.settings();
         let (flash, parts) = (settings.flash_key, settings.import_parts());
@@ -2263,5 +2263,31 @@ mod tests {
             vec![up(Bracket::Diamond), up(Bracket::All)]
         );
         assert_eq!(h.now().bracket, Bracket::All);
+    }
+
+    /// Trade and swap back: the client holds the other champion's page.
+    #[tokio::test(start_paused = true)]
+    async fn a_champion_or_role_taken_back_is_imported_again() {
+        let h = H::new(true);
+        h.connect().await;
+        for champion in [103, 61, 103] {
+            h.session(champion, true).await;
+            sleep_ms(1000).await;
+        }
+        h.command(Command::SetRole(Role::Jungle)).await;
+        sleep_ms(1000).await;
+        h.command(Command::SetRole(Role::Mid)).await;
+        sleep_ms(1000).await;
+        let got: Vec<(u32, Role)> = h.rec.imports().iter().map(|i| (i.0, i.1)).collect();
+        assert_eq!(
+            got,
+            vec![
+                (103, Role::Mid),
+                (61, Role::Mid),
+                (103, Role::Mid),
+                (103, Role::Jungle),
+                (103, Role::Mid)
+            ]
+        );
     }
 }
