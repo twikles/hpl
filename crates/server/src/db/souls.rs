@@ -29,7 +29,8 @@ impl Repo {
         Ok(())
     }
 
-    /// Games whose soul is unknown (stored before it was read) are left out.
+    /// Games whose soul is unknown (stored before it was read) and remakes are
+    /// left out; a game of unknown duration is kept.
     pub fn champion_souls(
         &self,
         patch: &str,
@@ -46,6 +47,7 @@ impl Repo {
              WHERE b.patch = ?1 AND b.champion_id = ?2 AND b.role = ?3
                AND b.tier_rank BETWEEN ?4 AND ?5 AND m.soul IS NOT NULL
                AND (m.soul = '' OR b.team_id IS NOT NULL)
+               AND (b.duration_s IS NULL OR b.duration_s >= 300)
              GROUP BY 1, 2 ORDER BY 1, 2",
         )?;
         let rows = st
@@ -139,5 +141,25 @@ mod tests {
             .champion_souls("26.9", 1, Role::Mid, Bracket::Diamond)
             .unwrap()
             .is_empty());
+    }
+
+    #[test]
+    fn remakes_are_left_out_and_unknown_durations_kept() {
+        let r = Repo::open(":memory:").unwrap();
+        for (id, at, duration_s) in [
+            ("remake", 1, Some(299)),
+            ("short", 20, Some(300)),
+            ("unknown", 30, None),
+        ] {
+            let mut b = build(id, true, 100);
+            b.extra.duration_s = duration_s;
+            r.insert_match(id, "26.9", Tier::Diamond, at, &[b], &[])
+                .unwrap();
+            r.set_match_soul(id, "", 0).unwrap();
+        }
+        let rows = r
+            .champion_souls("26.9", 1, Role::Mid, Bracket::Diamond)
+            .unwrap();
+        assert_eq!((rows[0].games, rows[0].first_ms), (2, Some(20)));
     }
 }
