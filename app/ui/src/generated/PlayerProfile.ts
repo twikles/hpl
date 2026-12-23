@@ -7,4 +7,8 @@ export type PlayerProfile = { puuid: string, gameName: string, tagLine: string, 
 /**
  * Champions des parties récentes, du plus joué au moins joué (5 max).
  */
-topChampions: Array<ChampionSummary>, recent: RecentForm, };
+topChampions: Array<ChampionSummary>, recent: RecentForm, 
+/**
+ * Heure à laquelle le serveur a lu Riot (ms) ; 0 : serveur plus ancien.
+ */
+fetchedAtMs: number, };

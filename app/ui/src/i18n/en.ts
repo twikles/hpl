@@ -123,6 +123,7 @@ export const en: Record<keyof typeof fr, string> = {
   "profile.sourceMine": "My Riot ID",
   "profile.player": "Player",
   "profile.levelTitle": "Summoner level",
+  "profile.updated": "Updated {ago}",
   "profile.level": "Level {level} · {source}",
   "profile.solo": "Solo/Duo",
   "profile.flex": "Flex",

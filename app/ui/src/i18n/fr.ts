@@ -137,6 +137,7 @@ export const fr = {
   "profile.sourceMine": "Mon Riot ID",
   "profile.player": "Joueur",
   "profile.levelTitle": "Niveau d'invocateur",
+  "profile.updated": "Mis à jour {ago}",
   "profile.level": "Niveau {level} · {source}",
   "profile.solo": "Solo/duo",
   "profile.flex": "Flexible",

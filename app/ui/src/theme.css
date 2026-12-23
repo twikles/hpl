@@ -885,6 +885,7 @@ html[data-motion="paused"] *, html[data-motion="paused"] *::before, html[data-mo
 .pc-entry li { display: flex; justify-content: space-between; gap: 10px; color: var(--text2); }
 .home-me { display: flex; flex-direction: column; gap: 12px; }
 .home-id { display: flex; flex-direction: column; gap: 2px; }
+.dhero-fresh { display: block; color: var(--text2); text-shadow: 0 1px 4px #000; }
 
 /* ---- Carte du compte ---- */
 .acc { position: relative; margin-top: auto; }

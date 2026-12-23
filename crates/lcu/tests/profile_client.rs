@@ -27,6 +27,7 @@ fn profile() -> PlayerProfile {
         solo: None,
         flex: None,
         top_champions: vec![],
+        fetched_at_ms: 0,
         recent: RecentForm { games: 0, wins: 0 },
     }
 }
