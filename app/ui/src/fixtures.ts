@@ -226,6 +226,7 @@ export const sampleSettings = (over: Partial<Settings> = {}): Settings => ({
   importItems: true,
   notifications: true,
   closeToTray: true,
+  onboardingDone: true,
   overlayEnabled: false,
   overlayGoldEnabled: false,
   loadingScreenEnabled: false,

@@ -154,6 +154,10 @@ pub struct Settings {
     /// Absent des réglages anciens (= oui).
     #[serde(default = "default_true")]
     pub hardware_acceleration: bool,
+    /// Premier lancement guidé terminé ou passé. Absent d'un fichier déjà
+    /// écrit (= oui) : seule une installation neuve le voit.
+    #[serde(default = "default_true")]
+    pub onboarding_done: bool,
 }
 
 /// Une des notifications du système.
@@ -526,6 +530,7 @@ impl Default for Settings {
             recording_clip_minutes: 0,
             recording_quality: 0,
             hardware_acceleration: true,
+            onboarding_done: false,
         }
     }
 }
@@ -846,5 +851,23 @@ mod select_tests {
         assert_eq!(filled.mid, [103]);
         assert_eq!((filled.top, filled.support), (vec![1, 2], vec![1, 2]));
         assert_eq!(pool.or_any(&[]), pool);
+    }
+}
+
+#[cfg(test)]
+mod onboarding_tests {
+    use super::*;
+
+    #[test]
+    fn only_a_fresh_install_gets_the_first_launch_guide() {
+        assert!(!Settings::default().onboarding_done);
+        // A file written before the guide belongs to someone already set up.
+        let old = r#"{"serverUrl":"","accessKey":"","autoImport":true,"flashKey":"D","launchAtStartup":false}"#;
+        let s: Settings = serde_json::from_str(old).unwrap();
+        assert!(s.onboarding_done);
+        // A fresh file saved before the guide was finished still asks for it.
+        let json = serde_json::to_string(&Settings::default()).unwrap();
+        let back: Settings = serde_json::from_str(&json).unwrap();
+        assert!(!back.onboarding_done);
     }
 }
