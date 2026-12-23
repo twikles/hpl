@@ -203,7 +203,7 @@ export default function ProfileView({ profile, catalog, source, note, own, tab, 
       <div className="pside">
         <RankCard label={t("profile.solo")} entry={profile.solo} index={0} />
         <RankCard label={t("profile.flex")} entry={profile.flex} index={1} />
-        <DashChampions {...data.champions} source={from} catalog={catalog} onAll={() => onTab("champions")} />
+        <DashChampions {...data.champions} source={games} catalog={catalog} onAll={() => onTab("champions")} />
         <section className="dbox pwith" aria-label={t("profile.together")}>
           <h2>{t("profile.together")}</h2>
           {data.together.length === 0 ? (
