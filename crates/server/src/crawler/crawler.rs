@@ -564,9 +564,14 @@ impl<R: RiotApi> Crawler<R> {
                     self.note(&e);
                     rate_limited = true;
                 }
-                Err(CrawlError::Riot(e)) => {
+                Err(CrawlError::Riot(e @ RiotError::Http { status: 404, .. })) => {
                     tracing::warn!("match {id} ignoré : {}", crate::error_chain(&e));
                     self.repo.mark_match_seen(&id)?;
+                }
+                // Server error or timeout: not recorded, so that a later list
+                // can bring the game back.
+                Err(CrawlError::Riot(e)) => {
+                    tracing::warn!("match {id} non lu : {}", crate::error_chain(&e));
                 }
                 Err(e) => return Err(e),
             }
@@ -927,6 +932,25 @@ mod tests {
         assert!(e.repo.has_match("EUW1_2").unwrap());
         assert_eq!(e.repo.match_count("26.10", Bracket::All).unwrap(), 0);
         assert!(!e.fake.calls().iter().any(|c| c.starts_with("timeline")));
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn only_a_missing_match_is_given_up() {
+        let e = env().await;
+        e.repo
+            .upsert_players(&[("p".into(), "DIAMOND".into())])
+            .unwrap();
+        e.fake.with(|s| {
+            s.ids
+                .push_back(Ok(vec!["EUW1_1".into(), "EUW1_2".into(), "EUW1_3".into()]));
+            s.matches.insert("EUW1_1".into(), Err(503));
+            s.matches.insert("EUW1_2".into(), Err(500));
+            s.matches.insert("EUW1_3".into(), Err(404));
+        });
+        e.crawler.crawl_one_player().await.unwrap();
+        assert!(!e.repo.has_match("EUW1_1").unwrap());
+        assert!(!e.repo.has_match("EUW1_2").unwrap());
+        assert!(e.repo.has_match("EUW1_3").unwrap());
     }
 
     #[tokio::test(start_paused = true)]
