@@ -51,7 +51,7 @@ describe("icônes Data Dragon", () => {
     const build2 = screen.getByRole("region", { name: "Sorts et objets" });
     expect(within(build2).getByText("AD")).toBeInTheDocument(); // Anneau de Doran
     // Sans image : une pastille par rune, le nom reste lu.
-    expect(screen.getByRole("region", { name: "Runes" }).querySelectorAll(".sx-rune.on .sx-dot").length).toBe(6);
+    expect(screen.getByRole("region", { name: "Runes" }).querySelectorAll(".sx-tree .sx-rune.on .sx-dot").length).toBe(6);
   });
 });
 

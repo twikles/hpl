@@ -30,8 +30,6 @@ describe("Sélection", () => {
   it("renders the champion, its stats and an enabled import button", async () => {
     const bridge = renderApp(sampleState());
     expect(screen.getByRole("heading", { name: "Ahri" })).toBeInTheDocument();
-    expect(screen.getByText("52,4 %")).toBeInTheDocument();
-    expect(screen.getByText("18 402")).toBeInTheDocument();
     expect(screen.getByText("rôle assigné : Mid")).toBeInTheDocument();
     expect(screen.getByText("Électrocution")).toBeInTheDocument();
     expect(screen.getByText("Compagnon de Luden")).toBeInTheDocument();
@@ -291,13 +289,13 @@ describe("Sélection : builds, sorts et objets", () => {
     expect(bridge.importNow).not.toHaveBeenCalled();
   });
 
-  it("objets situationnels avec leur fréquence, hors build principal", async () => {
+  it("objets hors build principal avec leur fréquence, hors build principal", async () => {
     renderDraft(inDraft(), (b) =>
       b.getChampionDetails.mockResolvedValue(
         sampleDetails({ games: 1000, itemSlots: [[{ value: 6655, games: 600, winRate: 0.5 }], [{ value: 3157, games: 250, winRate: 0.5 }], [{ value: 3157, games: 50, winRate: 0.5 }]] }),
       ),
     );
-    const list = await screen.findByRole("list", { name: "Situationnels" });
+    const list = await screen.findByRole("list", { name: "Objets complétés" });
     const rows = within(list).getAllByRole("listitem");
     expect(rows).toHaveLength(1);
     expect(rows[0]).toHaveTextContent(/30,0\s%/);

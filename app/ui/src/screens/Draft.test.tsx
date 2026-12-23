@@ -49,7 +49,7 @@ describe("état B : « Ton choix »", () => {
     start(picking());
     const list = await named();
     expect(list).toHaveLength(3);
-    expect(list[0]).toMatch(new RegExp(`${names[AHRI]}.*S.*53,0\\s%.*900`));
+    expect(list[0]).toMatch(new RegExp(`S.*53,0\\s%.*${names[AHRI]}.*900`));
     expect(list[1]).toContain(names[WUKONG]!);
     expect(list[2]).toContain(names[YASUO]!);
     // Pas de colonnes de build avant mon choix.

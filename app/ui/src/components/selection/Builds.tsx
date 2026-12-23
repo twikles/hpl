@@ -4,7 +4,7 @@ import type { AppState } from "../../generated/AppState";
 import type { Catalog } from "../../generated/Catalog";
 import type { Role } from "../../generated/Role";
 import type { Selection } from "../../generated/Selection";
-import { championImage } from "../../profile-format";
+import { championImage, championName } from "../../profile-format";
 import { t } from "../../i18n";
 import GameIcon from "../GameIcon";
 import RoleIcon from "../tierlist/RoleIcon";
@@ -32,8 +32,6 @@ export default function Builds({ state, selection, catalog, counters, versus, pr
   const rune = (id: number) => nameOr(labels?.runeNames, id);
   const item = (id: number) => nameOr(labels?.itemNames, id);
   const runeIcon = (id: number) => labels?.runeIcons?.[id] ?? catalog?.runeIcons?.[id];
-  const figure = (value: number | undefined, format: (n: number) => string) =>
-    value !== undefined ? format(value) : state.loading ? <span className="skel line" /> : "—";
 
   // Le build recommandé, puis les variantes qui en diffèrent.
   const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
@@ -70,7 +68,8 @@ export default function Builds({ state, selection, catalog, counters, versus, pr
           ))}
         </div>
       </div>
-      <div className="sx-who">
+      {/* Le portrait le montre : nom et état ne sont que pour les lecteurs d'écran. */}
+      <div className="sx-who sr-only">
         <h2 title={name}>{name}</h2>
         {selection && (
           <small>
@@ -80,7 +79,10 @@ export default function Builds({ state, selection, catalog, counters, versus, pr
         )}
       </div>
       {counters}
-      <h3>{t("draft.builds")}</h3>
+      <h3 className="sx-label">{t("draft.builds")}</h3>
+      {stats?.versus && (
+        <p className="sx-against">{t("draft.against", { name: championName(catalog, stats.versus.championId, ""), n: count(stats.versus.games) })}</p>
+      )}
       {builds.length === 0 ? (
         state.loading ? (
           <div className="sx-skel-list" role="status" aria-label={t("runes.loading")}>
@@ -108,7 +110,8 @@ export default function Builds({ state, selection, catalog, counters, versus, pr
                 <span className="sx-row-icons" aria-hidden="true">
                   <GameIcon src={runeIcon(b.page.perkIds[0]!)} fallback={null} />
                   <GameIcon src={runeIcon(b.page.subStyleId)} fallback={null} />
-                  {b.items.map((id) => (
+                  {/* Deux objets suffisent à reconnaître un build ; le libellé les nomme tous. */}
+                  {b.items.slice(0, 2).map((id) => (
                     <GameIcon key={id} src={labels?.itemIcons?.[id] ?? catalog?.itemIcons?.[id]} fallback={null} />
                   ))}
                 </span>
@@ -117,24 +120,6 @@ export default function Builds({ state, selection, catalog, counters, versus, pr
             </li>
           ))}
         </ul>
-      )}
-      {/* Sans build ni chargement, quatre tirets n'apprennent rien. */}
-      {selection && (stats || state.loading) && (
-        <dl className="sx-figures">
-          {(
-            [
-              ["champion.winrate", figure(stats?.winRate, pct)],
-              ["champion.pickRate", figure(stats?.pickRate, pct)],
-              ["champion.banRate", figure(stats?.banRate, pct)],
-              ["champion.games", figure(stats?.games, count)],
-            ] as const
-          ).map(([key, value]) => (
-            <div key={key}>
-              <dt>{t(key)}</dt>
-              <dd>{value}</dd>
-            </div>
-          ))}
-        </dl>
       )}
       {pros}
     </section>
