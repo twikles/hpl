@@ -6,10 +6,11 @@
 //! server...); a `400` (a filter the server does not know) is a `Server` error.
 
 use hpl_shared::{
-    Bracket, ChampionDetails, ChampionRotation, ChampionSouls, ChampionStats, ChampionSynergies,
-    ChampionTrend, CountersResponse, DuoResponse, HomeResponse, LadderResponse, LiveDetails,
-    LiveGame, MatchupsResponse, PatchChanges, ProfileErrorKind, RankAverages, Role, SeasonImport,
-    SeasonStats, Settings, StudioMetric, StudioResponse, Tier, TierListResponse, API_KEY_HEADER,
+    Bracket, ChampionDetails, ChampionPlayers, ChampionRotation, ChampionSouls, ChampionStats,
+    ChampionSynergies, ChampionTrend, CountersResponse, DuoResponse, HomeResponse, LadderResponse,
+    LiveDetails, LiveGame, MatchupsResponse, PatchChanges, ProfileErrorKind, RankAverages, Role,
+    SeasonImport, SeasonStats, Settings, StudioMetric, StudioResponse, Tier, TierListResponse,
+    API_KEY_HEADER,
 };
 use serde::de::DeserializeOwned;
 use std::sync::{Arc, RwLock};
@@ -159,8 +160,13 @@ impl MetaClient {
             if status.as_u16() == 404 && body.contains("\"not_in_game\"") {
                 return Err(ProfileErrorKind::NotFound);
             }
-            // The studio route has no 404 of its own: a server older than it.
-            if status.as_u16() == 404 && segments == ["v1", "studio"] {
+            // These routes have no 404 of their own: a server older than them.
+            if status.as_u16() == 404
+                && matches!(
+                    segments,
+                    ["v1", "studio" | "otps"] | ["v1", "champion", _, "players"]
+                )
+            {
                 return Err(ProfileErrorKind::NotFound);
             }
             return Err(match kind_for(status.as_u16(), &body) {
@@ -377,6 +383,30 @@ impl MetaClient {
             &[("role", role), ("tier", tier), ("max", max)],
         )
         .await
+    }
+
+    /// The apex players of a champion (`GET /v1/champion/{id}/players`);
+    /// `NotFound` on an older server.
+    pub async fn champion_players(
+        &self,
+        champion_id: u32,
+        limit: Option<u32>,
+    ) -> Result<ChampionPlayers, ProfileErrorKind> {
+        champion_filters(champion_id, None, None, None)?;
+        let id = champion_id.to_string();
+        let limit = limit.map(|l| l.to_string());
+        self.get(
+            &["v1", "champion", &id, "players"],
+            &[("limit", limit.as_deref())],
+        )
+        .await
+    }
+
+    /// The apex players who mostly play one champion (`GET /v1/otps`).
+    pub async fn otps(&self, limit: Option<u32>) -> Result<ChampionPlayers, ProfileErrorKind> {
+        let limit = limit.map(|l| l.to_string());
+        self.get(&["v1", "otps"], &[("limit", limit.as_deref())])
+            .await
     }
 
     /// A Data Studio metric (`GET /v1/studio`); `NotFound` on an older server.

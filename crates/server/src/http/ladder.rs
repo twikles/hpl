@@ -8,14 +8,41 @@ use std::collections::HashMap;
 use axum::extract::{Query, State};
 use axum::response::{IntoResponse, Response};
 use axum::routing::get;
-use axum::{Json, Router};
-use hpl_shared::{LadderQueue, LadderResponse, Role};
+use axum::{Extension, Json, Router};
+use hpl_shared::{ChampionPlayers, LadderQueue, LadderResponse, Role};
 
 use super::{ApiError, AppDeps};
 use crate::ladder::{build_response, LIMIT_DEFAULT, LIMIT_MAX, OFFSET_MAX};
+use crate::otp::{parse_limit, players};
+use crate::tierlist::TtlCache;
 
 pub fn routes() -> Router<AppDeps> {
-    Router::new().route("/leaderboard", get(leaderboard))
+    Router::new()
+        .route("/leaderboard", get(leaderboard))
+        .route("/otps", get(otps))
+        .layer(Extension(Otps::default()))
+}
+
+type Otps = TtlCache<ChampionPlayers>;
+
+/// `GET /v1/otps?limit=`: apex players mostly on one champion, by official
+/// rank (stored games only, no Riot call).
+async fn otps(
+    State(deps): State<AppDeps>,
+    Extension(cache): Extension<Otps>,
+    Query(q): Query<HashMap<String, String>>,
+) -> Result<Json<ChampionPlayers>, Response> {
+    let limit = parse_limit(q.get("limit").map(String::as_str))
+        .ok_or_else(|| ApiError::BadRequest.into_response())?;
+    let repo = deps.repo.clone();
+    let out = cache
+        .get_or_compute(limit.to_string(), move || {
+            Ok::<_, ApiError>(Some(players(&repo, None, limit)?))
+        })
+        .await
+        .map_err(IntoResponse::into_response)?
+        .ok_or_else(|| ApiError::Unavailable.into_response())?;
+    Ok(Json((*out).clone()))
 }
 
 async fn leaderboard(

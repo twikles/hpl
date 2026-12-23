@@ -33,6 +33,7 @@ import type { PlayerProfile } from "./generated/PlayerProfile";
 import type { Role } from "./generated/Role";
 import type { Settings } from "./generated/Settings";
 import type { StudioResponse } from "./generated/StudioResponse";
+import type { ChampionPlayers } from "./generated/ChampionPlayers";
 
 const DDRAGON = "https://ddragon.leagueoflegends.com";
 const VERSION = "26.24.1";
@@ -808,6 +809,16 @@ export const sampleStudio = (over: Partial<StudioResponse> = {}): StudioResponse
     ...over,
   };
 };
+
+/** Joueurs inventés ; le second sans nom connu. */
+export const sampleChampionPlayers = (over: Partial<ChampionPlayers> = {}): ChampionPlayers => ({
+  championId: 103, minGames: 10, total: 2,
+  players: [
+    { rank: 4, tier: "CHALLENGER", lp: 1412, gameName: "Exemple", tagLine: "EUW", championId: 103, games: 31, wins: 19, playerGames: 40, share: 0.775, kda: 3.4, sinceMs: Date.now() - 12 * 86_400_000, mostly: true },
+    { rank: 58, tier: "GRANDMASTER", lp: 610, gameName: null, tagLine: null, championId: 103, games: 11, wins: 5, playerGames: 44, share: 0.25, kda: null, sinceMs: null, mostly: false },
+  ],
+  ...over,
+});
 
 export const sampleSynergies = (): ChampionSynergies => ({
   championId: 103,
