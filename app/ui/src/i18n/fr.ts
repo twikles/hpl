@@ -1130,4 +1130,6 @@ export const fr = {
   "champion.unknown": "Champion inconnu",
   "common.unknown": "Inconnu",
   "match.unknownItem": "Objet inconnu",
+  "matchups.widened": "Élargi : {step}",
+  "matchups.noneReaches": "Aucun adversaire n'atteint 50 parties.",
 } as const;

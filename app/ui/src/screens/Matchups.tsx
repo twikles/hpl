@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { useBridge } from "../bridge";
-import { edge, tooFew } from "../components/champion/Matchups";
+import { edge, isAllRanks, stepNote, tooFew } from "../components/champion/Matchups";
 import GameIcon from "../components/GameIcon";
 import Icon from "../components/Icon";
 import ChampionPicker from "../components/matchups/ChampionPicker";
@@ -30,7 +30,7 @@ function useDuels(championId: number | null, role: Role | null, tier: string | n
     if (championId === null || tier === null) return;
     let alive = true;
     bridge
-      .getChampionMatchups(championId, role, tier, max)
+      .getChampionMatchups(championId, role, tier, max, true)
       .then((data) => alive && setValue({ key, data }))
       .catch((err: unknown) => {
         console.error("get_champion_matchups", err);
@@ -113,6 +113,7 @@ export default function Matchups({ state, catalog, championId, onMatchups }: Tab
         </EmptyBox>
       );
     const chips = duels.matchups.slice(0, CHIPS);
+    const widened = found && stepNote(found.step, isAllRanks(duels));
     return (
       <>
         {theirs !== null && (
@@ -143,7 +144,8 @@ export default function Matchups({ state, catalog, championId, onMatchups }: Tab
             <small className="muted">
               {ROLE_LABEL[duels.role]}
               {" · "}
-              {t("matchups.context", { games: count(duels.games), patch: duels.patch })}
+              {/* Élargi : les parties et le patch de la réponse ne décrivent que la tranche courante. */}
+              {widened ? t("matchups.widened", { step: widened }) : t("matchups.context", { games: count(duels.games), patch: duels.patch })}
             </small>
             {duels.fromPreviousPatch && <small className="muted">{t("matchups.previous")}</small>}
           </section>
@@ -155,7 +157,10 @@ export default function Matchups({ state, catalog, championId, onMatchups }: Tab
                 <button type="button" title={nameOf(m.opponentId)} aria-pressed={m.opponentId === theirs} onClick={() => setOther(m.opponentId)}>
                   {face(m.opponentId, "mu-chip-face")}
                   <span className="mu-chip-name">{nameOf(m.opponentId)}</span>
-                  <small>{t("matchups.games", { n: count(m.games) })}</small>
+                  <small>
+                    {t("matchups.games", { n: count(m.games) })}
+                    {stepNote(m.step, isAllRanks(duels)) && ` · ${stepNote(m.step, isAllRanks(duels))}`}
+                  </small>
                 </button>
               </li>
             ))}
