@@ -11,7 +11,7 @@ use hpl_shared::{Recording, RecordingState};
 #[cfg(windows)]
 mod capture;
 #[cfg(windows)]
-pub use capture::{free_bytes, Recorder};
+pub use capture::{free_bytes, Clipper, Recorder};
 /// A global shortcut: Windows modifier bits (Alt 1, Ctrl 2) and virtual key.
 #[derive(Debug, Clone, Copy)]
 pub struct Shortcut {
@@ -19,6 +19,20 @@ pub struct Shortcut {
     pub key: u32,
     pub label: &'static str,
 }
+
+/// Ctrl+F10 saves a clip, Ctrl+F9 marks the moment.
+pub const RECORDING: &[Shortcut] = &[
+    Shortcut {
+        modifiers: 2,
+        key: 0x79,
+        label: "Ctrl+F10",
+    },
+    Shortcut {
+        modifiers: 2,
+        key: 0x78,
+        label: "Ctrl+F9",
+    },
+];
 
 /// Alt+B: lock or unlock the overlay.
 pub const OVERLAY_LOCK: &[Shortcut] = &[Shortcut {
@@ -38,18 +52,79 @@ pub use window::focus_league_client;
 #[cfg(not(windows))]
 mod unsupported;
 #[cfg(not(windows))]
-pub use unsupported::{free_bytes, Hotkeys, Recorder};
+pub use unsupported::{free_bytes, Clipper, Hotkeys, Recorder};
 
 /// Length of one file: a crash loses at most this much.
 pub const SEGMENT: Duration = Duration::from_secs(5 * 60);
 pub const FRAMES_PER_SECOND: u32 = 30;
 pub const BITRATE: u32 = 8_000_000;
+/// Length of one file of the clips-only buffer.
+pub const CLIP_SEGMENT: Duration = Duration::from_secs(60);
+/// Folder of the clips-only buffer, inside the recordings folder. Its files
+/// are HPL's own temporary ones, deleted as the game goes.
+pub const BUFFER_DIR: &str = ".tampon";
 /// Free space always left on the disk.
 pub const MIN_FREE_BYTES: u64 = 10 * GB;
 pub const DEFAULT_MAX_GB: u32 = 20;
 const GB: u64 = 1_000_000_000;
 /// Ticks spent looking for the game window before giving up on a game.
 pub const START_TRIES: u32 = 10;
+
+/// Images per second and bits per second; the size is the game window's.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Quality {
+    pub fps: u32,
+    pub bitrate: u32,
+}
+
+/// Presets of the setting: 0 advised, 1 light, 2 smooth, 3 high.
+pub fn quality(preset: u32) -> Quality {
+    let (fps, bitrate) = match preset {
+        1 => (30, 5_000_000),
+        2 => (60, 12_000_000),
+        3 => (60, 18_000_000),
+        _ => (FRAMES_PER_SECOND, BITRATE),
+    };
+    Quality { fps, bitrate }
+}
+
+/// What a capture is asked to do.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Options {
+    pub quality: Quality,
+    /// Keep only a short buffer, from which Ctrl+F10 saves a clip.
+    pub clips_only: bool,
+    pub clip_minutes: u32,
+}
+
+/// Length of a saved clip: 1 to 5 minutes, 0 meaning 2.
+pub fn clip_minutes(setting: u32) -> u32 {
+    match setting {
+        0 => 2,
+        n => n.min(5),
+    }
+}
+
+/// Buffer files needed to hold a clip of `minutes` (the current one aside).
+pub fn buffer_files(minutes: u32) -> usize {
+    minutes as usize + 1
+}
+
+/// Which files make the last `wanted` ticks, oldest first: the index of the
+/// first one and how much to cut from its start. `None` without any file.
+pub fn clip_cut(durations: &[i64], wanted: i64) -> Option<(usize, i64)> {
+    if durations.is_empty() {
+        return None;
+    }
+    let mut total = 0;
+    for (i, d) in durations.iter().enumerate().rev() {
+        total += d;
+        if total >= wanted {
+            return Some((i, total - wanted));
+        }
+    }
+    Some((0, 0))
+}
 
 /// Local date and time a recording started.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -79,6 +154,26 @@ pub fn file_name(stamp: Stamp, part: u32) -> String {
     format!(
         "{PREFIX}{year:04}-{month:02}-{day:02}_{hour:02}-{minute:02}-{second:02}_{part:03}{SUFFIX}"
     )
+}
+
+fn stem(stamp: Stamp) -> String {
+    let name = file_name(stamp, 0);
+    name[..name.len() - "_000.mp4".len()].to_string()
+}
+
+/// The `n`th clip saved from the recording started at `stamp`.
+pub fn clip_name(stamp: Stamp, n: u32) -> String {
+    format!("{}_clip{n}{SUFFIX}", stem(stamp))
+}
+
+/// Text file holding the moments marked with Ctrl+F9.
+pub fn marks_name(stamp: Stamp) -> String {
+    format!("{}.reperes.txt", stem(stamp))
+}
+
+/// One mark: minutes and seconds since the capture started.
+pub fn mark_line(seconds: u64) -> String {
+    format!("{:02}:{:02}\n", seconds / 60, seconds % 60)
 }
 
 /// HPL's own files, newest first; anything else in the folder is ignored.
@@ -133,15 +228,26 @@ pub fn even(n: u32) -> u32 {
     n + n % 2
 }
 
-/// Keeps [`FRAMES_PER_SECOND`] of the frames Windows gives (100 ns ticks).
+/// Keeps the wanted images per second of those Windows gives (100 ns ticks).
 #[derive(Debug, Default)]
 pub struct Throttle {
     next: Option<i64>,
+    /// 0 = [`FRAMES_PER_SECOND`].
+    fps: u32,
 }
 
 impl Throttle {
+    pub fn new(fps: u32) -> Self {
+        Self { next: None, fps }
+    }
+
     pub fn accept(&mut self, ticks: i64) -> bool {
-        let interval = TICKS / i64::from(FRAMES_PER_SECOND);
+        let fps = if self.fps == 0 {
+            FRAMES_PER_SECOND
+        } else {
+            self.fps
+        };
+        let interval = TICKS / i64::from(fps);
         let next = self.next.unwrap_or(ticks);
         // A frame slightly early still counts: sources are not exact.
         if ticks < next - interval / 10 {
@@ -155,8 +261,13 @@ impl Throttle {
 }
 
 /// A new file is due: the segment is full or the window changed size.
-pub fn new_segment(elapsed_ticks: i64, size: (u32, u32), current: (u32, u32)) -> bool {
-    size != current || elapsed_ticks >= SEGMENT.as_secs() as i64 * TICKS
+pub fn new_segment(
+    elapsed_ticks: i64,
+    length: Duration,
+    size: (u32, u32),
+    current: (u32, u32),
+) -> bool {
+    size != current || elapsed_ticks >= length.as_secs() as i64 * TICKS
 }
 
 #[derive(Debug, Clone, Copy)]
@@ -315,9 +426,14 @@ mod tests {
     #[test]
     fn a_segment_ends_after_five_minutes_or_on_a_new_size() {
         let five_min = 3_000_000_000;
-        assert!(!new_segment(five_min - 1, (1920, 1080), (1920, 1080)));
-        assert!(new_segment(five_min, (1920, 1080), (1920, 1080)));
-        assert!(new_segment(0, (1280, 720), (1920, 1080)));
+        assert!(!new_segment(
+            five_min - 1,
+            SEGMENT,
+            (1920, 1080),
+            (1920, 1080)
+        ));
+        assert!(new_segment(five_min, SEGMENT, (1920, 1080), (1920, 1080)));
+        assert!(new_segment(0, SEGMENT, (1280, 720), (1920, 1080)));
         assert_eq!((even(1920), even(1079)), (1920, 1080));
     }
 
@@ -433,5 +549,53 @@ mod tests {
         };
         assert_eq!(gate.step(over).1, Waiting);
         assert_eq!(gate.step(tick()).0, Action::Start);
+    }
+
+    #[test]
+    fn four_quality_presets_and_the_advised_one_by_default() {
+        assert_eq!(
+            quality(0),
+            Quality {
+                fps: 30,
+                bitrate: BITRATE
+            }
+        );
+        assert_eq!(quality(1).bitrate, 5_000_000);
+        assert_eq!((quality(2).fps, quality(3).fps), (60, 60));
+        assert!(quality(3).bitrate > quality(2).bitrate);
+        assert_eq!(quality(99), quality(0));
+        assert_eq!(clip_minutes(0), 2);
+        assert_eq!(
+            (clip_minutes(1), clip_minutes(5), clip_minutes(60)),
+            (1, 5, 5)
+        );
+    }
+
+    #[test]
+    fn a_clip_takes_the_last_minutes_across_files() {
+        let min = 60 * TICKS;
+        // Three one minute files, two minutes and a half wanted.
+        assert_eq!(
+            clip_cut(&[min, min, min], 150 * TICKS),
+            Some((0, 30 * TICKS))
+        );
+        // The last file is enough: only its end.
+        assert_eq!(clip_cut(&[min, 3 * min], 2 * min), Some((1, min)));
+        // Less recorded than wanted: everything.
+        assert_eq!(clip_cut(&[min], 5 * min), Some((0, 0)));
+        assert_eq!(clip_cut(&[], min), None);
+    }
+
+    #[test]
+    fn the_buffer_keeps_just_enough_files_for_a_clip() {
+        assert_eq!(buffer_files(1), 2);
+        assert_eq!(buffer_files(5), 6);
+    }
+
+    #[test]
+    fn clip_and_mark_names_stay_next_to_their_recording() {
+        assert_eq!(clip_name(STAMP, 2), "HPL_2026-03-07_09-05-00_clip2.mp4");
+        assert_eq!(marks_name(STAMP), "HPL_2026-03-07_09-05-00.reperes.txt");
+        assert_eq!(mark_line(754), "12:34\n");
     }
 }
