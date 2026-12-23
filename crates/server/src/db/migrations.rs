@@ -31,6 +31,7 @@ const MIGRATIONS: &[Migration] = &[
     v10_live_totals,
     v11_crawler_state,
     v12_match_timelines,
+    v13_match_souls,
 ];
 
 /// Latest schema version.
@@ -452,6 +453,24 @@ fn v12_match_timelines(conn: &Connection) -> Result<()> {
     Ok(())
 }
 
+/// Dragon soul of each match, read from the timeline the crawler already asks
+/// for. NULL (older games) is unknown, never « no soul ». Nullable columns: the
+/// previous binaries, which name their columns, ignore them.
+fn v13_match_souls(conn: &Connection) -> Result<()> {
+    for (column, ty) in [("soul", "TEXT"), ("soul_team", "INTEGER")] {
+        if !has_column(conn, "matches", column)? {
+            conn.execute_batch(&format!(
+                "ALTER TABLE matches ADD COLUMN {column} {ty} NULL"
+            ))?;
+        }
+    }
+    conn.execute_batch(
+        "DELETE FROM schema_compat;
+         INSERT INTO schema_compat VALUES(13, 7);",
+    )?;
+    Ok(())
+}
+
 /// Takes the database back to before version 10 (tests).
 #[cfg(test)]
 pub(super) fn drop_totals(conn: &Connection) {
@@ -820,6 +839,27 @@ mod tests {
     }
 
     #[test]
+    fn migration_13_adds_the_soul_as_unknown_for_older_games() {
+        let mut conn = Connection::open_in_memory().unwrap();
+        run_with(&mut conn, &MIGRATIONS[..12]).unwrap();
+        conn.execute_batch("INSERT INTO matches(match_id, patch) VALUES('M1', '26.9');")
+            .unwrap();
+        run(&mut conn).unwrap();
+        let soul: (Option<String>, Option<u32>) = conn
+            .query_row("SELECT soul, soul_team FROM matches", [], |r| {
+                Ok((r.get(0)?, r.get(1)?))
+            })
+            .unwrap();
+        assert_eq!(soul, (None, None));
+        // The previous binary (12 migrations) still starts, and still stores.
+        run_with(&mut conn, &MIGRATIONS[..12]).unwrap();
+        conn.execute_batch(
+            "INSERT INTO matches(match_id, patch, game_creation, tier_rank) VALUES('M2', '26.9', 1, 6);",
+        )
+        .unwrap();
+    }
+
+    #[test]
     fn the_previous_binary_still_starts_on_a_v8_database() {
         let mut conn = Connection::open_in_memory().unwrap();
         run(&mut conn).unwrap();
@@ -827,6 +867,7 @@ mod tests {
             .unwrap();
         // The binaries of the previous deliveries know migrations 1 to 10 (the
         // deploy script rolls back to them), 1 to 9 or 1 to 7.
+        run_with(&mut conn, &MIGRATIONS[..12]).unwrap();
         run_with(&mut conn, &MIGRATIONS[..11]).unwrap();
         run_with(&mut conn, &MIGRATIONS[..10]).unwrap();
         run_with(&mut conn, &MIGRATIONS[..9]).unwrap();
@@ -837,7 +878,7 @@ mod tests {
                 Ok((r.get(0)?, r.get(1)?))
             })
             .unwrap();
-        assert_eq!(declared, (12, 7));
+        assert_eq!(declared, (13, 7));
         // Anything older is still refused.
         assert!(run_with(&mut conn, &MIGRATIONS[..6]).is_err());
     }
