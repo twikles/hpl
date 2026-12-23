@@ -86,13 +86,13 @@ pub fn players(
         .map(|(row, place)| (row.puuid.clone(), (place, row)))
         .collect();
     let names: HashMap<String, LadderName> = repo.ladder_names(LadderQueue::Solo)?;
-    let mut found: Vec<ChampionPlayer> = counts
+    let mut found: Vec<(&str, ChampionPlayer)> = counts
         .iter()
         .filter_map(|c| {
             let (rank, row) = places.get(&c.puuid)?;
             let name = names.get(&c.puuid).filter(|n| !n.game_name.is_empty());
             let mostly = u64::from(c.games) * 2 >= u64::from(c.player_games);
-            Some(ChampionPlayer {
+            let player = ChampionPlayer {
                 rank: *rank,
                 tier: row.tier,
                 lp: row.lp,
@@ -105,22 +105,31 @@ pub fn players(
                 share: f64::from(c.games) / f64::from(c.player_games.max(1)),
                 kda: (c.kda_games > 0)
                     .then(|| (c.kills + c.assists) as f32 / c.deaths.max(1) as f32),
-                since_ms: c.since_ms,
+                since_ms: None,
                 mostly,
-            })
+            };
+            Some((c.puuid.as_str(), player))
         })
-        .filter(|p| champion_id.is_some() || p.mostly)
+        .filter(|(_, p)| champion_id.is_some() || p.mostly)
         .collect();
-    found.sort_by_key(|p| (p.rank, std::cmp::Reverse(p.games), p.champion_id));
+    found.sort_by_key(|(_, p)| (p.rank, std::cmp::Reverse(p.games), p.champion_id));
     // Two champions at exactly half each: one line per player.
-    found.dedup_by_key(|p| p.rank);
+    found.dedup_by_key(|(_, p)| p.rank);
     let total = u32::try_from(found.len()).unwrap_or(u32::MAX);
     found.truncate(limit);
+    let shown: Vec<&str> = found.iter().map(|(puuid, _)| *puuid).collect();
+    let since = repo.apex_since(&shown)?;
     Ok(ChampionPlayers {
         champion_id,
         min_games: MIN_GAMES,
         total,
-        players: found,
+        players: found
+            .into_iter()
+            .map(|(puuid, mut p)| {
+                p.since_ms = since.get(puuid).copied();
+                p
+            })
+            .collect(),
     })
 }
 

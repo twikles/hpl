@@ -3,10 +3,12 @@
 //! Deux déclencheurs (migration 15) effacent les lignes quand une partie est
 //! supprimée ou un joueur oublié, même par un binaire qui ignore la table.
 
+use std::collections::HashMap;
+
 use hpl_shared::LadderQueue;
 use rusqlite::{params, Connection};
 
-use super::{role_str, Repo, Result};
+use super::{json, role_str, Repo, Result};
 use crate::otp::ApexPlayer;
 
 /// Un joueur sur un champion.
@@ -21,9 +23,8 @@ pub struct ApexCount {
     pub deaths: u64,
     pub assists: u64,
     pub kda_games: u32,
-    /// Toutes les parties stockées du joueur, et la plus ancienne.
+    /// Toutes les parties stockées du joueur.
     pub player_games: u32,
-    pub since_ms: Option<i64>,
 }
 
 /// Ajoute les joueurs d'apex d'une partie, dans la transaction qui
@@ -91,14 +92,12 @@ impl Repo {
                FROM apex_games WHERE {wanted}
                GROUP BY puuid, champion_id HAVING COUNT(*) >= ?1
              ), totals AS (
-               SELECT a.puuid, COUNT(*) AS games,
-                      MIN(m.game_creation) FILTER (WHERE m.game_creation > 0) AS since
-               FROM apex_games a LEFT JOIN matches m ON m.match_id = a.match_id
-               WHERE a.puuid IN (SELECT puuid FROM pairs)
-               GROUP BY a.puuid
+               SELECT puuid, COUNT(*) AS games FROM apex_games
+               WHERE puuid IN (SELECT puuid FROM pairs)
+               GROUP BY puuid
              )
              SELECT p.puuid, p.champion_id, p.games, p.wins, p.kills, p.deaths, p.assists,
-                    p.kda_games, t.games, t.since
+                    p.kda_games, t.games
              FROM pairs p JOIN totals t ON t.puuid = p.puuid"
         ))?;
         let rows = st
@@ -114,10 +113,25 @@ impl Repo {
                     assists: r.get::<_, f64>(6)? as u64,
                     kda_games: r.get(7)?,
                     player_games: r.get(8)?,
-                    since_ms: r.get(9)?,
                 })
             })?
             .collect::<rusqlite::Result<Vec<_>>>()?;
+        Ok(rows)
+    }
+
+    /// Début de la plus ancienne partie stockée de chacun de ces joueurs.
+    /// Demandé pour ceux qu'on montre seulement : une jointure par partie.
+    pub fn apex_since(&self, puuids: &[&str]) -> Result<HashMap<String, i64>> {
+        let conn = self.read();
+        let mut st = conn.prepare_cached(
+            "SELECT a.puuid, MIN(m.game_creation)
+             FROM apex_games a JOIN matches m ON m.match_id = a.match_id
+             WHERE a.puuid IN (SELECT value FROM json_each(?1)) AND m.game_creation > 0
+             GROUP BY a.puuid",
+        )?;
+        let rows = st
+            .query_map([json(puuids)?], |r| Ok((r.get(0)?, r.get(1)?)))?
+            .collect::<rusqlite::Result<HashMap<_, _>>>()?;
         Ok(rows)
     }
 }
