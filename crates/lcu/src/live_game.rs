@@ -2,7 +2,7 @@
 //! serves on this PC (`https://127.0.0.1:2999/liveclientdata/allgamedata`).
 //! Only what the scoreboard shows is kept: champions, teams and items.
 
-use hpl_shared::{ObjectiveKind, OverlayObjective};
+use hpl_shared::ObjectiveKind;
 use serde_json::Value;
 use std::time::Duration;
 
@@ -17,7 +17,7 @@ pub struct LivePlayer {
     pub items: Vec<u32>,
 }
 
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq)]
 pub struct LiveGame {
     pub me: LivePlayer,
     pub enemies: Vec<LivePlayer>,
@@ -29,48 +29,119 @@ pub struct LiveGame {
     /// Points déjà placés en Q, W, E, R.
     pub my_ranks: [u32; 4],
     /// Effets du Nashor et de l'ancestral encore actifs.
-    pub objectives: Vec<OverlayObjective>,
+    pub objectives: Vec<LiveObjective>,
+    /// Who is dead right now.
+    pub dead: Vec<Death>,
+    pub time_s: f64,
+}
+
+/// A dead player: since when (last death event) and until when.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Death {
+    pub name: String,
+    pub since_s: f64,
+    pub until_s: f64,
+}
+
+/// An epic buff still running.
+#[derive(Debug, Clone, PartialEq)]
+pub struct LiveObjective {
+    pub kind: ObjectiveKind,
+    pub ally: bool,
+    pub remaining_s: u32,
+    pub taken_at_s: f64,
+    pub team: Vec<Holder>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Holder {
+    pub name: String,
+    pub champion_key: String,
+    /// Died after the kill.
+    pub died_since: bool,
 }
 
 /// Durée des effets, en secondes de jeu.
 const BARON_S: f64 = 180.0;
 const ELDER_S: f64 = 150.0;
 
-/// Last kill of each epic buff still running, from the game's event list. The
-/// killer is named as in the player list, with or without the tag line.
-fn objectives(doc: &Value, players: &[Value], my_team: &str) -> Vec<OverlayObjective> {
-    let Some(now) = doc["gameData"]["gameTime"].as_f64() else {
-        return Vec::new();
-    };
-    let team_of = |name: &str| {
-        players.iter().find_map(|p| {
-            ["riotId", "riotIdGameName", "summonerName"]
-                .iter()
-                .any(|k| p[*k].as_str() == Some(name))
-                .then(|| p["team"].as_str())
-                .flatten()
-        })
-    };
-    let events = doc["events"]["Events"]
+fn events(doc: &Value) -> &[Value] {
+    doc["events"]["Events"]
         .as_array()
         .map(Vec::as_slice)
-        .unwrap_or_default();
+        .unwrap_or_default()
+}
+
+/// Event lists name players as the player list does, with or without the tag.
+fn is_named(p: &Value, name: &str) -> bool {
+    ["riotId", "riotIdGameName", "summonerName"]
+        .iter()
+        .any(|k| p[*k].as_str() == Some(name))
+}
+
+fn player_name(p: &Value) -> String {
+    ["riotId", "summonerName"]
+        .iter()
+        .find_map(|k| p[*k].as_str().filter(|s| !s.is_empty()))
+        .unwrap_or_default()
+        .to_string()
+}
+
+fn deaths_of<'a>(doc: &'a Value, p: &'a Value) -> impl Iterator<Item = f64> + 'a {
+    events(doc)
+        .iter()
+        .filter(move |e| {
+            e["EventName"] == "ChampionKill"
+                && e["VictimName"].as_str().is_some_and(|v| is_named(p, v))
+        })
+        .filter_map(|e| e["EventTime"].as_f64())
+}
+
+fn dead_now(doc: &Value, players: &[Value], now: f64) -> Vec<Death> {
+    players
+        .iter()
+        .filter(|p| p["isDead"].as_bool() == Some(true))
+        .map(|p| Death {
+            name: player_name(p),
+            since_s: deaths_of(doc, p).fold(now, |_, t| t),
+            until_s: now + p["respawnTimer"].as_f64().unwrap_or(0.0),
+        })
+        .collect()
+}
+
+/// Last kill of each epic buff still running, from the game's event list.
+fn objectives(doc: &Value, players: &[Value], my_team: &str, now: f64) -> Vec<LiveObjective> {
     [
         (ObjectiveKind::Baron, BARON_S),
         (ObjectiveKind::Elder, ELDER_S),
     ]
     .into_iter()
     .filter_map(|(kind, lasts)| {
-        let event = events.iter().rev().find(|e| match kind {
+        let event = events(doc).iter().rev().find(|e| match kind {
             ObjectiveKind::Baron => e["EventName"] == "BaronKill",
             ObjectiveKind::Elder => e["EventName"] == "DragonKill" && e["DragonType"] == "Elder",
         })?;
-        let left = event["EventTime"].as_f64()? + lasts - now;
-        let team = team_of(event["KillerName"].as_str()?)?;
-        (left > 0.0).then(|| OverlayObjective {
+        let taken = event["EventTime"].as_f64()?;
+        let left = taken + lasts - now;
+        let killer = event["KillerName"].as_str()?;
+        let team = players.iter().find(|p| is_named(p, killer))?["team"].as_str()?;
+        (left > 0.0).then(|| LiveObjective {
             kind,
             ally: team == my_team,
             remaining_s: left.min(lasts).ceil() as u32,
+            taken_at_s: taken,
+            team: players
+                .iter()
+                .filter(|p| p["team"].as_str() == Some(team))
+                .filter_map(|p| {
+                    let raw = p["rawChampionName"].as_str()?;
+                    Some(Holder {
+                        name: player_name(p),
+                        champion_key: raw.rsplit('_').next()?.to_string(),
+                        died_since: deaths_of(doc, p).any(|t| t > taken),
+                    })
+                })
+                .collect(),
         })
     })
     .collect()
@@ -114,8 +185,11 @@ pub fn parse_live_game(doc: &Value) -> Option<LiveGame> {
     };
     let active = &doc["activePlayer"];
     let number = |v: &Value| v.as_u64().and_then(|n| u32::try_from(n).ok()).unwrap_or(0);
+    let time_s = doc["gameData"]["gameTime"].as_f64().unwrap_or(0.0);
     Some(LiveGame {
-        objectives: objectives(doc, players, my_team),
+        objectives: objectives(doc, players, my_team, time_s),
+        dead: dead_now(doc, players, time_s),
+        time_s,
         my_level: number(&active["level"]),
         my_ranks: ["Q", "W", "E", "R"].map(|k| number(&active["abilities"][k]["abilityLevel"])),
         me: player(mine)?,
@@ -249,6 +323,16 @@ mod tests {
                 (ObjectiveKind::Elder, true, 100)
             ]
         );
+        assert!(found[0].team.iter().all(|h| !h.died_since));
+        d["events"]["Events"]
+            .as_array_mut()
+            .unwrap()
+            .push(json!({"EventName": "ChampionKill", "EventTime": 1280.0, "VictimName": "B#2"}));
+        d["allPlayers"][2]["isDead"] = json!(true);
+        d["allPlayers"][2]["respawnTimer"] = json!(30.0);
+        let g = parse_live_game(&d).unwrap();
+        assert!(g.objectives[0].team[0].died_since);
+        assert_eq!((g.dead[0].since_s, g.dead[0].until_s), (1280.0, 1330.0));
         d["gameData"]["gameTime"] = json!(1500.0);
         assert!(parse_live_game(&d).unwrap().objectives.is_empty());
     }

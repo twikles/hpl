@@ -45,7 +45,7 @@ pub use orchestrator::{
     chosen, spawn_orchestrator, Command, Importer, ImporterFactory, LcuImporter, LcuRank,
     RankSource,
 };
-pub use overlay::{gold_matchups, overlay_state, wanted, BuildMemo, Wanted};
+pub use overlay::{gold_matchups, overlay_state, wanted, BuffMemo, BuildMemo, Wanted};
 pub use profile_client::ProfileClient;
 pub use ranked::fetch_solo_tier;
 pub use static_data::StaticData;
