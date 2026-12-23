@@ -185,7 +185,7 @@ export default function TierList({ state, catalog, onSettings, onChampion }: Tab
             <TierTable rows={rows} catalog={catalog} sort={sort} onSort={(key, dir) => setSort({ key, dir })} hasPrevious={data.previousPatch !== null} onChampion={onChampion} />
           )}
           <p className="tl-foot">
-            {t("tierlist.sub", { patch: data.patch, n: count(data.matches), bracket: tier ? bracketTag(tier, max) : "" })}
+            {t("tierlist.sub", { patch: data.patch, n: count(data.matches), bracket: bracketTag(data.bracket, data.bracketMax) })}
             {data.previousPatch === null && <> {t("tierlist.noPrevious")}</>}
           </p>
         </>
