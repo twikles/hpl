@@ -25,6 +25,13 @@ pub fn busy(phase: &GameflowPhase) -> bool {
     )
 }
 
+/// Installation demandée à la main : elle ferme HPL, donc pas pendant une
+/// partie. `client` : réponse de [`client_busy`], au cas où l'état de l'appli
+/// serait en retard.
+pub fn install_blocked(phase: &GameflowPhase, client: bool) -> bool {
+    busy(phase) || client
+}
+
 /// Ce que répond le client interrogé directement : `None` s'il n'y en a pas,
 /// `Some(None)` s'il est là sans dire sa phase (une partie peut être en cours).
 pub fn client_busy(answer: Option<Option<&str>>) -> bool {
@@ -280,5 +287,22 @@ mod tests {
         assert!(s.first_notice("0.60.0"));
         assert!(!s.first_notice("0.60.0"));
         assert!(s.first_notice("0.61.0"));
+    }
+}
+
+#[cfg(test)]
+mod manual_tests {
+    use super::*;
+
+    #[test]
+    fn a_manual_install_waits_for_the_end_of_the_game() {
+        use GameflowPhase::{ChampSelect, Idle, InProgress, Lobby};
+        for phase in [ChampSelect, InProgress] {
+            assert!(install_blocked(&phase, false), "{phase:?}");
+        }
+        // The app may not have read the client yet: it is asked directly.
+        assert!(install_blocked(&Idle, true));
+        assert!(!install_blocked(&Idle, false));
+        assert!(!install_blocked(&Lobby, false));
     }
 }

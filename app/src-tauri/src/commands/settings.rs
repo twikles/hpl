@@ -40,6 +40,7 @@ pub async fn set_settings(
     let mut settings = settings::normalize(settings);
     let launch = settings.launch_at_startup;
     let language = settings.language;
+    let auto_import = settings.auto_import;
     // Un seul verrou en écriture (sans `await`) pour lire les comptes,
     // enregistrer et publier : les écritures du fichier sont sérialisées.
     let refresh = {
@@ -60,6 +61,7 @@ pub async fn set_settings(
     };
     apply_autostart(&app, launch);
     crate::tray::set_language(&app, language);
+    crate::tray::set_auto_import(&app, auto_import);
     if refresh {
         send(&core, Command::Refresh).await?;
     }
@@ -215,6 +217,7 @@ pub fn export_logs(app: AppHandle) -> Result<String, CommandError> {
 pub async fn reset_local_data(app: AppHandle, core: State<'_, Core>) -> Result<(), CommandError> {
     let fresh = Settings::default();
     let launch = fresh.launch_at_startup;
+    let auto_import = fresh.auto_import;
     {
         let mut current = core.settings.write().unwrap_or_else(|e| e.into_inner());
         hpl_lcu::local_data::erase(&core.config_dir)?;
@@ -222,6 +225,7 @@ pub async fn reset_local_data(app: AppHandle, core: State<'_, Core>) -> Result<(
         *current = fresh;
     }
     apply_autostart(&app, launch);
+    crate::tray::set_auto_import(&app, auto_import);
     send(&core, Command::Refresh).await
 }
 

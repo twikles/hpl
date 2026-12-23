@@ -140,6 +140,54 @@ pub struct LastImport {
     pub result: ImportResult,
 }
 
+/// Modes played away from Summoner's Rift: its builds are never imported there.
+#[derive(Serialize, Deserialize, Clone, Copy, Debug, PartialEq, Eq, TS)]
+#[serde(rename_all = "lowercase")]
+#[ts(export, export_to = "../../../app/ui/src/generated/")]
+pub enum OffRiftMode {
+    /// Howling Abyss queues: the server's ARAM figures.
+    Aram,
+    /// Arena: HPL has no figure for it.
+    Arena,
+}
+
+impl OffRiftMode {
+    /// `None` on Summoner's Rift and for unknown queues.
+    pub fn of_queue(queue_id: u32) -> Option<Self> {
+        match queue_id {
+            // Butcher's Bridge, ARAM, ARAM Clash, ARAM: Mayhem.
+            100 | 450 | 720 | 2400 => Some(Self::Aram),
+            1700 | 1710 => Some(Self::Arena),
+            _ => None,
+        }
+    }
+}
+
+/// The most played ARAM choices of a champion. No rune page: the server only
+/// counts keystones there.
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export, export_to = "../../../app/ui/src/generated/")]
+pub struct AramBuild {
+    pub champion_id: u32,
+    pub patch: String,
+    /// ARAM games of this champion behind these choices.
+    pub games: u32,
+    pub low_data: bool,
+    pub spells: Option<[u32; 2]>,
+    /// Completed items, the most held first (no purchase order).
+    pub items: Vec<u32>,
+}
+
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export, export_to = "../../../app/ui/src/generated/")]
+pub struct OffRift {
+    pub mode: OffRiftMode,
+    /// `None` while it loads, or when there is none (`stats_error`, Arena).
+    pub build: Option<AramBuild>,
+}
+
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq, TS)]
 #[serde(rename_all = "camelCase")]
 #[ts(export, export_to = "../../../app/ui/src/generated/")]
@@ -173,6 +221,15 @@ pub struct AppState {
     /// Build choisi à l'écran pour le champion en cours.
     #[serde(default)]
     pub build_choice: BuildChoice,
+    /// Set for a champion picked off Summoner's Rift; `stats` stays `None`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub off_rift: Option<OffRift>,
+    /// What was last written into the client, variant included: the overlay's
+    /// build once the champion select is gone. Never sent to the UI.
+    #[serde(skip)]
+    #[ts(skip)]
+    pub imported_build: Option<ChampionStats>,
 }
 
 #[cfg(test)]

@@ -46,6 +46,28 @@ pub fn parse_process_args(cmdline: &str) -> Option<LcuCredentials> {
     }
 }
 
+/// Credentials of the client process they were read from: they only change
+/// when it restarts, so PowerShell runs once per client.
+#[derive(Default)]
+#[cfg_attr(not(windows), allow(dead_code))]
+struct Kept(Option<(u32, LcuCredentials)>);
+
+#[cfg_attr(not(windows), allow(dead_code))]
+impl Kept {
+    /// `process`: the running client, `None` when it is closed.
+    fn of(&mut self, process: Option<u32>) -> Option<LcuCredentials> {
+        let same = matches!((&self.0, process), (Some((was, _)), Some(now)) if *was == now);
+        if !same {
+            self.0 = None;
+        }
+        self.0.as_ref().map(|(_, creds)| creds.clone())
+    }
+
+    fn keep(&mut self, process: u32, creds: LcuCredentials) {
+        self.0 = Some((process, creds));
+    }
+}
+
 /// Executable whose command line carries the LCU port and token.
 const UX_PROCESS: &str = "LeagueClientUx.exe";
 
@@ -64,7 +86,7 @@ fn is_ux_process(name: &str) -> bool {
 /// Cheap check (Toolhelp32 snapshot, no child process) that the League
 /// client UI is running, so PowerShell only starts when it is.
 #[cfg(windows)]
-fn ux_process_running() -> bool {
+fn ux_process() -> Option<u32> {
     use windows_sys::Win32::Foundation::{CloseHandle, INVALID_HANDLE_VALUE};
     use windows_sys::Win32::System::Diagnostics::ToolHelp::{
         CreateToolhelp32Snapshot, Process32FirstW, Process32NextW, PROCESSENTRY32W,
@@ -75,16 +97,16 @@ fn ux_process_running() -> bool {
     unsafe {
         let snapshot = CreateToolhelp32Snapshot(TH32CS_SNAPPROCESS, 0);
         if snapshot == INVALID_HANDLE_VALUE {
-            // Can't tell: let the full query decide.
-            return true;
+            // Can't tell: let the full query decide (0 is never a client).
+            return Some(0);
         }
         let mut entry: PROCESSENTRY32W = std::mem::zeroed();
         entry.dwSize = std::mem::size_of::<PROCESSENTRY32W>() as u32;
-        let mut found = false;
+        let mut found = None;
         let mut ok = Process32FirstW(snapshot, &mut entry) != 0;
         while ok {
             if is_ux_process(&exe_name(&entry.szExeFile)) {
-                found = true;
+                found = Some(entry.th32ProcessID);
                 break;
             }
             ok = Process32NextW(snapshot, &mut entry) != 0;
@@ -95,37 +117,56 @@ fn ux_process_running() -> bool {
 }
 
 /// Finds the credentials of a running client. Windows only; `None` elsewhere.
-/// While League is closed this costs one process snapshot, no PowerShell.
+/// While League is closed this costs one process snapshot, no PowerShell; while
+/// it runs, PowerShell is started once per client process.
 #[cfg(windows)]
 pub async fn discover_credentials() -> Option<LcuCredentials> {
-    let running = tokio::task::spawn_blocking(ux_process_running)
+    static KEPT: std::sync::Mutex<Kept> = std::sync::Mutex::new(Kept(None));
+    let kept = || KEPT.lock().unwrap_or_else(|e| e.into_inner());
+    let process = tokio::task::spawn_blocking(ux_process)
         .await
-        .unwrap_or(true);
-    if !running {
-        return None;
+        .unwrap_or(Some(0));
+    let known = kept().of(process);
+    let process = process?;
+    if known.is_some() {
+        return known;
     }
+    let (creds, from_process) = read_credentials().await?;
+    // The lockfile fallback may be stale: read again next time.
+    if from_process && process != 0 {
+        kept().keep(process, creds.clone());
+    }
+    Some(creds)
+}
+
+/// A stuck WMI must not freeze the connection loop.
+#[cfg(windows)]
+const QUERY_TIMEOUT: std::time::Duration = std::time::Duration::from_secs(20);
+
+/// The credentials, and whether they come from the process itself.
+#[cfg(windows)]
+async fn read_credentials() -> Option<(LcuCredentials, bool)> {
     // CREATE_NO_WINDOW: avoid flashing a console window from the GUI process.
     const CREATE_NO_WINDOW: u32 = 0x0800_0000;
-    let output = tokio::process::Command::new("powershell")
+    let mut command = tokio::process::Command::new("powershell");
+    command
         .creation_flags(CREATE_NO_WINDOW)
+        .kill_on_drop(true)
         .args([
             "-NoProfile",
             "-Command",
             "(Get-CimInstance Win32_Process -Filter \"name='LeagueClientUx.exe'\").CommandLine",
-        ])
-        .output()
-        .await
-        .ok();
-    if let Some(output) = output {
+        ]);
+    if let Ok(Ok(output)) = tokio::time::timeout(QUERY_TIMEOUT, command.output()).await {
         let text = String::from_utf8_lossy(&output.stdout);
         if let Some(creds) = parse_process_args(&text) {
-            return Some(creds);
+            return Some((creds, true));
         }
     }
     let content = tokio::fs::read_to_string(r"C:\Riot Games\League of Legends\lockfile")
         .await
         .ok()?;
-    parse_lockfile(&content)
+    parse_lockfile(&content).map(|creds| (creds, false))
 }
 
 /// Finds the credentials of a running client. Windows only; `None` elsewhere.
@@ -204,5 +245,28 @@ mod tests {
     #[tokio::test]
     async fn discover_is_none_off_windows() {
         assert!(discover_credentials().await.is_none());
+    }
+}
+
+#[cfg(test)]
+mod cache_tests {
+    use super::*;
+
+    #[test]
+    fn credentials_are_kept_for_the_same_client_process_only() {
+        let creds = LcuCredentials {
+            port: 5,
+            password: "p".into(),
+        };
+        let mut kept = Kept::default();
+        assert_eq!(kept.of(Some(10)), None);
+        kept.keep(10, creds.clone());
+        assert_eq!(kept.of(Some(10)), Some(creds.clone()));
+        // Restarted client: new process, new port and token.
+        assert_eq!(kept.of(Some(11)), None);
+        kept.keep(11, creds.clone());
+        // Closed: forgotten, even if the same number comes back.
+        assert_eq!(kept.of(None), None);
+        assert_eq!(kept.of(Some(11)), None);
     }
 }

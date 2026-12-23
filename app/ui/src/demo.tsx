@@ -291,6 +291,7 @@ const demo: Bridge = {
     setTimeout(() => push({ stats: stats ?? sampleStats(), loading: false }), 700);
   },
   onUpdate: () => () => {},
+  onAutoImport: () => () => {},
   // `?server=unreachable|unauthorized|timeout|error` : état du bandeau.
   checkServer: async () => {
     const down = params.get("server");

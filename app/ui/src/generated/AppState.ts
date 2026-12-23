@@ -7,6 +7,7 @@ import type { GameflowPhase } from "./GameflowPhase";
 import type { Labels } from "./Labels";
 import type { LastImport } from "./LastImport";
 import type { LcuState } from "./LcuState";
+import type { OffRift } from "./OffRift";
 import type { Role } from "./Role";
 import type { Selection } from "./Selection";
 import type { StatsErrorKind } from "./StatsErrorKind";
@@ -40,4 +41,8 @@ draft: Draft | null,
 /**
  * Build choisi à l'écran pour le champion en cours.
  */
-buildChoice: BuildChoice, };
+buildChoice: BuildChoice, 
+/**
+ * Set for a champion picked off Summoner's Rift; `stats` stays `None`.
+ */
+offRift?: OffRift, };

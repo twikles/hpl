@@ -68,6 +68,8 @@ export interface CoreBridge {
   onWindowVisible(cb: (visible: boolean) => void): () => void;
   /** Évènement `hpl://update` : une mise à jour a été trouvée. */
   onUpdate(cb: (u: UpdateInfo) => void): () => void;
+  /** Évènement `hpl://auto-import` : réglage changé dans la zone de notification. */
+  onAutoImport(cb: (enabled: boolean) => void): () => void;
   /** Recherche une mise à jour ; rejette avec un message français. */
   checkUpdate(): Promise<UpdateInfo | null>;
   /** Version déjà trouvée, sans nouvelle recherche. */
@@ -96,6 +98,7 @@ export function subscribe<T>(event: string, cb: (payload: T) => void): () => voi
 export const coreBridge: CoreBridge = {
   onState: (cb) => subscribe<AppState>("hpl://state", cb),
   onUpdate: (cb) => subscribe<UpdateInfo>("hpl://update", cb),
+  onAutoImport: (cb) => subscribe<boolean>("hpl://auto-import", cb),
   getState: () => invoke<AppState>("get_state"),
   importNow: () => invoke<void>("import_now"),
   setRole: (role) => invoke<void>("set_role", { role }),

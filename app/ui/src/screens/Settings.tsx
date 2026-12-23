@@ -186,6 +186,16 @@ export default function Settings({ state, catalog = null, settingsTarget = null,
     };
   }, [bridge, attempt]);
 
+  // Coché ou décoché dans la zone de notification : sans cela, l'enregistrement
+  // suivant d'ici remettrait l'ancienne valeur.
+  useEffect(
+    () =>
+      bridge.onAutoImport((autoImport) => {
+        if (savedRef.current) keep({ ...savedRef.current, autoImport });
+      }),
+    [bridge],
+  );
+
   // Après un ajout, un retrait ou une bascule de compte, « Mon Riot ID » affiché est
   // périmé : l'enregistrer ferait revivre un compte retiré. On relit ce champ seul.
   useEffect(() => {
