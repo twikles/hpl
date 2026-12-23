@@ -126,12 +126,9 @@ export const fr = {
   "skills.aria": "Ordre des compétences, niveaux 1 à 18 : {path}",
 
   // Profil et historique
-  "search.back": "← Mon profil",
-  "search.label": "Riot ID d'un ami",
-  "search.placeholder": "Riot ID d'un ami · Nom#TAG",
-  "search.submit": "Voir le profil",
   "search.invalid": "Format attendu : Nom#TAG",
-  "profile.searchPrompt": "Saisis le Riot ID d'un joueur (Nom#TAG) pour voir son profil.",
+  "search.back": "← Mon profil",
+  "profile.searchPrompt": "Cherche un joueur avec la recherche du haut (Ctrl K), sous la forme Nom#TAG.",
   "profile.loading": "Chargement du profil…",
   "profile.refreshing": "Actualisation…",
   "profile.sourceFriend": "Profil d'un ami",
@@ -1041,7 +1038,6 @@ export const fr = {
   "profile.games": "Parties",
   "profile.more": "Charger plus",
   "profile.tabs": "Vues du profil",
-  "profile.tab.overview": "Aperçu",
   "profile.tab.champions": "Champions",
   "profile.records": "Records",
   "profile.record.score": "Meilleure note",
