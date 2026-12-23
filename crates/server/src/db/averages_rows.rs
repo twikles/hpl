@@ -42,7 +42,7 @@ impl Repo {
         range: impl Into<TierRange>,
     ) -> Result<Option<(Role, u64)>> {
         let (lo, hi) = rank_bounds(range);
-        let conn = self.lock();
+        let conn = self.read();
         let mut st = conn.prepare_cached(concat!(
             "SELECT role, COUNT(*) FROM builds
              WHERE patch = ?1 AND champion_id = ?2 AND tier_rank BETWEEN ?3 AND ?4 AND ",
@@ -69,7 +69,7 @@ impl Repo {
         range: impl Into<TierRange>,
     ) -> Result<AverageSums> {
         let (lo, hi) = rank_bounds(range);
-        let conn = self.lock();
+        let conn = self.read();
         let mut st = conn.prepare_cached(concat!(
             "SELECT COUNT(*), TOTAL(duration_s), TOTAL(kills), TOTAL(deaths), TOTAL(assists),
                TOTAL(cs), TOTAL(gold), TOTAL(damage), TOTAL(damage_taken), TOTAL(vision_score)

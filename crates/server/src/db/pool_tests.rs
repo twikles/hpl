@@ -1,0 +1,64 @@
+//! Readers have their own connections: nobody waits for the slowest query.
+
+use std::sync::mpsc;
+use std::sync::Arc;
+use std::time::Duration;
+
+use hpl_shared::Bracket;
+
+use super::Repo;
+
+struct File(std::path::PathBuf);
+
+impl File {
+    fn new(name: &str) -> Self {
+        File(std::env::temp_dir().join(format!("hpl-pool-{}-{name}.db", std::process::id())))
+    }
+
+    fn open(&self) -> Arc<Repo> {
+        Arc::new(Repo::open(self.0.to_str().unwrap()).unwrap())
+    }
+}
+
+impl Drop for File {
+    fn drop(&mut self) {
+        for suffix in ["", "-wal", "-shm"] {
+            let mut p = self.0.clone().into_os_string();
+            p.push(suffix);
+            let _ = std::fs::remove_file(p);
+        }
+    }
+}
+
+#[test]
+fn a_busy_writer_does_not_hold_back_a_read() {
+    let file = File::new("writer");
+    let repo = file.open();
+    repo.touch_tracked("p", 1).unwrap();
+    let busy = repo.lock();
+    let (tx, rx) = mpsc::channel();
+    let other = repo.clone();
+    let read = std::thread::spawn(move || tx.send(other.match_count("26.10", Bracket::All).ok()));
+    let got = rx.recv_timeout(Duration::from_secs(2));
+    drop(busy);
+    read.join().unwrap().unwrap();
+    assert_eq!(got, Ok(Some(0)));
+}
+
+#[test]
+fn a_long_read_does_not_fail_a_write_and_later_reads_see_it() {
+    let file = File::new("reader");
+    let repo = file.open();
+    let slow = repo.read();
+    let snapshot = slow.unchecked_transaction().unwrap();
+    let count = |c: &rusqlite::Connection| -> i64 {
+        c.query_row("SELECT COUNT(*) FROM matches", [], |r| r.get(0))
+            .unwrap()
+    };
+    assert_eq!(count(&snapshot), 0);
+    repo.mark_match_seen("EUW1_1").unwrap();
+    // Its own reads stay those of the moment it began.
+    assert_eq!(count(&snapshot), 0);
+    drop(snapshot);
+    assert_eq!(count(&slow), 1);
+}

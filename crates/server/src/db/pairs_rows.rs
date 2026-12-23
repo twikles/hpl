@@ -33,7 +33,7 @@ pub struct DayCount {
 
 impl Repo {
     fn pairs(&self, sql: &str, args: impl rusqlite::Params) -> Result<Vec<PairCount>> {
-        let conn = self.lock();
+        let conn = self.read();
         let mut st = conn.prepare_cached(sql)?;
         let raw = st
             .query_map(args, |r| {
@@ -109,7 +109,9 @@ impl Repo {
         let (lo, hi) = rank_bounds(range);
         // Named to reach the index of `builds`, which starts with the patch.
         let patches = json(&self.patches()?)?;
-        let conn = self.lock();
+        let reader = self.read();
+        // One snapshot: games, matches and bans of the same moment.
+        let conn = reader.unchecked_transaction()?;
         let mut st = conn.prepare_cached(
             "SELECT m.game_creation / 86400000 AS day, MAX(m.patch), COUNT(*), SUM(b.win)
              FROM builds b JOIN matches m ON m.match_id = b.match_id
