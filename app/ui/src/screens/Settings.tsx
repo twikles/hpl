@@ -11,7 +11,7 @@ import ChampionListEditor, { ChampionOptions } from "../components/settings/Cham
 import ChampionPoolEditor, { EMPTY_POOL_INPUTS, POOL_MAX } from "../components/settings/ChampionPoolEditor";
 import AccountsList from "../components/settings/AccountsList";
 import { Row, Switch, type RowDef } from "../components/settings/Rows";
-import { useRecordingRows } from "../components/settings/Recording";
+import { clipRows, useRecordingRows } from "../components/settings/Recording";
 import { OverlayOpacity, OverlayScale, useOverlayMove } from "../components/settings/OverlayMove";
 import { OverlayPanel } from "../overlay/Overlay";
 import { bracketTag } from "../format";
@@ -301,7 +301,7 @@ export default function Settings({ state, catalog = null }: { state?: AppState |
   };
 
   const riotIdInvalid = draft.myRiotId.trim() !== "" && parseRiotId(draft.myRiotId) === null;
-  const toggle = (key: "launchAtStartup" | "closeToTray" | "notifications" | "autoImport" | "overlayEnabled" | "overlayGoldEnabled" | "loadingScreenEnabled" | "hardwareAcceleration" | "notifyReadyCheck" | "notifyImportDone" | "notifyImportFailed" | "recordingEnabled" | "focusOnSelect" | "focusBackToLeague" | "hideHovers" | "alwaysMatchup" | "overlayDetails" | "overlaySolid", id: string, label: string, help: string): RowDef => ({
+  const toggle = (key: "launchAtStartup" | "closeToTray" | "notifications" | "autoImport" | "overlayEnabled" | "overlayGoldEnabled" | "loadingScreenEnabled" | "hardwareAcceleration" | "notifyReadyCheck" | "notifyImportDone" | "notifyImportFailed" | "recordingEnabled" | "focusOnSelect" | "focusBackToLeague" | "hideHovers" | "alwaysMatchup" | "overlayDetails" | "overlaySolid" | "recordingClipsOnly", id: string, label: string, help: string): RowDef => ({
     key,
     label,
     help,
@@ -316,7 +316,7 @@ export default function Settings({ state, catalog = null }: { state?: AppState |
   });
 
   const rows: Record<CardId, RowDef[]> = {
-    record: [toggle("recordingEnabled", "recording", t("record.enable"), t("record.enableHelp")), ...recordingRows],
+    record: [toggle("recordingEnabled", "recording", t("record.enable"), t("record.enableHelp")), toggle("recordingClipsOnly", "clips-only", t("record.clipsOnly"), t("record.clipsOnlyHelp")), ...clipRows(saved, apply), ...recordingRows],
     app: [
       toggle("launchAtStartup", "startup", t("settings.startup"), t("settings.startupHelp")),
       toggle("closeToTray", "close-to-tray", t("settings.closeToTray"), t("settings.closeToTrayHelp")),

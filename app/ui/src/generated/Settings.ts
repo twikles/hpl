@@ -109,6 +109,18 @@ region: Region,
  */
 recordingEnabled: boolean, 
 /**
+ * Ne garder que des clips : la partie n'est pas conservée en entier.
+ */
+recordingClipsOnly: boolean, 
+/**
+ * Durée d'un clip en minutes (1 à 5, 0 = 2).
+ */
+recordingClipMinutes: number, 
+/**
+ * Préréglage de qualité : 0 conseillé, 1 léger, 2 fluide, 3 élevé.
+ */
+recordingQuality: number, 
+/**
  * Place maximale des enregistrements, en Go (0 = 20).
  */
 recordingMaxGb: number, 

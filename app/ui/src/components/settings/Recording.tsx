@@ -11,6 +11,9 @@ const GB = 1_000_000_000;
 const DEFAULT_MAX_GB = 20;
 const CHOICES = [10, 20, 50, 100, 200];
 const SHOWN = 10;
+const CLIP_MINUTES = [1, 2, 3, 5];
+/** Préréglages de qualité, dans l'ordre de `hpl_record::quality`. */
+const QUALITIES = ["record.qualityAdvised", "record.qualityLight", "record.qualitySmooth", "record.qualityHigh"] as const;
 
 const amount = numberFormat({ maximumFractionDigits: 1 });
 const when = dateFormat({ dateStyle: "medium", timeStyle: "short" });
@@ -42,6 +45,30 @@ function Files({ files }: { files: Recording[] }) {
       {rest > 0 && <p className="st-note">{t(rest > 1 ? "record.moreMany" : "record.moreOne", { n: rest })}</p>}
     </>
   );
+}
+
+function Pick({ id, label, value, options, onChange }: { id: string; label: string; value: number; options: { value: number; label: string }[]; onChange(v: number): void }) {
+  return <Select id={id} label={label} value={String(value)} onChange={(v) => onChange(Number(v))} options={options.map((o) => ({ value: String(o.value), label: o.label }))} />;
+}
+
+/** Clips, qualité et raccourcis. */
+export function clipRows(s: { recordingClipMinutes: number; recordingQuality: number }, apply: (over: { recordingClipMinutes?: number; recordingQuality?: number }) => void): RowDef[] {
+  return [
+    {
+      key: "recordingClipMinutes",
+      label: t("record.clipLength"),
+      help: t("record.clipHelp"),
+      htmlFor: "record-clip",
+      control: <Pick id="record-clip" label={t("record.clipLength")} value={s.recordingClipMinutes || 2} onChange={(v) => apply({ recordingClipMinutes: v })} options={CLIP_MINUTES.map((n) => ({ value: n, label: t("record.minutes", { n }) }))} />,
+    },
+    {
+      key: "recordingQuality",
+      label: t("record.quality"),
+      help: t("record.qualityHelp"),
+      htmlFor: "record-quality",
+      control: <Pick id="record-quality" label={t("record.quality")} value={s.recordingQuality} onChange={(v) => apply({ recordingQuality: v })} options={QUALITIES.map((k, i) => ({ value: i, label: t(k) }))} />,
+    },
+  ];
 }
 
 /** Lignes de la carte « Enregistrement » (sous l'interrupteur) : limite, état, fichiers. */

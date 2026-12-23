@@ -5,7 +5,10 @@
 use crate::{CommandError, Core};
 use hpl_lcu::overlay_layout::game_running;
 use hpl_lcu::LiveGameClient;
-use hpl_record::{disk_block, free_bytes, list, max_bytes, Action, Gate, Recorder, Tick};
+use hpl_record::{
+    clip_minutes, disk_block, free_bytes, list, max_bytes, quality, Action, Clipper, Gate, Hotkeys,
+    Options, Recorder, Tick, RECORDING,
+};
 use hpl_shared::{Recording, RecordingState, RecordingStatus};
 use std::path::{Path, PathBuf};
 use std::sync::Mutex;
@@ -20,11 +23,24 @@ const FOLDER: &str = "HPL";
 #[derive(Default)]
 pub struct Session {
     recorder: Mutex<Option<Recorder>>,
+    /// Ctrl+F10 et Ctrl+F9, tenus tant qu'une capture tourne.
+    keys: Mutex<Option<Hotkeys>>,
     state: Mutex<RecordingState>,
 }
 
 impl Session {
+    fn clipper(&self) -> Option<Clipper> {
+        self.recorder
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .as_ref()
+            .and_then(Recorder::clipper)
+    }
+
     fn take(&self) -> Option<Recorder> {
+        // Lâchés hors du verrou : leur fil est attendu.
+        let keys = self.keys.lock().unwrap_or_else(|e| e.into_inner()).take();
+        drop(keys);
         self.recorder
             .lock()
             .unwrap_or_else(|e| e.into_inner())
@@ -63,6 +79,32 @@ fn wanted(app: &AppHandle) -> (bool, u64) {
     let core = app.state::<Core>();
     let s = core.settings.read().unwrap_or_else(|e| e.into_inner());
     (s.recording_enabled, max_bytes(s.recording_max_gb))
+}
+
+fn options(app: &AppHandle) -> Options {
+    let core = app.state::<Core>();
+    let s = core.settings.read().unwrap_or_else(|e| e.into_inner());
+    Options {
+        quality: quality(s.recording_quality),
+        clips_only: s.recording_clips_only,
+        clip_minutes: clip_minutes(s.recording_clip_minutes),
+    }
+}
+
+/// Ctrl+F10 : un clip ; Ctrl+F9 : un repère. Le clip s'écrit sur son propre
+/// fil, le raccourci reste disponible.
+fn on_shortcut(app: &AppHandle, pressed: usize) {
+    let Some(clipper) = app.state::<Session>().clipper() else {
+        return;
+    };
+    if pressed == 0 {
+        std::thread::spawn(move || match clipper.save_clip() {
+            Ok(path) => tracing::info!("clip enregistré : {}", path.display()),
+            Err(e) => tracing::warn!("clip non enregistré : {e}"),
+        });
+    } else if let Err(e) = clipper.mark() {
+        tracing::warn!("repère non enregistré : {e}");
+    }
 }
 
 fn used(dir: &Path) -> u64 {
@@ -154,15 +196,25 @@ pub fn spawn(app: AppHandle) {
             match action {
                 Action::Start => {
                     let target = dir.clone();
-                    let started =
-                        tauri::async_runtime::spawn_blocking(move || Recorder::start(&target))
-                            .await;
+                    let options = options(&app);
+                    let started = tauri::async_runtime::spawn_blocking(move || {
+                        Recorder::start(&target, options)
+                    })
+                    .await;
                     match started {
                         Ok(Ok(recorder)) => {
                             *app.state::<Session>()
                                 .recorder
                                 .lock()
                                 .unwrap_or_else(|e| e.into_inner()) = Some(recorder);
+                            let handle = app.clone();
+                            let keys = Hotkeys::register(RECORDING, move |pressed| {
+                                on_shortcut(&handle, pressed)
+                            });
+                            *app.state::<Session>()
+                                .keys
+                                .lock()
+                                .unwrap_or_else(|e| e.into_inner()) = keys;
                             gate.started();
                             state = RecordingState::Recording;
                         }
