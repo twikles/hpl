@@ -21,8 +21,10 @@ export function useDraftData(draft: Draft | null, tier: Bracket | null, max: Tie
   const [listError, setListError] = useState<unknown>(null);
   const failed = useRef(new Set<string>());
   const [failures, setFailures] = useState(0);
+  // Profils demandés sans réponse : tant qu'il y en a, la relance n'est pas finie.
+  const [waiting, setWaiting] = useState(0);
   const listFailed = listError !== null && isTransient(listError);
-  const [tick, again] = useRetry(listFailed || failures > 0 ? "transient" : fetched === null ? "pending" : "done");
+  const [tick, again] = useRetry(listFailed || failures > 0 ? "transient" : fetched === null || waiting > 0 ? "pending" : "done");
   // La liste gardée sur la machine s'affiche tout de suite, le serveur la remplace.
   const entries = fetched ?? (active ? (bridge.peek?.("getTierlist", null, tier, max, null)?.entries ?? null) : null);
 
@@ -66,6 +68,7 @@ export function useDraftData(draft: Draft | null, tier: Bracket | null, max: Tie
       const role = roleOf(pick);
       if (!key || !role || asked.current.has(key)) continue;
       asked.current.add(key);
+      setWaiting((n) => n + 1);
       Promise.all([
         bridge.getChampionDetails(pick.championId, role, tier, max),
         bridge.getChampionAverages(pick.championId, role, tier, max),
@@ -76,7 +79,8 @@ export function useDraftData(draft: Draft | null, tier: Bracket | null, max: Tie
           if (!isTransient(err)) return;
           failed.current.add(key);
           setFailures((n) => n + 1);
-        });
+        })
+        .finally(() => setWaiting((n) => n - 1));
     }
   });
 
