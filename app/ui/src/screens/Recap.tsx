@@ -1,3 +1,4 @@
+import CopyImage from "../components/CopyImage";
 import Icon from "../components/Icon";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { useAccounts } from "../account";
@@ -229,13 +230,30 @@ export default function Recap({ state, catalog, onSearch, onNavigate }: TabProps
 
   // Le détail complet dès que la partie est dans l'historique ; en attendant, les chiffres du client.
   if (last) {
+    const me = last.match.participants.find((x) => x.puuid === last.puuid);
     const openPlayer = (id: RiotId) => {
       onSearch(id);
       onNavigate("profile");
     };
     return (
       <main className="page recap detail" aria-label={t("recap.title")}>
-        {head}
+        <PageHead icon={<Icon name="recap" size={22} />} title={t("recap.title")} subtitle={t("page.recap.sub")}>
+          {me && (
+            <CopyImage
+              card={() => ({
+                title: championName(catalog, me.championId, me.championName),
+                subtitle: [t(last.match.remake ? "recap.remake" : me.win ? "match.win" : "match.loss"), queueName(last.match.queueId), duration(last.match.durationS)].join(" \u00b7 "),
+                image: championImage(catalog, me.championId, me.championName),
+                rows: [
+                  [t("recap.kda"), `${me.kills} / ${me.deaths} / ${me.assists}`],
+                  [t("recap.cs"), count(me.cs)],
+                  [t("recap.gold"), count(me.gold)],
+                  [t("recap.damage"), count(me.damage)],
+                ],
+              })}
+            />
+          )}
+        </PageHead>
         {other}
         {account &&
           which(
@@ -291,7 +309,23 @@ export default function Recap({ state, catalog, onSearch, onNavigate }: TabProps
 
   return (
     <main className="page recap" aria-label={t("recap.title")}>
-      {head}
+      <PageHead icon={<Icon name="recap" size={22} />} title={t("recap.title")} subtitle={t("page.recap.sub")}>
+        {catalog && recap.championId !== null && (
+          <CopyImage
+            card={() => ({
+              title: champion,
+              subtitle: [t(result), recap.queueId === null ? null : queueName(recap.queueId), durationS === null ? null : duration(durationS)].filter(Boolean).join(" \u00b7 "),
+              image,
+              rows: [
+                [t("recap.kda"), hasKda ? `${kills} / ${deaths} / ${assists}` : DASH],
+                [t("recap.cs"), cs === null ? DASH : count(cs)],
+                [t("recap.gold"), recap.gold === null ? DASH : count(recap.gold)],
+                [t("recap.damage"), recap.damage === null ? DASH : count(recap.damage)],
+              ],
+            })}
+          />
+        )}
+      </PageHead>
       {account && which(t("recap.justFinished", { account: idText(account) }))}
       <section className="card recap-head">
         {recap.championId !== null && <Art className="dbox-art" src={centeredOf(catalog, recap.championId, "")} />}
