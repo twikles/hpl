@@ -73,3 +73,10 @@ html.ov-root #root {
   text-overflow: ellipsis;
 }
 .ov-buy span { color: var(--acc); font-weight: 700; margin-right: 4px; }
+.ov-buy strong { float: right; margin-left: 8px; color: #e6c97a; }
+.ov-matchups { display: flex; flex-direction: column; gap: 3px; }
+.ov-matchups li { display: flex; align-items: center; justify-content: space-between; padding: 2px 6px; border-radius: 8px; }
+.ov-matchups li.ov-mine { background: var(--acc-12); }
+.ov-face { width: 22px; height: 22px; border-radius: 50%; border: 1px solid var(--line2); background: var(--cell); }
+.ov-diff { font-weight: 700; color: #9fd8a8; }
+.ov-diff.ov-behind { color: #f0a5a5; }

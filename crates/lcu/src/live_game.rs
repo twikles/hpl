@@ -20,6 +20,10 @@ pub struct LivePlayer {
 pub struct LiveGame {
     pub me: LivePlayer,
     pub enemies: Vec<LivePlayer>,
+    /// Mon équipe, moi compris.
+    pub allies: Vec<LivePlayer>,
+    /// Or non dépensé du joueur (seul le sien est donné par le jeu).
+    pub my_gold: u32,
 }
 
 /// `None` while the game loads, in TFT, or on an unexpected shape.
@@ -61,6 +65,14 @@ pub fn parse_live_game(doc: &Value) -> Option<LiveGame> {
             .filter(|p| p["team"].as_str().is_some_and(|t| t != my_team))
             .filter_map(player)
             .collect(),
+        allies: players
+            .iter()
+            .filter(|p| p["team"].as_str() == Some(my_team))
+            .filter_map(player)
+            .collect(),
+        my_gold: doc["activePlayer"]["currentGold"]
+            .as_f64()
+            .map_or(0, |g| g.max(0.0) as u32),
     })
 }
 
@@ -102,7 +114,8 @@ mod tests {
                 "rawChampionName": format!("game_character_displayname_{champ}"),
                 "items": [{"itemID": 1056}]})
         };
-        json!({"gameData": {"gameMode": mode}, "activePlayer": {"riotId": "Moi#EUW"},
+        json!({"gameData": {"gameMode": mode},
+            "activePlayer": {"riotId": "Moi#EUW", "currentGold": 512.7},
             "allPlayers": [p("Moi#EUW", "Ahri", "ORDER"), p("A#1", "Lux", "ORDER"),
                 p("B#2", "MonkeyKing", "CHAOS")]})
     }
@@ -113,6 +126,7 @@ mod tests {
         assert_eq!(g.me.champion_key, "Ahri");
         assert_eq!(g.me.items, [1056]);
         assert_eq!(g.enemies.len(), 1);
+        assert_eq!((g.allies.len(), g.my_gold), (2, 512));
         assert_eq!(g.enemies[0].champion_key, "MonkeyKing");
     }
 

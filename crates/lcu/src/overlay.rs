@@ -3,7 +3,9 @@
 
 use crate::live_game::{LiveGame, LivePlayer};
 use crate::static_data::StaticData;
-use hpl_shared::{ChampionStats, OverlayCounter, OverlayItem, OverlayState};
+use hpl_shared::{
+    ChampionStats, OverlayCounter, OverlayItem, OverlayMatchup, OverlayState, Role, ROLES,
+};
 
 /// Champions whose healing is a large part of their kit.
 const HEALERS: [&str; 12] = [
@@ -107,6 +109,38 @@ fn counter_ids(game: &LiveGame, data: &StaticData) -> Vec<(u32, String)> {
     out
 }
 
+/// Item value per lane, for the lanes where both teams have a player.
+fn matchups(game: &LiveGame, data: &StaticData) -> Vec<OverlayMatchup> {
+    let side = |players: &[LivePlayer], role: Role| {
+        let p = players
+            .iter()
+            .find(|p| Role::from_team_position(&p.position) == Some(role))?;
+        let id = data.champion_id_by_key(&p.champion_key)?;
+        let value: u32 = p.items.iter().map(|&i| data.item_price(i)).sum();
+        Some((
+            data.champion_name(id),
+            data.champion_image(id)?,
+            i32::try_from(value).unwrap_or(i32::MAX),
+        ))
+    };
+    ROLES
+        .into_iter()
+        .filter_map(|role| {
+            let (ally_name, ally_icon, ally) = side(&game.allies, role)?;
+            let (enemy_name, enemy_icon, enemy) = side(&game.enemies, role)?;
+            Some(OverlayMatchup {
+                role,
+                ally_name,
+                ally_icon,
+                enemy_name,
+                enemy_icon,
+                diff: ally.saturating_sub(enemy),
+                mine: Role::from_team_position(&game.me.position) == Some(role),
+            })
+        })
+        .collect()
+}
+
 /// Items Data Dragon does not know are left out.
 pub fn overlay_state(
     game: &LiveGame,
@@ -132,7 +166,23 @@ pub fn overlay_state(
             }
         }
     }
+    let build: Vec<OverlayItem> = stats
+        .map(|s| {
+            s.boots
+                .iter()
+                .map(|b| b.value)
+                .chain(s.core_items.value.iter().copied())
+                .filter_map(item)
+                .collect()
+        })
+        .unwrap_or_default();
+    let missing_gold = build.iter().find(|i| !i.owned && i.gold > 0).map(|i| {
+        data.item_cost_left(i.id, &game.me.items)
+            .saturating_sub(game.my_gold)
+    });
     OverlayState {
+        missing_gold,
+        matchups: matchups(game, data),
         champion_name: data
             .champion_id_by_key(&game.me.champion_key)
             .map(|id| data.champion_name(id))
@@ -146,16 +196,7 @@ pub fn overlay_state(
                     .collect()
             })
             .unwrap_or_default(),
-        build: stats
-            .map(|s| {
-                s.boots
-                    .iter()
-                    .map(|b| b.value)
-                    .chain(s.core_items.value.iter().copied())
-                    .filter_map(item)
-                    .collect()
-            })
-            .unwrap_or_default(),
+        build,
         counters,
     }
 }
@@ -197,14 +238,23 @@ mod tests {
         }
     }
 
+    fn game(me: LivePlayer, enemies: Vec<LivePlayer>) -> LiveGame {
+        LiveGame {
+            allies: vec![me.clone()],
+            me,
+            enemies,
+            my_gold: 0,
+        }
+    }
+
     #[test]
     fn counters_healing_then_physical_damage_and_marks_owned_items() {
-        let game = LiveGame {
-            me: player("Caitlyn", &[3047]),
-            enemies: ["Soraka", "Zed", "Darius", "Jinx"]
+        let game = game(
+            player("Caitlyn", &[3047]),
+            ["Soraka", "Zed", "Darius", "Jinx"]
                 .map(|k| player(k, &[]))
                 .to_vec(),
-        };
+        );
         let o = overlay_state(&game, &data(), None);
         let ids: Vec<u32> = o.counters.iter().map(|c| c.item.id).collect();
         assert_eq!(ids, [3033, 6333, 3047]);
@@ -214,12 +264,45 @@ mod tests {
 
     #[test]
     fn no_counter_without_a_threat_or_without_item_data() {
-        let game = LiveGame {
-            me: player("Caitlyn", &[]),
-            enemies: vec![player("Jinx", &[])],
-        };
+        let game = game(player("Caitlyn", &[]), vec![player("Jinx", &[])]);
         assert!(overlay_state(&game, &data(), None).counters.is_empty());
         let empty = StaticData::default();
         assert!(overlay_state(&game, &empty, None).counters.is_empty());
+    }
+
+    fn priced() -> StaticData {
+        let champ = |key: &str, id: &str| json!({"key": key, "id": id, "name": id});
+        StaticData::from_json(
+            "16.1.1".into(),
+            &json!({"data": {"Jinx": champ("222", "Jinx"), "Ashe": champ("22", "Ashe")}}),
+            &json!([]),
+            &json!({"data": {
+                "1": {"name": "Petit", "gold": {"total": 300}},
+                "2": {"name": "Moyen", "gold": {"total": 900}, "from": ["1", "1"]},
+                "3": {"name": "Grand", "gold": {"total": 3000}, "from": ["2"]},
+            }}),
+            &json!({"data": {}}),
+        )
+    }
+
+    #[test]
+    fn owned_components_are_deducted_once() {
+        let d = priced();
+        assert_eq!(d.item_cost_left(3, &[]), 3000);
+        assert_eq!(d.item_cost_left(3, &[2]), 2100);
+        assert_eq!(d.item_cost_left(3, &[1]), 2700);
+        assert_eq!(d.item_cost_left(2, &[1, 1, 1]), 300);
+    }
+
+    #[test]
+    fn matchup_difference_is_the_item_value_of_the_same_lane() {
+        let lane = |key: &str, items: &[u32]| LivePlayer {
+            position: "BOTTOM".into(),
+            ..player(key, items)
+        };
+        let g = game(lane("Jinx", &[2]), vec![lane("Ashe", &[1])]);
+        let m = overlay_state(&g, &priced(), None).matchups;
+        assert_eq!(m.len(), 1);
+        assert_eq!((m[0].diff, m[0].mine), (600, true));
     }
 }
