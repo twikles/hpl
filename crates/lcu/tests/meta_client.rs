@@ -791,3 +791,22 @@ async fn mode_routes_send_the_queue_and_role_and_an_older_server_is_not_found() 
         ProfileErrorKind::NotFound
     );
 }
+
+#[tokio::test]
+async fn loading_screen_is_read_and_an_older_server_is_not_found() {
+    let server = MockServer::start().await;
+    Mock::given(method("GET"))
+        .and(path("/v1/live/p1/loading"))
+        .respond_with(ResponseTemplate::new(200).set_body_json(json!({
+            "gameId": 7, "queueId": 420, "custom": false, "players": [], "partial": true
+        })))
+        .mount(&server)
+        .await;
+    let c = client(&server.uri(), "k");
+    let screen = c.loading_screen("p1").await.unwrap();
+    assert_eq!((screen.game_id, screen.partial), (7, true));
+    assert_eq!(
+        c.loading_screen("p2").await.unwrap_err(),
+        ProfileErrorKind::NotFound
+    );
+}

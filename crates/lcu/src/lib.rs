@@ -12,6 +12,7 @@ pub mod friends;
 pub mod gameflow;
 pub mod importer;
 pub mod live_game;
+pub mod loading;
 pub mod local_data;
 pub mod mastery;
 pub mod meta_client;
