@@ -189,8 +189,8 @@ describe("sélection des champions : repère 1920x1032", () => {
     expect(rules(".sx-root")).toContain("--d: clamp(0.6px, min(calc(100cqw / 1679), calc(100cqh / 988)), 1.34px)");
   });
 
-  it("trois colonnes 338 / reste / 267 sur toute la largeur, chacune défilant", () => {
-    expect(rules(".sx-grid")).toContain(`grid-template-columns: minmax(200px, ${d(338)}) minmax(0, 1fr) minmax(170px, ${d(267)})`);
+  it("trois colonnes 332 / reste / 266 sur toute la largeur, chacune défilant", () => {
+    expect(rules(".sx-grid")).toContain(`grid-template-columns: minmax(200px, ${d(332)}) minmax(0, 1fr) minmax(170px, ${d(266)})`);
     expect(rules(".sx-grid > *")).toContain("overflow-y: auto");
     expect(css).not.toMatch(/\.sx-loadout \{ grid-column: 1 \/ -1/);
   });

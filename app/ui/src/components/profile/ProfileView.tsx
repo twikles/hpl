@@ -11,7 +11,7 @@ import GameIcon from "../GameIcon";
 import Lens from "../lens/Lens";
 import Art from "../home/dash/Art";
 import { QUEUE_LABEL } from "../home/dash/Dashboard";
-import { regionLabel, splashOf } from "../home/dash/dash-data";
+import { regionLabel, centeredOf } from "../home/dash/dash-data";
 import { DashChampions, DashLanes } from "../home/dash/DashSide";
 import type { OpenMatch } from "../match/match-data";
 import RoleIcon from "../tierlist/RoleIcon";
@@ -129,7 +129,7 @@ export default function ProfileView({ profile, catalog, source, note, own, tab, 
           </span>
         </div>
         <section className="dbox dhero" aria-label={t("profile.player")}>
-          {main && <Art className="dbox-art" src={splashOf(catalog, main.championId, championName(null, main.championId, main.championName))} />}
+          {main && <Art className="dbox-art" src={centeredOf(catalog, main.championId, championName(null, main.championId, main.championName))} />}
           <div className="dhero-id">
             <span className="dhero-av">
               <span className="dhero-region">{regionLabel("euw1")}</span>

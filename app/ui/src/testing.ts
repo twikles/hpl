@@ -61,6 +61,7 @@ export type FakeBridge = Bridge & {
   setOverlayEditing: ReturnType<typeof vi.fn<Bridge["setOverlayEditing"]>>;
   onOverlayEditing: ReturnType<typeof vi.fn<Bridge["onOverlayEditing"]>>;
   dragOverlay: ReturnType<typeof vi.fn<Bridge["dragOverlay"]>>;
+  getGameFullscreen: ReturnType<typeof vi.fn<Bridge["getGameFullscreen"]>>;
   resetOverlayPosition: ReturnType<typeof vi.fn<Bridge["resetOverlayPosition"]>>;
   getSettings: ReturnType<typeof vi.fn<() => Promise<Settings>>>;
   setSettings: ReturnType<typeof vi.fn<Bridge["setSettings"]>>;
@@ -95,6 +96,7 @@ export type FakeBridge = Bridge & {
   getProBuilds: ReturnType<typeof vi.fn<Bridge["getProBuilds"]>>;
   getBanSuggestions: ReturnType<typeof vi.fn<Bridge["getBanSuggestions"]>>;
   getDuo: ReturnType<typeof vi.fn<Bridge["getDuo"]>>;
+  getDuoPairs: ReturnType<typeof vi.fn<Bridge["getDuoPairs"]>>;
   getChampionKit: ReturnType<typeof vi.fn<Bridge["getChampionKit"]>>;
   getChampionPatches: ReturnType<typeof vi.fn<(championId: number, role: string | null, tier: string | null, max: string | null) => Promise<ChampionTrend>>>;
   getChampionMatchups: ReturnType<typeof vi.fn<(championId: number, role: string | null, tier: string | null, max: string | null, widen?: boolean) => Promise<MatchupsResponse>>>;
@@ -200,6 +202,7 @@ export function fakeBridge(
     setOverlayEditing: vi.fn((editing: boolean) => Promise.resolve(editing)),
     onOverlayEditing: vi.fn(() => () => {}),
     dragOverlay: vi.fn(() => Promise.resolve()),
+    getGameFullscreen: vi.fn(() => Promise.resolve(null)),
     resetOverlayPosition: vi.fn(() => Promise.resolve()),
     chooseBuild: vi.fn(() => Promise.resolve()),
     getSettings: vi.fn(() => Promise.resolve(settings)),
@@ -238,6 +241,7 @@ export function fakeBridge(
     getProBuilds: vi.fn(() => Promise.reject("not_found")),
     getBanSuggestions: vi.fn(() => Promise.reject("not_found")),
     getDuo: vi.fn(() => Promise.reject("not_found")),
+    getDuoPairs: vi.fn(() => Promise.reject("not_found")),
     getChampionKit: vi.fn(() => Promise.resolve([])),
     getChampionPatches: vi.fn(() => Promise.reject("not_found")),
     getChampionMatchups: vi.fn(() => Promise.reject("not_found")),

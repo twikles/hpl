@@ -57,6 +57,10 @@ pub struct ChampionDetails {
     pub item_triples: Vec<Rated<Vec<u32>>>,
     /// Du premier au cinquième objet légendaire acheté.
     pub item_slots: Vec<Vec<Rated<u32>>>,
+    /// Objets légendaires achetés, quelle que soit leur place ; les parties
+    /// sur `games`. Vide chez un ancien serveur.
+    #[serde(default)]
+    pub completed_items: Vec<Rated<u32>>,
     pub by_duration: Vec<DurationPoint>,
     /// Les 30 derniers jours avec des parties, du plus ancien au plus récent.
     pub daily: Vec<DayPoint>,

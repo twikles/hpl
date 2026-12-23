@@ -98,6 +98,10 @@ pub fn tables(rows: &[BuildRow]) -> ChampionDetails {
                     .filter_map(|r| Some((*r.core_items.get(i)?, r.win))))
             })
             .collect(),
+        completed_items: count(
+            rows.iter()
+                .flat_map(|r| r.core_items.iter().map(move |i| (*i, r.win))),
+        ),
         by_duration: durations
             .into_iter()
             .map(|(from_min, (games, wins))| DurationPoint {
@@ -158,6 +162,13 @@ mod tests {
         let t = tables(&rows);
         assert_eq!(t.games, 3);
         assert_eq!(t.item_slots.len(), 5);
+        // Every completed item, whatever its place, counted once per game.
+        assert!(t.completed_items.iter().all(|i| i.games <= t.games));
+        // Item 20 is in all three, though never first.
+        assert_eq!(
+            (t.completed_items[0].value, t.completed_items[0].games),
+            (20, 3)
+        );
         assert_eq!(
             (t.item_slots[0][0].value, t.item_slots[0][0].games),
             (10, 2)

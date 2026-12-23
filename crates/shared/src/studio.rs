@@ -48,10 +48,18 @@ pub enum StudioMetric {
     Gold15,
     #[serde(rename = "xp_15")]
     Xp15,
+    /// (kills + assists) / morts, calculé à la lecture : rien n'est stocké.
+    Kda,
+    ObjectivesStolen,
+    VoidGrubs,
+    Heralds,
+    SurrenderWin,
+    SurrenderLoss,
+    GhostCleanse,
 }
 
 impl StudioMetric {
-    pub const ALL: [StudioMetric; 34] = [
+    pub const ALL: [StudioMetric; 41] = [
         StudioMetric::Kills,
         StudioMetric::Deaths,
         StudioMetric::Assists,
@@ -86,6 +94,13 @@ impl StudioMetric {
         StudioMetric::Cs15,
         StudioMetric::Gold15,
         StudioMetric::Xp15,
+        StudioMetric::Kda,
+        StudioMetric::ObjectivesStolen,
+        StudioMetric::VoidGrubs,
+        StudioMetric::Heralds,
+        StudioMetric::SurrenderWin,
+        StudioMetric::SurrenderLoss,
+        StudioMetric::GhostCleanse,
     ];
 
     pub fn as_str(self) -> &'static str {
@@ -124,6 +139,13 @@ impl StudioMetric {
             StudioMetric::Cs15 => "cs_15",
             StudioMetric::Gold15 => "gold_15",
             StudioMetric::Xp15 => "xp_15",
+            StudioMetric::Kda => "kda",
+            StudioMetric::ObjectivesStolen => "objectives_stolen",
+            StudioMetric::VoidGrubs => "void_grubs",
+            StudioMetric::Heralds => "heralds",
+            StudioMetric::SurrenderWin => "surrender_win",
+            StudioMetric::SurrenderLoss => "surrender_loss",
+            StudioMetric::GhostCleanse => "ghost_cleanse",
         }
     }
 
@@ -135,7 +157,7 @@ impl StudioMetric {
         use StudioMetric::*;
         match self {
             WinBlue | WinRed | WinEarly | WinLate | FirstBlood | FlashD | FlashF | WinFlashD
-            | WinFlashF => StudioUnit::Percent,
+            | WinFlashF | SurrenderWin | SurrenderLoss | GhostCleanse => StudioUnit::Percent,
             Duration | TimeDead => StudioUnit::Seconds,
             _ => StudioUnit::Count,
         }
@@ -194,6 +216,22 @@ pub struct StudioRow {
     /// Moyenne ou part, selon l'unité.
     pub value: f64,
     pub per_minute: Option<f64>,
+    /// La même mesure par côté de la carte, sur les parties dont le côté a
+    /// été gardé ; absente quand il n'y en a aucune.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub blue: Option<StudioSide>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub red: Option<StudioSide>,
+}
+
+#[derive(Serialize, Deserialize, Clone, Copy, Debug, PartialEq, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export, export_to = "../../../app/ui/src/generated/")]
+pub struct StudioSide {
+    pub games: u32,
+    pub value: f64,
 }
 
 /// `GET /v1/studio?metric=&by=&role=&tier=&max=`. Toutes les lignes, même
@@ -214,6 +252,10 @@ pub struct StudioResponse {
     pub min_games: u32,
     pub unit: StudioUnit,
     pub rows: Vec<StudioRow>,
+    /// Patchs que le serveur a, du plus récent au plus ancien ; vide chez un
+    /// ancien serveur, qui ne sait pas en choisir un.
+    #[serde(default)]
+    pub patches: Vec<String>,
 }
 
 #[cfg(test)]

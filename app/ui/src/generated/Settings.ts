@@ -89,6 +89,19 @@ overlayGoldEnabled: boolean,
  */
 overlayTimersEnabled: boolean, 
 /**
+ * Runes, sorts et ordre des sorts dans le panneau de l'overlay, en plus
+ * des objets. Désactivé par défaut.
+ */
+overlayDetails: boolean, 
+/**
+ * Fond de l'overlay opaque ; translucide sinon.
+ */
+overlaySolid: boolean, 
+/**
+ * Opacité du fond translucide, en % (0 = 72).
+ */
+overlayOpacity: number, 
+/**
  * Fenêtre de l'écran de chargement. Désactivée par défaut.
  */
 loadingScreenEnabled: boolean, 
@@ -100,6 +113,18 @@ region: Region,
  * Enregistrement des parties, sur ce PC. Désactivé par défaut.
  */
 recordingEnabled: boolean, 
+/**
+ * Ne garder que des clips : la partie n'est pas conservée en entier.
+ */
+recordingClipsOnly: boolean, 
+/**
+ * Durée d'un clip en minutes (1 à 5, 0 = 2).
+ */
+recordingClipMinutes: number, 
+/**
+ * Préréglage de qualité : 0 conseillé, 1 léger, 2 fluide, 3 élevé.
+ */
+recordingQuality: number, 
 /**
  * Place maximale des enregistrements, en Go (0 = 20).
  */

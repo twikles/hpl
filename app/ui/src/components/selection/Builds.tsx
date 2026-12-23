@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import { count, nameOr, pct, ROLE_BUTTONS, ROLE_LABEL, toned } from "../../format";
+import { count, nameOr, pct, pct0, ROLE_BUTTONS, ROLE_LABEL, toned } from "../../format";
 import type { AppState } from "../../generated/AppState";
 import type { Catalog } from "../../generated/Catalog";
 import type { Role } from "../../generated/Role";
@@ -81,7 +81,7 @@ export default function Builds({ state, selection, catalog, counters, versus, pr
       {counters}
       <h3 className="sx-label">{t("draft.builds")}</h3>
       {stats?.versus && (
-        <p className="sx-against">{t("draft.against", { name: championName(catalog, stats.versus.championId, ""), n: count(stats.versus.games) })}</p>
+        <p className="sx-against sr-only">{t("draft.against", { name: championName(catalog, stats.versus.championId, ""), n: count(stats.versus.games) })}</p>
       )}
       {builds.length === 0 ? (
         state.loading ? (
@@ -104,18 +104,20 @@ export default function Builds({ state, selection, catalog, counters, versus, pr
                 onClick={() => onChoose(b.runes, b.core)}
               >
                 <span className="sx-row-title">
-                  <strong>{b.title}</strong>
+                  <strong title={b.title}>{b.title}</strong>
                   <small>{t("champpage.games", { n: count(b.rated.games) })}</small>
                 </span>
                 <span className="sx-row-icons" aria-hidden="true">
-                  <GameIcon src={runeIcon(b.page.perkIds[0]!)} fallback={null} />
-                  <GameIcon src={runeIcon(b.page.subStyleId)} fallback={null} />
+                  <span className="sx-keys">
+                    <GameIcon src={runeIcon(b.page.perkIds[0]!)} fallback={null} />
+                    <GameIcon src={runeIcon(b.page.subStyleId)} fallback={null} />
+                  </span>
                   {/* Deux objets suffisent à reconnaître un build ; le libellé les nomme tous. */}
                   {b.items.slice(0, 2).map((id) => (
                     <GameIcon key={id} src={labels?.itemIcons?.[id] ?? catalog?.itemIcons?.[id]} fallback={null} />
                   ))}
                 </span>
-                <span className={!toned(b.rated.games) ? "sx-pill" : b.rated.winRate >= 0.5 ? "sx-pill up" : "sx-pill down"}>{pct(b.rated.winRate)}</span>
+                <span className={!toned(b.rated.games) ? "sx-pill" : b.rated.winRate >= 0.5 ? "sx-pill up" : "sx-pill down"}>{pct0(b.rated.winRate)}</span>
               </button>
             </li>
           ))}

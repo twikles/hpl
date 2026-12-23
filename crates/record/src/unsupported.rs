@@ -9,7 +9,7 @@ pub fn free_bytes(_dir: &Path) -> Option<u64> {
 pub struct Recorder(());
 
 impl Recorder {
-    pub fn start(_dir: &Path) -> Result<Recorder, String> {
+    pub fn start(_dir: &Path, _options: crate::Options) -> Result<Recorder, String> {
         Err("enregistrement indisponible sur ce système".to_string())
     }
 
@@ -22,4 +22,38 @@ impl Recorder {
     }
 
     pub fn stop(self) {}
+
+    pub fn clipper(&self) -> Option<Clipper> {
+        None
+    }
+}
+
+/// Clips and marks of a running capture.
+pub struct Clipper;
+
+impl Clipper {
+    pub fn save_clip(&self) -> Result<std::path::PathBuf, String> {
+        Err("enregistrement indisponible sur ce système".to_string())
+    }
+
+    pub fn mark(&self) -> std::io::Result<()> {
+        Ok(())
+    }
+}
+
+/// No global shortcut outside Windows.
+pub struct Hotkeys;
+
+/// Comme sous Windows : le relâcher a un effet, les appelants le font exprès.
+impl Drop for Hotkeys {
+    fn drop(&mut self) {}
+}
+
+impl Hotkeys {
+    pub fn register(
+        _shortcuts: &'static [crate::Shortcut],
+        _on_press: impl Fn(usize) + Send + 'static,
+    ) -> Option<Hotkeys> {
+        None
+    }
 }

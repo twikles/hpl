@@ -12,6 +12,9 @@ const pctFmt = numberFormat({
   maximumFractionDigits: 1,
 });
 const intFmt = numberFormat();
+const pct0Fmt = numberFormat({ style: "percent", maximumFractionDigits: 0 });
+/** `0.524` → `52 %` : la sélection n'affiche que des parts entières. */
+export const pct0 = (ratio: number): string => pct0Fmt.format(ratio);
 
 /** `0.524` → `52,4 %`. */
 export const pct = (ratio: number): string => pctFmt.format(ratio);

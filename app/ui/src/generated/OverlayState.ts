@@ -2,6 +2,7 @@
 import type { OverlayItem } from "./OverlayItem";
 import type { OverlayMatchup } from "./OverlayMatchup";
 import type { OverlayObjective } from "./OverlayObjective";
+import type { Skill } from "./Skill";
 
 export type OverlayState = { championName: string, 
 /**
@@ -19,4 +20,21 @@ buildHidden?: boolean,
 /**
  * Effets en cours ; vide tant que leur réglage est coupé.
  */
-objectives?: Array<OverlayObjective>, };
+objectives?: Array<OverlayObjective>, 
+/**
+ * Panneau détaillé (réglage à part) : runes, sorts et ordre des sorts du
+ * build, connus avant la partie. Vides quand le réglage est coupé.
+ */
+runes?: Array<OverlayItem>, spells?: Array<OverlayItem>, skillOrder?: Array<Skill>, skillPath?: Array<Skill>, 
+/**
+ * Fond opaque au lieu du fond translucide.
+ */
+solid?: boolean, 
+/**
+ * Opacité du fond translucide en % (0 = celle par défaut).
+ */
+opacity?: number, 
+/**
+ * Déverrouillé avec Alt+B : le panneau se déplace à la souris.
+ */
+unlocked?: boolean, };

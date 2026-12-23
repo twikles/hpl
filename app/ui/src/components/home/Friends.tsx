@@ -1,13 +1,13 @@
 import { useRef, useState } from "react";
 import { useBridge } from "../../bridge";
-import { splashUrl } from "../../format";
 import type { Catalog } from "../../generated/Catalog";
 import type { Friend } from "../../generated/Friend";
 import type { LiveGame } from "../../generated/LiveGame";
 import { t } from "../../i18n";
-import { championImage, championName, duration, profileIconUrl, rankLabel, since } from "../../profile-format";
+import { championName, duration, profileIconUrl, rankLabel, since } from "../../profile-format";
 import type { TabProps } from "../../tabs";
 import GameIcon from "../GameIcon";
+import { centeredOf } from "./dash/dash-data";
 import FriendRanking from "./FriendRanking";
 import { forgetSnapshot, readSnapshot, shownPresence } from "./friends-data";
 import { useFriendsWatch } from "./useFriendsWatch";
@@ -22,8 +22,7 @@ const idText = (f: Friend) => `${f.riotId.gameName}#${f.riotId.tagLine}`;
 
 function Tile({ friend, game, catalog, onWatch }: { friend: Friend; game: LiveGame; catalog: Catalog | null; onWatch(): void }) {
   const championId = game.participants.find((p) => p.puuid === friend.puuid)?.championId ?? 0;
-  const portrait = championImage(catalog, championId, "");
-  const splash = portrait ? splashUrl({ championImage: portrait, championSplash: "" }) : null;
+  const splash = centeredOf(catalog, championId, "");
   const elapsed = game.startedAtMs > 0 ? Math.max(0, Math.floor((Date.now() - game.startedAtMs) / 1000)) : 0;
   return (
     <li className="friend-tile">

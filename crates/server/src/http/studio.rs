@@ -7,7 +7,7 @@ use axum::response::{IntoResponse, Response};
 use axum::routing::get;
 use axum::{Extension, Json, Router};
 use hpl_shared::{
-    Bracket, Role, StudioBy, StudioMetric, StudioResponse, StudioRow, Tier, TierRange,
+    Bracket, Role, StudioBy, StudioMetric, StudioResponse, StudioRow, StudioSide, Tier, TierRange,
 };
 
 use super::meta::{known_patches, parse_range};
@@ -56,20 +56,76 @@ fn parse(q: &HashMap<String, String>) -> Option<Asked> {
     })
 }
 
+fn count(n: u64) -> u32 {
+    u32::try_from(n).unwrap_or(u32::MAX)
+}
+
+/// `(mine, theirs)` of the sided games: blue, then red.
+fn sides(s: &StudioSum) -> [(u64, u64); 2] {
+    [
+        (s.blue_games, s.blue_total),
+        (
+            s.sided_games.saturating_sub(s.blue_games),
+            s.sided_total.saturating_sub(s.blue_total),
+        ),
+    ]
+}
+
 fn rows(metric: StudioMetric, by: StudioBy, sums: &[StudioSum]) -> Vec<StudioRow> {
     sums.iter()
         .filter(|s| s.games > 0)
-        .map(|s| StudioRow {
-            champion_id: (by == StudioBy::Champion).then_some(s.key),
-            tier: (by == StudioBy::Tier)
-                .then(|| u8::try_from(s.key).ok().and_then(Tier::from_rank))
-                .flatten(),
-            games: u32::try_from(s.games).unwrap_or(u32::MAX),
-            value: s.total as f64 / s.games as f64,
-            per_minute: (metric.per_minute() && s.seconds > 0)
-                .then(|| s.total as f64 * 60.0 / s.seconds as f64),
+        .map(|s| {
+            let [blue, red] = sides(s).map(|(games, total)| {
+                (games > 0).then(|| StudioSide {
+                    games: count(games),
+                    value: total as f64 / games as f64,
+                })
+            });
+            StudioRow {
+                champion_id: (by == StudioBy::Champion).then_some(s.key),
+                tier: (by == StudioBy::Tier)
+                    .then(|| u8::try_from(s.key).ok().and_then(Tier::from_rank))
+                    .flatten(),
+                games: count(s.games),
+                value: s.total as f64 / s.games as f64,
+                per_minute: (metric.per_minute() && s.seconds > 0)
+                    .then(|| s.total as f64 * 60.0 / s.seconds as f64),
+                blue,
+                red,
+            }
         })
         .collect()
+}
+
+/// (kills + assists) / deaths, from the sums of the three.
+fn kda_rows(
+    by: StudioBy,
+    kills: &[StudioSum],
+    deaths: &[StudioSum],
+    assists: &[StudioSum],
+) -> Vec<StudioRow> {
+    let of = |sums: &[StudioSum], key: u32| sums.iter().position(|s| s.key == key);
+    let ratio = |k: u64, a: u64, d: u64| (k + a) as f64 / d.max(1) as f64;
+    let mut out = rows(StudioMetric::Deaths, by, deaths);
+    let kept = deaths.iter().filter(|s| s.games > 0);
+    for (row, d) in out.iter_mut().zip(kept) {
+        let (Some(k), Some(a)) = (of(kills, d.key), of(assists, d.key)) else {
+            row.games = 0;
+            continue;
+        };
+        let (k, a) = (&kills[k], &assists[a]);
+        row.value = ratio(k.total, a.total, d.total);
+        let [blue, red] = [0, 1].map(|i| {
+            let (games, deaths) = sides(d)[i];
+            (games > 0).then(|| StudioSide {
+                games: count(games),
+                value: ratio(sides(k)[i].1, sides(a)[i].1, deaths),
+            })
+        });
+        (row.blue, row.red) = (blue, red);
+    }
+    out.retain(|r| r.games > 0);
+    out
 }
 
 async fn studio(
@@ -85,12 +141,13 @@ async fn studio(
         .await
         .ok()
         .filter(|p| !p.is_empty());
-    let key = format!("{current:?}|{asked:?}");
+    let wanted = q.get("patch").cloned();
+    let key = format!("{current:?}|{wanted:?}|{asked:?}");
     let repo = deps.repo.clone();
     let min_games = deps.cfg.min_games;
     let compute = move || {
         let known = known_patches(&repo)?;
-        let patch = match current {
+        let patch = match wanted.filter(|p| known.contains(p)).or(current) {
             Some(c) if known.contains(&c) => c,
             _ => known.first().cloned().unwrap_or_default(),
         };
@@ -101,18 +158,29 @@ async fn studio(
             range,
         } = asked;
         let ranks = (range.min.min_tier().rank(), range.max_rank());
-        let sums = repo.studio_sums(&patch, metric, by, role, ranks)?;
+        let sums = |m| repo.studio_sums(&patch, m, by, role, ranks);
+        let (table, counted) = if metric == StudioMetric::Kda {
+            let (k, d, a) = (
+                sums(StudioMetric::Kills)?,
+                sums(StudioMetric::Deaths)?,
+                sums(StudioMetric::Assists)?,
+            );
+            (kda_rows(by, &k, &d, &a), StudioMetric::Deaths)
+        } else {
+            (rows(metric, by, &sums(metric)?), metric)
+        };
         Ok::<_, ApiError>(Some(StudioResponse {
             metric,
             by,
             role,
             bracket: range.min,
             bracket_max: range.max,
-            since_ms: repo.studio_since(&patch, metric)?,
+            since_ms: repo.studio_since(&patch, counted)?,
             patch,
             min_games,
             unit: metric.unit(),
-            rows: rows(metric, by, &sums),
+            rows: table,
+            patches: known,
         }))
     };
     let out = cache
@@ -170,6 +238,10 @@ mod tests {
             games: 4,
             total: 800,
             seconds: 7200,
+            sided_games: 4,
+            sided_total: 800,
+            blue_games: 1,
+            blue_total: 100,
         }];
         let cs = rows(StudioMetric::Cs, StudioBy::Champion, &sums);
         assert_eq!(cs[0].champion_id, Some(6));
