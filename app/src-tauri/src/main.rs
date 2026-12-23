@@ -8,6 +8,7 @@
 mod collection;
 mod commands;
 mod friends;
+mod loading;
 mod notes;
 mod notify;
 mod overlay;
@@ -329,6 +330,7 @@ fn setup(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>> {
     notify::spawn(app.handle().clone());
     app.manage(overlay::Latest::default());
     overlay::spawn(app.handle().clone());
+    loading::spawn(app.handle().clone());
     commands::recap::spawn(app.handle().clone());
     if updater::show_on_startup(std::env::args(), AUTOSTART_ARG, after_update) {
         show_main(app.handle());
@@ -414,6 +416,7 @@ fn main() {
             commands::meta::get_tierlist,
             commands::meta::get_live_game,
             commands::meta::get_live_players,
+            commands::meta::get_loading_screen,
             commands::meta::get_friend_game,
             friends::list_friends,
             friends::add_friend,
