@@ -86,29 +86,18 @@ jobs:
 
   # Build Windows (lent) : pour publier une version (version-check), sur un tag v*
   # (installateur en artefact seulement, sans Release) ou à la main.
-  # Jamais si les tests (job linux) ont échoué ou si le run est annulé.
+  # Il tourne en même temps que les tests ; la publication (job publish)
+  # attend les deux.
   windows:
-    needs: [linux, version-check]
+    needs: [version-check]
     if: >-
-      !cancelled() && needs.linux.result == 'success' && (
+      !cancelled() && (
       github.event_name == 'workflow_dispatch' ||
       startsWith(github.ref, 'refs/tags/v') ||
       needs.version-check.outputs.release == 'true')
-    # Deux publications de la même version ne peuvent pas se chevaucher.
-    concurrency:
-      group: release-${{ needs.version-check.outputs.tag || github.run_id }}
-      cancel-in-progress: false
-    env:
-      # Seul version-check (push sur main) publie ; vide sinon (tag, à la main).
-      RELEASE_TAG: ${{ needs.version-check.outputs.release == 'true' && needs.version-check.outputs.tag || '' }}
     runs-on: windows-latest
-    permissions:
-      contents: write # publier la Release (push sur main uniquement)
     steps:
       - uses: actions/checkout@v4
-        with:
-          # Tout l'historique et les tags : pour les notes de version.
-          fetch-depth: 0
 
       - uses: dtolnay/rust-toolchain@master
         with:
@@ -186,15 +175,43 @@ jobs:
       - uses: actions/upload-artifact@v4
         with:
           name: HPL-windows-installer
-          path: target/release/bundle/nsis/*.exe
+          path: |
+            target/release/bundle/nsis/*.exe
+            target/release/bundle/nsis/*.sig
           if-no-files-found: error
+
+  # Seul job qui publie : tests ET installateur doivent avoir réussi.
+  publish:
+    needs: [linux, version-check, windows]
+    if: >-
+      !cancelled() && needs.linux.result == 'success' &&
+      needs.windows.result == 'success' &&
+      needs.version-check.outputs.release == 'true'
+    # Deux publications de la même version ne peuvent pas se chevaucher.
+    concurrency:
+      group: release-${{ needs.version-check.outputs.tag }}
+      cancel-in-progress: false
+    env:
+      RELEASE_TAG: ${{ needs.version-check.outputs.tag }}
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write # publier la Release (push sur main uniquement)
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          # Tout l'historique et les tags : pour les notes de version.
+          fetch-depth: 0
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: HPL-windows-installer
+          path: target/release/bundle/nsis
 
       # Publication (push sur main, nouvelle version) : Release GitHub avec
       # l'installateur, téléchargeable sans compte. Si la signature existe, on
       # joint aussi le .sig puis, en dernier, latest.json (updater) : les applis
       # ne voient la mise à jour qu'une fois l'installateur et sa signature en ligne.
       - name: Release GitHub
-        if: env.RELEASE_TAG != ''
         shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
