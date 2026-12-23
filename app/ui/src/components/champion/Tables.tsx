@@ -89,6 +89,7 @@ export function Tables({ details, catalog }: { details: ChampionDetails; catalog
                     <span key={id} className="cp-pct">
                       <Rune id={id} catalog={catalog} on={(share.get(id)?.games ?? 0) * 4 > games} />
                       <small>{percent(share.get(id))}</small>
+                      {(share.get(id)?.games ?? 0) > 0 && <small className="cp-runewr">{t("champpage.runeWins", { rate: pct(share.get(id)!.winRate) })}</small>}
                     </span>
                   ))}
                 </div>

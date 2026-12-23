@@ -1,6 +1,6 @@
 import type { ChampionSouls } from "../../generated/ChampionSouls";
 import type { SoulGames } from "../../generated/SoulGames";
-import { count, pct } from "../../format";
+import { count, pct, toned } from "../../format";
 import { t, type TKey, dateFormat } from "../../i18n";
 
 const sinceFmt = dateFormat({ day: "numeric", month: "short" });
@@ -66,7 +66,7 @@ function Side({ value, min }: { value: SoulGames | null; min: number }) {
   const rate = value.wins / value.games;
   return (
     <td>
-      <span className={rate < 0.5 ? "tl-wr low" : "tl-wr"}>{pct(rate)}</span> · {t("souls.value", { n: count(value.games) })}
+      <span className={rate < 0.5 && toned(value.games) ? "tl-wr low" : "tl-wr"}>{pct(rate)}</span> · {t("souls.value", { n: count(value.games) })}
     </td>
   );
 }

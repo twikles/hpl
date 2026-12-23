@@ -422,7 +422,7 @@ export const en: Record<keyof typeof fr, string> = {
   "tierlist.tab.ranked": "Ranked",
   "tierlist.tab.duo": "Duo",
   "tierlist.offMeta": "Off-meta",
-  "tierlist.gradeHelp": "The tier compares the HPL score (win rate and popularity) with the other champions in the same role.",
+  "tierlist.gradeHelp": "The tier compares the HPL score (win rate and popularity) with the other champions in the same role. S+: the very first ones, with at least 200 games.",
   "duo.first": "First role",
   "duo.second": "Second role",
   "duo.with": "with",
@@ -440,7 +440,7 @@ export const en: Record<keyof typeof fr, string> = {
   "tierlist.patch": "Patch",
   "tierlist.search": "Champion",
   "tierlist.searchPlaceholder": "Search for a champion",
-  "tierlist.offMetaWhy": "Off-meta adds the champions played too little to be ranked (at least 10 games).",
+  "tierlist.offMetaWhy": "Off-meta adds the champions played too little to be ranked (at least 10 games), or on a lane that makes up under 15% of their games.",
   "tierlist.laneShare": "The percentage next to the lane is the share of the champion's games played there, across all its lanes, in this bracket.",
   "tierlist.loading": "Loading the tier list…",
   "tierlist.unreachable": "Server unreachable: the tier list is not available.",
@@ -1501,4 +1501,5 @@ export const en: Record<keyof typeof fr, string> = {
   "pro.filter": "Builds to show",
   "pro.filterAll": "All",
   "pro.filterPro": "Pro",
+  "champpage.runeWins": "{rate} wins",
 };

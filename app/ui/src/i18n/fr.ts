@@ -440,7 +440,7 @@ export const fr = {
   "tierlist.tab.ranked": "Classé",
   "tierlist.tab.duo": "Duo",
   "tierlist.offMeta": "Hors-méta",
-  "tierlist.gradeHelp": "Le tier compare la note HPL (winrate et popularité) aux autres champions du même rôle.",
+  "tierlist.gradeHelp": "Le tier compare la note HPL (winrate et popularité) aux autres champions du même rôle. S+ : les tout premiers, avec au moins 200 parties.",
   "duo.first": "Premier rôle",
   "duo.second": "Second rôle",
   "duo.with": "avec",
@@ -458,7 +458,7 @@ export const fr = {
   "tierlist.patch": "Patch",
   "tierlist.search": "Champion",
   "tierlist.searchPlaceholder": "Rechercher un champion",
-  "tierlist.offMetaWhy": "Hors-méta ajoute les champions trop peu joués pour être classés (au moins 10 parties).",
+  "tierlist.offMetaWhy": "Hors-méta ajoute les champions trop peu joués pour être classés (au moins 10 parties), ou dont la voie pèse moins de 15 % de leurs parties.",
   "tierlist.laneShare": "Le pourcentage à côté de la voie est la part de jeu du champion parmi toutes ses voies, dans cette tranche.",
   "tierlist.loading": "Chargement de la tier list…",
   "tierlist.unreachable": "Serveur injoignable : la tier list n'est pas disponible.",
@@ -1519,4 +1519,5 @@ export const fr = {
   "pro.filter": "Builds à afficher",
   "pro.filterAll": "Tous",
   "pro.filterPro": "Pro",
+  "champpage.runeWins": "{rate} victoires",
 } as const;

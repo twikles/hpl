@@ -2061,7 +2061,7 @@ button.gd-name:hover { color: var(--acc); }
 .cp-table :is(th, td):first-child { width: 52%; text-align: left; }
 .cp-table .thin td { opacity: .45; }
 .cp-runegrid { display: flex; justify-content: space-around; flex-wrap: wrap; gap: 10px; margin-top: 10px; }
-.cp-pct { display: flex; flex-direction: column; align-items: center; width: 36px; }
+.cp-pct { display: flex; flex-direction: column; align-items: center; width: 56px; }
 .cp-pct small { color: var(--muted); font-size: 8.5px; }
 .cp-shards { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-top: 10px; }
 .cp-shards ul { list-style: none; margin: 0; padding: 0; font-size: 10.5px; }
@@ -3054,3 +3054,4 @@ button.pch-name:hover { color: var(--acc); }
 @media (max-width: 1100px) {
   .pro:not(.compact) .pro-detail, .pro:not(.compact) .pro-vs { display: none; }
 }
+.cp-pct small.cp-runewr { color: var(--text2); white-space: nowrap; }

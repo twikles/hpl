@@ -1,5 +1,5 @@
 import { useMemo, useState, type ReactNode } from "react";
-import { pct, ROLE_LABEL } from "../../format";
+import { pct, ROLE_LABEL, toned } from "../../format";
 import { QUEUE_IDS, QUEUE_KEYS, useFilters } from "../../filters";
 import type { Catalog } from "../../generated/Catalog";
 import type { PlayerProfile } from "../../generated/PlayerProfile";
@@ -244,7 +244,7 @@ export default function ProfileView({ profile, catalog, source, note, own, tab, 
                       <small>#{p.tagLine}</small>
                     </span>
                     <small>{t("profile.together.games", { n: p.games })}</small>
-                    <strong className={`mono ${p.wins * 2 >= p.games ? "up" : ""}`}>{pct(p.wins / p.games)}</strong>
+                    <strong className={`mono ${p.wins * 2 >= p.games && toned(p.games) ? "up" : ""}`}>{pct(p.wins / p.games)}</strong>
                   </button>
                 </li>
               ))}
