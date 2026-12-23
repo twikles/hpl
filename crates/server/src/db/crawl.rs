@@ -40,6 +40,27 @@ impl Repo {
         Ok(())
     }
 
+    /// What the crawler keeps from one process to the next.
+    pub fn crawler_state(&self, key: &str) -> Result<Option<String>> {
+        Ok(self
+            .lock()
+            .query_row(
+                "SELECT value FROM crawler_state WHERE key = ?1",
+                [key],
+                |r| r.get(0),
+            )
+            .optional()?)
+    }
+
+    pub fn set_crawler_state(&self, key: &str, value: &str) -> Result<()> {
+        self.lock().execute(
+            "INSERT INTO crawler_state(key, value) VALUES(?1, ?2)
+             ON CONFLICT(key) DO UPDATE SET value = excluded.value",
+            params![key, value],
+        )?;
+        Ok(())
+    }
+
     pub fn next_player(&self) -> Result<Option<String>> {
         let conn = self.lock();
         Ok(conn
@@ -127,6 +148,8 @@ impl Repo {
             params![match_id, patch, game_creation, tier.rank()],
         )?;
         tx.execute("DELETE FROM bans WHERE match_id = ?1", [match_id])?;
+        // Stored again, a match replaces what it said, players included.
+        tx.execute("DELETE FROM builds WHERE match_id = ?1", [match_id])?;
         {
             let mut st = tx.prepare("INSERT INTO bans(match_id, champion_id) VALUES(?1, ?2)")?;
             for c in banned {
@@ -200,7 +223,7 @@ impl Repo {
         bracket: impl Into<TierRange>,
     ) -> Result<Vec<BuildRow>> {
         let (lo, hi) = rank_bounds(bracket);
-        let conn = self.lock();
+        let conn = self.read();
         let mut sql = String::from(
             "SELECT match_id, patch, champion_id, role, win, primary_style_id, sub_style_id,
                perk_ids, shard_ids, spells, start_items, core_items, core_times_min, boots,
@@ -230,7 +253,7 @@ impl Repo {
     /// Matches of `patch` in `bracket`.
     pub fn match_count(&self, patch: &str, bracket: impl Into<TierRange>) -> Result<u64> {
         let (lo, hi) = rank_bounds(bracket);
-        Ok(self.lock().query_row(
+        Ok(self.read().query_row(
             "SELECT COUNT(*) FROM matches WHERE patch = ?1 AND tier_rank BETWEEN ?2 AND ?3",
             params![patch, lo, hi],
             |r| r.get(0),
@@ -239,7 +262,7 @@ impl Repo {
 
     /// Matches of `patch` per tier, indexed by [`Tier::rank`].
     pub fn match_counts_by_tier(&self, patch: &str) -> Result<[u64; 10]> {
-        let conn = self.lock();
+        let conn = self.read();
         let mut st = conn.prepare(
             "SELECT tier_rank, COUNT(*) FROM matches WHERE patch = ?1 GROUP BY tier_rank",
         )?;
@@ -263,7 +286,7 @@ impl Repo {
     ) -> Result<u64> {
         let (lo, hi) = rank_bounds(bracket);
         Ok(self
-            .lock()
+            .read()
             .query_row(BAN_COUNT_SQL, params![patch, champion_id, lo, hi], |r| {
                 r.get(0)
             })?)
@@ -277,7 +300,7 @@ impl Repo {
     ) -> Result<Option<Role>> {
         let (lo, hi) = rank_bounds(bracket);
         let s: Option<String> = self
-            .lock()
+            .read()
             .query_row(
                 "SELECT role FROM builds
                  WHERE patch = ?1 AND champion_id = ?2 AND tier_rank BETWEEN ?3 AND ?4
@@ -352,6 +375,9 @@ impl Repo {
                 if last {
                     // Builds left without a match row.
                     tx.execute("DELETE FROM builds WHERE patch = ?1", [p])?;
+                    for table in ["live_picks", "live_bans", "live_duos"] {
+                        tx.execute(&format!("DELETE FROM {table} WHERE patch = ?1"), [p])?;
+                    }
                 }
                 tx.commit()?;
                 if last {
@@ -368,7 +394,7 @@ impl Repo {
 
     pub fn last_match_at(&self) -> Result<Option<i64>> {
         Ok(self
-            .lock()
+            .read()
             .query_row("SELECT MAX(game_creation) FROM matches", [], |r| r.get(0))?)
     }
 }

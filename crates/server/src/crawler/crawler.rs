@@ -1,9 +1,10 @@
 use std::collections::{HashMap, VecDeque};
-use std::sync::atomic::{AtomicU64, AtomicUsize, Ordering};
+use std::sync::atomic::{AtomicI64, AtomicU64, AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex, RwLock};
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 use hpl_shared::{CrawlerStatus, Tier};
+use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use tokio::time::Instant;
 use tokio_util::sync::CancellationToken;
@@ -224,13 +225,23 @@ struct Schedule {
 }
 
 /// A division of the current seed round still to fetch.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 struct SeedTask {
     /// Index in [`DIVISIONS`].
     division: usize,
     /// Next page to request (pages before it are stored).
     page: u32,
     failures: u32,
+}
+
+/// Key of the seed round in the crawler's saved state.
+const SEED_STATE: &str = "seed";
+
+#[derive(Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct SeedState {
+    started_at: i64,
+    tasks: Vec<SeedTask>,
 }
 
 impl Schedule {
@@ -252,6 +263,8 @@ pub struct Crawler<R: RiotApi> {
     tier_cursor: AtomicUsize,
     /// Divisions left in the current seed round, in order.
     seed_queue: Mutex<VecDeque<SeedTask>>,
+    /// Start of the current round, seconds since the epoch.
+    seed_started: AtomicI64,
 }
 
 impl<R: RiotApi> Crawler<R> {
@@ -266,6 +279,7 @@ impl<R: RiotApi> Crawler<R> {
             schedule: tier_schedule(),
             tier_cursor: AtomicUsize::new(0),
             seed_queue: Mutex::new(VecDeque::new()),
+            seed_started: AtomicI64::new(0),
         }
     }
 
@@ -306,6 +320,66 @@ impl<R: RiotApi> Crawler<R> {
         Ok((current, allowed))
     }
 
+    /// The schedule of a starting crawler: the seed round saved by the previous
+    /// process goes on where it stopped, or counts as done for the rest of its
+    /// [`SEED_INTERVAL`]. A deploy restarts the server several times an hour,
+    /// and a whole round costs some 300 requests.
+    fn resume(&self) -> Schedule {
+        let mut sched = Schedule {
+            last_seed: None,
+            last_prune: None,
+        };
+        let saved = match self.repo.crawler_state(SEED_STATE) {
+            Ok(saved) => saved.and_then(|s| serde_json::from_str::<SeedState>(&s).ok()),
+            Err(e) => {
+                tracing::warn!("reprise de la récolte : {}", crate::error_chain(&e));
+                None
+            }
+        };
+        let Some(saved) = saved else {
+            return sched;
+        };
+        let age = u64::try_from(now_secs() - saved.started_at)
+            .map(Duration::from_secs)
+            .unwrap_or(SEED_INTERVAL);
+        if age >= SEED_INTERVAL {
+            return sched;
+        }
+        let now = Instant::now();
+        sched.last_seed = Some(now.checked_sub(age).unwrap_or(now));
+        self.seed_started.store(saved.started_at, Ordering::Relaxed);
+        self.seed_queue().extend(
+            saved
+                .tasks
+                .into_iter()
+                .filter(|t| t.division < DIVISIONS.len()),
+        );
+        sched
+    }
+
+    /// Keeps the round for [`Crawler::resume`]; `current` is the division
+    /// being read, ahead of the queued ones. A failed write only costs a
+    /// few requests after the next restart.
+    fn save_seed(&self, current: Option<SeedTask>) {
+        let state = SeedState {
+            started_at: self.seed_started.load(Ordering::Relaxed),
+            tasks: current
+                .into_iter()
+                .chain(self.seed_queue().iter().copied())
+                .collect(),
+        };
+        let saved = serde_json::to_string(&state)
+            .map_err(|e| e.to_string())
+            .and_then(|json| {
+                self.repo
+                    .set_crawler_state(SEED_STATE, &json)
+                    .map_err(|e| e.to_string())
+            });
+        if let Err(e) = saved {
+            tracing::warn!("avancement de la récolte non enregistré : {e}");
+        }
+    }
+
     fn seed_queue(&self) -> std::sync::MutexGuard<'_, VecDeque<SeedTask>> {
         self.seed_queue.lock().unwrap_or_else(|e| e.into_inner())
     }
@@ -313,6 +387,7 @@ impl<R: RiotApi> Crawler<R> {
     /// Starts a seed round: queues every division (top-down) not already
     /// queued by an unfinished round.
     fn start_seed_round(&self) {
+        self.seed_started.store(now_secs(), Ordering::Relaxed);
         let mut q = self.seed_queue();
         for division in 0..DIVISIONS.len() {
             if !q.iter().any(|t| t.division == division) {
@@ -323,6 +398,8 @@ impl<R: RiotApi> Crawler<R> {
                 });
             }
         }
+        drop(q);
+        self.save_seed(None);
     }
 
     fn seeding(&self) -> bool {
@@ -375,7 +452,9 @@ impl<R: RiotApi> Crawler<R> {
                     return Err(e.into());
                 }
                 task.page += 1;
+                self.save_seed(Some(task));
             }
+            self.save_seed(None);
         }
         Ok(false)
     }
@@ -567,13 +646,10 @@ impl<R: RiotApi> Crawler<R> {
         }
     }
 
-    /// Seeds every 6 h, prunes to [current, previous] daily, otherwise crawls.
+    /// Seeds every 6 h (restarts included), prunes to [current, previous] daily, otherwise crawls.
     /// Returns promptly once `cancel` fires.
     pub async fn run(self, cancel: CancellationToken) {
-        let mut sched = Schedule {
-            last_seed: None,
-            last_prune: None,
-        };
+        let mut sched = self.resume();
         loop {
             let pause = tokio::select! {
                 _ = cancel.cancelled() => return,
@@ -1241,5 +1317,67 @@ mod tests {
         });
         e.crawler.crawl_one_player().await.unwrap();
         assert_eq!(e.repo.match_summary("EUW1_7").unwrap(), None);
+    }
+
+    /// The same database and Riot API, as the process of the next deploy sees them.
+    fn restarted(e: &Env) -> Crawler<Fake> {
+        Crawler::new(
+            e.fake.clone(),
+            e.repo.clone(),
+            e.crawler.ddragon.clone(),
+            cfg(),
+        )
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn a_restart_resumes_the_seed_round_where_it_stopped() {
+        let e = env().await;
+        let mut sched = e.crawler.resume();
+        e.crawler.cycle(&mut sched).await;
+        let before = league_calls(&e).len();
+        let next = restarted(&e);
+        let mut sched = next.resume();
+        next.cycle(&mut sched).await;
+        let after = league_calls(&e)[before..].to_vec();
+        let (tier, division) = DIVISIONS[SEED_DIVISIONS_PER_STEP];
+        assert_eq!(after[0], format!("{tier}/{division}/1"), "{after:?}");
+        assert_eq!(after.len(), SEED_DIVISIONS_PER_STEP);
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn a_restart_does_not_redo_a_round_for_six_hours() {
+        let e = env().await;
+        let mut sched = e.crawler.resume();
+        for _ in 0..DIVISIONS.len().div_ceil(SEED_DIVISIONS_PER_STEP) {
+            e.crawler.cycle(&mut sched).await;
+        }
+        assert_eq!(league_calls(&e).len(), DIVISIONS.len());
+        let next = restarted(&e);
+        let mut sched = next.resume();
+        next.cycle(&mut sched).await;
+        assert_eq!(league_calls(&e).len(), DIVISIONS.len(), "no new round");
+        tokio::time::advance(SEED_INTERVAL).await;
+        next.cycle(&mut sched).await;
+        assert_eq!(
+            league_calls(&e).len(),
+            DIVISIONS.len() + SEED_DIVISIONS_PER_STEP
+        );
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn a_round_older_than_six_hours_or_unreadable_starts_over() {
+        for saved in [
+            format!(
+                r#"{{"startedAt":{},"tasks":[[30,1,0]]}}"#,
+                now_secs() - 7 * 3600
+            ),
+            "not json".to_string(),
+        ] {
+            let e = env().await;
+            e.repo.set_crawler_state("seed", &saved).unwrap();
+            let mut sched = e.crawler.resume();
+            e.crawler.cycle(&mut sched).await;
+            assert_eq!(league_calls(&e).len(), SEED_DIVISIONS_PER_STEP, "{saved}");
+        }
     }
 }

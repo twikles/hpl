@@ -1,7 +1,8 @@
 //! SQLite repository: opening, versioned migrations, then one file per domain
 //! (`crawl`: players/matches/bans/builds, `summaries`, `lp`).
 
-use std::sync::{Mutex, MutexGuard};
+use std::sync::atomic::{AtomicUsize, Ordering};
+use std::sync::{Mutex, MutexGuard, TryLockError};
 
 use hpl_shared::{Role, TierRange};
 use rusqlite::Connection;
@@ -17,14 +18,20 @@ mod matchups_rows;
 mod migrations;
 mod pairs_rows;
 mod patch_stats;
+#[cfg(test)]
+mod pool_tests;
 mod season;
 mod summaries;
 mod tierlist_rows;
+#[cfg(test)]
+mod totals_tests;
+#[cfg(test)]
+mod work_tests;
 
 pub use averages_rows::AverageSums;
 pub use forget::ForgetReport;
 pub use ladder::{LadderName, LadderRow};
-pub use matchups_rows::DuelCount;
+pub use matchups_rows::{CounterCount, DuelCount};
 pub use pairs_rows::{DayCount, PairCount};
 pub use season::{FollowRules, JobTimes, SeasonJob, SeasonProgress, SeasonSlot};
 pub use tierlist_rows::{PatchFigures, RoleCount};
@@ -43,8 +50,18 @@ pub enum DbError {
 
 pub type Result<T> = std::result::Result<T, DbError>;
 
+/// Connections that only read, beside the one that writes.
+const READERS: usize = 4;
+/// Size the write-ahead log is cut back to after a checkpoint.
+const WAL_KEPT_BYTES: i64 = 64 * 1024 * 1024;
+/// How much of the file a reader maps (measured in `pool_tests.rs`).
+const MMAP_BYTES: i64 = 1536 * 1024 * 1024;
+
 pub struct Repo {
     conn: Mutex<Connection>,
+    /// Empty for a base held in memory: reads then go through `conn`.
+    readers: Vec<Mutex<Connection>>,
+    next_reader: AtomicUsize,
     /// Cached [`Repo::patches`]; see `crawl.rs` for when it is dropped.
     patches_cache: Mutex<Option<Vec<String>>>,
 }
@@ -107,7 +124,32 @@ impl Repo {
     }
 
     pub fn open(path: &str) -> Result<Repo> {
-        Repo::from_connection(Connection::open(path)?)
+        let mut repo = Repo::from_connection(Connection::open(path)?)?;
+        if !path.is_empty() && path != ":memory:" {
+            repo.open_readers(path)?;
+        }
+        Ok(repo)
+    }
+
+    /// Write-ahead logging, so that readers and the writer do not stop each
+    /// other, then the readers. Set after the migrations: an index rebuild
+    /// would otherwise be written twice.
+    fn open_readers(&mut self, path: &str) -> Result<()> {
+        let conn = self.lock();
+        conn.query_row("PRAGMA journal_mode = WAL", [], |_| Ok(()))?;
+        conn.query_row(
+            &format!("PRAGMA journal_size_limit = {WAL_KEPT_BYTES}"),
+            [],
+            |_| Ok(()),
+        )?;
+        drop(conn);
+        for _ in 0..READERS {
+            let reader = Connection::open(path)?;
+            reader.execute_batch("PRAGMA query_only = ON")?;
+            reader.query_row(&format!("PRAGMA mmap_size = {MMAP_BYTES}"), [], |_| Ok(()))?;
+            self.readers.push(Mutex::new(reader));
+        }
+        Ok(())
     }
 
     /// Creates the schema, or migrates an existing database in place.
@@ -116,12 +158,31 @@ impl Repo {
         ensure_incremental_vacuum(&conn)?;
         Ok(Repo {
             conn: Mutex::new(conn),
+            readers: Vec::new(),
+            next_reader: AtomicUsize::new(0),
             patches_cache: Mutex::new(None),
         })
     }
 
     fn lock(&self) -> MutexGuard<'_, Connection> {
         self.conn.lock().unwrap_or_else(|e| e.into_inner())
+    }
+
+    /// A free reader, or the next one in turn. For statements that only read:
+    /// whatever must agree with a write of its own stays on [`Repo::lock`].
+    fn read(&self) -> MutexGuard<'_, Connection> {
+        if self.readers.is_empty() {
+            return self.lock();
+        }
+        for reader in &self.readers {
+            match reader.try_lock() {
+                Ok(free) => return free,
+                Err(TryLockError::Poisoned(p)) => return p.into_inner(),
+                Err(TryLockError::WouldBlock) => {}
+            }
+        }
+        let turn = self.next_reader.fetch_add(1, Ordering::Relaxed) % self.readers.len();
+        self.readers[turn].lock().unwrap_or_else(|e| e.into_inner())
     }
 }
 

@@ -3,15 +3,14 @@
 //! `/averages`).
 
 use std::collections::HashMap;
-use std::sync::Arc;
 
 use axum::extract::{Path, Query, State};
 use axum::response::{IntoResponse, Response};
 use axum::routing::get;
 use axum::{Json, Router};
 use hpl_shared::{
-    ChampionDetails, ChampionSynergies, ChampionTrend, DayPoint, DuoResponse, MatchupsResponse,
-    RankAverages, Role, Synergy, TierRange,
+    Bracket, ChampionDetails, ChampionSynergies, ChampionTrend, CountersResponse, DayPoint,
+    DuoResponse, MatchupsResponse, RankAverages, Role, Synergy, TierRange,
 };
 
 use super::meta::{known_patches, parse_range, previous_of};
@@ -28,6 +27,7 @@ pub const MAX_POINTS: usize = 30;
 pub struct ChampionCaches {
     pub trends: TtlCache<ChampionTrend>,
     pub matchups: TtlCache<MatchupsResponse>,
+    pub counters: TtlCache<CountersResponse>,
     pub averages: TtlCache<RankAverages>,
     pub details: TtlCache<ChampionDetails>,
     pub synergies: TtlCache<ChampionSynergies>,
@@ -38,6 +38,7 @@ pub fn routes() -> Router<AppDeps> {
     Router::new()
         .route("/champion/{id}/patches", get(patches))
         .route("/champion/{id}/matchups", get(matchups))
+        .route("/champion/{id}/counters", get(counters))
         .route("/champion/{id}/averages", get(averages_of))
         .route("/champion/{id}/details", get(details_of))
         .route("/champion/{id}/synergies", get(synergies_of))
@@ -68,12 +69,9 @@ async fn patches(
     let role = parse_role(&q)?;
     let range = parse_range(&q)?;
     let key = format!("{champion_id}|{role:?}|{range:?}");
-    if let Some(hit) = deps.stats.champions.trends.get(&key) {
-        return Ok(Json((*hit).clone()));
-    }
     let repo = deps.repo.clone();
     let min_games = deps.cfg.min_games;
-    let trend = tokio::task::spawn_blocking(move || {
+    let compute = move || {
         let mut known = known_patches(&repo)?;
         // `known_patches` is newest first: keep the newest, show oldest first.
         known.truncate(MAX_POINTS);
@@ -85,28 +83,24 @@ async fn patches(
                 points.push(p);
             }
         }
-        Ok::<_, ApiError>(ChampionTrend {
+        // No point on any patch: the champion is unknown to the stored games.
+        Ok::<_, ApiError>((!points.is_empty()).then_some(ChampionTrend {
             champion_id,
             role,
             bracket: range.min,
             bracket_max: range.max,
             points,
-        })
-    })
-    .await
-    .map_err(|e| ApiError::from(e).into_response())?
-    .map_err(IntoResponse::into_response)?;
-    // No point on any patch: the champion is unknown to the stored games.
-    if trend.points.is_empty() {
-        return Err((
-            axum::http::StatusCode::NOT_FOUND,
-            Json(serde_json::json!({ "error": "no_data" })),
-        )
-            .into_response());
-    }
-    let trend = Arc::new(trend);
-    deps.stats.champions.trends.put(key, trend.clone());
-    Ok(Json((*trend).clone()))
+        }))
+    };
+    let out = deps
+        .stats
+        .champions
+        .trends
+        .get_or_compute(key, compute)
+        .await
+        .map_err(IntoResponse::into_response)?;
+    let resp = out.ok_or_else(no_data)?;
+    Ok(Json((*resp).clone()))
 }
 
 /// `GET /v1/champion/{id}/matchups?role=&tier=&max=`: lane duels (role
@@ -128,12 +122,9 @@ async fn matchups(
         .ok()
         .filter(|p| !p.is_empty());
     let key = format!("{current:?}|{champion_id}|{role:?}|{range:?}");
-    if let Some(hit) = deps.stats.champions.matchups.get(&key) {
-        return Ok(Json((*hit).clone()));
-    }
     let repo = deps.repo.clone();
     let min_games = u64::from(deps.cfg.min_games);
-    let out = tokio::task::spawn_blocking(move || {
+    let compute = move || {
         let known = known_patches(&repo)?;
         let patch = match current {
             Some(c) if known.contains(&c) => c,
@@ -188,19 +179,67 @@ async fn matchups(
             best,
             worst,
         }))
-    })
-    .await
-    .map_err(|e| ApiError::from(e).into_response())?
-    .map_err(IntoResponse::into_response)?;
-    let Some(resp) = out else {
-        return Err((
-            axum::http::StatusCode::NOT_FOUND,
-            Json(serde_json::json!({ "error": "no_data" })),
-        )
-            .into_response());
     };
-    let resp = Arc::new(resp);
-    deps.stats.champions.matchups.put(key, resp.clone());
+    let out = deps
+        .stats
+        .champions
+        .matchups
+        .get_or_compute(key, compute)
+        .await
+        .map_err(IntoResponse::into_response)?;
+    let resp = out.ok_or_else(no_data)?;
+    Ok(Json((*resp).clone()))
+}
+
+/// `GET /v1/champion/{id}/counters?role=&tier=&max=`: who beats this champion
+/// in that lane, each duel at the first widening step with enough games. The
+/// player's champions, bans and picks are not sent: the app filters.
+async fn counters(
+    State(deps): State<AppDeps>,
+    Path(id): Path<String>,
+    Query(q): Query<HashMap<String, String>>,
+) -> Result<Json<CountersResponse>, Response> {
+    let champion_id = parse_champion(&id)?;
+    let role = parse_role(&q)?.ok_or_else(|| ApiError::BadRequest.into_response())?;
+    let range = parse_range(&q)?;
+    let current = deps
+        .ddragon
+        .current_patch()
+        .await
+        .ok()
+        .filter(|p| !p.is_empty());
+    let key = format!("{current:?}|{champion_id}|{role:?}|{range:?}");
+    let repo = deps.repo.clone();
+    let compute = move || {
+        let known = known_patches(&repo)?;
+        let patch = match current {
+            Some(c) if known.contains(&c) => c,
+            _ => match known.first() {
+                Some(p) => p.clone(),
+                None => return Ok(None),
+            },
+        };
+        let previous = previous_of(&patch, &known);
+        let counts = repo.counter_counts(&patch, previous.as_deref(), champion_id, role, range)?;
+        let tier_is_all = range.min == Bracket::All && range.max.is_none();
+        Ok::<_, ApiError>(Some(CountersResponse {
+            champion_id,
+            role,
+            bracket: range.min,
+            bracket_max: range.max,
+            patch,
+            previous_patch: previous,
+            duels: crate::matchups::counters(&counts, tier_is_all),
+        }))
+    };
+    let out = deps
+        .stats
+        .champions
+        .counters
+        .get_or_compute(key, compute)
+        .await
+        .map_err(IntoResponse::into_response)?;
+    let resp = out.ok_or_else(no_data)?;
     Ok(Json((*resp).clone()))
 }
 
@@ -222,12 +261,9 @@ async fn averages_of(
         .ok()
         .filter(|p| !p.is_empty());
     let key = format!("{current:?}|{champion_id}|{role:?}|{range:?}");
-    if let Some(hit) = deps.stats.champions.averages.get(&key) {
-        return Ok(Json((*hit).clone()));
-    }
     let repo = deps.repo.clone();
     let min_games = deps.cfg.min_games;
-    let out = tokio::task::spawn_blocking(move || {
+    let compute = move || {
         let known = known_patches(&repo)?;
         let patch = match &current {
             Some(c) if known.contains(c) => c.clone(),
@@ -283,19 +319,15 @@ async fn averages_of(
             range,
         };
         Ok::<_, ApiError>(averages::build(&sums, scope, min_games))
-    })
-    .await
-    .map_err(|e| ApiError::from(e).into_response())?
-    .map_err(IntoResponse::into_response)?;
-    let Some(resp) = out else {
-        return Err((
-            axum::http::StatusCode::NOT_FOUND,
-            Json(serde_json::json!({ "error": "no_data" })),
-        )
-            .into_response());
     };
-    let resp = Arc::new(resp);
-    deps.stats.champions.averages.put(key, resp.clone());
+    let out = deps
+        .stats
+        .champions
+        .averages
+        .get_or_compute(key, compute)
+        .await
+        .map_err(IntoResponse::into_response)?;
+    let resp = out.ok_or_else(no_data)?;
     Ok(Json((*resp).clone()))
 }
 
@@ -397,22 +429,17 @@ where
         .ok()
         .filter(|p| !p.is_empty());
     let key = format!("{current:?}|{champion_id}|{role:?}|{range:?}");
-    if let Some(hit) = cache(&deps.stats.champions).get(&key) {
-        return Ok(Json((*hit).clone()));
-    }
     let repo = deps.repo.clone();
     let min_games = deps.cfg.min_games;
-    let out = tokio::task::spawn_blocking(move || {
-        match pool(&repo, current, champion_id, role, range, min_games)? {
-            Some(p) => read(&repo, champion_id, p, range).map(Some),
-            None => Ok(None),
-        }
-    })
-    .await
-    .map_err(|e| ApiError::from(e).into_response())?
-    .map_err(IntoResponse::into_response)?;
-    let out = Arc::new(out.ok_or_else(no_data)?);
-    cache(&deps.stats.champions).put(key, out.clone());
+    let compute = move || match pool(&repo, current, champion_id, role, range, min_games)? {
+        Some(p) => read(&repo, champion_id, p, range).map(Some),
+        None => Ok(None),
+    };
+    let out = cache(&deps.stats.champions)
+        .get_or_compute(key, compute)
+        .await
+        .map_err(IntoResponse::into_response)?;
+    let out = out.ok_or_else(no_data)?;
     Ok(Json((*out).clone()))
 }
 

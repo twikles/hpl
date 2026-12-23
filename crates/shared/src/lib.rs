@@ -5,6 +5,7 @@
 mod catalog;
 mod champion;
 mod collection;
+mod counters;
 mod details;
 mod draft;
 mod friends;
@@ -24,6 +25,7 @@ mod stats;
 pub use catalog::*;
 pub use champion::*;
 pub use collection::*;
+pub use counters::*;
 pub use details::*;
 pub use draft::*;
 pub use friends::*;

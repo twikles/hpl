@@ -40,6 +40,10 @@ const scored = (page: HistoryPage): HistoryPage => ({
 const tiles = () => screen.findByRole("list", { name: "Statistiques récentes" });
 const games = () => screen.findByRole("list", { name: "Dernières parties" });
 
+/** Le profil s'ouvre par le rappel du compte, sous « Tableau de bord ». */
+const openProfile = async () =>
+  userEvent.click(await within(screen.getByRole("navigation", { name: "Navigation" })).findByRole("button", { name: /^Ouvrir le profil de/ }));
+
 describe("tableau de bord", () => {
   it("montre titre, files, huit tuiles, six parties, champions et rôles", async () => {
     const b = idle();
@@ -168,21 +172,20 @@ describe("tableau de bord", () => {
 
   it("la liste d'amis reste sur l'écran Joueur", async () => {
     show();
-    await userEvent.click(screen.getByRole("button", { name: "Joueur" }));
+    await openProfile();
     const card = await screen.findByRole("region", { name: "Amis" });
     expect(await within(card).findByText(/Aucun ami suivi/)).toBeInTheDocument();
   });
 
-  it("« Actualiser » redemande le profil et l'historique sans vider les tuiles", async () => {
+  it("« Recharger » redemande le profil et l'historique, sans bouton « Actualiser »", async () => {
     const b = show();
     await tiles();
     const [profiles, pages] = [b.getProfile.mock.calls.length, b.getHistory.mock.calls.length];
-    b.getHistory.mockImplementation(() => new Promise(() => {}));
-    await userEvent.click(screen.getByRole("button", { name: "Actualiser" }));
-    expect(b.getProfile.mock.calls.length).toBe(profiles + 1);
-    expect(b.getHistory.mock.calls.length).toBe(pages + 1);
-    expect(screen.getByRole("list", { name: "Statistiques récentes" })).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Actualiser" })).toHaveAttribute("aria-disabled", "true");
+    expect(screen.queryByRole("button", { name: "Actualiser" })).toBeNull();
+    await userEvent.click(screen.getByRole("button", { name: "Recharger l'écran" }));
+    await tiles();
+    expect(b.getProfile.mock.calls.length).toBeGreaterThan(profiles);
+    expect(b.getHistory.mock.calls.length).toBeGreaterThan(pages);
   });
 
   it("badge de poste sur chaque partie, et pas de badge de région quand elle est inconnue", async () => {
@@ -195,14 +198,47 @@ describe("tableau de bord", () => {
     expect(container.querySelector(".dhero-region")).toBeNull();
   });
 
-  it("la tuile de rotation ouvre le détail, avec un retour ; aucune tuile méta", async () => {
+  it("le patch et la rotation s'ouvrent depuis l'en-tête, avec un retour ; aucune tuile méta", async () => {
     show();
     await tiles();
     expect(screen.queryByRole("button", { name: "Méta du patch" })).not.toBeInTheDocument();
-    await userEvent.click(screen.getByRole("button", { name: "Rotation gratuite" }));
+    await userEvent.click(screen.getByRole("button", { name: "Patch et rotation" }));
     expect(await screen.findByRole("region", { name: "Serveur" })).toBeInTheDocument();
     await userEvent.click(screen.getByRole("button", { name: "← Tableau de bord" }));
     expect(screen.queryByRole("region", { name: "Serveur" })).toBeNull();
+  });
+
+  it("annonce les overlays comme à venir : ni bouton, ni carte de rotation", async () => {
+    show();
+    await tiles();
+    const card = screen.getByRole("region", { name: "Overlays" });
+    expect(card).toHaveTextContent("Bientôt disponible");
+    expect(within(card).queryByRole("button")).toBeNull();
+    expect(screen.queryByRole("button", { name: "Rotation gratuite" })).toBeNull();
+  });
+
+  it("peu de parties : la colonne de droite se tasse, « Performance par champion » remonte", async () => {
+    const b = idle();
+    b.getHistory.mockImplementation((puuid, start) => {
+      const page = sampleHistory(start, puuid);
+      return Promise.resolve({ ...page, matches: page.matches.slice(0, 3), hasMore: false });
+    });
+    show(b);
+    await tiles().catch(() => {});
+    const list = await games();
+    // 3 parties sur 6 : la rangée des parties vaut la moitié, le reste passe sous les rôles.
+    expect(list.closest<HTMLElement>(".dash-right")!.style.getPropertyValue("--rows")).toContain("210fr");
+  });
+
+  it("sans écart à montrer, pas de libellé « vs ta moyenne »", async () => {
+    const b = idle();
+    b.getHistory.mockImplementation((puuid, start) => {
+      const page = sampleHistory(start, puuid);
+      return Promise.resolve({ ...page, matches: page.matches.slice(0, 6), hasMore: false });
+    });
+    show(b);
+    await tiles();
+    expect(screen.queryByText("vs ta moyenne")).toBeNull();
   });
 
   it("la carte du rang ouvre mon profil complet (courbe de LP)", async () => {

@@ -38,7 +38,7 @@ impl Repo {
 
     /// Solo/duo LP snapshots of `puuid`, oldest first (the newest 500).
     pub fn lp_history(&self, puuid: &str) -> Result<Vec<LpPoint>> {
-        let conn = self.lock();
+        let conn = self.read();
         let mut st = conn.prepare(
             "SELECT at, tier, division, lp, wins, losses FROM lp_snapshots
              WHERE puuid = ?1 ORDER BY at DESC LIMIT ?2",

@@ -159,12 +159,30 @@ describe("Classements", () => {
 describe("Classements : ligne d'un joueur", () => {
   it("montre la région, une vignette, puis le nom et le tag sur deux lignes", async () => {
     const bridge = mk();
-    bridge.getLeaderboard.mockResolvedValue(sampleLadder({ entries: [ladderEntry(4, { gameName: "Lavande", tagLine: "EUW" })] }));
+    bridge.getLeaderboard.mockResolvedValue(sampleLadder({ entries: [ladderEntry(4, { gameName: "Lavande", tagLine: "EUW", profileIconId: null })] }));
     await open(bridge);
     const row = within(await screen.findByRole("table")).getAllByRole("row")[1]!;
     expect(row.querySelector(".lad-zone")).toHaveTextContent("EUW");
     expect(row.querySelector(".lad-avatar")).toHaveTextContent("L");
     expect(row.querySelector(".lad-player strong")).toHaveTextContent("Lavande");
     expect(row.querySelector(".lad-player small")).toHaveTextContent("#EUW");
+  });
+});
+
+describe("Classements : avatars et vide entre les colonnes", () => {
+  it("montre l'icône de profil d'une ligne quand le serveur la donne", async () => {
+    const bridge = mk();
+    bridge.getLeaderboard.mockResolvedValue(sampleLadder({ entries: [ladderEntry(4, { profileIconId: 29 })] }));
+    await open(bridge);
+    const table = await screen.findByRole("table");
+    await vi.waitFor(() => expect(table.querySelector(".lad-avatar img")?.getAttribute("src")).toContain("/profileicon/29.png"));
+  });
+
+  it("resserre le tableau quand aucune colonne de parties n'est connue", async () => {
+    const bridge = mk();
+    const bare = ladderEntry(4, { mainRole: null, kda: null, topChampions: [] });
+    bridge.getLeaderboard.mockResolvedValue(sampleLadder({ entries: [bare] }));
+    await open(bridge);
+    expect((await screen.findByRole("table")).closest(".lad-list")).toHaveClass("bare");
   });
 });

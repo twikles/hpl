@@ -3,6 +3,10 @@ import type { DraftPick } from "./DraftPick";
 
 export type Draft = { allies: Array<DraftPick>, enemies: Array<DraftPick>, 
 /**
+ * Champions bannis des deux équipes ; absent tant qu'il n'y en a aucun.
+ */
+bans?: Array<number>, 
+/**
  * Phase du minuteur du client (`BAN_PICK`, `FINALIZATION`, `GAME_STARTING`…).
  */
 phase: string, 

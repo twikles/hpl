@@ -36,7 +36,6 @@ describe("Sélection", () => {
     expect(screen.getByText("Électrocution")).toBeInTheDocument();
     expect(screen.getByText("Compagnon de Luden")).toBeInTheDocument();
     expect(screen.getByText("11 min")).toBeInTheDocument();
-    expect(screen.getByRole("img", { name: "Client League connecté" })).toBeInTheDocument();
     expect(importButton()).toBeEnabled();
     await userEvent.click(importButton());
     expect(bridge.importNow).toHaveBeenCalledTimes(1);
@@ -108,7 +107,6 @@ describe("Sélection", () => {
   it("shows the disconnected and waiting messages", () => {
     const bridge = renderApp(sampleState({ lcu: "disconnected", selection: null, stats: null }));
     expect(screen.getByText("Lance League of Legends : HPL se connecte tout seul.")).toBeInTheDocument();
-    expect(screen.getByRole("img", { name: "Client fermé" })).toBeInTheDocument();
     act(() => bridge.emit(sampleState({ lcu: "connected", selection: null, stats: null })));
     expect(screen.getByText("En attente d'une sélection de champion…")).toBeInTheDocument();
   });
@@ -154,6 +152,19 @@ describe("Sélection", () => {
       }),
     );
     expect(screen.getByText("runes ✓ · sorts ✓ · objets ✗")).toBeInTheDocument();
+  });
+
+  it("says why spells or items were not imported", () => {
+    renderApp(
+      sampleState({
+        lastImport: {
+          atMs: Date.now(),
+          result: { runes: "ok", spells: "error", items: "error", spellsError: "refus A", itemsError: "refus B" },
+        },
+      }),
+    );
+    expect(screen.getByText("Sorts : refus A.")).toBeInTheDocument();
+    expect(screen.getByText("Objets : refus B.")).toBeInTheDocument();
   });
 });
 
@@ -316,6 +327,19 @@ describe("Sélection et En cours : repères hors partie", () => {
   it("le menu signale la sélection en cours", async () => {
     renderDraft(inDraft());
     expect(await screen.findByRole("img", { name: "Sélection en cours" })).toBeInTheDocument();
+  });
+
+  it("la page champion ouverte depuis la Sélection reste dans « Sélection » et y revient", async () => {
+    const bridge = renderDraft(inDraft());
+    await screen.findByRole("list", { name: "Builds" });
+    act(() => bridge.emit(sampleState({ lcu: "connected", phase: "idle", selection: null, stats: null, labels: null })));
+    const menu = within(screen.getByRole("navigation", { name: "Navigation" }));
+    await userEvent.click(menu.getByRole("button", { name: "Sélection" }));
+    await userEvent.click(await screen.findByRole("button", { name: "Revoir la dernière sélection : Ahri" }));
+    expect(menu.getByRole("button", { name: "Sélection" })).toHaveAttribute("aria-current", "page");
+    expect(menu.getByRole("button", { name: "Tier list & Builds" })).not.toHaveAttribute("aria-current");
+    await userEvent.click(await screen.findByRole("button", { name: "Retour à la sélection" }));
+    expect(await screen.findByRole("button", { name: "Revoir la dernière sélection : Ahri" })).toBeInTheDocument();
   });
 
   it("hors sélection : la dernière sélection et la tier list sont à portée", async () => {

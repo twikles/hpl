@@ -1871,3 +1871,164 @@ async fn only_the_rotation_route_is_off_the_keyless_riot_budget() {
         assert_eq!(st, StatusCode::SERVICE_UNAVAILABLE, "{uri} {v}");
     }
 }
+
+/// Status, headers and raw bytes of a GET with `headers`.
+async fn fetch(
+    app: &Router,
+    uri: &str,
+    headers: &[(&str, &str)],
+) -> (StatusCode, axum::http::HeaderMap, Vec<u8>) {
+    let mut req = Request::builder().uri(uri);
+    for (k, v) in headers {
+        req = req.header(*k, *v);
+    }
+    let res = app
+        .clone()
+        .oneshot(req.body(Body::empty()).unwrap())
+        .await
+        .unwrap();
+    let (parts, body) = res.into_parts();
+    let bytes = body.collect().await.unwrap().to_bytes();
+    (parts.status, parts.headers, bytes.to_vec())
+}
+
+#[tokio::test]
+async fn large_answers_are_compressed_when_the_client_accepts_it() {
+    let app = app_with("26.10.1", &[], 1, |r| {
+        for champ in 1..=40 {
+            seed(r, "26.10", champ, Role::Mid, 3);
+        }
+    })
+    .await;
+    let (st, headers, plain) = fetch(&app, "/v1/tierlist", &[]).await;
+    assert_eq!(st, StatusCode::OK);
+    assert!(plain.len() > 1024, "{}", plain.len());
+    assert!(headers.get("content-encoding").is_none());
+    for encoding in ["gzip", "br"] {
+        let (st, headers, small) =
+            fetch(&app, "/v1/tierlist", &[("accept-encoding", encoding)]).await;
+        assert_eq!(st, StatusCode::OK);
+        assert_eq!(headers["content-encoding"], encoding);
+        assert!(small.len() * 2 < plain.len(), "{encoding} {}", small.len());
+    }
+    // Not worth it on a few bytes.
+    let (_, headers, _) = fetch(&app, "/v1/stats/abc", &[("accept-encoding", "br")]).await;
+    assert!(headers.get("content-encoding").is_none());
+}
+
+#[tokio::test]
+async fn an_unchanged_answer_is_not_sent_again() {
+    let app = app_with("26.10.1", &["s"], 1, |r| {
+        seed(r, "26.10", 103, Role::Mid, 3)
+    })
+    .await;
+    let key = ("x-hpl-key", "s");
+    let uri = "/v1/stats/103?role=mid";
+    let (st, headers, body) = fetch(&app, uri, &[key]).await;
+    assert_eq!(st, StatusCode::OK);
+    assert!(!body.is_empty());
+    assert_eq!(headers["cache-control"], "private, no-cache");
+    let tag = headers["etag"].to_str().unwrap().to_string();
+    assert!(tag.starts_with("W/\""), "{tag}");
+
+    // The same answer, compressed or not, keeps its tag.
+    let (_, again, _) = fetch(&app, uri, &[key, ("accept-encoding", "gzip")]).await;
+    assert_eq!(again["etag"].to_str().unwrap(), tag);
+
+    for sent in [tag.clone(), format!("\"old\", {tag}"), tag[2..].to_string()] {
+        let (st, headers, body) = fetch(&app, uri, &[key, ("if-none-match", &sent)]).await;
+        assert_eq!(st, StatusCode::NOT_MODIFIED, "{sent}");
+        assert!(body.is_empty());
+        assert_eq!(headers["etag"].to_str().unwrap(), tag);
+    }
+    let (st, _, _) = fetch(&app, uri, &[key, ("if-none-match", "W/\"old\"")]).await;
+    assert_eq!(st, StatusCode::OK);
+    // The tag opens nothing: without the key it is still refused.
+    let (st, headers, _) = fetch(&app, uri, &[("if-none-match", &tag)]).await;
+    assert_eq!(st, StatusCode::UNAUTHORIZED);
+    assert!(headers.get("etag").is_none());
+}
+
+/// `games` duels mid `patch`/`tier`: `candidate` beats champion 1 `wins` times.
+fn duels(r: &Repo, patch: &str, tier: Tier, candidate: u32, games: usize, wins: usize) {
+    for i in 0..games {
+        let id = format!("C-{patch}-{}-{candidate}-{i}", tier.as_riot());
+        let mut theirs = build(patch, 1, Role::Mid, 0);
+        theirs.match_id = id.clone();
+        theirs.win = i >= wins;
+        let mut mine = build(patch, candidate, Role::Mid, 0);
+        mine.match_id = id.clone();
+        mine.win = i < wins;
+        r.insert_match(&id, patch, tier, 1, &[theirs, mine], &[])
+            .unwrap();
+    }
+}
+
+#[tokio::test]
+async fn counters_give_the_first_step_reaching_fifty_games_per_duel() {
+    let app = app_with("26.10.1", &[], 4, |r| {
+        // 2: enough in the bracket. Its lower-rank games must not count.
+        duels(r, "26.10", Tier::Diamond, 2, 60, 40);
+        duels(r, "26.10", Tier::Gold, 2, 100, 0);
+        // 3: enough only with every rank.
+        duels(r, "26.10", Tier::Diamond, 3, 30, 20);
+        duels(r, "26.10", Tier::Gold, 3, 30, 10);
+        // 4: enough only with the previous patch, unfavourable.
+        duels(r, "26.10", Tier::Gold, 4, 20, 5);
+        duels(r, "26.9", Tier::Diamond, 4, 40, 10);
+        // 5: never enough; 26.8 is two patches old.
+        duels(r, "26.9", Tier::Diamond, 5, 49, 49);
+        duels(r, "26.8", Tier::Diamond, 5, 90, 90);
+    })
+    .await;
+    let (st, v) = get(&app, "/v1/champion/1/counters?role=mid", None).await;
+    assert_eq!(st, StatusCode::OK);
+    assert_eq!(v["championId"], 1);
+    assert_eq!(v["patch"], "26.10");
+    assert_eq!(v["previousPatch"], "26.9");
+    assert_eq!(v["bracket"], "DIAMOND");
+    let got: Vec<_> = v["duels"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|d| {
+            (
+                d["championId"].as_u64().unwrap(),
+                d["step"].as_str().unwrap().to_string(),
+                d["games"].as_u64().unwrap(),
+                d["wins"].as_u64().unwrap(),
+            )
+        })
+        .collect();
+    assert_eq!(
+        got,
+        [
+            (2, "tier".to_string(), 60, 40),
+            (3, "allRanks".to_string(), 60, 30),
+            (4, "twoPatches".to_string(), 60, 15),
+        ]
+    );
+    // Every rank from the start: the first step is already "all ranks".
+    let (_, v) = get(&app, "/v1/champion/1/counters?role=mid&tier=ALL", None).await;
+    assert_eq!(v["duels"][0]["step"], "allRanks");
+    // No duel is an answer, not an error: the screen says so.
+    let (st, v) = get(&app, "/v1/champion/1/counters?role=top", None).await;
+    assert_eq!(st, StatusCode::OK);
+    assert!(v["duels"].as_array().unwrap().is_empty());
+    for bad in [
+        "/v1/champion/x/counters?role=mid",
+        "/v1/champion/1/counters",
+        "/v1/champion/1/counters?role=zz",
+        "/v1/champion/1/counters?role=mid&tier=IRON",
+    ] {
+        let (st, _) = get(&app, bad, None).await;
+        assert_eq!(st, StatusCode::BAD_REQUEST, "{bad}");
+    }
+}
+
+#[tokio::test]
+async fn counters_without_any_game_are_not_found() {
+    let app = app_with("26.10.1", &[], 4, |_| {}).await;
+    let (st, _) = get(&app, "/v1/champion/1/counters?role=mid", None).await;
+    assert_eq!(st, StatusCode::NOT_FOUND);
+}

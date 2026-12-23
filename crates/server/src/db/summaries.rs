@@ -17,7 +17,7 @@ impl Repo {
 
     pub fn match_summary(&self, id: &str) -> Result<Option<MatchSummary>> {
         let body: Option<String> = self
-            .lock()
+            .read()
             .query_row(
                 "SELECT body FROM match_summaries WHERE match_id = ?1",
                 [id],
@@ -34,7 +34,7 @@ impl Repo {
     pub fn summaries_of(&self, puuid: &str, scan: usize) -> Result<(Vec<MatchSummary>, bool)> {
         // `instr`, not LIKE: a puuid may contain `_`.
         let needle = format!("\"puuid\":\"{puuid}\"");
-        let conn = self.lock();
+        let conn = self.read();
         let mut st = conn.prepare(
             "SELECT body FROM (SELECT body FROM match_summaries
                                ORDER BY game_creation DESC LIMIT ?2)

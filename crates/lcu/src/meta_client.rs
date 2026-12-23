@@ -7,16 +7,18 @@
 
 use hpl_shared::{
     Bracket, ChampionDetails, ChampionRotation, ChampionStats, ChampionSynergies, ChampionTrend,
-    DuoResponse, HomeResponse, LadderResponse, LiveDetails, LiveGame, MatchupsResponse,
-    PatchChanges, ProfileErrorKind, RankAverages, Role, SeasonImport, SeasonStats, Settings, Tier,
-    TierListResponse, API_KEY_HEADER,
+    CountersResponse, DuoResponse, HomeResponse, LadderResponse, LiveDetails, LiveGame,
+    MatchupsResponse, PatchChanges, ProfileErrorKind, RankAverages, Role, SeasonImport,
+    SeasonStats, Settings, Tier, TierListResponse, API_KEY_HEADER,
 };
 use serde::de::DeserializeOwned;
 use std::sync::{Arc, RwLock};
 use std::time::Duration;
 
+use crate::etags::{decode, etag_of, Etags};
 use crate::profile_client::{kind_for, transport_kind};
 use crate::stats_client::normalize_server_url;
+use reqwest::header::IF_NONE_MATCH;
 
 /// Both routes are database reads (cached 10 minutes by the server).
 const REQUEST_TIMEOUT: Duration = Duration::from_secs(20);
@@ -27,6 +29,7 @@ const CONNECT_TIMEOUT: Duration = Duration::from_secs(12);
 pub struct MetaClient {
     http: reqwest::Client,
     settings: Arc<RwLock<Settings>>,
+    etags: Etags,
 }
 
 /// A puuid as Riot issues them (base64url, at most 100 characters). Anything
@@ -75,7 +78,11 @@ impl MetaClient {
                 tracing::error!("failed to build meta http client: {e}");
                 reqwest::Client::default()
             });
-        Self { http, settings }
+        Self {
+            http,
+            settings,
+            etags: Etags::default(),
+        }
     }
 
     /// `base` + path segments + the query pairs that are set (percent-encoded).
@@ -124,15 +131,24 @@ impl MetaClient {
         let (url, key) = self
             .url(segments, query)
             .ok_or(ProfileErrorKind::Unreachable)?;
+        let read = method == reqwest::Method::GET;
+        let address = url.to_string();
+        let kept = self.etags.get(&address).filter(|_| read);
         let mut req = self.http.request(method, url);
         if !key.is_empty() {
             req = req.header(API_KEY_HEADER, key);
+        }
+        if let Some(kept) = &kept {
+            req = req.header(IF_NONE_MATCH, &kept.tag);
         }
         let resp = req.send().await.map_err(|e| {
             tracing::debug!("meta request failed: {e}");
             transport_kind(&e)
         })?;
         let status = resp.status();
+        if let (reqwest::StatusCode::NOT_MODIFIED, Some(kept)) = (status, &kept) {
+            return decode(&kept.body);
+        }
         if !status.is_success() {
             let body = resp.text().await.unwrap_or_default();
             // « Aucune donnée » pour ce champion : un introuvable pour l'UI.
@@ -148,14 +164,20 @@ impl MetaClient {
                 other => other,
             });
         }
-        resp.json::<T>().await.map_err(|e| {
+        let tag = etag_of(&resp);
+        let body = resp.bytes().await.map_err(|e| {
             tracing::warn!("meta body could not be read: {e}");
             if e.is_timeout() {
                 ProfileErrorKind::Timeout
             } else {
                 ProfileErrorKind::Server
             }
-        })
+        })?;
+        let value = decode(&body)?;
+        if read {
+            self.etags.put(&address, tag, &body);
+        }
+        Ok(value)
     }
 
     /// Everything the home screen needs, in one call. `tier` is a bracket
@@ -391,6 +413,23 @@ impl MetaClient {
         self.get(
             &["v1", "champion", &id, "matchups"],
             &[("role", role), ("tier", tier), ("max", max)],
+        )
+        .await
+    }
+
+    /// Who beats a lane opponent (`GET /v1/champion/{id}/counters`).
+    pub async fn champion_counters(
+        &self,
+        opponent_id: u32,
+        role: &str,
+        tier: Option<&str>,
+        max: Option<&str>,
+    ) -> Result<CountersResponse, ProfileErrorKind> {
+        champion_filters(opponent_id, Some(role), tier, max)?;
+        let id = opponent_id.to_string();
+        self.get(
+            &["v1", "champion", &id, "counters"],
+            &[("role", Some(role)), ("tier", tier), ("max", max)],
         )
         .await
     }
