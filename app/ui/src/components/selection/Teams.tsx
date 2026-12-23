@@ -8,7 +8,7 @@ import { t, type TKey } from "../../i18n";
 import { championImage, championName } from "../../profile-format";
 import GameIcon from "../GameIcon";
 import Art from "../home/dash/Art";
-import { splashOf } from "../home/dash/dash-data";
+import { portraitOf } from "../home/dash/dash-data";
 import RoleIcon from "../tierlist/RoleIcon";
 import { entryOf, teamRadar, teamWinRate, type Axes } from "./estimate";
 
@@ -164,7 +164,7 @@ export default function Teams({ draft, catalog, entries, loading, axesOf }: Prop
         return (
           <li key={i} className={!p.me ? undefined : draft.myTurn ? "me turn" : "me"}>
             <div className={p.championId === 0 ? "sx-card blank" : p.hovering ? "sx-card hovering" : "sx-card"} title={name}>
-              {p.championId !== 0 && <Art key={p.championId} src={splashOf(catalog, p.championId, "")} />}
+              {p.championId !== 0 && <Art key={p.championId} src={portraitOf(catalog, p.championId, "")} />}
               {p.championId === 0 && <RoleIcon role={p.role} />}
               {entry && (
                 <span className={`sx-tier g-${entry.grade.toLowerCase().replace("+", "plus")}`}>

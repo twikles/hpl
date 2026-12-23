@@ -114,6 +114,7 @@ export default function Counters({ draft, catalog, entries, loading, failed: lis
         catalog={catalog}
         head={<span className={toned(games) ? "sx-pick-rate" : "sx-pick-rate thin"}>{pct(winRate)}</span>}
         badge={mineTag ? t("counters.mine") : undefined}
+        wide
         detail={`${t("champpage.games", { n: count(games) })} · ${step}`}
         onClick={() => lane && onOpen(id, lane)}
       />
