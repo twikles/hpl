@@ -11,6 +11,7 @@ import ChampionListEditor, { ChampionOptions } from "../components/settings/Cham
 import ChampionPoolEditor, { EMPTY_POOL_INPUTS, POOL_MAX } from "../components/settings/ChampionPoolEditor";
 import AccountsList from "../components/settings/AccountsList";
 import { Row, Switch, type RowDef } from "../components/settings/Rows";
+import DevicesPanel from "../components/devices/DevicesPanel";
 import { clipRows, useRecordingRows } from "../components/settings/Recording";
 import { OverlayOpacity, OverlayScale, useOverlayMove } from "../components/settings/OverlayMove";
 import { OverlayPanel } from "../overlay/Overlay";
@@ -458,6 +459,13 @@ export default function Settings({ state, catalog = null }: { state?: AppState |
             {t("settings.saveServer")}
           </button>
         ),
+      },
+      {
+        key: "devices",
+        label: t("devices.label"),
+        help: t("devices.help"),
+        control: null,
+        below: <DevicesPanel />,
       },
       {
         key: "invite",

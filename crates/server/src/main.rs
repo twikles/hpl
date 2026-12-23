@@ -65,6 +65,22 @@ async fn run_admin(cmd: Result<admin::Command, String>, cfg: Config) -> i32 {
             }
         };
     }
+    // No lock: the running server reads the devices at each request.
+    if let admin::Command::Device(action) = &cmd {
+        let done = Repo::open(&cfg.db_path)
+            .map_err(|e| format!("Impossible d'ouvrir la base {} : {e}", cfg.db_path))
+            .and_then(|repo| admin::device(&repo, action));
+        return match done {
+            Ok(lines) => {
+                lines.iter().for_each(|l| println!("{l}"));
+                0
+            }
+            Err(e) => {
+                eprintln!("{e}");
+                1
+            }
+        };
+    }
     // All locked and opened before anything is erased: a deletion that only
     // reached one region must not look done.
     let mut repos = Vec::new();
@@ -86,7 +102,7 @@ async fn run_admin(cmd: Result<admin::Command, String>, cfg: Config) -> i32 {
     }
     let backup_dir = std::path::PathBuf::from(&cfg.backup_dir);
     let done = match cmd {
-        admin::Command::Invite { .. } => return 0,
+        admin::Command::Invite { .. } | admin::Command::Device(_) => return 0,
         admin::Command::PurgeAll => repos.iter().try_for_each(|(path, repo, _)| {
             repo.purge_all().map_err(|e| format!("{path} : {e}"))?;
             println!("{path} : toutes les données issues de Riot sont supprimées.");

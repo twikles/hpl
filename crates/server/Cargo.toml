@@ -17,6 +17,7 @@ tracing-subscriber = { workspace = true }
 axum = { workspace = true }
 tower-http = { workspace = true }
 tower = { workspace = true }
+sha2 = "0.11"
 futures-util = { workspace = true }
 
 [target.'cfg(unix)'.dependencies]

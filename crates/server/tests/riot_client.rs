@@ -38,6 +38,7 @@ fn cfg() -> Config {
         anon: Default::default(),
         backup_dir: String::new(),
         backup_keep: 0,
+        device_gate: Default::default(),
     }
 }
 

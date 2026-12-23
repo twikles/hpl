@@ -66,6 +66,7 @@ impl ProfileClient {
     /// Same, with a custom total timeout (tests).
     pub fn with_timeout(settings: Arc<RwLock<Settings>>, timeout: Duration) -> Self {
         let http = reqwest::Client::builder()
+            .default_headers(crate::device::headers())
             .timeout(timeout)
             .connect_timeout(CONNECT_TIMEOUT)
             .build()
