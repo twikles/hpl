@@ -11,10 +11,11 @@ import { Row, Switch, type RowDef } from "../components/settings/Rows";
 import { bracketTag } from "../format";
 import PageHead from "../components/page/PageHead";
 import Icon from "../components/Icon";
-import { t } from "../i18n";
+import { t, LOCALE, applyLanguage } from "../i18n";
 import { parseRiotId } from "../profile-format";
 import Glider from "../components/Glider";
 import { setAnimationsEnabled } from "../motion";
+import { rememberSettingsTab } from "../language-boot";
 import { START_TABS, startTab } from "../start-tabs";
 import type { AppState } from "../generated/AppState";
 import type { Bracket } from "../generated/Bracket";
@@ -64,7 +65,7 @@ const CARDS = {
 } as const;
 
 /** Sans accents ni casse. */
-const fold = (text: string) => text.normalize("NFD").replace(/\p{Diacritic}/gu, "").toLocaleLowerCase("fr-FR");
+const fold = (text: string) => text.normalize("NFD").replace(/\p{Diacritic}/gu, "").toLocaleLowerCase(LOCALE);
 
 export default function Settings({ state, catalog = null }: { state?: AppState | null; catalog?: Catalog | null }) {
   const bridge = useBridge();
@@ -185,6 +186,10 @@ export default function Settings({ state, catalog = null }: { state?: AppState |
         for (const k of keys) delete rest[k];
         pending(rest);
         setStatus(Object.keys(rest).length ? "error" : "saved");
+        if (changes.language !== undefined) {
+          rememberSettingsTab();
+          applyLanguage(changes.language);
+        }
       })
       .catch((err: unknown) => {
         console.error("set_settings", err);
@@ -288,6 +293,24 @@ export default function Settings({ state, catalog = null }: { state?: AppState |
         htmlFor: "start-tab",
         control: (
           <Select id="start-tab" label={t("settings.startTab")} value={startTab(saved.startTab) ?? "home"} onChange={(v) => apply({ startTab: v })} options={START_TABS.map((s) => ({ value: s.id, label: t(s.labelKey) }))} />
+        ),
+      },
+      {
+        key: "language",
+        label: t("settings.language"),
+        help: t("settings.languageHelp"),
+        htmlFor: "language",
+        control: (
+          <Select
+            id="language"
+            label={t("settings.language")}
+            value={saved.language ?? "fr"}
+            onChange={(v) => apply({ language: v === "en" ? "en" : "fr" })}
+            options={[
+              { value: "fr", label: t("settings.languageFr") },
+              { value: "en", label: t("settings.languageEn") },
+            ]}
+          />
         ),
       },
       {

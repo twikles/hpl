@@ -1,5 +1,6 @@
 import { useEffect, useId, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import { LIST_KEYS } from "./select/keys";
+import { LOCALE } from "../i18n";
 
 export interface Option<T extends string = string> {
   value: T;
@@ -73,9 +74,9 @@ export default function Select<T extends string>({ value, options, onChange, lab
       e.stopPropagation();
       setOpen(false);
     } else if (e.key.length === 1) {
-      const wanted = e.key.toLocaleLowerCase("fr");
-      const from = options.findIndex((o, i) => i > active && o.label.toLocaleLowerCase("fr").startsWith(wanted));
-      const found = from >= 0 ? from : options.findIndex((o) => o.label.toLocaleLowerCase("fr").startsWith(wanted));
+      const wanted = e.key.toLocaleLowerCase(LOCALE);
+      const from = options.findIndex((o, i) => i > active && o.label.toLocaleLowerCase(LOCALE).startsWith(wanted));
+      const found = from >= 0 ? from : options.findIndex((o) => o.label.toLocaleLowerCase(LOCALE).startsWith(wanted));
       if (found >= 0) setActive(found);
     } else return;
     e.preventDefault();

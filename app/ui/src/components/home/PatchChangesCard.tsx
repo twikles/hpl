@@ -2,12 +2,12 @@ import { useBridge } from "../../bridge";
 import type { Catalog } from "../../generated/Catalog";
 import type { StatChange } from "../../generated/StatChange";
 import { count } from "../../format";
-import { t } from "../../i18n";
+import { t, numberFormat } from "../../i18n";
 import { championName } from "../../profile-format";
 import { statLabel } from "./stat-labels";
 import { useServerCard } from "./useServerCard";
 
-const num = new Intl.NumberFormat("fr-FR", { maximumFractionDigits: 2 });
+const num = numberFormat({ maximumFractionDigits: 2 });
 
 /** Une stat qui bouge : flèche ET mot (jamais la couleur seule), sans rouge pour une baisse. */
 function Stat({ s }: { s: StatChange }) {

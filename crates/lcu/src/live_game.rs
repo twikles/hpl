@@ -87,6 +87,11 @@ pub fn parse_live_game(doc: &Value) -> Option<LiveGame> {
     })
 }
 
+/// Seconds of game time from `/liveclientdata/gamestats`.
+pub fn parse_game_time(doc: &Value) -> Option<f64> {
+    doc["gameTime"].as_f64()
+}
+
 #[derive(Clone)]
 pub struct LiveGameClient {
     http: reqwest::Client,
@@ -111,6 +116,14 @@ impl LiveGameClient {
         let resp = self.http.get(url).send().await.ok()?;
         let doc: Value = resp.error_for_status().ok()?.json().await.ok()?;
         parse_live_game(&doc)
+    }
+
+    /// Seconds of game time; `None` when no game answers.
+    pub async fn game_time(&self) -> Option<f64> {
+        let url = format!("{DEFAULT_BASE}/liveclientdata/gamestats");
+        let resp = self.http.get(url).send().await.ok()?;
+        let doc: Value = resp.error_for_status().ok()?.json().await.ok()?;
+        parse_game_time(&doc)
     }
 }
 
@@ -158,5 +171,11 @@ mod tests {
     fn nothing_for_tft_or_an_unknown_shape() {
         assert_eq!(parse_live_game(&doc("TFT")), None);
         assert_eq!(parse_live_game(&json!({})), None);
+    }
+
+    #[test]
+    fn reads_the_game_clock() {
+        assert_eq!(parse_game_time(&json!({"gameTime": 12.5})), Some(12.5));
+        assert_eq!(parse_game_time(&json!({"errorCode": "x"})), None);
     }
 }

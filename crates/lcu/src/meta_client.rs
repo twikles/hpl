@@ -8,9 +8,9 @@
 use hpl_shared::{
     Bracket, ChampionDetails, ChampionPlayers, ChampionRotation, ChampionSouls, ChampionStats,
     ChampionSynergies, ChampionTrend, CountersResponse, DuoResponse, GameMode, HomeResponse,
-    LadderResponse, LiveDetails, LiveGame, MatchupsResponse, ModeChampionStats, ModeTierList,
-    PatchChanges, ProfileErrorKind, RankAverages, Role, SeasonImport, SeasonStats, Settings,
-    StudioMetric, StudioResponse, Tier, TierListResponse, API_KEY_HEADER,
+    LadderResponse, LiveDetails, LiveGame, LoadingScreen, MatchupsResponse, ModeChampionStats,
+    ModeTierList, PatchChanges, ProfileErrorKind, RankAverages, Role, SeasonImport, SeasonStats,
+    Settings, StudioMetric, StudioResponse, Tier, TierListResponse, API_KEY_HEADER,
 };
 use serde::de::DeserializeOwned;
 use std::sync::{Arc, RwLock};
@@ -168,6 +168,7 @@ impl MetaClient {
                         | ["v1", "champion", _, "players"]
                         | ["v1", "modes", _, "tierlist"]
                         | ["v1", "modes", _, "champion", _]
+                        | ["v1", "live", _, "loading"]
                 )
             {
                 return Err(ProfileErrorKind::NotFound);
@@ -277,6 +278,15 @@ impl MetaClient {
             return Err(ProfileErrorKind::InvalidRiotId);
         }
         self.get(&["v1", "live", puuid, "players"], &[]).await
+    }
+
+    /// Loading screen of the player's game. `NotFound` when the player is not
+    /// in a game, or on an older server.
+    pub async fn loading_screen(&self, puuid: &str) -> Result<LoadingScreen, ProfileErrorKind> {
+        if !valid_puuid(puuid) {
+            return Err(ProfileErrorKind::InvalidRiotId);
+        }
+        self.get(&["v1", "live", puuid, "loading"], &[]).await
     }
 
     /// The tier list; every filter is optional (server defaults apply).

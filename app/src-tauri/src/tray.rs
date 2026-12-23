@@ -2,7 +2,7 @@
 //! Ouvrir / Import automatique (coché ou non) / Quitter.
 
 use crate::{settings, show_main, Core};
-use hpl_shared::Settings;
+use hpl_shared::{Language, NativeText, Settings};
 use tauri::menu::{CheckMenuItem, Menu, MenuItem, PredefinedMenuItem};
 use tauri::tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent};
 use tauri::{AppHandle, Manager};
@@ -14,9 +14,31 @@ const ID_AUTO_IMPORT: &str = "auto_import";
 const ID_QUIT: &str = "quit";
 
 const TEXT_TOOLTIP: &str = "HPL";
-const TEXT_OPEN: &str = "Ouvrir HPL";
-const TEXT_AUTO_IMPORT: &str = "Import automatique";
-const TEXT_QUIT: &str = "Quitter";
+
+/// Entrées du menu, gardées pour les renommer quand la langue change.
+struct Items {
+    open: MenuItem<tauri::Wry>,
+    auto_import: CheckMenuItem<tauri::Wry>,
+    quit: MenuItem<tauri::Wry>,
+}
+
+/// Met le menu dans la langue choisie.
+pub fn set_language(app: &AppHandle, language: Language) {
+    let Some(items) = app.try_state::<Items>() else {
+        return;
+    };
+    for result in [
+        items.open.set_text(language.text(NativeText::TrayOpen)),
+        items
+            .auto_import
+            .set_text(language.text(NativeText::TrayAutoImport)),
+        items.quit.set_text(language.text(NativeText::TrayQuit)),
+    ] {
+        if let Err(e) = result {
+            tracing::warn!("menu de la zone de notification : {e}");
+        }
+    }
+}
 
 /// Réglages avec l'import automatique inversé.
 fn with_auto_import_flipped(current: &Settings) -> Settings {
@@ -43,24 +65,30 @@ fn toggle_auto_import(app: &AppHandle) -> bool {
 
 /// Crée l'icône et son menu.
 pub fn setup(app: &tauri::App) -> tauri::Result<()> {
-    let auto_import_now = {
+    let (auto_import_now, language) = {
         let core = app.state::<Core>();
         let settings = core.settings.read().unwrap_or_else(|e| e.into_inner());
-        settings.auto_import
+        (settings.auto_import, settings.language)
     };
-    let open = MenuItem::with_id(app, ID_OPEN, TEXT_OPEN, true, None::<&str>)?;
+    let text = |t| language.text(t);
+    let open = MenuItem::with_id(app, ID_OPEN, text(NativeText::TrayOpen), true, None::<&str>)?;
     let auto_import = CheckMenuItem::with_id(
         app,
         ID_AUTO_IMPORT,
-        TEXT_AUTO_IMPORT,
+        text(NativeText::TrayAutoImport),
         true,
         auto_import_now,
         None::<&str>,
     )?;
     let separator = PredefinedMenuItem::separator(app)?;
-    let quit = MenuItem::with_id(app, ID_QUIT, TEXT_QUIT, true, None::<&str>)?;
+    let quit = MenuItem::with_id(app, ID_QUIT, text(NativeText::TrayQuit), true, None::<&str>)?;
     let menu = Menu::with_items(app, &[&open, &auto_import, &separator, &quit])?;
     let check = auto_import.clone();
+    app.manage(Items {
+        open: open.clone(),
+        auto_import: auto_import.clone(),
+        quit: quit.clone(),
+    });
     let mut tray = TrayIconBuilder::with_id(TRAY_ID)
         .tooltip(TEXT_TOOLTIP)
         .menu(&menu)

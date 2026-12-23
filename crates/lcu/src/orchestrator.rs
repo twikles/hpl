@@ -1224,7 +1224,8 @@ mod tests {
             vec![ImportParts {
                 runes: true,
                 spells: true,
-                items: false
+                items: false,
+                language: hpl_shared::Language::Fr,
             }]
         );
     }

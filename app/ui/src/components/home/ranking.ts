@@ -2,6 +2,7 @@
 // ni rang déduit ; à égalité, même place.
 import type { Friend } from "../../generated/Friend";
 import type { RankedEntry } from "../../generated/RankedEntry";
+import { LANG } from "../../i18n";
 
 const TIERS = ["IRON", "BRONZE", "SILVER", "GOLD", "PLATINUM", "EMERALD", "DIAMOND", "MASTER", "GRANDMASTER", "CHALLENGER"];
 const DIVISIONS = ["IV", "III", "II", "I"];
@@ -24,7 +25,7 @@ const compare = (a: RankedEntry, b: RankedEntry) => {
   const [x, y] = [value(a), value(b)];
   return y[0]! - x[0]! || y[1]! - x[1]! || y[2]! - x[2]!;
 };
-const byName = (a: RankRow, b: RankRow) => a.friend.riotId.gameName.localeCompare(b.friend.riotId.gameName, "fr");
+const byName = (a: RankRow, b: RankRow) => a.friend.riotId.gameName.localeCompare(b.friend.riotId.gameName, LANG);
 
 export function rankFriends(friends: readonly Friend[], rankOf: (f: Friend) => RankedEntry | null | undefined): RankRow[] {
   const rows: RankRow[] = friends.map((friend) => {

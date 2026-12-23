@@ -1,10 +1,10 @@
 import { useId } from "react";
 import type { MatchSummary } from "../../generated/MatchSummary";
-import { t, type TKey } from "../../i18n";
+import { t, type TKey, numberFormat, plural } from "../../i18n";
 
 /** Même ordre que le serveur. */
 const PINGS: readonly TKey[] = ["ping.allIn", "ping.assist", "ping.missing", "ping.onMyWay", "ping.vision", "ping.back", "ping.danger", "ping.push"];
-const one = new Intl.NumberFormat("fr-FR", { maximumFractionDigits: 1 });
+const one = numberFormat({ maximumFractionDigits: 1 });
 
 /** Pings moyens par partie, sur les parties chargées qui les donnent ; rien sans elles. */
 export default function PingCard({ matches, puuid }: { matches: readonly MatchSummary[]; puuid: string }) {
@@ -19,7 +19,7 @@ export default function PingCard({ matches, puuid }: { matches: readonly MatchSu
   return (
     <section className="dbox ppings" aria-labelledby={title}>
       <h2 id={title}>{t("profile.pings.title")}</h2>
-      <p className="ppings-n">{t(games.length > 1 ? "profile.pings.games" : "profile.pings.game", { n: games.length })}</p>
+      <p className="ppings-n">{t(plural(games.length) ? "profile.pings.games" : "profile.pings.game", { n: games.length })}</p>
       <ul>
         {PINGS.map((label, i) => (
           <li key={label}>

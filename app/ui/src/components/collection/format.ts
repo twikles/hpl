@@ -4,7 +4,7 @@ import type { Collection } from "../../generated/Collection";
 import type { Role } from "../../generated/Role";
 import type { SkinRarity } from "../../generated/SkinRarity";
 import type { TierEntry } from "../../generated/TierEntry";
-import { t } from "../../i18n";
+import { t, LANG } from "../../i18n";
 import { championImage, championName, DDRAGON } from "../../profile-format";
 import { fold } from "../tierlist/format";
 
@@ -179,7 +179,7 @@ export type SortDir = "asc" | "desc";
 /** Sens proposé en choisissant un tri : le plus récent, le plus rare et le plus cher d'abord. */
 export const DEFAULT_DIR: Record<SortBy, SortDir> = { acquired: "desc", name: "asc", champion: "asc", rarity: "desc", price: "desc" };
 
-const byName = (a: Item, b: Item) => a.name.localeCompare(b.name, "fr");
+const byName = (a: Item, b: Item) => a.name.localeCompare(b.name, LANG);
 
 const SORT_VALUE: Record<"acquired" | "rarity" | "price", (i: Item) => number | null> = {
   acquired: (i) => i.acquiredAt,
@@ -192,7 +192,7 @@ export function sortItems(list: readonly Item[], by: SortBy, dir: SortDir): Item
   const sign = dir === "asc" ? 1 : -1;
   return [...list].sort((a, b) => {
     if (by === "name") return sign * byName(a, b);
-    if (by === "champion") return sign * a.champion.localeCompare(b.champion, "fr") || a.id - b.id;
+    if (by === "champion") return sign * a.champion.localeCompare(b.champion, LANG) || a.id - b.id;
     const x = SORT_VALUE[by](a);
     const y = SORT_VALUE[by](b);
     if (x === null || y === null) return x === y ? byName(a, b) : x === null ? 1 : -1;
@@ -245,7 +245,7 @@ export function groupItems(list: readonly Item[], by: GroupBy, dir: SortDir): Gr
     group.items.push(item);
     if (item.owned) group.owned += 1;
   }
-  return [...groups.values()].sort((a, b) => a.rank - b.rank || a.title.localeCompare(b.title, "fr"));
+  return [...groups.values()].sort((a, b) => a.rank - b.rank || a.title.localeCompare(b.title, LANG));
 }
 
 export const rp = (n: number): string => t("collection.rp", { n: count(n) });

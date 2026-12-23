@@ -38,6 +38,7 @@ pub async fn set_settings(
 ) -> Result<(), CommandError> {
     let mut settings = settings::normalize(settings);
     let launch = settings.launch_at_startup;
+    let language = settings.language;
     // Un seul verrou en écriture (sans `await`) pour lire les comptes,
     // enregistrer et publier : les écritures du fichier sont sérialisées.
     let refresh = {
@@ -53,6 +54,7 @@ pub async fn set_settings(
         refresh
     };
     apply_autostart(&app, launch);
+    crate::tray::set_language(&app, language);
     if refresh {
         send(&core, Command::Refresh).await?;
     }

@@ -3,7 +3,7 @@ import type { MatchParticipant } from "../../generated/MatchParticipant";
 import type { ParticipantExtras } from "../../generated/ParticipantExtras";
 import type { MatchSummary } from "../../generated/MatchSummary";
 import type { PlayerScore } from "../../generated/PlayerScore";
-import { t, type TKey } from "../../i18n";
+import { t, type TKey, numberFormat } from "../../i18n";
 import { duration, kdaRatio, thousands } from "../../profile-format";
 import { fold } from "../tierlist/format";
 
@@ -62,7 +62,7 @@ export const killParticipation = (p: MatchParticipant, m: MatchSummary): number 
 
 export const perMinute = (value: number, durationS: number): number => (durationS > 0 ? (value * 60) / durationS : 0);
 
-const oneFmt = new Intl.NumberFormat("fr-FR", { maximumFractionDigits: 1 });
+const oneFmt = numberFormat({ maximumFractionDigits: 1 });
 export const one = (n: number) => oneFmt.format(n);
 
 export interface StatRow {

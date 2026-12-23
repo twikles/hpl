@@ -5,7 +5,7 @@ import type { Catalog } from "../../generated/Catalog";
 import type { GameMode } from "../../generated/GameMode";
 import type { ModeChampion } from "../../generated/ModeChampion";
 import type { Role } from "../../generated/Role";
-import { t } from "../../i18n";
+import { t, LOCALE } from "../../i18n";
 import { championImage, championName } from "../../profile-format";
 import EmptyBox from "../page/EmptyBox";
 import ModeFailure from "./ModeFailure";
@@ -45,8 +45,8 @@ export default function ModeTab({ mode, role, query, catalog, onChampion }: Prop
   const data = load.data;
   const name = (id: number) => championName(catalog, id, "");
   const label = t(MODE_LABEL[mode]);
-  const needle = query.trim().toLocaleLowerCase("fr-FR");
-  const found = data.champions.filter((c) => !needle || name(c.championId).toLocaleLowerCase("fr-FR").includes(needle));
+  const needle = query.trim().toLocaleLowerCase(LOCALE);
+  const found = data.champions.filter((c) => !needle || name(c.championId).toLocaleLowerCase(LOCALE).includes(needle));
   const rows = sort ? [...found].sort((a, b) => sort.dir * (value[sort.key](a) - value[sort.key](b))) : found;
   const head = (key: Key, text: string) => (
     <th scope="col" className="num" aria-sort={sort?.key === key ? (sort.dir === 1 ? "ascending" : "descending") : undefined}>

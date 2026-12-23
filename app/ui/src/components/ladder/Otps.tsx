@@ -2,7 +2,7 @@ import { useBridge } from "../../bridge";
 import type { Catalog } from "../../generated/Catalog";
 import type { ChampionPlayers } from "../../generated/ChampionPlayers";
 import { count } from "../../format";
-import { t } from "../../i18n";
+import { t, LOCALE } from "../../i18n";
 import { championName, profileErrorText } from "../../profile-format";
 import { useMode } from "../tierlist/useMode";
 import Icon from "../Icon";
@@ -12,7 +12,7 @@ import ApexTable from "./ApexTable";
 /** Le serveur en rend 100 au plus. */
 const LIMIT = 100;
 
-const fold = (s: string) => s.normalize("NFD").replace(/[^\p{L}\p{N}]/gu, "").toLocaleLowerCase("fr-FR");
+const fold = (s: string) => s.normalize("NFD").replace(/[^\p{L}\p{N}]/gu, "").toLocaleLowerCase(LOCALE);
 
 interface Props {
   catalog: Catalog | null;

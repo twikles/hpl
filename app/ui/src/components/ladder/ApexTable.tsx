@@ -1,12 +1,12 @@
 import type { Catalog } from "../../generated/Catalog";
 import type { ChampionPlayer } from "../../generated/ChampionPlayer";
 import { count, pct } from "../../format";
-import { t } from "../../i18n";
+import { t, dateFormat, numberFormat } from "../../i18n";
 import { championImage, championName, tierFr, tierKey } from "../../profile-format";
 import { TierGem } from "../profile/RankCard";
 
-const ratio = new Intl.NumberFormat("fr-FR", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-const dayFmt = new Intl.DateTimeFormat("fr-FR", { day: "2-digit", month: "2-digit" });
+const ratio = numberFormat({ minimumFractionDigits: 2, maximumFractionDigits: 2 });
+const dayFmt = dateFormat({ day: "2-digit", month: "2-digit" });
 
 interface Props {
   players: readonly ChampionPlayer[];

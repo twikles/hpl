@@ -14,13 +14,13 @@ import type { Bracket } from "../generated/Bracket";
 import type { Role } from "../generated/Role";
 import type { StudioBy } from "../generated/StudioBy";
 import type { StudioResponse } from "../generated/StudioResponse";
-import { t } from "../i18n";
+import { t, dateFormat } from "../i18n";
 import { profileErrorText } from "../profile-format";
 import type { TabProps } from "../tabs";
 
 type Load = { key: string; data: StudioResponse[] | null; err?: unknown };
 
-const dayFmt = new Intl.DateTimeFormat("fr-FR", { day: "2-digit", month: "2-digit" });
+const dayFmt = dateFormat({ day: "2-digit", month: "2-digit" });
 
 /** Une mesure à la fois, par champion ou par rang. */
 export default function Studio({ state, catalog, onChampion }: TabProps) {

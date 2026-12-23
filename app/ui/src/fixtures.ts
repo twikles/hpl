@@ -1,3 +1,4 @@
+import type { LoadingScreen } from "./generated/LoadingScreen";
 import type { ChampionMastery } from "./generated/ChampionMastery";
 import type { MatchRanks } from "./generated/MatchRanks";
 import type { MatchTimeline } from "./generated/MatchTimeline";
@@ -173,6 +174,30 @@ export const sampleMastery = (): ChampionMastery[] => [
   { championId: 134, level: 2, points: 4_380 },
 ];
 
+/** Écran de chargement : un joueur masqué et des bilans incomplets compris. */
+export const sampleLoadingScreen = (over: Partial<LoadingScreen> = {}): LoadingScreen => ({
+  gameId: 4242,
+  queueId: 420,
+  custom: false,
+  partial: true,
+  players: [266, 64, 103, 222, 412, 122, 245, 238, 51, 99].map((championId, i) =>
+    i === 7
+      ? { puuid: "", riotId: null, championId, teamId: 200, hidden: true, rankKnown: false, solo: null, days3: null, days30: null }
+      : {
+          puuid: `loading-${i}`,
+          riotId: { gameName: `Joueur ${i + 1}`, tagLine: "EUW" },
+          championId,
+          teamId: i < 5 ? 100 : 200,
+          hidden: false,
+          rankKnown: true,
+          solo: i === 4 ? null : { queue: "solo" as const, tier: "GOLD", division: "II", lp: 12 + i * 7, wins: 40 + i, losses: 38 },
+          days3: { games: 4, wins: 1 + (i % 4), analyzed: 4, complete: true },
+          days30: i % 3 === 0 ? { games: 57, wins: 9, analyzed: 16, complete: false } : { games: 12, wins: 7, analyzed: 12, complete: true },
+        },
+  ),
+  ...over,
+});
+
 export const sampleSettings = (over: Partial<Settings> = {}): Settings => ({
   serverUrl: "http://localhost:8787",
   accessKey: "",
@@ -180,6 +205,7 @@ export const sampleSettings = (over: Partial<Settings> = {}): Settings => ({
   flashKey: "F",
   launchAtStartup: true,
   statsBracket: null,
+  language: "fr",
   myRiotId: "",
   importRunes: true,
   importSpells: true,
@@ -187,6 +213,7 @@ export const sampleSettings = (over: Partial<Settings> = {}): Settings => ({
   notifications: true,
   closeToTray: true,
   overlayEnabled: false,
+  loadingScreenEnabled: false,
   championPool: { top: [], jungle: [], mid: [], adc: [], support: [] },
   hardwareAcceleration: true,
   overlaySkillX: 0,
@@ -228,6 +255,7 @@ const ITEMS: [number, string][] = [
 ];
 
 export const sampleCatalog = (): Catalog => ({
+  language: "fr",
   version: VERSION,
   championNames: Object.fromEntries(CHAMPIONS.map(([id, , n]) => [id, n])),
   championImages: Object.fromEntries(

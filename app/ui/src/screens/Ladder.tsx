@@ -17,7 +17,7 @@ import type { LadderQueue } from "../generated/LadderQueue";
 import type { LadderResponse } from "../generated/LadderResponse";
 import type { Role } from "../generated/Role";
 import { count, initials, pct, ROLE_LABEL } from "../format";
-import { t } from "../i18n";
+import { t, LOCALE, numberFormat } from "../i18n";
 import { isTransient } from "../retry";
 import { profileErrorText, profileIconUrl, tierFr, tierKey } from "../profile-format";
 import { LADDER_VIEW, type TabProps } from "../tabs";
@@ -25,7 +25,7 @@ import { LADDER_VIEW, type TabProps } from "../tabs";
 /** Places par page du tableau (le serveur renvoie déjà la liste ; la pagination se fait ici). */
 export const PAGE_SIZE = 50;
 
-const ratio = new Intl.NumberFormat("fr-FR", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+const ratio = numberFormat({ minimumFractionDigits: 2, maximumFractionDigits: 2 });
 
 /** Couleur de la pastille selon la tranche de victoires. */
 const wrTone = (r: number) => (r < 0.5 ? "low" : r >= 0.6 ? "top" : r >= 0.57 ? "high" : r >= 0.53 ? "good" : "");
@@ -135,7 +135,7 @@ export default function Ladder({ catalog, onSearch, onNavigate, onSettings, ladd
                 <span className="filterbar-info">
                   {t("ladder.updated", {
                     n: count(data.total),
-                    date: data.updatedAt === null ? "\u2014" : new Date(data.updatedAt).toLocaleString("fr-FR", { dateStyle: "short", timeStyle: "short" }),
+                    date: data.updatedAt === null ? "\u2014" : new Date(data.updatedAt).toLocaleString(LOCALE, { dateStyle: "short", timeStyle: "short" }),
                   })}
                 </span>
               )}
