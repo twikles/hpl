@@ -1,3 +1,4 @@
+import type { Recording } from "./generated/Recording";
 import type { LoadingScreen } from "./generated/LoadingScreen";
 import type { ChampionMastery } from "./generated/ChampionMastery";
 import type { MatchRanks } from "./generated/MatchRanks";
@@ -198,6 +199,11 @@ export const sampleLoadingScreen = (over: Partial<LoadingScreen> = {}): LoadingS
   ...over,
 });
 
+export const sampleRecordings = (): Recording[] => [
+  { name: "HPL_2026-12-23_21-14-02_002.mp4", bytes: 231_000_000, modifiedMs: 1_798_060_000_000 },
+  { name: "HPL_2026-12-23_21-14-02_001.mp4", bytes: 301_500_000, modifiedMs: 1_798_059_700_000 },
+];
+
 export const sampleSettings = (over: Partial<Settings> = {}): Settings => ({
   serverUrl: "http://localhost:8787",
   accessKey: "",
@@ -221,6 +227,8 @@ export const sampleSettings = (over: Partial<Settings> = {}): Settings => ({
   notifyImportFailed: true,
   overlayPosition: null,
   overlayScale: 0,
+  recordingEnabled: false,
+  recordingMaxGb: 0,
   overlaySkillX: 0,
   overlaySkillY: 0,
   overlaySkillScale: 0,

@@ -8,6 +8,7 @@ import EmptyBox from "../components/page/EmptyBox";
 import ChampionPoolEditor, { EMPTY_POOL_INPUTS, POOL_MAX } from "../components/settings/ChampionPoolEditor";
 import AccountsList from "../components/settings/AccountsList";
 import { Row, Switch, type RowDef } from "../components/settings/Rows";
+import { useRecordingRows } from "../components/settings/Recording";
 import { OverlayScale, useOverlayMove } from "../components/settings/OverlayMove";
 import { bracketTag } from "../format";
 import PageHead from "../components/page/PageHead";
@@ -46,12 +47,12 @@ function current(state: AppState | null | undefined): string {
 }
 
 type Page = "general" | "game";
-type CardId = "app" | "server" | "accounts" | "danger" | "import" | "stats" | "pool";
+type CardId = "app" | "server" | "accounts" | "danger" | "import" | "stats" | "pool" | "record";
 type Draft = Pick<SettingsT, "serverUrl" | "accessKey" | "myRiotId">;
 
 const PAGES = [
   { id: "general", icon: "sliders", group: "settings.group.hpl", title: "settings.page.general", sub: "settings.page.generalSub", cards: ["app", "server", "accounts", "danger"] },
-  { id: "game", icon: "swords", group: "settings.group.league", title: "settings.page.game", sub: "settings.page.gameSub", cards: ["import", "stats", "pool"] },
+  { id: "game", icon: "swords", group: "settings.group.league", title: "settings.page.game", sub: "settings.page.gameSub", cards: ["import", "stats", "pool", "record"] },
 ] as const;
 
 /** Titre de la carte et nom de la sous-partie dans la navigation. */
@@ -63,6 +64,7 @@ const CARDS = {
   import: { title: "settings.autoImport", short: "settings.short.import" },
   stats: { title: "settings.card.stats", short: "settings.card.stats" },
   pool: { title: "settings.card.pool", short: "settings.short.pool" },
+  record: { title: "settings.card.record", short: "settings.short.record" },
 } as const;
 
 /** Sans accents ni casse. */
@@ -96,6 +98,7 @@ export default function Settings({ state, catalog = null }: { state?: AppState |
   const [inviteStep, setInviteStep] = useState<InviteStep>({ kind: "idle" });
   const revision = useAccounts()?.revision ?? 0;
   const overlayMove = useOverlayMove(bridge);
+  const recordingRows = useRecordingRows(bridge, saved?.recordingMaxGb ?? 0, (gb) => apply({ recordingMaxGb: gb }));
 
   const keep = (next: SettingsT) => {
     savedRef.current = next;
@@ -275,7 +278,7 @@ export default function Settings({ state, catalog = null }: { state?: AppState |
   };
 
   const riotIdInvalid = draft.myRiotId.trim() !== "" && parseRiotId(draft.myRiotId) === null;
-  const toggle = (key: "launchAtStartup" | "closeToTray" | "notifications" | "autoImport" | "overlayEnabled" | "loadingScreenEnabled" | "hardwareAcceleration" | "notifyReadyCheck" | "notifyImportDone" | "notifyImportFailed", id: string, label: string, help: string): RowDef => ({
+  const toggle = (key: "launchAtStartup" | "closeToTray" | "notifications" | "autoImport" | "overlayEnabled" | "loadingScreenEnabled" | "hardwareAcceleration" | "notifyReadyCheck" | "notifyImportDone" | "notifyImportFailed" | "recordingEnabled", id: string, label: string, help: string): RowDef => ({
     key,
     label,
     help,
@@ -290,6 +293,7 @@ export default function Settings({ state, catalog = null }: { state?: AppState |
   });
 
   const rows: Record<CardId, RowDef[]> = {
+    record: [toggle("recordingEnabled", "recording", t("record.enable"), t("record.enableHelp")), ...recordingRows],
     app: [
       toggle("launchAtStartup", "startup", t("settings.startup"), t("settings.startupHelp")),
       toggle("closeToTray", "close-to-tray", t("settings.closeToTray"), t("settings.closeToTrayHelp")),

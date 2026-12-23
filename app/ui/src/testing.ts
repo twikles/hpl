@@ -53,6 +53,10 @@ export type FakeBridge = Bridge & {
   setRole: ReturnType<typeof vi.fn<Bridge["setRole"]>>;
   getChampionMastery: ReturnType<typeof vi.fn<Bridge["getChampionMastery"]>>;
   getLoadingScreen: ReturnType<typeof vi.fn<Bridge["getLoadingScreen"]>>;
+  getRecordingStatus: ReturnType<typeof vi.fn<Bridge["getRecordingStatus"]>>;
+  onRecording: ReturnType<typeof vi.fn<Bridge["onRecording"]>>;
+  listRecordings: ReturnType<typeof vi.fn<Bridge["listRecordings"]>>;
+  openRecordingsFolder: ReturnType<typeof vi.fn<Bridge["openRecordingsFolder"]>>;
   getOverlayEditing: ReturnType<typeof vi.fn<Bridge["getOverlayEditing"]>>;
   setOverlayEditing: ReturnType<typeof vi.fn<Bridge["setOverlayEditing"]>>;
   onOverlayEditing: ReturnType<typeof vi.fn<Bridge["onOverlayEditing"]>>;
@@ -185,6 +189,10 @@ export function fakeBridge(
     setRole: vi.fn(() => Promise.resolve()),
     getChampionMastery: vi.fn(() => Promise.resolve([])),
     getLoadingScreen: vi.fn(() => Promise.reject("not_found")),
+    getRecordingStatus: vi.fn(() => Promise.resolve({ state: "off" as const, usedBytes: 0, maxBytes: 20_000_000_000 })),
+    onRecording: vi.fn(() => () => {}),
+    listRecordings: vi.fn(() => Promise.resolve([])),
+    openRecordingsFolder: vi.fn(() => Promise.resolve()),
     getOverlayEditing: vi.fn(() => Promise.resolve(false)),
     setOverlayEditing: vi.fn((editing: boolean) => Promise.resolve(editing)),
     onOverlayEditing: vi.fn(() => () => {}),

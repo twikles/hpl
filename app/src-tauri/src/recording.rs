@@ -1,0 +1,199 @@
+//! Enregistrement des parties : désactivé par défaut, fichiers sur ce PC dans
+//! `Vidéos\HPL`, fenêtre du jeu seulement. Réglage coupé, rien n'est lu,
+//! créé ni initialisé. Aucun fichier n'est jamais effacé par HPL.
+
+use crate::{CommandError, Core};
+use hpl_lcu::overlay_layout::game_running;
+use hpl_lcu::LiveGameClient;
+use hpl_record::{disk_block, free_bytes, list, max_bytes, Action, Gate, Recorder, Tick};
+use hpl_shared::{Recording, RecordingState, RecordingStatus};
+use std::path::{Path, PathBuf};
+use std::sync::Mutex;
+use std::time::Duration;
+use tauri::{AppHandle, Emitter, Manager};
+
+const EVENT: &str = "hpl://recording";
+const POLL: Duration = Duration::from_secs(2);
+const FOLDER: &str = "HPL";
+
+/// La capture en cours et le dernier état publié.
+#[derive(Default)]
+pub struct Session {
+    recorder: Mutex<Option<Recorder>>,
+    state: Mutex<RecordingState>,
+}
+
+impl Session {
+    fn take(&self) -> Option<Recorder> {
+        self.recorder
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .take()
+    }
+
+    /// Une capture tourne et va bien.
+    fn capturing(&self) -> bool {
+        self.recorder
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .as_ref()
+            .is_some_and(Recorder::alive)
+    }
+
+    /// La capture s'est arrêtée sur une erreur (pas sur la fin du jeu).
+    fn broken(&self) -> bool {
+        self.recorder
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .as_ref()
+            .is_some_and(Recorder::broken)
+    }
+
+    fn state(&self) -> RecordingState {
+        *self.state.lock().unwrap_or_else(|e| e.into_inner())
+    }
+}
+
+fn folder(app: &AppHandle) -> tauri::Result<PathBuf> {
+    Ok(app.path().video_dir()?.join(FOLDER))
+}
+
+/// Réglage activé et place maximale.
+fn wanted(app: &AppHandle) -> (bool, u64) {
+    let core = app.state::<Core>();
+    let s = core.settings.read().unwrap_or_else(|e| e.into_inner());
+    (s.recording_enabled, max_bytes(s.recording_max_gb))
+}
+
+fn used(dir: &Path) -> u64 {
+    list(dir).iter().map(|r| r.bytes).sum()
+}
+
+fn status(app: &AppHandle, state: RecordingState) -> RecordingStatus {
+    RecordingStatus {
+        state,
+        used_bytes: folder(app).map_or(0, |dir| used(&dir)),
+        max_bytes: wanted(app).1,
+    }
+}
+
+fn publish(app: &AppHandle, state: RecordingState) {
+    let session = app.state::<Session>();
+    {
+        let mut last = session.state.lock().unwrap_or_else(|e| e.into_inner());
+        if *last == state {
+            return;
+        }
+        *last = state;
+    }
+    if let Err(e) = app.emit(EVENT, status(app, state)) {
+        tracing::warn!("émission de {EVENT} impossible : {e}");
+    }
+}
+
+/// Arrêt et dernier fichier finalisé, hors des fils asynchrones.
+async fn stop(app: &AppHandle) {
+    let Some(recorder) = app.state::<Session>().take() else {
+        return;
+    };
+    if let Err(e) = tauri::async_runtime::spawn_blocking(move || recorder.stop()).await {
+        tracing::warn!("arrêt de l'enregistrement : {e}");
+    }
+}
+
+/// À la fermeture de l'application : finalise le fichier en cours.
+pub fn shutdown(app: &AppHandle) {
+    if let Some(recorder) = app.state::<Session>().take() {
+        recorder.stop();
+    }
+}
+
+pub fn spawn(app: AppHandle) {
+    tauri::async_runtime::spawn(async move {
+        let mut gate = Gate::default();
+        // Créé à la première partie enregistrable seulement.
+        let mut client: Option<LiveGameClient> = None;
+        loop {
+            tokio::time::sleep(POLL).await;
+            let (enabled, max) = wanted(&app);
+            // Réglage coupé et rien en cours : on ne touche à rien.
+            if !enabled && app.state::<Session>().state() == RecordingState::Off {
+                continue;
+            }
+            let in_game = game_running(&app.state::<Core>().state.borrow().phase);
+            let capturing = app.state::<Session>().capturing();
+            let dir = match folder(&app) {
+                Ok(dir) => dir,
+                Err(e) => {
+                    tracing::warn!("dossier des vidéos introuvable : {e}");
+                    continue;
+                }
+            };
+            let block = (enabled && in_game)
+                .then(|| disk_block(used(&dir), max, free_bytes(&dir)))
+                .flatten();
+            let mut clock_running = false;
+            if enabled && in_game && block.is_none() && !capturing {
+                if client.is_none() {
+                    client = LiveGameClient::new()
+                        .inspect_err(|e| tracing::warn!("enregistrement : {e}"))
+                        .ok();
+                }
+                if let Some(client) = &client {
+                    clock_running = client.game_time().await.is_some_and(|t| t >= 1.0);
+                }
+            }
+            let (action, mut state) = gate.step(Tick {
+                enabled,
+                in_game,
+                clock_running,
+                block,
+                capturing,
+                broken: app.state::<Session>().broken(),
+            });
+            match action {
+                Action::Start => {
+                    let target = dir.clone();
+                    let started =
+                        tauri::async_runtime::spawn_blocking(move || Recorder::start(&target))
+                            .await;
+                    match started {
+                        Ok(Ok(recorder)) => {
+                            *app.state::<Session>()
+                                .recorder
+                                .lock()
+                                .unwrap_or_else(|e| e.into_inner()) = Some(recorder);
+                            gate.started();
+                            state = RecordingState::Recording;
+                        }
+                        Ok(Err(e)) => tracing::debug!("enregistrement pas encore possible : {e}"),
+                        Err(e) => tracing::warn!("enregistrement : {e}"),
+                    }
+                }
+                Action::Stop => stop(&app).await,
+                Action::Nothing => {}
+            }
+            publish(&app, state);
+        }
+    });
+}
+
+#[tauri::command]
+pub async fn get_recording_status(app: AppHandle) -> RecordingStatus {
+    let state = app.state::<Session>().state();
+    status(&app, state)
+}
+
+#[tauri::command]
+pub async fn list_recordings(app: AppHandle) -> Vec<Recording> {
+    folder(&app).map_or_else(|_| Vec::new(), |dir| list(&dir))
+}
+
+/// Ouvre le dossier dans l'Explorateur (le crée : c'est une demande).
+#[tauri::command]
+pub async fn open_recordings_folder(app: AppHandle) -> Result<(), CommandError> {
+    let dir = folder(&app)?;
+    std::fs::create_dir_all(&dir)?;
+    std::process::Command::new("explorer").arg(&dir).spawn()?;
+    Ok(())
+}

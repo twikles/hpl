@@ -82,6 +82,12 @@ pub struct Settings {
     /// Fenêtre de l'écran de chargement. Désactivée par défaut.
     #[serde(default)]
     pub loading_screen_enabled: bool,
+    /// Enregistrement des parties, sur ce PC. Désactivé par défaut.
+    #[serde(default)]
+    pub recording_enabled: bool,
+    /// Place maximale des enregistrements, en Go (0 = 20).
+    #[serde(default)]
+    pub recording_max_gb: u32,
     /// Réglage de l'indicateur de compétence sur la barre de sorts : décalage
     /// en pixels et taille en % (0 = 100 %), selon la résolution et le HUD.
     #[serde(default)]
@@ -411,6 +417,8 @@ impl Default for Settings {
             language: Language::Fr,
             overlay_enabled: false,
             loading_screen_enabled: false,
+            recording_enabled: false,
+            recording_max_gb: 0,
             overlay_skill_x: 0,
             overlay_skill_y: 0,
             overlay_skill_scale: 0,
