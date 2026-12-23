@@ -33,7 +33,7 @@ describe("Sélection", () => {
     expect(screen.getByText("rôle assigné : Mid")).toBeInTheDocument();
     expect(screen.getByText("Électrocution")).toBeInTheDocument();
     expect(screen.getByText("Compagnon de Luden")).toBeInTheDocument();
-    expect(screen.getByText("11 min")).toBeInTheDocument();
+    expect(screen.queryByText("11 min")).toBeNull();
     expect(importButton()).toBeEnabled();
     await userEvent.click(importButton());
     expect(bridge.importNow).toHaveBeenCalledTimes(1);
@@ -132,14 +132,6 @@ describe("Sélection", () => {
     renderApp(s);
     expect(screen.getByText("Stats du patch précédent")).toBeInTheDocument();
     expect(screen.getByText("Peu de données")).toBeInTheDocument();
-  });
-
-  it("the auto-import checkbox writes the setting", async () => {
-    const bridge = renderApp(sampleState());
-    const box = await screen.findByRole("checkbox", { name: "Import auto au verrouillage" });
-    expect(box).toBeChecked();
-    await userEvent.click(box);
-    expect(bridge.setSettings).toHaveBeenCalledWith(sampleSettings({ autoImport: false }));
   });
 
   it("shows the last import result", () => {
@@ -298,7 +290,7 @@ describe("Sélection : builds, sorts et objets", () => {
     const list = await screen.findByRole("list", { name: "Objets complétés" });
     const rows = within(list).getAllByRole("listitem");
     expect(rows).toHaveLength(1);
-    expect(rows[0]).toHaveTextContent(/30,0\s%/);
+    expect(rows[0]).toHaveTextContent(/30\s%/);
   });
 });
 

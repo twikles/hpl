@@ -4,7 +4,7 @@ import userEvent from "@testing-library/user-event";
 import { describe, expect, it } from "vitest";
 import App from "./App";
 import { BridgeContext } from "./bridge";
-import { sampleCatalog, sampleDetails, sampleDraft, sampleSettings, sampleState, sampleStats, sampleTierlist, tierEntry } from "./fixtures";
+import { sampleCatalog, sampleDetails, sampleDraft, sampleProBuilds, sampleSettings, sampleState, sampleStats, sampleTierlist, tierEntry } from "./fixtures";
 import type { AppState } from "./generated/AppState";
 import Settings from "./screens/Settings";
 import { fakeBridge, type FakeBridge } from "./testing";
@@ -69,10 +69,34 @@ describe("écran Build", () => {
     expect(screen.queryByText(/les mêmes quel que soit l'adversaire/)).toBeNull();
   });
 
-  it("l'import est dans l'en-tête des runes", async () => {
-    show(built());
+  it("l'en-tête des runes ne porte que le titre, la marque et, s'il reste à faire, l'import", async () => {
+    show(built({ lastImport: null }));
     await screen.findByText("Fragments");
-    expect(document.querySelector(".sx-runes-head input[type=checkbox]")).not.toBeNull();
+    expect(document.querySelector(".sx-runes-head h3")).toHaveTextContent(/^Runes$/);
+    expect(document.querySelector(".sx-runes-head button.import")).not.toBeNull();
+    expect(screen.queryByRole("checkbox", { name: "Import auto au verrouillage" })).toBeNull();
+    expect(document.querySelector(".sx-runes-head small")).toHaveClass("sr-only");
+  });
+
+  it("rien qui ne soit sur la maquette : ni contres visibles, ni filtre des pros, ni « build contre » écrit", async () => {
+    show(built({ stats: { ...sampleStats(), versus: { championId: 238, games: 412 } } }), (b) => b.getProBuilds.mockResolvedValue(sampleProBuilds()));
+    expect(await screen.findByText("Build contre Zed, 412 parties")).toHaveClass("sr-only");
+    await screen.findByRole("list", { name: /pros/i });
+    expect(screen.queryByRole("button", { name: "EUW" })).toBeNull();
+  });
+
+  it("parts entières, et ni bottes ni minutes", async () => {
+    show(built());
+    const builds = await screen.findByRole("list", { name: "Builds" });
+    expect(builds.querySelector(".sx-pill")!.textContent).toMatch(/^\d+\s?%$/);
+    expect(screen.queryByText("Bottes")).toBeNull();
+    expect(screen.queryByText(/\d+ min/)).toBeNull();
+  });
+
+  it("colonnes de la maquette : 332, le reste, 266", () => {
+    const grid = css.split("\n").filter((l) => l.startsWith(".sx-grid {")).join("");
+    expect(grid).toContain("332 * var(--d)");
+    expect(grid).toContain("266 * var(--d)");
   });
 
   it("les fragments en grille de trois rangées, le choisi nommé", async () => {
