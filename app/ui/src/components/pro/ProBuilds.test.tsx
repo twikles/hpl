@@ -61,10 +61,10 @@ describe("Pro builds", () => {
     expect(bridge.getProBuilds).toHaveBeenLastCalledWith(103, "mid", null);
   });
 
-  it("vide : collecte en cours, source toujours citée", async () => {
+  it("vide : aucun pro sur ce champion, sans mention de licence", async () => {
     show((b) => b.getProBuilds.mockResolvedValue(sampleProBuilds({ games: [] })));
-    await screen.findByText(/collecte en cours/);
-    expect(screen.getByRole("contentinfo").textContent).toContain(sampleProBuilds().source.name);
+    await screen.findByText("Aucun pro sur ce champion pour l'instant.");
+    expect(screen.queryByRole("contentinfo")).toBeNull();
     expect(screen.queryByRole("list", { name: "Parties de pros" })).toBeNull();
   });
 

@@ -182,7 +182,7 @@ export default function ProBuilds({ championId, role, catalog, compact = false }
         <>
           {load.data.games.length === 0 ? (
             <p className="muted" role="status">
-              {t("pro.collecting")}
+              {t("pro.none")}
             </p>
           ) : (
             // Défile dans la sélection : atteignable au clavier.
@@ -193,7 +193,8 @@ export default function ProBuilds({ championId, role, catalog, compact = false }
             </ul>
           )}
           {!compact && load.data.games.some((g) => g.probable) && <p className="pro-legend">{t("pro.probableLegend")}</p>}
-          <Source source={load.data.source} />
+          {/* La mention de licence accompagne la liste affichée. */}
+          {load.data.games.length > 0 && <Source source={load.data.source} />}
         </>
       )}
     </section>

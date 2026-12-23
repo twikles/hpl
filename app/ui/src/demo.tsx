@@ -49,12 +49,20 @@ const wait = <T,>(ms: number, v: T) => new Promise<T>((r) => setTimeout(() => r(
 // Sélection fictive : champions et positions seulement ; `?left=` règle le compte à rebours.
 const demoStats = () => {
   const s = sampleStats();
-  s.runeVariants = [{ ...s.runes, value: { ...s.runes.value, primaryStyleId: 8100, perkIds: [8128, 8139, 8138, 8135, 8226, 8237] }, games: 912, winRate: 0.487 }];
-  s.coreVariants = [{ value: [3089, 6655, 4645], games: 1210, winRate: 0.544 }];
+  const page = s.runes.value;
+  s.builds = [
+    { runes: page, core: s.coreItems.value, games: 4210, winRate: 0.561 },
+    { runes: { ...page, primaryStyleId: 8100, perkIds: [8128, 8139, 8138, 8135, 8226, 8237] }, core: [3089, 6655, 4645], games: 912, winRate: 0.487 },
+    { runes: page, core: [3089, 4645, 6655], games: 38, winRate: 0.612 },
+  ];
   return s;
 };
 // Les libellés des fixtures portent une version d'images inexistante sur le CDN.
-const demoLabels = () => JSON.parse(JSON.stringify(sampleLabels()).replaceAll("26.24.1", "16.24.1")) as ReturnType<typeof sampleLabels>;
+const demoLabels = () => {
+  const labels = JSON.parse(JSON.stringify(sampleLabels()).replaceAll("26.24.1", "16.24.1")) as ReturnType<typeof sampleLabels>;
+  labels.runeNames[8128] = "Moisson noire";
+  return labels;
+};
 const demoDraft = () => sampleDraft({ endsAtMs: Date.now() + Number(params.get("left") ?? 24) * 1000 });
 const states: Record<string, AppState> = {
   selection: sampleState({
