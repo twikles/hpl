@@ -3419,3 +3419,10 @@ button.pg-name:hover { text-decoration: underline; }
 .page.live > .sr-only { left: 0; }
 /* Retour à la liste, posé sur la bannière ; il défile avec elle pour ne rien recouvrir. */
 .page.postgame > .pg-back { position: relative; z-index: 3; flex: none; align-self: flex-start; width: auto; max-width: none; margin: 0 0 -46px 16px; top: 12px; min-height: 34px; padding: 0 12px; border: 1px solid var(--line2); border-radius: 8px; background: var(--bg); color: var(--text2); }
+
+/* Signalement : plantage du lancement précédent à joindre. */
+.report-crash {
+  display: flex;
+  gap: 8px;
+  align-items: flex-start;
+}

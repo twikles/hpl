@@ -1980,4 +1980,6 @@ export const fr = {
   "aram.nothing": "Pour l'instant rien n'est importé.",
   "aram.import": "Importer sorts et objets",
   "aram.arena": "HPL n'a pas de build pour l'Arène : rien n'est importé.",
+  "report.crash": "HPL a planté au lancement précédent. Joindre le détail du plantage",
+  "report.crashDescription": "Plantage au lancement précédent.",
 } as const;

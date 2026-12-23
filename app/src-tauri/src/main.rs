@@ -364,6 +364,7 @@ fn setup(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>> {
     focus::spawn(app.handle().clone());
     app.manage(overlay::Latest::default());
     app.manage(overlay::Lock::default());
+    app.manage(overlay::LastScreen::default());
     overlay::spawn(app.handle().clone());
     loading::spawn(app.handle().clone());
     app.manage(recording::Session::default());
@@ -526,6 +527,7 @@ fn main() {
             commands::player::get_early_deaths,
             commands::recap::get_recap,
             commands::report::check_server,
+            commands::report::has_last_crash,
             commands::report::send_report,
             commands::report::report_ui_error,
             collection::get_collection,

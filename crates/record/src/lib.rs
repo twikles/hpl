@@ -48,11 +48,11 @@ pub use hotkeys::Hotkeys;
 #[cfg(windows)]
 mod window;
 #[cfg(windows)]
-pub use window::focus_league_client;
+pub use window::{focus_league_client, game_window_center};
 #[cfg(not(windows))]
 mod unsupported;
 #[cfg(not(windows))]
-pub use unsupported::{free_bytes, Clipper, Hotkeys, Recorder};
+pub use unsupported::{free_bytes, game_window_center, Clipper, Hotkeys, Recorder};
 
 /// Length of one file: a crash loses at most this much.
 pub const SEGMENT: Duration = Duration::from_secs(5 * 60);
@@ -353,6 +353,42 @@ impl Gate {
     }
 }
 
+/// The files being finalised, so that a clip waits for the one it cut and not
+/// for whichever ends first.
+#[derive(Debug, Default)]
+pub struct Closing {
+    last: u64,
+    pending: std::collections::BTreeSet<u64>,
+}
+
+impl Closing {
+    /// A file starts being finalised: its number.
+    pub fn begin(&mut self) -> u64 {
+        self.last += 1;
+        self.pending.insert(self.last);
+        self.last
+    }
+
+    /// That file is finalised, or given up.
+    pub fn end(&mut self, file: u64) {
+        self.pending.remove(&file);
+    }
+
+    /// The number of the latest file, 0 before any.
+    pub fn last(&self) -> u64 {
+        self.last
+    }
+
+    /// Every file up to `file` is finalised.
+    pub fn settled(&self, file: u64) -> bool {
+        self.pending.first().is_none_or(|first| *first > file)
+    }
+}
+
+/// Title of the game's window.
+#[cfg(windows)]
+pub(crate) const GAME_WINDOW: &str = "League of Legends (TM) Client";
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -597,5 +633,36 @@ mod tests {
         assert_eq!(clip_name(STAMP, 2), "HPL_2026-03-07_09-05-00_clip2.mp4");
         assert_eq!(marks_name(STAMP), "HPL_2026-03-07_09-05-00.reperes.txt");
         assert_eq!(mark_line(754), "12:34\n");
+    }
+
+    #[test]
+    fn a_clip_waits_for_the_file_it_cut_not_for_an_earlier_one() {
+        let mut closing = Closing::default();
+        assert!(closing.settled(closing.last()), "nothing to wait for");
+        // The five minute boundary, then the cut asked by the clip.
+        let boundary = closing.begin();
+        let cut = closing.begin();
+        let ticket = closing.last();
+        assert_eq!(ticket, cut);
+        closing.end(boundary);
+        assert!(
+            !closing.settled(ticket),
+            "the cut file is still being written"
+        );
+        closing.end(cut);
+        assert!(closing.settled(ticket));
+        // Files closed afterwards do not delay it.
+        closing.begin();
+        assert!(closing.settled(ticket));
+    }
+
+    #[test]
+    fn a_clip_waits_for_every_earlier_file_too() {
+        let mut closing = Closing::default();
+        let (first, second) = (closing.begin(), closing.begin());
+        closing.end(second);
+        assert!(!closing.settled(second));
+        closing.end(first);
+        assert!(closing.settled(second));
     }
 }

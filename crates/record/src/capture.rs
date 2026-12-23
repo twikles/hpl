@@ -37,10 +37,8 @@ use windows_capture::window::Window;
 
 use crate::{
     buffer_files, clip_cut, clip_name, even, file_name, mark_line, marks_name, new_segment,
-    Options, Stamp, Throttle, BUFFER_DIR, CLIP_SEGMENT, SEGMENT,
+    Closing, Options, Stamp, Throttle, BUFFER_DIR, CLIP_SEGMENT, GAME_WINDOW, SEGMENT,
 };
-
-const GAME_WINDOW: &str = "League of Legends (TM) Client";
 
 type Error = Box<dyn std::error::Error + Send + Sync>;
 
@@ -73,16 +71,18 @@ fn now() -> Stamp {
 struct Files {
     /// Finalised ones, oldest first.
     done: Mutex<Vec<PathBuf>>,
-    closed: AtomicU32,
+    closing: Mutex<Closing>,
     /// Held while a clip is being made: nothing is deleted meanwhile.
     composing: Mutex<()>,
-    /// Asks the capture to end the current file now.
-    cut: AtomicBool,
 }
 
 impl Files {
     fn done(&self) -> std::sync::MutexGuard<'_, Vec<PathBuf>> {
         self.done.lock().unwrap_or_else(|e| e.into_inner())
+    }
+
+    fn closing(&self) -> std::sync::MutexGuard<'_, Closing> {
+        self.closing.lock().unwrap_or_else(|e| e.into_inner())
     }
 
     /// Deletes buffer files beyond `keep`, unless a clip is reading them.
@@ -143,9 +143,6 @@ struct Handler {
 impl Handler {
     fn push(&mut self, frame: &Frame) -> Result<(), Error> {
         let ticks = frame.timestamp()?.Duration;
-        if self.flags.files.cut.swap(false, Ordering::SeqCst) {
-            self.close_segment();
-        }
         if !self.throttle.accept(ticks) {
             return Ok(());
         }
@@ -214,6 +211,7 @@ impl Handler {
         if let Some(segment) = self.segment.take() {
             let files = self.flags.files.clone();
             let options = self.flags.options;
+            let number = files.closing().begin();
             self.closing.push(std::thread::spawn(move || {
                 match segment.encoder.finish() {
                     Ok(()) => {
@@ -224,12 +222,19 @@ impl Handler {
                     }
                     Err(e) => tracing::warn!("enregistrement non finalisé : {e}"),
                 }
-                files.closed.fetch_add(1, Ordering::SeqCst);
+                files.closing().end(number);
                 if options.clips_only {
                     files.prune(buffer_files(options.clip_minutes));
                 }
             }));
         }
+    }
+
+    /// Ends the current file now, without waiting for a new frame (there is
+    /// none while the game is minimised). Returns the number to wait for.
+    fn cut(&mut self) -> u64 {
+        self.close_segment();
+        self.flags.files.closing().last()
     }
 
     fn finish(&mut self) {
@@ -238,15 +243,6 @@ impl Handler {
             if thread.join().is_err() {
                 tracing::warn!("finalisation d'un enregistrement interrompue");
             }
-        }
-        if self.flags.options.clips_only {
-            let _free = self
-                .flags
-                .files
-                .composing
-                .lock()
-                .unwrap_or_else(|e| e.into_inner());
-            clear_buffer(&self.flags.dir);
         }
     }
 }
@@ -305,6 +301,8 @@ pub struct Clipper {
     started: Instant,
     minutes: u32,
     clips: Arc<AtomicU32>,
+    /// [`Handler::cut`] on the running capture.
+    cut: Arc<dyn Fn() -> u64 + Send + Sync>,
 }
 
 impl Clipper {
@@ -316,10 +314,10 @@ impl Clipper {
             .composing
             .lock()
             .unwrap_or_else(|e| e.into_inner());
-        let before = self.files.closed.load(Ordering::SeqCst);
-        self.files.cut.store(true, Ordering::SeqCst);
+        // Lock order: `composing`, then the capture (never the reverse).
+        let cut = (self.cut)();
         let asked = Instant::now();
-        while self.files.closed.load(Ordering::SeqCst) == before {
+        while !self.files.closing().settled(cut) {
             if asked.elapsed() > Duration::from_secs(15) {
                 return Err("le fichier en cours n'a pas pu être fermé".to_string());
             }
@@ -388,6 +386,7 @@ fn compose(parts: &[PathBuf], wanted: i64, dir: &Path, name: &str) -> Result<(),
 /// A running capture, on its own thread.
 pub struct Recorder {
     clipper: Clipper,
+    clips_only: bool,
     control: Option<CaptureControl<Handler, Error>>,
     dead: Arc<AtomicBool>,
     broken: Arc<AtomicBool>,
@@ -411,14 +410,7 @@ impl Recorder {
         let broken = Arc::new(AtomicBool::new(false));
         let files = Arc::new(Files::default());
         let stamp = now();
-        let clipper = Clipper {
-            files: files.clone(),
-            dir: dir.to_path_buf(),
-            stamp,
-            started: Instant::now(),
-            minutes: options.clip_minutes,
-            clips: Default::default(),
-        };
+        let shared = files.clone();
         let flags = Flags {
             options,
             files,
@@ -444,12 +436,24 @@ impl Recorder {
             Handler::start_free_threaded(settings).map_err(|e| e.to_string())
         }));
         match started {
-            Ok(Ok(control)) => Ok(Recorder {
-                clipper,
-                control: Some(control),
-                dead,
-                broken,
-            }),
+            Ok(Ok(control)) => {
+                let handler = control.callback();
+                Ok(Recorder {
+                    clipper: Clipper {
+                        files: shared,
+                        dir: dir.to_path_buf(),
+                        stamp,
+                        started: Instant::now(),
+                        minutes: options.clip_minutes,
+                        clips: Default::default(),
+                        cut: Arc::new(move || handler.lock().cut()),
+                    },
+                    clips_only: options.clips_only,
+                    control: Some(control),
+                    dead,
+                    broken,
+                })
+            }
             Ok(Err(e)) => Err(e),
             Err(_) => Err("panique au démarrage de la capture".to_string()),
         }
@@ -486,6 +490,17 @@ impl Recorder {
         }
         if catch_unwind(AssertUnwindSafe(|| handler.lock().finish())).is_err() {
             tracing::error!("finalisation de l'enregistrement : panique");
+        }
+        // After the capture is released: a clip being made takes it while
+        // holding `composing`.
+        if self.clips_only {
+            let _free = self
+                .clipper
+                .files
+                .composing
+                .lock()
+                .unwrap_or_else(|e| e.into_inner());
+            clear_buffer(&self.clipper.dir);
         }
     }
 }

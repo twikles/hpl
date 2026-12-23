@@ -2,8 +2,9 @@
 //! Le filtrage et les limites sont dans `hpl_lcu::report` (testés).
 
 use crate::Core;
-use hpl_lcu::report::{build, recent_logs, secrets, ErrorWatch};
+use hpl_lcu::report::{build, previous_crash, recent_logs, secrets, with_crash, ErrorWatch};
 use hpl_shared::{head, ProfileErrorKind, ReportKind};
+use std::sync::Mutex;
 use std::time::Duration;
 use tauri::{AppHandle, Manager, State};
 
@@ -11,6 +12,25 @@ use tauri::{AppHandle, Manager, State};
 const WATCH_EVERY: Duration = Duration::from_secs(60);
 /// Octets d'une erreur de l'interface écrite au journal, au plus.
 const UI_ERROR_MAX: usize = 500;
+
+/// Plantage du lancement précédent, proposé dans « Signaler un problème » :
+/// il ne part que si le joueur le demande.
+pub struct LastCrash(Mutex<Option<String>>);
+
+impl LastCrash {
+    fn get(&self) -> Option<String> {
+        self.0.lock().unwrap_or_else(|e| e.into_inner()).clone()
+    }
+
+    fn clear(&self) {
+        *self.0.lock().unwrap_or_else(|e| e.into_inner()) = None;
+    }
+}
+
+#[tauri::command]
+pub fn has_last_crash(crash: State<'_, LastCrash>) -> bool {
+    crash.get().is_some()
+}
 
 /// Le serveur répond-il, avec la clé des réglages ? (lecture de base, mise en
 /// cache par le serveur : aucun appel Riot).
@@ -39,13 +59,18 @@ async fn send(
     core: &Core,
     kind: ReportKind,
     description: &str,
+    crash: Option<&str>,
 ) -> Result<(), ProfileErrorKind> {
     let known = {
         let settings = core.settings.read().unwrap_or_else(|e| e.into_inner());
         secrets(&settings, &machine())
     };
     let version = app.package_info().version.to_string();
-    let report = build(kind, &version, description, &log_text(app), &known);
+    let mut logs = log_text(app);
+    if let Some(crash) = crash {
+        logs = with_crash(&logs, crash);
+    }
+    let report = build(kind, &version, description, &logs, &known);
     core.meta.send_report(&report).await
 }
 
@@ -53,9 +78,23 @@ async fn send(
 pub async fn send_report(
     app: AppHandle,
     core: State<'_, Core>,
+    last: State<'_, LastCrash>,
     description: String,
+    with_crash: bool,
 ) -> Result<(), ProfileErrorKind> {
-    send(&app, &core, ReportKind::Manual, &description).await
+    let crash = last.get().filter(|_| with_crash);
+    send(
+        &app,
+        &core,
+        ReportKind::Manual,
+        &description,
+        crash.as_deref(),
+    )
+    .await?;
+    if crash.is_some() {
+        last.clear();
+    }
+    Ok(())
 }
 
 /// Une erreur de l'interface rejoint le journal, d'où la remontée la reprend.
@@ -76,7 +115,9 @@ pub fn log_panics() {
 
 /// Envoie les nouvelles erreurs du journal, sauf si le réglage est coupé.
 pub fn spawn(app: AppHandle) {
-    let mut watch = ErrorWatch::new(&log_text(&app));
+    let logs = log_text(&app);
+    app.manage(LastCrash(Mutex::new(previous_crash(&logs))));
+    let mut watch = ErrorWatch::new(&logs);
     let started = std::time::Instant::now();
     tauri::async_runtime::spawn(async move {
         loop {
@@ -94,7 +135,7 @@ pub fn spawn(app: AppHandle) {
             if !enabled {
                 continue;
             }
-            if let Err(e) = send(&app, &core, ReportKind::Auto, &errors).await {
+            if let Err(e) = send(&app, &core, ReportKind::Auto, &errors, None).await {
                 tracing::debug!("erreurs non remontées : {e:?}");
             }
         }
