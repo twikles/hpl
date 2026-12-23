@@ -1031,6 +1031,9 @@ html[data-motion="paused"] *, html[data-motion="paused"] *::before, html[data-mo
 .recap-items { list-style: none; margin: 8px 0 0; padding: 0; display: flex; flex-wrap: wrap; gap: 8px; }
 .recap-items li { width: 36px; height: 36px; display: flex; align-items: center; justify-content: center; border-radius: 8px; background: var(--panel2); font-size: 12px; overflow: hidden; }
 .recap-items img { width: 100%; height: 100%; }
+.recap-which { margin: 0; }
+.recap-other { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; }
+.recap-other p { margin: 0; }
 .recap-score { display: flex; flex-direction: column; gap: 10px; align-items: flex-start; }
 .recap-score-value { display: flex; align-items: center; gap: 12px; }
 .recap-score .score-pts { font-size: 26px; }

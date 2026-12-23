@@ -1,6 +1,7 @@
 import { act, cleanup, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { AccountsContext, type Accounts } from "../account";
 import { BridgeContext } from "../bridge";
 import { sampleCatalog, sampleHistory, sampleRecap, sampleState } from "../fixtures";
 import type { AppState } from "../generated/AppState";
@@ -255,5 +256,76 @@ describe("Récap : détail de la dernière partie", () => {
   it("sans fin de partie récente : la dernière partie de l'historique", async () => {
     setup();
     expect(await screen.findByRole("region", { name: "Résumé de la partie" })).toBeInTheDocument();
+  });
+});
+
+describe("Récap : compte actif", () => {
+  const main = { gameName: "Principal", tagLine: "EUW" };
+  const second = { gameName: "Lavande", tagLine: "EUW" }; // le compte du client dans `sampleRecap`
+
+  const accounts = (active: typeof main | undefined) =>
+    ({
+      state: active && { accounts: [{ riotId: main }, { riotId: second }], active },
+      active: { riotId: active, source: null, account: null },
+      switchTo: vi.fn().mockResolvedValue(undefined),
+    }) as unknown as Accounts;
+
+  function show(value: Accounts, bridge = fakeBridge(null)) {
+    bridge.getMyRiotId.mockResolvedValue({ riotId: second, source: "client" });
+    const ui = (v: Accounts) => (
+      <BridgeContext.Provider value={bridge}>
+        <AccountsContext.Provider value={v}>
+          <Recap {...props()} />
+        </AccountsContext.Provider>
+      </BridgeContext.Provider>
+    );
+    const { rerender } = render(ui(value));
+    return { bridge, update: (v: Accounts) => rerender(ui(v)) };
+  }
+
+  it("sans fin de partie : l'historique du compte actif, pas celui du client, et le dit", async () => {
+    const { bridge } = show(accounts(main));
+    expect(await screen.findByText(/Dernière partie de l'historique de Principal#EUW/)).toBeInTheDocument();
+    expect(bridge.getProfile).toHaveBeenCalledWith("Principal", "EUW");
+    expect(bridge.getProfile).not.toHaveBeenCalledWith("Lavande", "EUW");
+    expect(screen.getByText(/parties personnalisées et d'entraînement n'entrent pas dans l'historique/)).toBeInTheDocument();
+  });
+
+  it("attend de connaître le compte actif avant de lire quoi que ce soit", async () => {
+    const { bridge, update } = show(accounts(undefined));
+    await act(async () => {});
+    expect(bridge.getProfile).not.toHaveBeenCalled();
+    update(accounts(main));
+    expect(await screen.findByText(/Principal#EUW/)).toBeInTheDocument();
+  });
+
+  it("partie finie sur le compte actif : « vient de finir », avec le compte", async () => {
+    const bridge = fakeBridge(null);
+    bridge.getRecap.mockResolvedValue(sampleRecap());
+    show(accounts(second), bridge);
+    expect(await screen.findByText(/La partie qui vient de finir, sur Lavande#EUW/)).toBeInTheDocument();
+  });
+
+  it("partie finie sur un autre compte : le récap reste sur le compte actif, le signale et propose de basculer", async () => {
+    const bridge = fakeBridge(null);
+    bridge.getRecap.mockResolvedValue(sampleRecap());
+    const value = accounts(main);
+    show(value, bridge);
+    expect(await screen.findByText(/a été jouée sur Lavande#EUW, pas sur le compte actif/)).toBeInTheDocument();
+    expect(await screen.findByText(/Dernière partie de l'historique de Principal#EUW/)).toBeInTheDocument();
+    expect(bridge.getProfile).not.toHaveBeenCalledWith("Lavande", "EUW");
+    await userEvent.click(screen.getByRole("button", { name: "Passer sur Lavande#EUW" }));
+    expect(value.switchTo).toHaveBeenCalledWith(second);
+  });
+
+  it("changer de compte ne ressert pas la dernière partie du précédent", async () => {
+    const bridge = fakeBridge(null);
+    const { update } = show(accounts(main), bridge);
+    await screen.findByText(/historique de Principal#EUW/);
+    bridge.getProfile.mockImplementation(() => new Promise(() => {}));
+    update(accounts(second));
+    expect(screen.queryByText(/historique de/)).not.toBeInTheDocument();
+    expect(screen.queryByText("Dégâts infligés")).not.toBeInTheDocument();
+    expect(document.querySelector(".recap.detail")).toBeNull();
   });
 });
