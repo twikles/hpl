@@ -12,7 +12,7 @@ const numbers = numberFormat({ maximumFractionDigits: 0, signDisplay: "exceptZer
 export const signed = (v: number) => numbers.format(v).replace("-", "\u2212");
 
 /** Écart de l'équipe du joueur sur l'autre, minute par minute. */
-function lead(series: readonly (readonly number[])[], mine: readonly boolean[]): number[] {
+export function lead(series: readonly (readonly number[])[], mine: readonly boolean[]): number[] {
   const minutes = Math.min(...series.map((s) => s.length));
   return Array.from({ length: Number.isFinite(minutes) ? minutes : 0 }, (_, m) => series.reduce((sum, s, i) => sum + (mine[i] ? s[m]! : -s[m]!), 0));
 }

@@ -8,6 +8,8 @@ export const LIGHT_TOKENS: Readonly<Record<string, string>> = {
   "--panel2": "#ececf2",
   "--line": "#dddde6",
   "--line2": "#c6c6d2",
+  "--rose": "#a3394b",
+  "--mom-line": "#aab3e8",
   "--field-line": "#77738a",
   "--cell": "#ffffff",
   "--page": "#f8f8fa",
@@ -36,7 +38,7 @@ export const LIGHT_TOKENS: Readonly<Record<string, string>> = {
 };
 
 /** Zones posées sur une illustration : elles restent sombres, texte clair. */
-const ART_BOXES = [".dhero", ".dspot", ".dmoment-big", ".recap-head", ".sx-card"];
+const ART_BOXES = [".dhero", ".dspot", ".dmoment-big", ".recap-head", ".sx-card", ".pg-hero", ".pg-map-box"];
 /** Règles de ce qui vit dans ces zones sous un autre nom : laissées telles quelles aussi. */
 const ON_ART = [...ART_BOXES, ".dtile", ".droles", ".dmoment-res", ".dmoment-time", ".dmoment-text", ".dmoment-line", ".sx-name", ".sx-tier"];
 const onArt = (selector: string) => ON_ART.some((name) => selector.includes(name));

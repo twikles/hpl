@@ -2,6 +2,7 @@ import Glider from "../Glider";
 import { useEffect, useRef, useState, type KeyboardEvent } from "react";
 import { pct } from "../../format";
 import type { Catalog } from "../../generated/Catalog";
+import type { MatchTimeline } from "../../generated/MatchTimeline";
 import type { RankedEntry } from "../../generated/RankedEntry";
 import type { RiotId } from "../../generated/RiotId";
 import { numberFormat, t, type TKey } from "../../i18n";
@@ -19,7 +20,7 @@ import { rankQueue, RankNote, type SlotRank } from "./Ranks";
 import Scoreboard, { Compare } from "./Scoreboard";
 import StatMatrix from "./StatMatrix";
 import TimelineGate from "./Timeline";
-import { useOnDemand } from "./useOnDemand";
+import { useOnDemand, type OnDemand } from "./useOnDemand";
 import { vsAverage } from "./vs-average";
 
 const TABS = [
@@ -52,16 +53,22 @@ interface Props {
   /** Absent quand le détail est l'écran lui-même (Récap) : pas de bouton de retour. */
   onBack?(): void;
   onPlayer(id: RiotId): void;
+  /** Onglets seuls, sans carte d'en-tête ni chiffres : l'écran d'après-partie les a déjà. */
+  bare?: boolean;
+  initialView?: View;
+  /** Chronologie déjà demandée par l'écran qui l'entoure. */
+  timeline?: OnDemand<MatchTimeline>;
 }
 
 /** Détail d'une partie : carte d'en-tête, cinq chiffres, puis quatre vues. */
-export default function MatchDetail({ open, catalog, rank, lp, lpApprox = false, tier, onBack, onPlayer }: Props) {
-  const [view, setView] = useState<View>("scoreboard");
+export default function MatchDetail({ open, catalog, rank, lp, lpApprox = false, tier, onBack, onPlayer, bare = false, initialView = "scoreboard", timeline: given }: Props) {
+  const [view, setView] = useState<View>(initialView);
   const tabs = useRef<(HTMLButtonElement | null)[]>([]);
   const back = useRef<HTMLButtonElement>(null);
   const { match, scores, puuid } = open;
   const bridge = useBridge();
-  const timeline = useOnDemand(view === "duel" || view === "loadout" || view === "advanced", () => bridge.getMatchTimeline(match.matchId));
+  const own = useOnDemand(!given && (view === "duel" || view === "loadout" || view === "advanced"), () => bridge.getMatchTimeline(match.matchId));
+  const timeline = given ?? own;
   const ranks = useOnDemand(view === "scoreboard", () => bridge.getMatchRanks(match.matchId), RANKS_DELAY_MS);
   const [compared, setCompared] = useState(() => localStorage.getItem(VS_KEY) === "1");
   const past = useOnDemand(compared, () => bridge.getHistory(puuid, 0, null));
@@ -125,6 +132,8 @@ export default function MatchDetail({ open, catalog, rank, lp, lpApprox = false,
           {t("game.back")}
         </button>
       )}
+      {!bare && (
+        <>
       <section className={`gd-head ${win ? "win" : "loss"}`} aria-label={t("game.summary")}>
         <ChampFace p={p} catalog={catalog} size={52} level />
         <SpellsRunes p={p} catalog={catalog} />
@@ -178,6 +187,8 @@ export default function MatchDetail({ open, catalog, rank, lp, lpApprox = false,
         ))}
       </ul>
       <Compare open={open} />
+        </>
+      )}
       <div className="gd-tabs" role="tablist" aria-label={t("game.tabs")}>
             <Glider />
         {shownTabs.map(([id, label], i) => (

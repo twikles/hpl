@@ -151,7 +151,7 @@ describe("Récap", () => {
 
   it("accessibilité : un titre de page même sans récap", async () => {
     setup();
-    expect(await screen.findByRole("heading", { level: 1, name: "Récap de la partie" })).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { level: 1 })).toHaveTextContent(/Récap de la partie|Victoire|Défaite/);
   });
 
   it("accessibilité : la note est annoncée, et « Réessayer » garde le focus", async () => {
@@ -243,19 +243,18 @@ describe("Récap : détail de la dernière partie", () => {
   const found = () => sampleHistory(0, "puuid-me").matches[0]!;
   const gameOf = (matchId: string) => Number(matchId.split("_")[1]);
 
-  it("la partie retrouvée s'affiche en détail complet, sans bouton de retour", async () => {
+  it("la partie retrouvée s'affiche sur l'écran d'après-partie, sans bouton de retour", async () => {
     const match = found();
     const bridge = fakeBridge(null);
     bridge.getRecap.mockResolvedValue(sampleRecap({ gameId: gameOf(match.matchId) }));
     setup(bridge);
-    expect(await screen.findByRole("region", { name: "Résumé de la partie" })).toBeInTheDocument();
-    expect(screen.getByRole("tab", { name: "Tableau des scores" })).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { level: 2, name: "Tableau des scores" })).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: /Retour/ })).not.toBeInTheDocument();
   });
 
   it("sans fin de partie récente : la dernière partie de l'historique", async () => {
     setup();
-    expect(await screen.findByRole("region", { name: "Résumé de la partie" })).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { level: 2, name: "Tableau des scores" })).toBeInTheDocument();
   });
 });
 
@@ -326,11 +325,11 @@ describe("Récap : compte actif", () => {
     update(accounts(second));
     expect(screen.queryByText(/historique de/)).not.toBeInTheDocument();
     expect(screen.queryByText("Dégâts infligés")).not.toBeInTheDocument();
-    expect(document.querySelector(".recap.detail")).toBeNull();
+    expect(document.querySelector(".recap.postgame")).toBeNull();
   });
 });
 
-describe("Récap : un point à travailler", () => {
+describe("Récap : ta prochaine mission", () => {
   function bridgeWithGames() {
     const base = sampleHistory(0, "puuid-me").matches[0]!;
     const matches = Array.from({ length: 8 }, (_, i) => ({
@@ -342,24 +341,20 @@ describe("Récap : un point à travailler", () => {
     }));
     const bridge = fakeBridge(null);
     bridge.getHistory.mockImplementation((puuid, start) => Promise.resolve({ ...sampleHistory(start, puuid), matches }));
-    bridge.getChampionAverages.mockResolvedValue({
-      championId: 103, role: "mid", patch: "26.24", fromPreviousPatch: false, bracket: "GOLD", bracketMax: "PLATINUM", games: 900, lowData: false,
-      durationS: 1800, kills: 6, deaths: 5, assists: 7, csPerMin: 7, goldPerMin: 400, damagePerMin: 700, damageTakenPerMin: 600, visionPerMin: 0.8,
-    });
     return bridge;
   }
-  const name = { name: "Un point à travailler" };
 
   it("après la partie, sans lecture d'historique de plus", async () => {
     const bridge = setup(bridgeWithGames());
-    expect(await screen.findByRole("region", name)).toBeInTheDocument();
+    expect(await screen.findByText("Reste sous 7 morts")).toBeInTheDocument();
     expect(bridge.getHistory).toHaveBeenCalledTimes(1);
   });
 
-  it.each(["champSelect", "inProgress"] as const)("rien pendant %s", async (phase) => {
+  it.each(["champSelect", "inProgress"] as const)("aucun conseil pendant %s", async (phase) => {
     setup(bridgeWithGames(), { phase });
-    await screen.findByRole("region", { name: "Résumé de la partie" });
+    await screen.findByRole("heading", { level: 2, name: "Tableau des scores" });
     await act(async () => {});
-    expect(screen.queryByRole("region", name)).not.toBeInTheDocument();
+    expect(screen.queryByText("Reste sous 7 morts")).not.toBeInTheDocument();
+    expect(screen.queryByRole("heading", { level: 2, name: "Le fil de la partie" })).not.toBeInTheDocument();
   });
 });

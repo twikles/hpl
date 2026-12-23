@@ -1,0 +1,153 @@
+// L'écran d'après-partie : bannière, scores, fil de la partie, mission, moyenne.
+import { useState, type ReactNode } from "react";
+import { useBridge } from "../../bridge";
+import type { Catalog } from "../../generated/Catalog";
+import type { MatchSummary } from "../../generated/MatchSummary";
+import type { RiotId } from "../../generated/RiotId";
+import { numberFormat, t, type TKey } from "../../i18n";
+import { championName, duration, queueName, since, thousands } from "../../profile-format";
+import Art from "../home/dash/Art";
+import { centeredOf } from "../home/dash/dash-data";
+import { duelGaps } from "../match/duel";
+import MatchDetail from "../match/MatchDetail";
+import type { OpenMatch } from "../match/match-data";
+import { champOf } from "../match/parts";
+import TimelineGate from "../match/Timeline";
+import { useOnDemand } from "../match/useOnDemand";
+import { championAverages, phrase, type AverageId } from "./figures";
+import { mission } from "./mission";
+import ScoreRows from "./ScoreRows";
+import Thread from "./Thread";
+
+const one = numberFormat({ maximumFractionDigits: 1 });
+
+interface Props {
+  open: OpenMatch;
+  /** Parties récentes du joueur, déjà chargées : aucune n'est redemandée. */
+  history: readonly MatchSummary[];
+  catalog: Catalog | null;
+  tier: string | null;
+  lp: number | null;
+  onPlayer(id: RiotId): void;
+  /** Faux pendant la sélection ou la partie suivante : aucun conseil à l'écran. */
+  coaching?: boolean;
+  /** Actions et précisions écrites en pied d'écran. */
+  footer?: ReactNode;
+}
+
+function Head({ title, aside }: { title: TKey; aside?: string }) {
+  return (
+    <div className="pg-title">
+      <h2>{t(title)}</h2>
+      {aside && <span className="muted">{aside}</span>}
+    </div>
+  );
+}
+
+function Mission({ history, puuid }: { history: readonly MatchSummary[]; puuid: string }) {
+  const next = mission(history, puuid);
+  const top = Math.max(1, ...(next?.games.map((g) => g.value) ?? []));
+  return (
+    <section>
+      <Head title="postgame.mission" />
+      {!next ? (
+        <p className="muted">{t("postgame.noMission")}</p>
+      ) : (
+        <>
+          <p className="pg-goal">{t(`postgame.mission.${next.id}` as TKey)}</p>
+          <p className="muted pg-why">{t(`postgame.missed.${next.id}` as TKey, { n: next.missed, of: next.of })}</p>
+          <div className="pg-bars" role="img" aria-label={t(`postgame.values.${next.id}` as TKey, { n: next.of, values: next.games.map((g) => one.format(g.value)).join(", ") })}>
+            {next.games.map((g, i) => (
+              <span key={g.matchId} className={i === next.games.length - 1 ? "last" : undefined} style={{ height: Math.max(4, (g.value / top) * 52) }} />
+            ))}
+          </div>
+        </>
+      )}
+    </section>
+  );
+}
+
+function Averages({ open, history, catalog }: Pick<Props, "open" | "history" | "catalog">) {
+  const found = championAverages(open.match, history, open.puuid);
+  const show = (id: AverageId, v: number) => (id === "damage" ? thousands(Math.round(v)) : one.format(v));
+  return (
+    <section>
+      <Head title="postgame.average" aside={found ? t("postgame.on", { champion: championName(catalog, found.championId, found.championName) }) : undefined} />
+      {!found ? (
+        <p className="muted">{t("postgame.noAverage")}</p>
+      ) : (
+        <ul className="pg-average">
+          {found.rows.map((r) => (
+            <li key={r.id}>
+              <span>{t(`postgame.row.${r.id}` as TKey)}</span>
+              <strong className={r.good === null ? undefined : r.good ? "good" : "bad"}>
+                {r.above !== null && <span aria-hidden="true">{r.above ? "\u25B2 " : "\u25BC "}</span>}
+                <span className="sr-only">{t(r.above === null ? "postgame.same" : r.above ? "postgame.above" : "postgame.below")} </span>
+                {show(r.id, r.mine)}
+              </strong>
+              <span className="muted">{t("postgame.avg", { n: show(r.id, r.average) })}</span>
+            </li>
+          ))}
+        </ul>
+      )}
+    </section>
+  );
+}
+
+export default function PostGame({ open, history, catalog, tier, lp, onPlayer, footer, coaching = true }: Props) {
+  const bridge = useBridge();
+  const { match, puuid } = open;
+  const timeline = useOnDemand(true, () => bridge.getMatchTimeline(match.matchId));
+  const [more, setMore] = useState(false);
+  const me = match.participants.find((p) => p.puuid === puuid);
+  if (!me) return null;
+  const champion = champOf(me, catalog);
+  const gap = me.role ? duelGaps(match, timeline.data, puuid, me.role)?.rows[0] : undefined;
+  const said = phrase(match, puuid, gap?.at15 ?? gap?.at10 ?? null);
+  const result = match.remake ? "recap.remake" : me.win ? "match.win" : "match.loss";
+  return (
+    <>
+      <header className={`pg-hero ${match.remake ? "remake" : me.win ? "win" : "loss"}`}>
+        <Art className="pg-art" src={centeredOf(catalog, me.championId, me.championName)} />
+        <div>
+          <h1>{t(result)}</h1>
+          <p className="pg-meta">
+            {[queueName(match.queueId), duration(match.durationS), since(match.gameCreation, Date.now())].join(" · ")}
+            {lp !== null && ` · ${lp > 0 ? "+" : "\u2212"}${Math.abs(lp)} LP`}
+          </p>
+          <p className="pg-phrase">
+            {t("postgame.line", { champion, kda: `${me.kills} / ${me.deaths} / ${me.assists}` })}
+            {said && ` ${t(`postgame.phrase.${said}` as TKey)}`}
+          </p>
+        </div>
+      </header>
+      <div className="pg-body">
+        <section className="pg-scores">
+          <Head title="game.tab.scoreboard" aside={t("postgame.scoreAside")} />
+          <ScoreRows match={match} puuid={puuid} catalog={catalog} onPlayer={onPlayer} />
+        </section>
+        {!match.remake && coaching && (
+          <>
+            <section className="pg-thread">
+              <Head title="postgame.thread" aside={t("postgame.threadAside")} />
+              <TimelineGate timeline={timeline} players={match.participants.length}>
+                {(data) => <Thread match={match} puuid={puuid} data={data} catalog={catalog} />}
+              </TimelineGate>
+            </section>
+            <div className="pg-pair">
+              <Mission history={history} puuid={puuid} />
+              <Averages open={open} history={history} catalog={catalog} />
+            </div>
+          </>
+        )}
+        <div className="pg-foot">
+          <button type="button" className="seg" aria-expanded={more} onClick={() => setMore(!more)}>
+            {t("postgame.more")}
+          </button>
+          {footer}
+        </div>
+        {more && <MatchDetail bare initialView="duel" timeline={timeline} open={open} catalog={catalog} rank={null} tier={tier} lp={lp} onPlayer={onPlayer} />}
+      </div>
+    </>
+  );
+}

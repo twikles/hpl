@@ -5,6 +5,8 @@
   --panel2: #1f1f24;
   --line: #222226;
   --line2: #2c2c31;
+  --rose: #d9929c; /* retard, défaite, à éviter */
+  --mom-line: #3a3d5c; /* moment choisi */
   --field-line: #6e6a7c; /* bord des champs de saisie : au moins 3:1 sur bg, panel et panel2 */
   --cell: #18181c;
   /* Surfaces communes au tableau de bord et aux autres écrans. */
@@ -3288,3 +3290,95 @@ button.pch-name:hover { color: var(--acc); }
 .sx-offrift ul { display: flex; flex-wrap: wrap; gap: 8px; margin: 0; padding: 0; list-style: none; }
 .sx-offrift li { display: flex; align-items: center; gap: 6px; }
 .sx-offrift li img { width: 32px; height: 32px; }
+
+/* Écran d'après-partie : mêmes tailles et espacements que la maquette. */
+.body > main.page.postgame { gap: 0; padding: 0; scrollbar-gutter: auto; background: var(--bg); font-size: 14px; line-height: 1.5; font-variant-numeric: tabular-nums; }
+.page.postgame > * { max-width: none; }
+.postgame h1, .postgame h2, .postgame h3, .postgame p, .postgame ul, .postgame figure { margin: 0; padding: 0; }
+.postgame ul { list-style: none; }
+.pg-hero { position: relative; height: 300px; overflow: hidden; border-bottom: 1px solid var(--line2); background: var(--bg); }
+.pg-art { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: 50% 22%; }
+.pg-hero::after { content: ""; position: absolute; inset: 0; background: linear-gradient(90deg, var(--bg) 0%, var(--bg-72) 34%, transparent 70%), linear-gradient(0deg, var(--bg) 0%, transparent 45%); }
+.pg-hero > div { position: absolute; z-index: 1; left: 40px; right: 40px; bottom: 30px; }
+.pg-hero h1 { font-size: 72px; font-weight: 700; line-height: 1; letter-spacing: -0.01em; color: var(--acc); }
+.pg-hero.loss h1 { color: var(--rose); }
+.pg-hero.remake h1 { color: var(--text); }
+.pg-hero .pg-meta { margin-top: 10px; color: var(--muted); }
+.pg-hero .pg-phrase { margin-top: 14px; font-size: 18px; max-width: 34ch; }
+.pg-body { width: 100%; max-width: 1200px; margin: 0 auto; padding: 28px 40px 40px; container: postgame / inline-size; }
+.pg-title { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 16px; padding-bottom: 8px; margin-bottom: 14px; border-bottom: 1px solid var(--line2); }
+.pg-title h2 { font-size: 20px; font-weight: 700; letter-spacing: -0.01em; }
+.pg-title span { font-size: 12px; }
+.pg-scores { margin-bottom: 36px; }
+.pg-team + .pg-team { margin-top: 12px; }
+.pg-team-head { display: flex; justify-content: space-between; align-items: center; padding: 6px 12px; color: var(--acc); font-weight: 700; }
+.pg-team-head h3 { font-size: 16px; letter-spacing: -0.01em; text-transform: uppercase; }
+.pg-team-head span { font-size: 13px; }
+.pg-team.enemy .pg-team-head { color: var(--rose); }
+.pg-row { display: grid; grid-template-columns: 44px 20px minmax(110px, 240px) minmax(90px, 1fr) 195px 56px 70px; gap: 12px; align-items: center; padding: 6px 12px; border-top: 1px solid var(--bg); }
+.pg-row.ally { background: var(--win-bg); }
+.pg-row.enemy { background: var(--loss-bg); }
+.pg-row.me { background: var(--tab-on); }
+.pg-face { position: relative; width: 44px; height: 44px; border: 1px solid var(--line2); display: flex; align-items: center; justify-content: center; }
+.me .pg-face { border-color: var(--acc); }
+.pg-face img { width: 42px; height: 42px; }
+.pg-level { position: absolute; right: -5px; bottom: -5px; width: 20px; height: 20px; border: 1px solid var(--line2); border-radius: 50%; background: var(--bg); font-size: 10px; display: flex; align-items: center; justify-content: center; }
+.pg-spells { display: flex; flex-direction: column; gap: 2px; }
+.pg-spells > span, .pg-spells img { display: block; width: 20px; height: 20px; }
+.pg-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 500; text-align: left; }
+button.pg-name { border: 0; padding: 0; background: transparent; color: inherit; font: inherit; font-weight: 500; }
+button.pg-name:hover { text-decoration: underline; }
+.me .pg-name { color: var(--acc); font-weight: 700; }
+.pg-kda { font-weight: 700; }
+.pg-items { display: flex; gap: 3px; }
+.pg-items > span, .pg-items img, .pg-void { display: block; width: 30px; height: 30px; }
+.pg-items img { border: 1px solid var(--line2); }
+.pg-void { border: 1px solid var(--line); background: var(--bg); }
+.pg-cs { text-align: right; color: var(--muted); }
+.pg-gold { text-align: right; color: var(--acc); }
+.pg-thread { margin-bottom: 36px; }
+.pg-curve { position: relative; }
+.pg-curve svg { display: block; width: 100%; height: auto; overflow: visible; }
+.pg-area-up { fill: var(--win-bg); }
+.pg-area-down { fill: var(--loss-bg); }
+.pg-zero { stroke: var(--line2); stroke-width: 1; }
+.pg-line { fill: none; stroke: var(--acc); stroke-width: 2.5; }
+.pg-mark { position: absolute; width: 44px; height: 44px; margin: -22px 0 0 -22px; padding: 0; border: 0; background: transparent; display: flex; align-items: center; justify-content: center; }
+.pg-mark span { width: 20px; height: 20px; transform: rotate(45deg); border: 2px solid var(--acc); background: var(--bg); display: flex; align-items: center; justify-content: center; }
+.pg-mark b { transform: rotate(-45deg); font-size: 11px; }
+.pg-mark[aria-pressed="true"] span { background: var(--acc); color: var(--on-acc); }
+.pg-none { margin-top: 14px !important; }
+.pg-moments { display: flex; flex-wrap: wrap; gap: 28px; margin-top: 20px; }
+.pg-list, .pg-map-col { flex: 1 1 420px; min-width: 0; }
+.pg-list { display: flex; flex-direction: column; gap: 4px; }
+.pg-moment { display: grid; grid-template-columns: 48px minmax(0, 1fr); gap: 12px; width: 100%; min-height: 44px; padding: 12px; border: 1px solid transparent; border-radius: 10px; background: transparent; color: inherit; font: inherit; text-align: left; }
+.pg-moment:hover { border-color: var(--line2); }
+.pg-moment[aria-pressed="true"] { background: var(--panel2); border-color: var(--mom-line); }
+.pg-moment strong, .pg-moment strong + span { display: block; }
+.pg-moment strong + span { font-size: 12px; }
+.postgame .good { color: var(--acc); }
+.postgame .bad { color: var(--rose); }
+.pg-detail { padding: 6px 12px 14px 72px; }
+.postgame .pg-advice { margin-top: 6px; color: var(--acc); font-weight: 700; }
+.pg-map-box { position: relative; width: 100%; max-width: 464px; aspect-ratio: 1 / 1; margin: 0 auto; border: 2px solid var(--line2); background: var(--panel); }
+.pg-map-img { display: block; width: 100%; height: 100%; }
+.pg-pin { position: absolute; width: 38px; height: 38px; transform: translate(-50%, -50%); overflow: hidden; border: 2px solid var(--acc); border-radius: 50%; background: var(--panel2); display: flex; align-items: center; justify-content: center; font-size: 11px; }
+.pg-pin.enemy { border-color: var(--rose); }
+.pg-pin img { width: 34px; height: 34px; }
+.pg-map figcaption { margin-top: 8px; text-align: center; color: var(--muted); font-size: 12px; }
+.pg-pair { display: flex; flex-wrap: wrap; gap: 28px; }
+.pg-pair > section { flex: 1 1 420px; min-width: 0; }
+.postgame .pg-goal { font-size: 26px; line-height: 1.3; color: var(--acc); }
+.postgame .pg-why { margin-top: 6px; }
+.pg-bars { display: flex; align-items: flex-end; gap: 6px; height: 54px; margin-top: 16px; }
+.pg-bars span { flex: 1; background: var(--line2); }
+.pg-bars span.last { background: var(--acc); }
+.pg-average li { display: grid; grid-template-columns: minmax(0, 1fr) 70px 90px; padding: 8px 0; border-bottom: 1px solid var(--line); }
+.pg-average li > :not(:first-child) { text-align: right; }
+.pg-foot { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; margin-top: 28px; padding-top: 16px; border-top: 1px solid var(--line); font-size: 12px; }
+.pg-body > .gd { margin-top: 16px; }
+@container postgame (max-width: 760px) {
+  .pg-row { grid-template-columns: 44px 20px minmax(0, 1fr) 90px; }
+  .pg-items { grid-column: 3 / -1; }
+  .pg-cs, .pg-gold { text-align: left; }
+}
