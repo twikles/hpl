@@ -1,4 +1,5 @@
 import Icon from "../components/Icon";
+import GameIcon from "../components/GameIcon";
 import { useEffect, useState } from "react";
 import { useBridge } from "../bridge";
 import ChampRow from "../components/ladder/ChampRow";
@@ -15,7 +16,7 @@ import type { Role } from "../generated/Role";
 import { count, initials, pct, ROLE_LABEL } from "../format";
 import { t } from "../i18n";
 import { isTransient } from "../retry";
-import { profileErrorText, tierFr, tierKey } from "../profile-format";
+import { profileErrorText, profileIconUrl, tierFr, tierKey } from "../profile-format";
 import type { TabProps } from "../tabs";
 
 /** Places par page du tableau (le serveur renvoie déjà la liste ; la pagination se fait ici). */
@@ -142,7 +143,7 @@ export default function Ladder({ catalog, onSearch, onNavigate, onSettings }: Ta
         <>
           {data.podium.length > 0 && <Podium entries={data.podium} region={region} catalog={catalog} onOpen={open} />}
           {data.entries.length > 0 && (
-            <div className="lad-list">
+            <div className={champs || lanes || kdas ? "lad-list" : "lad-list bare"}>
               <table className="lad-table">
                 <caption className="sr-only">{t("ladder.table")}</caption>
                 <thead>
@@ -164,7 +165,9 @@ export default function Ladder({ catalog, onSearch, onNavigate, onSettings }: Ta
                         <td className="num mono muted">{e.rank}</td>
                         <th scope="row">
                           <span className="lad-zone">{region}</span>
-                          <span className="lad-avatar" aria-hidden="true">{initials(e.gameName ?? "?").slice(0, 1)}</span>
+                          <span className="lad-avatar" aria-hidden="true">
+                            <GameIcon src={e.profileIconId === null ? undefined : profileIconUrl(catalog, e.profileIconId)} fallback={initials(e.gameName ?? "?").slice(0, 1)} />
+                          </span>
                           {name ? (
                             <button type="button" className="tl-open lad-player" aria-label={t("ladder.open", { name })} onClick={() => open(e)}>
                               <strong>{e.gameName}</strong>
