@@ -2,6 +2,10 @@
 
 export type OverlayItem = { id: number, name: string, icon: string, 
 /**
+ * Prix total en or (0 si inconnu).
+ */
+gold: number, 
+/**
  * Déjà dans l'inventaire du joueur.
  */
 owned: boolean, };

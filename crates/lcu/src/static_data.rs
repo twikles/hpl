@@ -358,6 +358,10 @@ impl StaticData {
     }
 
     /// Name and image URL of an item Data Dragon knows.
+    pub fn item_price(&self, id: u32) -> u32 {
+        self.item_gold.get(&id).copied().unwrap_or(0)
+    }
+
     pub fn item(&self, id: u32) -> Option<(String, String)> {
         let name = self.items.get(&id)?.clone();
         let icon = format!("{IMAGE_BASE}/cdn/{}/img/item/{id}.png", self.version);
