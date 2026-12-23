@@ -10,7 +10,9 @@ import Art from "../components/home/dash/Art";
 import { centeredOf } from "../components/home/dash/dash-data";
 import EmptyBox from "../components/page/EmptyBox";
 import PageHead from "../components/page/PageHead";
+import Progress from "../components/recap/Progress";
 import { count, initials, nameOr } from "../format";
+import type { HistoryPage } from "../generated/HistoryPage";
 import type { LpRank } from "../generated/LpRank";
 import type { RiotId } from "../generated/RiotId";
 import type { PlayerScore } from "../generated/PlayerScore";
@@ -58,10 +60,14 @@ function useRecap(bridge: Bridge): RecapData | null | undefined {
 /** Parties et notes déjà retrouvées : une réponse manquée plus tard ne les efface pas. */
 const knownMatches = new Map<string, OpenMatch>();
 const knownScores = new Map<string, PlayerScore>();
+/** Historique lu avec la partie : sert à « Un point à travailler » sans autre demande. */
+type Recent = Pick<HistoryPage, "matches" | "scores" | "puuid"> & { tier: string | null };
+const knownRecent = new Map<string, Recent>();
 /** Pour les tests : repart sans rien de gardé. */
 export const forgetScores = () => {
   knownScores.clear();
   knownMatches.clear();
+  knownRecent.clear();
 };
 
 type Score = { status: "loading" } | { status: "missing" } | { status: "ready"; score: PlayerScore };
@@ -73,10 +79,10 @@ async function lookUp(
   bridge: Bridge,
   account: RiotId | null,
   gameId: number | null,
-): Promise<{ id?: RiotId; open?: OpenMatch; score?: PlayerScore }> {
+): Promise<{ id?: RiotId; open?: OpenMatch; score?: PlayerScore; recent?: Recent }> {
   const id = account ?? (await bridge.getMyRiotId())?.riotId;
   if (!id) return {};
-  const { puuid } = await bridge.getProfile(id.gameName, id.tagLine);
+  const { puuid, solo } = await bridge.getProfile(id.gameName, id.tagLine);
   const page = await bridge.getHistory(puuid, 0, null, gameId ?? undefined);
   const match = gameId === null ? page.matches[0] : page.matches.find((m) => m.matchId.endsWith(`_${gameId}`));
   const players = page.scores.find((s) =>
@@ -86,10 +92,11 @@ async function lookUp(
     id,
     open: match && { match, puuid, scores: players },
     score: players?.find((p) => p.puuid === puuid),
+    recent: { puuid, matches: page.matches, scores: page.scores, tier: solo?.tier ?? null },
   };
 }
 
-type Found = { key: string; id?: RiotId; open?: OpenMatch; score: Score };
+type Found = { key: string; id?: RiotId; open?: OpenMatch; recent?: Recent; score: Score };
 
 /**
  * Une seule lecture de l'historique pour le détail et la note ; la partie met un
@@ -105,10 +112,11 @@ function useGame(bridge: Bridge, account: RiotId | null, gameId: number | null, 
     let alive = true;
     setFound({ key, score: { status: "loading" } });
     lookUp(bridge, account, gameId)
-      .then(({ id, open, score }) => {
+      .then(({ id, open, score, recent }) => {
         if (open) knownMatches.set(key, open);
+        if (recent) knownRecent.set(key, recent);
         if (score && gameId !== null) knownScores.set(key, score);
-        if (alive) setFound({ key, id, open, score: score ? { status: "ready", score } : { status: "missing" } });
+        if (alive) setFound({ key, id, open, recent, score: score ? { status: "ready", score } : { status: "missing" } });
       })
       .catch((err: unknown) => {
         console.error("dernière partie", err);
@@ -125,6 +133,7 @@ function useGame(bridge: Bridge, account: RiotId | null, gameId: number | null, 
   const score: Score = kept ? { status: "ready", score: kept } : (current?.score ?? { status: "loading" });
   return {
     open: key === null ? null : (current?.open ?? knownMatches.get(key) ?? null),
+    recent: key === null ? null : (current?.recent ?? knownRecent.get(key) ?? null),
     id: current?.id,
     score,
     retry: () => setNonce((n) => n + 1),
@@ -201,7 +210,7 @@ export default function Recap({ state, catalog, onSearch, onNavigate }: TabProps
     waiting || (recap ? recap.custom || recap.remake : elsewhere === null && state?.phase === "endOfGame");
   const gameId = recap?.gameId ?? null;
   const key = skip ? null : `${wanted ? idText(wanted).toLowerCase() : ""}|${gameId ?? "last"}`;
-  const { open: last, id, score, retry } = useGame(bridge, wanted, gameId, key);
+  const { open: last, recent, id, score, retry } = useGame(bridge, wanted, gameId, key);
   const account = wanted ?? id;
   const head = <PageHead icon={<Icon name="recap" size={22} />} title={t("recap.title")} subtitle={t("page.recap.sub")} />;
 
@@ -239,6 +248,10 @@ export default function Recap({ state, catalog, onSearch, onNavigate }: TabProps
                 }),
           )}
         {!recap && which(t("recap.customAbsent"))}
+        {/* Jamais pendant la sélection ni la partie suivante : après la partie seulement. */}
+        {recent && account && state?.phase !== "champSelect" && state?.phase !== "inProgress" && (
+          <Progress key={idText(account)} {...recent} account={idText(account)} catalog={catalog} />
+        )}
         <MatchDetail
           key={last.match.matchId}
           open={last}
