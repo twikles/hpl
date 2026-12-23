@@ -8,11 +8,12 @@ use hpl_server::ddragon::DDragon;
 use hpl_server::http::{router_with, AppDeps, StatsService};
 use hpl_server::live::LiveService;
 use hpl_server::player::service::{run_lp_refresher, PlayerService};
+use hpl_server::pros::Roster;
 use hpl_server::riot::client::RiotClient;
 use hpl_server::riot::rate_limiter::{Priority, RateLimiter};
 use hpl_server::season::{run_importer, Season, SeasonSettings};
 use hpl_server::shutdown::run_bounded;
-use hpl_shared::CrawlerStatus;
+use hpl_shared::{CrawlerStatus, Region};
 use tokio::task::JoinHandle;
 use tokio_util::sync::CancellationToken;
 use tracing::Instrument;
@@ -145,6 +146,7 @@ fn start_region(
     cfg: Config,
     repo: Arc<Repo>,
     ddragon: Arc<DDragon>,
+    roster: Arc<Roster>,
     cancel: &CancellationToken,
 ) -> (AppDeps, Vec<JoinHandle<()>>) {
     let span = tracing::Span::current();
@@ -183,6 +185,16 @@ fn start_region(
         let status = crawler.status_handle();
         crawl_counters = crawler.counters_handle();
         tasks.push(spawn(Box::pin(crawler.run(cancel.clone()))));
+        // Pro players' games: a fixed small share of this region's budget.
+        if cfg.pro_builds_enabled {
+            tasks.push(spawn(Box::pin(hpl_server::pros::run(
+                RiotClient::new(&cfg, limiter.clone()),
+                repo.clone(),
+                roster,
+                Region::parse(&cfg.platform).unwrap_or_default(),
+                cancel.clone(),
+            ))));
+        }
         status
     } else {
         tracing::info!("crawler désactivé");
@@ -274,7 +286,8 @@ async fn serve() {
     let port = cfg.port;
     // Korea is optional: if its database cannot be used, EUW still starts.
     let korea_cfg = cfg.korea();
-    let (euw, mut tasks) = start_region(cfg, repo, ddragon.clone(), &cancel);
+    let roster = Arc::new(Roster::embedded(cfg.pro_candidates));
+    let (euw, mut tasks) = start_region(cfg, repo, ddragon.clone(), roster.clone(), &cancel);
     let korea = korea_cfg.and_then(|kr| {
         let lock = admin::lock_db(&kr.db_path);
         let opened = lock.and_then(|lock| {
@@ -285,7 +298,8 @@ async fn serve() {
             Ok((repo, lock)) => {
                 let _region = tracing::info_span!("region", name = "kr").entered();
                 tracing::info!("Corée servie, base {}", kr.db_path);
-                let (deps, more) = start_region(kr, Arc::new(repo), ddragon.clone(), &cancel);
+                let (deps, more) =
+                    start_region(kr, Arc::new(repo), ddragon.clone(), roster.clone(), &cancel);
                 tasks.extend(more);
                 Some((deps, lock))
             }

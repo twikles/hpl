@@ -39,6 +39,11 @@ pub struct Config {
     /// Its own database (`KR_DB_PATH`, default `-kr` beside `DB_PATH`).
     pub kr_db_path: String,
     pub port: u16,
+    /// Collection of pro players' games (`PRO_BUILDS_ENABLED`, default true;
+    /// never without the region's crawler).
+    pub pro_builds_enabled: bool,
+    /// Also try the accounts whose tag is guessed (`PRO_CANDIDATES`).
+    pub pro_candidates: bool,
     pub access_keys: Vec<String>,
     pub min_games: u32,
     pub rate_limits: Vec<Limit>,
@@ -75,6 +80,8 @@ impl std::fmt::Debug for Config {
             .field("kr_enabled", &self.kr_enabled)
             .field("kr_crawler_enabled", &self.kr_crawler_enabled)
             .field("kr_db_path", &self.kr_db_path)
+            .field("pro_builds_enabled", &self.pro_builds_enabled)
+            .field("pro_candidates", &self.pro_candidates)
             .field("port", &self.port)
             .field(
                 "access_keys",
@@ -246,6 +253,8 @@ impl Config {
             kr_enabled: boolean(env, "KR_ENABLED", true)?,
             kr_crawler_enabled: boolean(env, "KR_CRAWLER_ENABLED", true)?,
             kr_db_path: text(env, "KR_DB_PATH", &beside(&db_path)),
+            pro_builds_enabled: boolean(env, "PRO_BUILDS_ENABLED", true)?,
+            pro_candidates: boolean(env, "PRO_CANDIDATES", true)?,
             riot_api_key,
             platform: text(env, "PLATFORM", "euw1"),
             regional: text(env, "REGIONAL", "europe"),
@@ -483,5 +492,13 @@ mod tests {
             .is_none());
         // The same database twice would mix the two regions.
         assert!(cfg(&[("KR_DB_PATH", "/data/hpl.db")]).korea().is_none());
+    }
+
+    #[test]
+    fn pro_builds_and_guessed_accounts_can_be_turned_off() {
+        let on = cfg(&[]);
+        assert!(on.pro_builds_enabled && on.pro_candidates);
+        let off = cfg(&[("PRO_BUILDS_ENABLED", "false"), ("PRO_CANDIDATES", "false")]);
+        assert!(!off.pro_builds_enabled && !off.pro_candidates);
     }
 }

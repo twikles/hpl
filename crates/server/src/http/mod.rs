@@ -9,6 +9,7 @@ mod meta;
 mod modes;
 mod open;
 mod player;
+mod pros;
 mod region;
 mod season;
 mod stats;
@@ -23,7 +24,7 @@ use axum::http::StatusCode;
 use axum::middleware::{self, Next};
 use axum::response::{IntoResponse, Response};
 use axum::routing::get;
-use axum::{Json, Router};
+use axum::{Extension, Json, Router};
 use hpl_shared::{CrawlerStatus, API_KEY_HEADER};
 use serde_json::json;
 
@@ -98,8 +99,10 @@ pub fn router_with(deps: AppDeps, korea: Option<AppDeps>) -> Router {
     });
     // The same routes without the outer checks: those run once, before the
     // region is chosen, so keyless callers have one budget for both regions.
-    let korea = korea.map(|k| routes().with_state(k));
+    let pros = pros::Pros::new(&deps, korea.as_ref());
+    let korea = korea.map(|k| routes().layer(Extension(pros.clone())).with_state(k));
     let v1 = routes()
+        .layer(Extension(pros))
         .route_layer(middleware::from_fn_with_state(korea, region::switch))
         .route_layer(middleware::from_fn_with_state(
             (deps.clone(), gates),
@@ -127,6 +130,7 @@ fn routes() -> Router<AppDeps> {
         .merge(player::routes())
         .merge(season::routes())
         .merge(studio::routes())
+        .merge(pros::routes())
 }
 
 /// Equality that takes the same time whatever the position of the first
