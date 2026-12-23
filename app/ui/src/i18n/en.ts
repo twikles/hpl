@@ -1592,4 +1592,12 @@ export const en: Record<keyof typeof fr, string> = {
   "sheet.tag.Marksman": "Marksman",
   "sheet.tag.Support": "Support",
   "sheet.tag.Tank": "Tank",
+  "accounts.all": "All my accounts",
+  "accounts.load": "Load my accounts",
+  "accounts.account": "Account",
+  "accounts.solo": "Solo/duo",
+  "accounts.flex": "Flex",
+  "accounts.games": "Recent games",
+  "accounts.winRate": "Win rate",
+  "accounts.total": "Total",
 };

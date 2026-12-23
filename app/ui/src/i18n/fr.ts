@@ -1610,4 +1610,12 @@ export const fr = {
   "sheet.tag.Marksman": "Tireur",
   "sheet.tag.Support": "Support",
   "sheet.tag.Tank": "Tank",
+  "accounts.all": "Tous mes comptes",
+  "accounts.load": "Charger mes comptes",
+  "accounts.account": "Compte",
+  "accounts.solo": "Solo/duo",
+  "accounts.flex": "Flex",
+  "accounts.games": "Dernières parties",
+  "accounts.winRate": "Winrate",
+  "accounts.total": "Total",
 } as const;
