@@ -1,3 +1,5 @@
+import type { ChampionSummary } from "../generated/ChampionSummary";
+import type { CounterAdvice } from "../generated/CounterAdvice";
 import { invoke } from "@tauri-apps/api/core";
 import type { Ability } from "../generated/Ability";
 import type { ChampionDetails } from "../generated/ChampionDetails";
@@ -53,6 +55,8 @@ export interface MetaBridge {
   getChampionPatches(championId: number, role: string | null, tier: string | null, max: string | null): Promise<ChampionTrend>;
   /** Duels de voie du champion (`GET /v1/champion/{id}/matchups`) ; rejette `not_found` sans données. */
   getChampionMatchups(championId: number, role: string | null, tier: string | null, max: string | null): Promise<MatchupsResponse>;
+  /** Contres à montrer pendant la sélection contre `opponentId` ; `recent` : champions des parties récentes. Ne choisit et n'importe rien. */
+  getCounters(opponentId: number, role: string, tier: string | null, max: string | null, recent: ChampionSummary[]): Promise<CounterAdvice>;
   /** Moyennes du champion (`GET /v1/champion/{id}/averages`) ; `role` `null` = le plus joué. `lowData` sur petit échantillon. Rejette `not_found` sans données, `server` si le serveur est trop ancien pour cette route. */
   getChampionAverages(championId: number, role: string | null, tier: string | null, max: string | null): Promise<RankAverages>;
 }
@@ -78,6 +82,7 @@ export const metaBridge: MetaBridge = {
     invoke<ChampionTrend>("get_champion_patches", { championId, role, tier, max }),
   getChampionMatchups: (championId, role, tier, max) =>
     invoke<MatchupsResponse>("get_champion_matchups", { championId, role, tier, max }),
+  getCounters: (opponentId, role, tier, max, recent) => invoke<CounterAdvice>("get_counters", { opponentId, role, tier, max, recent }),
   getChampionAverages: (championId, role, tier, max) =>
     invoke<RankAverages>("get_champion_averages", { championId, role, tier, max }),
 };

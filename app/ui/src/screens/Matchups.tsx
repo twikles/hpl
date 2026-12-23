@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { useBridge } from "../bridge";
-import { edge } from "../components/champion/Matchups";
+import { edge, tooFew } from "../components/champion/Matchups";
 import GameIcon from "../components/GameIcon";
 import Icon from "../components/Icon";
 import ChampionPicker from "../components/matchups/ChampionPicker";
@@ -161,7 +161,7 @@ export default function Matchups({ state, catalog, championId, onMatchups }: Tab
             ))}
           </ul>
         ) : (
-          theirs === null && <p className="muted mu-note">{t("matchups.none")}</p>
+          theirs === null && <p className="muted mu-note">{tooFew(duels.games)}</p>
         )}
       </>
     );

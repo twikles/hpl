@@ -4,6 +4,7 @@ import Icon from "../components/Icon";
 import EmptyBox from "../components/page/EmptyBox";
 import PageHead from "../components/page/PageHead";
 import Builds from "../components/selection/Builds";
+import Counters from "../components/selection/Counters";
 import ImportBar from "../components/selection/ImportBar";
 import Loadout from "../components/selection/Loadout";
 import Runes from "../components/selection/Runes";
@@ -13,6 +14,7 @@ import type { Ability } from "../generated/Ability";
 import type { BuildChoice } from "../generated/BuildChoice";
 import type { ChampionDetails } from "../generated/ChampionDetails";
 import type { ChampionStats } from "../generated/ChampionStats";
+import type { ChampionSummary } from "../generated/ChampionSummary";
 import type { Settings } from "../generated/Settings";
 import { t } from "../i18n";
 import { useFadeOnChange } from "../motion";
@@ -28,6 +30,10 @@ function chosen(stats: ChampionStats, choice: BuildChoice): ChampionStats {
   };
 }
 
+/** Files sans voie : ARAM et variantes, URF, modes tournants, Arena. */
+const LANELESS = new Set([100, 450, 720, 900, 920, 1020, 1300, 1400, 1700, 1710, 1900, 2400]);
+const NO_CHAMPIONS: ChampionSummary[] = [];
+
 const LAST_KEY = "hpl.lastSelection";
 
 function readLast(): { id: number; name: string } | null {
@@ -39,7 +45,7 @@ function readLast(): { id: number; name: string } | null {
   }
 }
 
-export default function Selection({ state, catalog, onNavigate, onChampion }: TabProps) {
+export default function Selection({ state, player, catalog, onNavigate, onChampion }: TabProps) {
   const bridge = useBridge();
   const [settings, setSettings] = useState<Settings | null>(null);
   const [importing, setImporting] = useState(false);
@@ -165,6 +171,22 @@ export default function Selection({ state, catalog, onNavigate, onChampion }: Ta
 
   const stats = state.stats ? chosen(state.stats, state.buildChoice) : null;
   const selection = state.selection;
+  const me = draft?.allies.find((p) => p.me);
+  const lane = state.role ?? selection?.role ?? me?.role ?? state.stats?.role ?? null;
+  // Sans voie (ARAM, Arena, URF…), le bloc des contres n'a pas de sens.
+  const counters = draft && !(state.queueId !== null && LANELESS.has(state.queueId)) && (
+    <Counters
+      draft={draft}
+      catalog={catalog}
+      entries={entries}
+      lane={lane}
+      tier={tier}
+      max={max}
+      recent={player.profile?.topChampions ?? NO_CHAMPIONS}
+      mine={selection?.locked ? selection.championId : null}
+      onOpen={onChampion}
+    />
+  );
 
   return (
     <main className="page selection">
@@ -176,6 +198,7 @@ export default function Selection({ state, catalog, onNavigate, onChampion }: Ta
           state={state}
           selection={selection}
           catalog={catalog}
+          counters={counters}
           onRole={(r) => {
             bridge.setRole(r).catch((err: unknown) => console.error("set_role", err));
           }}
