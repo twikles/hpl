@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { useBridge } from "../bridge";
+import { isTransient, useRetry } from "../retry";
 import { edge, isAllRanks, stepNote, tooFew } from "../components/champion/Matchups";
 import GameIcon from "../components/GameIcon";
 import Icon from "../components/Icon";
@@ -25,21 +26,33 @@ function useDuels(championId: number | null, role: Role | null, tier: string | n
   const bridge = useBridge();
   const [value, setValue] = useState<{ key: string; data: MatchupsResponse | null | "failed" }>();
   const [attempt, setAttempt] = useState(0);
+  const [failure, setFailure] = useState<unknown>(null);
+  const [asking, setAsking] = useState(false);
+  const [tick] = useRetry(asking ? "pending" : isTransient(failure) ? "transient" : "done");
   const key = `${championId}/${role}/${tier}/${max}/${attempt}`;
   useEffect(() => {
     if (championId === null || tier === null) return;
     let alive = true;
+    setAsking(true);
     bridge
       .getChampionMatchups(championId, role, tier, max, true)
-      .then((data) => alive && setValue({ key, data }))
+      .then((data) => {
+        if (!alive) return;
+        setFailure(null);
+        setValue({ key, data });
+        setAsking(false);
+      })
       .catch((err: unknown) => {
         console.error("get_champion_matchups", err);
-        if (alive) setValue({ key, data: err === "not_found" ? null : "failed" });
+        if (!alive) return;
+        setFailure(err);
+        setValue({ key, data: err === "not_found" ? null : "failed" });
+        setAsking(false);
       });
     return () => {
       alive = false;
     };
-  }, [bridge, key]);
+  }, [bridge, key, tick]);
   return { duels: value && value.key === key ? value.data : undefined, retry: () => setAttempt((n) => n + 1) };
 }
 

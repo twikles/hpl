@@ -4,7 +4,7 @@ import Glider from "../components/Glider";
 import Select from "../components/Select";
 import { RANK_OPTIONS } from "../components/rank-options";
 import Icon from "../components/Icon";
-import { useEffect, useMemo, useState, type CSSProperties } from "react";
+import { useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import { useBridge } from "../bridge";
 import EmptyBox from "../components/page/EmptyBox";
 import PageHead from "../components/page/PageHead";
@@ -21,7 +21,7 @@ import type { Role } from "../generated/Role";
 import type { TierListResponse } from "../generated/TierListResponse";
 import { count, ROLE_BUTTONS, ROLE_LABEL, bracketTag } from "../format";
 import { t, dateFormat } from "../i18n";
-import { isTransient } from "../retry";
+import { isTransient, useRetry } from "../retry";
 import { championName, profileErrorText } from "../profile-format";
 import type { TabProps, TierTab } from "../tabs";
 
@@ -49,9 +49,16 @@ export default function TierList({ state, catalog, onSettings, onChampion, tierT
   const tier = bracket ?? state?.bracket ?? null;
   const max = bracket ? null : (state?.bracketMax ?? null);
 
+  const [asking, setAsking] = useState(false);
+  const [tick] = useRetry(asking ? "pending" : load.status === "failed" && isTransient(load.err) ? "transient" : "done");
+  // Relance automatique : l'erreur reste à l'écran en attendant la réponse.
+  const lastTick = useRef(tick);
+
   useEffect(() => {
     if (!ready) return;
     let alive = true;
+    const retrying = lastTick.current !== tick;
+    lastTick.current = tick;
     // Le 5e paramètre n'est passé que coché : les autres écrans gardent l'appel simple.
     const query: Parameters<typeof bridge.getTierlist> = days ? [null, tier, max, null, offMeta, days] : offMeta ? [null, tier, max, patch, true] : [null, tier, max, patch];
     const show = (data: TierListResponse) => {
@@ -65,20 +72,25 @@ export default function TierList({ state, catalog, onSettings, onChampion, tierT
     // La dernière réponse s'affiche pendant qu'on redemande.
     const kept = bridge.peek?.("getTierlist", ...query);
     if (kept) show(kept);
-    else setLoad({ status: "loading" });
+    else if (!retrying) setLoad({ status: "loading" });
+    setAsking(true);
     bridge
       .getTierlist(...query)
       .then((data) => {
-        if (alive) show(data);
+        if (!alive) return;
+        setAsking(false);
+        show(data);
       })
       .catch((err: unknown) => {
         console.error("get_tierlist", err);
-        if (alive && !(kept && isTransient(err))) setLoad({ status: "failed", err });
+        if (!alive) return;
+        setAsking(false);
+        if (!(kept && isTransient(err))) setLoad({ status: "failed", err });
       });
     return () => {
       alive = false;
     };
-  }, [bridge, ready, tier, max, patch, nonce, offMeta, days]);
+  }, [bridge, ready, tier, max, patch, nonce, offMeta, days, tick]);
 
   const data = load.status === "ready" ? load.data : null;
   const asked = load.status === "ready" ? load.asked : null;

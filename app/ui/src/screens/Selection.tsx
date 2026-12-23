@@ -58,6 +58,7 @@ function readLast(): { id: number; name: string; role?: Role } | null {
 export default function Selection({ state, player, catalog, onNavigate, onChampion }: TabProps) {
   const bridge = useBridge();
   const [settings, setSettings] = useState<Settings | null>(null);
+  const [refused, setRefused] = useState(false);
   const [importing, setImporting] = useState(false);
   const [importFailed, setImportFailed] = useState(false);
   const [kit, setKit] = useState<Ability[]>([]);
@@ -175,14 +176,20 @@ export default function Selection({ state, player, catalog, onNavigate, onChampi
       })
       .finally(() => setImporting(false));
   };
+  /** Demande au cœur : son échec est dit, pas seulement écrit dans le journal. */
+  const ask = (what: string, run: () => Promise<unknown>, undo?: () => void) => {
+    setRefused(false);
+    run().catch((err: unknown) => {
+      console.error(what, err);
+      setRefused(true);
+      undo?.();
+    });
+  };
   const save = (changes: Partial<Settings>) => {
     if (!settings) return;
     const next = { ...settings, ...changes };
     setSettings(next);
-    bridge.setSettings(next).catch((err: unknown) => {
-      console.error("set_settings", err);
-      setSettings(settings);
-    });
+    ask("set_settings", () => bridge.setSettings(next), () => setSettings(settings));
   };
 
   const stats = state.stats ? chosen(state.stats, state.buildChoice) : null;
@@ -231,6 +238,11 @@ export default function Selection({ state, player, catalog, onNavigate, onChampi
     <main className="page selection">
       {/* Pas de bandeau de titre ici : toute la hauteur sert à la sélection. */}
       <h1 className="sr-only">{t("tab.selection")}</h1>
+      {refused && (
+        <p className="page-warn" role="alert">
+          {t("draft.actionFailed")}
+        </p>
+      )}
       <div className={choosing ? "sx-root choosing" : "sx-root"}>
         {draft && <Teams draft={draft} catalog={catalog} entries={entries} loading={loading} axesOf={axesOf} />}
         {choosing ? (
@@ -261,10 +273,10 @@ export default function Selection({ state, player, catalog, onNavigate, onChampi
               versus={versus}
               pros={selection && selection.championId > 0 && <ProBuilds championId={selection.championId} role={lane} catalog={catalog} compact />}
               onRole={(r) => {
-                bridge.setRole(r).catch((err: unknown) => console.error("set_role", err));
+                ask("set_role", () => bridge.setRole(r));
               }}
               onChoose={(runes, core) => {
-                bridge.chooseBuild(runes, core).catch((err: unknown) => console.error("choose_build", err));
+                ask("choose_build", () => bridge.chooseBuild(runes, core));
               }}
             />
             {noBuild ? (
