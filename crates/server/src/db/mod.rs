@@ -22,6 +22,7 @@ mod pairs_rows;
 mod patch_stats;
 #[cfg(test)]
 mod pool_tests;
+mod pros;
 mod season;
 mod souls;
 mod studio;
@@ -40,6 +41,7 @@ pub use matchups_rows::{CounterCount, DuelCount};
 pub use modes::{ModeChoiceRow, ModePickRow};
 pub use otp::ApexCount;
 pub use pairs_rows::{DayCount, PairCount};
+pub use pros::{ProAccount, ProGameRow, ProState};
 pub use season::{FollowRules, JobTimes, SeasonJob, SeasonProgress, SeasonSlot};
 pub use souls::SoulRow;
 pub use studio::StudioSum;
