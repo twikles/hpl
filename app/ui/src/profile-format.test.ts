@@ -1,3 +1,4 @@
+import { sampleCatalog } from "./fixtures";
 import { describe, expect, it } from "vitest";
 import {
   championName,
@@ -83,5 +84,13 @@ describe("messages d'erreur", () => {
     expect(profileErrorText("riot_unavailable")).toContain("API Riot");
     expect(profileErrorText("riot_unavailable")).not.toContain("mettre à jour");
     expect(profileErrorText("unreachable")).toContain("injoignable");
+  });
+});
+
+describe("championName", () => {
+  it("n'affiche pas d'identifiant brut tant que le catalogue n'est pas là", () => {
+    expect(championName(null, 103, "")).toBe("…");
+    expect(championName({ ...sampleCatalog(), version: "" , championNames: {} }, 103, "")).toBe("…");
+    expect(championName(sampleCatalog(), 999_999, "")).toBe("#999999");
   });
 });

@@ -157,6 +157,7 @@ where
         retries: 0,
         generation: 0,
         importing: false,
+        importing_for: 0,
         import_now_queued: false,
         imported: HashSet::new(),
         session: None,
@@ -232,6 +233,8 @@ struct Orchestrator<S, I, R> {
     /// dropped.
     generation: u64,
     importing: bool,
+    /// Champion the running (or last) import writes.
+    importing_for: u32,
     /// An `ImportNow` arrived while an import was running.
     import_now_queued: bool,
     /// Auto-import keys (see [`import_key`]) already imported.
@@ -662,12 +665,13 @@ where
             return;
         };
         self.imported.insert(key);
-        let name = self.data.champion_name(stats.champion_id);
+        let name = self.data.known_champion_name(stats.champion_id);
         let settings = self.settings();
         let (flash, parts) = (settings.flash_key, settings.import_parts());
         let importer = (self.importer_for)(client);
         let tx = self.import_tx.clone();
         self.importing = true;
+        self.importing_for = stats.champion_id;
         tokio::spawn(async move {
             let result = importer.import_all(&stats, &name, flash, parts).await;
             let _ = tx.send(result);
@@ -676,10 +680,15 @@ where
 
     fn on_imported(&mut self, result: ImportResult) {
         self.importing = false;
-        self.app.last_import = Some(LastImport {
-            at_ms: now_ms(),
-            result,
-        });
+        // A slow import may end after the champion changed: its result says
+        // nothing about the one now shown.
+        let shown = self.app.selection.as_ref().map(|s| s.champion_id);
+        if shown.is_none_or(|c| c == self.importing_for) {
+            self.app.last_import = Some(LastImport {
+                at_ms: now_ms(),
+                result,
+            });
+        }
         if std::mem::take(&mut self.import_now_queued) {
             self.import_now();
         } else {
@@ -882,6 +891,8 @@ mod tests {
                 spells: PartResult::Ok,
                 items: PartResult::Error,
                 runes_error: None,
+                spells_error: None,
+                items_error: None,
             }
         }
     }
@@ -1400,6 +1411,31 @@ mod tests {
         settle().await;
         assert!(h.rec.imports().is_empty());
         assert!(h.now().last_import.is_none());
+    }
+
+    /// A slow import ends after the champion changed: its result belongs to
+    /// the previous one and is not shown.
+    #[tokio::test(start_paused = true)]
+    async fn a_late_import_result_is_not_shown_for_the_next_champion() {
+        let h = H::new(true);
+        h.rec.delay_ms.store(2_000, Ordering::SeqCst);
+        h.connect().await;
+        h.session(103, true).await;
+        tokio::time::sleep(Duration::from_millis(1_000)).await;
+        assert_eq!(h.rec.imports().len(), 1);
+        h.session(222, false).await;
+        tokio::time::sleep(Duration::from_millis(3_000)).await;
+        assert_eq!(h.now().last_import, None);
+    }
+
+    /// Names not loaded yet: nothing made of a raw id is written in the client.
+    #[tokio::test(start_paused = true)]
+    async fn an_import_without_names_puts_no_raw_id_in_the_client() {
+        let h = H::with_data(true, StaticData::default());
+        h.connect().await;
+        h.session(103, true).await;
+        tokio::time::sleep(Duration::from_millis(1_000)).await;
+        assert_eq!(h.rec.imports()[0].2, "");
     }
 
     #[tokio::test(start_paused = true)]
