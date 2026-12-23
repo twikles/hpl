@@ -28,4 +28,3 @@ html.ov-root #root {
   border: 1px solid var(--line2);
   background: var(--cell);
 }
-.ov-counters .ov-icon { border-color: rgba(240, 165, 165, 0.75); }

@@ -1,111 +1,10 @@
-//! What the overlay shows. Pure: build from the server's stats, counters from
-//! simple rules on the enemy champions (a guide, not a computed optimum).
+//! What the overlay shows: the server's build for the champion and role being
+//! played, known before the game. Nothing is drawn from the game itself (Riot:
+//! no conclusion drawn during gameplay, no decision dictated).
 
-use crate::live_game::{LiveGame, LivePlayer};
+use crate::live_game::LiveGame;
 use crate::static_data::StaticData;
-use hpl_shared::{ChampionStats, OverlayCounter, OverlayItem, OverlayState};
-
-/// Champions whose healing is a large part of their kit.
-const HEALERS: [&str; 12] = [
-    "Aatrox",
-    "Briar",
-    "DrMundo",
-    "Fiddlesticks",
-    "Illaoi",
-    "Sona",
-    "Soraka",
-    "Swain",
-    "Sylas",
-    "Vladimir",
-    "Warwick",
-    "Yuumi",
-];
-/// Champions with a lot of hard crowd control.
-const CONTROLLERS: [&str; 14] = [
-    "Alistar",
-    "Amumu",
-    "Ashe",
-    "Leona",
-    "Lissandra",
-    "Malzahar",
-    "Maokai",
-    "Morgana",
-    "Nautilus",
-    "Rell",
-    "Sejuani",
-    "Skarner",
-    "Thresh",
-    "Zac",
-];
-const MAX_COUNTERS: usize = 5;
-
-#[derive(Clone, Copy, PartialEq, Eq, Debug)]
-enum Kind {
-    Physical,
-    Magic,
-    Tank,
-}
-
-fn kind(data: &StaticData, p: &LivePlayer) -> Option<Kind> {
-    let profile = data.champion_profile(data.champion_id_by_key(&p.champion_key)?)?;
-    Some(if profile.tags.first().is_some_and(|t| t == "Tank") {
-        Kind::Tank
-    } else if profile.magic > profile.attack {
-        Kind::Magic
-    } else {
-        Kind::Physical
-    })
-}
-
-/// `(item id, reason)`, most important first.
-fn counter_ids(game: &LiveGame, data: &StaticData) -> Vec<(u32, String)> {
-    let mine = kind(data, &game.me).unwrap_or(Kind::Physical);
-    let count = |f: &dyn Fn(&LivePlayer) -> bool| game.enemies.iter().filter(|p| f(p)).count();
-    let listed = |list: &[&str], p: &LivePlayer| {
-        list.iter().any(|k| k.eq_ignore_ascii_case(&p.champion_key))
-    };
-    let healers = count(&|p| listed(&HEALERS, p));
-    let physical = count(&|p| kind(data, p) == Some(Kind::Physical));
-    let magic = count(&|p| kind(data, p) == Some(Kind::Magic));
-    let tanks = count(&|p| kind(data, p) == Some(Kind::Tank));
-    let control = count(&|p| listed(&CONTROLLERS, p));
-    let by = |physical_id, magic_id, tank_id| match mine {
-        Kind::Physical => physical_id,
-        Kind::Magic => magic_id,
-        Kind::Tank => tank_id,
-    };
-
-    let mut out = Vec::new();
-    if healers > 0 {
-        out.push((
-            by(3033, 3165, 3075),
-            format!("Anti-soin : {healers} soigneur(s) en face"),
-        ));
-    }
-    if tanks >= 2 && mine != Kind::Tank {
-        out.push((
-            by(3036, 3135, 0),
-            format!("Pénétration : {tanks} tanks en face"),
-        ));
-    }
-    if physical >= 3 {
-        let reason = format!("{physical} adversaires physiques");
-        out.push((by(6333, 3157, 3143), reason.clone()));
-        out.push((3047, reason));
-    }
-    if magic >= 3 {
-        let reason = format!("{magic} adversaires magiques");
-        out.push((by(3156, 3102, 4401), reason.clone()));
-        out.push((3111, reason));
-    }
-    if control >= 2 {
-        out.push((
-            3111,
-            format!("Ténacité : {control} champions à gros contrôles"),
-        ));
-    }
-    out
-}
+use hpl_shared::{ChampionStats, OverlayItem, OverlayState};
 
 /// Items Data Dragon does not know are left out.
 pub fn overlay_state(
@@ -122,14 +21,6 @@ pub fn overlay_state(
             gold: data.item_price(id),
         })
     };
-    let mut counters: Vec<OverlayCounter> = Vec::new();
-    for (id, reason) in counter_ids(game, data) {
-        if counters.len() < MAX_COUNTERS && counters.iter().all(|c| c.item.id != id) {
-            if let Some(item) = item(id) {
-                counters.push(OverlayCounter { item, reason });
-            }
-        }
-    }
     let build: Vec<OverlayItem> = stats
         .map(|s| {
             s.boots
@@ -155,13 +46,13 @@ pub fn overlay_state(
             })
             .unwrap_or_default(),
         build,
-        counters,
     }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::live_game::LivePlayer;
     use serde_json::{json, Value};
 
     fn data() -> StaticData {
@@ -207,26 +98,21 @@ mod tests {
         }
     }
 
+    /// Riot: nothing drawn from the running game, no decision dictated. The
+    /// overlay carries the build known before the game, and nothing else.
     #[test]
-    fn counters_healing_then_physical_damage() {
-        let game = game(
+    fn the_overlay_only_carries_static_data() {
+        let mut g = game(
             player("Caitlyn", &[3047]),
             ["Soraka", "Zed", "Darius", "Jinx"]
                 .map(|k| player(k, &[]))
                 .to_vec(),
         );
-        let o = overlay_state(&game, &data(), None);
-        let ids: Vec<u32> = o.counters.iter().map(|c| c.item.id).collect();
-        assert_eq!(ids, [3033, 6333, 3047]);
-        assert!(o.build.is_empty());
-    }
-
-    #[test]
-    fn no_counter_without_a_threat_or_without_item_data() {
-        let game = game(player("Caitlyn", &[]), vec![player("Jinx", &[])]);
-        assert!(overlay_state(&game, &data(), None).counters.is_empty());
-        let empty = StaticData::default();
-        assert!(overlay_state(&game, &empty, None).counters.is_empty());
+        g.my_gold = 5000;
+        let v = serde_json::to_value(overlay_state(&g, &data(), None)).unwrap();
+        let mut keys: Vec<&String> = v.as_object().unwrap().keys().collect();
+        keys.sort();
+        assert_eq!(keys, ["build", "championName", "start"]);
     }
 
     fn priced() -> StaticData {

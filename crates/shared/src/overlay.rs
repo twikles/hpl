@@ -1,4 +1,5 @@
-//! Contenu de l'overlay en jeu (objets à prendre et contres).
+//! Contenu de l'overlay en jeu : le build connu avant la partie, rien de plus
+//! (règles Riot : ni conclusion tirée de la partie, ni décision dictée).
 
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
@@ -14,14 +15,6 @@ pub struct OverlayItem {
     pub gold: u32,
 }
 
-#[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Eq, TS)]
-#[serde(rename_all = "camelCase")]
-#[ts(export, export_to = "../../../app/ui/src/generated/")]
-pub struct OverlayCounter {
-    pub item: OverlayItem,
-    pub reason: String,
-}
-
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Eq, Default, TS)]
 #[serde(rename_all = "camelCase")]
 #[ts(export, export_to = "../../../app/ui/src/generated/")]
@@ -30,5 +23,4 @@ pub struct OverlayState {
     /// Objets de départ, puis cœur et bottes, d'après les stats du serveur.
     pub start: Vec<OverlayItem>,
     pub build: Vec<OverlayItem>,
-    pub counters: Vec<OverlayCounter>,
 }
