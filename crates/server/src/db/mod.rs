@@ -54,6 +54,8 @@ pub type Result<T> = std::result::Result<T, DbError>;
 const READERS: usize = 4;
 /// Size the write-ahead log is cut back to after a checkpoint.
 const WAL_KEPT_BYTES: i64 = 64 * 1024 * 1024;
+/// How much of the file a reader maps (measured in `pool_tests.rs`).
+const MMAP_BYTES: i64 = 1536 * 1024 * 1024;
 
 pub struct Repo {
     conn: Mutex<Connection>,
@@ -144,6 +146,7 @@ impl Repo {
         for _ in 0..READERS {
             let reader = Connection::open(path)?;
             reader.execute_batch("PRAGMA query_only = ON")?;
+            reader.query_row(&format!("PRAGMA mmap_size = {MMAP_BYTES}"), [], |_| Ok(()))?;
             self.readers.push(Mutex::new(reader));
         }
         Ok(())
