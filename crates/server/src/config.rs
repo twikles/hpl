@@ -313,7 +313,7 @@ impl Config {
                 riot_per_2min: number(env, "ANON_RIOT_CALLS_PER_2MIN", 50)?,
                 new_tracked_per_day: number(env, "ANON_NEW_TRACKED_PER_DAY", 20)?,
                 new_seasons_per_day: number(env, "ANON_NEW_SEASONS_PER_DAY", 10)?,
-                cancels_per_day: number(env, "ANON_CANCELS_PER_DAY", 5)?,
+                cancels_per_day: number(env, "ANON_CANCELS_PER_DAY", 0)?,
             },
             crawler_enabled: boolean(env, "CRAWLER_ENABLED", true)?,
             max_pages_per_division: number(env, "MAX_PAGES_PER_DIVISION", 10)?,
