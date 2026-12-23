@@ -13,6 +13,7 @@ use std::fs::File;
 
 use hpl_shared::RiotId;
 
+use crate::config::Config;
 use crate::db::{ForgetReport, Repo};
 use crate::riot::client::{PlayerApi, RiotError};
 
@@ -158,6 +159,17 @@ pub fn lock_db(db_path: &str) -> Result<Option<File>, String> {
     Ok(Some(file))
 }
 
+/// Every database an erasure must reach: the main one, then Korea's if it is
+/// served or was before (its file is still there).
+pub fn databases(cfg: &Config) -> Vec<String> {
+    let mut paths = vec![cfg.db_path.clone()];
+    let korea = &cfg.kr_db_path;
+    if *korea != cfg.db_path && (cfg.korea().is_some() || std::path::Path::new(korea).exists()) {
+        paths.push(korea.clone());
+    }
+    paths
+}
+
 pub fn forget(repo: &Repo, puuid: &str) -> Result<ForgetReport, String> {
     let report = repo.forget_puuid(puuid).map_err(|e| e.to_string())?;
     // Return the freed pages; a failure here only leaves the file larger.
@@ -265,5 +277,29 @@ mod tests {
             Some(Ok(Command::PurgeAll))
         );
         assert!(matches!(parse(&args(&["purge-all"])), Some(Err(_))));
+    }
+
+    #[test]
+    fn erasures_reach_korea_even_after_it_was_turned_off() {
+        let dir = tempfile::tempdir().unwrap();
+        let main = dir.path().join("hpl.db").to_str().unwrap().to_string();
+        let korea = dir.path().join("hpl-kr.db").to_str().unwrap().to_string();
+        let cfg = |enabled: &str| {
+            Config::from_env_map(&std::collections::HashMap::from(
+                [
+                    ("RIOT_API_KEY", "k"),
+                    ("DB_PATH", main.as_str()),
+                    ("KR_ENABLED", enabled),
+                ]
+                .map(|(k, v)| (k.to_string(), v.to_string())),
+            ))
+            .unwrap()
+        };
+        // Served: listed even before its first start.
+        assert_eq!(databases(&cfg("true")), [main.clone(), korea.clone()]);
+        // Never there and not served: nothing is created for it.
+        assert_eq!(databases(&cfg("false")), std::slice::from_ref(&main));
+        std::fs::write(&korea, b"").unwrap();
+        assert_eq!(databases(&cfg("false")), [main.clone(), korea.clone()]);
     }
 }
