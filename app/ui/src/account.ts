@@ -111,6 +111,7 @@ export function useAccountsSource(bridge: Bridge, refreshKey: string): Accounts 
         apply(await bridge.setActiveAccount(id.gameName, id.tagLine));
       } catch (err) {
         console.error("set_active_account", err);
+        setError(profileErrorText(err));
       }
     },
     [bridge, apply],
@@ -139,10 +140,17 @@ export function useAccountsSource(bridge: Bridge, refreshKey: string): Accounts 
         if (gone?.puuid && !next.accounts.some((a) => a.puuid === gone.puuid)) void forgetSeason(bridge, gone.puuid);
       } catch (err) {
         console.error("remove_account", err);
+        setError(profileErrorText(err));
       }
     },
     [bridge, apply],
   );
+
+  // Un échec concerne la boîte où il est arrivé : la refermer l'efface.
+  const openPicker = useCallback((open: boolean) => {
+    if (!open) setError("");
+    setPickerOpen(open);
+  }, []);
 
   const [played, setPlayed] = useState(0);
   const refresh = useCallback(() => {
@@ -151,7 +159,7 @@ export function useAccountsSource(bridge: Bridge, refreshKey: string): Accounts 
   }, []);
 
   const active = useMemo(() => activeOf(state), [state]);
-  return { state, unreadable, active, revision, error, pickerOpen, setPickerOpen, switchTo, add, remove, refresh, played };
+  return { state, unreadable, active, revision, error, pickerOpen, setPickerOpen: openPicker, switchTo, add, remove, refresh, played };
 }
 
 export const AccountsContext = createContext<Accounts | null>(null);

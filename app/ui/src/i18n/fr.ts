@@ -291,6 +291,7 @@ export const fr = {
   "nav.openProfile": "Ouvrir le profil de {name}",
   "champpage.lastDay": "dernier jour",
   "selection.choose": "Choisis un champion pour voir les runes et le build.",
+  "draft.actionFailed": "La demande a échoué, réessaie.",
   "draft.cached": "Serveur de stats injoignable : dernier build connu, nouvel essai automatique.",
   "draft.estimateNone": "Pas encore assez de champions pour comparer",
   "nav.selecting": "Sélection en cours",
