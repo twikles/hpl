@@ -67,7 +67,7 @@ const states: Record<string, AppState> = {
   nodata: sampleState({ stats: null, statsError: "no_data", draft: demoDraft() }),
   early: sampleState({
     selection: null, stats: null, labels: null,
-    draft: sampleDraft({ phase: "BAN_PICK", endsAtMs: Date.now() + 27000, allies: sampleDraft().allies.map((p, i) => ({ ...p, championId: i === 1 ? 64 : 0, hovering: i === 1 })), enemies: sampleDraft().enemies.map((p) => ({ ...p, championId: 0 })) }),
+    draft: sampleDraft({ phase: "BAN_PICK", banning: true, endsAtMs: Date.now() + 27000, allies: sampleDraft().allies.map((p, i) => ({ ...p, championId: i === 1 ? 64 : 0, hovering: i === 1 })), enemies: sampleDraft().enemies.map((p) => ({ ...p, championId: 0 })) }),
   }),
   picking: sampleState({ selection: null, stats: null, labels: null, draft: sampleDraft({ phase: "BAN_PICK", myTurn: true, endsAtMs: Date.now() + 27000, allies: sampleDraft().allies.map((p) => (p.me ? { ...p, championId: 0 } : p)) }) }),
   disconnected: sampleState({ lcu: "disconnected", selection: null, stats: null, labels: null }),

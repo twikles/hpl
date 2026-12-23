@@ -152,6 +152,22 @@ fn my_turn(session: &Value, me: Option<i64>) -> Option<bool> {
     active.then_some(true)
 }
 
+/// A ban is being made, by anyone.
+fn banning(session: &Value) -> Option<bool> {
+    let active = session
+        .get("actions")
+        .and_then(Value::as_array)
+        .into_iter()
+        .flatten()
+        .filter_map(Value::as_array)
+        .flatten()
+        .any(|a| {
+            a.get("type").and_then(Value::as_str) == Some("ban")
+                && a.get("isInProgress").and_then(Value::as_bool) == Some(true)
+        });
+    active.then_some(true)
+}
+
 /// Both teams, the timer and nothing else: names and account ids of the
 /// session are never read.
 pub fn derive_draft(session: &Value) -> Draft {
@@ -218,6 +234,7 @@ pub fn derive_draft(session: &Value) -> Draft {
         ally_bans,
         enemy_bans,
         my_turn: my_turn(session, me),
+        banning: banning(session),
         phase: session
             .get("timer")
             .and_then(|t| t.get("phase"))
@@ -438,6 +455,19 @@ mod tests {
         });
         assert_eq!(derive_draft(&session).bans, Some(vec![103, 238, 64]));
         assert_eq!(derive_draft(&json!({})).bans, None);
+    }
+
+    #[test]
+    fn banning_while_a_ban_action_is_in_progress() {
+        let session = |kind: &str, active: bool| {
+            json!({
+                "localPlayerCellId": 0,
+                "actions": [[{"type": kind, "actorCellId": 6, "isInProgress": active}]]
+            })
+        };
+        assert_eq!(derive_draft(&session("ban", true)).banning, Some(true));
+        assert_eq!(derive_draft(&session("ban", false)).banning, None);
+        assert_eq!(derive_draft(&session("pick", true)).banning, None);
     }
 
     #[test]

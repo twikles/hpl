@@ -118,7 +118,8 @@ export default function Builds({ state, selection, catalog, counters, versus, pr
           ))}
         </ul>
       )}
-      {selection && (
+      {/* Sans build ni chargement, quatre tirets n'apprennent rien. */}
+      {selection && (stats || state.loading) && (
         <dl className="sx-figures">
           {(
             [
