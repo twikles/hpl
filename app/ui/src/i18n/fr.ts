@@ -1524,4 +1524,12 @@ export const fr = {
   "ladder.noMatch": "Aucun joueur ne correspond à ces filtres.",
   "ladder.roleKnown": "Voie connue pour {n} joueurs seulement, d'après les parties collectées.",
   "ladder.otherRegion": "Pour ouvrir un profil de cette région, change la région dans les réglages.",
+  "settings.focusOnSelect": "Passer devant en sélection des champions",
+  "settings.focusOnSelectHelp": "La fenêtre de HPL passe au premier plan quand la sélection commence.",
+  "settings.focusBack": "Revenir à League après un pick ou un ban",
+  "settings.focusBackHelp": "Si HPL est devant quand ton choix est validé, League revient au premier plan. Rien n'est envoyé au client.",
+  "settings.hideHovers": "Masquer les champions survolés",
+  "settings.hideHoversHelp": "Les autres joueurs n'apparaissent qu'une fois leur champion verrouillé.",
+  "settings.alwaysMatchup": "Toujours prendre le matchup",
+  "settings.alwaysMatchupHelp": "Dès que ton adversaire de voie est verrouillé, utilise le build joué contre lui, s'il y a assez de parties. Avec l'import automatique, il est importé à nouveau.",
 } as const;
