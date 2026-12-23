@@ -4,10 +4,10 @@ use crate::Core;
 use hpl_lcu::counters::{advice, pickable_champions};
 use hpl_lcu::{discover_credentials, LcuClient};
 use hpl_shared::{
-    Ability, ChampionDetails, ChampionRotation, ChampionSouls, ChampionStats, ChampionSummary,
-    ChampionSynergies, ChampionTrend, CounterAdvice, DuoResponse, HomeResponse, LadderResponse,
-    LiveDetails, LiveGame, MatchupsResponse, PatchChanges, ProfileErrorKind, RankAverages,
-    SeasonImport, SeasonStats, StudioResponse, TierListResponse,
+    Ability, ChampionDetails, ChampionPlayers, ChampionRotation, ChampionSouls, ChampionStats,
+    ChampionSummary, ChampionSynergies, ChampionTrend, CounterAdvice, DuoResponse, HomeResponse,
+    LadderResponse, LiveDetails, LiveGame, MatchupsResponse, PatchChanges, ProfileErrorKind,
+    RankAverages, SeasonImport, SeasonStats, StudioResponse, TierListResponse,
 };
 use tauri::State;
 
@@ -42,6 +42,26 @@ pub async fn get_studio(
             max.as_deref(),
         )
         .await
+}
+
+/// Les joueurs d'apex d'un champion, par rang officiel ; `NotFound` sur un
+/// serveur antérieur.
+#[tauri::command]
+pub async fn get_champion_players(
+    core: State<'_, Core>,
+    champion_id: u32,
+    limit: Option<u32>,
+) -> Result<ChampionPlayers, ProfileErrorKind> {
+    core.meta.champion_players(champion_id, limit).await
+}
+
+/// Les joueurs d'apex qui jouent surtout un champion.
+#[tauri::command]
+pub async fn get_otps(
+    core: State<'_, Core>,
+    limit: Option<u32>,
+) -> Result<ChampionPlayers, ProfileErrorKind> {
+    core.meta.otps(limit).await
 }
 
 /// Tier list filtrée ; chaque filtre est facultatif.
