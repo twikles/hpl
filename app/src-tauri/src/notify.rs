@@ -74,7 +74,7 @@ fn all_ok(r: &ImportResult) -> bool {
 }
 
 /// Fenêtre visible, non minimisée et au premier plan : l'utilisateur la regarde.
-fn window_active(app: &AppHandle) -> bool {
+pub(crate) fn window_active(app: &AppHandle) -> bool {
     app.get_webview_window(MAIN_WINDOW)
         .map(|w| {
             w.is_visible().unwrap_or(false)

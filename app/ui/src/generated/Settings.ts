@@ -120,6 +120,27 @@ championPool: ChampionPool,
  */
 banList: BanList, 
 /**
+ * La fenêtre de HPL passe devant quand la sélection commence.
+ */
+focusOnSelect: boolean, 
+/**
+ * League revient devant quand un pick ou un ban du joueur est fait.
+ */
+focusBackToLeague: boolean, 
+/**
+ * Ne pas montrer les champions des autres tant qu'ils sont seulement
+ * survolés.
+ */
+hideHovers: boolean, 
+/**
+ * Build joué contre l'adversaire de voie dès qu'il est verrouillé.
+ */
+alwaysMatchup: boolean, 
+/**
+ * Pool « tous les rôles » : sert au rôle dont le pool est vide.
+ */
+poolAny: BanList, 
+/**
  * Accélération matérielle de la fenêtre ; lue au démarrage seulement.
  * Absent des réglages anciens (= oui).
  */

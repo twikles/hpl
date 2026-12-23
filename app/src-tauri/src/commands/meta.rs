@@ -112,16 +112,22 @@ pub async fn get_tierlist(
 }
 
 /// Classement Challenger / Grand Maître / Maître d'une file (`solo` ou
-/// `flex`) ; chaque filtre est facultatif (région : `euw1` seulement).
+/// `flex`) ; chaque filtre est facultatif (région : `euw` ou `kr`, sinon celle des réglages).
 #[tauri::command]
 pub async fn get_leaderboard(
     core: State<'_, Core>,
     queue: Option<String>,
     role: Option<String>,
     region: Option<String>,
+    pro: Option<bool>,
 ) -> Result<LadderResponse, ProfileErrorKind> {
     core.meta
-        .leaderboard(queue.as_deref(), role.as_deref(), region.as_deref())
+        .leaderboard(
+            queue.as_deref(),
+            role.as_deref(),
+            region.as_deref(),
+            pro.unwrap_or(false),
+        )
         .await
 }
 
@@ -263,7 +269,7 @@ pub async fn get_counters(
         draft.as_ref(),
         pickable.as_deref(),
         &recent,
-        &settings.champion_pool,
+        &settings.champion_pool.or_any(&settings.pool_any.0),
     ))
 }
 

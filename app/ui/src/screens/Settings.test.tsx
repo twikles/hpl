@@ -290,3 +290,19 @@ describe("Réglages : index", () => {
     for (const page of pages) expect(page.querySelector('svg[aria-hidden="true"]')).not.toBeNull();
   });
 });
+
+describe("Réglages : sélection des champions", () => {
+  it.each([
+    ["Passer devant en sélection des champions", "focusOnSelect"],
+    ["Revenir à League après un pick ou un ban", "focusBackToLeague"],
+    ["Masquer les champions survolés", "hideHovers"],
+    ["Toujours prendre le matchup", "alwaysMatchup"],
+  ] as const)("« %s » est désactivé par défaut et s'enregistre", async (label, key) => {
+    const bridge = renderSettings();
+    await game();
+    const toggle = await sw(label);
+    expect(toggle).not.toBeChecked();
+    await userEvent.click(toggle);
+    expect(bridge.setSettings).toHaveBeenLastCalledWith(expect.objectContaining({ [key]: true }));
+  });
+});

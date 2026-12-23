@@ -8,6 +8,7 @@ pub mod counters;
 pub mod credentials;
 pub mod end_of_game;
 mod etags;
+pub mod focus;
 pub mod friends;
 pub mod gameflow;
 pub mod importer;

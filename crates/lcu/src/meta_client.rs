@@ -93,13 +93,14 @@ impl MetaClient {
         &self,
         segments: &[&str],
         query: &[(&str, Option<&str>)],
+        asked: Option<Region>,
     ) -> Option<(reqwest::Url, String, Region)> {
         let (base, key, region) = {
             let s = self.settings.read().unwrap_or_else(|e| e.into_inner());
             (
                 normalize_server_url(&s.server_url),
                 s.access_key.clone(),
-                s.region,
+                asked.unwrap_or(s.region),
             )
         };
         let mut url = reqwest::Url::parse(&base).ok()?;
@@ -136,8 +137,19 @@ impl MetaClient {
         segments: &[&str],
         query: &[(&str, Option<&str>)],
     ) -> Result<T, ProfileErrorKind> {
+        self.send_in(None, method, segments, query).await
+    }
+
+    /// [`Self::send`] in `asked` region, whatever the settings say.
+    async fn send_in<T: DeserializeOwned>(
+        &self,
+        asked: Option<Region>,
+        method: reqwest::Method,
+        segments: &[&str],
+        query: &[(&str, Option<&str>)],
+    ) -> Result<T, ProfileErrorKind> {
         let (url, key, region) = self
-            .url(segments, query)
+            .url(segments, query, asked)
             .ok_or(ProfileErrorKind::Unreachable)?;
         let read = method == reqwest::Method::GET;
         let address = url.to_string();
@@ -386,10 +398,21 @@ impl MetaClient {
         queue: Option<&str>,
         role: Option<&str>,
         region: Option<&str>,
+        pro: bool,
     ) -> Result<LadderResponse, ProfileErrorKind> {
-        self.get(
+        // Korea is added to the address by `region::ask`; EUW is named as asked,
+        // the server's default anyway.
+        let asked = region.and_then(Region::parse);
+        self.send_in(
+            asked,
+            reqwest::Method::GET,
             &["v1", "leaderboard"],
-            &[("queue", queue), ("role", role), ("region", region)],
+            &[
+                ("queue", queue),
+                ("role", role),
+                ("region", region.filter(|_| asked != Some(Region::Kr))),
+                ("pro", pro.then_some("1")),
+            ],
         )
         .await
     }

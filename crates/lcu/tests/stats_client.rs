@@ -46,6 +46,7 @@ fn stats(champion_id: u32, role: Role) -> ChampionStats {
         rune_variants: vec![],
         core_variants: vec![],
         role_share: vec![],
+        versus: None,
     }
 }
 
