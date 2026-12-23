@@ -8,6 +8,7 @@ import { followLanguage, takeReturnTab } from "./language-boot";
 import Loading from "./loading/Loading";
 import Overlay from "./overlay/Overlay";
 import OverlayEdit from "./overlay/OverlayEdit";
+import { watchUiErrors } from "./ui-errors";
 
 declare global {
   interface Window {
@@ -16,6 +17,7 @@ declare global {
   }
 }
 
+watchUiErrors((message) => bridge.reportUiError(message));
 // Les réponses du serveur sont gardées : affichage immédiat, pas de doublons.
 const kept = cachedBridge(bridge);
 const root = document.getElementById("root");

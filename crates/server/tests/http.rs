@@ -2879,3 +2879,114 @@ async fn duo_answers_for_the_pairs_asked() {
         assert_eq!(st, StatusCode::BAD_REQUEST, "{bad}");
     }
 }
+
+async fn post_report(app: &Router, key: Option<&str>, body: String) -> StatusCode {
+    let mut req = Request::builder()
+        .method("POST")
+        .uri("/v1/reports")
+        .header("content-type", "application/json");
+    if let Some(k) = key {
+        req = req.header("x-hpl-key", k);
+    }
+    app.clone()
+        .oneshot(req.body(Body::from(body)).unwrap())
+        .await
+        .unwrap()
+        .status()
+}
+
+async fn report_app(dir: &std::path::Path) -> Router {
+    let server = MockServer::start().await;
+    let dir = dir.to_string_lossy().into_owned();
+    let (app, _) = app_env(
+        &server,
+        "26.10.1",
+        &["sesame-ouvre"],
+        10,
+        &[("REPORTS_DIR", &dir)],
+        |_| {},
+    )
+    .await;
+    Box::leak(Box::new(server));
+    app
+}
+
+fn stored(dir: &std::path::Path) -> Vec<String> {
+    std::fs::read_dir(dir)
+        .map(|entries| {
+            entries
+                .map(|e| std::fs::read_to_string(e.unwrap().path()).unwrap())
+                .collect()
+        })
+        .unwrap_or_default()
+}
+
+#[tokio::test]
+async fn a_report_needs_the_key_and_is_written_filtered() {
+    let dir = tempfile::tempdir().unwrap();
+    let app = report_app(dir.path()).await;
+    let body = json!({
+        "kind": "manual",
+        "version": "0.58.0",
+        "description": r"Ça plante dans C:\Users\Jean\x, clé sesame-ouvre",
+        "logs": "ERROR puuid=abcdef RGAPI-1111 Faker#KR1",
+    })
+    .to_string();
+    assert_eq!(
+        post_report(&app, None, body.clone()).await,
+        StatusCode::UNAUTHORIZED
+    );
+    assert!(stored(dir.path()).is_empty());
+    assert_eq!(
+        post_report(&app, Some("sesame-ouvre"), body).await,
+        StatusCode::NO_CONTENT
+    );
+    let files = stored(dir.path());
+    assert_eq!(files.len(), 1);
+    let text = &files[0];
+    for secret in ["Jean", "sesame-ouvre", "abcdef", "RGAPI-1111", "Faker"] {
+        assert!(!text.contains(secret), "{secret} : {text}");
+    }
+    let v: Value = serde_json::from_str(text).unwrap();
+    assert_eq!(v["version"], "0.58.0");
+    assert_eq!(v["kind"], "manual");
+    assert!(v["receivedMs"].as_u64().unwrap() > 0);
+}
+
+#[tokio::test]
+async fn reports_are_bounded_in_size_and_rate() {
+    let dir = tempfile::tempdir().unwrap();
+    let app = report_app(dir.path()).await;
+    let key = Some("sesame-ouvre");
+    let huge = json!({ "description": "x ".repeat(60_000) }).to_string();
+    assert_eq!(
+        post_report(&app, key, huge).await,
+        StatusCode::PAYLOAD_TOO_LARGE
+    );
+    let long = json!({ "description": "é ".repeat(3_000), "logs": "l ".repeat(20_000) });
+    assert_eq!(
+        post_report(&app, key, long.to_string()).await,
+        StatusCode::NO_CONTENT
+    );
+    let v: Value = serde_json::from_str(&stored(dir.path())[0]).unwrap();
+    assert!(v["description"].as_str().unwrap().len() <= 2_000);
+    assert!(v["logs"].as_str().unwrap().len() <= 32 * 1024);
+    assert_eq!(
+        post_report(&app, key, "{}".into()).await,
+        StatusCode::BAD_REQUEST
+    );
+    let mut last = StatusCode::NO_CONTENT;
+    for _ in 0..40 {
+        last = post_report(&app, key, json!({"description": "a"}).to_string()).await;
+    }
+    assert_eq!(last, StatusCode::TOO_MANY_REQUESTS);
+    assert_eq!(stored(dir.path()).len(), 30);
+}
+
+#[tokio::test]
+async fn reports_are_never_served_back() {
+    let dir = tempfile::tempdir().unwrap();
+    let app = report_app(dir.path()).await;
+    let (status, _) = get(&app, "/v1/reports", Some("sesame-ouvre")).await;
+    assert_eq!(status, StatusCode::METHOD_NOT_ALLOWED);
+}

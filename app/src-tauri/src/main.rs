@@ -364,6 +364,8 @@ fn setup(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>> {
     app.manage(recording::Session::default());
     recording::spawn(app.handle().clone());
     commands::recap::spawn(app.handle().clone());
+    commands::report::log_panics();
+    commands::report::spawn(app.handle().clone());
     if updater::show_on_startup(std::env::args(), AUTOSTART_ARG, after_update) {
         show_main(app.handle());
     }
@@ -494,6 +496,9 @@ fn main() {
             commands::player::get_match_timeline,
             commands::player::get_match_ranks,
             commands::recap::get_recap,
+            commands::report::check_server,
+            commands::report::send_report,
+            commands::report::report_ui_error,
             collection::get_collection,
             notes::get_player_note,
             notes::set_player_note,
