@@ -169,4 +169,9 @@ poolAny: BanList,
  * Accélération matérielle de la fenêtre ; lue au démarrage seulement.
  * Absent des réglages anciens (= oui).
  */
-hardwareAcceleration: boolean, };
+hardwareAcceleration: boolean, 
+/**
+ * Premier lancement guidé terminé ou passé. Absent d'un fichier déjà
+ * écrit (= oui) : seule une installation neuve le voit.
+ */
+onboardingDone: boolean, };
