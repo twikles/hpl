@@ -1,9 +1,10 @@
 import { useFadeOnChange } from "../motion";
+import useHeight from "../components/tierlist/useHeight";
 import Glider from "../components/Glider";
 import Select from "../components/Select";
 import { RANK_OPTIONS } from "../components/rank-options";
 import Icon from "../components/Icon";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState, type CSSProperties } from "react";
 import { useBridge } from "../bridge";
 import EmptyBox from "../components/page/EmptyBox";
 import PageHead from "../components/page/PageHead";
@@ -91,10 +92,13 @@ export default function TierList({ state, catalog, onSettings, onChampion }: Tab
   // Changement de voie ou de filtre : le tableau entier en fondu, pas de lignes qui volent.
   const fade = useFadeOnChange<HTMLElement>(`${role}:${data?.bracket}:${data?.patch}:${offMeta}`, "table");
 
+  // La barre passe sur deux lignes selon la largeur : l'en-tête se colle sous sa hauteur réelle.
+  const [barRef, barHeight] = useHeight<HTMLElement>();
+
   const names = query.trim() ? [...new Set(rows.map((r) => r.name))].slice(0, 8) : [];
 
   return (
-    <main ref={fade} className="page tierlist" aria-label={t("tierlist.title")}>
+    <main ref={fade} className="page tierlist" aria-label={t("tierlist.title")} style={barHeight ? ({ "--tl-bar-h": `${barHeight}px` } as CSSProperties) : undefined}>
       <PageHead icon={<Icon name="tierlist" size={22} />} title={t("tab.tierlist")} subtitle={t("page.tierlist.sub")}>
         <div className="tl-tabs" role="tablist" aria-label={t("tierlist.title")}>
             <Glider />
@@ -106,7 +110,7 @@ export default function TierList({ state, catalog, onSettings, onChampion }: Tab
           </button>
         </div>
       </PageHead>
-      <section className="tl-bar" aria-label={t("tierlist.filters")}>
+      <section ref={barRef} className="tl-bar" aria-label={t("tierlist.filters")}>
         {tab === "ranked" && (
           <div className="tl-roles" role="group" aria-label={t("tierlist.roles")}>
             {[null, ...ROLE_BUTTONS.map((b) => b.role)].map((r) => {
