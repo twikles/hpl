@@ -12,6 +12,7 @@ import { centeredOf } from "../components/home/dash/dash-data";
 import EmptyBox from "../components/page/EmptyBox";
 import PageHead from "../components/page/PageHead";
 import { inGame, onRift } from "../components/postgame/moments";
+import MatchCopy from "../components/postgame/MatchCopy";
 import PostGame from "../components/postgame/PostGame";
 import { count, initials, nameOr } from "../format";
 import type { HistoryPage } from "../generated/HistoryPage";
@@ -235,22 +236,7 @@ export default function Recap({ state, catalog, onSearch, onNavigate }: TabProps
       onSearch(id);
       onNavigate("profile");
     };
-    const me = last.match.participants.find((x) => x.puuid === last.puuid);
-    const copy = me && (
-      <CopyImage
-        card={() => ({
-          title: championName(catalog, me.championId, me.championName),
-          subtitle: [t(last.match.remake ? "recap.remake" : me.win ? "match.win" : "match.loss"), queueName(last.match.queueId), duration(last.match.durationS)].join(" \u00b7 "),
-          image: championImage(catalog, me.championId, me.championName),
-          rows: [
-            [t("recap.kda"), `${me.kills} / ${me.deaths} / ${me.assists}`],
-            [t("recap.cs"), count(me.cs)],
-            [t("recap.gold"), count(me.gold)],
-            [t("recap.damage"), count(me.damage)],
-          ],
-        })}
-      />
-    );
+    const copy = <MatchCopy open={last} catalog={catalog} />;
     const notes = (
       <>
         {account &&

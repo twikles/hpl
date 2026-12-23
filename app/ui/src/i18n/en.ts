@@ -1847,6 +1847,7 @@ export const en: Record<keyof typeof fr, string> = {
   "postgame.thread": "How the game went",
   "postgame.threadAside": "your team's gold lead · pick a moment",
   "postgame.mission": "Your next mission",
+  "postgame.asOf": "as of this game",
   "postgame.average": "Against your average",
   "postgame.on": "on {champion}",
   "postgame.more": "Duel and details",
