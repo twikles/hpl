@@ -1962,4 +1962,6 @@ export const en: Record<keyof typeof fr, string> = {
   "aram.nothing": "Nothing is imported for now.",
   "aram.import": "Import spells and items",
   "aram.arena": "HPL has no build for Arena: nothing is imported.",
+  "report.crash": "HPL crashed last time. Attach the crash details",
+  "report.crashDescription": "Crash on the previous launch.",
 };

@@ -86,6 +86,52 @@ pub fn build(
     }
 }
 
+/// Lignes de plantage gardées, et octets de chacune.
+const CRASH_LINES: usize = 5;
+const CRASH_LINE_MAX: usize = 500;
+
+/// Première ligne écrite par HPL à chaque lancement.
+fn start_line(line: &str) -> bool {
+    line.contains(" INFO ") && line.contains(" HPL ") && line.ends_with(" démarre")
+}
+
+/// Une panique, écrite par le crochet de l'application.
+fn panic_line(line: &str) -> bool {
+    error_line(line).is_some_and(|(_, message)| {
+        let text = match message.split_once(": ") {
+            Some((target, rest)) if !target.contains(' ') => rest,
+            _ => message,
+        };
+        text.starts_with("panique : ")
+    })
+}
+
+/// Les paniques du lancement précédent (non filtrées) : entre son démarrage et
+/// celui en cours. Un arrêt brutal sans panique n'en laisse aucune.
+pub fn previous_crash(logs: &str) -> Option<String> {
+    let lines: Vec<&str> = logs.lines().collect();
+    let current = lines.iter().rposition(|l| start_line(l))?;
+    let before = &lines[..current];
+    let first = before
+        .iter()
+        .rposition(|l| start_line(l))
+        .map_or(0, |i| i + 1);
+    let mut panics: Vec<&str> = before[first..]
+        .iter()
+        .filter(|l| panic_line(l))
+        .rev()
+        .take(CRASH_LINES)
+        .map(|l| head(l, CRASH_LINE_MAX))
+        .collect();
+    panics.reverse();
+    (!panics.is_empty()).then(|| panics.join("\n"))
+}
+
+/// Le plantage en fin de journal : [`build`] garde la fin et filtre le tout.
+pub fn with_crash(logs: &str, crash: &str) -> String {
+    format!("{logs}\nPlantage au lancement précédent :\n{crash}\n")
+}
+
 /// Écart entre deux envois automatiques.
 const AUTO_EVERY_S: u64 = 15 * 60;
 /// Envois automatiques par 24 heures.
