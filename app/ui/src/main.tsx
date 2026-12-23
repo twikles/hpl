@@ -5,11 +5,13 @@ import App from "./App";
 import { BridgeContext, bridge } from "./bridge";
 import { cachedBridge } from "./bridge/cache";
 import { followLanguage, takeReturnTab } from "./language-boot";
+import Loading from "./loading/Loading";
 import Overlay from "./overlay/Overlay";
 
 declare global {
   interface Window {
     __HPL_OVERLAY__?: unknown;
+    __HPL_LOADING__?: unknown;
   }
 }
 
@@ -23,6 +25,9 @@ if (root) {
     <StrictMode>
       {"__HPL_OVERLAY__" in window ? (
         <Overlay />
+      ) : "__HPL_LOADING__" in window ? (
+        // Sans cache : chaque nouvel essai doit interroger le serveur.
+        <Loading bridge={bridge} />
       ) : (
         <BridgeContext.Provider value={kept}>
           <App initialTab={back} />
