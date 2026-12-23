@@ -33,7 +33,7 @@ export interface TabProps {
   /** Champion de la page « Champion » ; `null` tant qu'aucun n'a été ouvert. */
   championId: number | null;
   /** La page Champion a été ouverte depuis la Sélection. */
-  fromSelection: boolean;
+  fromSelection?: boolean;
   /** Ouvre la page d'un champion. */
   onChampion(id: number): void;
   /** Ouvre la page Matchups sur ce champion. */
