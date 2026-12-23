@@ -302,7 +302,7 @@ export const en: Record<keyof typeof fr, string> = {
   "settings.checkFailed": "The check failed.",
   "settings.upToDate": "HPL is up to date",
   "update.available": "Update {version} available",
-  "update.install": "Install and restart",
+  "update.install": "Restart to update",
   "update.downloading": "Downloading…",
   "update.failed": "The update failed.",
   "importparts.label": "Imported parts",
@@ -1697,4 +1697,9 @@ export const en: Record<keyof typeof fr, string> = {
   "studio.ovw.noHours": "Start times are no longer kept for this patch.",
   "studio.ovw.icons": "Profile icons",
   "studio.ovw.iconsNote": "The most worn among the {n} top ladder players whose icon HPL knows; players under each.",
+  "update.changes": "What's new",
+  "settings.updateMode": "Installing updates",
+  "settings.updateModeHelp": "Automatic: downloaded in the background, installed on quit or at launch, never during a game.",
+  "settings.updateAuto": "Automatic",
+  "settings.updateAsk": "Ask me",
 };

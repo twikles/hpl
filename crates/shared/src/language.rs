@@ -60,6 +60,7 @@ native_texts! {
     UpdateSignature => "La signature de la mise à jour est invalide.", "The update signature is invalid.";
     UpdateFailed => "La mise à jour a échoué.", "The update failed.";
     UpdateCurrent => "HPL est déjà à jour.", "HPL is already up to date.";
+    UpdateFound => "Une nouvelle version de HPL est disponible.", "A new version of HPL is available.";
     LoadingTitle => "HPL : chargement", "HPL: loading";
 }
 

@@ -319,7 +319,7 @@ export const fr = {
   "settings.checkFailed": "Recherche impossible.",
   "settings.upToDate": "HPL est à jour",
   "update.available": "Mise à jour {version} disponible",
-  "update.install": "Installer et redémarrer",
+  "update.install": "Redémarrer pour mettre à jour",
   "update.downloading": "Téléchargement…",
   "update.failed": "La mise à jour a échoué.",
   "importparts.label": "Éléments importés",
@@ -1715,4 +1715,9 @@ export const fr = {
   "studio.ovw.noHours": "Les heures ne sont plus gardées pour ce patch.",
   "studio.ovw.icons": "Icônes de profil",
   "studio.ovw.iconsNote": "Les plus portées parmi les {n} joueurs du haut du classement dont HPL connaît l'icône ; nombre de joueurs sous chacune.",
+  "update.changes": "Ce qui change",
+  "settings.updateMode": "Installation des mises à jour",
+  "settings.updateModeHelp": "Automatique : téléchargées en arrière-plan, installées à la fermeture ou au lancement, jamais pendant une partie.",
+  "settings.updateAuto": "Automatique",
+  "settings.updateAsk": "Me demander",
 } as const;

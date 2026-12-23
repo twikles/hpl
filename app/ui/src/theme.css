@@ -487,21 +487,16 @@ h1, h2, p { margin: 0; }
 .dash { font-family: var(--ui); font-variant-numeric: tabular-nums; color: var(--muted); font-size: 13px; }
 
 /* ---- Mise à jour ---- */
-.update-pill {
-  display: flex; align-items: center; gap: 10px; margin-right: 16px;
-  padding: 3px 4px 3px 12px; border-radius: 999px;
-  border: 1px solid var(--acc-35); background: var(--acc-06);
-  font-family: var(--ui); font-variant-numeric: tabular-nums; font-size: 12px; color: var(--text2);
-  animation: rise var(--d-open) var(--ease) backwards;
-}
-.update-error { color: var(--muted); }
-.update-btn {
-  padding: 4px 12px; border-radius: 999px; border: 0; cursor: pointer;
-  font-family: var(--ui); font-size: 12px; font-weight: 600;
-  background: var(--acc-btn); color: var(--on-acc);
-}
+.update-bar { flex: none; padding: 8px 16px; background: var(--tab-on); border-bottom: 1px solid var(--acc-35); color: var(--tab-on-text); font-size: 13px; }
+.update-row { display: flex; align-items: center; gap: 12px; }
+.update-row .spacer { flex: 1; }
+.update-error { color: var(--text2); }
+.update-btn, .update-more { padding: 6px 12px; border: 0; border-radius: 8px; font: inherit; font-weight: 700; cursor: pointer; }
+.update-more { background: transparent; color: var(--tab-on-text); text-decoration: underline; }
+.update-btn { background: var(--acc-btn); color: var(--on-acc); }
 .update-btn:hover:not(:disabled) { filter: brightness(1.05); }
 .update-btn:disabled { background: var(--panel2); color: var(--muted); cursor: default; }
+.update-notes { max-height: 30vh; margin: 8px 0 0; padding-left: 18px; overflow-y: auto; color: var(--text2); line-height: 1.5; }
 
 .fields {
   display: flex;

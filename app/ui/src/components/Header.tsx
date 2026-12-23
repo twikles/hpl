@@ -1,5 +1,4 @@
 import type { ReactNode } from "react";
-import UpdateBanner from "./UpdateBanner";
 import WindowControls from "./WindowControls";
 import logo from "../assets/hpl-logo.svg";
 
@@ -17,7 +16,6 @@ export default function Header({ children, actions }: Props) {
       <div className="spacer" data-tauri-drag-region />
       {children}
       <div className="spacer" data-tauri-drag-region />
-      <UpdateBanner />
       {actions}
       <WindowControls />
     </header>

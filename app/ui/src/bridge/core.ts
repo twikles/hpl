@@ -64,6 +64,8 @@ export interface CoreBridge {
   onUpdate(cb: (u: UpdateInfo) => void): () => void;
   /** Recherche une mise à jour ; rejette avec un message français. */
   checkUpdate(): Promise<UpdateInfo | null>;
+  /** Version déjà trouvée, sans nouvelle recherche. */
+  getUpdateStatus(): Promise<UpdateInfo | null>;
   /** Télécharge, installe et relance l'application ; rejette avec un message français. */
   installUpdate(): Promise<void>;
 }
@@ -113,4 +115,5 @@ export const coreBridge: CoreBridge = {
   onWindowVisible: (cb) => subscribe<boolean>("hpl://visible", cb),
   checkUpdate: () => invoke<UpdateInfo | null>("check_update"),
   installUpdate: () => invoke<void>("install_update"),
+  getUpdateStatus: () => invoke<UpdateInfo | null>("get_update_status"),
 };
