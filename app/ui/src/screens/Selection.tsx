@@ -74,6 +74,8 @@ export default function Selection({ state, player, catalog, onNavigate, onChampi
       alive = false;
     };
   }, [bridge]);
+  // Changé dans la zone de notification : « Flash » ne doit pas l'écraser.
+  useEffect(() => bridge.onAutoImport((autoImport) => setSettings((s) => s && { ...s, autoImport })), [bridge]);
 
   const inSelect = state?.lcu === "champ_select";
   const draft = inSelect ? state.draft : null;
