@@ -41,13 +41,30 @@ describe("one scrollbar per screen", () => {
     expect(rules(selector)).not.toMatch(/max-height|overflow(-y)?:\s*(auto|scroll)|[^-]height:/);
   });
 
-  it("lets the tier table fill the window instead of stopping at a fixed height", () => {
+  it("lets the tier table scroll with the content, never cut off", () => {
     expect(rules(".tl-scroll")).not.toContain("630px");
-    expect(rules(".page.tierlist > .tl-box")).toContain("flex: 1 1 0");
+    const box = rules(".page.tierlist > .tl-box");
+    // `hidden` would cut the rows, a box of its own would ignore the wheel in the margin.
+    expect(box).not.toContain("overflow: hidden");
+    expect(box).toContain("overflow: clip");
+    expect(box).toContain("flex: none");
   });
 
   it("keeps the content from shifting when the scrollbar appears", () => {
     expect(rules(".body > main.page")).toContain("scrollbar-gutter: stable both-edges");
+  });
+});
+
+describe("only the content scrolls", () => {
+  // Without a positioned ancestor, the hidden texts (position: absolute) of a long
+  // table escape its scroll box and lengthen the document: the whole app slides away.
+  it.each([".body > main", ".tl-scroll"])("keeps hidden texts inside %s", (selector) => {
+    expect(rules(selector)).toContain("position: relative");
+  });
+
+  it("never scrolls the document itself", () => {
+    expect(rules("html")).toContain("overflow: hidden");
+    expect(rules("body")).toContain("overflow: hidden");
   });
 });
 
