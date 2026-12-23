@@ -17,7 +17,7 @@ updatedAt: number | null,
  */
 total: number, 
 /**
- * Les trois premiers (toujours, quels que soient le filtre et la page).
+ * Les trois premiers des joueurs retenus par les filtres, quelle que soit la page.
  */
 podium: Array<LadderEntry>, 
 /**
@@ -28,4 +28,17 @@ entries: Array<LadderEntry>,
  * Le filtre de rôle n'a de sens que si la base connaît des voies
  * principales ; sinon `role=` est ignoré.
  */
-roleFilterAvailable: boolean, };
+roleFilterAvailable: boolean, 
+/**
+ * Joueurs de la file dont la voie est connue : les seuls qu'un filtre de
+ * voie peut retrouver.
+ */
+roleKnown: number, 
+/**
+ * Des joueurs professionnels figurent dans ce classement.
+ */
+proAvailable: boolean, 
+/**
+ * Joueurs retenus par les filtres (`total` compte tout le classement).
+ */
+matched: number, };

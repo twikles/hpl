@@ -832,8 +832,9 @@ mod tests {
         let few = &r.podium[1];
         assert_eq!((few.main_role, few.kda), (None, None));
         assert!(few.top_champions.is_empty());
-        // Partial knowledge: a role filter would hide most players.
-        assert!(!r.role_filter_available);
+        // The filter is offered, and says for how many players the lane is known.
+        assert!(r.role_filter_available);
+        assert_eq!(r.role_known, 1);
     }
 
     #[tokio::test]
