@@ -616,6 +616,7 @@ export const fr = {
   "champpage.noGoodAlly": "Aucun allié favorable avec assez de parties.",
   "champpage.noBadAlly": "Aucun allié défavorable avec assez de parties.",
   "champpage.opponent": "Adversaire",
+  "champpage.backSelection": "Retour à la sélection",
   "champpage.shortList": "Revenir au résumé",
   "champpage.allDuels": "Tous les matchups",
   "champpage.allAllies": "Tous les alliés",

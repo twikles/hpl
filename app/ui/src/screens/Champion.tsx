@@ -59,7 +59,7 @@ function useFetched<T>(run: (() => Promise<T>) | null, deps: readonly unknown[],
 }
 
 /** Page d'un champion : identité, filtres, chiffres, build, duels, courbes et tableaux. */
-export default function Champion({ state, catalog, championId, onNavigate, onChampion }: TabProps) {
+export default function Champion({ state, catalog, championId, fromSelection, onNavigate, onChampion }: TabProps) {
   const bridge = useBridge();
   const [load, setLoad] = useState<Load>({ status: "loading" });
   const [changes, setChanges] = useState<{ patch: string; change: ChampionChange | null } | null>(null);
@@ -155,8 +155,8 @@ export default function Champion({ state, catalog, championId, onNavigate, onCha
           <button type="button" aria-pressed="true">
             {t("champpage.tabBuild")}
           </button>
-          <button type="button" onClick={() => onNavigate("tierlist")}>
-            {t("champpage.back")}
+          <button type="button" onClick={() => onNavigate(fromSelection ? "selection" : "tierlist")}>
+            {t(fromSelection ? "champpage.backSelection" : "champpage.back")}
           </button>
         </span>
       </PageHead>
