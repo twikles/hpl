@@ -1,4 +1,5 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import { useBridge } from "../../bridge";
 import type { LadderEntry } from "../../generated/LadderEntry";
 import { t } from "../../i18n";
 import Icon from "../Icon";
@@ -21,9 +22,19 @@ export default function TopBar({ canBack, canForward, onBack, onForward, onReloa
   // Gardés ici : la fenêtre se referme, le texte et le classement restent.
   const [query, setQuery] = useState("");
   const [ladder, setLadder] = useState<LadderEntry[] | null>(null);
+  const bridge = useBridge();
+  const region = useRef<string>(undefined);
   const show = () => {
     onOpen();
     setOpen(true);
+    // Le classement gardé est celui d'une région : changée, il est relu.
+    bridge
+      .getSettings()
+      .then((s) => {
+        if (region.current !== undefined && region.current !== s.region) setLadder(null);
+        region.current = s.region;
+      })
+      .catch((err: unknown) => console.error("get_settings", err));
   };
 
   useEffect(() => {

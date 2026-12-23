@@ -192,7 +192,7 @@ export default function Ladder({ catalog, onSearch, onNavigate, onSettings, ladd
             </EmptyBox>
           ) : (
             <>
-              {data.podium.length > 0 && <Podium entries={data.podium} region={region} catalog={catalog} onOpen={elsewhere ? () => undefined : open} />}
+              {data.podium.length > 0 && <Podium entries={data.podium} region={region} catalog={catalog} onOpen={elsewhere ? undefined : open} />}
               {data.entries.length > 0 && (
                 <div className="lad-list">
                   <table className="lad-table">

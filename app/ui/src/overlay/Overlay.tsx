@@ -6,7 +6,7 @@ import type { Skill } from "../generated/Skill";
 import type { OverlayItem } from "../generated/OverlayItem";
 import type { OverlayMatchup } from "../generated/OverlayMatchup";
 import type { OverlayState } from "../generated/OverlayState";
-import { t } from "../i18n";
+import { t, numberFormat } from "../i18n";
 import "./overlay.css";
 
 /** Icône seule ; le nom reste lisible par les lecteurs d'écran. */
@@ -19,7 +19,7 @@ function Tile({ item }: { item: OverlayItem }) {
   );
 }
 
-const decimal = new Intl.NumberFormat("fr-FR", { maximumFractionDigits: 1 });
+const decimal = numberFormat({ maximumFractionDigits: 1 });
 /** « +1,2k », « -800 », « 0 ». */
 const short = (n: number) => (n > 0 ? "+" : "") + (Math.abs(n) >= 1000 ? `${decimal.format(n / 1000)}k` : decimal.format(n));
 
