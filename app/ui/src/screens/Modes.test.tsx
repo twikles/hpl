@@ -140,6 +140,16 @@ describe("Page champion : ARAM", () => {
     expect(await aramTable()).toBeInTheDocument();
   });
 
+  it("le même champion ouvert depuis la recherche revient au Classé", async () => {
+    await open(mk());
+    await userEvent.click(screen.getByRole("button", { name: "Retour à la tier list" }));
+    await userEvent.keyboard("{Control>}k{/Control}");
+    await userEvent.keyboard(`${names[A]}`);
+    await userEvent.keyboard("{Enter}");
+    expect(await screen.findByRole("button", { name: "Classé" })).toHaveAttribute("aria-pressed", "true");
+    expect(screen.queryByRole("region", { name: "ARAM" })).not.toBeInTheDocument();
+  });
+
   it("depuis le classé : la page s'ouvre sur Classé", async () => {
     const bridge = mk();
     await tierlist(bridge);
