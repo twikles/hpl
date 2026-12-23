@@ -1,8 +1,8 @@
 //! Commandes de l'écran Sélection : état, import, rôle.
 
 use crate::{send, CommandError, Core};
-use hpl_lcu::Command;
-use hpl_shared::{AppState, BuildChoice, Role};
+use hpl_lcu::{champion_mastery, discover_credentials, Command, LcuClient};
+use hpl_shared::{AppState, BuildChoice, ChampionMastery, Role};
 use tauri::State;
 
 #[tauri::command]
@@ -35,4 +35,13 @@ pub async fn choose_build(
         }),
     )
     .await
+}
+
+/// Maîtrise du joueur connecté, lue dans le client ; vide s'il est fermé.
+#[tauri::command]
+pub async fn get_champion_mastery() -> Vec<ChampionMastery> {
+    match discover_credentials().await {
+        Some(creds) => champion_mastery(&LcuClient::new(&creds)).await,
+        None => Vec::new(),
+    }
 }

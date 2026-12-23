@@ -1,3 +1,4 @@
+import type { ChampionMastery } from "./generated/ChampionMastery";
 import type { MatchRanks } from "./generated/MatchRanks";
 import type { MatchTimeline } from "./generated/MatchTimeline";
 import type { Draft } from "./generated/Draft";
@@ -159,8 +160,18 @@ export const sampleDraft = (over: Partial<Draft> = {}): Draft => ({
   enemies: [pick(122, null), pick(245, null), pick(238, null), pick(51, null), pick(99, null)],
   phase: "FINALIZATION",
   endsAtMs: null,
+  allyBans: [157, 555, 84, 11, 350],
+  enemyBans: [875, 141, 517, 24, 53],
+  bans: [157, 555, 84, 11, 350, 875, 141, 517, 24, 53],
   ...over,
 });
+
+export const sampleMastery = (): ChampionMastery[] => [
+  { championId: 103, level: 21, points: 243_800 },
+  { championId: 99, level: 9, points: 71_250 },
+  { championId: 61, level: 5, points: 24_100 },
+  { championId: 134, level: 2, points: 4_380 },
+];
 
 export const sampleSettings = (over: Partial<Settings> = {}): Settings => ({
   serverUrl: "http://localhost:8787",
