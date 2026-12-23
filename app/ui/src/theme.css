@@ -2401,7 +2401,7 @@ button.gd-name:hover { color: var(--acc); }
 /* ---- Corrections de finition ---- */
 .body > main.page { scrollbar-gutter: stable; }
 /* Mon profil, relié au tableau de bord : un trait en coude descend sous l'icône puis file à droite. */
-.app .sidebar button.nav-sub { position: relative; display: flex; align-items: center; gap: 5px; align-self: flex-start; box-sizing: border-box; width: min(160px, calc(100% - 1.92em - 12px)); min-height: 28px; margin-left: calc(1.92em + 8px); padding: 2px 4px; border: 0; border-radius: 7px; background: transparent; text-align: left; white-space: nowrap; cursor: pointer; }
+.app .sidebar button.nav-sub { position: relative; display: flex; align-items: center; gap: 5px; align-self: flex-start; box-sizing: border-box; width: min(160px, calc(100% - 2.15em - 12px)); min-height: 28px; margin-left: calc(2.15em + 8px); padding: 2px 4px; border: 0; border-radius: 7px; background: transparent; text-align: left; white-space: nowrap; cursor: pointer; }
 .app .sidebar button.nav-sub:hover { background: var(--acc-06); }
 .app .sidebar button.nav-sub[aria-current="page"] { background: rgba(232, 230, 239, 0.07); }
 .app .sidebar .nav-elbow { position: absolute; left: -8px; top: -7px; width: 7px; height: 21px; border-left: 1px solid var(--line2); border-bottom: 1px solid var(--line2); border-bottom-left-radius: 7px; pointer-events: none; }
@@ -2463,7 +2463,7 @@ button.gd-name:hover { color: var(--acc); }
 /* Menu remonté et un peu plus grand ; le pas des éléments ne change pas. */
 .app .sidebar { gap: 1.3em; padding-top: 2.1em; }
 .app .sidebar .nav-title { font-size: 0.86em; }
-.app .sidebar .nav-item { min-height: calc(var(--ui-size) * 3); padding-block: 0.3em; font-size: 1.1em; }
+.app .sidebar .nav-item { min-height: calc(var(--ui-size) * 3); padding-block: 0.3em; font-size: 1.23em; }
 /* Fond de la zone de contenu : deux halos diffus. */
 .body > main.page, .body > main.dashboard {
   background:
