@@ -85,6 +85,17 @@ describe("écran Build", () => {
     expect(screen.queryByRole("button", { name: "EUW" })).toBeNull();
   });
 
+  it("une identité de pro non confirmée reste marquée à l'écran", async () => {
+    const data = sampleProBuilds();
+    data.games = data.games.map((g, i) => ({ ...g, probable: i === 0 }));
+    show(built(), (b) => b.getProBuilds.mockResolvedValue(data));
+    const list = await screen.findByRole("list", { name: /pros/i });
+    const flags = list.querySelectorAll(".pro-flag");
+    expect(flags).toHaveLength(1);
+    expect(flags[0]).not.toHaveClass("sr-only");
+    expect(flags[0]).toHaveAttribute("title", expect.stringMatching(/.+/));
+  });
+
   it("parts entières, et ni bottes ni minutes", async () => {
     show(built());
     const builds = await screen.findByRole("list", { name: "Builds" });
