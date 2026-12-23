@@ -192,6 +192,16 @@ describe("profil d'un joueur : disposition", () => {
 });
 
 describe("Joueur : bannière haute et lignes de parties", () => {
+  it("dit sur quelles saisons portent les moyennes", async () => {
+    const bridge = fakeBridge(sampleState({ phase: "idle" }));
+    const games = sampleHistory(0, "puuid-me", Date.parse("2026-01-02T12:00:00Z"));
+    bridge.getHistory.mockImplementation((puuid) => Promise.resolve(sampleHistory(0, puuid, Date.parse("2026-01-02T12:00:00Z"))));
+    expect(games.matches.length).toBeGreaterThan(1);
+    await openPlayer(bridge);
+    await userEvent.type(await screen.findByLabelText("Riot ID d'un ami"), "Mira Belle#0042{enter}");
+    expect(await screen.findByText(/dernières parties · Saisons 2025 et 2026/)).toBeInTheDocument();
+  });
+
   it("range la recherche de Riot ID dans l'en-tête", async () => {
     await openPlayer();
     const search = await screen.findByRole("search");
@@ -209,6 +219,9 @@ describe("Joueur : bannière haute et lignes de parties", () => {
     for (const row of rows) {
       expect(row.querySelector(".pmatch-time")?.textContent).toMatch(/^\d+:\d{2}$/);
       expect(row.querySelector(".pmatch-ratio")?.textContent).toMatch(/(KDA|Parfait)/);
+      expect(row.querySelector(".pmatch-cs")?.textContent).toMatch(/\d+ CS.*\/min/);
     }
+    // La distinction de la note est la même que dans l'Historique.
+    expect(within(list).getAllByText("MVP").length).toBeGreaterThan(0);
   });
 });
