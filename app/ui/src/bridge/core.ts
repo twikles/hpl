@@ -26,6 +26,15 @@ export interface CoreBridge {
   chooseBuild(runes: number, coreItems: number): Promise<void>;
   getSettings(): Promise<Settings>;
   setSettings(s: Settings): Promise<void>;
+  /** Mode déplacement de l'overlay actif ? */
+  getOverlayEditing(): Promise<boolean>;
+  /** Active ou quitte le déplacement ; rend l'état obtenu (faux pendant une partie). */
+  setOverlayEditing(editing: boolean): Promise<boolean>;
+  onOverlayEditing(cb: (editing: boolean) => void): () => void;
+  /** Depuis la fenêtre de déplacement, au clic : elle suit la souris. */
+  dragOverlay(): Promise<void>;
+  /** Remet l'overlay au bord droit de l'écran. */
+  resetOverlayPosition(): Promise<void>;
   /**
    * Importe adresse et clé d'un lien `hpl://join?…`. `confirmed` faux : si des
    * réglages différents existent, rien ne change et le statut est
@@ -77,6 +86,11 @@ export const coreBridge: CoreBridge = {
   chooseBuild: (runes, coreItems) => invoke<void>("choose_build", { runes, coreItems }),
   getSettings: () => invoke<Settings>("get_settings"),
   setSettings: (settings) => invoke<void>("set_settings", { settings }),
+  getOverlayEditing: () => invoke<boolean>("get_overlay_editing"),
+  setOverlayEditing: (editing) => invoke<boolean>("set_overlay_editing", { editing }),
+  onOverlayEditing: (cb) => subscribe<boolean>("hpl://overlay-editing", cb),
+  dragOverlay: () => invoke<void>("drag_overlay"),
+  resetOverlayPosition: () => invoke<void>("reset_overlay_position"),
   importInvite: (link, confirmed) => invoke<InviteResult>("import_invite", { link, confirmed }),
   getVersion: () => getVersion(),
   exportLogs: () => invoke<string>("export_logs"),

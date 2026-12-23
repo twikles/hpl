@@ -9,6 +9,7 @@ import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import App from "./App";
 import Loading from "./loading/Loading";
+import OverlayEdit from "./overlay/OverlayEdit";
 import demoCollection from "./demo-collection.json";
 import { BridgeContext, type Bridge } from "./bridge";
 import type { ModeTierList } from "./generated/ModeTierList";
@@ -354,6 +355,11 @@ const demo: Bridge = {
   chooseBuild: async (runes, core) => push({ buildChoice: { runes, core } }),
   getChampionMastery: () => wait(200, sampleMastery()),
   getLoadingScreen: () => wait(200, sampleLoadingScreen()),
+  getOverlayEditing: () => wait(0, false),
+  setOverlayEditing: (editing) => wait(100, editing),
+  onOverlayEditing: () => () => {},
+  dragOverlay: () => wait(0, undefined),
+  resetOverlayPosition: () => wait(100, undefined),
   getChampionSynergies: () => wait(200, sampleSynergies()),
   getChampionSouls: () => wait(200, sampleSouls()),
   getModeTierList: (mode, role) => wait(200, sampleModeTierList({ mode, role: mode === "flex" ? (role as ModeTierList["role"]) : null })),
@@ -443,7 +449,9 @@ const loadingDemo = (mode: string | null): Bridge => ({
 
 createRoot(document.getElementById("root")!).render(
   <StrictMode>
-    {params.has("loading") ? (
+    {params.has("overlayEdit") ? (
+      <OverlayEdit bridge={demo} />
+    ) : params.has("loading") ? (
       <Loading bridge={loadingDemo(params.get("loading"))} />
     ) : (
       <BridgeContext.Provider value={demo}>

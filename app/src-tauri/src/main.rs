@@ -424,6 +424,10 @@ fn main() {
         .invoke_handler(tauri::generate_handler![
             is_window_visible,
             overlay::get_overlay,
+            overlay::get_overlay_editing,
+            overlay::set_overlay_editing,
+            overlay::drag_overlay,
+            overlay::reset_overlay_position,
             commands::selection::get_state,
             commands::selection::import_now,
             commands::selection::set_role,
