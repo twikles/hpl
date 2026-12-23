@@ -52,7 +52,7 @@ Une file sans données répond vide, jamais avec des chiffres solo. Files collec
 
 **Coût.** `MODES_SHARE_PERCENT` (défaut `10`, `0` = arrêt, `20` au plus) est la part des appels du crawler donnée à ces deux files, prise sur le solo : sur toute fenêtre de 2 min, au plus cette part des appels réellement faits par le crawler, et au plus 7 appels à 10 % avec `RATE_LIMITS=20:1,100:120` (environ 5 000 par jour). Deux passages ARAM pour un Flex, sur le joueur que le crawl solo vient de lire : une liste (20 parties au plus), puis un appel par partie inconnue. `/v1/meta` (porteurs d'une clé seulement) donne dans `modes` la part et les appels par file depuis le démarrage.
 
-**Délai estimé** (calcul, non mesuré) pour 100 parties par champion sur un patch, réglages par défaut et crawler actif en continu : environ 2 jours en ARAM ; en Flex, environ 4 jours pour les champions courants, tous rôles confondus, et bien plus par rôle ou pour les champions rares.
+**Délai estimé** (calcul au mieux, non mesuré : les joueurs du crawl solo jouent peu en Flex, et un import de saison réduit les appels du crawler) pour 100 parties par champion sur un patch, réglages par défaut et crawler actif en continu : environ 2 jours en ARAM ; en Flex, environ 4 jours pour les champions courants, tous rôles confondus, et bien plus par rôle ou pour les champions rares.
 
 ### Ce qui est conservé
 
