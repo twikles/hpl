@@ -4,6 +4,7 @@ import type { RiotId } from "../generated/RiotId";
 import type { Catalog } from "../generated/Catalog";
 import PlayerNoteBox from "../components/notes/PlayerNoteBox";
 import FriendActions from "../components/profile/FriendActions";
+import MyAccounts from "../components/profile/MyAccounts";
 import ProfileSkeleton from "../components/profile/ProfileSkeleton";
 import ProfileView, { type ProfileTab } from "../components/profile/ProfileView";
 import type { OpenMatch } from "../components/match/match-data";
@@ -79,6 +80,7 @@ export default function Profile({ player, catalog, onSearch, onBack, onNavigate,
         <EmptyBox pulse>
           <p>{t("profile.searchPrompt")}</p>
         </EmptyBox>
+        <MyAccounts />
         <Friends catalog={catalog} onSearch={onSearch} onNavigate={onNavigate} />
       </>,
     );
@@ -136,6 +138,7 @@ export default function Profile({ player, catalog, onSearch, onBack, onNavigate,
           )
         }
       />
+      {own && tab === "overview" && <MyAccounts />}
       {own && tab === "overview" && <Friends catalog={catalog} onSearch={onSearch} onNavigate={onNavigate} />}
     </>,
   );
