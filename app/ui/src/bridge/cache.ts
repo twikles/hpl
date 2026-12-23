@@ -22,6 +22,8 @@ const KEPT = {
   getStudio: FRESH,
   getChampionPlayers: FRESH,
   getOtps: FRESH,
+  getPros: FRESH,
+  getProBuilds: FRESH,
   getChampionSynergies: FRESH,
   getChampionAverages: FRESH,
   getChampionPatches: FRESH,

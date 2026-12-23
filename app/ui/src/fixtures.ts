@@ -39,6 +39,8 @@ import type { Role } from "./generated/Role";
 import type { Settings } from "./generated/Settings";
 import type { StudioResponse } from "./generated/StudioResponse";
 import type { ChampionPlayers } from "./generated/ChampionPlayers";
+import type { ProBuilds } from "./generated/ProBuilds";
+import type { ProList } from "./generated/ProList";
 
 const DDRAGON = "https://ddragon.leagueoflegends.com";
 const VERSION = "26.24.1";
@@ -901,6 +903,43 @@ export const sampleModeChampion = (over: Partial<ModeChampionStats> = {}): ModeC
   ],
   keystones: [{ ids: [8008], games: 305, wins: 168 }],
   spells: [{ ids: [4, 32], games: 290, wins: 160 }],
+  ...over,
+});
+
+const proSource = () => ({
+  name: "Leaguepedia",
+  url: "https://lol.fandom.com",
+  license: "CC BY-SA 3.0",
+  licenseUrl: "https://creativecommons.org/licenses/by-sa/3.0/",
+  fetched: "2026-12-23",
+});
+
+/** Joueurs inventés : aucune personne réelle dans les données d'exemple. */
+export const sampleProList = (): ProList => ({
+  players: [
+    { player: "Exemple Un", team: "Équipe Lavande", role: "Mid", regions: ["euw", "kr"], probable: false, games: 24, lastPlayedMs: 1_798_050_000_000 },
+    { player: "Exemple Deux", team: "Équipe Prune", role: "Top", regions: ["euw"], probable: true, games: 0, lastPlayedMs: null },
+  ],
+  source: proSource(),
+});
+
+export const sampleProBuilds = (over: Partial<ProBuilds> = {}): ProBuilds => ({
+  championId: 103,
+  games: [
+    {
+      player: "Exemple Un", team: "Équipe Lavande", region: "kr", probable: false, role: "mid", championId: 103, opponentChampionId: 238,
+      win: true, kills: 9, deaths: 2, assists: 7, primaryStyleId: 8100, subStyleId: 8200,
+      perkIds: [8112, 8139, 8138, 8135, 8210, 8237], shardIds: [5008, 5008, 5001], spells: [4, 14],
+      items: [3089, 3020, 3157], trinket: 3364, durationS: 1710, playedAtMs: 1_798_050_000_000, patch: "26.14",
+    },
+    {
+      player: "Exemple Deux", team: "Équipe Prune", region: "euw", probable: true, role: "mid", championId: 103, opponentChampionId: null,
+      win: false, kills: 3, deaths: 6, assists: 4, primaryStyleId: 8100, subStyleId: 8300,
+      perkIds: [8112, 8139, 8138, 8135, 8304, 8347], shardIds: [5008, 5008, 5001], spells: [4, 12],
+      items: [3020], trinket: null, durationS: 1980, playedAtMs: 1_797_960_000_000, patch: "26.14",
+    },
+  ],
+  source: proSource(),
   ...over,
 });
 

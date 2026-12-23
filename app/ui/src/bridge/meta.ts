@@ -1,4 +1,7 @@
 import type { ChampionPlayers } from "../generated/ChampionPlayers";
+import type { ProBuilds } from "../generated/ProBuilds";
+import type { ProList } from "../generated/ProList";
+import type { Region } from "../generated/Region";
 import type { StudioBy } from "../generated/StudioBy";
 import type { StudioMetric } from "../generated/StudioMetric";
 import type { StudioResponse } from "../generated/StudioResponse";
@@ -53,6 +56,10 @@ export interface MetaBridge {
   getChampionPlayers(championId: number, limit: number | null): Promise<ChampionPlayers>;
   /** Joueurs d'apex qui jouent surtout un champion. */
   getOtps(limit: number | null): Promise<ChampionPlayers>;
+  /** Pros suivis par le serveur ; afficher `source` avec la liste. */
+  getPros(): Promise<ProList>;
+  /** Parties des pros sur un champion ; `from` nul = les deux régions. */
+  getProBuilds(championId: number, role: string | null, from: Region | null): Promise<ProBuilds>;
   /** Une mesure du Data Studio ; « not_found » sur un serveur antérieur. */
   getStudio(metric: StudioMetric, by: StudioBy, role: string | null, tier: string | null, max: string | null): Promise<StudioResponse>;
   getChampionSynergies(championId: number, role: string | null, tier: string | null, max: string | null): Promise<ChampionSynergies>;
@@ -99,6 +106,8 @@ export const metaBridge: MetaBridge = {
   getModeTierList: (mode, role) => invoke<ModeTierList>("get_mode_tier_list", { mode, role }),
   getModeChampion: (mode, championId, role) => invoke<ModeChampionStats>("get_mode_champion", { mode, championId, role }),
   getOtps: (limit) => invoke<ChampionPlayers>("get_otps", { limit }),
+  getPros: () => invoke<ProList>("get_pros"),
+  getProBuilds: (championId, role, from) => invoke<ProBuilds>("get_pro_builds", { championId, role, from }),
   getStudio: (metric, by, role, tier, max) => invoke<StudioResponse>("get_studio", { metric, by, role, tier, max }),
   getChampionSynergies: (championId, role, tier, max) => invoke<ChampionSynergies>("get_champion_synergies", { championId, role, tier, max }),
   getDuo: (first, second, tier, max, patch) => invoke<DuoResponse>("get_duo", { first, second, tier, max, patch }),
