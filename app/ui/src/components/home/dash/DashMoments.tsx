@@ -29,7 +29,7 @@ export default function DashMoments({ moments, matches, loading, catalog, onAll 
   const [first, ...rest] = moments;
   const length = matches.find((m) => m.matchId === first?.matchId)?.durationS;
   return (
-    <section className="dbox dmoments" aria-label={t("dash.moments")}>
+    <section className={`dbox dmoments${rest.length === 0 ? " solo" : ""}`} aria-label={t("dash.moments")}>
       {first ? (
         <div className="dmoment-big">
           <Art className="dbox-art" src={splashOf(catalog, first.championId, first.championName)} />

@@ -1224,7 +1224,7 @@ select.text-input { font-family: inherit; color: inherit; cursor: pointer; }
 .dmatch { display: grid; grid-template-columns: 66px 62px minmax(0, 1fr) 68px; align-items: center; gap: 5px; width: 100%; height: clamp(40px, 6.2vh, 50px); padding: 0 8px; border: 1px solid; border-radius: 8px; text-align: left; }
 /* Fonds des résultats repris de la maquette ; le résultat est aussi dit en texte. */
 .dmatch.win { background: var(--win-bg); border-color: var(--win-line); }
-.dmatch.loss { background: var(--loss-bg); border-color: var(--loss-line); }
+.dmatch.loss { color: var(--text); background: var(--loss-bg); border-color: var(--loss-line); }
 .dmatch:hover { filter: brightness(1.18); }
 .dmatch small { color: #b6b4c4; }
 .dmatch-when { display: flex; flex-direction: column; font-size: 10px; font-weight: 600; white-space: nowrap; }
@@ -1501,7 +1501,7 @@ img.role-pos { width: 16px; height: 16px; flex: none; filter: grayscale(1) brigh
 .dashboard .dash-left > .dhero { grid-row: 1; }
 .dashboard .dash-left > .dash-r2 { grid-row: 3; }
 .dashboard .dash-left > .dash-r3 { grid-row: 5; }
-.dashboard .dash-right { display: grid; grid-template-rows: minmax(0, 105.5fr) minmax(0, 19fr) minmax(0, 420fr) minmax(0, 208.5fr) minmax(0, 79.5fr); gap: 0; }
+.dashboard .dash-right { display: grid; grid-template-rows: var(--rows, minmax(0, 105.5fr) minmax(0, 19fr) minmax(0, 420fr) minmax(0, 208.5fr) minmax(0, 79.5fr)); gap: 0; }
 .dashboard .drank { grid-row: 1; }
 .dashboard .dmatch-col { grid-row: 3; }
 .dashboard .dperf { grid-row: 4; }
@@ -1588,8 +1588,8 @@ img.role-pos { width: 16px; height: 16px; flex: none; filter: grayscale(1) brigh
 .dashboard .drank strong { font-size: 1.43em; }
 .dashboard .drank .gem { width: 10em; height: 10em; right: -0.6em; top: 50%; transform: translateY(-50%); opacity: 0.35; }
 .dmatch-col { display: flex; flex-direction: column; min-height: 0; }
-.dashboard .dmatches { flex: 362.5 1 0; min-height: 0; gap: 0; justify-content: space-between; }
-.dashboard .dmatches li { flex: 0 0 14.76%; min-height: 0; display: flex; }
+.dashboard .dmatches { flex: 362.5 1 0; min-height: 0; gap: 0.5em; justify-content: flex-start; }
+.dashboard .dmatches li { flex: 1 1 0; min-height: 0; display: flex; }
 .dashboard .dmatch { grid-template-columns: 7.8em 4.2em minmax(0, 1fr) 4.6em; gap: 0; height: 100%; min-height: 0; padding: 0 0.57em; border-radius: 0.57em; }
 .dashboard .dmatch-when { font-size: 0.86em; }
 .dashboard .dmatch-when small { font-size: 0.93em; }
@@ -2645,3 +2645,21 @@ button.gd-name:hover { color: var(--acc); }
 /* Survol de ligne, comme sur les autres tableaux. */
 .gd-side tbody tr:hover :is(th, td), .gd-matrix tbody tr:not(.gd-cat):hover :is(th, td) { background: var(--panel2); }
 .import-why { flex-basis: 100%; color: var(--text2); }
+
+/* Un seul fait marquant : il prend toute la carte, « Tout voir » posé dans son coin. */
+.dashboard .dmoments.solo { position: relative; grid-template-columns: minmax(0, 1fr); }
+.dashboard .dmoments.solo .dmoment-list { position: absolute; right: 0; bottom: 0; padding: 0.9em; }
+.droles > span { padding: 1px 6px; border-radius: 4px; background: rgba(11, 12, 17, 0.82); }
+.dash-patch { min-height: 24px; padding: 0 0.6em; border: 0; border-radius: 0.4em; background: transparent; color: var(--text2); font: inherit; font-size: 0.86em; cursor: pointer; }
+.dash-patch:hover { color: var(--text); background: var(--acc-06); }
+
+/* Overlays : annoncés, pas encore livrés. */
+.dovl { position: relative; display: flex; flex-direction: column; min-width: 0; min-height: 0; padding: 0.8em 1.15em 0.9em; overflow: hidden; background: radial-gradient(70% 90% at 50% 0%, rgba(122, 92, 230, 0.18), transparent 70%), var(--panel); }
+.dovl-art { flex: 1; width: 100%; min-height: 0; fill: none; stroke-linecap: round; stroke-linejoin: round; }
+.dovl-art .screen { stroke: var(--line2); stroke-width: 2; }
+.dovl-art .lane { stroke: var(--line); stroke-width: 6; }
+.dovl-art .panel { fill: var(--panel2); stroke: var(--acc); stroke-width: 1.5; }
+.dovl-art .line, .dovl-art .dial { stroke: var(--text2); stroke-width: 2.5; }
+.dovl-text { display: flex; align-items: baseline; justify-content: space-between; gap: 0.8em; }
+.dovl-text h2 { margin: 0; font-size: 1.07em; }
+.dovl-text span { padding: 0.15em 0.6em; border: 1px solid var(--line2); border-radius: 1em; color: var(--text2); font-size: 0.86em; white-space: nowrap; }
