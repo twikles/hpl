@@ -644,3 +644,24 @@ async fn the_tier_list_of_a_period() {
         .unwrap();
     assert_eq!(got, answer);
 }
+
+#[tokio::test]
+async fn champion_souls_path() {
+    let server = MockServer::start().await;
+    Mock::given(method("GET"))
+        .and(path("/v1/champion/103/souls"))
+        .and(query_param("role", "mid"))
+        .respond_with(ResponseTemplate::new(200).set_body_json(serde_json::json!({
+            "championId": 103, "role": "mid", "patch": "16.1", "bracket": "DIAMOND",
+            "games": 0, "noSoul": 0, "minGames": 30
+        })))
+        .expect(1)
+        .mount(&server)
+        .await;
+    let c = client(&server.uri(), "");
+    let got = c
+        .champion_souls(103, Some("mid"), None, None)
+        .await
+        .unwrap();
+    assert!(got.souls.is_empty() && got.since_ms.is_none());
+}

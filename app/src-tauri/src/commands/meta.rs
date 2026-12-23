@@ -4,10 +4,10 @@ use crate::Core;
 use hpl_lcu::counters::{advice, pickable_champions};
 use hpl_lcu::{discover_credentials, LcuClient};
 use hpl_shared::{
-    Ability, ChampionDetails, ChampionRotation, ChampionStats, ChampionSummary, ChampionSynergies,
-    ChampionTrend, CounterAdvice, DuoResponse, HomeResponse, LadderResponse, LiveDetails, LiveGame,
-    MatchupsResponse, PatchChanges, ProfileErrorKind, RankAverages, SeasonImport, SeasonStats,
-    TierListResponse,
+    Ability, ChampionDetails, ChampionRotation, ChampionSouls, ChampionStats, ChampionSummary,
+    ChampionSynergies, ChampionTrend, CounterAdvice, DuoResponse, HomeResponse, LadderResponse,
+    LiveDetails, LiveGame, MatchupsResponse, PatchChanges, ProfileErrorKind, RankAverages,
+    SeasonImport, SeasonStats, TierListResponse,
 };
 use tauri::State;
 
@@ -247,6 +247,25 @@ pub async fn get_champion_details(
 ) -> Result<ChampionDetails, ProfileErrorKind> {
     core.meta
         .champion_details(
+            champion_id,
+            role.as_deref(),
+            tier.as_deref(),
+            max.as_deref(),
+        )
+        .await
+}
+
+/// Victoires d'un champion selon les âmes de dragon.
+#[tauri::command]
+pub async fn get_champion_souls(
+    core: State<'_, Core>,
+    champion_id: u32,
+    role: Option<String>,
+    tier: Option<String>,
+    max: Option<String>,
+) -> Result<ChampionSouls, ProfileErrorKind> {
+    core.meta
+        .champion_souls(
             champion_id,
             role.as_deref(),
             tier.as_deref(),

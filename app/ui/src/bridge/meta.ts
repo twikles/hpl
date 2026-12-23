@@ -3,6 +3,7 @@ import type { CounterAdvice } from "../generated/CounterAdvice";
 import { invoke } from "@tauri-apps/api/core";
 import type { Ability } from "../generated/Ability";
 import type { ChampionDetails } from "../generated/ChampionDetails";
+import type { ChampionSouls } from "../generated/ChampionSouls";
 import type { ChampionSynergies } from "../generated/ChampionSynergies";
 import type { DuoResponse } from "../generated/DuoResponse";
 import type { PatchChanges } from "../generated/PatchChanges";
@@ -31,6 +32,9 @@ export interface MetaBridge {
   /** Tableaux de build (`GET /v1/champion/{id}/details`) ; rejette `not_found` sans données ou serveur trop ancien. */
   getChampionDetails(championId: number, role: string | null, tier: string | null, max: string | null): Promise<ChampionDetails>;
   /** Meilleurs alliés (`GET /v1/champion/{id}/synergies`). */
+  /** Victoires selon les âmes de dragon (`GET /v1/champion/{id}/souls`) ; `games` à 0 = données en
+   * cours ; rejette `not_found` sans données ou serveur trop ancien. */
+  getChampionSouls(championId: number, role: string | null, tier: string | null, max: string | null): Promise<ChampionSouls>;
   getChampionSynergies(championId: number, role: string | null, tier: string | null, max: string | null): Promise<ChampionSynergies>;
   /** Paires de deux rôles alliés (`GET /v1/duo`). */
   getDuo(first: string, second: string, tier: string | null, max: string | null, patch: string | null): Promise<DuoResponse>;
@@ -68,6 +72,7 @@ export const metaBridge: MetaBridge = {
   getHome: (tier, max) => invoke<HomeResponse>("get_home", { tier, max }),
   getTierlist: (role, tier, max, patch, offMeta = false, days = null) => invoke<TierListResponse>("get_tierlist", { role, tier, max, patch, offMeta, days }),
   getChampionDetails: (championId, role, tier, max) => invoke<ChampionDetails>("get_champion_details", { championId, role, tier, max }),
+  getChampionSouls: (championId, role, tier, max) => invoke<ChampionSouls>("get_champion_souls", { championId, role, tier, max }),
   getChampionSynergies: (championId, role, tier, max) => invoke<ChampionSynergies>("get_champion_synergies", { championId, role, tier, max }),
   getDuo: (first, second, tier, max, patch) => invoke<DuoResponse>("get_duo", { first, second, tier, max, patch }),
   getChampionKit: (championId) => invoke<Ability[]>("get_champion_kit", { championId }),
