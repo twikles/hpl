@@ -2,6 +2,7 @@
 //! what they share (errors, dependencies, access-key check, assembly).
 
 mod champion;
+mod devices;
 mod guard;
 mod ladder;
 mod live;
@@ -13,6 +14,7 @@ mod pros;
 mod region;
 mod season;
 mod stats;
+mod status;
 mod studio;
 mod wire;
 
@@ -85,6 +87,8 @@ pub struct AppDeps {
     pub rotation: Arc<dyn RotationQueries>,
     pub live: Arc<dyn crate::live::LiveQueries>,
     pub season: Arc<crate::season::Season>,
+    /// What the monitor found about this region.
+    pub health: Arc<crate::ops::RegionHealth>,
 }
 
 pub fn router(deps: AppDeps) -> Router {
@@ -100,10 +104,21 @@ pub fn router_with(deps: AppDeps, korea: Option<AppDeps>) -> Router {
     // The same routes without the outer checks: those run once, before the
     // region is chosen, so keyless callers have one budget for both regions.
     let pros = pros::Pros::new(&deps, korea.as_ref());
-    let korea = korea.map(|k| routes().layer(Extension(pros.clone())).with_state(k));
-    let v1 = routes()
-        .layer(Extension(pros))
+    let status = status::Sources::new(&deps, korea.as_ref());
+    let devices = devices::Devices::new(&deps);
+    let known = devices.clone();
+    let all = |status: status::Sources, pros: pros::Pros| {
+        routes()
+            .layer(Extension(pros))
+            .layer(Extension(status))
+            .layer(Extension(known.clone()))
+    };
+    let korea = korea.map(|k| all(status.clone(), pros.clone()).with_state(k));
+    let v1 = all(status, pros)
         .route_layer(middleware::from_fn_with_state(korea, region::switch))
+        // Inside the key check, so after its rate limits, and before the
+        // region is chosen.
+        .route_layer(middleware::from_fn_with_state(devices, devices::check))
         .route_layer(middleware::from_fn_with_state(
             (deps.clone(), gates),
             require_key,
@@ -125,10 +140,12 @@ fn routes() -> Router<AppDeps> {
         .merge(meta::routes())
         .merge(modes::routes())
         .merge(champion::routes())
+        .merge(devices::routes())
         .merge(ladder::routes())
         .merge(live::routes())
         .merge(player::routes())
         .merge(season::routes())
+        .merge(status::routes())
         .merge(studio::routes())
         .merge(pros::routes())
 }
@@ -155,7 +172,7 @@ struct Gates {
 /// still sends) goes through the gate of [`open`]; otherwise it is a 401.
 async fn require_key(
     State((deps, gates)): State<(AppDeps, Arc<Gates>)>,
-    req: Request,
+    mut req: Request,
     next: Next,
 ) -> Result<Response, ApiError> {
     let open = deps.cfg.open_access;
@@ -194,6 +211,7 @@ async fn require_key(
             .iter()
             .fold(false, |acc, a| constant_time_eq(a.as_bytes(), given) | acc);
     if ok {
+        req.extensions_mut().insert(devices::Keyed);
         return Ok(next.run(req).await);
     }
     if let Some(s) = source.as_deref().filter(|_| !blocked) {

@@ -8,11 +8,11 @@
 use crate::region;
 use hpl_shared::{
     BanSuggestions, Bracket, ChampionDetails, ChampionPlayers, ChampionRotation, ChampionSouls,
-    ChampionStats, ChampionSynergies, ChampionTrend, CountersResponse, DuoResponse, GameMode,
-    HomeResponse, LadderResponse, LiveDetails, LiveGame, LoadingScreen, MatchupsResponse,
-    ModeChampionStats, ModeTierList, PatchChanges, ProBuilds, ProList, ProfileErrorKind,
-    RankAverages, Region, Role, SeasonImport, SeasonStats, Settings, StudioMetric, StudioOverview,
-    StudioResponse, Tier, TierListResponse, API_KEY_HEADER,
+    ChampionStats, ChampionSynergies, ChampionTrend, CountersResponse, DeviceList, DeviceState,
+    DuoResponse, GameMode, HomeResponse, LadderResponse, LiveDetails, LiveGame, LoadingScreen,
+    MatchupsResponse, ModeChampionStats, ModeTierList, PatchChanges, ProBuilds, ProList,
+    ProfileErrorKind, RankAverages, Region, Role, SeasonImport, SeasonStats, Settings,
+    StudioMetric, StudioOverview, StudioResponse, Tier, TierListResponse, API_KEY_HEADER,
 };
 use serde::de::DeserializeOwned;
 use std::sync::{Arc, RwLock};
@@ -74,6 +74,7 @@ impl MetaClient {
     /// Same, with a custom total timeout (tests).
     pub fn with_timeout(settings: Arc<RwLock<Settings>>, timeout: Duration) -> Self {
         let http = reqwest::Client::builder()
+            .default_headers(crate::device::headers())
             .timeout(timeout)
             .connect_timeout(CONNECT_TIMEOUT)
             .build()
@@ -218,6 +219,48 @@ impl MetaClient {
             self.etags.put(&address, tag, &body);
         }
         Ok(value)
+    }
+
+    /// Where this PC stands with the server's device gate; `NotFound` on an
+    /// older server.
+    pub async fn device(&self) -> Result<DeviceState, ProfileErrorKind> {
+        self.send_in(
+            Some(Region::Euw),
+            reqwest::Method::GET,
+            &["v1", "device"],
+            &[],
+        )
+        .await
+    }
+
+    /// The devices known, for the administrator's PC only.
+    pub async fn devices(&self) -> Result<DeviceList, ProfileErrorKind> {
+        self.send_in(
+            Some(Region::Euw),
+            reqwest::Method::GET,
+            &["v1", "devices"],
+            &[],
+        )
+        .await
+    }
+
+    /// Approves or revokes the device shown as `code`; the new list.
+    pub async fn set_device(
+        &self,
+        code: &str,
+        approve: bool,
+    ) -> Result<DeviceList, ProfileErrorKind> {
+        if code.is_empty() || !code.bytes().all(|b| b.is_ascii_hexdigit()) {
+            return Err(ProfileErrorKind::InvalidRiotId);
+        }
+        let action = if approve { "approve" } else { "revoke" };
+        self.send_in(
+            Some(Region::Euw),
+            reqwest::Method::POST,
+            &["v1", "devices", code, action],
+            &[],
+        )
+        .await
     }
 
     /// Ban suggestions for `roles` (all lanes when empty); `NotFound` on an

@@ -620,6 +620,7 @@ export const sampleHome = (over: Partial<HomeResponse> = {}): HomeResponse => ({
     playersCrawled: 1200,
     matchesStored: 18_402,
     matchesSkipped: 300,
+    alerts: [],
   },
   topByRole: [
     { role: "mid", entries: [tierEntry(103, "mid", { grade: "S" }), tierEntry(61, "mid")] },

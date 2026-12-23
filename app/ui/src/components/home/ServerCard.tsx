@@ -1,5 +1,6 @@
 import type { HomeResponse } from "../../generated/HomeResponse";
 import type { CrawlerStatus } from "../../generated/CrawlerStatus";
+import type { ServerAlert } from "../../generated/ServerAlert";
 import { count } from "../../format";
 import { t } from "../../i18n";
 
@@ -9,6 +10,14 @@ const CRAWLER_TEXT: Record<CrawlerStatus, string> = {
   idle: t("home.server.crawlerIdle"),
   rate_limited: t("home.server.crawlerLimited"),
   auth_error: t("home.server.crawlerAuth"),
+};
+
+const ALERT_TEXT: Record<ServerAlert, string> = {
+  riot_key_refused: t("home.server.alertKey"),
+  collect_stalled: t("home.server.alertStalled"),
+  disk_low: t("home.server.alertDisk"),
+  backup_failed: t("home.server.alertBackup"),
+  unknown: t("home.server.alertOther"),
 };
 
 interface Props {
@@ -60,6 +69,13 @@ export default function ServerCard({ home, failed, onSettings, onRetry }: Props)
             <dd>{CRAWLER_TEXT[home.crawler.status] ?? t("home.server.crawlerUnknown")}</dd>
           </div>
         </dl>
+      )}
+      {!failed && !!home?.crawler.alerts?.length && (
+        <ul className="home-alerts" aria-label={t("home.server.alerts")}>
+          {home.crawler.alerts.map((a) => (
+            <li key={a}>{ALERT_TEXT[a] ?? ALERT_TEXT.unknown}</li>
+          ))}
+        </ul>
       )}
     </section>
   );

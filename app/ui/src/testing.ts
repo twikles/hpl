@@ -1,3 +1,5 @@
+import type { DeviceList } from "./generated/DeviceList";
+import type { DeviceState } from "./generated/DeviceState";
 import type { MatchRanks } from "./generated/MatchRanks";
 import type { MatchTimeline } from "./generated/MatchTimeline";
 import type { ChampionSummary } from "./generated/ChampionSummary";
@@ -105,6 +107,9 @@ export type FakeBridge = Bridge & {
   getChampionMatchups: ReturnType<typeof vi.fn<(championId: number, role: string | null, tier: string | null, max: string | null, widen?: boolean) => Promise<MatchupsResponse>>>;
   getChampionAverages: ReturnType<typeof vi.fn<(championId: number, role: string | null, tier: string | null, max: string | null) => Promise<RankAverages>>>;
   getCounters: ReturnType<typeof vi.fn<(opponentId: number, role: string, tier: string | null, max: string | null, recent: ChampionSummary[]) => Promise<CounterAdvice>>>;
+  getDeviceState: ReturnType<typeof vi.fn<() => Promise<DeviceState>>>;
+  getDevices: ReturnType<typeof vi.fn<() => Promise<DeviceList>>>;
+  setDeviceApproval: ReturnType<typeof vi.fn<(code: string, approve: boolean) => Promise<DeviceList>>>;
   getHome: ReturnType<typeof vi.fn<(tier: string | null, max: string | null) => Promise<HomeResponse>>>;
   listAccounts: ReturnType<typeof vi.fn<() => Promise<AccountsState>>>;
   addAccount: ReturnType<typeof vi.fn<(gameName: string, tagLine: string) => Promise<AccountsState>>>;
@@ -224,6 +229,9 @@ export function fakeBridge(
     getMatchTimeline: vi.fn((_matchId: string) => Promise.resolve(sampleTimeline())),
     getMetPlayers: vi.fn(() => Promise.resolve({ players: [], truncated: false })),
     getMatchRanks: vi.fn((_matchId: string) => Promise.resolve(sampleMatchRanks())),
+    getDeviceState: vi.fn(() => Promise.resolve<DeviceState>({ gate: "off", status: null, code: "abcdef012345", admin: false })),
+    getDevices: vi.fn(() => Promise.resolve<DeviceList>({ gate: "off", devices: [], oldAppRequests: 0 })),
+    setDeviceApproval: vi.fn(() => Promise.resolve<DeviceList>({ gate: "off", devices: [], oldAppRequests: 0 })),
     getHome: vi.fn(() => Promise.resolve(sampleHome())),
     getRotation: vi.fn(() => Promise.resolve(sampleRotation())),
     getPatchChanges: vi.fn(() => Promise.resolve(samplePatchChanges())),

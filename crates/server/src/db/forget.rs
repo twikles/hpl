@@ -317,7 +317,8 @@ mod tests {
         assert!(tables.iter().any(|t| t == "patch_totals"), "{tables:?}");
         for t in tables
             .iter()
-            .filter(|t| *t != "forgotten_puuids" && *t != "schema_compat")
+            // Devices are not Riot data.
+            .filter(|t| !["forgotten_puuids", "schema_compat", "devices"].contains(&t.as_str()))
         {
             assert_eq!(count(&r, t), 0, "{t}");
         }

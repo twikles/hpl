@@ -28,6 +28,8 @@ import type { MatchupsResponse } from "../generated/MatchupsResponse";
 import type { RankAverages } from "../generated/RankAverages";
 import type { LiveDetails } from "../generated/LiveDetails";
 import type { HomeResponse } from "../generated/HomeResponse";
+import type { DeviceList } from "../generated/DeviceList";
+import type { DeviceState } from "../generated/DeviceState";
 import type { LiveGame } from "../generated/LiveGame";
 import type { LoadingScreen } from "../generated/LoadingScreen";
 import type { TierListResponse } from "../generated/TierListResponse";
@@ -37,6 +39,10 @@ import type { SeasonStats } from "../generated/SeasonStats";
 /** Méta du patch servie par le serveur HPL. */
 export interface MetaBridge {
   /** Accueil en un appel (`GET /v1/home`) ; `null` = tranche automatique. Rejette si le serveur est injoignable. */
+  /** Ce PC face au contrôle des appareils ; échoue sur un serveur antérieur. */
+  getDeviceState(): Promise<DeviceState>;
+  getDevices(): Promise<DeviceList>;
+  setDeviceApproval(code: string, approve: boolean): Promise<DeviceList>;
   getHome(tier: string | null, max: string | null): Promise<HomeResponse>;
   /** Tier list (`GET /v1/tierlist`) ; chaque filtre `null` = défaut du serveur. Rejette si le serveur est injoignable.
    * `days` (7, 14 ou 30) exclut `patch` ; la réponse porte alors `days` et `sinceMs`, le début réel des
@@ -107,6 +113,9 @@ export interface MetaBridge {
 }
 
 export const metaBridge: MetaBridge = {
+  getDeviceState: () => invoke<DeviceState>("get_device_state"),
+  getDevices: () => invoke<DeviceList>("get_devices"),
+  setDeviceApproval: (code, approve) => invoke<DeviceList>("set_device_approval", { code, approve }),
   getHome: (tier, max) => invoke<HomeResponse>("get_home", { tier, max }),
   getTierlist: (role, tier, max, patch, offMeta = false, days = null) => invoke<TierListResponse>("get_tierlist", { role, tier, max, patch, offMeta, days }),
   getChampionDetails: (championId, role, tier, max) => invoke<ChampionDetails>("get_champion_details", { championId, role, tier, max }),

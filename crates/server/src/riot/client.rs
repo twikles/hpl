@@ -332,6 +332,7 @@ impl RiotClient {
                 .send()
                 .await?;
             let status = resp.status();
+            self.limiter.note_answer(status.as_u16());
             if status.is_success() {
                 return Ok(resp.json::<T>().await?);
             }

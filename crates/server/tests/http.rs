@@ -155,6 +155,7 @@ async fn deps_env(
     ));
     let db = repo.clone();
     let deps = AppDeps {
+        health: Default::default(),
         season,
         stats: Arc::new(StatsService::new(repo.clone(), ddragon.clone(), min_games)),
         live: Arc::new(
@@ -3024,4 +3025,193 @@ async fn duo_answers_for_the_pairs_asked() {
         let (st, _) = get(&app, &format!("{route}&{bad}"), None).await;
         assert_eq!(st, StatusCode::BAD_REQUEST, "{bad}");
     }
+}
+
+#[tokio::test]
+async fn status_needs_a_key_even_with_open_access() {
+    let server = MockServer::start().await;
+    let (mut deps, _) = deps_env(
+        &server,
+        "16.1.1",
+        &["secret"],
+        100,
+        &[("OPEN_ACCESS", "true")],
+        |_| {},
+    )
+    .await;
+    let health = Arc::new(hpl_server::ops::RegionHealth::default());
+    health.backup_failed(0, "disque".into());
+    deps.health = health;
+    deps.limiter.note_answer(403);
+    let app = router(deps);
+    for key in [None, Some("faux")] {
+        let (code, body) = get(&app, "/v1/status", key).await;
+        assert_eq!(code, StatusCode::UNAUTHORIZED, "{body}");
+    }
+    let (code, body) = get(&app, "/v1/status", Some("secret")).await;
+    assert_eq!(code, StatusCode::OK);
+    assert_eq!(body["alerts"][0]["kind"], "riot_key_refused");
+    assert_eq!(body["alerts"][0]["region"], "euw");
+    assert_eq!(body["alerts"][1]["kind"], "backup_failed");
+    assert_eq!(body["alerts"][1]["since"], "1970-01-01T00:00:00Z");
+    assert_eq!(body["regions"][0]["backupError"], "disque");
+    // The app is told too, keyless callers included.
+    for key in [None, Some("secret")] {
+        let (_, meta) = get(&app, "/v1/meta", key).await;
+        assert_eq!(
+            meta["crawler"]["alerts"],
+            json!(["riot_key_refused", "backup_failed"])
+        );
+    }
+}
+
+const PC: &str = "0000000000000000000000000000000000000000000000000000000000000001";
+const COLLEAGUE: &str = "0000000000000000000000000000000000000000000000000000000000000002";
+
+async fn call(
+    app: &Router,
+    method: &str,
+    uri: &str,
+    device: Option<&str>,
+    key: Option<&str>,
+) -> (StatusCode, Value) {
+    let mut req = Request::builder().method(method).uri(uri);
+    if let Some(d) = device {
+        req = req
+            .header("x-hpl-device", d)
+            .header("x-hpl-device-name", "pc");
+    }
+    if let Some(k) = key {
+        req = req.header("x-hpl-key", k);
+    }
+    let res = app
+        .clone()
+        .oneshot(req.body(Body::empty()).unwrap())
+        .await
+        .unwrap();
+    let status = res.status();
+    let bytes = res.into_body().collect().await.unwrap().to_bytes();
+    (
+        status,
+        serde_json::from_slice(&bytes).unwrap_or(Value::Null),
+    )
+}
+
+async fn gated(mode: &str) -> (Router, Arc<Repo>) {
+    let server = MockServer::start().await;
+    let env = [("OPEN_ACCESS", "true"), ("DEVICE_GATE", mode)];
+    let (app, repo) = app_env(&server, "16.1.1", &["secret"], 100, &env, |_| {}).await;
+    // The mock must outlive the router.
+    std::mem::forget(server);
+    (app, repo)
+}
+
+#[tokio::test]
+async fn with_the_gate_off_nothing_is_recorded_or_refused() {
+    let (app, repo) = gated("off").await;
+    for device in [None, Some(PC)] {
+        let (code, _) = call(&app, "GET", "/v1/meta", device, None).await;
+        assert_eq!(code, StatusCode::OK);
+    }
+    let (_, me) = call(&app, "GET", "/v1/device", Some(PC), None).await;
+    assert_eq!((&me["gate"], &me["status"]), (&json!("off"), &Value::Null));
+    assert!(repo.devices().unwrap().is_empty());
+}
+
+#[tokio::test]
+async fn observing_records_devices_and_blocks_nothing() {
+    let (app, repo) = gated("observe").await;
+    for device in [None, Some(PC)] {
+        let (code, _) = call(&app, "GET", "/v1/meta", device, None).await;
+        assert_eq!(code, StatusCode::OK);
+    }
+    let all = repo.devices().unwrap();
+    assert_eq!(all.len(), 1);
+    assert_eq!(all[0].name, "pc");
+    // Only the hash is stored.
+    assert_eq!(all[0].hash.len(), 64);
+    assert_ne!(all[0].hash, PC);
+}
+
+#[tokio::test]
+async fn enforcing_waits_for_the_admin_who_approves_and_revokes() {
+    let (app, repo) = gated("enforce").await;
+    let meta = |d, k| call(&app, "GET", "/v1/meta", d, k);
+    let (code, body) = meta(None, None).await;
+    assert_eq!(
+        (code, &body["error"]),
+        (StatusCode::UNAUTHORIZED, &json!("device_required"))
+    );
+    let (code, body) = meta(Some(PC), None).await;
+    assert_eq!(
+        (code, &body["error"]),
+        (StatusCode::UNAUTHORIZED, &json!("device_pending"))
+    );
+    // Too short to be a secret: as none.
+    assert_eq!(meta(Some("abc"), None).await.1["error"], "device_required");
+    // A key still passes, /health stays public.
+    assert_eq!(meta(None, Some("secret")).await.0, StatusCode::OK);
+    assert_eq!(
+        call(&app, "GET", "/health", None, None).await.0,
+        StatusCode::OK
+    );
+
+    // The first administrator is made on the server, never over the network.
+    let (_, me) = call(&app, "GET", "/v1/device", Some(PC), None).await;
+    assert_eq!(
+        (&me["status"], &me["admin"]),
+        (&json!("pending"), &json!(false))
+    );
+    let admin_code = me["code"].as_str().unwrap().to_string();
+    for key in [None, Some("secret")] {
+        let (code, _) = call(&app, "GET", "/v1/devices", Some(PC), key).await;
+        assert_eq!(code, StatusCode::FORBIDDEN);
+    }
+    repo.set_device(&admin_code, hpl_shared::DeviceStatus::Approved, Some(true))
+        .unwrap()
+        .unwrap();
+    assert_eq!(meta(Some(PC), None).await.0, StatusCode::OK);
+
+    let (_, other) = call(&app, "GET", "/v1/device", Some(COLLEAGUE), None).await;
+    let other = other["code"].as_str().unwrap().to_string();
+    let act = |what: &'static str, code: String, who: &'static str| {
+        let app = app.clone();
+        async move {
+            let uri = format!("/v1/devices/{code}/{what}");
+            call(&app, "POST", &uri, Some(who), None).await
+        }
+    };
+    let (code, _) = act("approve", other.clone(), COLLEAGUE).await;
+    assert_eq!(code, StatusCode::FORBIDDEN);
+    let (code, list) = act("approve", other.clone(), PC).await;
+    assert_eq!(code, StatusCode::OK, "{list}");
+    assert_eq!(list["devices"].as_array().unwrap().len(), 2);
+    assert_eq!(list["oldAppRequests"], 2);
+    assert_eq!(meta(Some(COLLEAGUE), None).await.0, StatusCode::OK);
+
+    // An admin device cannot be revoked from the app.
+    assert_eq!(
+        act("revoke", admin_code, PC).await.0,
+        StatusCode::BAD_REQUEST
+    );
+    assert_eq!(act("revoke", other, PC).await.0, StatusCode::OK);
+    // Revoked stays out, key or not.
+    for key in [None, Some("secret")] {
+        let (code, body) = meta(Some(COLLEAGUE), key).await;
+        assert_eq!(
+            (code, &body["error"]),
+            (StatusCode::UNAUTHORIZED, &json!("device_revoked"))
+        );
+    }
+}
+
+#[tokio::test]
+async fn one_address_cannot_register_devices_without_end() {
+    let (app, repo) = gated("observe").await;
+    for i in 0..12 {
+        let device = format!("{i:064}");
+        let (code, _) = call(&app, "GET", "/v1/device", Some(&device), None).await;
+        assert_eq!(code, StatusCode::OK);
+    }
+    assert_eq!(repo.devices().unwrap().len(), 5);
 }

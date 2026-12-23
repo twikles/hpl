@@ -14,6 +14,7 @@ pub mod ladder;
 pub mod live;
 pub mod matchups;
 pub mod modes;
+pub mod ops;
 pub mod otp;
 pub mod patch_diff;
 pub mod player;
@@ -24,6 +25,7 @@ pub mod season;
 pub mod shutdown;
 pub mod studio;
 pub mod tierlist;
+mod time;
 pub mod trend;
 pub mod types;
 

@@ -38,6 +38,7 @@ struct State {
     /// Instants of the requests let through in the last hour, per priority.
     background_calls: VecDeque<Instant>,
     interactive_calls: VecDeque<Instant>,
+    key_refused_since: Option<i64>,
 }
 
 /// Window of the per-priority request counters.
@@ -124,6 +125,7 @@ impl RateLimiter {
                 last_bulk: None,
                 background_calls: VecDeque::new(),
                 interactive_calls: VecDeque::new(),
+                key_refused_since: None,
             }),
         }
     }
@@ -131,6 +133,25 @@ impl RateLimiter {
     fn lock(&self) -> std::sync::MutexGuard<'_, State> {
         // A poisoned lock only means another task panicked; the data is still valid.
         self.state.lock().unwrap_or_else(|e| e.into_inner())
+    }
+
+    /// What Riot's answer says of the key: 401 and 403 refuse it, a success
+    /// accepts it again, any other says nothing.
+    pub fn note_answer(&self, status: u16) {
+        let mut st = self.lock();
+        match status {
+            401 | 403 => {
+                st.key_refused_since
+                    .get_or_insert_with(crate::ops::now_secs);
+            }
+            200..=299 => st.key_refused_since = None,
+            _ => {}
+        }
+    }
+
+    /// Epoch seconds of the first refusal since the last success.
+    pub fn key_refused_since(&self) -> Option<i64> {
+        self.lock().key_refused_since
     }
 
     /// Background acquire (the crawler).
