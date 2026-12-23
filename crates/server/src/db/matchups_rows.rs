@@ -27,7 +27,7 @@ impl Repo {
         range: impl Into<TierRange>,
     ) -> Result<Vec<DuelCount>> {
         let (lo, hi) = rank_bounds(range);
-        let conn = self.lock();
+        let conn = self.read();
         let mut st = conn.prepare_cached(
             "SELECT b.champion_id, COUNT(*), SUM(a.win)
              FROM builds a JOIN builds b

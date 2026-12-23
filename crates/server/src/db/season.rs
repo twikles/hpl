@@ -371,7 +371,7 @@ impl Repo {
 
     /// `None` when the player is not followed.
     pub fn season_progress(&self, puuid: &str) -> Result<Option<SeasonProgress>> {
-        let conn = self.lock();
+        let conn = self.read();
         let player = conn
             .query_row(
                 "SELECT truncated, synced_at FROM season_players WHERE puuid = ?1",
@@ -404,7 +404,7 @@ impl Repo {
     /// Imported games of `puuid`, of `queue` when given and of Summoner's Rift
     /// otherwise; remakes left out.
     pub fn season_lines(&self, puuid: &str, queue: Option<u32>) -> Result<Vec<GameLine>> {
-        let conn = self.lock();
+        let conn = self.read();
         let mut st = conn.prepare(&format!(
             "SELECT champion_id, champion_name, role, win, kills, deaths, assists, cs, duration_s
              FROM season_games

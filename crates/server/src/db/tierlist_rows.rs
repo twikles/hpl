@@ -40,7 +40,7 @@ pub(super) const BANS_SQL: &str = "SELECT b.champion_id, COUNT(*) FROM bans b
 impl Repo {
     /// Patches kept only as aggregates, newest data included.
     pub fn archived_patches(&self) -> Result<Vec<String>> {
-        let conn = self.lock();
+        let conn = self.read();
         let mut st = conn.prepare("SELECT DISTINCT patch FROM patch_totals")?;
         let v = st
             .query_map([], |r| r.get::<_, String>(0))?
@@ -62,7 +62,9 @@ impl Repo {
     ) -> Result<PatchFigures> {
         let (lo, hi) = rank_bounds(range);
         let role = role.map(role_str);
-        let conn = self.lock();
+        let reader = self.read();
+        // One snapshot: picks, bans and matches of the same moment.
+        let conn = reader.unchecked_transaction()?;
         let live = conn
             .prepare_cached("SELECT 1 FROM matches WHERE patch = ?1 LIMIT 1")?
             .exists([patch])?;

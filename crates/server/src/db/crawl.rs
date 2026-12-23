@@ -200,7 +200,7 @@ impl Repo {
         bracket: impl Into<TierRange>,
     ) -> Result<Vec<BuildRow>> {
         let (lo, hi) = rank_bounds(bracket);
-        let conn = self.lock();
+        let conn = self.read();
         let mut sql = String::from(
             "SELECT match_id, patch, champion_id, role, win, primary_style_id, sub_style_id,
                perk_ids, shard_ids, spells, start_items, core_items, core_times_min, boots,
@@ -230,7 +230,7 @@ impl Repo {
     /// Matches of `patch` in `bracket`.
     pub fn match_count(&self, patch: &str, bracket: impl Into<TierRange>) -> Result<u64> {
         let (lo, hi) = rank_bounds(bracket);
-        Ok(self.lock().query_row(
+        Ok(self.read().query_row(
             "SELECT COUNT(*) FROM matches WHERE patch = ?1 AND tier_rank BETWEEN ?2 AND ?3",
             params![patch, lo, hi],
             |r| r.get(0),
@@ -239,7 +239,7 @@ impl Repo {
 
     /// Matches of `patch` per tier, indexed by [`Tier::rank`].
     pub fn match_counts_by_tier(&self, patch: &str) -> Result<[u64; 10]> {
-        let conn = self.lock();
+        let conn = self.read();
         let mut st = conn.prepare(
             "SELECT tier_rank, COUNT(*) FROM matches WHERE patch = ?1 GROUP BY tier_rank",
         )?;
@@ -263,7 +263,7 @@ impl Repo {
     ) -> Result<u64> {
         let (lo, hi) = rank_bounds(bracket);
         Ok(self
-            .lock()
+            .read()
             .query_row(BAN_COUNT_SQL, params![patch, champion_id, lo, hi], |r| {
                 r.get(0)
             })?)
@@ -277,7 +277,7 @@ impl Repo {
     ) -> Result<Option<Role>> {
         let (lo, hi) = rank_bounds(bracket);
         let s: Option<String> = self
-            .lock()
+            .read()
             .query_row(
                 "SELECT role FROM builds
                  WHERE patch = ?1 AND champion_id = ?2 AND tier_rank BETWEEN ?3 AND ?4
@@ -368,7 +368,7 @@ impl Repo {
 
     pub fn last_match_at(&self) -> Result<Option<i64>> {
         Ok(self
-            .lock()
+            .read()
             .query_row("SELECT MAX(game_creation) FROM matches", [], |r| r.get(0))?)
     }
 }

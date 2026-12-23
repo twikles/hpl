@@ -88,7 +88,7 @@ impl Repo {
     pub fn ladder_fetched_at(&self, queue: LadderQueue, tier: Tier) -> Result<Option<i64>> {
         use rusqlite::OptionalExtension;
         Ok(self
-            .lock()
+            .read()
             .query_row(
                 "SELECT fetched_at FROM ladder_fetched WHERE queue = ?1 AND tier = ?2",
                 params![q(queue), tier.as_riot()],
@@ -99,7 +99,7 @@ impl Repo {
 
     /// Oldest fetch time over the lists of `queue` (`None` while one is missing).
     pub fn ladder_updated_at(&self, queue: LadderQueue) -> Result<Option<i64>> {
-        let (n, min): (i64, Option<i64>) = self.lock().query_row(
+        let (n, min): (i64, Option<i64>) = self.read().query_row(
             "SELECT COUNT(*), MIN(fetched_at) FROM ladder_fetched WHERE queue = ?1",
             [q(queue)],
             |r| Ok((r.get(0)?, r.get(1)?)),
@@ -109,7 +109,7 @@ impl Repo {
 
     /// Every stored row of `queue`, in no particular order.
     pub fn ladder_rows(&self, queue: LadderQueue) -> Result<Vec<LadderRow>> {
-        let conn = self.lock();
+        let conn = self.read();
         let mut st = conn
             .prepare("SELECT puuid, tier, lp, wins, losses FROM ladder_entries WHERE queue = ?1")?;
         let raw = st
@@ -139,7 +139,7 @@ impl Repo {
 
     /// Names (and icons) known for the players of `queue`.
     pub fn ladder_names(&self, queue: LadderQueue) -> Result<HashMap<String, LadderName>> {
-        let conn = self.lock();
+        let conn = self.read();
         let mut st = conn.prepare(
             "SELECT n.puuid, n.game_name, n.tag_line, n.resolved_at, n.profile_icon_id, n.icon_at
              FROM ladder_names n JOIN ladder_entries e ON e.puuid = n.puuid WHERE e.queue = ?1",
