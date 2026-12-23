@@ -31,6 +31,10 @@ pub struct Draft {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[ts(optional)]
     pub bans: Option<Vec<u32>>,
+    /// `Some(true)` quand le client attend une action du joueur (bannir ou choisir).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub my_turn: Option<bool>,
     /// Phase du minuteur du client (`BAN_PICK`, `FINALIZATION`, `GAME_STARTING`…).
     pub phase: String,
     /// Fin de la phase (ms depuis l'époque) ; `None` si le client ne le dit pas.

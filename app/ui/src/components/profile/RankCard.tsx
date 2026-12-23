@@ -3,7 +3,6 @@ import { t } from "../../i18n";
 import { pct } from "../../format";
 import type { RankedEntry } from "../../generated/RankedEntry";
 import { entryGames, rankLabel, tierFr, tierKey, winRate } from "../../profile-format";
-import AnimatedNumber from "../AnimatedNumber";
 
 /** Emblèmes de rang officiels de Riot (kit développeur « Ranked Emblems »), réduits à 160 px. */
 const EMBLEMS = import.meta.glob<string>("../../assets/ranks/*.png", { eager: true, query: "?url", import: "default" });
@@ -54,7 +53,7 @@ export default function RankCard({ label, entry, index = 0 }: Props) {
         <div>
           <div className="rank-name">{rankLabel(entry.tier, entry.division)}</div>
           <div className="rank-lp mono">
-            <AnimatedNumber value={entry.lp} format={(n) => String(Math.round(n))} /> LP
+            {Math.round(entry.lp)} LP
           </div>
         </div>
       </div>
@@ -63,7 +62,7 @@ export default function RankCard({ label, entry, index = 0 }: Props) {
           {t("rank.wins", { n: entry.wins })} · <span className="loss">{t("rank.losses", { n: entry.losses })}</span>
         </span>
         <span className="rank-wr">
-          <AnimatedNumber value={wr} format={pct} />
+          {pct(wr)}
         </span>
       </div>
       <div className="bar" aria-hidden="true">

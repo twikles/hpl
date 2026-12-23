@@ -5,7 +5,6 @@ import type { MatchParticipant } from "../../generated/MatchParticipant";
 import type { PlayerScore } from "../../generated/PlayerScore";
 import { t } from "../../i18n";
 import { championImage, championName } from "../../profile-format";
-import AnimatedNumber from "../AnimatedNumber";
 import GameIcon from "../GameIcon";
 import { scoreTone } from "../profile/score-format";
 
@@ -74,7 +73,7 @@ export function ScoreRing({ score, size }: { score: PlayerScore; size: number })
         <circle cx="12" cy="12" r="10" pathLength="100" strokeDasharray={`${score.points} 100`} transform="rotate(-90 12 12)" />
       </svg>
       <span className="gd-ring-n mono" aria-hidden="true">
-        <AnimatedNumber value={score.points} format={(n) => String(Math.round(n))} />
+        {Math.round(score.points)}
       </span>
       <span className="sr-only">{t("score.label", { n: score.points })}</span>
     </span>
