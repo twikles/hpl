@@ -521,6 +521,8 @@ pub enum ProfileErrorKind {
     RiotUnavailable,
     /// Serveur trop ancien (pas encore de profils) ou erreur serveur.
     Server,
+    /// Actualisation demandée trop tôt après la précédente.
+    TooSoon,
 }
 
 /// Riot ID découpé : `"Nom#TAG"` → (`"Nom"`, `"TAG"`).

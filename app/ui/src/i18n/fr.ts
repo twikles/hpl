@@ -66,6 +66,7 @@ export const fr = {
   "profile.error.rateLimited": "Trop de demandes pour le moment. Réessaie dans un instant.",
   "profile.error.timeout": "Riot met du temps à répondre, réessaie dans un instant.",
   "profile.error.riotUnavailable": "L'API Riot ne répond pas pour le moment, réessaie plus tard.",
+  "profile.error.tooSoon": "Déjà actualisé il y a moins d'une minute. Réessaie dans un instant.",
   "profile.error.server": "Le serveur n'a pas pu répondre. Il est peut-être à mettre à jour.",
 
   // Files de jeu

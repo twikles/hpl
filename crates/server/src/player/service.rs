@@ -12,9 +12,9 @@ use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 use futures_util::future::{try_join_all, BoxFuture};
 use hpl_shared::{
-    ChampionSummary, EarlyDeaths, HistoryPage, LpHistory, LpPoint, MatchSummary, MatchTimeline,
-    PlayerPerformance, PlayerProfile, RankedEntry, RankedQueue, RecentForm, HISTORY_PAGE_DEFAULT,
-    HISTORY_PAGE_MAX,
+    ChampionMastery, ChampionSummary, EarlyDeaths, HistoryPage, LpHistory, LpPoint, MatchSummary,
+    MatchTimeline, PlayerPerformance, PlayerProfile, RankedEntry, RankedQueue, RecentForm,
+    HISTORY_PAGE_DEFAULT, HISTORY_PAGE_MAX,
 };
 use tokio::time::Instant;
 use tokio_util::sync::CancellationToken;
@@ -27,7 +27,7 @@ use crate::db::{DbError, Repo};
 use crate::flights::Flights;
 use crate::player::early::{EarlyFill, EarlyState};
 use crate::player::timeline::parse_timeline;
-use crate::riot::client::{PlayerApi, RankedEntryDto, RiotError, TimelineApi};
+use crate::riot::client::{MasteryListApi, PlayerApi, RankedEntryDto, RiotError, TimelineApi};
 
 pub const PROFILE_TTL: Duration = Duration::from_secs(2 * 60);
 pub const HISTORY_TTL: Duration = Duration::from_secs(2 * 60);
@@ -48,6 +48,10 @@ pub const LP_TRACK_FOR_MS: i64 = 7 * 86_400_000;
 /// Summaries deleted per statement by the purge (the DB lock is released
 /// between batches).
 pub const PRUNE_BATCH: usize = 200;
+/// Least time between two forced readings of one player.
+pub const REFRESH_MIN: Duration = Duration::from_secs(60);
+/// A viewed player's champion mastery is kept this long.
+pub const MASTERY_TTL: Duration = Duration::from_secs(30 * 60);
 /// Champions listed on the profile.
 /// Stored summaries looked at to attribute LP changes.
 const LP_SCAN: usize = 5_000;
@@ -55,6 +59,8 @@ const TOP_CHAMPIONS: usize = 5;
 
 #[derive(Debug, thiserror::Error)]
 pub enum PlayerError {
+    #[error("actualisation trop rapprochée")]
+    TooSoon,
     #[error("joueur introuvable")]
     NotFound,
     #[error("quota Riot atteint")]
@@ -117,6 +123,20 @@ impl<K: std::hash::Hash + Eq, V: Clone> Ttl<K, V> {
             .map(|(at, v)| (at.elapsed(), v.clone()))
             .filter(|(age, _)| *age < self.ttl)
     }
+    /// Takes the key for a whole `ttl`; `false` when already taken.
+    fn claim(&self, k: K, v: V) -> bool {
+        let mut map = self.map.lock().unwrap_or_else(|e| e.into_inner());
+        map.retain(|_, (at, _)| at.elapsed() < self.ttl);
+        if map.contains_key(&k) {
+            return false;
+        }
+        map.insert(k, (Instant::now(), v));
+        true
+    }
+    fn forget(&self, matches: impl Fn(&K) -> bool) {
+        let mut map = self.map.lock().unwrap_or_else(|e| e.into_inner());
+        map.retain(|k, _| !matches(k));
+    }
     fn put(&self, k: K, v: V) {
         let mut map = self.map.lock().unwrap_or_else(|e| e.into_inner());
         map.retain(|_, (at, _)| at.elapsed() < self.ttl);
@@ -148,6 +168,10 @@ fn lp_point(e: &RankedEntry, at: i64) -> LpPoint {
         wins: e.wins,
         losses: e.losses,
     }
+}
+
+fn profile_key(game_name: &str, tag_line: &str) -> String {
+    format!("{}#{}", game_name.to_lowercase(), tag_line.to_lowercase())
 }
 
 /// Top champions (most games, then most wins) and form over `matches`,
@@ -195,6 +219,17 @@ pub trait PlayerQueries: Send + Sync {
         game_name: &'a str,
         tag_line: &'a str,
     ) -> BoxFuture<'a, Result<PlayerProfile, PlayerError>>;
+    /// The profile read again from Riot, at most once per [`REFRESH_MIN`].
+    fn refresh_profile<'a>(
+        &'a self,
+        game_name: &'a str,
+        tag_line: &'a str,
+    ) -> BoxFuture<'a, Result<PlayerProfile, PlayerError>>;
+    /// Champion mastery of a viewed player.
+    fn mastery<'a>(
+        &'a self,
+        puuid: &'a str,
+    ) -> BoxFuture<'a, Result<Vec<ChampionMastery>, PlayerError>>;
     fn history<'a>(
         &'a self,
         puuid: &'a str,
@@ -230,6 +265,32 @@ pub struct PlayerService<R> {
     timeline_turns: Flights,
     /// Timelines still to read for the early deaths.
     early: Arc<EarlyState>,
+    refreshed: Ttl<String, ()>,
+    masteries: Ttl<String, Vec<ChampionMastery>>,
+}
+
+impl<R: PlayerApi + MasteryListApi> PlayerService<R> {
+    /// One Riot call per player and per [`MASTERY_TTL`]; nothing for an erased
+    /// player.
+    pub async fn mastery(&self, puuid: &str) -> Result<Vec<ChampionMastery>, PlayerError> {
+        let who = puuid.to_string();
+        if blocking(&self.repo, move |r| r.any_forgotten(&[&who])).await? {
+            return Err(PlayerError::NotFound);
+        }
+        let key = puuid.to_string();
+        if let Some(hit) = self.masteries.get(&key) {
+            return Ok(hit);
+        }
+        let found = match self.riot.masteries(puuid).await {
+            Ok(list) => list,
+            Err(RiotError::Http {
+                status: 400 | 404, ..
+            }) => return Err(PlayerError::NotFound),
+            Err(e) => return Err(e.into()),
+        };
+        self.masteries.put(key, found.clone());
+        Ok(found)
+    }
 }
 
 impl<R: PlayerApi + TimelineApi> PlayerService<R> {
@@ -271,6 +332,8 @@ impl<R: PlayerApi> PlayerService<R> {
             performances: Ttl::new(PERFORMANCE_TTL),
             timeline_turns: Flights::default(),
             early: Arc::default(),
+            refreshed: Ttl::new(REFRESH_MIN),
+            masteries: Ttl::new(MASTERY_TTL),
         }
     }
 
@@ -367,10 +430,38 @@ impl<R: PlayerApi> PlayerService<R> {
         game_name: &str,
         tag_line: &str,
     ) -> Result<PlayerProfile, PlayerError> {
-        let key = format!("{}#{}", game_name.to_lowercase(), tag_line.to_lowercase());
+        let key = profile_key(game_name, tag_line);
         if let Some(hit) = self.profiles.get(&key) {
             return Ok(hit);
         }
+        self.read_profile(key, game_name, tag_line, false).await
+    }
+
+    /// Like [`profile`](Self::profile) but from Riot, rank and games included.
+    /// Refused within [`REFRESH_MIN`] of the last reading or attempt.
+    pub async fn refresh_profile(
+        &self,
+        game_name: &str,
+        tag_line: &str,
+    ) -> Result<PlayerProfile, PlayerError> {
+        let key = profile_key(game_name, tag_line);
+        let fresh = self
+            .profiles
+            .get_aged(&key)
+            .is_some_and(|(age, _)| age < REFRESH_MIN);
+        if fresh || !self.refreshed.claim(key.clone(), ()) {
+            return Err(PlayerError::TooSoon);
+        }
+        self.read_profile(key, game_name, tag_line, true).await
+    }
+
+    async fn read_profile(
+        &self,
+        key: String,
+        game_name: &str,
+        tag_line: &str,
+        forced: bool,
+    ) -> Result<PlayerProfile, PlayerError> {
         let account = match self.riot.account_by_riot_id(game_name, tag_line).await {
             Ok(a) => a,
             Err(RiotError::Http {
@@ -379,6 +470,10 @@ impl<R: PlayerApi> PlayerService<R> {
             Err(e) => return Err(e.into()),
         };
         let puuid = account.puuid.as_str();
+        if forced {
+            self.histories.forget(|k| k.0 == puuid);
+            self.performances.forget(|k| k.0 == puuid);
+        }
         let (summoner, ranked, page) = tokio::join!(
             self.riot.summoner_by_puuid(puuid),
             self.riot.ranked_by_puuid(puuid),
@@ -467,7 +562,22 @@ impl<R: PlayerApi> PlayerService<R> {
     }
 }
 
-impl<R: PlayerApi + TimelineApi + 'static> PlayerQueries for PlayerService<R> {
+impl<R: PlayerApi + TimelineApi + MasteryListApi + 'static> PlayerQueries for PlayerService<R> {
+    fn refresh_profile<'a>(
+        &'a self,
+        game_name: &'a str,
+        tag_line: &'a str,
+    ) -> BoxFuture<'a, Result<PlayerProfile, PlayerError>> {
+        Box::pin(self.refresh_profile(game_name, tag_line))
+    }
+
+    fn mastery<'a>(
+        &'a self,
+        puuid: &'a str,
+    ) -> BoxFuture<'a, Result<Vec<ChampionMastery>, PlayerError>> {
+        Box::pin(self.mastery(puuid))
+    }
+
     fn profile<'a>(
         &'a self,
         game_name: &'a str,
@@ -619,6 +729,7 @@ mod tests {
         timeline_err: Option<u16>,
         timeline_unreadable: bool,
         ranked_err: Option<u16>,
+        mastery_err: Option<u16>,
         ids: Vec<String>,
         matches: HashMap<String, Value>,
         match_err: Option<u16>,
@@ -1239,5 +1350,90 @@ mod tests {
         tokio::time::advance(PROFILE_TTL + Duration::from_secs(1)).await;
         svc.profile("Joueur 0", "EUW").await.unwrap();
         assert_eq!(repo.lp_history("puuid-0").unwrap().len(), 2);
+    }
+
+    impl MasteryListApi for Fake {
+        async fn masteries(&self, puuid: &str) -> Result<Vec<ChampionMastery>, RiotError> {
+            self.with(|s| {
+                s.log.push(format!("mastery {puuid}"));
+                match s.mastery_err {
+                    Some(c) => Err(err(c)),
+                    None => Ok(vec![ChampionMastery {
+                        champion_id: 103,
+                        level: 7,
+                        points: 123_456,
+                    }]),
+                }
+            })
+        }
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn a_viewed_players_mastery_costs_one_call_per_half_hour() {
+        let (fake, _, svc) = setup();
+        let first = svc.mastery("puuid-9").await.unwrap();
+        assert_eq!(first[0].points, 123_456);
+        assert_eq!(svc.mastery("puuid-9").await.unwrap(), first);
+        assert_eq!(fake.count("mastery "), 1);
+        tokio::time::advance(MASTERY_TTL + Duration::from_secs(1)).await;
+        svc.mastery("puuid-9").await.unwrap();
+        assert_eq!(fake.count("mastery "), 2);
+        fake.with(|s| s.mastery_err = Some(429));
+        assert!(matches!(
+            svc.mastery("puuid-8").await,
+            Err(PlayerError::RateLimited)
+        ));
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn an_erased_players_mastery_is_never_asked() {
+        let (fake, repo, svc) = setup();
+        svc.mastery("puuid-9").await.unwrap();
+        repo.forget_puuid("puuid-9").unwrap();
+        assert!(matches!(
+            svc.mastery("puuid-9").await,
+            Err(PlayerError::NotFound)
+        ));
+        assert_eq!(fake.count("mastery "), 1);
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn a_refresh_reads_rank_and_games_again_but_not_twice_a_minute() {
+        let (fake, _, svc) = setup();
+        let first = svc.profile("Joueur 0", "EUW").await.unwrap();
+        // Just read: too soon.
+        assert!(matches!(
+            svc.refresh_profile("Joueur 0", "EUW").await,
+            Err(PlayerError::TooSoon)
+        ));
+        assert_eq!(fake.count("account "), 1);
+        tokio::time::advance(REFRESH_MIN + Duration::from_secs(1)).await;
+        fake.with(|s| s.ranked = vec![solo(60)]);
+        let again = svc.refresh_profile("joueur 0", "euw").await.unwrap();
+        assert_eq!(again.solo.unwrap().lp, 60);
+        assert_eq!(fake.count("ids "), 2, "the cached games are dropped");
+        assert_eq!(fake.count("match "), 4, "stored games are not asked again");
+        assert!(first.fetched_at_ms > 0);
+        assert!(matches!(
+            svc.refresh_profile("Joueur 0", "EUW").await,
+            Err(PlayerError::TooSoon)
+        ));
+        // Ordinary reads get the refreshed answer.
+        let cached = svc.profile("Joueur 0", "EUW").await.unwrap();
+        assert_eq!(cached.solo.unwrap().lp, 60);
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn a_failed_refresh_keeps_the_delay_and_the_old_profile() {
+        let (fake, _, svc) = setup();
+        svc.profile("Joueur 0", "EUW").await.unwrap();
+        tokio::time::advance(REFRESH_MIN + Duration::from_secs(1)).await;
+        fake.with(|s| s.ranked_err = Some(503));
+        assert!(svc.refresh_profile("Joueur 0", "EUW").await.is_err());
+        assert!(matches!(
+            svc.refresh_profile("Joueur 0", "EUW").await,
+            Err(PlayerError::TooSoon)
+        ));
+        assert!(svc.profile("Joueur 0", "EUW").await.is_ok());
     }
 }
