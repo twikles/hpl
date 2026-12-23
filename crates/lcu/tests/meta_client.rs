@@ -665,3 +665,44 @@ async fn champion_souls_path() {
         .unwrap();
     assert!(got.souls.is_empty() && got.since_ms.is_none());
 }
+
+#[tokio::test]
+async fn studio_sends_its_filters_and_an_old_server_is_not_found() {
+    let server = MockServer::start().await;
+    let body = serde_json::json!({"metric": "cs_15", "by": "tier", "role": "mid",
+        "bracket": "DIAMOND", "bracketMax": null, "patch": "26.10", "sinceMs": 5,
+        "minGames": 30, "unit": "count",
+        "rows": [{"championId": null, "tier": "DIAMOND", "games": 40, "value": 101.5,
+                  "perMinute": null}]});
+    Mock::given(method("GET"))
+        .and(path("/v1/studio"))
+        .and(query_param("metric", "cs_15"))
+        .and(query_param("by", "tier"))
+        .and(query_param("role", "mid"))
+        .and(query_param("tier", "GOLD"))
+        .respond_with(ResponseTemplate::new(200).set_body_json(body))
+        .expect(1)
+        .mount(&server)
+        .await;
+    let c = client(&server.uri(), "k");
+    let out = c
+        .studio("cs_15", "tier", Some("mid"), Some("GOLD"), None)
+        .await
+        .unwrap();
+    assert_eq!((out.rows.len(), out.since_ms), (1, Some(5)));
+    for (metric, by) in [("elo", "tier"), ("kills", "player")] {
+        assert_eq!(
+            c.studio(metric, by, None, None, None).await.unwrap_err(),
+            ProfileErrorKind::InvalidRiotId,
+            "{metric} {by}: nothing sent"
+        );
+    }
+    let old = MockServer::start().await;
+    assert_eq!(
+        client(&old.uri(), "k")
+            .studio("kills", "champion", None, None, None)
+            .await
+            .unwrap_err(),
+        ProfileErrorKind::NotFound
+    );
+}
