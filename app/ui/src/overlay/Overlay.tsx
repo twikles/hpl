@@ -9,10 +9,6 @@ import "./overlay.css";
 
 const number = new Intl.NumberFormat("fr-FR", { maximumFractionDigits: 1 });
 
-/** « +1,2k », « -800 », « 0 ». */
-const short = (n: number) =>
-  (n > 0 ? "+" : "") + (Math.abs(n) >= 1000 ? `${number.format(n / 1000)}k` : number.format(n));
-
 /** Icône seule ; le nom reste lisible par les lecteurs d'écran. */
 function Tile({ item, next }: { item: OverlayItem; next?: boolean }) {
   const classes = ["ov-tile", item.owned && "ov-owned", next && "ov-next"];
@@ -46,20 +42,6 @@ export function OverlayPanel({ state }: { state: OverlayState }) {
       {state.counters.length > 0 && (
         <section className="ov-counters" aria-label={t("overlay.counters")}>
           <ul className="ov-items">{state.counters.map((c) => <Tile key={c.item.id} item={c.item} />)}</ul>
-        </section>
-      )}
-      {state.matchups.length > 0 && (
-        <section aria-label={`${t("overlay.matchups")} (${t("overlay.estimate")})`}>
-          <ul className="ov-matchups">
-            {state.matchups.map((m) => (
-              <li key={m.role} className={m.mine ? "ov-mine" : undefined}>
-                <GameIcon src={m.allyIcon} className="ov-face" fallback={<span className="ov-face" />} />
-                <span className="sr-only">{m.allyName} / {m.enemyName}</span>
-                <span className={m.diff < 0 ? "ov-diff ov-behind" : "ov-diff"}>{short(m.diff)}</span>
-                <GameIcon src={m.enemyIcon} className="ov-face" fallback={<span className="ov-face" />} />
-              </li>
-            ))}
-          </ul>
         </section>
       )}
     </main>

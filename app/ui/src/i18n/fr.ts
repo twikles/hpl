@@ -209,8 +209,6 @@ export const fr = {
   "overlay.levelNow": "Monte",
   "overlay.missing": "manque {gold}",
   "overlay.ready": "achetable",
-  "overlay.matchups": "Écart d'or",
-  "overlay.estimate": "estimé sur les objets",
   "overlay.counters": "Contres",
   "overlay.owned": "acheté",
   "overlay.noBuild": "Pas de build disponible.",
