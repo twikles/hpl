@@ -80,7 +80,7 @@ export default function TierTable({ rows, catalog, sort, onSort, hasPrevious, on
               <tr key={`${e.championId}-${e.role}`} className={e.offMeta ? "off" : undefined} onClick={() => onChampion(e.championId, e.role)}>
                 <td className="c-rank">{rank}</td>
                 <th scope="row" className="c-champ">
-                  {img ? <img src={img} alt="" width="52" height="29" /> : <span className="tl-noimg" aria-hidden="true" />}
+                  {img ? <img src={img} alt="" width="52" height="29" loading="lazy" decoding="async" /> : <span className="tl-noimg" aria-hidden="true" />}
                   <button type="button" className="tl-open" aria-label={t("tierlist.openChampion", { name })}>
                     {name}
                   </button>
