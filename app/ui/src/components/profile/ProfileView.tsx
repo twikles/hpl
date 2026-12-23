@@ -8,6 +8,7 @@ import type { Role } from "../../generated/Role";
 import { t, type TKey } from "../../i18n";
 import { championName, profileIconUrl, since, thousands } from "../../profile-format";
 import GameIcon from "../GameIcon";
+import Lens from "../lens/Lens";
 import Art from "../home/dash/Art";
 import { QUEUE_LABEL } from "../home/dash/Dashboard";
 import { regionLabel, splashOf } from "../home/dash/dash-data";
@@ -36,7 +37,7 @@ const RECORD: Record<RecordId, TKey> = {
 };
 const one = new Intl.NumberFormat("fr-FR", { maximumFractionDigits: 1 });
 
-export type ProfileTab = "overview" | "champions";
+export type ProfileTab = "overview" | "champions" | "lens";
 
 interface Props {
   profile: PlayerProfile;
@@ -89,6 +90,28 @@ export default function ProfileView({ profile, catalog, source, note, own, tab, 
     years.length === 0
       ? games
       : `${games} · ${years.length === 1 ? t("dash.season", { year: years[0]! }) : t("profile.seasons", { from: years[0]!, to: years.at(-1)! })}`;
+
+  if (tab === "lens") {
+    return (
+      <div className="swap" key={puuid}>
+        <Lens
+          puuid={puuid}
+          own={own}
+          solo={profile.solo}
+          matches={history.matches}
+          scores={history.scores}
+          loading={history.loading}
+          error={history.error}
+          onRetry={history.retry}
+          catalog={catalog}
+          queue={queue}
+          onQueue={setQueue}
+          role={role}
+          onRole={setRole}
+        />
+      </div>
+    );
+  }
 
   return (
     <div className="pgrid swap" key={puuid}>
