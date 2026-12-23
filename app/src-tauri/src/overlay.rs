@@ -10,8 +10,8 @@ use hpl_lcu::overlay_layout::{
     exclusive_fullscreen, game_running, panel_area, scale_percent, snapped, with_details, Area,
 };
 use hpl_lcu::{
-    add_details, gold_matchups, overlay_state, wanted as overlay_wanted, BuildMemo, LiveGameClient,
-    StatsClient, StatsSource,
+    add_details, gold_matchups, imported_for, overlay_state, wanted as overlay_wanted, BuildMemo,
+    LiveGameClient, Misses, StatsClient, StatsSource,
 };
 use hpl_shared::{GameflowPhase, OverlayPosition, OverlayState, Role, TierRange};
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -297,7 +297,14 @@ fn watch_editing(app: AppHandle) {
 
 fn close(app: &AppHandle) {
     let lock = app.state::<Lock>();
-    lock.unlocked.store(false, Ordering::SeqCst);
+    // Déplacé sans avoir été reverrouillé : la nouvelle place est gardée.
+    if lock.unlocked.swap(false, Ordering::SeqCst) {
+        if let Some(window) = app.get_webview_window(WINDOW) {
+            if let Err(e) = keep_position(app, &window) {
+                tracing::warn!("position de l'overlay non enregistrée : {e}");
+            }
+        }
+    }
     // Dropped outside the lock: it waits for the shortcut thread.
     let keys = lock.keys.lock().unwrap_or_else(|e| e.into_inner()).take();
     drop(keys);
@@ -326,6 +333,7 @@ pub fn spawn(app: AppHandle) {
         let stats_client = StatsClient::new(app.state::<Core>().settings.clone());
         // Build déjà demandé pour ce champion, ce rôle et cette tranche.
         let mut build = BuildMemo::default();
+        let mut reads = Misses::default();
         loop {
             tokio::time::sleep(POLL).await;
             let (wanted, bracket) = {
@@ -349,14 +357,22 @@ pub fn spawn(app: AppHandle) {
                 continue;
             };
             let Some(game) = client.read().await else {
-                close(&app);
+                if reads.missed() {
+                    close(&app);
+                }
                 continue;
             };
+            reads.answered();
             let data = app.state::<Core>().static_data.borrow().clone();
             let champion = data.champion_id_by_key(&game.me.champion_key);
             let role = role_of(&game.me.position);
-            // Build coupé : le serveur n'est pas interrogé.
-            if !wanted.build {
+            // Ce qui a été importé (variante, matchup) passe avant le serveur.
+            let imported = champion.and_then(|id| {
+                let state = app.state::<Core>().state.borrow().imported_build.clone();
+                imported_for(state.as_ref(), id).cloned()
+            });
+            // Build coupé ou déjà connu : le serveur n'est pas interrogé.
+            if !wanted.build || imported.is_some() {
                 build.clear();
             } else if let Some(champion) = champion {
                 if build.needs(champion, role, bracket) {
@@ -367,7 +383,8 @@ pub fn spawn(app: AppHandle) {
                     build.answer(champion, role, bracket, answer);
                 }
             }
-            let mut view = overlay_state(&game, &data, build.stats());
+            let shown = imported.as_ref().filter(|_| wanted.build).or(build.stats());
+            let mut view = overlay_state(&game, &data, shown);
             if wanted.gold {
                 view.matchups = gold_matchups(&game, &data);
             }
@@ -389,7 +406,7 @@ pub fn spawn(app: AppHandle) {
                 let s = core.settings.read().unwrap_or_else(|e| e.into_inner());
                 (s.overlay_details, s.overlay_solid, s.overlay_opacity)
             };
-            if let (true, true, Some(stats)) = (details, wanted.build, build.stats()) {
+            if let (true, true, Some(stats)) = (details, wanted.build, shown) {
                 add_details(&mut view, &data, stats);
             }
             (view.solid, view.opacity) = (solid, opacity);

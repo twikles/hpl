@@ -99,7 +99,11 @@ pub fn spawn(app: AppHandle) {
             let language = choice.language;
             let due = notices(&prev, &next, choice.notifications, window_active(&app));
             for notice in due.into_iter().filter(|n| choice.notifies(n.kind())) {
-                let (title, body) = notice.text(language);
+                let (title, mut body) = notice.text(language);
+                // ARAM : pas de page de runes à annoncer.
+                if notice == Notice::ImportDone && next.off_rift.is_some() {
+                    body = language.text(NativeText::AramImportBody);
+                }
                 if let Err(e) = app.notification().builder().title(title).body(body).show() {
                     tracing::warn!("notification impossible : {e}");
                 }
@@ -132,6 +136,8 @@ mod tests {
             stats_cached: false,
             draft: None,
             build_choice: Default::default(),
+            off_rift: None,
+            imported_build: None,
         }
     }
 

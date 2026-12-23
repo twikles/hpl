@@ -1,6 +1,6 @@
 use super::HPL_PREFIX;
 use crate::{LcuClient, LcuError};
-use hpl_shared::{ChampionStats, Language};
+use hpl_shared::{AramBuild, ChampionStats, Language};
 use reqwest::Method;
 use serde_json::{json, Map, Value};
 
@@ -49,6 +49,45 @@ pub(crate) async fn import_item_set_in(
     stats: &ChampionStats,
     language: Language,
 ) -> Result<(), LcuError> {
+    let set = Set {
+        champion_id: stats.champion_id,
+        map: SUMMONERS_RIFT,
+        blocks: blocks(stats, language),
+    };
+    write_set(lcu, title, set).await
+}
+
+/// The ARAM set: one block, on the Howling Abyss.
+pub(crate) async fn import_aram_set(
+    lcu: &LcuClient,
+    title: &str,
+    build: &AramBuild,
+    language: Language,
+) -> Result<(), LcuError> {
+    let name = match language {
+        Language::Fr => "Objets les plus joués en ARAM",
+        Language::En => "Most played items in ARAM",
+    };
+    let items: Vec<Value> = build.items.iter().map(|&i| item(i, 1)).collect();
+    let set = Set {
+        champion_id: build.champion_id,
+        map: HOWLING_ABYSS,
+        blocks: vec![json!({"type": name, "items": items})],
+    };
+    write_set(lcu, title, set).await
+}
+
+const SUMMONERS_RIFT: u32 = 11;
+const HOWLING_ABYSS: u32 = 12;
+
+struct Set {
+    champion_id: u32,
+    map: u32,
+    blocks: Vec<Value>,
+}
+
+/// Puts HPL's set in place of its previous one; the player's are kept as is.
+async fn write_set(lcu: &LcuClient, title: &str, set: Set) -> Result<(), LcuError> {
     let me: Value = lcu.get("/lol-summoner/v1/current-summoner").await?;
     let summoner_id = me
         .get("summonerId")
@@ -89,9 +128,9 @@ pub(crate) async fn import_item_set_in(
         "sortrank": 0,
         "startedFrom": "blank",
         "preferredItemSlots": [],
-        "associatedChampions": [stats.champion_id],
-        "associatedMaps": [11],
-        "blocks": blocks(stats, language),
+        "associatedChampions": [set.champion_id],
+        "associatedMaps": [set.map],
+        "blocks": set.blocks,
     }));
     doc.insert("itemSets".into(), Value::Array(sets));
     lcu.send(Method::PUT, &path, Some(&Value::Object(doc)))

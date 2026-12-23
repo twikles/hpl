@@ -40,6 +40,7 @@ export type FakeBridge = Bridge & {
   isWindowVisible: ReturnType<typeof vi.fn<() => Promise<boolean>>>;
   emit(s: AppState): void;
   emitUpdate(u: UpdateInfo): void;
+  emitAutoImport(enabled: boolean): void;
   emitRecap(r: Recap | null): void;
   getRecap: ReturnType<typeof vi.fn<() => Promise<Recap | null>>>;
   exportLogs: ReturnType<typeof vi.fn<Bridge["exportLogs"]>>;
@@ -153,8 +154,16 @@ export function fakeBridge(
   const visibleListeners = new Set<(v: boolean) => void>();
   const updateListeners = new Set<(u: UpdateInfo) => void>();
   const recapListeners = new Set<(r: Recap | null) => void>();
+  const autoImportListeners = new Set<(on: boolean) => void>();
   let current = initial;
   return {
+    onAutoImport(cb) {
+      autoImportListeners.add(cb);
+      return () => autoImportListeners.delete(cb);
+    },
+    emitAutoImport(enabled) {
+      autoImportListeners.forEach((cb) => cb(enabled));
+    },
     onState(cb) {
       listeners.add(cb);
       if (replay && current) cb(current);
