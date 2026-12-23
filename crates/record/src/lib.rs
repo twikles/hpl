@@ -12,6 +12,10 @@ use hpl_shared::{Recording, RecordingState};
 mod capture;
 #[cfg(windows)]
 pub use capture::{free_bytes, Recorder};
+#[cfg(windows)]
+mod window;
+#[cfg(windows)]
+pub use window::focus_league_client;
 #[cfg(not(windows))]
 mod unsupported;
 #[cfg(not(windows))]
