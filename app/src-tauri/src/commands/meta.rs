@@ -8,7 +8,8 @@ use hpl_shared::{
     ChampionStats, ChampionSummary, ChampionSynergies, ChampionTrend, CounterAdvice, DuoResponse,
     HomeResponse, LadderResponse, LiveDetails, LiveGame, LoadingScreen, MatchupsResponse,
     ModeChampionStats, ModeTierList, PatchChanges, ProBuilds, ProList, ProfileErrorKind,
-    RankAverages, Role, SeasonImport, SeasonStats, StudioResponse, TierListResponse,
+    RankAverages, Role, SeasonImport, SeasonStats, StudioOverview, StudioResponse,
+    TierListResponse,
 };
 use tauri::State;
 
@@ -45,6 +46,15 @@ pub async fn get_studio(
             patch.as_deref(),
         )
         .await
+}
+
+/// Les pages d'ensemble du Data Studio ; `NotFound` sur un serveur antérieur.
+#[tauri::command]
+pub async fn get_studio_overview(
+    core: State<'_, Core>,
+    patch: Option<String>,
+) -> Result<StudioOverview, ProfileErrorKind> {
+    core.meta.studio_overview(patch.as_deref()).await
 }
 
 /// Les joueurs d'apex d'un champion, par rang officiel ; `NotFound` sur un

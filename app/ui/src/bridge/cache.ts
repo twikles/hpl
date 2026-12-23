@@ -21,6 +21,7 @@ const KEPT = {
   getModeTierList: FRESH,
   getModeChampion: FRESH,
   getStudio: FRESH,
+  getStudioOverview: FRESH,
   getChampionPlayers: FRESH,
   getOtps: FRESH,
   getPros: FRESH,

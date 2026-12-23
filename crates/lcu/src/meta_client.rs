@@ -11,8 +11,8 @@ use hpl_shared::{
     ChampionStats, ChampionSynergies, ChampionTrend, CountersResponse, DuoResponse, GameMode,
     HomeResponse, LadderResponse, LiveDetails, LiveGame, LoadingScreen, MatchupsResponse,
     ModeChampionStats, ModeTierList, PatchChanges, ProBuilds, ProList, ProfileErrorKind,
-    RankAverages, Region, Role, SeasonImport, SeasonStats, Settings, StudioMetric, StudioResponse,
-    Tier, TierListResponse, API_KEY_HEADER,
+    RankAverages, Region, Role, SeasonImport, SeasonStats, Settings, StudioMetric, StudioOverview,
+    StudioResponse, Tier, TierListResponse, API_KEY_HEADER,
 };
 use serde::de::DeserializeOwned;
 use std::sync::{Arc, RwLock};
@@ -187,6 +187,7 @@ impl MetaClient {
                 && matches!(
                     segments,
                     ["v1", "studio" | "otps"]
+                        | ["v1", "studio", "overview"]
                         | ["v1", "champion", _, "players"]
                         | ["v1", "modes", _, "tierlist"]
                         | ["v1", "modes", _, "champion", _]
@@ -570,6 +571,16 @@ impl MetaClient {
             ],
         )
         .await
+    }
+
+    /// The Data Studio's overview of a patch (`GET /v1/studio/overview`);
+    /// `NotFound` on an older server.
+    pub async fn studio_overview(
+        &self,
+        patch: Option<&str>,
+    ) -> Result<StudioOverview, ProfileErrorKind> {
+        self.get(&["v1", "studio", "overview"], &[("patch", patch)])
+            .await
     }
 
     /// A champion's best allies (`GET /v1/champion/{id}/synergies`).
