@@ -7,15 +7,15 @@ use axum::response::{IntoResponse, Response};
 use axum::routing::get;
 use axum::{Json, Router};
 use hpl_shared::{
-    Bracket, ChampionRotation, DuoPair, DuoResponse, HomeResponse, PatchChanges, Role, Tier,
-    TierListResponse, TierRange,
+    BanSuggestions, Bracket, ChampionRotation, DuoPair, DuoResponse, HomeResponse, PatchChanges,
+    Role, Tier, TierListResponse, TierRange,
 };
 
 use super::stats::{CrawlSnapshot, HomeCached};
 use super::{ApiError, AppDeps};
 use crate::db::{PatchFigures, Repo};
 use crate::player::service::now_ms;
-use crate::tierlist::{compute, compute_with_off_meta};
+use crate::tierlist::{ban_suggestions, compute, compute_with_off_meta};
 
 /// Fewest games for a pair to show up as off-meta.
 const OFF_META_MIN: u32 = 10;
@@ -26,6 +26,7 @@ pub fn routes() -> Router<AppDeps> {
     Router::new()
         .route("/tierlist", get(tierlist))
         .route("/duo", get(duo))
+        .route("/bans", get(bans))
         .route("/home", get(home))
         .route("/patch-changes", get(patch_changes))
         .route("/rotation", get(rotation))
@@ -154,6 +155,80 @@ async fn duo(
         .stats
         .champions
         .duos
+        .get_or_compute(key, compute)
+        .await
+        .map_err(IntoResponse::into_response)?;
+    let out = out.ok_or_else(bad)?;
+    Ok(Json((*out).clone()))
+}
+
+/// Under this many games a win rate says nothing, whatever `MIN_GAMES` is.
+const BAN_MIN_GAMES: u32 = 50;
+const ALL_ROLES: [Role; 5] = [Role::Top, Role::Jungle, Role::Mid, Role::Adc, Role::Support];
+
+/// `roles=mid,top` (distinct, in order); all five when absent.
+fn parse_roles(q: &HashMap<String, String>) -> Result<Vec<Role>, ()> {
+    let Some(raw) = q.get("roles") else {
+        return Ok(ALL_ROLES.to_vec());
+    };
+    let mut roles = Vec::new();
+    for part in raw.split(',') {
+        let role = serde_json::from_value::<Role>(serde_json::Value::String(part.to_string()))
+            .map_err(|_| ())?;
+        if !roles.contains(&role) {
+            roles.push(role);
+        }
+    }
+    Ok(roles)
+}
+
+/// `GET /v1/bans?roles=&tier=&max=`: the current patch, or the one before while
+/// the new one cannot give two choices.
+async fn bans(
+    State(deps): State<AppDeps>,
+    Query(q): Query<HashMap<String, String>>,
+) -> Result<Json<BanSuggestions>, Response> {
+    let bad = || ApiError::BadRequest.into_response();
+    let roles = parse_roles(&q).map_err(|()| bad())?;
+    let range = parse_range(&q)?;
+    let current = deps
+        .ddragon
+        .current_patch()
+        .await
+        .ok()
+        .filter(|p| !p.is_empty());
+    let key = format!("{current:?}|{roles:?}|{range:?}");
+    let repo = deps.repo.clone();
+    let min_games = deps.cfg.min_games.max(BAN_MIN_GAMES);
+    let compute = move || {
+        let known = known_patches(&repo)?;
+        let patch = match current {
+            Some(p) if known.contains(&p) => p,
+            _ => known.first().cloned().unwrap_or_default(),
+        };
+        let at = |patch: String| -> Result<BanSuggestions, ApiError> {
+            let figures = repo.patch_figures(&patch, range, None)?;
+            Ok(BanSuggestions {
+                entries: ban_suggestions(&figures, &roles, min_games),
+                patch,
+                roles: roles.clone(),
+                min_games,
+            })
+        };
+        let previous = previous_of(&patch, &known);
+        let mut out = at(patch)?;
+        if let Some(previous) = previous.filter(|_| out.entries.is_empty()) {
+            let older = at(previous)?;
+            if !older.entries.is_empty() {
+                out = older;
+            }
+        }
+        Ok::<_, ApiError>(Some(out))
+    };
+    let out = deps
+        .stats
+        .champions
+        .bans
         .get_or_compute(key, compute)
         .await
         .map_err(IntoResponse::into_response)?;
