@@ -9,6 +9,9 @@ import type { LoadingScreen } from "../generated/LoadingScreen";
 import { plural, t } from "../i18n";
 import { useCatalog } from "../player";
 import { championImage, championName, profileErrorText, queueName, rankLabel, tierKey } from "../profile-format";
+import PlayerRead from "../components/live/PlayerRead";
+import { useLiveTags } from "../components/live/useLiveTags";
+import type { LiveTags } from "../generated/LiveTags";
 import "./loading.css";
 
 const RETRY_MS = 20_000;
@@ -136,8 +139,9 @@ function Rank({ player }: { player: LoadingPlayer }) {
   );
 }
 
-function Player({ player, catalog, me }: { player: LoadingPlayer; catalog: Catalog | null; me: boolean }) {
+function Player({ player, tags, catalog, me }: { player: LoadingPlayer; tags: LiveTags | null; catalog: Catalog | null; me: boolean }) {
   const champion = championName(catalog, player.championId, "");
+  const read = player.hidden ? undefined : tags?.players.find((x) => x.puuid === player.puuid);
   const name = player.hidden ? t("loading.hidden") : (player.riotId?.gameName ?? t("common.unknown"));
   return (
     <li className={`ld-player${me ? " ld-me" : ""}`}>
@@ -163,12 +167,13 @@ function Player({ player, catalog, me }: { player: LoadingPlayer; catalog: Catal
             <Period label={t("loading.days30")} record={player.days30} />
           </dl>
         )}
+        {read && <PlayerRead read={read} champion={champion} />}
       </div>
     </li>
   );
 }
 
-function Teams({ data, me, catalog }: { data: LoadingScreen; me: string; catalog: Catalog | null }) {
+function Teams({ data, me, tags, catalog }: { data: LoadingScreen; me: string; tags: LiveTags | null; catalog: Catalog | null }) {
   const mine = data.players.find((p) => !!me && p.puuid === me)?.teamId;
   const sides = [...new Set(data.players.map((p) => p.teamId))].sort((a, b) => (a === mine ? -1 : b === mine ? 1 : a - b));
   const label = (team: number) => {
@@ -184,7 +189,7 @@ function Teams({ data, me, catalog }: { data: LoadingScreen; me: string; catalog
             {data.players
               .filter((p) => p.teamId === team)
               .map((p, i) => (
-                <Player key={p.puuid || `hidden-${i}`} player={p} catalog={catalog} me={!!me && p.puuid === me} />
+                <Player key={p.puuid || `hidden-${i}`} player={p} tags={tags} catalog={catalog} me={!!me && p.puuid === me} />
               ))}
           </ul>
         </section>
@@ -203,6 +208,7 @@ const STATUS_TEXT = {
 export default function Loading({ bridge }: { bridge: Bridge }) {
   const { data, me, status, retry } = useLoadingScreen(bridge);
   const catalog = useCatalog(bridge, true);
+  const tags = useLiveTags(bridge, me, data && !data.custom ? data.gameId : undefined);
   const message = data
     ? data.custom
       ? t("loading.custom")
@@ -228,7 +234,7 @@ export default function Loading({ bridge }: { bridge: Bridge }) {
           {t("loading.retry")}
         </button>
       )}
-      {data && !data.custom && <Teams data={data} me={me} catalog={catalog} />}
+      {data && !data.custom && <Teams data={data} me={me} tags={tags} catalog={catalog} />}
     </main>
   );
 }

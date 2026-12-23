@@ -119,7 +119,7 @@ pub struct DetailsState {
     budget: CallBudget,
     games: BoundedTtl<LiveDetails>,
     pub(super) ranks: BoundedTtl<Ranks>,
-    masteries: BoundedTtl<LiveMastery>,
+    pub(super) masteries: BoundedTtl<LiveMastery>,
     /// One entry per game being computed (see [`Flight`]).
     flights: Mutex<HashMap<u64, Arc<Flight>>>,
     /// One rank request per finished game at a time.
@@ -148,7 +148,7 @@ impl DetailsState {
     }
 }
 
-fn mastery_key(puuid: &str, champion_id: u32) -> String {
+pub(super) fn mastery_key(puuid: &str, champion_id: u32) -> String {
     format!("{puuid}:{champion_id}")
 }
 

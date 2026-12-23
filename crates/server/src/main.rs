@@ -6,6 +6,7 @@ use hpl_server::crawler::crawler::{CrawlCounters, Crawler};
 use hpl_server::db::Repo;
 use hpl_server::ddragon::DDragon;
 use hpl_server::http::{router_with, AppDeps, StatsService};
+use hpl_server::live::tags::run_tag_fill;
 use hpl_server::live::LiveService;
 use hpl_server::player::backfill::run_backfill;
 use hpl_server::player::service::{run_lp_refresher, PlayerService};
@@ -241,6 +242,14 @@ fn start_region(
         .with_background(RiotClient::new(&cfg, limiter.clone()))
         .with_repo(repo.clone()),
     );
+    // Histories behind the tags of a running game, at background priority.
+    if let Some(fill) = live.tag_fill() {
+        tasks.push(spawn(Box::pin(run_tag_fill(
+            RiotClient::new(&cfg, limiter.clone()),
+            fill,
+            cancel.clone(),
+        ))));
+    }
     let season = Arc::new(Season::new(
         repo.clone(),
         SeasonSettings {
