@@ -111,12 +111,25 @@ fn at_home_takes_half_of_at_least_five_games() {
 }
 
 #[test]
-fn tourist_needs_a_long_history_and_no_contrary_mastery() {
+fn tourist_needs_a_known_low_mastery_and_at_most_one_game() {
     let h = games(16, |_, _| {});
-    assert_eq!(found(&h, 7, None), [(TagKind::Tourist, 0.0, 16)]);
     assert_eq!(found(&h, 7, Some(5_000)), [(TagKind::Tourist, 0.0, 16)]);
+    let once = games(16, |i, g| {
+        if i == 3 {
+            g.champion = 7;
+        }
+    });
+    assert_eq!(found(&once, 7, Some(5_000)), [(TagKind::Tourist, 1.0, 16)]);
+    let twice = games(16, |i, g| {
+        if i == 3 || i == 9 {
+            g.champion = 7;
+        }
+    });
+    assert_eq!(found(&twice, 7, Some(5_000)), []);
+    // Unknown mastery says nothing.
+    assert_eq!(found(&h, 7, None), []);
     assert_eq!(found(&h, 7, Some(TOURIST_MASTERY)), []);
-    assert_eq!(found(&games(14, |_, _| {}), 7, None), []);
+    assert_eq!(found(&games(14, |_, _| {}), 7, Some(0)), []);
 }
 
 #[test]
@@ -442,6 +455,23 @@ async fn a_game_that_cannot_be_read_ends_the_history_there() {
         .players
         .iter()
         .all(|p| p.tags.is_empty() && p.games == 3));
+}
+
+#[tokio::test]
+async fn a_passing_failure_does_not_give_the_game_up() {
+    let mut r = rig(Fake::ranked(6));
+    r.svc.tags("p0").await.unwrap();
+    assert!(r.fill.step(&r.fake).await.unwrap());
+    assert!(r.fill.step(&r.fake).await.unwrap());
+    r.fake.refuse.store(503, Ordering::Relaxed);
+    drain(&mut r).await;
+    // One try per question, not a loop.
+    let failed = r.fake.calls().len();
+    assert_eq!(failed, 4);
+    r.fake.refuse.store(0, Ordering::Relaxed);
+    r.svc.tags("p0").await.unwrap();
+    drain(&mut r).await;
+    assert_eq!(r.svc.tags("p0").await.unwrap().players[0].games, 6);
 }
 
 #[tokio::test]

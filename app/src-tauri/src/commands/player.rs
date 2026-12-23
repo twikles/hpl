@@ -3,8 +3,9 @@
 use crate::{settings, Core};
 use hpl_lcu::{discover_credentials, fetch_current_account, resolve_my_riot_id, LcuClient};
 use hpl_shared::{
-    Catalog, HistoryPage, LinkedAccount, LpHistory, MatchRanks, MatchTimeline, MetPlayers,
-    MyRiotId, PlayerProfile, ProfileErrorKind, RiotId, HISTORY_PAGE_DEFAULT, HISTORY_PAGE_MAX,
+    Catalog, EarlyDeaths, HistoryPage, LinkedAccount, LpHistory, MatchRanks, MatchTimeline,
+    MetPlayers, MyRiotId, PlayerProfile, ProfileErrorKind, RiotId, HISTORY_PAGE_DEFAULT,
+    HISTORY_PAGE_MAX,
 };
 use tauri::State;
 
@@ -124,6 +125,16 @@ pub async fn get_met_players(
     others: Vec<String>,
 ) -> Result<MetPlayers, ProfileErrorKind> {
     core.profiles.met(&puuid, &others).await
+}
+
+/// Morts avant dix minutes sur ces parties ; `NotFound` sur un serveur antérieur.
+#[tauri::command]
+pub async fn get_early_deaths(
+    core: State<'_, Core>,
+    puuid: String,
+    matches: Vec<String>,
+) -> Result<EarlyDeaths, ProfileErrorKind> {
+    core.profiles.early_deaths(&puuid, &matches).await
 }
 
 /// Rang actuel des joueurs de cette partie (peut être partiel : `partial`).

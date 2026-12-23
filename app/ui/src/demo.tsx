@@ -385,6 +385,7 @@ const demo: Bridge = {
   getMetPlayers: (_puuid, others) =>
     wait(300, { players: others.slice(0, 2).map((puuid, i) => ({ puuid, games: 4 - i * 2, wins: 2, together: 3 - i * 2, togetherWins: 1, lastAt: Date.now() })), truncated: false }),
   getMatchRanks: () => wait(400, sampleMatchRanks()),
+  getEarlyDeaths: (_puuid, matches) => wait(400, { games: matches.map((matchId, i) => ({ matchId, deaths: i % 5 === 2 ? 0 : 1 + (i % 3) })), pending: false }),
   getHome: () => wait(300, sampleHome()),
   getRotation: () => wait(300, sampleRotation()),
   getPatchChanges: () => wait(300, samplePatchChanges()),

@@ -137,3 +137,23 @@ pub struct MatchRanks {
     #[serde(default)]
     pub partial: bool,
 }
+
+/// Morts avant dix minutes du joueur sur une partie.
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Eq, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export, export_to = "../../../app/ui/src/generated/")]
+pub struct EarlyDeath {
+    pub match_id: String,
+    pub deaths: u32,
+}
+
+/// `GET /v1/early-deaths/{puuid}?matches=…`.
+#[derive(Serialize, Deserialize, Clone, Debug, Default, PartialEq, Eq, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export, export_to = "../../../app/ui/src/generated/")]
+pub struct EarlyDeaths {
+    /// Les parties connues ; une partie sans chronologie chez Riot est absente.
+    pub games: Vec<EarlyDeath>,
+    /// Des chronologies se lisent encore en fond : redemander plus tard.
+    pub pending: bool,
+}

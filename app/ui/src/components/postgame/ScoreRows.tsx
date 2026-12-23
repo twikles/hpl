@@ -100,8 +100,9 @@ export default function ScoreRows(props: Props) {
             <ul aria-label={title}>
               {match.participants
                 .filter((p) => p.teamId === id)
-                .map((p) => (
-                  <Row key={p.puuid} p={p} {...props} />
+                // Plusieurs bots partagent le même puuid.
+                .map((p, i) => (
+                  <Row key={`${p.puuid}-${i}`} p={p} {...props} />
                 ))}
             </ul>
           </div>

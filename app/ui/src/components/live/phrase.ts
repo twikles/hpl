@@ -16,18 +16,21 @@ export interface Phrase {
 }
 
 /** La phrase de la plus marquante des étiquettes ; `null` quand il n'y en a
- * pas (une étiquette d'un serveur plus récent est ignorée). `self` : on tutoie. */
-export function phrase(tags: LiveTag[], champion: string, self: boolean): Phrase | null {
+ * pas (une étiquette d'un serveur plus récent est ignorée). `self` : on tutoie.
+ * `other` : le joueur consulté n'est pas soi, ce qui est relatif à lui le nomme. */
+export function phrase(tags: LiveTag[], champion: string, self: boolean, other?: string): Phrase | null {
   const tag = tags.find((x) => KINDS[x.kind]);
   if (!tag) return null;
   const params = {
     champion,
+    player: other ?? "",
     n: count(tag.value),
     v: numberFormat({ maximumFractionDigits: 1 }).format(tag.value),
     games: count(tag.games),
   };
+  const relative = other !== undefined && (tag.kind === "revenge" || tag.kind === "old_friend");
   return {
-    text: t(`${self ? "tagSelf" : "tag"}.${tag.kind}` as TKey, params),
-    tip: t(`tagTip.${tag.kind}` as TKey, params),
+    text: t(`${relative ? "tagOther" : self ? "tagSelf" : "tag"}.${tag.kind}` as TKey, params),
+    tip: t(`${relative ? "tagOtherTip" : "tagTip"}.${tag.kind}` as TKey, params),
   };
 }

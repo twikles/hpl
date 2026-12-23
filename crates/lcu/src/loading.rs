@@ -68,8 +68,36 @@ impl LoadingGate {
     }
 }
 
+/// Size the screen is drawn for, in logical pixels.
+const DESIGN: (f64, f64) = (1280.0, 800.0);
+/// Room left for the borders and the title bar.
+const FRAME_W: f64 = 16.0;
+const FRAME_H: f64 = 40.0;
+
+/// Inner width, height and zoom of the window on a work area of that logical
+/// size: the whole screen shrinks to fit, it is never cut off.
+pub fn window_fit(work_width: f64, work_height: f64) -> (f64, f64, f64) {
+    let zoom = ((work_width - FRAME_W) / DESIGN.0)
+        .min((work_height - FRAME_H) / DESIGN.1)
+        .clamp(0.5, 1.0);
+    ((DESIGN.0 * zoom).floor(), (DESIGN.1 * zoom).floor(), zoom)
+}
+
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn the_window_never_outgrows_the_screen() {
+        // Large enough: as designed.
+        assert_eq!(window_fit(1920.0, 1032.0), (1280.0, 800.0, 1.0));
+        // 1366x768, and 1080p at 150 % (1280x720), taskbar taken off.
+        for (w, h) in [(1366.0, 728.0), (1280.0, 680.0), (1024.0, 728.0)] {
+            let (width, height, zoom) = window_fit(w, h);
+            assert!(width <= w - FRAME_W && height <= h - FRAME_H, "{w}x{h}");
+            assert!(zoom < 1.0 && (width / zoom - 1280.0).abs() < 1.0);
+            assert!((height / zoom - 800.0).abs() < 1.0);
+        }
+    }
+
     use super::*;
 
     fn input() -> LoadingInput {

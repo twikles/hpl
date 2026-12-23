@@ -1,3 +1,4 @@
+import { onRift } from "./moments";
 // Comparaison à sa moyenne sur le champion, et la phrase de résumé de la bannière.
 import type { MatchParticipant } from "../../generated/MatchParticipant";
 import type { MatchSummary } from "../../generated/MatchSummary";
@@ -20,7 +21,7 @@ export function championAverages(current: MatchSummary, history: readonly MatchS
   if (!me) return null;
   const others = history.flatMap((match) => {
     const p = match.participants.find((x) => x.puuid === puuid);
-    const counts = match.matchId !== current.matchId && !match.remake && match.durationS >= 600 && !NO_AVERAGE.includes(match.queueId);
+    const counts = match.matchId !== current.matchId && !match.remake && match.durationS >= 600 && onRift(match.queueId);
     return counts && p?.championId === me.championId ? [{ p, match }] : [];
   });
   if (MIN_OTHERS > others.length) return null;
@@ -36,8 +37,6 @@ export function championAverages(current: MatchSummary, history: readonly MatchS
   });
   return { games: others.length, championId: me.championId, championName: me.championName, rows };
 }
-
-const NO_AVERAGE: readonly number[] = [450, 720, 2400];
 
 export type Phrase = "fewDeaths" | "laneWon" | "laneWonLost" | "cameBack" | "laneLost" | "deaths" | "everywhere";
 

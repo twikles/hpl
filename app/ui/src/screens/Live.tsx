@@ -13,6 +13,7 @@ import type { Catalog } from "../generated/Catalog";
 import type { LiveDetails } from "../generated/LiveDetails";
 import type { LiveGame } from "../generated/LiveGame";
 import type { LiveParticipant } from "../generated/LiveParticipant";
+import type { RiotId } from "../generated/RiotId";
 import { count, ROLE_BUTTONS, ROLE_LABEL } from "../format";
 import { t } from "../i18n";
 import { championName, profileErrorText, queueName } from "../profile-format";
@@ -48,14 +49,14 @@ function facts(p: LiveParticipant, details: LiveDetails | null, catalog: Catalog
   };
 }
 
-function Card({ p, me, details, tags, catalog, onOpen }: { p: LiveParticipant; me: boolean; details: LiveDetails | null; tags: LiveTags | null; catalog: Catalog | null; onOpen(p: LiveParticipant): void }) {
+function Card({ p, me, other, details, tags, catalog, onOpen }: { p: LiveParticipant; me: boolean; other: string | null; details: LiveDetails | null; tags: LiveTags | null; catalog: Catalog | null; onOpen(p: LiveParticipant): void }) {
   const name = p.riotId ? `${p.riotId.gameName}#${p.riotId.tagLine}` : null;
   // Rien sur un joueur masqué ni un bot, quoi que dise le serveur.
   const seen = !p.bot && !!p.riotId && !!p.puuid;
   const { short, lines } = facts(p, details, catalog);
   return (
     <PlayerCard
-      name={p.bot ? t("live.bot") : me ? t("loading.you") : (p.riotId?.gameName ?? t("live.hidden"))}
+      name={p.bot ? t("live.bot") : me && !other ? t("loading.you") : (p.riotId?.gameName ?? t("live.hidden"))}
       onOpen={name && !p.bot ? () => onOpen(p) : undefined}
       openLabel={name ? t("live.open", { name }) : undefined}
       champion={championName(catalog, p.championId, "")}
@@ -63,6 +64,8 @@ function Card({ p, me, details, tags, catalog, onOpen }: { p: LiveParticipant; m
       rank={p.bot ? "" : short}
       read={seen ? tags?.players.find((x) => x.puuid === p.puuid) : undefined}
       me={me}
+      self={me && !other}
+      other={other ?? undefined}
       hint={[name, ...lines.map((l) => l[1])].filter(Boolean).join(" \u00b7 ")}
       details={lines.map(([kind, text]) => (
         <p key={kind} className={kind}>
@@ -76,7 +79,8 @@ function Card({ p, me, details, tags, catalog, onOpen }: { p: LiveParticipant; m
 }
 
 /** Les deux équipes, la mienne d'abord. */
-function sides({ game, me, details, tags, catalog, onOpen }: { game: LiveGame; me: string; details: LiveDetails | null; tags: LiveTags | null; catalog: Catalog | null; onOpen(p: LiveParticipant): void }): Side[] {
+/** `other` : nom du joueur consulté quand ce n'est pas soi (on ne tutoie pas). */
+function sides({ game, me, other, details, tags, catalog, onOpen }: { game: LiveGame; me: string; other: string | null; details: LiveDetails | null; tags: LiveTags | null; catalog: Catalog | null; onOpen(p: LiveParticipant): void }): Side[] {
   const mine = game.participants.find((p) => p.puuid === me)?.teamId;
   const rank = (p: LiveParticipant) => ROLE_BUTTONS.findIndex((r) => r.role === p.role);
   return [BLUE, RED]
@@ -88,11 +92,11 @@ function sides({ game, me, details, tags, catalog, onOpen }: { game: LiveGame; m
       const bans = bansOf(game.bans, id);
       const banned = bans.length ? `${t("live.bans")} ${bans.map((b) => championName(catalog, b.championId, "")).join(", ")}` : undefined;
       return {
-        label: mine !== undefined ? t(id === mine ? "loading.yourTeam" : "loading.enemyTeam") : t(id === BLUE ? "match.blueTeam" : "match.redTeam"),
+        label: mine !== undefined ? t(id === mine ? (other ? "live.theirTeam" : "loading.yourTeam") : "loading.enemyTeam") : t(id === BLUE ? "match.blueTeam" : "match.redTeam"),
         foe: mine !== undefined ? id !== mine : id === RED,
         hint: banned,
         details: banned && <p className="sr-only live-bans">{banned}</p>,
-        cards: players.map((p, i) => <Card key={p.puuid || `bot-${i}`} p={p} me={p.puuid === me} details={details} tags={tags} catalog={catalog} onOpen={onOpen} />),
+        cards: players.map((p, i) => <Card key={p.puuid || `bot-${i}`} p={p} me={p.puuid === me} other={other} details={details} tags={tags} catalog={catalog} onOpen={onOpen} />),
       };
     });
 }
@@ -162,6 +166,11 @@ export default function Live({ player, catalog, onSearch, onNavigate, onSettings
     onNavigate("profile");
   };
 
+  // Joueur recherché : un autre que le compte actif.
+  const mine = player.me?.riotId;
+  const same = (id: RiotId) => mine?.gameName.toLowerCase() === id.gameName.toLowerCase() && mine.tagLine.toLowerCase() === id.tagLine.toLowerCase();
+  const other = player.friend && !same(player.friend) ? player.friend.gameName : null;
+
   let body;
   if (player.status === "no_id") {
     body = (
@@ -222,7 +231,7 @@ export default function Live({ player, catalog, onSearch, onNavigate, onSettings
           </p>
         )}
         {game.participants.some((p) => p.role) && <p className="sr-only">{t("live.roleGuess")}</p>}
-        <Versus sides={sides({ game, me: puuid, details, tags: read, catalog, onOpen: open })} />
+        <Versus sides={sides({ game, me: puuid, other, details, tags: read, catalog, onOpen: open })} />
       </>
     );
   }

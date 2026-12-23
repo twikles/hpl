@@ -1,4 +1,4 @@
-import { render, screen, within } from "@testing-library/react";
+import { act, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 import { BridgeContext } from "../../bridge";
@@ -41,6 +41,33 @@ function show(data: MatchTimeline | null = events()) {
 }
 
 describe("écran d'après-partie", () => {
+  it("passe à « Ne meurs pas avant 10 minutes » dès que les chronologies sont lues", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    const bridge = fakeBridge(null);
+    bridge.getMatchTimeline.mockResolvedValue(events());
+    const base = matches()[0]!;
+    const history = Array.from({ length: 10 }, (_, i) => ({ ...base, matchId: `EUW1_${i}`, gameCreation: 1000 - i, remake: false, queueId: 420, durationS: 1800, participants: base.participants.map((p) => (p.puuid === ME_PUUID ? { ...p, deaths: 2, controlWardsPlaced: 2 } : p)) }));
+    bridge.getEarlyDeaths.mockResolvedValueOnce({ games: [], pending: true });
+    bridge.getEarlyDeaths.mockResolvedValue({ games: history.map((m, i) => ({ matchId: m.matchId, deaths: i < 8 ? 1 : 0 })), pending: false });
+    render(
+      <BridgeContext.Provider value={bridge}>
+        <PostGame open={{ match: history[0]!, puuid: ME_PUUID }} history={history} catalog={sampleCatalog()} tier={null} lp={18} onPlayer={vi.fn()} />
+      </BridgeContext.Provider>,
+    );
+    await screen.findByText("Ta prochaine mission");
+    expect(screen.queryByText("Ne meurs pas avant 10 minutes")).not.toBeInTheDocument();
+    await vi.waitFor(() => expect(bridge.getEarlyDeaths).toHaveBeenCalledTimes(1));
+    // Un pas à la fois : chaque rendu programme le suivant.
+    for (let i = 0; i < 25; i += 1) await act(() => vi.advanceTimersByTimeAsync(1_000));
+    expect(screen.getByText("Ne meurs pas avant 10 minutes")).toBeInTheDocument();
+    expect(screen.getByText("Arrivé dans 8 de tes 10 dernières parties.")).toBeInTheDocument();
+    expect(screen.getByRole("img", { name: /Morts avant 10 minutes sur 10 parties/ }).children).toHaveLength(10);
+    expect(bridge.getEarlyDeaths).toHaveBeenLastCalledWith(ME_PUUID, history.map((m) => m.matchId).reverse());
+    await act(() => vi.advanceTimersByTimeAsync(120_000));
+    expect(bridge.getEarlyDeaths).toHaveBeenCalledTimes(2);
+    vi.useRealTimers();
+  });
+
   it("bannière, scores, fil de la partie, mission puis moyenne, dans cet ordre", async () => {
     show();
     expect(screen.getByRole("heading", { level: 1 }).textContent).toMatch(/Victoire|Défaite/);

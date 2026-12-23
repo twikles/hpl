@@ -1,5 +1,5 @@
 // L'écran d'après-partie : bannière, scores, fil de la partie, mission, moyenne.
-import { useState, type ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { useBridge } from "../../bridge";
 import type { Catalog } from "../../generated/Catalog";
 import type { MatchSummary } from "../../generated/MatchSummary";
@@ -15,7 +15,7 @@ import { champOf } from "../match/parts";
 import TimelineGate from "../match/Timeline";
 import { useOnDemand } from "../match/useOnDemand";
 import { championAverages, phrase, type AverageId } from "./figures";
-import { mission } from "./mission";
+import { mission, missionGames } from "./mission";
 import ScoreRows from "./ScoreRows";
 import Thread from "./Thread";
 
@@ -44,8 +44,28 @@ function Head({ title, aside }: { title: TKey; aside?: string }) {
   );
 }
 
-function Mission({ history, puuid }: { history: readonly MatchSummary[]; puuid: string }) {
-  const next = mission(history, puuid);
+const EARLY_RETRY_MS = 20_000;
+const EARLY_RETRIES = 9;
+
+/** Morts avant 10 minutes des parties de la mission ; redemandées tant que le
+ * serveur lit des chronologies. Un serveur trop ancien ne donne rien. */
+function useEarlyDeaths(puuid: string, ids: string[]) {
+  const bridge = useBridge();
+  const early = useOnDemand(ids.length > 0, () => bridge.getEarlyDeaths(puuid, ids));
+  const [tries, setTries] = useState(0);
+  useEffect(() => {
+    if (!early.data?.pending || early.loading || tries >= EARLY_RETRIES) return;
+    const timer = setTimeout(() => {
+      setTries(tries + 1);
+      early.retry();
+    }, EARLY_RETRY_MS);
+    return () => clearTimeout(timer);
+  }, [early.data, early.loading, tries]);
+  return early.data;
+}
+
+function Mission({ history, puuid, ids, current }: { history: readonly MatchSummary[]; puuid: string; ids: string[]; current: string }) {
+  const next = mission(history, puuid, useEarlyDeaths(puuid, ids), current);
   const top = Math.max(1, ...(next?.games.map((g) => g.value) ?? []));
   return (
     <section>
@@ -104,6 +124,7 @@ export default function PostGame({ open, history, catalog, tier, lp, onPlayer, f
   const champion = champOf(me, catalog);
   const gap = me.role ? duelGaps(match, timeline.data, puuid, me.role)?.rows[0] : undefined;
   const said = phrase(match, puuid, gap?.at15 ?? gap?.at10 ?? null);
+  const ids = missionGames(history);
   const result = match.remake ? "recap.remake" : me.win ? "match.win" : "match.loss";
   return (
     <>
@@ -135,7 +156,7 @@ export default function PostGame({ open, history, catalog, tier, lp, onPlayer, f
               </TimelineGate>
             </section>
             <div className="pg-pair">
-              <Mission history={history} puuid={puuid} />
+              <Mission key={`${puuid}:${ids.join()}`} history={history} puuid={puuid} ids={ids} current={match.matchId} />
               <Averages open={open} history={history} catalog={catalog} />
             </div>
           </>

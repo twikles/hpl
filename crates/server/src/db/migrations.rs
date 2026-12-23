@@ -40,6 +40,7 @@ const MIGRATIONS: &[Migration] = &[
     v19_devices,
     v20_one_ban_per_game,
     v21_no_remakes,
+    v22_early_deaths,
 ];
 
 /// Latest schema version.
@@ -765,6 +766,21 @@ fn v21_no_remakes(conn: &Connection) -> Result<()> {
     Ok(())
 }
 
+/// Deaths before ten minutes per seat of a game, read from its timeline in the
+/// background (NULL: Riot has no timeline). Only adds a table.
+fn v22_early_deaths(conn: &Connection) -> Result<()> {
+    conn.execute_batch(
+        "CREATE TABLE IF NOT EXISTS early_deaths(
+           match_id TEXT PRIMARY KEY,
+           game_creation INTEGER NOT NULL,
+           deaths TEXT);
+         CREATE INDEX IF NOT EXISTS early_deaths_by_date ON early_deaths(game_creation);
+         DELETE FROM schema_compat;
+         INSERT INTO schema_compat VALUES(22, 7);",
+    )?;
+    Ok(())
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -954,7 +970,7 @@ mod tests {
         );
         assert_eq!(n("SELECT COUNT(*) FROM matches WHERE patch IS NOT NULL"), 2);
         assert_eq!(
-            n("SELECT min_version FROM schema_compat WHERE version = 21"),
+            n("SELECT min_version FROM schema_compat WHERE version = 22"),
             7
         );
     }
@@ -1177,6 +1193,7 @@ mod tests {
             .unwrap();
         // The binaries of the previous deliveries know migrations 1 to 10 (the
         // deploy script rolls back to them), 1 to 9 or 1 to 7.
+        run_with(&mut conn, &MIGRATIONS[..21]).unwrap();
         run_with(&mut conn, &MIGRATIONS[..19]).unwrap();
         run_with(&mut conn, &MIGRATIONS[..18]).unwrap();
         run_with(&mut conn, &MIGRATIONS[..15]).unwrap();
@@ -1193,7 +1210,7 @@ mod tests {
                 Ok((r.get(0)?, r.get(1)?))
             })
             .unwrap();
-        assert_eq!(declared, (21, 7));
+        assert_eq!(declared, (22, 7));
         // Anything older is still refused.
         assert!(run_with(&mut conn, &MIGRATIONS[..6]).is_err());
     }

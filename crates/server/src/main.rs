@@ -9,6 +9,7 @@ use hpl_server::http::{router_with, AppDeps, StatsService};
 use hpl_server::live::tags::run_tag_fill;
 use hpl_server::live::LiveService;
 use hpl_server::player::backfill::run_backfill;
+use hpl_server::player::early::run_early_fill;
 use hpl_server::player::service::{run_lp_refresher, PlayerService};
 use hpl_server::pros::Roster;
 use hpl_server::riot::client::RiotClient;
@@ -204,6 +205,12 @@ fn start_region(
     tasks.push(spawn(Box::pin(run_backfill(
         RiotClient::new(&cfg, limiter.clone()),
         repo.clone(),
+        cancel.clone(),
+    ))));
+    // Timelines behind the after-game mission, at background priority.
+    tasks.push(spawn(Box::pin(run_early_fill(
+        RiotClient::new(&cfg, limiter.clone()),
+        players.early_fill(),
         cancel.clone(),
     ))));
     let mut crawl_counters = Arc::new(CrawlCounters::default());
