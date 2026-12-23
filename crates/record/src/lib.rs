@@ -146,6 +146,8 @@ pub struct Tick {
     pub block: Option<RecordingState>,
     /// A capture is running and healthy.
     pub capturing: bool,
+    /// The last capture stopped on an error, not because its window closed.
+    pub broken: bool,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -191,10 +193,14 @@ impl Gate {
             return (Action::Nothing, RecordingState::Recording);
         }
         if self.started {
-            // It died in the middle of the game.
             self.started = false;
-            self.failed = true;
-            return (Action::Stop, RecordingState::Failed);
+            self.failed = tick.broken;
+            let state = if tick.broken {
+                RecordingState::Failed
+            } else {
+                RecordingState::Waiting
+            };
+            return (Action::Stop, state);
         }
         self.failed |= self.tries >= START_TRIES;
         if self.failed {
@@ -299,6 +305,7 @@ mod tests {
             clock_running: true,
             block: None,
             capturing: false,
+            broken: false,
         }
     }
 
@@ -365,12 +372,30 @@ mod tests {
     }
 
     #[test]
+    fn a_closed_game_window_is_not_a_failure() {
+        let mut gate = Gate::default();
+        gate.step(tick());
+        gate.started();
+        // Closed at the end of the game, or before a relaunch.
+        let gone = Tick {
+            clock_running: false,
+            ..tick()
+        };
+        assert_eq!(gate.step(gone), (Action::Stop, Waiting));
+        assert_eq!(gate.step(tick()).0, Action::Start);
+    }
+
+    #[test]
     fn a_capture_that_dies_or_never_starts_is_given_up_for_that_game() {
         let mut gate = Gate::default();
         gate.step(tick());
         gate.started();
-        // It died: cleaned up once, not restarted.
-        assert_eq!(gate.step(tick()), (Action::Stop, Failed));
+        // It broke: cleaned up once, not restarted.
+        let broken = Tick {
+            broken: true,
+            ..tick()
+        };
+        assert_eq!(gate.step(broken), (Action::Stop, Failed));
         assert_eq!(gate.step(tick()), (Action::Nothing, Failed));
         // Window never found: a few tries, then no more.
         let mut gate = Gate::default();

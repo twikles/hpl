@@ -17,5 +17,9 @@ impl Recorder {
         false
     }
 
+    pub fn broken(&self) -> bool {
+        false
+    }
+
     pub fn stop(self) {}
 }
