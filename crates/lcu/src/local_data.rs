@@ -6,6 +6,31 @@ use std::path::{Path, PathBuf};
 /// Préfixes des fichiers des magasins locaux (notes, amis, collection).
 const STORES: [&str; 3] = ["notes.", "friends.", "collection."];
 
+/// Argument WebView2 qui coupe l'accélération matérielle.
+const NO_GPU: &str = "--disable-gpu";
+
+/// Le réglage « accélération matérielle », lu avant la création de la fenêtre.
+/// Fichier absent ou illisible : activée, comme les réglages par défaut.
+pub fn hardware_acceleration(config_dir: &Path) -> bool {
+    std::fs::read_to_string(config_dir.join("settings.json"))
+        .ok()
+        .and_then(|text| serde_json::from_str::<hpl_shared::Settings>(&text).ok())
+        .is_none_or(|s| s.hardware_acceleration)
+}
+
+/// Arguments à donner à WebView2 : ceux déjà présents, avec ou sans
+/// [`NO_GPU`] selon le réglage (un redémarrage peut hériter de l'ancien).
+pub fn webview_arguments(existing: &str, accelerate: bool) -> String {
+    let mut args: Vec<&str> = existing
+        .split_whitespace()
+        .filter(|a| *a != NO_GPU)
+        .collect();
+    if !accelerate {
+        args.push(NO_GPU);
+    }
+    args.join(" ")
+}
+
 /// Efface les notes, les amis suivis et la copie de la collection, sauvegardes
 /// comprises. Les réglages sont remis à zéro par l'appelant.
 pub fn erase(config_dir: &Path) -> io::Result<()> {
@@ -54,6 +79,35 @@ pub fn export_logs(log_dir: &Path, dest_dir: &Path, stamp: u64) -> io::Result<Pa
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn acceleration_is_off_only_when_the_settings_say_so() {
+        let d = Dir::new();
+        assert!(hardware_acceleration(&d.0), "no file yet");
+        let file = |accel: bool| {
+            serde_json::to_string(&hpl_shared::Settings {
+                hardware_acceleration: accel,
+                ..hpl_shared::Settings::default()
+            })
+            .unwrap()
+        };
+        d.file("settings.json", &file(false));
+        assert!(!hardware_acceleration(&d.0));
+        d.file("settings.json", &file(true));
+        assert!(hardware_acceleration(&d.0));
+        d.file("settings.json", "{ pas du json");
+        assert!(hardware_acceleration(&d.0), "unreadable: default");
+    }
+
+    #[test]
+    fn webview_arguments_add_and_remove_only_the_gpu_switch() {
+        assert_eq!(webview_arguments("", false), "--disable-gpu");
+        assert_eq!(webview_arguments("", true), "");
+        assert_eq!(webview_arguments("--disable-gpu", true), "", "inherited");
+        assert_eq!(webview_arguments("--disable-gpu", false), "--disable-gpu");
+        assert_eq!(webview_arguments("--a --disable-gpu --b", true), "--a --b");
+        assert_eq!(webview_arguments("--a", false), "--a --disable-gpu");
+    }
 
     struct Dir(PathBuf);
     impl Dir {
