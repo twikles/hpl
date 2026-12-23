@@ -98,6 +98,9 @@ impl Repo {
                 "studio_since",
                 // Games of the apex players: keyed by puuid.
                 "apex_games",
+                "mode_matches",
+                "mode_picks",
+                "mode_choices",
             ] {
                 tx.execute_batch(&format!("DELETE FROM {table}"))?;
             }

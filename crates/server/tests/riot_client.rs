@@ -28,6 +28,7 @@ fn cfg() -> Config {
         season_start_s: 0,
         season_max_players: 0,
         season_max_games: 1,
+        modes_share_percent: 0,
         open_access: false,
         anon: Default::default(),
     }
