@@ -51,20 +51,16 @@ fn better<T>(a: &Group<T>, b: &Group<T>) -> std::cmp::Ordering {
         .then(a.key.cmp(&b.key))
 }
 
-pub fn pick_best<T: Clone>(
+/// La valeur la plus jouée (à égalité : winrate, puis clé) : le défaut de
+/// l'écran et de l'import. `None` sans aucune ligne à clé.
+pub fn pick_most<T: Clone>(
     rows: &[&BuildRow],
     key_of: impl Fn(&BuildRow) -> Option<String>,
     value_of: impl Fn(&BuildRow) -> T,
 ) -> Option<Rated<T>> {
-    let overall_games = rows.len() as u32;
-    let overall_wins = rows.iter().filter(|r| r.win).count() as u32;
-    let overall = rate(overall_wins, overall_games);
-
     let mut groups: BTreeMap<String, Group<T>> = BTreeMap::new();
-    let mut keyed = 0u32;
     for row in rows {
         let Some(key) = key_of(row) else { continue };
-        keyed += 1;
         let g = groups.entry(key.clone()).or_insert_with(|| Group {
             key,
             value: value_of(row),
@@ -74,31 +70,7 @@ pub fn pick_best<T: Clone>(
         g.games += 1;
         g.wins += u32::from(row.win);
     }
-
-    let threshold = f64::max(10.0, f64::from(keyed) * 0.05);
-    let (mut candidates, mut rest): (Vec<_>, Vec<_>) = groups
-        .into_values()
-        .partition(|g| f64::from(g.games) >= threshold);
-
-    if candidates.is_empty() {
-        rest.sort_by(better);
-        return rest.into_iter().next().map(rated);
-    }
-
-    candidates.sort_by(better);
-    if let Some(i) = candidates
-        .iter()
-        .position(|g| g.win_rate() >= overall - 0.01)
-    {
-        return Some(rated(candidates.swap_remove(i)));
-    }
-    candidates.sort_by(|a, b| {
-        b.win_rate()
-            .total_cmp(&a.win_rate())
-            .then(b.games.cmp(&a.games))
-            .then(a.key.cmp(&b.key))
-    });
-    candidates.into_iter().next().map(rated)
+    groups.into_values().min_by(better).map(rated)
 }
 
 /// Variants shown per list.
@@ -107,8 +79,7 @@ pub const VARIANTS: usize = 3;
 /// The `VARIANTS` most played distinct values, most played first (ties: higher
 /// win rate, then key). A value seen fewer than `max(5, 1 % of the rows that
 /// have one)` times is noise and left out, so a thin pool gives fewer than
-/// three variants. Unlike [`pick_best`] this is plain popularity: the
-/// recommended value stays the one `pick_best` chose.
+/// three variants.
 pub fn top_variants<T: Clone>(
     rows: &[&BuildRow],
     key_of: impl Fn(&BuildRow) -> Option<String>,
@@ -294,12 +265,12 @@ pub fn aggregate(rows: &[BuildRow], ctx: &AggContext) -> Option<ChampionStats> {
     }
     let refs: Vec<&BuildRow> = rows.iter().collect();
 
-    let spells = pick_best(
+    let spells = pick_most(
         &refs,
         |r| Some(format!("{},{}", r.spells[0], r.spells[1])),
         |r| r.spells,
     )?;
-    let start_items = pick_best(
+    let start_items = pick_most(
         &refs,
         |r| Some(join(&r.start_items)),
         |r| r.start_items.clone(),
@@ -335,12 +306,12 @@ pub fn aggregate(rows: &[BuildRow], ctx: &AggContext) -> Option<ChampionStats> {
             (runes, empty_rated())
         }
     };
-    let boots = pick_best(
+    let boots = pick_most(
         &refs,
         |r| r.boots.map(|b| b.to_string()),
         |r| r.boots.unwrap_or(0),
     );
-    let skill_path = pick_best(
+    let skill_path = pick_most(
         &refs,
         |r| (r.skill_path.len() == 11).then(|| skills_key(&r.skill_path)),
         |r| r.skill_path.clone(),
@@ -448,7 +419,7 @@ mod tests {
 
     fn pick_boots(rows: &[BuildRow]) -> Option<Rated<u32>> {
         let refs: Vec<&BuildRow> = rows.iter().collect();
-        pick_best(
+        pick_most(
             &refs,
             |r| r.boots.map(|b| b.to_string()),
             |r| r.boots.unwrap_or(0),
@@ -579,59 +550,36 @@ mod tests {
     }
 
     #[test]
-    fn solid_winrate_beats_popular_loser() {
-        // overall = 46/100 = 0.46; A 55% passes (>= 0.45), B 40% does not.
+    fn spells_start_boots_and_skills_are_the_most_played_not_the_best_win_rate() {
+        // 70 parties perdantes d'un côté, 30 gagnantes de l'autre.
+        let mut rows: Vec<BuildRow> = (0..70).map(|_| row(false)).collect();
+        rows.extend((0..30).map(|_| {
+            let mut r = row(true);
+            r.spells = [4, 12];
+            r.start_items = vec![1055];
+            r.boots = Some(3006);
+            r.skill_path = vec![E, W, Q, E, E, R, E, W, E, W, R];
+            r
+        }));
+        let s = aggregate(&rows, &ctx(1000, 0)).unwrap();
+        assert_eq!((s.spells.value, s.spells.games), ([4, 14], 70));
+        assert_eq!((s.start_items.value, s.start_items.games), (vec![1056], 70));
+        assert_eq!(s.boots.map(|b| (b.value, b.games)), Some((3020, 70)));
+        assert_eq!((s.skill_path.value[0], s.skill_path.games), (Q, 70));
+    }
+
+    #[test]
+    fn the_most_played_wins_even_with_a_lower_win_rate_and_ties_go_to_the_win_rate() {
         let mut rows = group(1, 40, 22);
         rows.extend(group(2, 60, 24));
-        let best = pick_boots(&rows).unwrap();
-        assert_eq!(best.value, 1);
-        assert_eq!(best.games, 40);
-        assert!((best.win_rate - 0.55).abs() < 1e-9);
+        assert_eq!(pick_boots(&rows).unwrap().value, 2);
+        let mut tied = group(1, 10, 3);
+        tied.extend(group(2, 10, 6));
+        assert_eq!(pick_boots(&tied).unwrap().value, 2);
     }
 
     #[test]
-    fn tiny_sample_is_ignored() {
-        let mut rows = group(1, 3, 3);
-        rows.extend(group(2, 97, 50));
-        let best = pick_boots(&rows).unwrap();
-        assert_eq!(best.value, 2);
-    }
-
-    #[test]
-    fn falls_back_to_most_played_when_no_candidate() {
-        // 6 groups of 5 games: threshold is max(10, 5%) = 10, nobody qualifies.
-        let mut rows = group(1, 5, 5);
-        rows.extend(group(2, 6, 0));
-        rows.extend(group(3, 4, 4));
-        let best = pick_boots(&rows).unwrap();
-        assert_eq!(best.value, 2);
-        assert_eq!(best.games, 6);
-    }
-
-    #[test]
-    fn highest_winrate_candidate_when_none_near_average() {
-        // overall = (10+0)/... use two candidates both below overall-0.01 is impossible
-        // with only two groups, so add a big keyed-less filler via a third key.
-        let mut rows = group(1, 20, 6); // 0.30
-        rows.extend(group(2, 20, 8)); // 0.40
-        rows.extend(group(3, 60, 60)); // 1.00 but we exclude it via key_of
-        let refs: Vec<&BuildRow> = rows.iter().collect();
-        let best = pick_best(
-            &refs,
-            |r| match r.boots {
-                Some(3) => None,
-                Some(b) => Some(b.to_string()),
-                None => None,
-            },
-            |r| r.boots.unwrap_or(0),
-        )
-        .unwrap();
-        // overall over all rows = 74/100 -> neither 0.30 nor 0.40 qualifies -> highest win rate.
-        assert_eq!(best.value, 2);
-    }
-
-    #[test]
-    fn pick_best_empty_is_none() {
+    fn pick_most_empty_is_none() {
         assert!(pick_boots(&[]).is_none());
     }
 
