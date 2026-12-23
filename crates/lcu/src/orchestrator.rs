@@ -665,7 +665,7 @@ where
             return;
         };
         self.imported.insert(key);
-        let name = self.data.champion_name(stats.champion_id);
+        let name = self.data.known_champion_name(stats.champion_id);
         let settings = self.settings();
         let (flash, parts) = (settings.flash_key, settings.import_parts());
         let importer = (self.importer_for)(client);
@@ -1426,6 +1426,16 @@ mod tests {
         h.session(222, false).await;
         tokio::time::sleep(Duration::from_millis(3_000)).await;
         assert_eq!(h.now().last_import, None);
+    }
+
+    /// Names not loaded yet: nothing made of a raw id is written in the client.
+    #[tokio::test(start_paused = true)]
+    async fn an_import_without_names_puts_no_raw_id_in_the_client() {
+        let h = H::with_data(true, StaticData::default());
+        h.connect().await;
+        h.session(103, true).await;
+        tokio::time::sleep(Duration::from_millis(1_000)).await;
+        assert_eq!(h.rec.imports()[0].2, "");
     }
 
     #[tokio::test(start_paused = true)]

@@ -69,6 +69,7 @@ fn names(fake: &FakeLcu) -> Vec<String> {
 fn title_format() {
     assert_eq!(page_title("Ahri", Role::Mid), "HPL · Ahri Mid");
     assert_eq!(page_title("Jinx", Role::Adc), "HPL · Jinx ADC");
+    assert_eq!(page_title("", Role::Mid), "HPL · Mid");
 }
 
 #[tokio::test]
