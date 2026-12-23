@@ -3,7 +3,8 @@
 //! the stats ([`StatsClient`](crate::StatsClient)), read on every request.
 
 use hpl_shared::{
-    HistoryPage, LpHistory, PlayerProfile, ProfileErrorKind, RiotId, Settings, API_KEY_HEADER,
+    HistoryPage, LpHistory, MatchRanks, MatchTimeline, PlayerProfile, ProfileErrorKind, RiotId,
+    Settings, API_KEY_HEADER,
 };
 use serde::de::DeserializeOwned;
 use std::sync::{Arc, RwLock};
@@ -175,6 +176,17 @@ impl ProfileClient {
 
     pub async fn lp(&self, puuid: &str) -> Result<LpHistory, ProfileErrorKind> {
         self.get(&["v1", "lp", puuid], "").await
+    }
+
+    /// Kills and purchases of a finished game (one Riot call on the server the
+    /// first time anyone opens it).
+    pub async fn match_timeline(&self, match_id: &str) -> Result<MatchTimeline, ProfileErrorKind> {
+        self.get(&["v1", "match", match_id, "timeline"], "").await
+    }
+
+    /// Current rank of the players of that game; `partial` when some are missing.
+    pub async fn match_ranks(&self, match_id: &str) -> Result<MatchRanks, ProfileErrorKind> {
+        self.get(&["v1", "match", match_id, "ranks"], "").await
     }
 }
 
