@@ -68,6 +68,14 @@ describe("only the content scrolls", () => {
   });
 });
 
+describe("content background", () => {
+  it("keeps the two halos and has no grid any more", () => {
+    const bg = rules(".body > main.dashboard");
+    expect(bg.match(/radial-gradient/g)).toHaveLength(2);
+    expect(bg).not.toMatch(/48px 48px/);
+  });
+});
+
 describe("content security policy", () => {
   it("lets the ward pictures of the local client through, without a new host", () => {
     expect(tauriConf).toContain("img-src 'self' data: https://ddragon.leagueoflegends.com;");
