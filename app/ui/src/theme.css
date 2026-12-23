@@ -2771,3 +2771,42 @@ circle[pathLength="100"] { animation: arc 400ms var(--ease) backwards; }
 .gd-kills tfoot td:not(.gd-kills-sum) { background: transparent; }
 .gd-kills tfoot th { color: var(--muted); }
 .gd-kills-read { min-height: 20px; margin: 8px 0 0; font-size: 12px; color: var(--text2); }
+
+/* ---- Profil : parties d'un champion et pings ---- */
+button.pch-name { padding: 2px 0; border: 0; background: transparent; color: inherit; font: inherit; text-align: left; }
+button.pch-name:hover { color: var(--acc); }
+.pch-caret { width: 6px; height: 6px; border-right: 1.5px solid var(--muted); border-bottom: 1.5px solid var(--muted); transform: rotate(45deg); }
+.pch-name[aria-expanded="true"] .pch-caret { transform: rotate(225deg); }
+.pchamps .pch-open td { padding: 8px 12px; background: var(--cell); text-align: left; }
+.pch-games { list-style: none; margin: 6px 0 0; padding: 0; display: flex; flex-direction: column; gap: 2px; }
+.pch-games button { display: grid; width: 100%; grid-template-columns: 70px 90px 90px 60px minmax(0, 1fr); gap: 10px; align-items: center; padding: 5px 8px; border: 0; border-radius: 6px; background: transparent; text-align: left; }
+.pch-games button:hover { background: var(--panel2); }
+.pch-games .loss { color: #e59aa8; }
+.pch-games .win { color: var(--acc); }
+.ppings { padding: 10px 12px; }
+.ppings-n { margin: 2px 0 8px; font-size: 11px; color: var(--muted); }
+.ppings ul { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 5px; font-size: 12px; }
+.ppings li { display: grid; grid-template-columns: 110px minmax(0, 1fr) 32px; align-items: center; gap: 8px; }
+.ppings .bar > span { display: block; height: 100%; background: var(--acc); }
+.ppings strong { text-align: right; }
+
+/* ---- Collection : visionneuse de skins ---- */
+.col-open { position: absolute; inset: 0; border: 0; border-radius: inherit; background: transparent; cursor: zoom-in; }
+.col-open:focus-visible { outline-offset: -3px; }
+.col-badge { z-index: 1; }
+.sv-veil { position: fixed; inset: 0; z-index: 60; display: flex; align-items: center; justify-content: center; padding: 24px; background: rgba(7, 8, 12, 0.88); animation: fade-in var(--d-open) ease-out backwards; }
+.sv { position: relative; display: flex; flex-direction: column; width: min(1215px, 100%, calc((100vh - 140px) * 1.695)); border: 1px solid var(--line2); border-radius: 14px; overflow: hidden; background: var(--panel); }
+.sv-art { display: flex; align-items: center; justify-content: center; aspect-ratio: 1215 / 717; background: var(--cell); }
+.sv-art img { width: 100%; height: 100%; object-fit: contain; }
+.sv-arrow { position: absolute; top: calc(50% - 50px); display: inline-flex; align-items: center; justify-content: center; width: 40px; height: 56px; border: 1px solid var(--line2); border-radius: 10px; background: var(--panel-80); }
+.sv-arrow.back { left: 10px; }
+.sv-arrow.forward { right: 10px; }
+.sv-arrow[aria-disabled="true"] { opacity: 0.35; cursor: default; }
+.sv-caption { display: flex; align-items: center; gap: 16px; padding: 10px 14px; }
+.sv-caption > div { display: flex; flex: 1; min-width: 0; flex-direction: column; font-size: 12px; }
+.sv-caption strong { font-size: 15px; }
+
+/* ---- Amis : classement par rang officiel ---- */
+.friend-ranking { list-style: none; margin: 0; padding: 0; font-size: 13px; }
+.friend-ranking li { display: grid; grid-template-columns: 28px minmax(0, 1fr) auto; gap: 10px; align-items: center; padding: 6px 0; }
+.friend-ranking li + li { border-top: 1px solid var(--line); }

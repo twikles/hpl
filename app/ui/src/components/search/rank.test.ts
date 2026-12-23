@@ -17,7 +17,8 @@ const catalog = {
   },
 };
 
-const label = (r: SearchResult) => (r.kind === "champion" ? r.name : `${r.source}:${r.id.gameName}#${r.id.tagLine}`);
+const label = (r: SearchResult) =>
+  r.kind === "champion" ? r.name : r.kind === "duel" ? `${r.mine.name} vs ${r.theirs.name}` : `${r.source}:${r.id.gameName}#${r.id.tagLine}`;
 const names = (query: string, more: Partial<Parameters<typeof searchResults>[0]> = {}) =>
   searchResults({ query, catalog, recent: [], ...more }).map(label);
 

@@ -8,6 +8,7 @@ import { t } from "../../i18n";
 import { championImage, championName, duration, profileIconUrl, rankLabel, since } from "../../profile-format";
 import type { TabProps } from "../../tabs";
 import GameIcon from "../GameIcon";
+import FriendRanking from "./FriendRanking";
 import { forgetSnapshot, readSnapshot, shownPresence } from "./friends-data";
 import { useFriendsWatch } from "./useFriendsWatch";
 
@@ -159,6 +160,7 @@ export default function Friends({ catalog, onSearch, onNavigate }: FriendsProps)
         {body}
         {alert}
       </section>
+      {friends && friends.length > 1 && <FriendRanking friends={friends} />}
     </div>
   );
 }

@@ -44,8 +44,18 @@ function useDuels(championId: number | null, role: Role | null, tier: string | n
 }
 
 /** Duel de voie entre deux champions, avec nos chiffres et leur échantillon. */
-export default function Matchups({ state, catalog, championId, onMatchups }: TabProps) {
-  const [other, setOther] = useState<number | null>(null);
+export default function Matchups({ state, catalog, championId, onMatchups, opponentId = null, onOpponent }: TabProps) {
+  const [other, setOther] = useState<number | null>(opponentId);
+  // La recherche et précédent / suivant imposent un adversaire à un écran déjà ouvert.
+  const [given, setGiven] = useState(opponentId);
+  if (given !== opponentId) {
+    setGiven(opponentId);
+    setOther(opponentId);
+  }
+  const choose = (id: number) => {
+    setOther(id);
+    onOpponent?.(id);
+  };
   const [role, setRole] = useState<Role | null>(null);
   const [picking, setPicking] = useState<Slot | null>(null);
   const slots = { mine: useRef<HTMLButtonElement>(null), theirs: useRef<HTMLButtonElement>(null) };
@@ -64,7 +74,7 @@ export default function Matchups({ state, catalog, championId, onMatchups }: Tab
   };
   const pick = (id: number) => {
     if (picking === "mine") onMatchups(id);
-    else setOther(id);
+    else choose(id);
     close();
   };
 
@@ -154,7 +164,7 @@ export default function Matchups({ state, catalog, championId, onMatchups }: Tab
           <ul className="mu-chips" aria-label={t("matchups.known")}>
             {chips.map((m) => (
               <li key={m.opponentId}>
-                <button type="button" title={nameOf(m.opponentId)} aria-pressed={m.opponentId === theirs} onClick={() => setOther(m.opponentId)}>
+                <button type="button" title={nameOf(m.opponentId)} aria-pressed={m.opponentId === theirs} onClick={() => choose(m.opponentId)}>
                   {face(m.opponentId, "mu-chip-face")}
                   <span className="mu-chip-name">{nameOf(m.opponentId)}</span>
                   <small>
@@ -196,7 +206,7 @@ export default function Matchups({ state, catalog, championId, onMatchups }: Tab
             max={state.bracketMax ?? null}
             onPick={(mine, against) => {
               setOther(against);
-              onMatchups(mine);
+              onMatchups(mine, against);
             }}
           />
         )}

@@ -4,6 +4,7 @@ import { t } from "../../i18n";
 import EmptyBox from "../page/EmptyBox";
 import Cards from "./Cards";
 import type { Group } from "./format";
+import SkinViewer from "./SkinViewer";
 
 /** Cartes ajoutées à chaque palier : plus de 1500 skins d'un coup alourdiraient l'affichage. */
 const STEP = 60;
@@ -14,6 +15,9 @@ const STEP = 60;
  */
 export default function Results({ groups, skin }: { groups: readonly Group[]; skin: boolean }) {
   const [limit, setLimit] = useState(STEP);
+  /** Skin agrandi, et la carte à qui rendre le focus. */
+  const [viewed, setViewed] = useState<number | null>(null);
+  const opener = useRef<HTMLElement | null>(null);
   const end = useRef<HTMLDivElement>(null);
   /** Le dernier palier a été demandé au bouton : lui rendre un point d'ancrage. */
   const asked = useRef(false);
@@ -46,6 +50,12 @@ export default function Results({ groups, skin }: { groups: readonly Group[]; sk
     );
   }
   let room = limit;
+  const all = groups.flatMap((g) => g.items);
+  const at = all.findIndex((i) => i.id === viewed);
+  const open = (id: number, from: HTMLElement) => {
+    opener.current = from;
+    setViewed(id);
+  };
   return (
     <>
       {groups.map((g) => {
@@ -62,7 +72,7 @@ export default function Results({ groups, skin }: { groups: readonly Group[]; sk
                 </span>
               </div>
             )}
-            <Cards list={shown} skin={skin} />
+            <Cards list={shown} skin={skin} onOpen={skin ? open : undefined} />
           </section>
         );
       })}
@@ -85,6 +95,17 @@ export default function Results({ groups, skin }: { groups: readonly Group[]; sk
             </p>
           )}
         </div>
+      )}
+      {at >= 0 && (
+        <SkinViewer
+          list={all}
+          at={at}
+          onAt={(i) => setViewed(all[i]!.id)}
+          onClose={() => {
+            setViewed(null);
+            opener.current?.focus();
+          }}
+        />
       )}
     </>
   );
