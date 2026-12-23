@@ -4,7 +4,6 @@ import type { RiotId } from "../generated/RiotId";
 import type { Catalog } from "../generated/Catalog";
 import PlayerNoteBox from "../components/notes/PlayerNoteBox";
 import FriendActions from "../components/profile/FriendActions";
-import PlayerSearch from "../components/profile/PlayerSearch";
 import ProfileSkeleton from "../components/profile/ProfileSkeleton";
 import ProfileView, { type ProfileTab } from "../components/profile/ProfileView";
 import type { OpenMatch } from "../components/match/match-data";
@@ -24,7 +23,7 @@ interface Props {
   onMatch(match: OpenMatch): void;
 }
 
-/** Écran « Joueur » : recherche du profil d'un ami ou de n'importe quel joueur par Riot ID (mon profil est à l'Accueil). */
+/** Écran « Joueur » : profil d'un ami ou d'un joueur trouvé par la recherche du haut (mon profil est à l'Accueil). */
 export default function Profile({ player, catalog, onSearch, onBack, onNavigate, onMatch }: Props) {
   const [tab, setTab] = useState<ProfileTab>("overview");
   const { profile, status, me, friend } = player;
@@ -36,22 +35,24 @@ export default function Profile({ player, catalog, onSearch, onBack, onNavigate,
   // Mon profil ouvert d'ici (rang du tableau de bord) reste le mien.
   const own = Boolean(me && friend && sameId(me.riotId, friend));
 
-  const search = <PlayerSearch friend={own ? null : friend} onSearch={onSearch} onBack={back} canGoBack={Boolean(me)} />;
+  const goBack = !own && friend && me && (
+    <button type="button" className="seg back" onClick={back}>
+      {t("search.back")}
+    </button>
+  );
 
   const page = (bar: ReactNode, content: ReactNode, busy?: boolean) => (
     <main className="page profile" aria-busy={busy || undefined}>
       <PageHead icon={<Icon name="player" size={22} />} title={t("tab.profile")} subtitle={t("page.profile.sub")}>
         {/* Dans l'en-tête : la bannière du joueur reste en haut de l'écran. */}
-        {search}
+        {goBack}
         {bar}
         {friend && profile && (
           <>
-            <div className="head-tabs" role="group" aria-label={t("profile.tabs")}>
-              {(["overview", "champions"] as const).map((v) => (
-                <button key={v} type="button" aria-pressed={tab === v} onClick={() => setTab(v)}>
-                  {t(v === "overview" ? "profile.tab.overview" : "profile.tab.champions")}
-                </button>
-              ))}
+            <div className="head-tabs">
+              <button type="button" aria-pressed={tab === "champions"} onClick={() => setTab(tab === "champions" ? "overview" : "champions")}>
+                {t("profile.tab.champions")}
+              </button>
             </div>
           </>
         )}

@@ -610,10 +610,6 @@ select.text-input { font-family: inherit; color: inherit; cursor: pointer; }
 .tier-grandmaster { --tier: #8c4a5a; --tier-hi: #d68da0; }
 .tier-challenger { --tier: #5a7fa6; --tier-hi: #b7d4f0; }
 
-.player-search { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
-.player-search .text-input { width: 280px; }
-.player-search .text-input[aria-invalid="true"] { border-color: var(--muted); }
-.player-search .save { height: 36px; padding: 0 16px; font-size: 13px; }
 .seg.back, .seg.wide { padding: 0 14px; font-family: var(--ui); font-size: 13px; font-weight: 600; }
 .history-filters { display: flex; flex-wrap: wrap; gap: 8px; }
 .pcol { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
@@ -1382,8 +1378,6 @@ button.lad-name:hover { color: var(--acc); }
 
 /* Historique */
 .history-body { display: flex; flex-direction: column; gap: 6px; }
-.filterbar .player-search .text-input { width: 220px; height: 34px; }
-.filterbar .player-search .save { height: 34px; }
 .filterbar .history-filters { margin-left: auto; }
 .history .matches { gap: 4px; }
 .history .match { border-radius: 8px; }
@@ -2609,9 +2603,6 @@ button.gd-name:hover { color: var(--acc); }
 
 /* ---- Joueur : recherche dans l'en-tête, lignes plus détaillées ---- */
 .page.profile .head-side { flex-wrap: wrap; justify-content: flex-end; min-width: 0; }
-.page.profile .head-side .player-search { flex-wrap: nowrap; }
-.page.profile .head-side .player-search .text-input { width: clamp(120px, 14vw, 220px); height: 34px; }
-.page.profile .head-side .player-search .save { height: 34px; }
 .pmatch-kda small, .pmatch-cs small { display: block; color: #b6b4c4; font-size: 10px; }
 .pmatch-cs { text-align: center; font-size: 12px; white-space: nowrap; }
 .pmatch-score { display: flex; flex-direction: column; align-items: center; gap: 2px; }
