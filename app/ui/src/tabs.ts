@@ -22,6 +22,16 @@ import Settings from "./screens/Settings";
 import Studio from "./screens/Studio";
 import TierList from "./screens/TierList";
 
+/** Vue des Classements, gardée d'un écran à l'autre : le retour arrière la retrouve. */
+export interface LadderView {
+  otp: boolean;
+  /** Champion demandé par sa page. */
+  only: number | null;
+  query: string;
+}
+
+export const LADDER_VIEW: LadderView = { otp: false, only: null, query: "" };
+
 /** Props communes passées à l'écran de chaque onglet (il ignore celles qu'il n'utilise pas). */
 export interface TabProps {
   state: AppState | null;
@@ -32,6 +42,10 @@ export interface TabProps {
   onSettings(): void;
   /** Ouvre un autre écran du registre. */
   onNavigate(tab: string): void;
+  ladder?: LadderView;
+  onLadder?(view: LadderView): void;
+  /** Ouvre l'onglet OTP des Classements sur ce champion. */
+  onOtps?(championId: number): void;
   /** Le menu a demandé mon Lens : le profil l'ouvre puis le dit. */
   lensAsked?: boolean;
   onLensShown?(): void;
@@ -91,7 +105,7 @@ export const TABS = [
   { id: "history", section: "players", icon: "history", labelKey: "tab.history", component: History, usesPlayer: true },
   { id: "collection", section: "players", icon: "collection", labelKey: "tab.collection", component: Collection, usesCatalog: true },
   { id: "tierlist", section: "hpl", icon: "tierlist", labelKey: "tab.tierlist", component: TierList, usesCatalog: true },
-  { id: "ladder", section: "hpl", icon: "trophy", labelKey: "tab.ladder", component: Ladder },
+  { id: "ladder", section: "hpl", icon: "trophy", labelKey: "tab.ladder", component: Ladder, usesCatalog: true },
   { id: "matchups", section: "hpl", icon: "versus", labelKey: "tab.matchups", component: Matchups, usesCatalog: true },
   { id: "studio", section: "hpl", icon: "studio", labelKey: "tab.studio", component: Studio, usesCatalog: true },
   { id: "live", section: "game", icon: "live", labelKey: "tab.live", component: Live, usesPlayer: true },
