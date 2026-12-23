@@ -2,7 +2,6 @@
 //! serves on this PC (`https://127.0.0.1:2999/liveclientdata/allgamedata`).
 //! Only what the scoreboard shows is kept: champions, teams and items.
 
-use hpl_shared::{ObjectiveKind, OverlayObjective};
 use serde_json::Value;
 use std::time::Duration;
 
@@ -28,52 +27,6 @@ pub struct LiveGame {
     pub my_level: u32,
     /// Points déjà placés en Q, W, E, R.
     pub my_ranks: [u32; 4],
-    /// Effets du Nashor et de l'ancestral encore actifs.
-    pub objectives: Vec<OverlayObjective>,
-}
-
-/// Durée des effets, en secondes de jeu.
-const BARON_S: f64 = 180.0;
-const ELDER_S: f64 = 150.0;
-
-/// Last kill of each epic buff still running, from the game's event list. The
-/// killer is named as in the player list, with or without the tag line.
-fn objectives(doc: &Value, players: &[Value], my_team: &str) -> Vec<OverlayObjective> {
-    let Some(now) = doc["gameData"]["gameTime"].as_f64() else {
-        return Vec::new();
-    };
-    let team_of = |name: &str| {
-        players.iter().find_map(|p| {
-            ["riotId", "riotIdGameName", "summonerName"]
-                .iter()
-                .any(|k| p[*k].as_str() == Some(name))
-                .then(|| p["team"].as_str())
-                .flatten()
-        })
-    };
-    let events = doc["events"]["Events"]
-        .as_array()
-        .map(Vec::as_slice)
-        .unwrap_or_default();
-    [
-        (ObjectiveKind::Baron, BARON_S),
-        (ObjectiveKind::Elder, ELDER_S),
-    ]
-    .into_iter()
-    .filter_map(|(kind, lasts)| {
-        let event = events.iter().rev().find(|e| match kind {
-            ObjectiveKind::Baron => e["EventName"] == "BaronKill",
-            ObjectiveKind::Elder => e["EventName"] == "DragonKill" && e["DragonType"] == "Elder",
-        })?;
-        let left = event["EventTime"].as_f64()? + lasts - now;
-        let team = team_of(event["KillerName"].as_str()?)?;
-        (left > 0.0).then(|| OverlayObjective {
-            kind,
-            ally: team == my_team,
-            remaining_s: left.min(lasts).ceil() as u32,
-        })
-    })
-    .collect()
 }
 
 /// Modes played on Summoner's Rift, the only ones the server has builds for.
@@ -115,7 +68,6 @@ pub fn parse_live_game(doc: &Value) -> Option<LiveGame> {
     let active = &doc["activePlayer"];
     let number = |v: &Value| v.as_u64().and_then(|n| u32::try_from(n).ok()).unwrap_or(0);
     Some(LiveGame {
-        objectives: objectives(doc, players, my_team),
         my_level: number(&active["level"]),
         my_ranks: ["Q", "W", "E", "R"].map(|k| number(&active["abilities"][k]["abilityLevel"])),
         me: player(mine)?,
@@ -225,31 +177,5 @@ mod tests {
     fn reads_the_game_clock() {
         assert_eq!(parse_game_time(&json!({"gameTime": 12.5})), Some(12.5));
         assert_eq!(parse_game_time(&json!({"errorCode": "x"})), None);
-    }
-
-    #[test]
-    fn epic_buffs_name_the_team_and_the_time_left() {
-        let mut d = doc("CLASSIC");
-        d["gameData"]["gameTime"] = json!(1300.0);
-        d["events"] = json!({"Events": [
-            {"EventName": "BaronKill", "EventTime": 1200.0, "KillerName": "B#2"},
-            {"EventName": "DragonKill", "DragonType": "Fire", "EventTime": 1290.0,
-                "KillerName": "Moi#EUW"},
-            {"EventName": "DragonKill", "DragonType": "Elder", "EventTime": 1250.0,
-                "KillerName": "Moi#EUW"},
-        ]});
-        let found = parse_live_game(&d).unwrap().objectives;
-        assert_eq!(
-            found
-                .iter()
-                .map(|o| (o.kind, o.ally, o.remaining_s))
-                .collect::<Vec<_>>(),
-            [
-                (ObjectiveKind::Baron, false, 80),
-                (ObjectiveKind::Elder, true, 100)
-            ]
-        );
-        d["gameData"]["gameTime"] = json!(1500.0);
-        assert!(parse_live_game(&d).unwrap().objectives.is_empty());
     }
 }
