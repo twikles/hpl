@@ -7,6 +7,15 @@ export type Draft = { allies: Array<DraftPick>, enemies: Array<DraftPick>,
  */
 bans?: Array<number>, 
 /**
+ * Bans de mon équipe, dans l'ordre du client, 5 au plus ; absent tant
+ * qu'il n'y en a aucun.
+ */
+allyBans?: Array<number>, 
+/**
+ * Bans de l'équipe adverse, mêmes règles.
+ */
+enemyBans?: Array<number>, 
+/**
  * `Some(true)` quand le client attend une action du joueur (bannir ou choisir).
  */
 myTurn?: boolean, 

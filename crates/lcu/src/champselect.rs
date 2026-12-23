@@ -155,6 +155,8 @@ pub fn derive_draft(session: &Value) -> Draft {
         allies: team("myTeam"),
         enemies: team("theirTeam"),
         bans: bans_of(session),
+        ally_bans: None,
+        enemy_bans: None,
         my_turn: my_turn(session, me),
         phase: session
             .get("timer")
