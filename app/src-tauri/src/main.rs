@@ -336,7 +336,30 @@ fn setup(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>> {
     Ok(())
 }
 
+/// Variable lue par WebView2 à la création de chaque fenêtre (principale et
+/// overlay) : ses arguments s'ajoutent à ceux de l'application.
+const WEBVIEW_ARGS: &str = "WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS";
+
+/// Applique « accélération matérielle » avant la création de toute fenêtre,
+/// donc avant que Tauri ne soit là : d'où le dossier calculé ici (celui que
+/// Tauri donne sous Windows, `%APPDATA%\<identifiant>`).
+fn apply_hardware_acceleration(identifier: &str) {
+    let accelerate = std::env::var_os("APPDATA").is_none_or(|dir| {
+        hpl_lcu::local_data::hardware_acceleration(&PathBuf::from(dir).join(identifier))
+    });
+    let existing = std::env::var(WEBVIEW_ARGS).unwrap_or_default();
+    let args = hpl_lcu::local_data::webview_arguments(&existing, accelerate);
+    if args.is_empty() {
+        std::env::remove_var(WEBVIEW_ARGS);
+    } else {
+        std::env::set_var(WEBVIEW_ARGS, args);
+    }
+}
+
 fn main() {
+    let context = tauri::generate_context!();
+    // Avant tout fil et toute fenêtre.
+    apply_hardware_acceleration(&context.config().identifier);
     // Les journaux démarrent dans `setup`, qui connaît le dossier de l'app.
     tauri::Builder::default()
         // Doit être enregistré en premier : une seconde instance réveille la première.
@@ -424,7 +447,7 @@ fn main() {
             updater::check_update,
             updater::install_update
         ])
-        .run(tauri::generate_context!())
+        .run(context)
         .expect("erreur au lancement de HPL");
 }
 
