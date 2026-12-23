@@ -50,6 +50,8 @@ pub async fn set_settings(
         settings.active_account = current.active_account.clone();
         // Même règle : la position ne change que par le mode déplacement.
         settings.overlay_position = current.overlay_position;
+        // Un écran resté ouvert ne doit pas redemander le guide déjà terminé.
+        settings.onboarding_done |= current.onboarding_done;
         settings.migrate_accounts();
         settings::save(&core.config_dir, &settings)?;
         let refresh = needs_refresh(&current, &settings);
