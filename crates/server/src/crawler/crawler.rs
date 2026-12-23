@@ -9,7 +9,7 @@ use serde_json::Value;
 use tokio::time::Instant;
 use tokio_util::sync::CancellationToken;
 
-use super::extract::{dragon_soul, extract_builds};
+use super::extract::{dragon_soul, extract_builds, is_remake};
 use super::modes::{Batch, ModeBudget};
 use crate::config::Config;
 use crate::db::{DbError, Repo};
@@ -140,6 +140,13 @@ pub(super) fn is_rate_limited(e: &RiotError) -> bool {
     matches!(e, RiotError::Http { status: 429, .. })
 }
 
+/// A match id starts with its platform (`EUW1_…`): a transferred player still
+/// lists the games of the former one, which are not this region's.
+pub(super) fn other_platform(id: &str, platform: &str) -> bool {
+    id.split_once('_')
+        .is_some_and(|(p, _)| !p.eq_ignore_ascii_case(platform))
+}
+
 fn patch_key(p: &str) -> Option<(u32, u32)> {
     let (a, b) = p.split_once('.')?;
     Some((a.parse().ok()?, b.parse().ok()?))
@@ -265,7 +272,7 @@ pub struct Crawler<R: RiotApi> {
     pub(super) riot: R,
     pub(super) repo: Arc<Repo>,
     ddragon: Arc<DDragon>,
-    cfg: Config,
+    pub(super) cfg: Config,
     status: Arc<RwLock<CrawlerStatus>>,
     pub(super) counters: Arc<CrawlCounters>,
     /// Tier turns (see [`TIER_WEIGHTS`]) and position in them (see
@@ -546,7 +553,7 @@ impl<R: RiotApi> Crawler<R> {
         let mut stored = 0;
         let mut rate_limited = false;
         for id in ids {
-            if self.repo.has_match(&id)? {
+            if other_platform(&id, &self.cfg.platform) || self.repo.has_match(&id)? {
                 continue;
             }
             match self.process_match(&id, tier, &allowed, &items).await {
@@ -564,9 +571,14 @@ impl<R: RiotApi> Crawler<R> {
                     self.note(&e);
                     rate_limited = true;
                 }
-                Err(CrawlError::Riot(e)) => {
+                Err(CrawlError::Riot(e @ RiotError::Http { status: 404, .. })) => {
                     tracing::warn!("match {id} ignoré : {}", crate::error_chain(&e));
                     self.repo.mark_match_seen(&id)?;
+                }
+                // Server error or timeout: not recorded, so that a later list
+                // can bring the game back.
+                Err(CrawlError::Riot(e)) => {
+                    tracing::warn!("match {id} non lu : {}", crate::error_chain(&e));
                 }
                 Err(e) => return Err(e),
             }
@@ -602,7 +614,10 @@ impl<R: RiotApi> Crawler<R> {
         let m = self.riot.get_match(id).await?;
         let info = &m["info"];
         let patch = patch_of(info["gameVersion"].as_str().unwrap_or_default());
-        if info["queueId"].as_u64() != Some(RANKED_SOLO_QUEUE) || !allowed.contains(&patch) {
+        if info["queueId"].as_u64() != Some(RANKED_SOLO_QUEUE)
+            || !allowed.contains(&patch)
+            || is_remake(info)
+        {
             self.repo.mark_match_seen(id)?;
             return Ok(false);
         }
@@ -901,6 +916,63 @@ mod tests {
 
     async fn env() -> Env {
         setup(json!(["26.10.1", "26.9.1"])).await
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn a_remake_is_seen_but_not_counted() {
+        let e = env().await;
+        e.repo
+            .upsert_players(&[("p".into(), "DIAMOND".into())])
+            .unwrap();
+        let mut short = match_json("EUW1_1", 420, "26.10.1");
+        short["info"]["gameDuration"] = json!(120);
+        let mut early = match_json("EUW1_2", 420, "26.10.1");
+        early["info"]["participants"][0]["gameEndedInEarlySurrender"] = json!(true);
+        e.fake.with(|s| {
+            s.ids.push_back(Ok(vec!["EUW1_1".into(), "EUW1_2".into()]));
+            s.matches.insert("EUW1_1".into(), Ok(short));
+            s.matches.insert("EUW1_2".into(), Ok(early));
+        });
+        assert_eq!(e.crawler.crawl_one_player().await.unwrap(), 0);
+        assert!(e.repo.has_match("EUW1_1").unwrap());
+        assert!(e.repo.has_match("EUW1_2").unwrap());
+        assert_eq!(e.repo.match_count("26.10", Bracket::All).unwrap(), 0);
+        assert!(!e.fake.calls().iter().any(|c| c.starts_with("timeline")));
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn only_a_missing_match_is_given_up() {
+        let e = env().await;
+        e.repo
+            .upsert_players(&[("p".into(), "DIAMOND".into())])
+            .unwrap();
+        e.fake.with(|s| {
+            s.ids
+                .push_back(Ok(vec!["EUW1_1".into(), "EUW1_2".into(), "EUW1_3".into()]));
+            s.matches.insert("EUW1_1".into(), Err(503));
+            s.matches.insert("EUW1_2".into(), Err(500));
+            s.matches.insert("EUW1_3".into(), Err(404));
+        });
+        e.crawler.crawl_one_player().await.unwrap();
+        assert!(!e.repo.has_match("EUW1_1").unwrap());
+        assert!(!e.repo.has_match("EUW1_2").unwrap());
+        assert!(e.repo.has_match("EUW1_3").unwrap());
+    }
+
+    /// A transferred player still lists games of their former platform.
+    #[tokio::test(start_paused = true)]
+    async fn games_of_another_platform_are_not_asked_for() {
+        let e = env().await;
+        e.repo
+            .upsert_players(&[("p".into(), "DIAMOND".into())])
+            .unwrap();
+        e.fake.with(|s| {
+            s.ids.push_back(Ok(vec!["EUN1_1".into(), "EUW1_2".into()]));
+            s.matches
+                .insert("EUW1_2".into(), Ok(match_json("EUW1_2", 420, "26.10.1")));
+        });
+        assert_eq!(e.crawler.crawl_one_player().await.unwrap(), 1);
+        assert!(!e.fake.calls().iter().any(|c| c.contains("EUN1_1")));
     }
 
     #[tokio::test(start_paused = true)]

@@ -39,6 +39,7 @@ const MIGRATIONS: &[Migration] = &[
     v18_studio_sides,
     v19_devices,
     v20_one_ban_per_game,
+    v21_no_remakes,
 ];
 
 /// Latest schema version.
@@ -744,6 +745,26 @@ fn v20_one_ban_per_game(conn: &Connection) -> Result<()> {
     Ok(())
 }
 
+/// Up to 0.64.0 the solo crawl counted remakes. Their rows go, the triggers
+/// taking them out of the `live_*` totals (bans first, while the match still
+/// says which totals they are in); the match stays as only seen, so it is not
+/// downloaded again. Rows without a duration cannot be told apart and stay.
+fn v21_no_remakes(conn: &Connection) -> Result<()> {
+    conn.execute_batch(
+        "CREATE TEMP TABLE remakes(match_id TEXT PRIMARY KEY) WITHOUT ROWID;
+         INSERT OR IGNORE INTO remakes SELECT match_id FROM builds WHERE duration_s < 300;
+         DELETE FROM bans WHERE match_id IN (SELECT match_id FROM remakes);
+         DELETE FROM builds WHERE match_id IN (SELECT match_id FROM remakes);
+         UPDATE matches SET patch = NULL, seen_at = COALESCE(game_creation, 0),
+           game_creation = NULL, soul = NULL, soul_team = NULL
+         WHERE match_id IN (SELECT match_id FROM remakes);
+         DROP TABLE remakes;
+         DELETE FROM schema_compat;
+         INSERT INTO schema_compat VALUES(21, 7);",
+    )?;
+    Ok(())
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -888,6 +909,54 @@ mod tests {
             .query_row("SELECT COUNT(*) FROM forgotten_puuids", [], |r| r.get(0))
             .unwrap();
         assert_eq!(n, 0);
+    }
+
+    #[test]
+    fn v21_takes_the_stored_remakes_out_of_every_figure() {
+        let mut conn = Connection::open_in_memory().unwrap();
+        for m in &MIGRATIONS[..20] {
+            m(&conn).unwrap();
+        }
+        let game = |id: &str, duration: &str| {
+            format!(
+                "INSERT INTO matches(match_id, patch, game_creation, tier_rank, soul, soul_team)
+                 VALUES('{id}','26.9',5,6,'',0);
+                 INSERT INTO bans VALUES('{id}',11);
+                 INSERT INTO builds(match_id, patch, champion_id, role, win, primary_style_id,
+                   sub_style_id, perk_ids, shard_ids, spells, start_items, core_items,
+                   core_times_min, skill_path, skill_max_order, tier_rank, duration_s)
+                 VALUES('{id}','26.9',1,'mid',1,0,0,'[]','[]','[]','[]','[]','[]','[]','[]',6,{duration}),
+                       ('{id}','26.9',2,'top',1,0,0,'[]','[]','[]','[]','[]','[]','[]','[]',6,{duration});"
+            )
+        };
+        let sql = [
+            game("long", "1800"),
+            game("remake", "120"),
+            game("old", "NULL"),
+        ]
+        .concat();
+        conn.execute_batch(&format!("{sql} PRAGMA user_version = 20;"))
+            .unwrap();
+        run(&mut conn).unwrap();
+        let n = |sql: &str| -> i64 { conn.query_row(sql, [], |r| r.get(0)).unwrap() };
+        assert_eq!(n("SELECT COUNT(*) FROM builds"), 4);
+        assert_eq!(n("SELECT COUNT(*) FROM bans"), 2);
+        assert_eq!(n("SELECT SUM(games) FROM live_picks"), 4);
+        assert_eq!(n("SELECT SUM(bans) FROM live_bans"), 2);
+        assert_eq!(n("SELECT SUM(games) FROM live_duos"), 2);
+        // Still known, so never downloaded again, and purged like any seen game.
+        assert_eq!(
+            n(
+                "SELECT COUNT(*) FROM matches WHERE match_id = 'remake' AND seen_at = 5
+               AND patch IS NULL AND game_creation IS NULL AND soul IS NULL"
+            ),
+            1
+        );
+        assert_eq!(n("SELECT COUNT(*) FROM matches WHERE patch IS NOT NULL"), 2);
+        assert_eq!(
+            n("SELECT min_version FROM schema_compat WHERE version = 21"),
+            7
+        );
     }
 
     #[test]
@@ -1124,7 +1193,7 @@ mod tests {
                 Ok((r.get(0)?, r.get(1)?))
             })
             .unwrap();
-        assert_eq!(declared, (20, 7));
+        assert_eq!(declared, (21, 7));
         // Anything older is still refused.
         assert!(run_with(&mut conn, &MIGRATIONS[..6]).is_err());
     }

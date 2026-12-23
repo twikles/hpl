@@ -515,7 +515,7 @@ pub async fn refresh_lp<R: PlayerApi>(
                 },
             ) => return Err(e.into()),
             Err(e) => {
-                tracing::debug!("LP de {puuid} : {e}");
+                tracing::debug!("LP d'un joueur : {e}");
                 continue;
             }
         };
