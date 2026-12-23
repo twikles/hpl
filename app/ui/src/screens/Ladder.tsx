@@ -15,6 +15,7 @@ import { LadderSkeleton } from "./Skeletons";
 import type { LadderEntry } from "../generated/LadderEntry";
 import type { LadderQueue } from "../generated/LadderQueue";
 import type { LadderResponse } from "../generated/LadderResponse";
+import type { Region } from "../generated/Region";
 import type { Role } from "../generated/Role";
 import { count, initials, pct, ROLE_LABEL, toned } from "../format";
 import { t, LOCALE, numberFormat } from "../i18n";
@@ -50,6 +51,10 @@ export default function Ladder({ catalog, onSearch, onNavigate, onSettings, ladd
   const bridge = useBridge();
   const [queue, setQueue] = useState<LadderQueue>("solo");
   const [role, setRole] = useState<Role | null>(null);
+  // `null` : la région des réglages.
+  const [picked, setPicked] = useState<Region | null>(null);
+  const [own, setOwn] = useState<Region | null>(null);
+  const [pro, setPro] = useState(false);
   const [page, setPage] = useState(0);
   const [nonce, setNonce] = useState(0);
   const [load, setLoad] = useState<Load>({ status: "loading" });
@@ -57,11 +62,12 @@ export default function Ladder({ catalog, onSearch, onNavigate, onSettings, ladd
   useEffect(() => {
     if (otp) return;
     let alive = true;
-    const kept = bridge.peek?.("getLeaderboard", queue, role, null);
+    const args: Parameters<typeof bridge.getLeaderboard> = pro ? [queue, role, picked, true] : [queue, role, picked];
+    const kept = bridge.peek?.("getLeaderboard", ...args);
     setLoad(kept ? { status: "ready", data: kept } : { status: "loading" });
     setPage(0);
     bridge
-      .getLeaderboard(queue, role, null)
+      .getLeaderboard(...args)
       .then((data) => alive && setLoad({ status: "ready", data }))
       .catch((err: unknown) => {
         console.error("get_leaderboard", err);
@@ -70,7 +76,19 @@ export default function Ladder({ catalog, onSearch, onNavigate, onSettings, ladd
     return () => {
       alive = false;
     };
-  }, [bridge, queue, role, nonce, otp]);
+  }, [bridge, queue, role, picked, pro, nonce, otp]);
+
+  // La recherche d'un profil suit la région des réglages, pas celle du classement.
+  useEffect(() => {
+    let alive = true;
+    bridge
+      .getSettings()
+      .then((s) => alive && setOwn(s.region))
+      .catch((err: unknown) => console.error("get_settings", err));
+    return () => {
+      alive = false;
+    };
+  }, [bridge]);
 
   const openPlayer = (gameName: string, tagLine: string) => {
     onSearch({ gameName, tagLine });
@@ -95,6 +113,9 @@ export default function Ladder({ catalog, onSearch, onNavigate, onSettings, ladd
   const lanes = data !== null && data.entries.some((e) => e.mainRole);
   const kdas = data !== null && data.entries.some((e) => typeof e.kda === "number");
   const region = data ? regionName(data.region) : "";
+  const shownRegion: Region | null = picked ?? (data ? (regionName(data.region) === "KR" ? "kr" : "euw") : own);
+  const elsewhere = own !== null && shownRegion !== null && shownRegion !== own;
+  const filtered = role !== null || pro;
 
   return (
     <main className="page ladder" aria-label={t("ladder.title")}>
@@ -123,24 +144,33 @@ export default function Ladder({ catalog, onSearch, onNavigate, onSettings, ladd
         <Otps catalog={catalog} only={ladder.only} query={ladder.query} onQuery={(query) => onLadder?.({ ...ladder, only: null, query })} onOpen={openPlayer} />
       ) : (
         <>
-          {(roles || (data && !isEmpty)) && (
-            <section className="filterbar">
-              {roles && <RoleFilter label={t("ladder.roles")} allLabel={t("ladder.allRoles")} value={role} onChange={setRole} />}
-              {data && !isEmpty && (
-                <span className="lad-region">
-                  <span className="muted">{t("ladder.region")}</span> <strong>{region}</strong>
-                </span>
-              )}
-              {data && !isEmpty && (
-                <span className="filterbar-info">
-                  {t("ladder.updated", {
-                    n: count(data.total),
-                    date: data.updatedAt === null ? "\u2014" : new Date(data.updatedAt).toLocaleString(LOCALE, { dateStyle: "short", timeStyle: "short" }),
-                  })}
-                </span>
-              )}
-            </section>
-          )}
+          <section className="filterbar">
+            {roles && <RoleFilter label={t("ladder.roles")} allLabel={t("ladder.allRoles")} value={role} onChange={setRole} />}
+            <span className="lad-region" role="group" aria-label={t("ladder.region")}>
+              <span className="muted">{t("ladder.region")}</span>
+              {(["euw", "kr"] as const).map((r) => (
+                <button key={r} type="button" className="seg" aria-pressed={shownRegion === r} onClick={() => setPicked(r)}>
+                  {t(r === "kr" ? "settings.regionKr" : "settings.regionEuw")}
+                </button>
+              ))}
+            </span>
+            {(pro || data?.proAvailable) && (
+              <label className="lad-pro">
+                <input type="checkbox" role="switch" checked={pro} onChange={(e) => setPro(e.target.checked)} />
+                {t("ladder.pro")}
+              </label>
+            )}
+            {data && !isEmpty && (
+              <span className="filterbar-info">
+                {t("ladder.updated", {
+                  n: count(data.total),
+                  date: data.updatedAt === null ? "\u2014" : new Date(data.updatedAt).toLocaleString(LOCALE, { dateStyle: "short", timeStyle: "short" }),
+                })}
+              </span>
+            )}
+          </section>
+          {data && roles && data.roleKnown > 0 && <p className="muted lad-note">{t("ladder.roleKnown", { n: count(data.roleKnown) })}</p>}
+          {elsewhere && data && !isEmpty && <p className="muted lad-note">{t("ladder.otherRegion")}</p>}
 
           {load.status === "failed" ? (
             <EmptyBox>
@@ -158,11 +188,11 @@ export default function Ladder({ catalog, onSearch, onNavigate, onSettings, ladd
             <LadderSkeleton label={t("ladder.loading")} bar={!roles} />
           ) : isEmpty ? (
             <EmptyBox>
-              <p role="status">{t("ladder.empty")}</p>
+              <p role="status">{t(filtered ? "ladder.noMatch" : "ladder.empty")}</p>
             </EmptyBox>
           ) : (
             <>
-              {data.podium.length > 0 && <Podium entries={data.podium} region={region} catalog={catalog} onOpen={open} />}
+              {data.podium.length > 0 && <Podium entries={data.podium} region={region} catalog={catalog} onOpen={elsewhere ? () => undefined : open} />}
               {data.entries.length > 0 && (
                 <div className={champs || lanes || kdas ? "lad-list" : "lad-list bare"}>
                   <table className="lad-table">
@@ -189,14 +219,15 @@ export default function Ladder({ catalog, onSearch, onNavigate, onSettings, ladd
                               <span className="lad-avatar" aria-hidden="true">
                                 <GameIcon src={e.profileIconId === null ? undefined : profileIconUrl(catalog, e.profileIconId)} fallback={initials(e.gameName ?? "?").slice(0, 1)} />
                               </span>
-                              {name ? (
+                              {name && !elsewhere ? (
                                 <button type="button" className="tl-open lad-player" aria-label={t("ladder.open", { name })} onClick={() => open(e)}>
                                   <strong>{e.gameName}</strong>
                                   <small className="muted">#{e.tagLine}</small>
                                 </button>
                               ) : (
-                                <span className="muted">{t("ladder.unnamed")}</span>
+                                <span className={name ? "lad-player" : "muted"}>{name ?? t("ladder.unnamed")}</span>
                               )}
+                              {e.pro && <span className="lad-probadge">{t("ladder.pro")}</span>}
                             </th>
                             {lanes && (
                               <td>

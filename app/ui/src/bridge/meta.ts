@@ -71,7 +71,7 @@ export interface MetaBridge {
   getDuo(first: string, second: string, tier: string | null, max: string | null, patch: string | null): Promise<DuoResponse>;
   /** Passif et sorts (Data Dragon) ; liste vide tant qu'il n'est pas chargé. */
   getChampionKit(championId: number): Promise<Ability[]>;
-  getLeaderboard(queue: string | null, role: string | null, region: string | null): Promise<LadderResponse>;
+  getLeaderboard(queue: string | null, role: string | null, region: string | null, pro?: boolean): Promise<LadderResponse>;
   /** Rotation gratuite de la semaine (`GET /v1/rotation`). Rejette avec un `ProfileErrorKind` (`not_found` : serveur trop ancien). */
   getRotation(): Promise<ChampionRotation>;
   /** Demande l'import de la saison d'un joueur (`POST /v1/season/{puuid}/import`). */
@@ -117,7 +117,7 @@ export const metaBridge: MetaBridge = {
   getChampionSynergies: (championId, role, tier, max) => invoke<ChampionSynergies>("get_champion_synergies", { championId, role, tier, max }),
   getDuo: (first, second, tier, max, patch) => invoke<DuoResponse>("get_duo", { first, second, tier, max, patch }),
   getChampionKit: (championId) => invoke<Ability[]>("get_champion_kit", { championId }),
-  getLeaderboard: (queue, role, region) => invoke<LadderResponse>("get_leaderboard", { queue, role, region }),
+  getLeaderboard: (queue, role, region, pro = false) => invoke<LadderResponse>("get_leaderboard", { queue, role, region, pro }),
   getRotation: () => invoke<ChampionRotation>("get_rotation"),
   requestSeasonImport: (puuid) => invoke<SeasonImport>("request_season_import", { puuid }),
   cancelSeasonImport: (puuid) => invoke<SeasonImport>("cancel_season_import", { puuid }),

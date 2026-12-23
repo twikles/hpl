@@ -641,6 +641,7 @@ export const ladderEntry = (rank: number, over: Partial<LadderEntry> = {}): Ladd
   mainRole: null,
   topChampions: [],
   kda: null,
+  pro: false,
   ...over,
 });
 
@@ -652,6 +653,9 @@ export const sampleLadder = (over: Partial<LadderResponse> = {}): LadderResponse
   podium: [1, 2, 3].map((r) => ladderEntry(r)),
   entries: Array.from({ length: 12 }, (_, i) => ladderEntry(i + 4, i === 0 ? { gameName: null, tagLine: null } : {})),
   roleFilterAvailable: false,
+  roleKnown: 0,
+  proAvailable: false,
+  matched: 15,
   ...over,
 });
 

@@ -1,4 +1,4 @@
-import { render, screen, within } from "@testing-library/react";
+import { cleanup, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 import App from "../App";
@@ -184,5 +184,52 @@ describe("Classements : avatars et vide entre les colonnes", () => {
     bridge.getLeaderboard.mockResolvedValue(sampleLadder({ entries: [bare] }));
     await open(bridge);
     expect((await screen.findByRole("table")).closest(".lad-list")).toHaveClass("bare");
+  });
+});
+
+describe("Classements : région, joueurs pros, voies connues", () => {
+  const table = () => screen.getByRole("table");
+
+  it("choisit la Corée, et n'ouvre pas un profil d'une autre région que celle des réglages", async () => {
+    const bridge = mk();
+    bridge.getLeaderboard.mockResolvedValue(sampleLadder());
+    await open(bridge);
+    await screen.findByRole("table");
+    const regions = screen.getByRole("group", { name: "Région" });
+    expect(within(regions).getByRole("button", { name: /EUW/ })).toHaveAttribute("aria-pressed", "true");
+    bridge.getLeaderboard.mockResolvedValue(sampleLadder({ region: "kr" }));
+    await userEvent.click(within(regions).getByRole("button", { name: /Corée/ }));
+    expect(bridge.getLeaderboard).toHaveBeenLastCalledWith("solo", null, "kr");
+    expect(await screen.findByText(/change la région dans les réglages/)).toBeInTheDocument();
+    expect(within(table()).queryByRole("button", { name: /Ouvrir/ })).toBeNull();
+  });
+
+  it("la bascule Pro n'apparaît que s'il y a des pros, et les signale", async () => {
+    const bridge = mk();
+    bridge.getLeaderboard.mockResolvedValue(sampleLadder());
+    await open(bridge);
+    await screen.findByRole("table");
+    expect(screen.queryByRole("switch", { name: "Pro" })).toBeNull();
+    cleanup();
+    bridge.getLeaderboard.mockResolvedValue(sampleLadder({ proAvailable: true, entries: [ladderEntry(4, { pro: true })] }));
+    await open(bridge);
+    const toggle = await screen.findByRole("switch", { name: "Pro" });
+    expect(within(table()).getByText("Pro")).toBeInTheDocument();
+    await userEvent.click(toggle);
+    expect(bridge.getLeaderboard).toHaveBeenLastCalledWith("solo", null, null, true);
+  });
+
+  it("un filtre sans résultat le dit et garde les commandes ; la couverture des voies est annoncée", async () => {
+    const bridge = mk();
+    bridge.getLeaderboard.mockResolvedValue(sampleLadder({ roleFilterAvailable: true, roleKnown: 12, proAvailable: true }));
+    await open(bridge);
+    await screen.findByRole("table");
+    bridge.getLeaderboard.mockResolvedValue(
+      sampleLadder({ roleFilterAvailable: true, roleKnown: 12, proAvailable: true, podium: [], entries: [], matched: 0 }),
+    );
+    await userEvent.click(screen.getByRole("switch", { name: "Pro" }));
+    expect(await screen.findByText("Aucun joueur ne correspond à ces filtres.")).toBeInTheDocument();
+    expect(screen.getByRole("switch", { name: "Pro" })).toBeChecked();
+    expect(screen.getByText(/Voie connue pour 12 joueurs/)).toBeInTheDocument();
   });
 });
