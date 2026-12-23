@@ -201,7 +201,7 @@ export const fr = {
   "settings.overlay": "Overlay en jeu",
   "settings.overlayHelp": "Affiche le build de ton champion (objets de départ, bottes et cœur) par-dessus la partie. League doit être en « Sans bordure » ou « Fenêtré ».",
   "overlay.start": "Départ",
-  "overlay.build": "Objets à prendre",
+  "overlay.build": "Build conseillé",
   "overlay.noBuild": "Pas de build disponible.",
   "settings.closeToTray": "Réduire dans la zone de notification",
   "settings.closeToTrayHelp": "Fermer la fenêtre laisse HPL actif près de l'horloge. Désactivé, la fermeture quitte HPL.",

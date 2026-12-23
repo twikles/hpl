@@ -274,7 +274,8 @@ impl<R: LiveApi + PlayerApi> LiveService<R> {
         };
         // Bots have no account.
         let is_player = |p: &str| !p.is_empty() && p != "BOT";
-        let players: Vec<&String> = puuids.iter().filter(|p| is_player(p)).collect();
+        // Dix au plus : une partie d'Arena compte 16 à 18 joueurs.
+        let players: Vec<&String> = puuids.iter().filter(|p| is_player(p)).take(10).collect();
         let n = self.details.limits.concurrency.max(1);
         let fetch = stream::iter(players).for_each_concurrent(n, |p| self.fetch_rank(&spend, p));
         if tokio::time::timeout(self.details.limits.deadline, fetch)
@@ -554,6 +555,16 @@ mod tests {
         let r = svc.current_ranks("M1", &finished()).await;
         assert!(r.partial);
         assert_eq!(total(&fake), 1);
+    }
+
+    #[tokio::test]
+    async fn an_arena_game_asks_at_most_ten_ranks() {
+        let (svc, fake) = service(limits());
+        let ids: Vec<String> = (0..16).map(|i| format!("p{i}")).collect();
+        let r = svc.current_ranks("M16", &ids).await;
+        assert_eq!(total(&fake), 10);
+        assert!(r.partial);
+        assert_eq!(r.current_rank.len(), 16);
     }
 
     #[tokio::test]
