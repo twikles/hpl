@@ -32,6 +32,8 @@ export interface LadderView {
 
 export const LADDER_VIEW: LadderView = { otp: false, only: null, query: "" };
 
+export type TierTab = "ranked" | "aram" | "flex" | "duo";
+
 /** Props communes passées à l'écran de chaque onglet (il ignore celles qu'il n'utilise pas). */
 export interface TabProps {
   state: AppState | null;
@@ -44,6 +46,12 @@ export interface TabProps {
   onNavigate(tab: string): void;
   ladder?: LadderView;
   onLadder?(view: LadderView): void;
+  /** Onglet de la tier list, gardé d'un écran à l'autre. */
+  tierTab?: TierTab;
+  onTierTab?(tab: TierTab): void;
+  /** Champion dont la page montre l'ARAM (les autres montrent le classé). */
+  aramFor?: number | null;
+  onAramFor?(championId: number | null): void;
   /** Ouvre l'onglet OTP des Classements sur ce champion. */
   onOtps?(championId: number): void;
   /** Le menu a demandé mon Lens : le profil l'ouvre puis le dit. */

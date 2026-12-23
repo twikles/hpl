@@ -8,6 +8,7 @@ import BuildSection from "../components/champion/BuildSection";
 import { ByDuration, Daily } from "../components/champion/Curves";
 import Souls from "../components/champion/Souls";
 import TopPlayers from "../components/champion/TopPlayers";
+import ModeStats from "../components/champion/ModeStats";
 import Matchups, { edge, isAllRanks, stepNote, tooFew } from "../components/champion/Matchups";
 import { Averages, Tables } from "../components/champion/Tables";
 import { statLabel } from "../components/home/stat-labels";
@@ -65,7 +66,7 @@ function useFetched<T>(run: (() => Promise<T>) | null, deps: readonly unknown[],
 }
 
 /** Page d'un champion : identité, filtres, chiffres, build, duels, courbes et tableaux. */
-export default function Champion({ state, catalog, championId, championRole, fromSelection, onNavigate, onChampion, onSearch, onOtps }: TabProps) {
+export default function Champion({ state, catalog, championId, championRole, fromSelection, onNavigate, onChampion, onSearch, onOtps, aramFor, onAramFor }: TabProps) {
   const bridge = useBridge();
   const [load, setLoad] = useState<Load>({ status: "loading" });
   const [changes, setChanges] = useState<{ patch: string; change: ChampionChange | null } | null>(null);
@@ -169,9 +170,11 @@ export default function Champion({ state, catalog, championId, championRole, fro
     [t("champpage.sample"), entry ? count(entry.games) : "\u2014"],
   ];
 
+  const aram = aramFor === championId;
+
   return (
     <main ref={fade} className="page champion" aria-label={name}>
-      <PageHead icon={<Icon name="champion" size={22} />} title={name} subtitle={t("page.champion.sub")}>
+      <PageHead icon={<Icon name="champion" size={22} />} title={name} subtitle={t(aram ? "modes.champion.sub" : "page.champion.sub")}>
         <span className="tl-tabs">
           <button type="button" aria-pressed="true">
             {t("champpage.tabBuild")}
@@ -185,7 +188,7 @@ export default function Champion({ state, catalog, championId, championRole, fro
       <div className="cp-id">
         {img ? <img className="cp-portrait" src={img} alt="" width="50" height="50" /> : <span className="cp-portrait tl-noimg" aria-hidden="true" />}
         <h2>
-          <em>{name}</em> {t("champpage.heading")}
+          <em>{name}</em> {t(aram ? "modes.champion.heading" : "champpage.heading")}
         </h2>
         <div className="cp-kit">
           {(kit ?? []).map((a) => (
@@ -195,10 +198,21 @@ export default function Champion({ state, catalog, championId, championRole, fro
             </button>
           ))}
         </div>
-        <p className="cp-desc">{hovered && kit?.some((a) => a.key === hovered.key) ? hovered.description : t("champpage.intro", { name })}</p>
+        <p className="cp-desc">{hovered && kit?.some((a) => a.key === hovered.key) ? hovered.description : t(aram ? "modes.champion.intro" : "champpage.intro", { name })}</p>
       </div>
 
-      {load.status === "loading" ? (
+      <div className="head-tabs cp-queue" role="group" aria-label={t("modes.queue")}>
+        <button type="button" aria-pressed={!aram} onClick={() => onAramFor?.(null)}>
+          {t("tierlist.tab.ranked")}
+        </button>
+        <button type="button" aria-pressed={aram} onClick={() => onAramFor?.(championId)}>
+          {t("tierlist.tab.aram")}
+        </button>
+      </div>
+
+      {aram ? (
+        <ModeStats championId={championId} catalog={catalog} />
+      ) : load.status === "loading" ? (
         <ChampionSkeleton label={t("champpage.loading")} />
       ) : load.status === "failed" ? (
         <EmptyBox>
@@ -326,7 +340,7 @@ export default function Champion({ state, catalog, championId, championRole, fro
         </>
       )}
 
-      {changes && (
+      {!aram && changes && (
         <section className="card" aria-label={t("champpage.changes", { patch: changes.patch })}>
           <h2 className="label">{t("champpage.changes", { patch: changes.patch })}</h2>
           {changes.change ? (

@@ -2915,3 +2915,20 @@ button.pch-name:hover { color: var(--acc); }
 .cp-players { padding: 10px 12px; }
 .cp-players > p { margin: 0 0 6px; }
 .cp-players > button { margin-top: 8px; }
+
+/* ARAM et Flex : tier list et page champion. */
+.tierlist > :is(.apex-note, .apex-box) + :is(.apex-note, .apex-box) { margin-top: 8px; }
+.mode-sort { padding: 0; border: 0; background: none; color: inherit; font: inherit; cursor: pointer; }
+.apex-table th[aria-sort] { color: var(--text); }
+.apex-table button.apex-champ { padding: 0; border: 0; background: none; color: inherit; font: inherit; }
+.cp-queue { margin-bottom: 8px; }
+.cp-mode { display: flex; flex-direction: column; gap: 8px; }
+.cp-mode-band { display: flex; flex-wrap: wrap; gap: 28px; margin: 0; padding: 10px 14px; }
+.cp-mode-band dt { color: var(--muted); font-size: 11px; }
+.cp-mode-band dd { margin: 0; font-size: 18px; font-weight: 700; }
+.cp-mode-cols { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 8px; align-items: start; }
+.cp-mode-choices { padding: 10px 12px; }
+.cp-mode-choices ul { display: flex; flex-direction: column; gap: 6px; margin: 0; padding: 0; list-style: none; }
+.cp-mode-choices li { display: flex; align-items: center; gap: 8px; font-size: 12px; }
+.page.tierlist > section.tl-bar.mode { position: static; justify-content: flex-end; margin-block: 0; padding-block: 0; background: none; }
+.tl-bar.mode .tl-roles { margin-right: auto; }

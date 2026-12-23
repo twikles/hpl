@@ -21,7 +21,7 @@ import type { MyRiotId } from "./generated/MyRiotId";
 import type { RiotId } from "./generated/RiotId";
 import { useCatalog, usePlayer } from "./player";
 import { startTab } from "./start-tabs";
-import { LADDER_VIEW, TABS, usesCatalog, usesPlayer, type Tab } from "./tabs";
+import { LADDER_VIEW, TABS, usesCatalog, usesPlayer, type Tab, type TierTab } from "./tabs";
 
 /** Files TFT (1090 normale, 1100 classée, 1130, 1160…) : pas de récap, pas de bascule. */
 const isTft = (queue: number | null | undefined) =>
@@ -55,6 +55,8 @@ function Shell({ initialTab, activity }: { initialTab: Tab; activity: Activity }
   // Entrée « Lens » du menu : une demande, consommée par l'écran Joueur.
   const [lensAsked, setLensAsked] = useState(false);
   const [ladder, setLadder] = useState(LADDER_VIEW);
+  const [tierTab, setTierTab] = useState<TierTab>("ranked");
+  const [aramFor, setAramFor] = useState<number | null>(null);
   // Comptes liés : le compte client est lié à la connexion, d'où la relecture quand l'état du client change.
   const accounts = useAccountsSource(bridge, state?.lcu ?? "unknown");
   const accountMe = useMemo<MyRiotId | null | undefined>(() => {
@@ -225,6 +227,10 @@ function Shell({ initialTab, activity }: { initialTab: Tab; activity: Activity }
     onBack: () => setFriend(null),
     onSettings: () => onTab("settings"),
     ladder,
+    tierTab,
+    onTierTab: setTierTab,
+    aramFor,
+    onAramFor: setAramFor,
     onLadder: setLadder,
     onOtps: (id: number) => {
       setLadder({ otp: true, only: id, query: "" });

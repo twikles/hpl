@@ -9,8 +9,10 @@ import { useBridge } from "../bridge";
 import EmptyBox from "../components/page/EmptyBox";
 import PageHead from "../components/page/PageHead";
 import DuoTab from "../components/tierlist/DuoTab";
+import ModeTab from "../components/tierlist/ModeTab";
 import RoleIcon from "../components/tierlist/RoleIcon";
 import TierTable from "../components/tierlist/TierTable";
+import { MODE_LABEL } from "../components/tierlist/mode-format";
 import { TierSkeleton } from "./Skeletons";
 import { buildRows, sortRows, type SortDir, type SortKey } from "../components/tierlist/format";
 import { ENOUGH_MATCHES } from "../components/home/format";
@@ -21,7 +23,7 @@ import { count, ROLE_BUTTONS, ROLE_LABEL, bracketTag } from "../format";
 import { t } from "../i18n";
 import { isTransient } from "../retry";
 import { championName, profileErrorText } from "../profile-format";
-import type { TabProps } from "../tabs";
+import type { TabProps, TierTab } from "../tabs";
 
 /** `asked` : la période demandée avec cette réponse (`null` = un patch). */
 type Load = { status: "loading" } | { status: "failed"; err: unknown } | { status: "ready"; data: TierListResponse; asked: number | null };
@@ -31,7 +33,7 @@ const DAY_MS = 86_400_000;
 const sinceFmt = new Intl.DateTimeFormat("fr-FR", { day: "numeric", month: "short" });
 
 /** Tier list du patch : toutes les voies sont demandées une fois, voie et recherche filtrent côté écran. */
-export default function TierList({ state, catalog, onSettings, onChampion }: TabProps) {
+export default function TierList({ state, catalog, onSettings, onChampion, tierTab: tab = "ranked", onTierTab, onAramFor }: TabProps) {
   const bridge = useBridge();
   const [load, setLoad] = useState<Load>({ status: "loading" });
   const [nonce, setNonce] = useState(0);
@@ -43,7 +45,6 @@ export default function TierList({ state, catalog, onSettings, onChampion }: Tab
   const [query, setQuery] = useState("");
   const [sort, setSort] = useState<{ key: SortKey; dir: SortDir }>({ key: "rank", dir: "asc" });
   const [offMeta, setOffMeta] = useState(false);
-  const [tab, setTab] = useState<"ranked" | "duo">("ranked");
   const ready = state !== null;
   const tier = bracket ?? state?.bracket ?? null;
   const max = bracket ? null : (state?.bracketMax ?? null);
@@ -108,8 +109,13 @@ export default function TierList({ state, catalog, onSettings, onChampion }: Tab
     [data, role, query, catalog, sort],
   );
 
-  const switchTab = (next: "ranked" | "duo") => {
-    setTab(next);
+  const mode = tab === "aram" || tab === "flex" ? tab : null;
+  const openChampion = (id: number, played?: Role) => {
+    onAramFor?.(tab === "aram" ? id : null);
+    onChampion(id, played);
+  };
+  const switchTab = (next: TierTab) => {
+    onTierTab?.(next);
     // Chaque onglet repart de son tri par défaut.
     setSort({ key: "rank", dir: "asc" });
   };
@@ -129,13 +135,18 @@ export default function TierList({ state, catalog, onSettings, onChampion }: Tab
           <button type="button" role="tab" aria-selected={tab === "ranked"} onClick={() => switchTab("ranked")}>
             {t("tierlist.tab.ranked")}
           </button>
+          {(["aram", "flex"] as const).map((m) => (
+            <button key={m} type="button" role="tab" aria-selected={tab === m} onClick={() => switchTab(m)}>
+              {t(MODE_LABEL[m])}
+            </button>
+          ))}
           <button type="button" role="tab" aria-selected={tab === "duo"} onClick={() => switchTab("duo")}>
             {t("tierlist.tab.duo")}
           </button>
         </div>
       </PageHead>
-      <section ref={barRef} className="tl-bar" aria-label={t("tierlist.filters")}>
-        {tab === "ranked" && (
+      <section ref={barRef} className={mode ? "tl-bar mode" : "tl-bar"} aria-label={t("tierlist.filters")}>
+        {(tab === "ranked" || tab === "flex") && (
           <div className="tl-roles" role="group" aria-label={t("tierlist.roles")}>
             {[null, ...ROLE_BUTTONS.map((b) => b.role)].map((r) => {
               const label = r ? ROLE_LABEL[r] : t("tierlist.allRoles");
@@ -147,6 +158,8 @@ export default function TierList({ state, catalog, onSettings, onChampion }: Tab
             })}
           </div>
         )}
+        {!mode && (
+          <>
         <div className="tl-select">
           <Select<Bracket | ""> label={t("tierlist.bracket")} value={tier ?? ""} onChange={(v) => v && setBracket(v)} options={RANK_OPTIONS} />
         </div>
@@ -159,6 +172,8 @@ export default function TierList({ state, catalog, onSettings, onChampion }: Tab
             options={[...(shownPatch === "" && known.length ? [{ value: "", label: "—", disabled: true }] : []), ...known.map((p) => ({ value: p, label: p }))]}
           />
         </div>
+          </>
+        )}
         {tab === "ranked" && (
           <div className="st-segment tl-days" role="group" aria-label={t("tierlist.period")}>
             <Glider />
@@ -178,6 +193,9 @@ export default function TierList({ state, catalog, onSettings, onChampion }: Tab
                 ?
               </span>
             </label>
+          </>
+        )}
+        {tab !== "duo" && (
             <label className="tl-search">
               <span className="sr-only">{t("tierlist.search")}</span>
               <input type="search" list="tl-names" value={query} placeholder={t("tierlist.searchPlaceholder")} onChange={(e) => setQuery(e.target.value)} />
@@ -188,12 +206,14 @@ export default function TierList({ state, catalog, onSettings, onChampion }: Tab
               </datalist>
               <Icon name="search" size={15} />
             </label>
-          </>
         )}
       </section>
 
-      {tab === "duo" ? (
-        tier && <DuoTab tier={tier} max={max} patch={patch} catalog={catalog} onChampion={onChampion} />
+      {mode ? (
+        // Une file = un composant : ni réponse ni tri d'une autre.
+        <ModeTab key={mode} mode={mode} role={mode === "flex" ? role : null} query={query} catalog={catalog} onChampion={(id) => openChampion(id, mode === "flex" ? (role ?? undefined) : undefined)} />
+      ) : tab === "duo" ? (
+        tier && <DuoTab tier={tier} max={max} patch={patch} catalog={catalog} onChampion={openChampion} />
       ) : load.status === "failed" ? (
         <EmptyBox>
           <p role="alert">{load.err === "unreachable" ? t("tierlist.unreachable") : profileErrorText(load.err)}</p>
@@ -235,7 +255,7 @@ export default function TierList({ state, catalog, onSettings, onChampion }: Tab
               <p role="status">{t("tierlist.noMatch")}</p>
             </EmptyBox>
           ) : (
-            <TierTable rows={rows} catalog={catalog} sort={sort} onSort={(key, dir) => setSort({ key, dir })} hasPrevious={period === null && data.previousPatch !== null} onChampion={onChampion} />
+            <TierTable rows={rows} catalog={catalog} sort={sort} onSort={(key, dir) => setSort({ key, dir })} hasPrevious={period === null && data.previousPatch !== null} onChampion={openChampion} />
           )}
           {period === null ? (
             <p className="tl-foot">
