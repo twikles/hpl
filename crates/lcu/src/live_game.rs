@@ -29,9 +29,13 @@ pub struct LiveGame {
     pub my_ranks: [u32; 4],
 }
 
-/// `None` while the game loads, in TFT, or on an unexpected shape.
+/// Modes played on Summoner's Rift, the only ones the server has builds for.
+const RIFT_MODES: [&str; 3] = ["CLASSIC", "PRACTICETOOL", "SWIFTPLAY"];
+
+/// `None` while the game loads, off Summoner's Rift, or on an unexpected shape.
 pub fn parse_live_game(doc: &Value) -> Option<LiveGame> {
-    if doc["gameData"]["gameMode"].as_str() == Some("TFT") {
+    let mode = doc["gameData"]["gameMode"].as_str().unwrap_or_default();
+    if !RIFT_MODES.contains(&mode) {
         return None;
     }
     let name = |v: &Value| {
@@ -137,6 +141,17 @@ mod tests {
         assert_eq!((g.allies.len(), g.my_gold), (2, 512));
         assert_eq!((g.my_level, g.my_ranks), (3, [2, 0, 1, 0]));
         assert_eq!(g.enemies[0].champion_key, "MonkeyKing");
+    }
+
+    /// The server's builds are Summoner's Rift builds.
+    #[test]
+    fn only_summoners_rift_games_are_read() {
+        for mode in ["CLASSIC", "PRACTICETOOL", "SWIFTPLAY"] {
+            assert!(parse_live_game(&doc(mode)).is_some(), "{mode}");
+        }
+        for mode in ["ARAM", "CHERRY", "URF", "TFT", ""] {
+            assert!(parse_live_game(&doc(mode)).is_none(), "{mode}");
+        }
     }
 
     #[test]
