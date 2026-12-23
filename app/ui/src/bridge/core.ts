@@ -54,6 +54,12 @@ export interface CoreBridge {
   exportLogs(): Promise<string>;
   /** Efface notes, amis, collection, comptes et réglages de cette machine. */
   resetLocalData(): Promise<void>;
+  /** Le serveur HPL répond-il avec la clé des réglages ? Rejette avec le genre de panne. */
+  checkServer(): Promise<void>;
+  /** « Signaler un problème » : description, version et journaux masqués, au serveur HPL. */
+  sendReport(description: string): Promise<void>;
+  /** Une erreur de l'interface, à écrire au journal. */
+  reportUiError(message: string): Promise<void>;
   /** Version de l'application installée. */
   getVersion(): Promise<string>;
   /** La fenêtre est-elle affichée (ni cachée dans la zone de notification, ni réduite) ? */
@@ -109,6 +115,9 @@ export const coreBridge: CoreBridge = {
   resetOverlayPosition: () => invoke<void>("reset_overlay_position"),
   importInvite: (link, confirmed) => invoke<InviteResult>("import_invite", { link, confirmed }),
   getVersion: () => getVersion(),
+  checkServer: () => invoke<void>("check_server"),
+  sendReport: (description) => invoke<void>("send_report", { description }),
+  reportUiError: (message) => invoke<void>("report_ui_error", { message }),
   exportLogs: () => invoke<string>("export_logs"),
   resetLocalData: () => invoke<void>("reset_local_data"),
   isWindowVisible: () => invoke<boolean>("is_window_visible"),

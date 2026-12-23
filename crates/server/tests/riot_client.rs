@@ -34,6 +34,7 @@ fn cfg() -> Config {
         season_max_players: 0,
         season_max_games: 1,
         modes_share_percent: 0,
+        reports_dir: String::new(),
         open_access: false,
         anon: Default::default(),
         backup_dir: String::new(),

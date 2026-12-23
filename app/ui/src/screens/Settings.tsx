@@ -9,6 +9,7 @@ import { useBridge } from "../bridge";
 import EmptyBox from "../components/page/EmptyBox";
 import ChampionListEditor, { ChampionOptions } from "../components/settings/ChampionListEditor";
 import ChampionPoolEditor, { EMPTY_POOL_INPUTS, POOL_MAX } from "../components/settings/ChampionPoolEditor";
+import ReportDialog from "../components/status/ReportDialog";
 import AccountsList from "../components/settings/AccountsList";
 import { diagnostic } from "../components/settings/diagnostic";
 import { Row, Switch, type RowDef } from "../components/settings/Rows";
@@ -121,6 +122,7 @@ export default function Settings({ state, catalog = null }: { state?: AppState |
   const [checkError, setCheckError] = useState("");
   const [logs, setLogs] = useState<{ path: string } | "failed" | null>(null);
   const [reset, setReset] = useState<"idle" | "confirm" | "failed">("idle");
+  const [reporting, setReporting] = useState(false);
   const [invite, setInvite] = useState("");
   const [inviteStep, setInviteStep] = useState<InviteStep>({ kind: "idle" });
   const revision = useAccounts()?.revision ?? 0;
@@ -305,7 +307,7 @@ export default function Settings({ state, catalog = null }: { state?: AppState |
   };
 
   const riotIdInvalid = draft.myRiotId.trim() !== "" && parseRiotId(draft.myRiotId) === null;
-  const toggle = (key: "launchAtStartup" | "closeToTray" | "notifications" | "autoImport" | "overlayEnabled" | "overlayGoldEnabled" | "loadingScreenEnabled" | "hardwareAcceleration" | "notifyReadyCheck" | "notifyImportDone" | "notifyImportFailed" | "recordingEnabled" | "focusOnSelect" | "focusBackToLeague" | "hideHovers" | "alwaysMatchup" | "overlayDetails" | "overlaySolid" | "recordingClipsOnly", id: string, label: string, help: string): RowDef => ({
+  const toggle = (key: "launchAtStartup" | "closeToTray" | "notifications" | "autoImport" | "overlayEnabled" | "overlayGoldEnabled" | "loadingScreenEnabled" | "hardwareAcceleration" | "notifyReadyCheck" | "notifyImportDone" | "notifyImportFailed" | "recordingEnabled" | "focusOnSelect" | "focusBackToLeague" | "hideHovers" | "alwaysMatchup" | "overlayDetails" | "overlaySolid" | "recordingClipsOnly" | "sendErrors", id: string, label: string, help: string): RowDef => ({
     key,
     label,
     help,
@@ -484,6 +486,18 @@ export default function Settings({ state, catalog = null }: { state?: AppState |
           </p>
         ),
       },
+      {
+        key: "report",
+        label: t("settings.report"),
+        help: t("settings.reportHelp"),
+        control: (
+          <button type="button" className="st-btn" onClick={() => setReporting(true)}>
+            {t("report.title")}
+          </button>
+        ),
+        below: reporting ? <ReportDialog onClose={() => setReporting(false)} /> : undefined,
+      },
+      toggle("sendErrors", "send-errors", t("settings.sendErrors"), t("settings.sendErrorsHelp")),
     ],
     server: [
       {

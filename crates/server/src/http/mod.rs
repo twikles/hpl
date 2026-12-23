@@ -12,6 +12,7 @@ mod open;
 mod player;
 mod pros;
 mod region;
+mod reports;
 mod season;
 mod stats;
 mod status;
@@ -35,6 +36,7 @@ use crate::crawler::crawler::CrawlCounters;
 use crate::db::{DbError, Repo};
 use crate::ddragon::DDragon;
 use crate::player::service::PlayerQueries;
+use crate::reports::{ReportLimits, ReportStore};
 use crate::riot::rate_limiter::RateLimiter;
 use crate::rotation::RotationQueries;
 
@@ -107,11 +109,17 @@ pub fn router_with(deps: AppDeps, korea: Option<AppDeps>) -> Router {
     let status = status::Sources::new(&deps, korea.as_ref());
     let devices = devices::Devices::new(&deps);
     let known = devices.clone();
+    // One store: reports are not per region.
+    let store = Arc::new(ReportStore::new(
+        &deps.cfg.reports_dir,
+        ReportLimits::default(),
+    ));
     let all = |status: status::Sources, pros: pros::Pros| {
         routes()
             .layer(Extension(pros))
             .layer(Extension(status))
             .layer(Extension(known.clone()))
+            .layer(Extension(store.clone()))
     };
     let korea = korea.map(|k| all(status.clone(), pros.clone()).with_state(k));
     let v1 = all(status, pros)
@@ -148,6 +156,7 @@ fn routes() -> Router<AppDeps> {
         .merge(status::routes())
         .merge(studio::routes())
         .merge(pros::routes())
+        .merge(reports::routes())
 }
 
 /// Equality that takes the same time whatever the position of the first
