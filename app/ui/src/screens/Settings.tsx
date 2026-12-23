@@ -5,6 +5,7 @@ import { useAccounts } from "../account";
 import type { UpdateInfo } from "../bridge";
 import { useBridge } from "../bridge";
 import EmptyBox from "../components/page/EmptyBox";
+import ChampionPoolEditor, { EMPTY_POOL_INPUTS, POOL_MAX } from "../components/settings/ChampionPoolEditor";
 import AccountsList from "../components/settings/AccountsList";
 import { Row, Switch, type RowDef } from "../components/settings/Rows";
 import { bracketTag } from "../format";
@@ -43,12 +44,12 @@ function current(state: AppState | null | undefined): string {
 }
 
 type Page = "general" | "game";
-type CardId = "app" | "server" | "accounts" | "danger" | "import" | "stats";
+type CardId = "app" | "server" | "accounts" | "danger" | "import" | "stats" | "pool";
 type Draft = Pick<SettingsT, "serverUrl" | "accessKey" | "myRiotId">;
 
 const PAGES = [
   { id: "general", icon: "sliders", group: "settings.group.hpl", title: "settings.page.general", sub: "settings.page.generalSub", cards: ["app", "server", "accounts", "danger"] },
-  { id: "game", icon: "swords", group: "settings.group.league", title: "settings.page.game", sub: "settings.page.gameSub", cards: ["import", "stats"] },
+  { id: "game", icon: "swords", group: "settings.group.league", title: "settings.page.game", sub: "settings.page.gameSub", cards: ["import", "stats", "pool"] },
 ] as const;
 
 /** Titre de la carte et nom de la sous-partie dans la navigation. */
@@ -59,6 +60,7 @@ const CARDS = {
   danger: { title: "settings.card.danger", short: "settings.card.danger" },
   import: { title: "settings.autoImport", short: "settings.short.import" },
   stats: { title: "settings.card.stats", short: "settings.card.stats" },
+  pool: { title: "settings.card.pool", short: "settings.short.pool" },
 } as const;
 
 /** Sans accents ni casse. */
@@ -72,6 +74,14 @@ export default function Settings({ state, catalog = null }: { state?: AppState |
   const [draft, setDraft] = useState<Draft>({ serverUrl: "", accessKey: "", myRiotId: "" });
   const [loadFailed, setLoadFailed] = useState(false);
   const [status, setStatus] = useState<Status>("idle");
+  // Réglages demandés mais pas écrits : « Réessayer » les redemande.
+  const [failed, setFailed] = useState<Partial<SettingsT>>({});
+  const failedRef = useRef<Partial<SettingsT>>({});
+  const [attempt, setAttempt] = useState(0);
+  // Dernière écriture de chaque champ : un échec dépassé ne défait ni ne rejoue rien.
+  const writes = useRef(0);
+  const lastWrite = useRef<Partial<Record<keyof SettingsT, number>>>({});
+  const [poolInputs, setPoolInputs] = useState(EMPTY_POOL_INPUTS);
   const [page, setPage] = useState<Page>("general");
   const [query, setQuery] = useState("");
   const [version, setVersion] = useState("");
@@ -103,6 +113,7 @@ export default function Settings({ state, catalog = null }: { state?: AppState |
 
   useEffect(() => {
     let alive = true;
+    setLoadFailed(false);
     bridge
       .getSettings()
       .then((s) => {
@@ -117,7 +128,7 @@ export default function Settings({ state, catalog = null }: { state?: AppState |
     return () => {
       alive = false;
     };
-  }, [bridge]);
+  }, [bridge, attempt]);
 
   // Après un ajout, un retrait ou une bascule de compte, « Mon Riot ID » affiché est
   // périmé : l'enregistrer ferait revivre un compte retiré. On relit ce champ seul.
@@ -143,6 +154,11 @@ export default function Settings({ state, catalog = null }: { state?: AppState |
         <PageHead icon={<Icon name="settings" size={22} />} title={t("settings.title")} subtitle={t("page.settings.sub")} />
         <EmptyBox pulse={!loadFailed}>
           <p>{loadFailed ? t("settings.loadFailed") : t("settings.loading")}</p>
+          {loadFailed && (
+            <button type="button" className="seg wide" onClick={() => setAttempt((n) => n + 1)}>
+              {t("common.retry")}
+            </button>
+          )}
         </EmptyBox>
       </main>
     );
@@ -152,15 +168,32 @@ export default function Settings({ state, catalog = null }: { state?: AppState |
   const apply = (changes: Partial<SettingsT>) => {
     const before = savedRef.current!;
     const next = { ...before, ...changes };
+    const keys = Object.keys(changes) as (keyof SettingsT)[];
+    const pending = (update: Partial<SettingsT>) => {
+      failedRef.current = update;
+      setFailed(update);
+    };
+    const write = ++writes.current;
+    for (const k of keys) lastWrite.current[k] = write;
     keep(next);
     setStatus("saving");
     bridge
       .setSettings(next)
-      .then(() => setStatus("saved"))
+      .then(() => {
+        // Un réglage réécrit n'est plus à réessayer : sa valeur fait foi.
+        const rest = { ...failedRef.current };
+        for (const k of keys) delete rest[k];
+        pending(rest);
+        setStatus(Object.keys(rest).length ? "error" : "saved");
+      })
       .catch((err: unknown) => {
         console.error("set_settings", err);
-        const undo = Object.fromEntries(Object.keys(changes).map((k) => [k, before[k as keyof SettingsT]]));
-        keep({ ...savedRef.current!, ...undo });
+        // Un champ réécrit depuis part avec sa nouvelle valeur : cet échec ne le concerne plus.
+        const mine = keys.filter((k) => lastWrite.current[k] === write);
+        if (mine.length === 0) return;
+        const pick = (from: Partial<SettingsT>) => Object.fromEntries(mine.map((k) => [k, from[k]]));
+        keep({ ...savedRef.current!, ...pick(before) });
+        pending({ ...failedRef.current, ...pick(next) });
         setStatus("error");
       });
   };
@@ -235,7 +268,7 @@ export default function Settings({ state, catalog = null }: { state?: AppState |
   };
 
   const riotIdInvalid = draft.myRiotId.trim() !== "" && parseRiotId(draft.myRiotId) === null;
-  const toggle = (key: "launchAtStartup" | "closeToTray" | "notifications" | "autoImport" | "overlayEnabled", id: string, label: string, help: string): RowDef => ({
+  const toggle = (key: "launchAtStartup" | "closeToTray" | "notifications" | "autoImport" | "overlayEnabled" | "hardwareAcceleration", id: string, label: string, help: string): RowDef => ({
     key,
     label,
     help,
@@ -279,6 +312,7 @@ export default function Settings({ state, catalog = null }: { state?: AppState |
         ),
       },
       toggle("notifications", "notifications", t("notify.setting"), t("settings.notificationsHelp")),
+      toggle("hardwareAcceleration", "hardware-acceleration", t("settings.hardware"), t("settings.hardwareHelp")),
       {
         key: "version",
         label: t("settings.version", { version: version || "…" }),
@@ -481,6 +515,24 @@ export default function Settings({ state, catalog = null }: { state?: AppState |
         ),
       },
     ],
+    pool: [
+      {
+        key: "pool",
+        label: t("settings.pool"),
+        help: t("settings.poolHelp", { n: POOL_MAX }),
+        control: null,
+        below: (
+          <>
+            <ChampionPoolEditor pool={saved.championPool} catalog={catalog} inputs={poolInputs} onInputs={setPoolInputs} onChange={(championPool) => apply({ championPool })} />
+            {failed.championPool && (
+              <p className="st-note warn" role="alert">
+                {t("settings.poolFailed")}
+              </p>
+            )}
+          </>
+        ),
+      },
+    ],
     stats: [
       {
         key: "bracket",
@@ -555,6 +607,11 @@ export default function Settings({ state, catalog = null }: { state?: AppState |
               {status === "saved" && t("settings.saved")}
               {status === "error" && t("settings.saveFailed")}
             </span>
+            {status === "error" && (
+              <button type="button" className="st-btn st-retry" onClick={() => apply(failedRef.current)}>
+                {t("common.retry")}
+              </button>
+            )}
           </header>
           {cards.length === 0 && <p className="st-note">{t("settings.noMatch")}</p>}
           {cards.map((c) => (

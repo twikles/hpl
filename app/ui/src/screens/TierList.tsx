@@ -23,7 +23,12 @@ import { isTransient } from "../retry";
 import { championName, profileErrorText } from "../profile-format";
 import type { TabProps } from "../tabs";
 
-type Load = { status: "loading" } | { status: "failed"; err: unknown } | { status: "ready"; data: TierListResponse };
+/** `asked` : la période demandée avec cette réponse (`null` = un patch). */
+type Load = { status: "loading" } | { status: "failed"; err: unknown } | { status: "ready"; data: TierListResponse; asked: number | null };
+
+const PERIODS = [7, 14, 30] as const;
+const DAY_MS = 86_400_000;
+const sinceFmt = new Intl.DateTimeFormat("fr-FR", { day: "numeric", month: "short" });
 
 /** Tier list du patch : toutes les voies sont demandées une fois, voie et recherche filtrent côté écran. */
 export default function TierList({ state, catalog, onSettings, onChampion }: TabProps) {
@@ -33,6 +38,7 @@ export default function TierList({ state, catalog, onSettings, onChampion }: Tab
   const [role, setRole] = useState<Role | null>(null);
   const [bracket, setBracket] = useState<Bracket | null>(null);
   const [patch, setPatch] = useState<string | null>(null);
+  const [days, setDays] = useState<number | null>(null);
   const [known, setKnown] = useState<string[]>([]);
   const [query, setQuery] = useState("");
   const [sort, setSort] = useState<{ key: SortKey; dir: SortDir }>({ key: "rank", dir: "asc" });
@@ -46,13 +52,14 @@ export default function TierList({ state, catalog, onSettings, onChampion }: Tab
     if (!ready) return;
     let alive = true;
     // Le 5e paramètre n'est passé que coché : les autres écrans gardent l'appel simple.
-    const query: Parameters<typeof bridge.getTierlist> = offMeta ? [null, tier, max, patch, true] : [null, tier, max, patch];
+    const query: Parameters<typeof bridge.getTierlist> = days ? [null, tier, max, null, offMeta, days] : offMeta ? [null, tier, max, patch, true] : [null, tier, max, patch];
     const show = (data: TierListResponse) => {
       setKnown((k) => {
-        const all = new Set([...k, data.patch, ...(data.previousPatch ? [data.previousPatch] : [])]);
+        // Sur une période, `patch` est vide.
+        const all = new Set([...k, data.patch, data.previousPatch ?? ""].filter(Boolean));
         return [...all].sort((a, b) => cmpPatch(b, a));
       });
-      setLoad({ status: "ready", data });
+      setLoad({ status: "ready", data, asked: days });
     };
     // La dernière réponse s'affiche pendant qu'on redemande.
     const kept = bridge.peek?.("getTierlist", ...query);
@@ -70,9 +77,25 @@ export default function TierList({ state, catalog, onSettings, onChampion }: Tab
     return () => {
       alive = false;
     };
-  }, [bridge, ready, tier, max, patch, nonce, offMeta]);
+  }, [bridge, ready, tier, max, patch, nonce, offMeta, days]);
 
   const data = load.status === "ready" ? load.data : null;
+  const asked = load.status === "ready" ? load.asked : null;
+  // Un ancien serveur ignore `days` : rien ne doit alors parler de période.
+  const period = asked !== null && data?.days === asked ? asked : null;
+  const since = period && data?.sinceMs != null ? data.sinceMs : null;
+  const partial = period !== null && since !== null && since - (Date.now() - period * DAY_MS) > DAY_MS;
+  // La période et le patch s'excluent : sur une période, aucun patch n'est désigné.
+  const shownPatch = days && tab === "ranked" ? "" : (patch ?? (data?.patch || known[0] || ""));
+  const choosePatch = (next: string) => {
+    if (!next) return;
+    setPatch(next);
+    setDays(null);
+  };
+  const choosePeriod = (next: number | null) => {
+    setDays(next);
+    if (next) setPatch(null);
+  };
   const rows = useMemo(
     () =>
       data
@@ -91,7 +114,7 @@ export default function TierList({ state, catalog, onSettings, onChampion }: Tab
     setSort({ key: "rank", dir: "asc" });
   };
   // Changement de voie ou de filtre : le tableau entier en fondu, pas de lignes qui volent.
-  const fade = useFadeOnChange<HTMLElement>(`${role}:${data?.bracket}:${data?.patch}:${offMeta}`, "table");
+  const fade = useFadeOnChange<HTMLElement>(`${role}:${data?.bracket}:${data?.patch}:${offMeta}:${data?.days}`, "table");
 
   // La barre passe sur deux lignes selon la largeur : l'en-tête se colle sous sa hauteur réelle.
   const [barRef, barHeight] = useHeight<HTMLElement>();
@@ -130,12 +153,22 @@ export default function TierList({ state, catalog, onSettings, onChampion }: Tab
         <div className="tl-select short">
           <Select
             label={t("tierlist.patch")}
-            value={patch ?? data?.patch ?? ""}
-            onChange={setPatch}
+            value={shownPatch}
+            onChange={choosePatch}
             disabled={known.length === 0}
-            options={known.map((p) => ({ value: p, label: p }))}
+            options={[...(shownPatch === "" && known.length ? [{ value: "", label: "—", disabled: true }] : []), ...known.map((p) => ({ value: p, label: p }))]}
           />
         </div>
+        {tab === "ranked" && (
+          <div className="st-segment tl-days" role="group" aria-label={t("tierlist.period")}>
+            <Glider />
+            {[null, ...PERIODS].map((d) => (
+              <button key={d ?? 0} type="button" aria-pressed={days === d} onClick={() => choosePeriod(d)}>
+                {d ? t("tierlist.days", { n: d }) : t("tierlist.patch")}
+              </button>
+            ))}
+          </div>
+        )}
         {tab === "ranked" && (
           <>
             <label className="tl-switch">
@@ -182,6 +215,17 @@ export default function TierList({ state, catalog, onSettings, onChampion }: Tab
               {t("tierlist.fill", { n: count(ENOUGH_MATCHES - data.matches) })}
             </p>
           )}
+          {asked !== null && period === null && (
+            <p className="page-warn" role="status">
+              {t("tierlist.periodIgnored", { patch: data.patch })}
+            </p>
+          )}
+          {period !== null && (
+            <p className="tl-period" role="status">
+              {since === null ? t("tierlist.periodEmpty", { n: period }) : t("tierlist.periodSince", { date: sinceFmt.format(since), n: count(data.matches) })}
+              {partial && <> {t("tierlist.periodPartial", { n: period })}</>}
+            </p>
+          )}
           {data.entries.length === 0 ? (
             <EmptyBox>
               <p role="status">{t("tierlist.empty")}</p>
@@ -191,12 +235,18 @@ export default function TierList({ state, catalog, onSettings, onChampion }: Tab
               <p role="status">{t("tierlist.noMatch")}</p>
             </EmptyBox>
           ) : (
-            <TierTable rows={rows} catalog={catalog} sort={sort} onSort={(key, dir) => setSort({ key, dir })} hasPrevious={data.previousPatch !== null} onChampion={onChampion} />
+            <TierTable rows={rows} catalog={catalog} sort={sort} onSort={(key, dir) => setSort({ key, dir })} hasPrevious={period === null && data.previousPatch !== null} onChampion={onChampion} />
           )}
-          <p className="tl-foot">
-            {t("tierlist.sub", { patch: data.patch, n: count(data.matches), bracket: bracketTag(data.bracket, data.bracketMax) })}
-            {data.previousPatch === null && <> {t("tierlist.noPrevious")}</>}
-          </p>
+          {period === null ? (
+            <p className="tl-foot">
+              {t("tierlist.sub", { patch: data.patch, n: count(data.matches), bracket: bracketTag(data.bracket, data.bracketMax) })}
+              {data.previousPatch === null && <> {t("tierlist.noPrevious")}</>}
+            </p>
+          ) : (
+            since !== null && (
+              <p className="tl-foot">{t("tierlist.subPeriod", { date: sinceFmt.format(since), n: count(data.matches), bracket: bracketTag(data.bracket, data.bracketMax) })}</p>
+            )
+          )}
         </>
       )}
     </main>
