@@ -45,3 +45,30 @@ describe("accent colour", () => {
     }
   });
 });
+
+describe("fond neutre et illustration du champion", () => {
+  const channels = (hex: string) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16));
+  const lines = (selector: string) => css.split("\n").filter((l) => l.startsWith(`${selector} {`)).join("");
+
+  it.each(["bg", "page", "panel", "panel2", "line", "line2", "cell", "row"])("la surface %s ne tire pas sur le bleu", (name) => {
+    const c = channels(token(name));
+    expect(Math.max(...c) - Math.min(...c)).toBeLessThanOrEqual(5);
+  });
+
+  it("aucun halo coloré derrière le contenu", () => {
+    expect(css).not.toMatch(/rgba\(122, 92, 230, 0\.13\)|rgba\(214, 72, 92/);
+  });
+
+  it("l'illustration reste assez transparente pour le texte le plus discret, même sur un pixel blanc", () => {
+    const opacity = Number(/opacity: ([0-9.]+)/.exec(lines(".sx-main > .backdrop img.on"))![1]);
+    expect(opacity).toBeGreaterThan(0);
+    const worst = `#${channels(token("page"))
+      .map((v) => Math.round(v + opacity * (255 - v)).toString(16).padStart(2, "0"))
+      .join("")}`;
+    expect(contrast(token("muted"), worst)).toBeGreaterThanOrEqual(4.5);
+  });
+
+  it("les colonnes de l'écran Build ont le fond de la page", () => {
+    expect(lines(".sx-builds, .sx-loadout")).toContain("background: var(--page)");
+  });
+});

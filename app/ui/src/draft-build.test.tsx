@@ -140,3 +140,14 @@ describe("Réglages : pool de tous les rôles", () => {
     expect(bridge.setSettings).toHaveBeenLastCalledWith(expect.objectContaining({ poolAny: [238, 99] }));
   });
 });
+
+describe("fond de l'écran Build", () => {
+  it("l'illustration du champion est derrière le contenu central, plus derrière toute la fenêtre", async () => {
+    show(built());
+    await screen.findByRole("list", { name: "Builds" });
+    const images = document.querySelectorAll(".backdrop img");
+    expect(images).toHaveLength(1);
+    expect(images[0]!.closest(".sx-main")).not.toBeNull();
+    expect(images[0]).toHaveAttribute("src", expect.stringContaining("/champion/splash/"));
+  });
+});

@@ -5,7 +5,6 @@ import { FiltersProvider } from "./filters";
 import { AccountsContext, useAccountsSource } from "./account";
 import { BridgeContext, useBridge } from "./bridge";
 import { trackBridge, type Activity } from "./bridge/activity";
-import Backdrop from "./components/Backdrop";
 import Icon from "./components/Icon";
 import FullscreenWarning from "./components/FullscreenWarning";
 import Header from "./components/Header";
@@ -16,7 +15,6 @@ import TopBar from "./components/search/TopBar";
 import TopProgress from "./components/TopProgress";
 import { useMotionLevel } from "./motion";
 import * as navHistory from "./nav-history";
-import { splashUrl } from "./format";
 import type { AppState } from "./generated/AppState";
 import type { MyRiotId } from "./generated/MyRiotId";
 import type { RiotId } from "./generated/RiotId";
@@ -272,14 +270,12 @@ function Shell({ initialTab, activity }: { initialTab: Tab; activity: Activity }
     },
   };
 
-  const inSelect = tab === "selection" && state?.lcu === "champ_select" && state.selection !== null;
   return (
     <AccountsContext.Provider value={accounts}>
     <FiltersProvider resetKey={`${switches}:${friend && !(player.me && sameId(player.me.riotId, friend)) ? `${friend.gameName}#${friend.tagLine}`.toLowerCase() : ""}`}>
     <div className="app">
       {/* La sélection dit elle-même, dans le bloc concerné, ce qui tarde. */}
       <TopProgress activity={activity} screenKey={screenKey} onRetry={tab === "selection" ? undefined : reload} />
-      <Backdrop url={inSelect ? splashUrl(state?.labels) : null} />
       <Header
         actions={
           <button type="button" className="topbar-btn" aria-label={t("tab.settings")} title={t("tab.settings")} aria-current={tab === "settings" ? "page" : undefined} onClick={() => onTab("settings")}>
