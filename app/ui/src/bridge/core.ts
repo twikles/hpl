@@ -2,6 +2,7 @@ import { getVersion } from "@tauri-apps/api/app";
 import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
 import type { AppState } from "../generated/AppState";
+import type { ChampionMastery } from "../generated/ChampionMastery";
 import type { InviteResult } from "../generated/InviteResult";
 import type { Role } from "../generated/Role";
 import type { Settings } from "../generated/Settings";
@@ -19,6 +20,8 @@ export interface CoreBridge {
   getState(): Promise<AppState>;
   importNow(): Promise<void>;
   setRole(r: Role): Promise<void>;
+  /** Maîtrise du joueur, lue dans le client ; liste vide s'il est fermé. */
+  getChampionMastery(): Promise<ChampionMastery[]>;
   /** Affiche une variante du build (0 = recommandé) ; n'importe rien à lui seul. */
   chooseBuild(runes: number, coreItems: number): Promise<void>;
   getSettings(): Promise<Settings>;
@@ -70,6 +73,7 @@ export const coreBridge: CoreBridge = {
   getState: () => invoke<AppState>("get_state"),
   importNow: () => invoke<void>("import_now"),
   setRole: (role) => invoke<void>("set_role", { role }),
+  getChampionMastery: () => invoke<ChampionMastery[]>("get_champion_mastery"),
   chooseBuild: (runes, coreItems) => invoke<void>("choose_build", { runes, coreItems }),
   getSettings: () => invoke<Settings>("get_settings"),
   setSettings: (settings) => invoke<void>("set_settings", { settings }),

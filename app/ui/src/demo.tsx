@@ -35,7 +35,7 @@ import {
   sampleSettings,
   sampleState,
   sampleStats,
-  sampleDraft,
+  sampleDraft, sampleMastery,
 } from "./fixtures";
 import type { AppState } from "./generated/AppState";
 
@@ -351,6 +351,7 @@ const demo: Bridge = {
     return wait(200, { ...d, byDuration });
   },
   chooseBuild: async (runes, core) => push({ buildChoice: { runes, core } }),
+  getChampionMastery: () => wait(200, sampleMastery()),
   getChampionSynergies: () => wait(200, sampleSynergies()),
   getChampionSouls: () => wait(200, sampleSouls()),
   getModeTierList: (mode, role) => wait(200, sampleModeTierList({ mode, role: mode === "flex" ? (role as ModeTierList["role"]) : null })),
