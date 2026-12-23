@@ -19,6 +19,9 @@ tower-http = { workspace = true }
 tower = { workspace = true }
 futures-util = { workspace = true }
 
+[target.'cfg(unix)'.dependencies]
+libc = "0.2"
+
 [dev-dependencies]
 tempfile = { workspace = true }
 # `hooks`: counts the work of each query in the tests.

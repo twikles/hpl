@@ -84,6 +84,7 @@ async fn run_admin(cmd: Result<admin::Command, String>, cfg: Config) -> i32 {
             }
         }
     }
+    let backup_dir = std::path::PathBuf::from(&cfg.backup_dir);
     let done = match cmd {
         admin::Command::Invite { .. } => return 0,
         admin::Command::PurgeAll => repos.iter().try_for_each(|(path, repo, _)| {
@@ -117,6 +118,15 @@ async fn run_admin(cmd: Result<admin::Command, String>, cfg: Config) -> i32 {
             }
         }
     };
+    // An erasure reaches the copies too; the server makes a new one when it starts.
+    let done = done.and_then(|()| {
+        repos.iter().try_for_each(|(path, _, _)| {
+            let n = hpl_server::ops::backup::delete_all(path, &backup_dir)
+                .map_err(|e| format!("sauvegardes de {path} non supprimées : {e}"))?;
+            println!("{path} : {n} sauvegarde(s) supprimée(s).");
+            Ok(())
+        })
+    });
     match done {
         Ok(()) => 0,
         Err(e) => {
@@ -224,7 +234,21 @@ fn start_region(
         season.clone(),
         cancel.clone(),
     ))));
+    let health = Arc::new(hpl_server::ops::RegionHealth::default());
+    tasks.push(spawn(Box::pin(hpl_server::ops::run(
+        hpl_server::ops::Watch {
+            health: health.clone(),
+            limiter: limiter.clone(),
+            counters: crawl_counters.clone(),
+            collecting: cfg.crawler_enabled,
+            db: cfg.db_path.clone(),
+            backup_dir: cfg.backup_dir.clone().into(),
+            backup_keep: cfg.backup_keep,
+        },
+        cancel.clone(),
+    ))));
     let deps = AppDeps {
+        health,
         stats,
         repo,
         ddragon,

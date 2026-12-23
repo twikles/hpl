@@ -1831,6 +1831,7 @@ dependencies = [
  "futures-util",
  "hpl-shared",
  "http-body-util",
+ "libc",
  "reqwest 0.12.28",
  "rusqlite",
  "serde",
