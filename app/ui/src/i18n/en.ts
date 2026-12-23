@@ -629,6 +629,7 @@ export const en: Record<keyof typeof fr, string> = {
   "champpage.noRows": "No data yet.",
   "champpage.itemSets": "Item sets",
   "champpage.nItems": "{n} items",
+  "champpage.slots": "Items by slot",
   "champpage.item1": "Item 1",
   "champpage.item2": "Item 2",
   "champpage.item3": "Item 3",
