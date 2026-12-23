@@ -6,7 +6,7 @@ import useAutoLoad from "../components/profile/useAutoLoad";
 import { AUTO_LOAD_MAX, usePlayerHistory } from "../components/profile/usePlayerHistory";
 import MatchDetail from "../components/match/MatchDetail";
 import type { OpenMatch } from "../components/match/match-data";
-import { lpDelta } from "../components/home/dash/dash-data";
+import { matchLp } from "../components/home/dash/dash-data";
 import { useLp } from "../components/profile/useLp";
 import FilterBar from "../components/filters/FilterBar";
 import { QUEUE_IDS, useFilters } from "../filters";
@@ -36,6 +36,7 @@ function Detail({ open, player, catalog, onSearch, onNavigate, onMatch }: { open
   const lp = useLp(open.puuid);
   const profile = player.profile?.puuid === open.puuid ? player.profile : null;
   const queueId = open.match.queueId;
+  const change = lp && "points" in lp ? matchLp(open.match, open.puuid, lp.points, lp.games) : null;
   return (
     <main className="page history">
       <MatchDetail
@@ -43,7 +44,8 @@ function Detail({ open, player, catalog, onSearch, onNavigate, onMatch }: { open
         open={open}
         catalog={catalog}
         rank={(queueId === 420 ? profile?.solo : queueId === 440 ? profile?.flex : null) ?? null}
-        lp={lp && "points" in lp ? lpDelta(open.match, open.puuid, lp.points) : null}
+        lp={change?.delta ?? null}
+        lpApprox={change?.approx}
         onBack={() => onMatch(null)}
         onPlayer={(id) => {
           onSearch(id);

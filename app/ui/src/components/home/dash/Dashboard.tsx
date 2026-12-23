@@ -224,6 +224,7 @@ export default function Dashboard({ profile, catalog, source, meta, onNavigate, 
                 scores={ready.scores}
                 puuid={puuid}
                 lp={lp && "points" in lp ? lp.points : []}
+                lpGames={lp && "points" in lp ? lp.games : undefined}
                 catalog={catalog}
                 onOpen={(m) => onMatch({ match: m, puuid, scores: ready.scores.find((x) => x.matchId === m.matchId)?.players })}
                 onAll={() => onNavigate("history")}

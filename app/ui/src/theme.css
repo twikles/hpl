@@ -3244,3 +3244,26 @@ button.pch-name:hover { color: var(--acc); }
 .report > .st-btn { align-self: flex-end; }
 .hstat-panel .st-btn { height: 28px; padding: 0 10px; border: 1px solid var(--line2); border-radius: 8px; background: var(--panel); color: var(--text); font-size: 12px; }
 .hstat-panel .st-btn:hover { border-color: var(--field-line); }
+
+/* Détail d'une partie : « déjà croisés » et courbes d'or et d'expérience. */
+.gd-met ul { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+.gd-met li { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; font-size: 12px; }
+.gd-met { margin-top: 10px; }
+.gd-curves { display: flex; flex-direction: column; gap: 10px; margin-bottom: 10px; }
+.gd-curves > p { font-size: 12px; }
+.gd-curve { margin: 0; }
+.gd-curve svg { display: block; width: 100%; height: auto; }
+.gd-curve .up { color: var(--acc); }
+.gd-curve .down { color: #e06c7a; }
+.gd-curve-area { fill: currentColor; fill-opacity: 0.16; stroke: none; }
+.gd-curve-line { fill: none; stroke: currentColor; stroke-width: 2; vector-effect: non-scaling-stroke; stroke-linejoin: round; }
+.gd-curve-zero { stroke: var(--field-line); stroke-width: 1; vector-effect: non-scaling-stroke; }
+.gd-curve-hit { fill: transparent; }
+.gd-curve-hit:hover { fill: var(--hi2); }
+.gd-curve dl { display: flex; gap: 20px; margin: 4px 0 0; font-size: 12px; }
+.gd-curve dl div { display: flex; gap: 6px; }
+.gd-curve dt { color: var(--muted); }
+.gd-curve dd { margin: 0; font-weight: 600; }
+
+/* En cours : voie probable. */
+.live-role { display: inline-flex; align-items: center; gap: 4px; font-size: 11px; color: var(--muted); }

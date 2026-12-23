@@ -1,5 +1,6 @@
 // Petites données du tableau de bord : LP d'une partie et illustrations.
 import type { Catalog } from "../../../generated/Catalog";
+import type { LpGame } from "../../../generated/LpGame";
 import type { LpPoint } from "../../../generated/LpPoint";
 import type { MatchSummary } from "../../../generated/MatchSummary";
 import { championImage, ladder } from "../../../profile-format";
@@ -56,3 +57,23 @@ export function seasonYear(start: number | undefined): number | null {
 /** Parties de la saison commencée à `start` (ms) ; début inconnu : toutes. */
 export const inSeason = <M extends { gameCreation: number }>(matches: M[], start: number | undefined): M[] =>
   start ? matches.filter((m) => m.gameCreation >= start) : matches;
+
+export interface MatchLp {
+  delta: number;
+  /** Écart relevé par le serveur entre deux relevés éloignés : une esquive a pu s'y ajouter. */
+  approx: boolean;
+}
+
+/**
+ * LP d'une partie : l'écart certain ([`lpDelta`]), sinon celui que le serveur
+ * attribue à cette partie, s'il colle au résultat.
+ */
+export function matchLp(match: MatchSummary, puuid: string, points: readonly LpPoint[], games: readonly LpGame[] = []): MatchLp | null {
+  const sure = lpDelta(match, puuid, points);
+  if (sure !== null) return { delta: sure, approx: false };
+  const me = match.participants.find((p) => p.puuid === puuid);
+  const delta = games.find((g) => g.matchId === match.matchId)?.delta;
+  if (!me || match.remake || delta === undefined) return null;
+  const coherent = me.win ? delta > 0 : delta < 0;
+  return coherent && Math.abs(delta) <= MAX_SWING ? { delta, approx: true } : null;
+}
