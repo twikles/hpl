@@ -52,6 +52,12 @@ export function championsLine(season: Season, shown: SeasonStats | null, queue: 
   return t(queue === "all" ? "dash.season.importingRift" : "dash.season.importing", { imported, total });
 }
 
+/** Pourquoi la saison ne peut pas être choisie (quand `usableSeason` la refuse). */
+export function seasonReason(season: Season): string {
+  if (!season.stats) return season.error ? t("dash.season.unavailable") : t("dash.season.reading");
+  return seasonNote(season) || t("dash.season.empty");
+}
+
 /** Où en est l'import, ou pourquoi il n'y en a pas ; vide quand il n'y a rien à dire. */
 function seasonNote({ stats, error }: Season): string {
   if (!stats) return error ? t("dash.season.unavailable") : "";

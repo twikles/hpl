@@ -354,6 +354,46 @@ describe("saison sur le tableau de bord", () => {
     expect(within(await lanes()).getByText("Saison (Faille) · 480 parties")).toBeInTheDocument();
   });
 
+  const source = () => screen.findByRole("group", { name: "Champions et rôles" });
+  const count = () => document.querySelector(".dash-count")!;
+
+  it("bascule Dernières parties / Saison : champions, rôles et compteur suivent", async () => {
+    show(withSeason({}, 480));
+    await within(await perf()).findByText("Saison (Faille) · 480 parties");
+    const toggle = await source();
+    expect(within(toggle).getByRole("button", { name: "Saison" })).toHaveAttribute("aria-pressed", "true");
+    expect(count()).toHaveTextContent("Saison (Faille) · 480 parties");
+    // Les tuiles ne sont pas détaillées par saison : c'est écrit à côté.
+    expect(screen.getByText("Tuiles : dernières parties")).toBeInTheDocument();
+    await userEvent.click(within(toggle).getByRole("button", { name: "Dernières parties" }));
+    expect(count()).toHaveTextContent("27 dernières parties");
+    expect(within(await perf()).getByText("27 dernières parties")).toBeInTheDocument();
+    expect(within(await lanes()).getByText("27 dernières parties")).toBeInTheDocument();
+    expect(screen.queryByText("Tuiles : dernières parties")).toBeNull();
+    await userEvent.click(within(toggle).getByRole("button", { name: "Saison" }));
+    expect(count()).toHaveTextContent("Saison (Faille) · 480 parties");
+  });
+
+  it("saison absente : option désactivée, raison écrite", async () => {
+    show();
+    await tiles();
+    const toggle = await source();
+    const option = within(toggle).getByRole("button", { name: "Saison" });
+    await within(document.querySelector<HTMLElement>(".dsource")!).findByText("Saison indisponible");
+    expect(option).toBeDisabled();
+    expect(option).toHaveAccessibleDescription("Saison indisponible");
+    expect(within(toggle).getByRole("button", { name: "Dernières parties" })).toHaveAttribute("aria-pressed", "true");
+    expect(count()).toHaveTextContent("27 dernières parties");
+  });
+
+  it("un rôle choisi impose les dernières parties aux champions, et c'est dit", async () => {
+    show(withSeason({}, 480));
+    await within(await perf()).findByText("Saison (Faille) · 480 parties");
+    await userEvent.click(within(screen.getByRole("group", { name: "Rôle" })).getByRole("button", { name: "Top" }));
+    expect(screen.getByText("Rôle choisi : champions sur les dernières parties")).toBeInTheDocument();
+    expect(count()).toHaveTextContent("0 sur les 27 dernières parties");
+  });
+
   it("demande aussi la saison des autres comptes liés", async () => {
     const b = withSeason({}, 480);
     b.listAccounts.mockResolvedValue({

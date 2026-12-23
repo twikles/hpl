@@ -23,7 +23,7 @@ import { useSeasonStats } from "../../season/useSeasonStats";
 import RoleIcon from "../../tierlist/RoleIcon";
 import Art from "./Art";
 import { inSeason, regionLabel, seasonYear, splashOf } from "./dash-data";
-import { championsLine, recentSource, seasonChampions, seasonRoles, seasonSource, usableSeason } from "./dash-season";
+import { championsLine, recentSource, seasonChampions, seasonReason, seasonRoles, seasonSource, usableSeason } from "./dash-season";
 import DashMoments from "./DashMoments";
 import DashSpotlight from "./DashSpotlight";
 import { DashChampions, DashLanes, DashMatches, DashRank } from "./DashSide";
@@ -66,6 +66,8 @@ function rightRows(games: number): CSSProperties {
 export default function Dashboard({ profile, catalog, source, meta, onNavigate, onSearch, onPatch, onMatch }: Props) {
   const { queue, setQueue } = useFilters();
   const [role, setRole] = useState<Role | null>(null);
+  // La saison par défaut dès qu'elle est utilisable.
+  const [wantSeason, setWantSeason] = useState(true);
   const history = useRecentWindow(profile.puuid);
   const lp = useLp(profile.puuid);
   const account = useActiveAccount().account;
@@ -100,8 +102,10 @@ export default function Dashboard({ profile, catalog, source, meta, onNavigate, 
 
   useLinkedSeasons(useBridge(), useAccounts()?.state?.accounts ?? NO_ACCOUNTS, puuid);
   const full = usableSeason(season.stats, data.windowCount);
+  const shown = wantSeason ? full : null;
   // La saison n'est pas détaillée par rôle et champion à la fois : un rôle choisi ramène aux dernières parties.
-  const fullChampions = role ? null : full;
+  const fullChampions = role ? null : shown;
+  const reason = !full ? seasonReason(season) : role && wantSeason ? t("dash.source.roleForced") : "";
   const champions = fullChampions ? seasonChampions(fullChampions) : data.champions;
 
   const main = data.champions.top[0] ?? profile.topChampions[0];
@@ -117,8 +121,19 @@ export default function Dashboard({ profile, catalog, source, meta, onNavigate, 
             </button>
           ))}
         </div>
+        <span className="dsource">
+          <span role="group" aria-label={t("dash.source.label")}>
+            <button type="button" aria-pressed={!shown} onClick={() => setWantSeason(false)}>
+              {t("dash.source.recent")}
+            </button>
+            <button type="button" aria-pressed={!!shown} disabled={!full} aria-describedby={reason ? "dsource-why" : undefined} onClick={() => setWantSeason(true)}>
+              {t("dash.source.seasonOption")}
+            </button>
+          </span>
+          {reason && <small id="dsource-why">{reason}</small>}
+        </span>
         <span className="dash-count" role="status">
-          {ready ? recentSource(data.count, data.scanned) : t("tiles.loading")}
+          {!ready ? t("tiles.loading") : fullChampions ? seasonSource(fullChampions, queue) : recentSource(data.count, data.scanned)}
         </span>
         {year !== null && <span className="dash-season">{t("dash.season", { year })}</span>}
         <button type="button" className="dash-patch" onClick={onPatch}>
@@ -154,6 +169,7 @@ export default function Dashboard({ profile, catalog, source, meta, onNavigate, 
                   );
                 })}
               </div>
+              {fullChampions && <span>{t("dash.tilesRecent")}</span>}
               {/* Sans écart sur aucune tuile, le libellé n'annoncerait rien. */}
               {data.tiles.some((x) => x.delta !== null) && <span aria-hidden="true">{t("dash.vsAverage")}</span>}
             </div>
@@ -217,7 +233,7 @@ export default function Dashboard({ profile, catalog, source, meta, onNavigate, 
                 catalog={catalog}
                 onAll={() => onNavigate("history")}
               />
-              <DashLanes roles={full ? seasonRoles(full) : data.roles} source={full ? seasonSource(full, queue) : recentSource(data.windowCount, data.scanned)} />
+              <DashLanes roles={shown ? seasonRoles(shown) : data.roles} source={shown ? seasonSource(shown, queue) : recentSource(data.windowCount, data.scanned)} />
             </>
           ) : (
             <p className="dbox dbox-empty dwait">{t(history.status === "failed" ? "tiles.error" : "tiles.loading")}</p>
