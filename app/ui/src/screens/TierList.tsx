@@ -111,8 +111,8 @@ export default function TierList({ state, catalog, onSettings, onChampion, tierT
 
   const mode = tab === "aram" || tab === "flex" ? tab : null;
   const openChampion = (id: number, played?: Role) => {
-    onAramFor?.(tab === "aram" ? id : null);
     onChampion(id, played);
+    if (tab === "aram") onAramFor?.(id);
   };
   const switchTab = (next: TierTab) => {
     onTierTab?.(next);
