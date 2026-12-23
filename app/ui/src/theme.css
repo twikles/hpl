@@ -2734,3 +2734,40 @@ circle[pathLength="100"] { animation: arc 400ms var(--ease) backwards; }
 .sx-counters .skel.block { height: calc(34 * var(--sx)); }
 /* Verrouillé : une ligne sur mon duel. */
 .sx-counters.locked { min-height: 0; }
+
+/* ---- Détail d'une partie : rang actuel, achats minutés, matrice des éliminations ---- */
+.gd-ranknote { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 10px; min-height: 28px; font-size: 11px; }
+.gd-rk { display: inline-flex; flex: none; align-items: center; gap: 4px; min-width: 104px; height: 18px; color: var(--text2); }
+.gd-rk .gem { width: 18px; height: 18px; }
+.gd-rk > * { animation: fade-in var(--d-open) ease-out backwards; }
+.gd-rk.unranked { color: var(--muted); }
+.gd-wait { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; min-height: 100px; }
+.gd-buys { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 10px; }
+.gd-buys > li { display: flex; flex-direction: column; gap: 5px; padding: 6px 8px; border-radius: 8px; background: var(--cell); }
+.gd-buy-min { font-size: 10px; color: var(--muted); }
+.gd-buys ul { list-style: none; margin: 0; padding: 0; display: flex; align-items: flex-start; gap: 4px; }
+.gd-buys ul li { display: flex; flex-direction: column; align-items: center; gap: 2px; }
+.gd-buys .gd-pic { width: 28px; height: 28px; }
+.gd-buys .sold .gd-pic { opacity: 0.55; box-shadow: 0 0 0 1px var(--muted); }
+.gd-sold { font-size: 9px; font-weight: 700; color: var(--text2); text-transform: uppercase; }
+.gd-kills-scroll { overflow-x: auto; }
+.gd-kills table { width: 100%; table-layout: fixed; border-collapse: separate; border-spacing: 2px; font-size: 12px; }
+.gd-kills :is(th, td) { min-width: 40px; height: 32px; padding: 2px; border-radius: 5px; text-align: center; font-weight: 400; }
+.gd-kills thead th { border-bottom: 2px solid transparent; }
+.gd-kills thead th.blue { border-bottom-color: #6b78e0; }
+.gd-kills thead th.red { border-bottom-color: #b96a7a; }
+.gd-kills .gd-kills-who { width: 170px; text-align: left; white-space: nowrap; overflow: hidden; color: var(--text2); }
+.gd-kills thead .gd-kills-who { color: var(--muted); font-size: 11px; }
+.gd-kills tbody th { border-left: 2px solid transparent; }
+.gd-kills tbody th.blue { border-left-color: #6b78e0; }
+.gd-kills tbody th.red { border-left-color: #b96a7a; }
+.gd-kills tbody th > span:first-child { display: inline-block; margin: 0 6px 0 2px; vertical-align: middle; }
+.gd-kills-name { display: inline-block; max-width: 120px; overflow: hidden; text-overflow: ellipsis; vertical-align: middle; }
+.gd-kills td { background: var(--cell); color: var(--muted); }
+.gd-kills td.hit { color: var(--text); font-weight: 700; }
+.gd-kills .cross { background: var(--panel2); }
+.gd-kills td.at { background: var(--acc-35); color: var(--text); }
+.gd-kills .gd-kills-sum { background: transparent; color: var(--text); font-weight: 700; }
+.gd-kills tfoot td:not(.gd-kills-sum) { background: transparent; }
+.gd-kills tfoot th { color: var(--muted); }
+.gd-kills-read { min-height: 20px; margin: 8px 0 0; font-size: 12px; color: var(--text2); }

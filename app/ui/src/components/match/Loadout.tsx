@@ -1,16 +1,20 @@
 import { useState, type CSSProperties } from "react";
 import { nameOr } from "../../format";
 import type { Catalog } from "../../generated/Catalog";
+import type { MatchTimeline } from "../../generated/MatchTimeline";
 import { t, type TKey } from "../../i18n";
 import { ordered, type OpenMatch } from "./match-data";
 import { champOf, ChampFace, nameOfPlayer, Pic } from "./parts";
+import Purchases from "./Purchases";
+import TimelineGate from "./Timeline";
+import type { OnDemand } from "./useOnDemand";
 
 const CASTS: readonly TKey[] = ["extstats.castQ", "extstats.castW", "extstats.castE", "extstats.castR", "extstats.castD", "extstats.castF"];
 /** Même ordre que le serveur. */
 const PINGS: readonly TKey[] = ["ping.allIn", "ping.assist", "ping.missing", "ping.onMyWay", "ping.vision", "ping.back", "ping.danger", "ping.push"];
 
 /** Runes, sorts et objets d'un des dix joueurs. */
-export default function Loadout({ open, catalog }: { open: OpenMatch; catalog: Catalog | null }) {
+export default function Loadout({ open, catalog, timeline }: { open: OpenMatch; catalog: Catalog | null; timeline: OnDemand<MatchTimeline> }) {
   const players = ordered(open.match);
   const [picked, setPicked] = useState(open.puuid);
   const p = players.find((x) => x.puuid === picked) ?? players[0]!;
@@ -38,6 +42,12 @@ export default function Loadout({ open, catalog }: { open: OpenMatch; catalog: C
           ))}
         </div>
       </div>
+      <section className="gd-card">
+        <h2>{t("game.buys.title")}</h2>
+        <TimelineGate timeline={timeline} players={open.match.participants.length}>
+          {(data) => <Purchases items={data.items[open.match.participants.indexOf(p)] ?? []} catalog={catalog} />}
+        </TimelineGate>
+      </section>
       <div className="gd-loadgrid">
         <section className="gd-card">
           <h2>{t("game.runes")}</h2>

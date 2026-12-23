@@ -48,14 +48,14 @@ describe("détail d'une partie", () => {
   it("onglets au clavier ; le tableau des scores est ouvert d'abord", async () => {
     show();
     const tabs = screen.getAllByRole("tab");
-    expect(tabs.map((t) => t.textContent)).toEqual(["Tableau des scores", "Équipement", "Détails"]);
+    expect(tabs.map((t) => t.textContent)).toEqual(["Tableau des scores", "Équipement", "Détails", "Avancé"]);
     expect(tabs[0]).toHaveAttribute("aria-selected", "true");
     tabs[0]!.focus();
     await userEvent.keyboard("{ArrowRight}");
     expect(tabs[1]).toHaveFocus();
     expect(tabs[1]).toHaveAttribute("aria-selected", "true");
     await userEvent.keyboard("{ArrowLeft}{ArrowLeft}");
-    expect(tabs[2]).toHaveFocus();
+    expect(tabs[3]).toHaveFocus();
   });
 
   it("tableau des scores : deux équipes, dix joueurs, ma ligne, objectifs et bans", () => {
@@ -145,7 +145,7 @@ describe("détail d'une partie : équipement et statistiques complètes", () => 
     const first = match.participants.find((p) => p.teamId === 100)!;
     expect(lines[0]).toContain(first.championName);
     expect(lines[0]).toContain(`#${first.tagLine}`);
-    expect(document.querySelector("tr.me .gd-under .gd-rank")).not.toBeNull();
+    expect(document.querySelector("tr.me .gd-under .gd-rk")).toHaveTextContent("Émeraude II");
   });
 
   it("montre arbres de runes, sorts lancés et pings", async () => {
