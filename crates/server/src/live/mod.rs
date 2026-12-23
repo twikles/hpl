@@ -82,10 +82,12 @@ fn to_game(dto: CurrentGameDto) -> LiveGame {
         bans: dto
             .banned_champions
             .iter()
-            .map(|b| LiveBan {
-                champion_id: b.champion_id,
-                team_id: b.team_id,
-                pick_turn: b.pick_turn,
+            .filter_map(|b| {
+                Some(LiveBan {
+                    champion_id: u32::try_from(b.champion_id).ok()?,
+                    team_id: b.team_id,
+                    pick_turn: b.pick_turn,
+                })
             })
             .collect(),
         participants: dto
@@ -226,6 +228,18 @@ impl<R: LiveApi + PlayerApi + 'static> LiveQueries for LiveService<R> {
 
 #[cfg(test)]
 mod tests {
+    /// Riot writes a skipped ban as champion `-1`.
+    #[test]
+    fn a_skipped_ban_is_left_out_of_the_live_game() {
+        let body = r#"{"gameId":1,"participants":[],"bannedChampions":[
+            {"championId":-1,"teamId":100,"pickTurn":1},
+            {"championId":22,"teamId":200,"pickTurn":6}]}"#;
+        let dto: crate::riot::client::CurrentGameDto = serde_json::from_str(body).unwrap();
+        let bans = super::to_game(dto).bans;
+        assert_eq!(bans.len(), 1);
+        assert_eq!(bans[0].champion_id, 22);
+    }
+
     use super::*;
     use crate::riot::client::{BannedChampionDto, CurrentParticipantDto, MasteryDto, PerksDto};
     use std::sync::Mutex;

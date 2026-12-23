@@ -175,7 +175,8 @@ pub struct CurrentGameDto {
 #[serde(rename_all = "camelCase", default)]
 pub struct BannedChampionDto {
     pub pick_turn: u32,
-    pub champion_id: u32,
+    /// `-1` for a skipped ban.
+    pub champion_id: i64,
     pub team_id: u32,
 }
 
