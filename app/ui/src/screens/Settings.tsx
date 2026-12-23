@@ -233,7 +233,7 @@ export default function Settings({ state, catalog = null }: { state?: AppState |
   };
 
   const riotIdInvalid = draft.myRiotId.trim() !== "" && parseRiotId(draft.myRiotId) === null;
-  const toggle = (key: "launchAtStartup" | "closeToTray" | "notifications" | "autoImport", id: string, label: string, help: string): RowDef => ({
+  const toggle = (key: "launchAtStartup" | "closeToTray" | "notifications" | "autoImport" | "overlayEnabled", id: string, label: string, help: string): RowDef => ({
     key,
     label,
     help,
@@ -245,6 +245,7 @@ export default function Settings({ state, catalog = null }: { state?: AppState |
     app: [
       toggle("launchAtStartup", "startup", t("settings.startup"), t("settings.startupHelp")),
       toggle("closeToTray", "close-to-tray", t("settings.closeToTray"), t("settings.closeToTrayHelp")),
+      toggle("overlayEnabled", "overlay", t("settings.overlay"), t("settings.overlayHelp")),
       {
         key: "startTab",
         label: t("settings.startTab"),

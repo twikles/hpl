@@ -9,10 +9,12 @@ pub mod end_of_game;
 pub mod friends;
 pub mod gameflow;
 pub mod importer;
+pub mod live_game;
 pub mod local_data;
 pub mod meta_client;
 pub mod notes;
 pub mod orchestrator;
+pub mod overlay;
 pub mod profile_client;
 pub mod ranked;
 pub mod static_data;
@@ -29,12 +31,14 @@ pub use credentials::{discover_credentials, parse_lockfile, parse_process_args, 
 pub use end_of_game::{run_recap, LcuRecapSource, RecapSource};
 pub use friends::{FriendError, FriendStore};
 pub use importer::{import_all, import_item_set, import_runes, import_spells, page_title};
+pub use live_game::{LiveGame, LiveGameClient};
 pub use meta_client::MetaClient;
 pub use notes::{NoteError, NoteStore};
 pub use orchestrator::{
     chosen, spawn_orchestrator, Command, Importer, ImporterFactory, LcuImporter, LcuRank,
     RankSource,
 };
+pub use overlay::overlay_state;
 pub use profile_client::ProfileClient;
 pub use ranked::fetch_solo_tier;
 pub use static_data::StaticData;

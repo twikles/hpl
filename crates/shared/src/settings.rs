@@ -58,6 +58,9 @@ pub struct Settings {
     /// Onglet affiché à l'ouverture (identifiant du menu).
     #[serde(default = "default_start_tab")]
     pub start_tab: String,
+    /// Overlay en jeu (objets et contres). Désactivé par défaut.
+    #[serde(default)]
+    pub overlay_enabled: bool,
 }
 
 fn default_true() -> bool {
@@ -263,6 +266,7 @@ impl Default for Settings {
             active_account: None,
             close_to_tray: true,
             start_tab: default_start_tab(),
+            overlay_enabled: false,
         }
     }
 }

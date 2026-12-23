@@ -34,6 +34,17 @@ struct Champion {
     key: String,
     /// Localised display name (`Wukong`).
     name: String,
+    profile: ChampionProfile,
+}
+
+/// What Data Dragon says of a champion's class and damage.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct ChampionProfile {
+    /// `Tank`, `Mage`, `Fighter`…
+    pub tags: Vec<String>,
+    /// 0 to 10, Riot's own rough rating.
+    pub attack: u64,
+    pub magic: u64,
 }
 
 /// The documents as downloaded, kept on disk between two runs.
@@ -187,6 +198,16 @@ impl StaticData {
                             .unwrap_or(&id)
                             .to_string(),
                         name: name_of(&v)?,
+                        profile: ChampionProfile {
+                            tags: v["tags"]
+                                .as_array()
+                                .into_iter()
+                                .flatten()
+                                .filter_map(|t| t.as_str().map(str::to_string))
+                                .collect(),
+                            attack: v["info"]["attack"].as_u64().unwrap_or(0),
+                            magic: v["info"]["magic"].as_u64().unwrap_or(0),
+                        },
                     },
                 ))
             })
@@ -322,6 +343,25 @@ impl StaticData {
             .take(2)
             .collect::<Vec<_>>()
             .join(".")
+    }
+
+    /// Id of the champion with this Data Dragon key (case ignored).
+    pub fn champion_id_by_key(&self, key: &str) -> Option<u32> {
+        self.champions
+            .iter()
+            .find(|(_, c)| c.key.eq_ignore_ascii_case(key))
+            .map(|(id, _)| *id)
+    }
+
+    pub fn champion_profile(&self, id: u32) -> Option<&ChampionProfile> {
+        self.champions.get(&id).map(|c| &c.profile)
+    }
+
+    /// Name and image URL of an item Data Dragon knows.
+    pub fn item(&self, id: u32) -> Option<(String, String)> {
+        let name = self.items.get(&id)?.clone();
+        let icon = format!("{IMAGE_BASE}/cdn/{}/img/item/{id}.png", self.version);
+        Some((name, icon))
     }
 
     pub fn champion_name(&self, id: u32) -> String {

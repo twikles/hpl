@@ -10,6 +10,7 @@ mod commands;
 mod friends;
 mod notes;
 mod notify;
+mod overlay;
 mod settings;
 mod tray;
 mod updater;
@@ -326,6 +327,8 @@ fn setup(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>> {
 
     tray::setup(app)?;
     notify::spawn(app.handle().clone());
+    app.manage(overlay::Latest::default());
+    overlay::spawn(app.handle().clone());
     commands::recap::spawn(app.handle().clone());
     if updater::show_on_startup(std::env::args(), AUTOSTART_ARG, after_update) {
         show_main(app.handle());
@@ -348,6 +351,8 @@ fn main() {
         .plugin(tauri_plugin_updater::Builder::new().build())
         .setup(setup)
         .on_window_event(|window, event| match event {
+            // L'overlay ne suit pas les règles de la fenêtre principale.
+            _ if window.label() != MAIN_WINDOW => {}
             // Fermer la fenêtre la cache (réglage par défaut) ou quitte HPL.
             WindowEvent::CloseRequested { api, .. } => {
                 api.prevent_close();
@@ -367,6 +372,7 @@ fn main() {
         })
         .invoke_handler(tauri::generate_handler![
             is_window_visible,
+            overlay::get_overlay,
             commands::selection::get_state,
             commands::selection::import_now,
             commands::selection::set_role,
