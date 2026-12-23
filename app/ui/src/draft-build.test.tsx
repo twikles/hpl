@@ -134,6 +134,14 @@ describe("écran Build", () => {
     expect(within(done).getAllByRole("listitem")).toHaveLength(3);
     expect(within(screen.getByRole("list", { name: "Situationnels" })).getAllByRole("listitem")).toHaveLength(3);
   });
+
+  it("la part vient de tous les objets complétés, pas des listes tronquées par emplacement", async () => {
+    const rated = (value: number, games: number) => ({ value, games, winRate: 0.5 });
+    const details = sampleDetails({ games: 100, itemSlots: [[rated(3001, 10)]], completedItems: [rated(3001, 40), rated(3002, 25)] });
+    show(built(), (b) => b.getChampionDetails.mockResolvedValue(details));
+    const done = await screen.findByRole("list", { name: "Objets complétés" });
+    expect(within(done).getAllByRole("listitem").map((li) => li.querySelector("small")?.textContent)).toEqual([expect.stringMatching(/^40\s%$/), expect.stringMatching(/^25\s%$/)]);
+  });
 });
 
 describe("Réglages : pool de tous les rôles", () => {
