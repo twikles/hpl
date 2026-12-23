@@ -9,6 +9,7 @@ mod meta;
 mod modes;
 mod open;
 mod player;
+mod region;
 mod season;
 mod stats;
 mod studio;
@@ -86,20 +87,20 @@ pub struct AppDeps {
 }
 
 pub fn router(deps: AppDeps) -> Router {
+    router_with(deps, None)
+}
+
+/// Same routes, with Korea's own dependencies answering `region=kr`.
+pub fn router_with(deps: AppDeps, korea: Option<AppDeps>) -> Router {
     let gates = Arc::new(Gates {
         failures: guard::Window::failures(),
         open: open::Gate::new(deps.cfg.anon),
     });
-    let v1 = Router::new()
-        .merge(stats::routes())
-        .merge(meta::routes())
-        .merge(modes::routes())
-        .merge(champion::routes())
-        .merge(ladder::routes())
-        .merge(live::routes())
-        .merge(player::routes())
-        .merge(season::routes())
-        .merge(studio::routes())
+    // The same routes without the outer checks: those run once, before the
+    // region is chosen, so keyless callers have one budget for both regions.
+    let korea = korea.map(|k| routes().with_state(k));
+    let v1 = routes()
+        .route_layer(middleware::from_fn_with_state(korea, region::switch))
         .route_layer(middleware::from_fn_with_state(
             (deps.clone(), gates),
             require_key,
@@ -112,6 +113,20 @@ pub fn router(deps: AppDeps) -> Router {
         .route("/health", get(|| async { Json(json!({ "ok": true })) }))
         .nest("/v1", v1)
         .with_state(deps)
+}
+
+/// Every `/v1` route, one region's worth.
+fn routes() -> Router<AppDeps> {
+    Router::new()
+        .merge(stats::routes())
+        .merge(meta::routes())
+        .merge(modes::routes())
+        .merge(champion::routes())
+        .merge(ladder::routes())
+        .merge(live::routes())
+        .merge(player::routes())
+        .merge(season::routes())
+        .merge(studio::routes())
 }
 
 /// Equality that takes the same time whatever the position of the first
