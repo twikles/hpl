@@ -148,8 +148,16 @@ export function usePlayer(
 }
 
 /** Catalogue Data Dragon ; redemandé toutes les 15 s tant qu'il est vide. */
-export function useCatalog(bridge: Bridge, active: boolean): Catalog | null {
+export function useCatalog(bridge: Bridge, active: boolean, patch: string | null = null): Catalog | null {
   const [catalog, setCatalog] = useState<Catalog | null>(null);
+  // Dernier patch vu : sans sélection il n'y en a pas, ce qui n'est pas un changement.
+  const seen = useRef<string | null>(null);
+  const before = seen.current;
+  if (patch) seen.current = patch;
+  const stamp = seen.current;
+  // Le premier patch vu est celui du catalogue déjà lu.
+  const [read, setRead] = useState(0);
+  if (before !== null && stamp !== before) setRead((n) => n + 1);
   useEffect(() => {
     if (!active) return;
     let alive = true;
@@ -174,6 +182,6 @@ export function useCatalog(bridge: Bridge, active: boolean): Catalog | null {
       alive = false;
       clearTimeout(timer);
     };
-  }, [bridge, active]);
+  }, [bridge, active, read]);
   return catalog;
 }

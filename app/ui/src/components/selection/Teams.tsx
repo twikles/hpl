@@ -14,14 +14,16 @@ import { entryOf, teamRadar, teamWinRate, type Axes } from "./estimate";
 
 /** Secondes restantes, rafraîchies en continu. */
 function useRemaining(endsAtMs: number | null): number | null {
-  const [now, setNow] = useState(() => Date.now());
+  const seconds = () => (endsAtMs === null ? null : Math.max(0, Math.ceil((endsAtMs - Date.now()) / 1000)));
+  // Regardé souvent, mais l'état ne change (donc ne redessine) qu'à chaque seconde.
+  const [left, setLeft] = useState(seconds);
   useEffect(() => {
     if (endsAtMs === null) return;
-    setNow(Date.now());
-    const timer = setInterval(() => setNow(Date.now()), 250);
+    setLeft(seconds());
+    const timer = setInterval(() => setLeft(seconds()), 250);
     return () => clearInterval(timer);
   }, [endsAtMs]);
-  return endsAtMs === null ? null : Math.max(0, Math.ceil((endsAtMs - now) / 1000));
+  return endsAtMs === null ? null : left;
 }
 
 const PHASES: Record<string, TKey> = {

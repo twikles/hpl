@@ -275,6 +275,7 @@ export const en: Record<keyof typeof fr, string> = {
   "nav.openProfile": "Open {name}'s profile",
   "champpage.lastDay": "last day",
   "selection.choose": "Choose a champion to see the runes and the build.",
+  "draft.actionFailed": "That did not work, try again.",
   "draft.cached": "Stats server unreachable: last known build, retrying automatically.",
   "draft.estimateNone": "Not enough champions to compare yet",
   "nav.selecting": "Champion select in progress",

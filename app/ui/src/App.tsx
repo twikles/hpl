@@ -115,7 +115,7 @@ function Shell({ initialTab, activity }: { initialTab: Tab; activity: Activity }
   useEffect(() => {
     if (usesCatalog(tab)) setCatalogUsed(true);
   }, [tab]);
-  const catalog = useCatalog(bridge, playerUsed || searchUsed || catalogUsed);
+  const catalog = useCatalog(bridge, playerUsed || searchUsed || catalogUsed, state?.patch);
   // Onglet d'ouverture choisi dans les réglages, tant que rien d'autre n'a été demandé.
   useEffect(() => {
     if (initialTab !== "home") return;

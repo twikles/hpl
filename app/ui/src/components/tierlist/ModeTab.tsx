@@ -98,7 +98,7 @@ export default function ModeTab({ mode, role, query, catalog, onChampion }: Prop
                   <tr key={c.championId}>
                     <th scope="row">
                       <button type="button" className="tl-open apex-champ" aria-label={t("tierlist.openChampion", { name: name(c.championId) })} onClick={() => onChampion(c.championId)}>
-                        {img && <img src={img} alt="" width="22" height="22" />}
+                        {img && <img src={img} alt="" width="22" height="22" loading="lazy" decoding="async" />}
                         {name(c.championId)}
                       </button>
                     </th>
