@@ -276,6 +276,30 @@ impl Repo {
         role: Option<Role>,
         bracket: impl Into<TierRange>,
     ) -> Result<Vec<BuildRow>> {
+        self.builds_matching(patch, champion_id, role, bracket.into(), None)
+    }
+
+    /// [`Repo::builds_for`] in the matches lost or won against `opponent` in
+    /// the same lane.
+    pub fn builds_against(
+        &self,
+        patch: &str,
+        champion_id: u32,
+        role: Role,
+        bracket: TierRange,
+        opponent: u32,
+    ) -> Result<Vec<BuildRow>> {
+        self.builds_matching(patch, champion_id, Some(role), bracket, Some(opponent))
+    }
+
+    fn builds_matching(
+        &self,
+        patch: &str,
+        champion_id: u32,
+        role: Option<Role>,
+        bracket: TierRange,
+        opponent: Option<u32>,
+    ) -> Result<Vec<BuildRow>> {
         let (lo, hi) = rank_bounds(bracket);
         let conn = self.read();
         let mut sql = String::from(
@@ -295,6 +319,14 @@ impl Repo {
         if let Some(r) = role {
             sql.push_str(" AND role = ?5");
             args.push(Box::new(role_str(r)));
+        }
+        if let Some(opponent) = opponent {
+            args.push(Box::new(opponent));
+            sql.push_str(&format!(
+                " AND EXISTS(SELECT 1 FROM builds o WHERE o.match_id = builds.match_id
+                   AND o.champion_id = ?{} AND o.role = builds.role AND o.win <> builds.win)",
+                args.len()
+            ));
         }
         sql.push_str(" ORDER BY match_id");
         let mut st = conn.prepare(&sql)?;

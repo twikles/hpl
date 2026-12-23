@@ -768,6 +768,7 @@ mod tests {
             rune_variants: vec![],
             core_variants: vec![],
             role_share: vec![],
+            versus: None,
         }
     }
 

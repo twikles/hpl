@@ -2713,3 +2713,58 @@ async fn leaderboard_filters_by_lane_and_by_pro_keeping_the_official_place() {
     let (st, _) = get(&app, "/v1/leaderboard?pro=oui", None).await;
     assert_eq!(st, StatusCode::BAD_REQUEST);
 }
+
+/// 40 games of champion 103 in mid: in 30 of them against champion 238, with
+/// other starting items; 10 against 99.
+fn seed_matchups(r: &Repo) {
+    for i in 0..40usize {
+        let against = if i < 30 { 238 } else { 99 };
+        let mut mine = build("26.10", 103, Role::Mid, i);
+        mine.match_id = format!("vs-{i}");
+        mine.win = i % 2 == 0;
+        if against == 238 {
+            mine.start_items = vec![1054];
+        }
+        let mut theirs = build("26.10", against, Role::Mid, i);
+        theirs.match_id = mine.match_id.clone();
+        theirs.win = !mine.win;
+        r.insert_match(
+            &mine.match_id.clone(),
+            "26.10",
+            Tier::Diamond,
+            1_700_000_000_000,
+            &[mine, theirs],
+            &[],
+        )
+        .unwrap();
+    }
+}
+
+#[tokio::test]
+async fn stats_give_the_build_against_the_lane_opponent() {
+    let app = app_with("26.10.1", &[], 10, seed_matchups).await;
+    let (st, all) = get(&app, "/v1/stats/103?role=mid", None).await;
+    assert_eq!(st, StatusCode::OK, "{all}");
+    assert!(all.get("versus").is_none_or(Value::is_null));
+    // 222 has no game in mid: the opponent is the listed one who plays it.
+    let (st, v) = get(&app, "/v1/stats/103?role=mid&vs=222,238", None).await;
+    assert_eq!(st, StatusCode::OK, "{v}");
+    assert_eq!(v["versus"]["championId"], 238);
+    assert_eq!(v["versus"]["games"], 30);
+    assert_eq!(v["startItems"]["value"], json!([1054]));
+    // The champion's own figures stay those of all its games.
+    for field in ["games", "winRate", "pickRate", "banRate"] {
+        assert_eq!(v[field], all[field], "{field}");
+    }
+    // Too few games against it, or no lane opponent: the usual build.
+    for q in ["vs=99", "vs=222", "vs=238"] {
+        let role = if q == "vs=238" { "" } else { "role=mid&" };
+        let (st, got) = get(&app, &format!("/v1/stats/103?{role}{q}"), None).await;
+        assert_eq!(st, StatusCode::OK, "{q} {got}");
+        assert!(got.get("versus").is_none_or(Value::is_null), "{q}");
+    }
+    for bad in ["vs=x", "vs=1,2,3,4,5,6", "vs=0"] {
+        let (st, _) = get(&app, &format!("/v1/stats/103?role=mid&{bad}"), None).await;
+        assert_eq!(st, StatusCode::BAD_REQUEST, "{bad}");
+    }
+}
