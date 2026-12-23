@@ -7,5 +7,5 @@ tag="$1"
 previous=$(git tag --list 'v[0-9]*' --sort=-v:refname | grep -vx "$tag" | head -n 1 || true)
 range=${previous:+$previous..}HEAD
 notes=$(git log --no-merges --format=%s "$range" |
-  sed -nE 's/^(feat|fix|perf)(\([^)]*\))?!?: *(.+)$/- \3/p' | head -n 12)
+  sed -nE 's/^(feat|fix|perf)(\([^)]*\))?!?: *(.+)$/- \3/p' | sed -n '1,12p')
 if [ -n "$notes" ]; then printf '%s\n' "$notes"; else printf -- '- HPL %s\n' "$tag"; fi
