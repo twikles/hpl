@@ -16,8 +16,14 @@ concurrency:
 
 env:
   CARGO_TERM_COLOR: always
+  # Sans symboles de débogage : compilation plus rapide et cache bien plus petit
+  # (au-delà de 10 Go, GitHub supprime des caches).
+  CARGO_PROFILE_DEV_DEBUG: "0"
+  CARGO_PROFILE_TEST_DEBUG: "0"
 
+# Les jobs tournent en même temps ; seul `publish` attend tous les autres.
 jobs:
+  # Rust : format, clippy, tests et types générés.
   linux:
     runs-on: ubuntu-24.04
     steps:
@@ -41,12 +47,11 @@ jobs:
           cache: npm
           cache-dependency-path: app/ui/package-lock.json
 
-      # L'UI d'abord : `app/ui/dist` existe ainsi pour la coque Tauri.
-      - name: UI (tests et build)
+      # `app/ui/dist` doit exister pour compiler la coque Tauri.
+      - name: Build de l'UI
         working-directory: app/ui
         run: |
           npm ci
-          npm test
           npm run build
 
       - run: cargo fmt --all --check
@@ -56,6 +61,25 @@ jobs:
       - name: Types TypeScript générés à jour
         run: git diff --exit-code app/ui/src/generated
 
+  ui:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: app/ui/package-lock.json
+      - name: Tests de l'UI
+        working-directory: app/ui
+        run: |
+          npm ci
+          npm test
+
+  docker:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
       - name: Image Docker du serveur
         run: docker build -f crates/server/Dockerfile .
 
@@ -102,7 +126,6 @@ jobs:
       - uses: dtolnay/rust-toolchain@master
         with:
           toolchain: "1.97"
-          components: clippy
       - uses: Swatinem/rust-cache@v2
 
       - uses: actions/setup-node@v4
@@ -111,19 +134,12 @@ jobs:
           cache: npm
           cache-dependency-path: app/ui/package-lock.json
 
-      # `dist` est nécessaire pour compiler hpl-app (generate_context!) dès clippy.
+      # `dist` est nécessaire pour compiler hpl-app (generate_context!).
       - name: Dépendances et build de l'UI
         working-directory: app/ui
         run: |
           npm ci
           npm run build
-
-      # Le code `cfg(windows)` de hpl-lcu n'est compilé que sur ce job :
-      # une erreur ici est plus lisible que dans le build Tauri.
-      - name: Vérification Windows de hpl-lcu
-        run: cargo check -p hpl-lcu --all-targets
-      - name: Clippy Windows
-        run: cargo clippy -p hpl-lcu -p hpl-app -p hpl-record --all-targets -- -D warnings
 
       - name: CLI Tauri
         run: npm install -g @tauri-apps/cli@2.13.1
@@ -180,12 +196,47 @@ jobs:
             target/release/bundle/nsis/*.sig
           if-no-files-found: error
 
+  # Clippy du code propre à Windows, à côté de l'installateur pour ne pas le retarder.
+  windows-check:
+    needs: [version-check]
+    if: >-
+      !cancelled() && (
+      github.event_name == 'workflow_dispatch' ||
+      startsWith(github.ref, 'refs/tags/v') ||
+      needs.version-check.outputs.release == 'true')
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@master
+        with:
+          toolchain: "1.97"
+          components: clippy
+      - uses: Swatinem/rust-cache@v2
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: app/ui/package-lock.json
+      - name: Dépendances et build de l'UI
+        working-directory: app/ui
+        run: |
+          npm ci
+          npm run build
+
+      # Le code `cfg(windows)` de hpl-lcu n'est compilé que sur ce job :
+      # une erreur ici est plus lisible que dans le build Tauri.
+      - name: Vérification Windows de hpl-lcu
+        run: cargo check -p hpl-lcu --all-targets
+      - name: Clippy Windows
+        run: cargo clippy -p hpl-lcu -p hpl-app -p hpl-record --all-targets -- -D warnings
+
   # Seul job qui publie : tests ET installateur doivent avoir réussi.
   publish:
-    needs: [linux, version-check, windows]
+    needs: [linux, ui, docker, version-check, windows, windows-check]
     if: >-
       !cancelled() && needs.linux.result == 'success' &&
-      needs.windows.result == 'success' &&
+      needs.ui.result == 'success' && needs.docker.result == 'success' &&
+      needs.windows.result == 'success' && needs.windows-check.result == 'success' &&
       needs.version-check.outputs.release == 'true'
     # Deux publications de la même version ne peuvent pas se chevaucher.
     concurrency:
