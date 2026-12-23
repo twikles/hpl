@@ -6,6 +6,7 @@ import { useEffect, useState } from "react";
 import { useBridge } from "../bridge";
 import BuildSection from "../components/champion/BuildSection";
 import { ByDuration, Daily } from "../components/champion/Curves";
+import Souls from "../components/champion/Souls";
 import Matchups, { edge, isAllRanks, stepNote, tooFew } from "../components/champion/Matchups";
 import { Averages, Tables } from "../components/champion/Tables";
 import { statLabel } from "../components/home/stat-labels";
@@ -19,6 +20,7 @@ import type { Ability } from "../generated/Ability";
 import type { Bracket } from "../generated/Bracket";
 import type { ChampionChange } from "../generated/ChampionChange";
 import type { ChampionDetails } from "../generated/ChampionDetails";
+import type { ChampionSouls } from "../generated/ChampionSouls";
 import type { ChampionStats } from "../generated/ChampionStats";
 import type { ChampionSynergies } from "../generated/ChampionSynergies";
 import type { MatchupsResponse } from "../generated/MatchupsResponse";
@@ -118,6 +120,12 @@ export default function Champion({ state, catalog, championId, championRole, fro
   const duels = useFetched<MatchupsResponse>(on === null ? null : () => bridge.getChampionMatchups(on, role, tier, max, true), at, () => bridge.peek?.("getChampionMatchups", on!, role, tier, max, true));
   const allies = useFetched<ChampionSynergies>(on === null ? null : () => bridge.getChampionSynergies(on, role, tier, max), at, () => bridge.peek?.("getChampionSynergies", on!, role, tier, max));
   const averages = useFetched<RankAverages>(on === null ? null : () => bridge.getChampionAverages(on, role!, tier, max), at, () => bridge.peek?.("getChampionAverages", on!, role!, tier, max));
+  // 404 (serveur ancien, rien de collecté) : « en cours » ; une autre erreur ne l'affirme pas.
+  const souls = useFetched<ChampionSouls | "none">(
+    on === null ? null : () => bridge.getChampionSouls(on, role, tier, max).catch((err: unknown) => (err === "not_found" ? "none" : Promise.reject(err))),
+    at,
+    () => bridge.peek?.("getChampionSouls", on!, role, tier, max),
+  );
   const kit = useFetched<Ability[]>(championId === null ? null : () => bridge.getChampionKit(championId), [championId]);
   // Autre rôle ou autre build : la partie « build » arrive en fondu.
   const fade = useFadeOnChange<HTMLElement>(`${role}:${tier}:${max}`, ".cp-build");
@@ -294,6 +302,8 @@ export default function Champion({ state, catalog, championId, championRole, fro
               </div>
             </div>
           )}
+
+          {role !== null && <Souls data={souls} />}
         </>
       )}
 
