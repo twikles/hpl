@@ -5,6 +5,8 @@ import type { RiotId } from "../../generated/RiotId";
 import { useAccounts } from "../../account";
 import AccountCard from "./AccountCard";
 import Icon from "../Icon";
+import GameIcon from "../GameIcon";
+import { profileIconUrl } from "../../profile-format";
 import { NAV_KEY_STEP } from "./keys";
 import { SECTIONS, TABS, tabLabel, type Tab } from "../../tabs";
 
@@ -14,6 +16,8 @@ interface Props {
   catalog?: Catalog | null;
   /** Ouvre le profil du compte rappelé sous le tableau de bord. */
   onProfile?(id: RiotId): void;
+  /** Mon profil est à l'écran. */
+  onMyProfile?: boolean;
   /** Une sélection des champions est en cours. */
   selecting?: boolean;
 }
@@ -24,10 +28,11 @@ const parentOf = (id: Tab): string | undefined => {
 };
 
 /** Menu latéral généré depuis le registre : une ligne dans `TABS` = une entrée. */
-export default function Sidebar({ tab, onTab, catalog = null, onProfile, selecting = false }: Props) {
+export default function Sidebar({ tab, onTab, catalog = null, onProfile, selecting = false, onMyProfile = false }: Props) {
   const [collapsed, setCollapsed] = useState(false);
   const nav = useRef<HTMLElement>(null);
-  const me = useAccounts()?.active.riotId;
+  const active = useAccounts()?.active;
+  const me = active?.riotId;
   const groups = SECTIONS.map((s) => ({ ...s, tabs: TABS.filter((def) => def.section === s.id && !("hidden" in def && def.hidden)) })).filter(
     (g) => g.tabs.length > 0,
   );
@@ -69,15 +74,22 @@ export default function Sidebar({ tab, onTab, catalog = null, onProfile, selecti
               <span className="nav-label">{tabLabel(def.labelKey)}</span>
               {selecting && def.id === "selection" && <span className="nav-live" role="img" aria-label={t("nav.selecting")} />}
             </button>
-            {/* Rappel du compte affiché par le tableau de bord. */}
+            {/* Le compte affiché, relié au tableau de bord : c'est l'entrée de mon profil. */}
             {def.id === "home" && me && (
               <button
                 type="button"
                 className="nav-sub"
                 aria-label={t("nav.openProfile", { name: `${me.gameName}#${me.tagLine}` })}
+                aria-current={onMyProfile ? "page" : undefined}
+                title={`${me.gameName}#${me.tagLine}`}
                 onClick={() => onProfile?.(me)}
               >
-                {me.gameName} <small>#{me.tagLine}</small>
+                <span className="nav-elbow" aria-hidden="true" />
+                <span className="nav-avatar" aria-hidden="true">
+                  <GameIcon src={active?.account ? profileIconUrl(catalog, active.account.profileIconId) : undefined} fallback={me.gameName.slice(0, 1).toUpperCase()} />
+                </span>
+                <span className="nav-sub-name">{me.gameName}</span>
+                <small>#{me.tagLine}</small>
               </button>
             )}
             </Fragment>

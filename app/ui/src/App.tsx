@@ -156,7 +156,10 @@ function Shell({ initialTab, activity }: { initialTab: Tab; activity: Activity }
   const reload = () => {
     // Les Réglages ne se rechargent pas : la saisie non enregistrée serait perdue.
     if (tab === "settings") return;
-    if (usesPlayer(tab)) player.reload();
+    // En cours n'a besoin que de la partie : le profil n'est relu que s'il manque.
+    if (usesPlayer(tab) && !(tab === "live" && player.profile)) player.reload();
+    // « Recharger » redemande aussi ce qui était encore récent.
+    bridge.expire?.();
     setReloads((n) => n + 1);
   };
   // `null` : phase inconnue (`other`) ou état absent : ni entrée ni sortie.
@@ -183,6 +186,8 @@ function Shell({ initialTab, activity }: { initialTab: Tab; activity: Activity }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [inEndOfGame]);
 
+  // D'où vient la page Champion : le menu et son retour suivent.
+  const [fromSelection, setFromSelection] = useState(false);
   const screenProps = {
     state,
     player,
@@ -191,7 +196,9 @@ function Shell({ initialTab, activity }: { initialTab: Tab; activity: Activity }
     onBack: () => setFriend(null),
     onSettings: () => onTab("settings"),
     championId,
+    fromSelection,
     onChampion: (id: number) => {
+      if (tab !== "champion") setFromSelection(tab === "selection");
       setChampionId(id);
       onTab("champion");
     },
@@ -213,11 +220,11 @@ function Shell({ initialTab, activity }: { initialTab: Tab; activity: Activity }
   const inSelect = tab === "selection" && state?.lcu === "champ_select" && state.selection !== null;
   return (
     <AccountsContext.Provider value={accounts}>
-    <FiltersProvider resetKey={switches}>
+    <FiltersProvider resetKey={`${switches}:${friend && !(player.me && sameId(player.me.riotId, friend)) ? `${friend.gameName}#${friend.tagLine}`.toLowerCase() : ""}`}>
     <div className="app">
       <TopProgress activity={activity} screenKey={`${tab}:${championId}:${friend?.gameName}:${switches}:${reloads}:${match ? "m" : ""}`} />
       <Backdrop url={inSelect ? splashUrl(state?.labels) : null} />
-      <Header state={state}>
+      <Header>
         <TopBar
           catalog={catalog}
           canBack={navHistory.canBack(history)}
@@ -245,10 +252,11 @@ function Shell({ initialTab, activity }: { initialTab: Tab; activity: Activity }
       </Header>
       <div className="body">
         <Sidebar
-          tab={tab}
+          tab={tab === "champion" && fromSelection ? "selection" : tab}
           onTab={onTab}
           catalog={catalog}
           selecting={state?.lcu === "champ_select"}
+          onMyProfile={tab === "profile" && (!friend || Boolean(player.me && sameId(player.me.riotId, friend)))}
           onProfile={(id) => {
             onTab("profile");
             setFriend(id);

@@ -140,10 +140,14 @@ const demoTierlist = () => {
   const grades = ["S", "S", "A", "A", "A", "B", "B", "B", "C", "C", "C", "D"] as const;
   return {
     ...base,
-    entries: DEMO_CHAMPS.map(([championId], i) => ({
+    // `?rows=N` : une liste longue (défilement), champions et voies en boucle.
+    entries: Array.from({ length: Math.min(60, Number(params.get("rows") ?? 12)) }, (_, n) => n).map((n) => {
+      const i = n % DEMO_CHAMPS.length;
+      const [championId] = DEMO_CHAMPS[i]!;
+      return {
       ...base.entries[0]!,
       championId,
-      role: ROLES[i]!,
+      role: ROLES[(i + Math.floor(n / DEMO_CHAMPS.length)) % ROLES.length]!,
       grade: grades[i]!,
       score: 1 - i * 0.07,
       games: 1900 - i * 130,
@@ -151,7 +155,8 @@ const demoTierlist = () => {
       pickRate: 0.14 - i * 0.009,
       banRate: 0.02 + ((i * 7) % 11) / 100,
       winRateDelta: ((i % 5) - 2) / 200,
-    })),
+    };
+    }),
   };
 };
 const demoLadder = () => {

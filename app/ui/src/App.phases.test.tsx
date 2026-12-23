@@ -1,4 +1,4 @@
-import { act, render, screen } from "@testing-library/react";
+import { act, within, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it } from "vitest";
 import App from "./App";
@@ -22,6 +22,10 @@ function setup(initial: AppState = idle()): FakeBridge {
 
 const current = () => screen.getByRole("navigation", { name: "Navigation" }).querySelector('[aria-current="page"]')?.getAttribute("aria-label");
 const go = (bridge: FakeBridge, over: Partial<AppState>) => act(() => bridge.emit(idle(over)));
+
+/** Le profil s'ouvre par le rappel du compte, sous « Tableau de bord ». */
+const openProfile = async () =>
+  userEvent.click(await within(screen.getByRole("navigation", { name: "Navigation" })).findByRole("button", { name: /^Ouvrir le profil de/ }));
 
 describe("bascule automatique", () => {
   it("ouvre sur l'Accueil, passe à la Sélection en champSelect puis revient", async () => {
@@ -58,7 +62,7 @@ describe("bascule automatique", () => {
     expect(current()).toBe("Réglages");
     go(bridge, { phase: "inProgress" });
     expect(current()).toBe("Réglages");
-    await userEvent.click(screen.getByRole("button", { name: "Joueur" }));
+    await openProfile();
     go(bridge, { phase: "champSelect", lcu: "champ_select" });
     expect(current()).toBe("Sélection");
   });
@@ -66,9 +70,9 @@ describe("bascule automatique", () => {
   it("une mise à jour de l'état dans la même phase ne rebascule pas", async () => {
     const bridge = setup();
     go(bridge, { phase: "champSelect", lcu: "champ_select" });
-    await userEvent.click(screen.getByRole("button", { name: "Joueur" }));
+    await openProfile();
     go(bridge, { phase: "champSelect", lcu: "champ_select", loading: true });
-    expect(current()).toBe("Joueur");
+    expect(screen.getByRole("heading", { level: 1, name: "Joueur" })).toBeInTheDocument();
   });
 
   it("une phase inconnue ne bouge rien", async () => {
@@ -100,9 +104,9 @@ describe("bascule automatique", () => {
   it("la sortie de sélection ne déplace pas quelqu'un parti sur Profil", async () => {
     const bridge = setup();
     go(bridge, { phase: "champSelect", lcu: "champ_select" });
-    await userEvent.click(screen.getByRole("button", { name: "Joueur" }));
+    await openProfile();
     go(bridge, { phase: "idle" });
-    expect(current()).toBe("Joueur");
+    expect(screen.getByRole("heading", { level: 1, name: "Joueur" })).toBeInTheDocument();
   });
 
   it("la fin de partie ne déplace pas quelqu'un parti sur Réglages", async () => {
@@ -121,7 +125,7 @@ describe("bascule automatique", () => {
     expect(current()).toBe("Récap");
   });
 
-  it.each(["Joueur", "Historique", "Tier list & Builds", "En cours"])(
+  it.each(["Historique", "Tier list & Builds", "En cours"])(
     "la fin de partie ne vole pas l'écran %s",
     async (name) => {
       const bridge = setup();

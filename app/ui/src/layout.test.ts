@@ -41,13 +41,119 @@ describe("one scrollbar per screen", () => {
     expect(rules(selector)).not.toMatch(/max-height|overflow(-y)?:\s*(auto|scroll)|[^-]height:/);
   });
 
-  it("lets the tier table fill the window instead of stopping at a fixed height", () => {
+  it("lets the tier table scroll with the content, never cut off", () => {
     expect(rules(".tl-scroll")).not.toContain("630px");
-    expect(rules(".page.tierlist > .tl-box")).toContain("flex: 1 1 0");
+    const box = rules(".page.tierlist > .tl-box");
+    // `hidden` would cut the rows, a box of its own would ignore the wheel in the margin.
+    expect(box).not.toContain("overflow: hidden");
+    expect(box).toContain("overflow: clip");
+    expect(box).toContain("flex: none");
   });
 
   it("keeps the content from shifting when the scrollbar appears", () => {
     expect(rules(".body > main.page")).toContain("scrollbar-gutter: stable both-edges");
+  });
+});
+
+describe("only the content scrolls", () => {
+  // Without a positioned ancestor, the hidden texts (position: absolute) of a long
+  // table escape its scroll box and lengthen the document: the whole app slides away.
+  it.each([".body > main", ".tl-scroll"])("keeps hidden texts inside %s", (selector) => {
+    expect(rules(selector)).toContain("position: relative");
+  });
+
+  it("never scrolls the document itself", () => {
+    expect(rules("html")).toContain("overflow: hidden");
+    expect(rules("body")).toContain("overflow: hidden");
+  });
+});
+
+describe("content background", () => {
+  it("keeps the two halos and has no grid any more", () => {
+    const bg = rules(".body > main.dashboard");
+    expect(bg.match(/radial-gradient/g)).toHaveLength(2);
+    expect(bg).not.toMatch(/48px 48px/);
+  });
+});
+
+describe("menu", () => {
+  it("writes its entries 12 % larger than before (1.1em)", () => {
+    expect(rules(".app .sidebar .nav-item")).toContain("font-size: 1.23em");
+  });
+
+  it("draws the profile entry with a rounded elbow, a small rounded avatar and a light background", () => {
+    expect(rules(".app .sidebar .nav-elbow")).toContain("border-bottom-left-radius");
+    expect(rules(".app .sidebar .nav-avatar")).toContain("width: 21px");
+    expect(rules('.app .sidebar button.nav-sub[aria-current="page"]')).toContain("background");
+    expect(rules(".app .sidebar button.nav-sub:hover")).toContain("background");
+  });
+
+  it("never gets its text selected by a click, like the buttons", () => {
+    for (const sel of [".app .sidebar", "button"]) expect(rules(sel)).toContain("user-select: none");
+  });
+});
+
+describe("player profile rows", () => {
+  it("shares the width with the records column instead of stretching the rows", () => {
+    expect(rules(".pcols")).toContain("grid-template-columns: minmax(500px, 1fr) minmax(0, 1fr)");
+  });
+
+  it("writes a defeat with the same contrast as a win: the red background is enough", () => {
+    expect(rules(".dmatch.loss")).toContain("color: var(--text)");
+    expect(rules(".pmatch.loss")).toContain("color: var(--text)");
+  });
+});
+
+describe("dashboard", () => {
+  it("stacks the last games at the top, never spread over the column height", () => {
+    const list = rules(".dashboard .dmatches");
+    expect(list).toContain("justify-content: flex-start");
+    expect(list).not.toContain("space-between");
+  });
+
+  it("gives the whole clip card to a single moment", () => {
+    expect(rules(".dashboard .dmoments.solo")).toContain("grid-template-columns: minmax(0, 1fr)");
+  });
+});
+
+describe("duo table", () => {
+  it("gives the pair enough room to keep both names on one line", () => {
+    expect(rules(".tl-box .tl-table.duo .c-champ")).toContain("width: 46%");
+    expect(rules(".duo .c-champ .duo-champ")).toContain("white-space: nowrap");
+  });
+});
+
+describe("champion page", () => {
+  it("draws the tier badge as the shield of the tier list, everywhere", () => {
+    expect(rules(".tl-grade")).toContain("polygon(0 0, 100% 0, 100% 64%, 50% 100%, 0 64%)");
+    expect(rules(".tl-grade")).not.toContain("50% 0, 100% 24%");
+  });
+});
+
+describe("ladder rows", () => {
+  it("are 46px high on a 50px step", () => {
+    // La dernière règle de hauteur l'emporte.
+    expect([...css.matchAll(/\.lad-table tbody :is\(th, td\) \{ height: (\d+px)/g)].at(-1)?.[1]).toBe("46px");
+    expect(rules(".lad-table")).toContain("border-spacing: 0 4px");
+    expect(rules(".page.ladder > .lad-list.bare")).toContain("max-width: 760px");
+  });
+});
+
+describe("history and search", () => {
+  it("keeps a defeat as readable as a win", () => {
+    expect(rules(".match.loss")).toContain("color: var(--text)");
+  });
+
+  it("gives the search window the width of the reference", () => {
+    expect(rules(".palette")).toContain("width: min(710px, 100%)");
+  });
+});
+
+describe("waiting screens", () => {
+  it("lay out Sélection like En cours: same page width, same narrow card", () => {
+    expect(rules(".page.selection.waiting > *")).toContain("max-width: var(--w-detail)");
+    expect(rules(".page.selection.waiting > .page-empty")).toContain("max-width: 720px");
+    expect(rules(".page.live > .page-empty")).toContain("max-width: 720px");
   });
 });
 
