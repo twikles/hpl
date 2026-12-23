@@ -3145,4 +3145,6 @@ button.pch-name:hover { color: var(--acc); }
 .sheet-stats { max-width: 440px; }
 .sheet-stats th, .sheet-stats td, .accounts-sum th, .accounts-sum td { padding: 4px 10px 4px 0; border-bottom: 1px solid var(--line); text-align: left; font-weight: 500; }
 .sheet-stats thead th, .accounts-sum thead th { color: var(--muted); font-size: 11px; font-weight: 700; }
+.accounts-sum { display: flex; flex-direction: column; align-items: flex-start; gap: 10px; }
 .accounts-sum table { width: 100%; }
+.accounts-sum tr.total > * { border-bottom: 0; font-weight: 700; }
