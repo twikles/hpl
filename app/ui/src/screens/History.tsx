@@ -205,7 +205,7 @@ export default function History({ player, catalog, onSearch, onBack, onSettings,
             </>
           ) : (
             current.hasMore && (
-              <button type="button" className="seg wide" disabled={current.loading} onClick={current.loadMore}>
+              <button type="button" className="seg wide" aria-disabled={current.loading} onClick={current.loadMore}>
                 {current.loading ? t("history.loadingMore") : t("history.more")}
               </button>
             )

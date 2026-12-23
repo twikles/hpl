@@ -232,3 +232,13 @@ describe("unfavourable trend", () => {
     expect(rules(".dtile-delta.down")).toContain("color: #f07c86");
   });
 });
+
+describe("audit des écrans", () => {
+  it("les puces d'import de la Sélection passent à la ligne au lieu de déborder", () => {
+    expect(rules(".parts")).toContain("flex-wrap: wrap");
+  });
+
+  it("le texte gris reste à 4,5:1 sur les lignes du récap", () => {
+    expect(css).toMatch(/--muted: #928ea0;/);
+  });
+});
