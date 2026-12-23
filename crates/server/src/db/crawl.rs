@@ -40,6 +40,27 @@ impl Repo {
         Ok(())
     }
 
+    /// What the crawler keeps from one process to the next.
+    pub fn crawler_state(&self, key: &str) -> Result<Option<String>> {
+        Ok(self
+            .lock()
+            .query_row(
+                "SELECT value FROM crawler_state WHERE key = ?1",
+                [key],
+                |r| r.get(0),
+            )
+            .optional()?)
+    }
+
+    pub fn set_crawler_state(&self, key: &str, value: &str) -> Result<()> {
+        self.lock().execute(
+            "INSERT INTO crawler_state(key, value) VALUES(?1, ?2)
+             ON CONFLICT(key) DO UPDATE SET value = excluded.value",
+            params![key, value],
+        )?;
+        Ok(())
+    }
+
     pub fn next_player(&self) -> Result<Option<String>> {
         let conn = self.lock();
         Ok(conn

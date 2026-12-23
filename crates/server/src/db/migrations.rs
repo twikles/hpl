@@ -29,6 +29,7 @@ const MIGRATIONS: &[Migration] = &[
     v8_season,
     v9_covering_indexes,
     v10_live_totals,
+    v11_crawler_state,
 ];
 
 /// Latest schema version.
@@ -423,6 +424,18 @@ DELETE FROM schema_compat;
 INSERT INTO schema_compat VALUES(10, 7);
 ";
 
+/// What the crawler keeps across restarts (the seed round). Only adds a table:
+/// the previous binaries do not see it.
+fn v11_crawler_state(conn: &Connection) -> Result<()> {
+    conn.execute_batch(
+        "CREATE TABLE IF NOT EXISTS crawler_state(
+           key TEXT PRIMARY KEY, value TEXT NOT NULL);
+         DELETE FROM schema_compat;
+         INSERT INTO schema_compat VALUES(11, 7);",
+    )?;
+    Ok(())
+}
+
 /// Takes the database back to before version 10 (tests).
 #[cfg(test)]
 pub(super) fn drop_totals(conn: &Connection) {
@@ -777,8 +790,9 @@ mod tests {
         run(&mut conn).unwrap();
         conn.execute_batch("INSERT INTO tracked_players VALUES('p', 1)")
             .unwrap();
-        // The binaries of the previous deliveries know migrations 1 to 9 (the
-        // deploy script rolls back to them) or 1 to 7.
+        // The binaries of the previous deliveries know migrations 1 to 10 (the
+        // deploy script rolls back to them), 1 to 9 or 1 to 7.
+        run_with(&mut conn, &MIGRATIONS[..10]).unwrap();
         run_with(&mut conn, &MIGRATIONS[..9]).unwrap();
         run_with(&mut conn, &MIGRATIONS[..8]).unwrap();
         run_with(&mut conn, &MIGRATIONS[..7]).unwrap();
@@ -787,7 +801,7 @@ mod tests {
                 Ok((r.get(0)?, r.get(1)?))
             })
             .unwrap();
-        assert_eq!(declared, (10, 7));
+        assert_eq!(declared, (11, 7));
         // Anything older is still refused.
         assert!(run_with(&mut conn, &MIGRATIONS[..6]).is_err());
     }
