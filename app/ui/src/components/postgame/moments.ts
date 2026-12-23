@@ -4,10 +4,20 @@ import type { MatchSummary } from "../../generated/MatchSummary";
 import type { MatchTimeline } from "../../generated/MatchTimeline";
 import type { ObjectiveEvent } from "../../generated/ObjectiveEvent";
 import type { TimelineEvents } from "../../generated/TimelineEvents";
+import type { GameflowPhase } from "../../generated/GameflowPhase";
 import { lead } from "../match/GoldCurves";
 
-/** ARAM et variantes : pas d'écran d'après-partie. */
-export const NO_LANES: readonly number[] = [450, 720, 2400];
+/** La Faille à cinq contre cinq entre joueurs (normales, classées, partie
+ * rapide, Clash). Les autres files (ARAM, URF, Arena, contre l'ordinateur…)
+ * gardent le détail ordinaire. */
+const RIFT_QUEUES: readonly number[] = [400, 420, 430, 440, 480, 490, 700];
+export const onRift = (queueId: number) => RIFT_QUEUES.includes(queueId);
+
+/** Sélection, lancement, partie ou reconnexion : aucun conseil. */
+export function inGame(phase: GameflowPhase | undefined): boolean {
+  if (typeof phase === "object") return /^(GameStart|Reconnect)$/.test(phase.other);
+  return phase === "champSelect" || phase === "inProgress";
+}
 
 export type Zone = "base" | "mid" | "top" | "bot" | "riverTop" | "riverBot" | "jungle";
 
@@ -163,7 +173,7 @@ function objectives(ctx: Ctx): Moment[] {
 export function moments(match: MatchSummary, data: MatchTimeline, puuid: string): Moment[] | null {
   const events = data.events;
   const me = match.participants.findIndex((p) => p.puuid === puuid);
-  if (!events || me < 0 || match.remake || NO_LANES.includes(match.queueId)) return null;
+  if (!events || me < 0 || match.remake || !onRift(match.queueId)) return null;
   const self = match.participants[me]!;
   const rivals = match.participants.flatMap((p, i) => (self.role && p.role === self.role && p.teamId !== self.teamId ? [i] : []));
   const ctx: Ctx = { match, data, events, me, foe: rivals.length === 1 ? rivals[0]! : null, team: self.teamId };

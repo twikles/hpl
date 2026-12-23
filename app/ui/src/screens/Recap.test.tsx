@@ -329,6 +329,18 @@ describe("Récap : compte actif", () => {
   });
 });
 
+describe("Récap : hors Faille à cinq contre cinq", () => {
+  it.each([450, 900, 1700, 1900, 1020, 850])("file %i : le détail ordinaire, sans après-partie", async (queueId) => {
+    const base = sampleHistory(0, "puuid-me").matches[0]!;
+    const bridge = fakeBridge(null);
+    bridge.getHistory.mockImplementation((puuid, start) => Promise.resolve({ ...sampleHistory(start, puuid), matches: [{ ...base, queueId }] }));
+    setup(bridge);
+    await screen.findByRole("main");
+    await vi.waitFor(() => expect(document.querySelector(".recap.detail")).not.toBeNull());
+    expect(document.querySelector(".recap.postgame")).toBeNull();
+  });
+});
+
 describe("Récap : ta prochaine mission", () => {
   function bridgeWithGames() {
     const base = sampleHistory(0, "puuid-me").matches[0]!;
@@ -350,7 +362,7 @@ describe("Récap : ta prochaine mission", () => {
     expect(bridge.getHistory).toHaveBeenCalledTimes(1);
   });
 
-  it.each(["champSelect", "inProgress"] as const)("aucun conseil pendant %s", async (phase) => {
+  it.each(["champSelect", "inProgress", { other: "GameStart" }, { other: "Reconnect" }] as const)("aucun conseil pendant %s", async (phase) => {
     setup(bridgeWithGames(), { phase });
     await screen.findByRole("heading", { level: 2, name: "Tableau des scores" });
     await act(async () => {});

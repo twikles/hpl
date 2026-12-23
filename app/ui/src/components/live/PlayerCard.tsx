@@ -21,6 +21,10 @@ interface Props {
   /** `undefined` : rien de calculé (masqué, bot, pas encore lu). */
   read?: LivePlayerTags;
   me: boolean;
+  /** Tutoyer sur cette carte (par défaut : la sienne). */
+  self?: boolean;
+  /** Nom du joueur consulté quand ce n'est pas soi. */
+  other?: string;
   /** Ce que la carte ne montre pas : lu par les lecteurs d'écran et au survol. */
   hint?: string;
   details?: ReactNode;
@@ -54,10 +58,10 @@ function Form({ form }: { form: boolean[] }) {
   );
 }
 
-export default function PlayerCard({ name, onOpen, openLabel, champion, art, rank, read, me, hint, details, extra }: Props) {
+export default function PlayerCard({ name, onOpen, openLabel, champion, art, rank, read, me, self = me, other, hint, details, extra }: Props) {
   const known = read && read.games >= KNOWN_FROM ? read : undefined;
   // Les étiquettes « déjà croisé » ne dépendent pas de l'historique du joueur.
-  const said = read ? phrase(read.tags, champion, me) : null;
+  const said = read ? phrase(read.tags, champion, self, other) : null;
   return (
     <li className={`hc${me ? " me" : ""}`}>
       <div className="hc-art" title={hint}>

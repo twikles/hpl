@@ -4,7 +4,7 @@ import type { MatchSummary } from "../../generated/MatchSummary";
 import type { MatchTimeline } from "../../generated/MatchTimeline";
 import type { TimelineEvents } from "../../generated/TimelineEvents";
 import { championAverages, phrase } from "./figures";
-import { mission } from "./mission";
+import { mission, missionGames } from "./mission";
 import { moments, zone } from "./moments";
 
 const ROLES = ["top", "jungle", "mid", "adc", "support"] as const;
@@ -135,6 +135,49 @@ describe("ta prochaine mission", () => {
   it("ne compte ni l'ARAM, ni les annulées, ni les parties éclair", () => {
     const games = ten(() => ({ deaths: 9 })).map((g, i) => (i < 6 ? { ...g, queueId: 450 } : g));
     expect(mission(games, ME_PUUID)).toBeNull();
+  });
+});
+
+describe("mission : les morts avant 10 minutes", () => {
+  const history = ten(() => ({ deaths: 2 }));
+  const early = (values: number[], pending = false) => ({ games: values.map((deaths, i) => ({ matchId: `EUW1_${100 - i}`, deaths })), pending });
+  /** La partie montrée : la plus récente. */
+  const now = "EUW1_100";
+
+  it("demande les dix parties que la mission regarde", () => {
+    const games = [...history, game({}, { matchId: "URF", queueId: 900, gameCreation: 5000 }), game({}, { matchId: "RMK", remake: true, gameCreation: 5000 })];
+    expect(missionGames(games)).toEqual(history.map((m) => m.matchId).reverse());
+  });
+
+  it("la prend quand elle est la plus parlante, avec ses dix barres", () => {
+    const next = mission(history, ME_PUUID, early([1, 0, 2, 1, 1, 0, 1, 3, 1, 1]), now)!;
+    expect(next).toMatchObject({ id: "early", missed: 8, of: 10 });
+    expect(next.games.map((g) => g.value)).toEqual([1, 1, 3, 1, 0, 1, 1, 2, 0, 1]);
+  });
+
+  it("il faut au moins la moitié des parties", () => {
+    expect(mission(history, ME_PUUID, early([1, 1, 1, 1, 0, 0, 0, 0, 0, 0]), now)).toBeNull();
+    expect(mission(history, ME_PUUID, early([1, 1, 1, 1, 1, 0, 0, 0, 0, 0]), now)!.id).toBe("early");
+  });
+
+  it("et que cette partie ou la tendance récente le justifie", () => {
+    // Ni cette partie, ni deux des trois dernières : de l'histoire ancienne.
+    expect(mission(history, ME_PUUID, early([0, 0, 1, 1, 1, 1, 1, 0, 0, 0]), now)).toBeNull();
+    // Cette partie seule suffit, la tendance seule aussi.
+    expect(mission(history, ME_PUUID, early([1, 0, 0, 1, 1, 1, 1, 0, 0, 0]), now)!.id).toBe("early");
+    expect(mission(history, ME_PUUID, early([0, 1, 1, 1, 1, 1, 0, 0, 0, 0]), now)!.id).toBe("early");
+  });
+
+  it("n'écrase pas les autres : à égalité ou moins fréquente, elles passent devant", () => {
+    const deaths = ten(() => ({ deaths: 9 }));
+    expect(mission(deaths, ME_PUUID, early([1, 1, 1, 1, 1, 1, 1, 1, 1, 1]), now)!.id).toBe("deaths");
+    expect(mission(deaths, ME_PUUID, early([1, 1, 1, 1, 1, 1, 0, 0, 0, 0]), now)!.id).toBe("deaths");
+  });
+
+  it("tant que les chronologies manquent, la mission actuelle reste", () => {
+    const deaths = ten((i) => ({ deaths: i < 7 ? 9 : 2 }));
+    expect(mission(deaths, ME_PUUID, early([1, 1, 1, 1, 1, 1], true), now)!.id).toBe("deaths");
+    expect(mission(deaths, ME_PUUID, null, now)!.id).toBe("deaths");
   });
 });
 

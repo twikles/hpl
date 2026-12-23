@@ -8,11 +8,12 @@ use axum::response::{IntoResponse, Response};
 use axum::routing::get;
 use axum::{Json, Router};
 use hpl_shared::{
-    HistoryPage, LpHistory, MatchRanks, MatchTimeline, MetPlayers, PlayerPerformance,
+    EarlyDeaths, HistoryPage, LpHistory, MatchRanks, MatchTimeline, MetPlayers, PlayerPerformance,
     PlayerProfile, RiotId, HISTORY_PAGE_DEFAULT, HISTORY_PAGE_MAX,
 };
 
 use super::{bad_request, error_with_message, ApiError, AppDeps};
+use crate::player::early::ASKED_MAX;
 use crate::player::met::met;
 use crate::player::service::{PlayerError, PERFORMANCE_DEFAULT, PERFORMANCE_MAX};
 
@@ -24,6 +25,7 @@ pub fn routes() -> Router<AppDeps> {
         .route("/met/{puuid}", get(met_players))
         .route("/performance/{puuid}", get(performance))
         .route("/match/{match_id}/timeline", get(timeline))
+        .route("/early-deaths/{puuid}", get(early_deaths))
         .route("/match/{match_id}/ranks", get(ranks))
 }
 
@@ -167,6 +169,32 @@ async fn timeline(
             PlayerError::NotFound => no_match("Chronologie indisponible pour cette partie."),
             e => player_error(e, None),
         })
+}
+
+/// `GET /v1/early-deaths/{puuid}?matches=a,b`: the player's deaths before ten
+/// minutes on those stored games (no Riot call: missing ones are queued).
+async fn early_deaths(
+    State(deps): State<AppDeps>,
+    Path(puuid): Path<String>,
+    Query(q): Query<HashMap<String, String>>,
+) -> Result<Json<EarlyDeaths>, Response> {
+    let ids: Vec<String> = q
+        .get("matches")
+        .map(|m| m.split(',').map(str::to_string).collect())
+        .unwrap_or_default();
+    if !valid_puuid(&puuid)
+        || ids.is_empty()
+        || ids.len() > ASKED_MAX
+        || !ids.iter().all(|id| valid_match_id(id))
+    {
+        return Err(bad_request("Identifiant de partie invalide."));
+    }
+    let players = deps.players.clone();
+    tokio::task::spawn_blocking(move || players.early_deaths(&puuid, &ids))
+        .await
+        .map_err(|e| ApiError::Task(e).into_response())?
+        .map(Json)
+        .map_err(|e| player_error(e, None))
 }
 
 /// Only the participants of a stored game are looked up.

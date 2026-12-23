@@ -1,15 +1,16 @@
 // « Ta prochaine mission » : le défaut le plus fréquent des dix dernières parties, d'après leurs bilans.
+import type { EarlyDeaths } from "../../generated/EarlyDeaths";
 import type { MatchParticipant } from "../../generated/MatchParticipant";
 import type { MatchSummary } from "../../generated/MatchSummary";
 import { hasExtended } from "../match/match-data";
-import { NO_LANES } from "./moments";
+import { onRift } from "./moments";
 
 const LAST = 10;
 const MIN_GAMES = 5;
 const MIN_MISSED = 3;
 const MIN_SHARE = 0.4;
 
-export type MissionId = "deaths" | "control" | "cs" | "kp" | "vision";
+export type MissionId = "early" | "deaths" | "control" | "cs" | "kp" | "vision";
 interface Rule {
   id: MissionId;
   /** Valeur de la partie ; `null` : cette partie ne compte pas. */
@@ -35,13 +36,38 @@ const RULES: readonly Rule[] = [
   { id: "vision", value: (p, m) => (hasExtended(p) && (support(p) || p.role === "jungle") ? perMin(p.visionScore, m) : null), missed: (v) => 1 > v },
 ];
 
-export function mission(history: readonly MatchSummary[], puuid: string) {
-  const played = history
-    .filter((m) => !m.remake && !NO_LANES.includes(m.queueId) && m.durationS >= 600)
+/** Les dix dernières parties regardées, la plus ancienne d'abord. */
+const lastGames = (history: readonly MatchSummary[]) =>
+  history
+    .filter((m) => !m.remake && onRift(m.queueId) && m.durationS >= 600)
     .sort((a, b) => b.gameCreation - a.gameCreation)
     .slice(0, LAST)
     .reverse();
-  const found = RULES.flatMap((rule) => {
+
+export const missionGames = (history: readonly MatchSummary[]) => lastGames(history).map((m) => m.matchId);
+
+/** Les morts avant 10 minutes viennent des chronologies, lues par le serveur :
+ * la règle n'existe qu'une fois toutes lues. */
+function earlyRule(early: EarlyDeaths): Rule {
+  const known = new Map(early.games.map((g) => [g.matchId, g.deaths]));
+  return { id: "early", value: (_, m) => known.get(m.matchId) ?? null, missed: (v) => v >= 1 };
+}
+
+/** Les morts avant 10 minutes sont le lot de presque tout le monde : il faut la
+ * moitié des parties au moins, et que la partie montrée (`current`) ou deux des
+ * trois dernières le justifient. */
+const EARLY_SHARE = 0.5;
+const RECENT = 3;
+
+function earlyHolds(games: { matchId: string; missed: boolean }[], current: string | undefined) {
+  if (games.filter((g) => g.missed).length < EARLY_SHARE * games.length) return false;
+  return games.some((g) => g.matchId === current && g.missed) || games.slice(-RECENT).filter((g) => g.missed).length >= 2;
+}
+
+export function mission(history: readonly MatchSummary[], puuid: string, early: EarlyDeaths | null = null, current?: string) {
+  const played = lastGames(history);
+  const rules = early && !early.pending ? [...RULES, earlyRule(early)] : RULES;
+  const found = rules.flatMap((rule) => {
     const games = played.flatMap((m) => {
       const me = m.participants.find((p) => p.puuid === puuid);
       const value = me ? rule.value(me, m) : null;
@@ -49,7 +75,7 @@ export function mission(history: readonly MatchSummary[], puuid: string) {
     });
     const missed = games.filter((g) => g.missed).length;
     const share = games.length ? missed / games.length : 0;
-    return games.length >= MIN_GAMES && missed >= MIN_MISSED && share >= MIN_SHARE ? [{ id: rule.id, missed, of: games.length, games, share }] : [];
+    return games.length >= MIN_GAMES && missed >= MIN_MISSED && share >= MIN_SHARE && (rule.id !== "early" || earlyHolds(games, current)) ? [{ id: rule.id, missed, of: games.length, games, share }] : [];
   });
   return found.sort((a, b) => b.share - a.share)[0] ?? null;
 }

@@ -3,6 +3,7 @@ import type { Catalog } from "../generated/Catalog";
 import type { HistoryPage } from "../generated/HistoryPage";
 import type { LpHistory } from "../generated/LpHistory";
 import type { MatchRanks } from "../generated/MatchRanks";
+import type { EarlyDeaths } from "../generated/EarlyDeaths";
 import type { MatchTimeline } from "../generated/MatchTimeline";
 import type { MetPlayers } from "../generated/MetPlayers";
 import type { MyRiotId } from "../generated/MyRiotId";
@@ -27,6 +28,8 @@ export interface PlayerBridge {
   getMetPlayers(puuid: string, others: string[]): Promise<MetPlayers>;
   /** Rang ACTUEL des joueurs (pas celui du jour de la partie) ; peut être partiel (`partial`). */
   getMatchRanks(matchId: string): Promise<MatchRanks>;
+  /** Morts avant 10 minutes sur ces parties ; `pending` tant que des chronologies se lisent. */
+  getEarlyDeaths(puuid: string, matches: string[]): Promise<EarlyDeaths>;
 }
 
 export const playerBridge: PlayerBridge = {
@@ -39,4 +42,5 @@ export const playerBridge: PlayerBridge = {
   getMatchTimeline: (matchId) => invoke<MatchTimeline>("get_match_timeline", { matchId }),
   getMetPlayers: (puuid, others) => invoke<MetPlayers>("get_met_players", { puuid, others }),
   getMatchRanks: (matchId) => invoke<MatchRanks>("get_match_ranks", { matchId }),
+  getEarlyDeaths: (puuid, matches) => invoke<EarlyDeaths>("get_early_deaths", { puuid, matches }),
 };

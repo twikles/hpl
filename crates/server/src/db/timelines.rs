@@ -33,14 +33,47 @@ impl Repo {
             .transpose()
     }
 
+    /// Stores the counts of a game whose summary is stored (nothing otherwise);
+    /// `None`: Riot has no timeline for it.
+    pub fn put_early_deaths(&self, id: &str, deaths: Option<&[u32]>) -> Result<()> {
+        let body = deaths.map(|d| json(&d)).transpose()?;
+        self.lock().execute(
+            "INSERT OR REPLACE INTO early_deaths(match_id, game_creation, deaths)
+             SELECT match_id, game_creation, ?2 FROM match_summaries WHERE match_id = ?1",
+            params![id, body],
+        )?;
+        Ok(())
+    }
+
+    /// `None`: never read; `Some(None)`: unavailable.
+    pub fn early_deaths(&self, id: &str) -> Result<Option<Option<Vec<u32>>>> {
+        let body: Option<Option<String>> = self
+            .read()
+            .query_row(
+                "SELECT deaths FROM early_deaths WHERE match_id = ?1",
+                [id],
+                |r| r.get(0),
+            )
+            .optional()?;
+        body.map(|b| b.map(|b| from_json(&b)).transpose())
+            .transpose()
+    }
+
     /// Same contract as `prune_match_summaries`.
     pub fn prune_match_timelines(&self, before_ms: i64, limit: usize) -> Result<usize> {
-        Ok(self.lock().execute(
+        let counts = self.lock().execute(
+            "DELETE FROM early_deaths WHERE match_id IN (
+               SELECT match_id FROM early_deaths
+               WHERE game_creation < ?1 ORDER BY game_creation LIMIT ?2)",
+            params![before_ms, limit as i64],
+        )?;
+        let timelines = self.lock().execute(
             "DELETE FROM match_timelines WHERE match_id IN (
                SELECT match_id FROM match_timelines
                WHERE game_creation < ?1 ORDER BY game_creation LIMIT ?2)",
             params![before_ms, limit as i64],
-        )?)
+        )?;
+        Ok(timelines.max(counts))
     }
 }
 

@@ -39,6 +39,11 @@ impl Repo {
                SELECT match_id FROM match_summaries WHERE instr(body, ?1) > 0)",
             params![needle],
         )?;
+        tx.execute(
+            "DELETE FROM early_deaths WHERE match_id IN (
+               SELECT match_id FROM match_summaries WHERE instr(body, ?1) > 0)",
+            params![needle],
+        )?;
         let report = ForgetReport {
             summaries: tx.execute(
                 "DELETE FROM match_summaries WHERE instr(body, ?1) > 0",
@@ -88,6 +93,7 @@ impl Repo {
             for table in [
                 "match_summaries",
                 "match_timelines",
+                "early_deaths",
                 "lp_snapshots",
                 "tracked_players",
                 "players",

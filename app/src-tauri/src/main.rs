@@ -521,6 +521,7 @@ fn main() {
             commands::player::get_match_timeline,
             commands::player::get_met_players,
             commands::player::get_match_ranks,
+            commands::player::get_early_deaths,
             commands::recap::get_recap,
             commands::report::check_server,
             commands::report::send_report,

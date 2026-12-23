@@ -4,7 +4,7 @@
 //! exclusif elle reste derrière. Désactivée par défaut.
 
 use crate::Core;
-use hpl_lcu::loading::{LoadingAction, LoadingGate, LoadingInput};
+use hpl_lcu::loading::{window_fit, LoadingAction, LoadingGate, LoadingInput};
 use hpl_lcu::LiveGameClient;
 use hpl_shared::{GameflowPhase, NativeText};
 use std::time::{Duration, Instant};
@@ -12,8 +12,6 @@ use tauri::{AppHandle, Manager, WebviewUrl, WebviewWindowBuilder};
 
 const WINDOW: &str = "loading";
 const POLL: Duration = Duration::from_secs(2);
-const WIDTH: f64 = 1280.0;
-const HEIGHT: f64 = 800.0;
 
 /// Avec ses décorations : le joueur peut la déplacer ou la fermer.
 fn open(app: &AppHandle) -> tauri::Result<()> {
@@ -27,14 +25,28 @@ fn open(app: &AppHandle) -> tauri::Result<()> {
         .unwrap_or_else(|e| e.into_inner())
         .language;
     let title = language.text(NativeText::LoadingTitle);
-    WebviewWindowBuilder::new(app, WINDOW, WebviewUrl::App("index.html".into()))
+    // Jamais plus grande que la zone de travail : réduite et dézoomée sinon.
+    let (width, height, zoom) = match app.primary_monitor()? {
+        Some(monitor) => {
+            let area = monitor
+                .work_area()
+                .size
+                .to_logical::<f64>(monitor.scale_factor());
+            window_fit(area.width, area.height)
+        }
+        None => window_fit(f64::INFINITY, f64::INFINITY),
+    };
+    let window = WebviewWindowBuilder::new(app, WINDOW, WebviewUrl::App("index.html".into()))
         .initialization_script("window.__HPL_LOADING__ = true;")
         .title(title)
-        .inner_size(WIDTH, HEIGHT)
+        .inner_size(width, height)
         .center()
         .always_on_top(true)
         .focused(false)
         .build()?;
+    if zoom < 1.0 {
+        window.set_zoom(zoom)?;
+    }
     Ok(())
 }
 

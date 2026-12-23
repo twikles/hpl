@@ -11,7 +11,7 @@ import Art from "../components/home/dash/Art";
 import { centeredOf } from "../components/home/dash/dash-data";
 import EmptyBox from "../components/page/EmptyBox";
 import PageHead from "../components/page/PageHead";
-import { NO_LANES } from "../components/postgame/moments";
+import { inGame, onRift } from "../components/postgame/moments";
 import PostGame from "../components/postgame/PostGame";
 import { count, initials, nameOr } from "../format";
 import type { HistoryPage } from "../generated/HistoryPage";
@@ -266,8 +266,8 @@ export default function Recap({ state, catalog, onSearch, onNavigate }: TabProps
         {!recap && which(t("recap.customAbsent"))}
       </>
     );
-    // ARAM : pas d'écran d'après-partie, le détail ordinaire reste.
-    if (NO_LANES.includes(last.match.queueId))
+    // ARAM, URF, Arena… : pas d'écran d'après-partie, le détail ordinaire reste.
+    if (!onRift(last.match.queueId))
       return (
         <main className="page recap detail" aria-label={t("recap.title")}>
           <PageHead icon={<Icon name="recap" size={22} />} title={t("recap.title")} subtitle={t("page.recap.sub")}>
@@ -291,7 +291,7 @@ export default function Recap({ state, catalog, onSearch, onNavigate }: TabProps
           tier={recent?.tier ?? null}
           lp={recap?.lp?.delta ?? null}
           onPlayer={openPlayer}
-          coaching={state?.phase !== "champSelect" && state?.phase !== "inProgress"}
+          coaching={!inGame(state?.phase)}
           footer={
             <>
               {copy}

@@ -12,7 +12,7 @@ use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 use futures_util::future::{try_join_all, BoxFuture};
 use hpl_shared::{
-    ChampionSummary, HistoryPage, LpHistory, LpPoint, MatchSummary, MatchTimeline,
+    ChampionSummary, EarlyDeaths, HistoryPage, LpHistory, LpPoint, MatchSummary, MatchTimeline,
     PlayerPerformance, PlayerProfile, RankedEntry, RankedQueue, RecentForm, HISTORY_PAGE_DEFAULT,
     HISTORY_PAGE_MAX,
 };
@@ -25,6 +25,7 @@ use super::performance::performance;
 use super::score::{average, score_match};
 use crate::db::{DbError, Repo};
 use crate::flights::Flights;
+use crate::player::early::{EarlyFill, EarlyState};
 use crate::player::timeline::parse_timeline;
 use crate::riot::client::{PlayerApi, RankedEntryDto, RiotError, TimelineApi};
 
@@ -215,6 +216,8 @@ pub trait PlayerQueries: Send + Sync {
         &'a self,
         match_id: &'a str,
     ) -> BoxFuture<'a, Result<MatchTimeline, PlayerError>>;
+    /// Deaths before ten minutes on those games (synchronous, no Riot call).
+    fn early_deaths(&self, puuid: &str, ids: &[String]) -> Result<EarlyDeaths, PlayerError>;
 }
 
 pub struct PlayerService<R> {
@@ -225,6 +228,8 @@ pub struct PlayerService<R> {
     performances: Ttl<(String, Option<u32>, u32), PlayerPerformance>,
     /// One timeline request per game at a time.
     timeline_turns: Flights,
+    /// Timelines still to read for the early deaths.
+    early: Arc<EarlyState>,
 }
 
 impl<R: PlayerApi + TimelineApi> PlayerService<R> {
@@ -265,7 +270,13 @@ impl<R: PlayerApi> PlayerService<R> {
             histories: Ttl::new(HISTORY_TTL),
             performances: Ttl::new(PERFORMANCE_TTL),
             timeline_turns: Flights::default(),
+            early: Arc::default(),
         }
+    }
+
+    /// The background reading to run with `run_early_fill`.
+    pub fn early_fill(&self) -> EarlyFill {
+        EarlyFill::new(self.early.clone(), self.repo.clone())
     }
 
     /// One match, from the store or from Riot (then stored). `None` when Riot
@@ -493,6 +504,10 @@ impl<R: PlayerApi + TimelineApi + 'static> PlayerQueries for PlayerService<R> {
         match_id: &'a str,
     ) -> BoxFuture<'a, Result<MatchTimeline, PlayerError>> {
         Box::pin(self.timeline(match_id))
+    }
+
+    fn early_deaths(&self, puuid: &str, ids: &[String]) -> Result<EarlyDeaths, PlayerError> {
+        Ok(self.early.answer(&self.repo, puuid, ids)?)
     }
 }
 

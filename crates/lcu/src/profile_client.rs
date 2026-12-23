@@ -4,8 +4,8 @@
 
 use crate::region;
 use hpl_shared::{
-    HistoryPage, LpHistory, MatchRanks, MatchTimeline, MetPlayers, PlayerProfile, ProfileErrorKind,
-    Region, RiotId, Settings, API_KEY_HEADER,
+    EarlyDeaths, HistoryPage, LpHistory, MatchRanks, MatchTimeline, MetPlayers, PlayerProfile,
+    ProfileErrorKind, Region, RiotId, Settings, API_KEY_HEADER,
 };
 use serde::de::DeserializeOwned;
 use std::sync::{Arc, RwLock};
@@ -215,6 +215,17 @@ impl ProfileClient {
     /// first time anyone opens it).
     pub async fn match_timeline(&self, match_id: &str) -> Result<MatchTimeline, ProfileErrorKind> {
         self.get(&["v1", "match", match_id, "timeline"], "").await
+    }
+
+    /// The player's deaths before ten minutes on those games; `NotFound` on an
+    /// older server.
+    pub async fn early_deaths(
+        &self,
+        puuid: &str,
+        matches: &[String],
+    ) -> Result<EarlyDeaths, ProfileErrorKind> {
+        let query = format!("matches={}", matches.join(","));
+        self.get(&["v1", "early-deaths", puuid], &query).await
     }
 
     /// Current rank of the players of that game; `partial` when some are missing.

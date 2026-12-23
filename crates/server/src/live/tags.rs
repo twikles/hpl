@@ -40,6 +40,8 @@ pub const SHOWN: usize = 3;
 pub const MIN_GAMES: u32 = 5;
 /// « Touriste » : parties connues nécessaires pour l'affirmer.
 pub const TOURIST_HISTORY: u32 = 15;
+/// « Touriste » : parties au plus sur le champion.
+pub const TOURIST_GAMES: u32 = 1;
 /// « Touriste » : une maîtrise au-delà contredit l'étiquette.
 pub const TOURIST_MASTERY: u64 = 30_000;
 pub const STREAK: u32 = 4;
@@ -108,8 +110,8 @@ pub fn history_tags(
         out.push(tag(TagKind::AtHome, on_champion as f32, n));
     }
     if n >= TOURIST_HISTORY
-        && on_champion < MIN_GAMES
-        && mastery_points.is_none_or(|points| points < TOURIST_MASTERY)
+        && on_champion <= TOURIST_GAMES
+        && mastery_points.is_some_and(|points| points < TOURIST_MASTERY)
     {
         out.push(tag(TagKind::Tourist, on_champion as f32, n));
     }
@@ -301,26 +303,27 @@ impl TagState {
 /// Le prochain appel du remplissage.
 enum Next {
     List(String),
-    Game(String),
+    /// La partie à lire, et le joueur pour qui on la lit.
+    Game(String, String),
 }
 
 /// Listes d'abord, puis la partie manquante du joueur dont on sait le moins.
 fn next_call(state: &TagState, repo: &Repo) -> crate::db::Result<Option<Next>> {
     let wanted: Vec<String> = state.wanted().iter().cloned().collect();
-    let mut best: Option<(usize, String)> = None;
+    let mut best: Option<(usize, String, String)> = None;
     for puuid in wanted {
         match state.known(repo, &puuid)? {
             None => return Ok(Some(Next::List(puuid))),
             Some((games, Some(id))) => {
-                if best.as_ref().is_none_or(|(depth, _)| games.len() < *depth) {
-                    best = Some((games.len(), id));
+                if best.as_ref().is_none_or(|(depth, ..)| games.len() < *depth) {
+                    best = Some((games.len(), id, puuid));
                 }
             }
             // Complet : plus rien à lui demander.
             Some((_, None)) => state.wanted().retain(|p| *p != puuid),
         }
     }
-    Ok(best.map(|(_, id)| Next::Game(id)))
+    Ok(best.map(|(_, id, puuid)| Next::Game(id, puuid)))
 }
 
 /// Le remplissage en fond.
@@ -392,10 +395,22 @@ impl TagFill {
                     }
                 }
             }
-            Next::Game(id) => {
+            Next::Game(id, puuid) => {
                 let summary = match riot.match_by_id(&id).await {
                     Ok(body) => parse_match(&body),
                     Err(e) if stops(&e) => return Err(e),
+                    // Passagère (délai, 5xx) : la partie reste à lire, à la
+                    // prochaine question.
+                    Err(e)
+                        if matches!(
+                            e,
+                            RiotError::Net(_) | RiotError::Http { status: 500.., .. }
+                        ) =>
+                    {
+                        tracing::debug!("partie d'un joueur : {}", crate::error_chain(&e));
+                        self.state.wanted().retain(|p| *p != puuid);
+                        return Ok(true);
+                    }
                     Err(e) => {
                         tracing::debug!("partie d'un joueur : {}", crate::error_chain(&e));
                         None

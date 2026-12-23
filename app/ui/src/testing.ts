@@ -79,6 +79,7 @@ export type FakeBridge = Bridge & {
   getMatchTimeline: ReturnType<typeof vi.fn<(matchId: string) => Promise<MatchTimeline>>>;
   getMetPlayers: ReturnType<typeof vi.fn<Bridge["getMetPlayers"]>>;
   getMatchRanks: ReturnType<typeof vi.fn<(matchId: string) => Promise<MatchRanks>>>;
+  getEarlyDeaths: ReturnType<typeof vi.fn<Bridge["getEarlyDeaths"]>>;
   getTierlist: ReturnType<
     typeof vi.fn<(role: string | null, tier: string | null, max: string | null, patch: string | null, offMeta?: boolean, days?: number | null) => Promise<TierListResponse>>
   >;
@@ -241,6 +242,7 @@ export function fakeBridge(
     getMatchTimeline: vi.fn((_matchId: string) => Promise.resolve(sampleTimeline())),
     getMetPlayers: vi.fn(() => Promise.resolve({ players: [], truncated: false })),
     getMatchRanks: vi.fn((_matchId: string) => Promise.resolve(sampleMatchRanks())),
+    getEarlyDeaths: vi.fn(() => Promise.reject("not_found")),
     getHome: vi.fn(() => Promise.resolve(sampleHome())),
     getRotation: vi.fn(() => Promise.resolve(sampleRotation())),
     getPatchChanges: vi.fn(() => Promise.resolve(samplePatchChanges())),
