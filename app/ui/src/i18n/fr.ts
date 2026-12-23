@@ -813,6 +813,7 @@ export const fr = {
   "dash.rank.first": "1er",
   "dash.rank.nth": "{n}e",
   "dash.history": "Voir tout l'historique",
+  "dash.mastery": "Maîtrise {level} · {points} points",
   "dash.champions": "Performance par champion",
   "dash.champions.all": "Tous les champions, dans l'Historique",
   "dash.champions.allShort": "TOUS",

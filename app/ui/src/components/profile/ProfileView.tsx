@@ -14,6 +14,7 @@ import Art from "../home/dash/Art";
 import { QUEUE_LABEL } from "../home/dash/Dashboard";
 import { regionLabel, centeredOf } from "../home/dash/dash-data";
 import { DashChampions, DashLanes } from "../home/dash/DashSide";
+import { useClientMastery } from "../home/dash/useMastery";
 import type { OpenMatch } from "../match/match-data";
 import RoleIcon from "../tierlist/RoleIcon";
 import { championResults, recentMatches, roleResults } from "./dashboard-format";
@@ -58,6 +59,7 @@ interface Props {
 /** Profil d'un joueur, disposé comme le tableau de bord : carte, historique, records et colonne de droite. */
 export default function ProfileView({ profile, catalog, source, note, own, tab, onTab, onSearch, onMatch }: Props) {
   const puuid = profile.puuid;
+  const mastery = useClientMastery(profile.gameName, profile.tagLine, own);
   const bridge = useBridge();
   // Le profil est lu sur la région des réglages.
   const [region, setRegion] = useState<string>();
@@ -244,7 +246,7 @@ export default function ProfileView({ profile, catalog, source, note, own, tab, 
       <div className="pside">
         <RankCard label={t("profile.solo")} entry={profile.solo} index={0} />
         <RankCard label={t("profile.flex")} entry={profile.flex} index={1} />
-        <DashChampions {...data.champions} source={games} catalog={catalog} onAll={() => onTab("champions")} />
+        <DashChampions {...data.champions} source={games} catalog={catalog} mastery={mastery} onAll={() => onTab("champions")} />
         <section className="dbox pwith" aria-label={t("profile.together")}>
           <h2>{t("profile.together")}</h2>
           {data.together.length === 0 ? (
