@@ -32,6 +32,7 @@ import type { MatchSummary } from "./generated/MatchSummary";
 import type { PlayerProfile } from "./generated/PlayerProfile";
 import type { Role } from "./generated/Role";
 import type { Settings } from "./generated/Settings";
+import type { StudioResponse } from "./generated/StudioResponse";
 
 const DDRAGON = "https://ddragon.leagueoflegends.com";
 const VERSION = "26.24.1";
@@ -793,6 +794,20 @@ export const sampleSouls = (): ChampionSouls => ({
     { element: "HEXTECH", taken: { games: 33, wins: 27 }, conceded: null },
   ],
 });
+
+/** Sommes inventées : une ligne sous le minimum. */
+export const sampleStudio = (over: Partial<StudioResponse> = {}): StudioResponse => {
+  const by = over.by ?? "champion";
+  const row = (championId: number | null, tier: "GOLD" | "DIAMOND" | null, games: number, value: number) => ({ championId, tier, games, value, perMinute: null });
+  const rows = by === "champion"
+    ? [row(103, null, 412, 7.4), row(64, null, 233, 6.1), row(412, null, 12, 2.3)]
+    : [row(null, "GOLD", 1200, 6.3), row(null, "DIAMOND", 900, 5.8)];
+  return {
+    metric: "kills", by, role: null, bracket: by === "tier" ? "ALL" : "DIAMOND", bracketMax: null,
+    patch: "26.10", sinceMs: Date.now() - 6 * 86_400_000, minGames: 30, unit: "count", rows,
+    ...over,
+  };
+};
 
 export const sampleSynergies = (): ChampionSynergies => ({
   championId: 103,
