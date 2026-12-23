@@ -482,6 +482,7 @@ fn main() {
             commands::meta::get_live_game,
             commands::meta::get_live_players,
             commands::meta::get_loading_screen,
+            commands::meta::get_live_tags,
             commands::meta::get_friend_game,
             friends::list_friends,
             friends::add_friend,

@@ -4,6 +4,8 @@ import RoleIcon from "../components/tierlist/RoleIcon";
 import EmptyBox from "../components/page/EmptyBox";
 import PageHead from "../components/page/PageHead";
 import PlayerNoteBox from "../components/notes/PlayerNoteBox";
+import PlayerRead from "../components/live/PlayerRead";
+import type { LiveTags } from "../generated/LiveTags";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useBridge } from "../bridge";
 import { BLUE, RED, bansOf, clock, rankText, team } from "../components/live/live-format";
@@ -29,10 +31,12 @@ type Load =
   | { status: "failed"; err: unknown }
   | { status: "ready"; game: LiveGame; details: LiveDetails | null; stale?: boolean };
 
-function Player({ p, details, catalog, onOpen }: { p: LiveParticipant; details: LiveDetails | null; catalog: Catalog | null; onOpen(p: LiveParticipant): void }) {
+function Player({ p, details, tags, catalog, onOpen }: { p: LiveParticipant; details: LiveDetails | null; tags: LiveTags | null; catalog: Catalog | null; onOpen(p: LiveParticipant): void }) {
   const champ = championName(catalog, p.championId, "");
   const img = championImage(catalog, p.championId, "");
   const d = details?.players.find((x) => x.puuid === p.puuid);
+  // Rien sur un joueur masqué ni un bot, quoi que dise le serveur.
+  const read = !p.bot && p.riotId && p.puuid ? tags?.players.find((x) => x.puuid === p.puuid) : undefined;
   const spells = [p.spell1Id, p.spell2Id].map((id) => catalog?.spellNames[id] ?? t("live.unknownSpell")).join(" / ");
   const name = p.riotId ? `${p.riotId.gameName}#${p.riotId.tagLine}` : null;
   return (
@@ -57,6 +61,7 @@ function Player({ p, details, catalog, onOpen }: { p: LiveParticipant; details: 
         )}
         <span className="muted live-spells">{spells}</span>
         {/* Jamais sur un bot ni un joueur masqué (sans Riot ID) : pas de dé-anonymisation. */}
+        {read && <PlayerRead read={read} champion={champ} />}
         {!p.bot && p.riotId && p.puuid && <PlayerNoteBox key={p.puuid} puuid={p.puuid} riotId={p.riotId} />}
       </span>
       {!p.bot && (
@@ -74,7 +79,7 @@ function Player({ p, details, catalog, onOpen }: { p: LiveParticipant; details: 
   );
 }
 
-function Team({ id, game, details, catalog, onOpen }: { id: number; game: LiveGame; details: LiveDetails | null; catalog: Catalog | null; onOpen(p: LiveParticipant): void }) {
+function Team({ id, game, details, tags, catalog, onOpen }: { id: number; game: LiveGame; details: LiveDetails | null; tags: LiveTags | null; catalog: Catalog | null; onOpen(p: LiveParticipant): void }) {
   const label = id === BLUE ? t("match.blueTeam") : t("match.redTeam");
   const bans = bansOf(game.bans, id);
   const rank = (p: LiveParticipant) => ROLE_BUTTONS.findIndex((r) => r.role === p.role);
@@ -86,7 +91,7 @@ function Team({ id, game, details, catalog, onOpen }: { id: number; game: LiveGa
       <h2 className="label">{label}</h2>
       <ul className="live-list">
         {players.map((p) => (
-          <Player key={p.puuid} p={p} details={details} catalog={catalog} onOpen={onOpen} />
+          <Player key={p.puuid} p={p} details={details} tags={tags} catalog={catalog} onOpen={onOpen} />
         ))}
       </ul>
       {bans.length > 0 && (
@@ -103,6 +108,8 @@ export default function Live({ player, catalog, onSearch, onNavigate, onSettings
   const bridge = useBridge();
   const puuid = player.status === "ready" ? player.profile?.puuid : undefined;
   const [load, setLoad] = useState<Load>({ status: "loading" });
+  // Étiquettes : un plus, lu à part ; un échec garde les précédentes.
+  const [tags, setTags] = useState<LiveTags | null>(null);
   // Numéro de la requête en cours : une réponse plus ancienne que la dernière est ignorée.
   const seq = useRef(0);
   const refresh = useCallback(
@@ -118,6 +125,10 @@ export default function Live({ player, catalog, onSearch, onNavigate, onSettings
             return null;
           });
           if (mine !== seq.current) return;
+          bridge.getLiveTags(who).then(
+            (found) => mine === seq.current && setTags(found),
+            (err: unknown) => err !== "not_found" && console.error("get_live_tags", err),
+          );
           // Détails manqués : ceux de la même partie restent à l'écran.
           setLoad((prev) => ({ status: "ready", game, details: details ?? (prev.status === "ready" && prev.game.gameId === game.gameId ? prev.details : null) }));
         })
@@ -200,6 +211,7 @@ export default function Live({ player, catalog, onSearch, onNavigate, onSettings
     );
   } else {
     const { game, details } = load;
+    const read = tags?.gameId === game.gameId ? tags : null;
     body = (
       <>
         <p className="page-note">
@@ -219,8 +231,8 @@ export default function Live({ player, catalog, onSearch, onNavigate, onSettings
         )}
         {game.participants.some((p) => p.role) && <p className="muted live-guess">{t("live.roleGuess")}</p>}
         <div className="live-teams">
-          <Team id={BLUE} game={game} details={details} catalog={catalog} onOpen={open} />
-          <Team id={RED} game={game} details={details} catalog={catalog} onOpen={open} />
+          <Team id={BLUE} game={game} details={details} tags={read} catalog={catalog} onOpen={open} />
+          <Team id={RED} game={game} details={details} tags={read} catalog={catalog} onOpen={open} />
         </div>
       </>
     );

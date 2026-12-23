@@ -6,9 +6,9 @@ use hpl_lcu::{discover_credentials, LcuClient};
 use hpl_shared::{
     Ability, BanSuggestions, ChampionDetails, ChampionPlayers, ChampionRotation, ChampionSouls,
     ChampionStats, ChampionSummary, ChampionSynergies, ChampionTrend, CounterAdvice, DeviceList,
-    DeviceState, DuoResponse, HomeResponse, LadderResponse, LiveDetails, LiveGame, LoadingScreen,
-    MatchupsResponse, ModeChampionStats, ModeTierList, PatchChanges, ProBuilds, ProList,
-    ProfileErrorKind, RankAverages, Role, SeasonImport, SeasonStats, StudioOverview,
+    DeviceState, DuoResponse, HomeResponse, LadderResponse, LiveDetails, LiveGame, LiveTags,
+    LoadingScreen, MatchupsResponse, ModeChampionStats, ModeTierList, PatchChanges, ProBuilds,
+    ProList, ProfileErrorKind, RankAverages, Role, SeasonImport, SeasonStats, StudioOverview,
     StudioResponse, TierListResponse,
 };
 use tauri::State;
@@ -202,6 +202,16 @@ pub async fn get_live_players(
     puuid: String,
 ) -> Result<LiveDetails, ProfileErrorKind> {
     core.meta.live_players(&puuid).await
+}
+
+/// Étiquettes des joueurs de la partie en cours ; `NotFound` hors partie ou
+/// sur un serveur trop ancien.
+#[tauri::command]
+pub async fn get_live_tags(
+    core: State<'_, Core>,
+    puuid: String,
+) -> Result<LiveTags, ProfileErrorKind> {
+    core.meta.live_tags(&puuid).await
 }
 
 /// Rang et bilan des joueurs pendant le chargement ; `NotFound` s'il n'est

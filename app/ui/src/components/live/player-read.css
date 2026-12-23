@@ -1,0 +1,12 @@
+/* Sobre : texte courant, mot clé souligné en pointillés, barres neutres. */
+.read { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 2px 14px; font-size: 12px; line-height: 1.5; }
+.read-text { flex: 1 1 200px; color: var(--text2); }
+.read-term { position: relative; }
+.read-word { color: var(--text); border-bottom: 1px dotted var(--muted); cursor: help; }
+.read-tip { position: absolute; bottom: calc(100% + 6px); left: 0; z-index: 20; visibility: hidden; width: max-content; max-width: 240px; padding: 5px 8px; border: 1px solid var(--line2); border-radius: 6px; background: var(--panel2); color: var(--text); white-space: normal; }
+.read-term:hover .read-tip, .read-word:focus + .read-tip { visibility: visible; }
+.read-form { display: inline-flex; align-items: center; gap: 8px; font-variant-numeric: tabular-nums; }
+.read-bars { display: inline-flex; align-items: flex-end; gap: 2px; height: 12px; }
+.read-bars span { width: 4px; border-radius: 1px; }
+.read-bars .win { height: 12px; background: var(--text2); }
+.read-bars .loss { height: 5px; background: var(--muted); opacity: .6; }
