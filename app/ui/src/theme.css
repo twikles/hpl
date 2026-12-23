@@ -893,6 +893,7 @@ html[data-motion="paused"] *, html[data-motion="paused"] *::before, html[data-mo
 .home-dl div { display: flex; justify-content: space-between; }
 .home-dl dt { color: var(--muted); }
 .home-dl dd { margin: 0; }
+.home-alerts { margin: 8px 0 0; padding: 0 0 0 8px; list-style: none; border-left: 2px solid var(--loss-line); font-size: 12px; color: var(--muted); }
 
 /* ---- Carte du compte ---- */
 .acc { position: relative; margin-top: auto; }
@@ -2177,6 +2178,10 @@ button.gd-name:hover { color: var(--acc); }
 .st-parts { align-self: stretch; display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
 .st-parts label { display: flex; justify-content: space-between; align-items: center; padding: 8px 10px; border: 1px solid var(--line); border-radius: 7px; cursor: pointer; }
 .st-value { font-variant-numeric: tabular-nums; color: var(--text2); }
+.device-banner { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; padding: 8px 16px; background: var(--loss-bg); border-bottom: 1px solid var(--loss-line); font-size: 13px; }
+.device-list { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 6px; font-size: 12px; }
+.device-list li { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+.device-actions { margin-left: auto; display: flex; gap: 6px; }
 .st-confirm { display: flex; flex-wrap: wrap; justify-content: flex-end; align-items: center; gap: 8px; }
 .st-accounts { align-self: stretch; margin: 0; padding: 0; list-style: none; }
 .st-accounts li { display: flex; align-items: center; gap: 10px; padding: 6px 0; }

@@ -36,6 +36,9 @@ fn cfg() -> Config {
         modes_share_percent: 0,
         open_access: false,
         anon: Default::default(),
+        backup_dir: String::new(),
+        backup_keep: 0,
+        device_gate: Default::default(),
     }
 }
 
@@ -360,4 +363,31 @@ async fn season_match_ids_are_paged_from_the_start_time_over_every_queue() {
     );
     let sent = server.received_requests().await.unwrap();
     assert!(!sent[0].url.query().unwrap().contains("queue"));
+}
+
+#[tokio::test]
+async fn a_refused_key_is_remembered_until_riot_accepts_it_again() {
+    let server = MockServer::start().await;
+    Mock::given(method("GET"))
+        .respond_with(ResponseTemplate::new(403))
+        .up_to_n_times(1)
+        .mount(&server)
+        .await;
+    Mock::given(method("GET"))
+        .respond_with(ResponseTemplate::new(404))
+        .up_to_n_times(1)
+        .mount(&server)
+        .await;
+    Mock::given(method("GET"))
+        .respond_with(ResponseTemplate::new(200).set_body_json(serde_json::json!([])))
+        .mount(&server)
+        .await;
+    let (c, limiter) = client(&server);
+    assert_eq!(limiter.key_refused_since(), None);
+    assert!(c.match_ids("p", 0).await.is_err());
+    assert!(limiter.key_refused_since().is_some());
+    assert!(c.match_ids("p", 0).await.is_err());
+    assert!(limiter.key_refused_since().is_some());
+    c.match_ids("p", 0).await.unwrap();
+    assert_eq!(limiter.key_refused_since(), None);
 }

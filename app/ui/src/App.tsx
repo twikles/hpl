@@ -1,3 +1,4 @@
+import DeviceBanner from "./components/devices/DeviceBanner";
 import { t } from "./i18n";
 import type { Role } from "./generated/Role";
 import { useEffect, useMemo, useRef, useState } from "react";
@@ -311,6 +312,12 @@ function Shell({ initialTab, activity }: { initialTab: Tab; activity: Activity }
         />
       </Header>
       <UpdateBanner />
+      <DeviceBanner
+        onApproved={() => {
+          bridge.expire?.();
+          setReloads((n) => n + 1);
+        }}
+      />
       <FullscreenWarning />
       <div className="body" ref={body}>
         <Sidebar

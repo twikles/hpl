@@ -39,13 +39,20 @@ pub fn source(headers: &HeaderMap) -> Option<String> {
 /// Compteur par source sur des fenêtres d'une minute.
 pub struct Window {
     max: u32,
+    span: Duration,
     sources: Mutex<HashMap<String, (Instant, u32)>>,
 }
 
 impl Window {
     pub fn new(max: u32) -> Self {
+        Self::over(max, WINDOW)
+    }
+
+    /// At most `max` per source in each window of `span`.
+    pub fn over(max: u32, span: Duration) -> Self {
         Self {
             max,
+            span,
             sources: Mutex::default(),
         }
     }
@@ -58,19 +65,19 @@ impl Window {
     pub fn blocked(&self, source: &str, now: Instant) -> bool {
         let map = self.sources.lock().unwrap_or_else(|e| e.into_inner());
         map.get(source)
-            .is_some_and(|(start, n)| *n >= self.max && now.duration_since(*start) < WINDOW)
+            .is_some_and(|(start, n)| *n >= self.max && now.duration_since(*start) < self.span)
     }
 
     pub fn record(&self, source: &str, now: Instant) {
         let mut map = self.sources.lock().unwrap_or_else(|e| e.into_inner());
         if map.len() >= MAX_SOURCES {
-            map.retain(|_, (start, _)| now.duration_since(*start) < WINDOW);
+            map.retain(|_, (start, _)| now.duration_since(*start) < self.span);
             if map.len() >= MAX_SOURCES {
                 map.clear();
             }
         }
         let entry = map.entry(source.to_string()).or_insert((now, 0));
-        if now.duration_since(entry.0) >= WINDOW {
+        if now.duration_since(entry.0) >= self.span {
             *entry = (now, 0);
         }
         entry.1 = entry.1.saturating_add(1);

@@ -59,6 +59,7 @@ impl StatsClient {
         connect_timeout: Duration,
     ) -> Self {
         let http = reqwest::Client::builder()
+            .default_headers(crate::device::headers())
             .timeout(timeout)
             .connect_timeout(connect_timeout)
             .build()

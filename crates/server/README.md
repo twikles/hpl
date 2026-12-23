@@ -128,7 +128,49 @@ Une clé développeur Riot expire au bout de 24 h. Quand elle expire, `/v1/meta`
 
 ## Où sont les données
 
-La base SQLite est dans `crates/server/data/hpl.db` (volume `./data` monté sur `/data` dans le conteneur). Pour sauvegarder, arrêter le serveur puis copier ce dossier en entier (la base est en mode WAL : des écritures récentes peuvent être dans `hpl.db-wal`, à côté de `hpl.db`) ; pour repartir de zéro, arrêter le conteneur et le supprimer.
+La base SQLite est dans `crates/server/data/hpl.db` (volume `./data` monté sur `/data` dans le conteneur) ; la Corée a la sienne, `hpl-kr.db`, à côté. Pour repartir de zéro, arrêter le conteneur et supprimer le dossier.
+
+## Sauvegardes
+
+Le serveur sauvegarde lui-même chaque base une fois par jour, sans s'arrêter (sauvegarde SQLite en ligne), dans `backups/` à côté de la base (`hpl-AAAAMMJJ-HHMMSS.db`, heure UTC). Chaque copie est vérifiée (`quick_check`) avant d'être gardée ; le dossier et les fichiers ne sont lisibles que par le serveur. Rien n'est écrit s'il resterait moins de 2 Gio libres.
+
+| Variable | Défaut | Rôle |
+|---|---|---|
+| `BACKUP_DIR` | `backups` à côté de `DB_PATH` | Dossier des copies, des deux régions. |
+| `BACKUP_KEEP` | `7` | Copies gardées par base (`0` = aucune sauvegarde). |
+
+**Restaurer** : arrêter le serveur, mettre la copie à la place de la base, supprimer les fichiers `-wal` et `-shm` de l'ancienne, redémarrer. `forget` et `purge-all` suppriment aussi les sauvegardes (un effacement doit atteindre les copies) ; le serveur en refait une à son démarrage. Ces copies sont sur le même disque que la base : elles ne protègent pas d'une panne du disque.
+
+## Surveillance
+
+Le serveur signale dans ses logs (`alerte : …` puis `terminé : …`) : collecte sans rien de neuf depuis 30 minutes, clé Riot refusée, moins de 5 Gio libres, sauvegarde ratée. `GET /v1/status` en donne le détail ; il exige une clé d'accès, même avec `OPEN_ACCESS=true`. L'application affiche ces alertes dans la carte « Serveur » de l'accueil (les codes seulement, champ `crawler.alerts` de `/v1/home` et `/v1/meta`). Aucun service externe.
+
+## Appareils approuvés
+
+`DEVICE_GATE` limite le serveur aux appareils approuvés, sans rien à saisir : chaque application crée un secret au premier lancement (fichier `device-id` de son dossier) et le joint à ses demandes ; le serveur n'en garde que l'empreinte SHA-256, dont les 12 premiers caractères font le « code » de l'appareil.
+
+| Valeur | Effet |
+|---|---|
+| `off` (défaut) | Rien n'est enregistré ni refusé. |
+| `observe` | Les appareils sont enregistrés « en attente », rien n'est refusé. |
+| `enforce` | Avec `OPEN_ACCESS=true` : sans clé d'accès, seuls les appareils approuvés passent sur `/v1`. |
+
+`/health` reste public. Une clé d'accès valide (`ACCESS_KEYS`) passe toujours, sauf sur un appareil révoqué. En `enforce`, une application trop ancienne pour se présenter est refusée (`401 device_required`) : elle reste capable de se mettre à jour. Inscriptions : 5 nouvelles par heure et par adresse, 30 par jour, 50 en attente au plus (une attente non revue depuis un jour laisse sa place).
+
+**Activer, sans risque de se retrouver dehors** :
+
+1. `DEVICE_GATE=observe`, redémarrer, mettre à jour les applications et les ouvrir une fois.
+2. Sur le serveur (le service reste en marche), désigner l'appareil administrateur ; son code est dans Réglages, « Appareils » :
+
+   ```sh
+   hpl-server device list
+   hpl-server device admin <code>
+   ```
+
+3. Dans l'application administrateur (Réglages, « Appareils »), approuver les autres. La ligne « demandes d'applis trop anciennes » doit rester à zéro après le redémarrage.
+4. `DEVICE_GATE=enforce`, redémarrer.
+
+Revenir en arrière : `DEVICE_GATE=off` et redémarrer. En secours : `hpl-server device approve|revoke <code>`.
 
 ## Dépannage
 

@@ -11,6 +11,7 @@ use serde::de::DeserializeOwned;
 mod averages_rows;
 mod crawl;
 mod crawl_stats;
+mod devices;
 mod forget;
 mod ladder;
 mod lp;
@@ -35,6 +36,7 @@ mod totals_tests;
 mod work_tests;
 
 pub use averages_rows::AverageSums;
+pub use devices::{Device, MAX_PENDING};
 pub use forget::ForgetReport;
 pub use ladder::{LadderGames, LadderName, LadderRow};
 pub use matchups_rows::{CounterCount, DuelCount};

@@ -5,13 +5,34 @@ use hpl_lcu::counters::{advice, pickable_champions};
 use hpl_lcu::{discover_credentials, LcuClient};
 use hpl_shared::{
     Ability, BanSuggestions, ChampionDetails, ChampionPlayers, ChampionRotation, ChampionSouls,
-    ChampionStats, ChampionSummary, ChampionSynergies, ChampionTrend, CounterAdvice, DuoResponse,
-    HomeResponse, LadderResponse, LiveDetails, LiveGame, LoadingScreen, MatchupsResponse,
-    ModeChampionStats, ModeTierList, PatchChanges, ProBuilds, ProList, ProfileErrorKind,
-    RankAverages, Role, SeasonImport, SeasonStats, StudioOverview, StudioResponse,
-    TierListResponse,
+    ChampionStats, ChampionSummary, ChampionSynergies, ChampionTrend, CounterAdvice, DeviceList,
+    DeviceState, DuoResponse, HomeResponse, LadderResponse, LiveDetails, LiveGame, LoadingScreen,
+    MatchupsResponse, ModeChampionStats, ModeTierList, PatchChanges, ProBuilds, ProList,
+    ProfileErrorKind, RankAverages, Role, SeasonImport, SeasonStats, StudioOverview,
+    StudioResponse, TierListResponse,
 };
 use tauri::State;
+
+/// Où en est ce PC avec le contrôle des appareils du serveur.
+#[tauri::command]
+pub async fn get_device_state(core: State<'_, Core>) -> Result<DeviceState, ProfileErrorKind> {
+    core.meta.device().await
+}
+
+/// Les appareils connus ; refusé hors de l'appareil administrateur.
+#[tauri::command]
+pub async fn get_devices(core: State<'_, Core>) -> Result<DeviceList, ProfileErrorKind> {
+    core.meta.devices().await
+}
+
+#[tauri::command]
+pub async fn set_device_approval(
+    core: State<'_, Core>,
+    code: String,
+    approve: bool,
+) -> Result<DeviceList, ProfileErrorKind> {
+    core.meta.set_device(&code, approve).await
+}
 
 /// Tout l'accueil en un appel. `tier` : tranche (`GOLD`, `ALL`…), `max` :
 /// palier maximum inclus ; absents = valeurs par défaut du serveur.
