@@ -179,7 +179,16 @@ impl Repo {
         Ok(())
     }
 
-    /// Stores a podium player's profile icon (the name row must exist).
+    /// Remembers that the icon was asked for, keeping the known one.
+    pub fn mark_ladder_icon_tried(&self, puuid: &str, now: i64) -> Result<()> {
+        self.lock().execute(
+            "UPDATE ladder_names SET icon_at = ?2 WHERE puuid = ?1",
+            params![puuid, now],
+        )?;
+        Ok(())
+    }
+
+    /// Stores a player's profile icon (the name row must exist).
     pub fn save_ladder_icon(&self, puuid: &str, icon_id: u32, now: i64) -> Result<()> {
         self.lock().execute(
             "UPDATE ladder_names SET profile_icon_id = ?2, icon_at = ?3 WHERE puuid = ?1",
