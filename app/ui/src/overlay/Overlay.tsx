@@ -63,21 +63,9 @@ function Objectives({ objectives }: { objectives: OverlayObjective[] }) {
       <ul className="ov-objectives">
         {running.map((o) => (
           <li key={o.kind} className={o.ally ? "ov-ally" : "ov-enemy"}>
-            <div className="ov-objective">
             <span>{t(o.kind === "baron" ? "overlay.baron" : "overlay.elder")}</span>
             <span className="ov-team">{t(o.ally ? "overlay.ally" : "overlay.enemy")}</span>
             <strong>{clock(o.remainingS - elapsed)}</strong>
-            </div>
-            <ul className="ov-holders">
-              {o.players.map((p) => (
-                <li key={p.name} className={p.has ? undefined : "ov-lost"}>
-                  <GameIcon src={p.icon} className="ov-face" fallback={<span className="ov-face" />} />
-                  <span className="sr-only">
-                    {p.name} : {t(p.has ? "overlay.hasBuff" : "overlay.noBuff")}
-                  </span>
-                </li>
-              ))}
-            </ul>
           </li>
         ))}
       </ul>

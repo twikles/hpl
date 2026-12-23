@@ -42,19 +42,8 @@ pub enum ObjectiveKind {
     Elder,
 }
 
-/// Un joueur de l'équipe qui a pris l'objectif.
-#[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Eq, TS)]
-#[serde(rename_all = "camelCase")]
-#[ts(export, export_to = "../../../app/ui/src/generated/")]
-pub struct OverlayHolder {
-    pub name: String,
-    pub icon: String,
-    /// `false` : mort à la prise, ou mort depuis.
-    pub has: bool,
-}
-
 /// Effet d'un objectif épique encore actif.
-#[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Eq, TS)]
+#[derive(Serialize, Deserialize, Clone, Copy, Debug, PartialEq, Eq, TS)]
 #[serde(rename_all = "camelCase")]
 #[ts(export, export_to = "../../../app/ui/src/generated/")]
 pub struct OverlayObjective {
@@ -62,7 +51,6 @@ pub struct OverlayObjective {
     /// Pris par l'équipe du joueur.
     pub ally: bool,
     pub remaining_s: u32,
-    pub players: Vec<OverlayHolder>,
 }
 
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Eq, Default, TS)]
