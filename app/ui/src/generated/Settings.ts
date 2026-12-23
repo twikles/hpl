@@ -4,6 +4,7 @@ import type { ChampionPool } from "./ChampionPool";
 import type { FlashKey } from "./FlashKey";
 import type { Language } from "./Language";
 import type { LinkedAccount } from "./LinkedAccount";
+import type { OverlayPosition } from "./OverlayPosition";
 import type { RiotId } from "./RiotId";
 
 export type Settings = { serverUrl: string, accessKey: string, autoImport: boolean, flashKey: FlashKey, launchAtStartup: boolean, 
@@ -34,6 +35,20 @@ importItems: boolean,
  * est cachée. Absent des réglages anciens (= oui).
  */
 notifications: boolean, 
+/**
+ * Choix une par une, sous l'interrupteur `notifications`. Absents des
+ * réglages anciens (= oui).
+ */
+notifyReadyCheck: boolean, notifyImportDone: boolean, notifyImportFailed: boolean, 
+/**
+ * Coin haut gauche de l'overlay, en pixels logiques ; absent : bord droit.
+ * Modifié par le mode déplacement, jamais par l'écran Réglages.
+ */
+overlayPosition: OverlayPosition | null, 
+/**
+ * Taille de l'overlay en % (0 = 100 %).
+ */
+overlayScale: number, 
 /**
  * Comptes liés (locaux). Absent des réglages anciens : voir
  * [`Settings::migrate_accounts`]. Modifiés par les commandes de comptes,

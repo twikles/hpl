@@ -4,7 +4,9 @@
 //! partie à la place du joueur.
 
 use crate::{Core, MAIN_WINDOW};
-use hpl_shared::{AppState, GameflowPhase, ImportResult, Language, NativeText, PartResult};
+use hpl_shared::{
+    AppState, GameflowPhase, ImportResult, Language, NativeText, NotificationKind, PartResult,
+};
 use tauri::{AppHandle, Manager};
 use tauri_plugin_notification::NotificationExt;
 
@@ -17,6 +19,15 @@ pub enum Notice {
 }
 
 impl Notice {
+    /// Le choix des réglages qui la coupe.
+    fn kind(self) -> NotificationKind {
+        match self {
+            Notice::ReadyCheck => NotificationKind::ReadyCheck,
+            Notice::ImportDone => NotificationKind::ImportDone,
+            Notice::ImportPartial => NotificationKind::ImportFailed,
+        }
+    }
+
     fn text(self, language: Language) -> (&'static str, &'static str) {
         let (title, body) = match self {
             Notice::ReadyCheck => (NativeText::ReadyTitle, NativeText::ReadyBody),
@@ -83,11 +94,11 @@ pub fn spawn(app: AppHandle) {
         let mut prev = rx.borrow_and_update().clone();
         while rx.changed().await.is_ok() {
             let next = rx.borrow_and_update().clone();
-            let (enabled, language) = {
-                let s = settings.read().unwrap_or_else(|e| e.into_inner());
-                (s.notifications, s.language)
-            };
-            for notice in notices(&prev, &next, enabled, window_active(&app)) {
+            // Copie : aucun verrou gardé pendant l'affichage.
+            let choice = settings.read().unwrap_or_else(|e| e.into_inner()).clone();
+            let language = choice.language;
+            let due = notices(&prev, &next, choice.notifications, window_active(&app));
+            for notice in due.into_iter().filter(|n| choice.notifies(n.kind())) {
                 let (title, body) = notice.text(language);
                 if let Err(e) = app.notification().builder().title(title).body(body).show() {
                     tracing::warn!("notification impossible : {e}");
