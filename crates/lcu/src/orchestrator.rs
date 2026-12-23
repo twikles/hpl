@@ -607,6 +607,8 @@ where
             return;
         }
         self.target = target;
+        // « Importer » en attente visait ce qui était affiché.
+        self.import_now_queued = false;
         self.fetched_bracket = None;
         self.rank_wait_until = None;
         self.generation += 1;
@@ -2289,5 +2291,23 @@ mod tests {
                 (103, Role::Mid)
             ]
         );
+    }
+
+    /// « Importer » en attente ne part pas sur le champion suivant.
+    #[tokio::test(start_paused = true)]
+    async fn a_queued_import_is_dropped_with_its_champion() {
+        let h = H::new(false);
+        h.rec.delay_ms.store(3000, Ordering::SeqCst);
+        h.connect().await;
+        h.session(103, true).await;
+        sleep_ms(1000).await;
+        h.command(Command::ImportNow).await;
+        sleep_ms(100).await;
+        h.command(Command::ImportNow).await;
+        sleep_ms(100).await;
+        h.session(61, false).await;
+        sleep_ms(8000).await;
+        let got: Vec<u32> = h.rec.imports().iter().map(|i| i.0).collect();
+        assert_eq!(got, vec![103]);
     }
 }
