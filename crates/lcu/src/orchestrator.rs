@@ -255,6 +255,7 @@ fn initial_state(bracket: TierRange) -> AppState {
         draft: None,
         build_choice: BuildChoice::default(),
         off_rift: None,
+        imported_build: None,
     }
 }
 
@@ -486,6 +487,7 @@ where
                 if self.app.lcu != LcuState::ChampSelect {
                     // A new champ select: the rank may have changed since.
                     self.read_own_tier();
+                    self.app.imported_build = None;
                 }
                 self.app.lcu = LcuState::ChampSelect;
                 self.session = Some(session);
@@ -920,6 +922,7 @@ where
             return;
         };
         self.imported = Some(key);
+        self.app.imported_build = stats.clone();
         let name = self.data.known_champion_name(champion);
         let settings = self.settings();
         let (flash, parts) = (settings.flash_key, settings.import_parts());
@@ -2565,5 +2568,28 @@ mod tests {
         let state = h.now();
         assert!(!state.loading);
         assert_eq!(state.off_rift.map(|o| o.mode), Some(OffRiftMode::Arena));
+    }
+
+    /// The overlay reads it in game, once the champion select is gone.
+    #[tokio::test(start_paused = true)]
+    async fn the_imported_build_stays_until_the_next_champion_select() {
+        let h = H::new(false);
+        *h.stats.variants.lock().unwrap() = true;
+        h.connect().await;
+        h.session(103, true).await;
+        sleep_ms(1000).await;
+        h.command(Command::ChooseBuild(BuildChoice { runes: 1, core: 1 }))
+            .await;
+        h.command(Command::ImportNow).await;
+        sleep_ms(1000).await;
+        h.send(LcuEvent::Session(None)).await;
+        h.send(LcuEvent::Disconnected).await;
+        sleep_ms(100).await;
+        let kept = h.now().imported_build.expect("kept for the game");
+        assert_eq!(kept.core_items.value, vec![3089, 4645, 3020]);
+        h.connect().await;
+        h.session(61, false).await;
+        sleep_ms(100).await;
+        assert_eq!(h.now().imported_build, None);
     }
 }
