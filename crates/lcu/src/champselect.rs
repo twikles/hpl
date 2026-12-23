@@ -76,6 +76,65 @@ fn bans_of(session: &Value) -> Option<Vec<u32>> {
     (!bans.is_empty()).then_some(bans)
 }
 
+/// Bans a side holds at most.
+const SIDE_BANS: usize = 5;
+
+/// `(mine, theirs)`, each in the client's order: the list of the side, then
+/// its completed ban actions not listed yet. The side of an action is its
+/// `actorCellId`, else `isAllyAction`; unknown, it is left out.
+fn team_bans(session: &Value) -> (Option<Vec<u32>>, Option<Vec<u32>>) {
+    let cells = |team: &str| -> Vec<i64> {
+        session
+            .get(team)
+            .and_then(Value::as_array)
+            .into_iter()
+            .flatten()
+            .filter_map(|p| p.get("cellId").and_then(Value::as_i64))
+            .collect()
+    };
+    let (mine, theirs) = (cells("myTeam"), cells("theirTeam"));
+    let ally_action = |a: &Value| {
+        let cell = a.get("actorCellId").and_then(Value::as_i64);
+        match cell {
+            Some(c) if mine.contains(&c) => Some(true),
+            Some(c) if theirs.contains(&c) => Some(false),
+            _ => a.get("isAllyAction").and_then(Value::as_bool),
+        }
+    };
+    let side = |list: &str, ally: bool| {
+        let listed = session
+            .get("bans")
+            .and_then(|b| b.get(list))
+            .and_then(Value::as_array)
+            .into_iter()
+            .flatten()
+            .map(Value::as_u64);
+        let acted = session
+            .get("actions")
+            .and_then(Value::as_array)
+            .into_iter()
+            .flatten()
+            .filter_map(Value::as_array)
+            .flatten()
+            .filter(|a| {
+                a.get("type").and_then(Value::as_str) == Some("ban")
+                    && a.get("completed").and_then(Value::as_bool) == Some(true)
+                    && ally_action(a) == Some(ally)
+            })
+            .map(|a| a.get("championId").and_then(Value::as_u64));
+        let mut bans: Vec<u32> = Vec::new();
+        for id in listed.chain(acted).flatten() {
+            if let Ok(id) = u32::try_from(id) {
+                if id != 0 && !bans.contains(&id) && bans.len() < SIDE_BANS {
+                    bans.push(id);
+                }
+            }
+        }
+        (!bans.is_empty()).then_some(bans)
+    };
+    (side("myTeamBans", true), side("theirTeamBans", false))
+}
+
 /// An action of the local player is in progress (ban or pick).
 fn my_turn(session: &Value, me: Option<i64>) -> Option<bool> {
     let me = me?;
@@ -151,12 +210,13 @@ pub fn derive_draft(session: &Value) -> Draft {
             .filter(|v| *v >= 0.0)
             .map(|v| v as u64)
     };
+    let (ally_bans, enemy_bans) = team_bans(session);
     Draft {
         allies: team("myTeam"),
         enemies: team("theirTeam"),
         bans: bans_of(session),
-        ally_bans: None,
-        enemy_bans: None,
+        ally_bans,
+        enemy_bans,
         my_turn: my_turn(session, me),
         phase: session
             .get("timer")
@@ -391,5 +451,44 @@ mod tests {
         assert_eq!(derive_draft(&session(1, true)).my_turn, Some(true));
         assert_eq!(derive_draft(&session(1, false)).my_turn, None);
         assert_eq!(derive_draft(&session(2, true)).my_turn, None);
+    }
+
+    /// Field names from the community LCU schema; no real capture.
+    #[test]
+    fn bans_are_split_by_team_in_the_client_order() {
+        let session = json!({
+            "localPlayerCellId": 0,
+            "myTeam": [{"cellId": 0}, {"cellId": 1}],
+            "theirTeam": [{"cellId": 5}, {"cellId": 6}],
+            "bans": {"myTeamBans": [103], "theirTeamBans": [238, -1], "numBans": 10},
+            "actions": [[
+                {"type": "ban", "actorCellId": 0, "championId": 103, "completed": true},
+                {"type": "ban", "actorCellId": 6, "championId": 103, "completed": true},
+                {"type": "ban", "actorCellId": 1, "championId": 64, "completed": true},
+                {"type": "ban", "actorCellId": 5, "championId": 55, "completed": false},
+                {"type": "ban", "actorCellId": 5, "championId": 0, "completed": true},
+                {"type": "pick", "actorCellId": 1, "championId": 22, "completed": true}
+            ]]
+        });
+        let draft = derive_draft(&session);
+        assert_eq!(draft.ally_bans, Some(vec![103, 64]));
+        // The same champion banned by both sides shows on both.
+        assert_eq!(draft.enemy_bans, Some(vec![238, 103]));
+        assert_eq!(draft.bans, Some(vec![103, 238, 64]));
+    }
+
+    #[test]
+    fn a_side_holds_five_bans_at_most_and_none_is_absent() {
+        let session = json!({"bans": {"myTeamBans": [1, 2, 3, 4, 5, 6], "theirTeamBans": []}});
+        let draft = derive_draft(&session);
+        assert_eq!(draft.ally_bans, Some(vec![1, 2, 3, 4, 5]));
+        assert_eq!(draft.enemy_bans, None);
+        // A ban action of an unknown cell is put on the side the client names.
+        let session = json!({"actions": [[
+            {"type": "ban", "actorCellId": 7, "championId": 9, "completed": true, "isAllyAction": false},
+            {"type": "ban", "actorCellId": 8, "championId": 10, "completed": true}
+        ]]});
+        let draft = derive_draft(&session);
+        assert_eq!((draft.ally_bans, draft.enemy_bans), (None, Some(vec![9])));
     }
 }
