@@ -1,6 +1,9 @@
 //! HTTP client for the user's hpl-server (`GET /v1/stats/{championId}?role=&tier=&max=`).
 
-use hpl_shared::{ChampionStats, Role, Settings, StatsErrorKind, TierRange, API_KEY_HEADER};
+use crate::region;
+use hpl_shared::{
+    ChampionStats, Region, Role, Settings, StatsErrorKind, TierRange, API_KEY_HEADER,
+};
 use std::future::Future;
 use std::sync::{Arc, RwLock};
 use std::time::Duration;
@@ -55,9 +58,13 @@ impl StatsClient {
         Self { http, settings }
     }
 
-    fn snapshot(&self) -> (String, String) {
+    fn snapshot(&self) -> (String, String, Region) {
         let s = self.settings.read().unwrap_or_else(|e| e.into_inner());
-        (normalize_server_url(&s.server_url), s.access_key.clone())
+        (
+            normalize_server_url(&s.server_url),
+            s.access_key.clone(),
+            s.region,
+        )
     }
 }
 
@@ -101,7 +108,7 @@ impl StatsSource for StatsClient {
         role: Option<Role>,
         bracket: TierRange,
     ) -> Result<ChampionStats, StatsError> {
-        let (base, key) = self.snapshot();
+        let (base, key, region) = self.snapshot();
         let mut req = self.http.get(format!("{base}/v1/stats/{champion_id}"));
         if let Some(role) = role {
             req = req.query(&[("role", role)]);
@@ -111,6 +118,9 @@ impl StatsSource for StatsClient {
         // `bracket` and above, which `bracketMax` (absent) then reflects.
         if let Some(max) = bracket.max {
             req = req.query(&[("max", max.as_riot())]);
+        }
+        if region != Region::Euw {
+            req = req.query(&[("region", region.param())]);
         }
         if !key.is_empty() {
             req = req.header(API_KEY_HEADER, key);
@@ -122,6 +132,9 @@ impl StatsSource for StatsClient {
             StatsError(StatsErrorKind::Unreachable)
         })?;
         let status = resp.status();
+        if !region::honoured(region, status, resp.headers()) {
+            return Err(StatsError(StatsErrorKind::Server));
+        }
         if !status.is_success() {
             // A body that cannot be read is treated as empty (not no_data).
             let body = resp.text().await.unwrap_or_default();

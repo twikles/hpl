@@ -43,6 +43,18 @@ describe("réponses du serveur gardées", () => {
     expect(again.peek?.("getTierlist", "top", "DIAMOND", null, null)).toBeUndefined();
   });
 
+  it("changer de région ne montre pas les réponses de l'autre", async () => {
+    const { base, make } = setup();
+    const bridge = make();
+    await bridge.getTierlist(...tiers);
+    const kr = sampleSettings({ serverUrl: "https://a.example", accessKey: KEY, region: "kr" });
+    base.getSettings.mockResolvedValue(kr);
+    await bridge.setSettings(kr);
+    expect(bridge.peek?.("getTierlist", ...tiers)).toBeUndefined();
+    await bridge.getTierlist(...tiers);
+    expect(base.getTierlist).toHaveBeenCalledTimes(2);
+  });
+
   it("un autre serveur ne voit pas les réponses du premier", async () => {
     const { base, make } = setup();
     const bridge = make();

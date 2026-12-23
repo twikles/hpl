@@ -2,7 +2,7 @@
 
 use std::path::PathBuf;
 
-use hpl_shared::{ChampionStats, Role, TierRange};
+use hpl_shared::{ChampionStats, Region, Role, TierRange};
 use serde::{Deserialize, Serialize};
 
 /// Builds gardés ; au-delà, le plus ancien part.
@@ -21,8 +21,16 @@ pub struct StatsCache {
     entries: Vec<Entry>,
 }
 
-fn key(champion: u32, role: Option<Role>, bracket: TierRange) -> String {
-    format!("{champion}:{role:?}:{:?}:{:?}", bracket.min, bracket.max)
+fn key(region: Region, champion: u32, role: Option<Role>, bracket: TierRange) -> String {
+    // EUW keys are the ones written before regions: the kept builds still serve.
+    let region = match region {
+        Region::Euw => "",
+        Region::Kr => "kr:",
+    };
+    format!(
+        "{region}{champion}:{role:?}:{:?}:{:?}",
+        bracket.min, bracket.max
+    )
 }
 
 impl StatsCache {
@@ -38,19 +46,26 @@ impl StatsCache {
 
     pub fn get(
         &self,
+        region: Region,
         champion: u32,
         role: Option<Role>,
         bracket: TierRange,
     ) -> Option<ChampionStats> {
-        let key = key(champion, role, bracket);
+        let key = key(region, champion, role, bracket);
         self.entries
             .iter()
             .find(|e| e.key == key)
             .map(|e| e.stats.clone())
     }
 
-    pub fn put(&mut self, role: Option<Role>, bracket: TierRange, stats: &ChampionStats) {
-        let key = key(stats.champion_id, role, bracket);
+    pub fn put(
+        &mut self,
+        region: Region,
+        role: Option<Role>,
+        bracket: TierRange,
+        stats: &ChampionStats,
+    ) {
+        let key = key(region, stats.champion_id, role, bracket);
         self.entries.retain(|e| e.key != key);
         self.entries.push(Entry {
             key,
@@ -82,18 +97,30 @@ mod tests {
         std::fs::write(&path, b"not json").unwrap();
         let mut cache = StatsCache::open(Some(path.clone()));
         let bracket: TierRange = Bracket::Gold.into();
-        assert!(cache.get(103, None, bracket).is_none());
+        assert!(cache.get(Region::Euw, 103, None, bracket).is_none());
         let stats: ChampionStats =
             serde_json::from_str(include_str!("../tests/fixtures/build.json")).unwrap();
-        cache.put(None, bracket, &stats);
+        cache.put(Region::Euw, None, bracket, &stats);
         let again = StatsCache::open(Some(path));
         assert_eq!(
-            again.get(stats.champion_id, None, bracket),
+            again.get(Region::Euw, stats.champion_id, None, bracket),
             Some(stats.clone())
         );
         assert!(again
-            .get(stats.champion_id, Some(Role::Top), bracket)
+            .get(Region::Euw, stats.champion_id, Some(Role::Top), bracket)
             .is_none());
         std::fs::remove_dir_all(dir).unwrap();
+    }
+
+    #[test]
+    fn each_region_keeps_its_own_builds() {
+        let mut cache = StatsCache::open(None);
+        let bracket: TierRange = Bracket::Gold.into();
+        let stats: ChampionStats =
+            serde_json::from_str(include_str!("../tests/fixtures/build.json")).unwrap();
+        cache.put(Region::Kr, None, bracket, &stats);
+        let id = stats.champion_id;
+        assert!(cache.get(Region::Euw, id, None, bracket).is_none());
+        assert_eq!(cache.get(Region::Kr, id, None, bracket), Some(stats));
     }
 }

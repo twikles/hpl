@@ -22,6 +22,7 @@ pub fn get_settings(core: State<'_, Core>) -> Settings {
 fn needs_refresh(old: &Settings, new: &Settings) -> bool {
     old.server_url != new.server_url
         || old.access_key != new.access_key
+        || old.region != new.region
         || old.stats_bracket != new.stats_bracket
 }
 
@@ -240,6 +241,10 @@ mod tests {
             &other(|s| s.server_url = "http://nas".into())
         ));
         assert!(needs_refresh(&old, &other(|s| s.access_key = "k".into())));
+        assert!(needs_refresh(
+            &old,
+            &other(|s| s.region = hpl_shared::Region::Kr)
+        ));
         assert!(needs_refresh(
             &old,
             &other(|s| s.stats_bracket = Some(hpl_shared::Bracket::Gold))
