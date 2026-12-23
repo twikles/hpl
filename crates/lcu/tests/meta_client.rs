@@ -5,6 +5,7 @@ use hpl_shared::{
     Bracket, HomeResponse, ProfileErrorKind, SeasonImportState, Settings, TierListResponse,
     API_KEY_HEADER,
 };
+use serde_json::json;
 use std::sync::{Arc, RwLock};
 use wiremock::matchers::{header, method, path, query_param};
 use wiremock::{Mock, MockServer, ResponseTemplate};
@@ -553,4 +554,30 @@ async fn details_synergies_duo_and_off_meta_reach_their_routes() {
         c.duo("mid", "mid", None, None, None).await.unwrap_err(),
         ProfileErrorKind::InvalidRiotId
     );
+}
+
+#[tokio::test]
+async fn counters_ask_for_the_opponent_role_and_range() {
+    let server = MockServer::start().await;
+    let body = json!({
+        "championId": 14, "role": "top", "bracket": "GOLD", "bracketMax": null,
+        "patch": "26.10", "previousPatch": null,
+        "duels": [{"championId": 24, "games": 60, "wins": 40,
+                   "winRate": 0.6666, "step": "allRanks"}]
+    });
+    Mock::given(method("GET"))
+        .and(path("/v1/champion/14/counters"))
+        .and(query_param("role", "top"))
+        .and(query_param("tier", "GOLD"))
+        .respond_with(ResponseTemplate::new(200).set_body_json(body))
+        .expect(1)
+        .mount(&server)
+        .await;
+    let c = client(&server.uri(), "");
+    let got = c
+        .champion_counters(14, "top", Some("GOLD"), None)
+        .await
+        .unwrap();
+    assert_eq!(got.duels.len(), 1);
+    assert_eq!(got.duels[0].champion_id, 24);
 }

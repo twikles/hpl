@@ -7,9 +7,9 @@
 
 use hpl_shared::{
     Bracket, ChampionDetails, ChampionRotation, ChampionStats, ChampionSynergies, ChampionTrend,
-    DuoResponse, HomeResponse, LadderResponse, LiveDetails, LiveGame, MatchupsResponse,
-    PatchChanges, ProfileErrorKind, RankAverages, Role, SeasonImport, SeasonStats, Settings, Tier,
-    TierListResponse, API_KEY_HEADER,
+    CountersResponse, DuoResponse, HomeResponse, LadderResponse, LiveDetails, LiveGame,
+    MatchupsResponse, PatchChanges, ProfileErrorKind, RankAverages, Role, SeasonImport,
+    SeasonStats, Settings, Tier, TierListResponse, API_KEY_HEADER,
 };
 use serde::de::DeserializeOwned;
 use std::sync::{Arc, RwLock};
@@ -413,6 +413,23 @@ impl MetaClient {
         self.get(
             &["v1", "champion", &id, "matchups"],
             &[("role", role), ("tier", tier), ("max", max)],
+        )
+        .await
+    }
+
+    /// Who beats a lane opponent (`GET /v1/champion/{id}/counters`).
+    pub async fn champion_counters(
+        &self,
+        opponent_id: u32,
+        role: &str,
+        tier: Option<&str>,
+        max: Option<&str>,
+    ) -> Result<CountersResponse, ProfileErrorKind> {
+        champion_filters(opponent_id, Some(role), tier, max)?;
+        let id = opponent_id.to_string();
+        self.get(
+            &["v1", "champion", &id, "counters"],
+            &[("role", Some(role)), ("tier", tier), ("max", max)],
         )
         .await
     }
