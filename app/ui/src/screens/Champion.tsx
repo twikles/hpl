@@ -4,6 +4,7 @@ import { RANK_OPTIONS } from "../components/rank-options";
 import Icon from "../components/Icon";
 import { useEffect, useState } from "react";
 import { useBridge } from "../bridge";
+import ProBuilds from "../components/pro/ProBuilds";
 import BuildSection from "../components/champion/BuildSection";
 import { ByDuration, Daily } from "../components/champion/Curves";
 import Souls from "../components/champion/Souls";
@@ -74,6 +75,7 @@ export default function Champion({ state, catalog, championId, championRole, fro
   const [bracket, setBracket] = useState<Bracket | null>(null);
   const [hovered, setHovered] = useState<Ability | null>(null);
   const [finder, setFinder] = useState(false);
+  const [proOnly, setProOnly] = useState(false);
   const [query, setQuery] = useState("");
   const [versus, setVersus] = useState<{ champion: number; id: number } | null>(null);
   const ready = state !== null && championId !== null;
@@ -301,7 +303,18 @@ export default function Champion({ state, catalog, championId, championRole, fro
             </dl>
           </section>
 
-          {build ? (
+          <div className="head-tabs cp-queue" role="group" aria-label={t("pro.filter")}>
+            <button type="button" aria-pressed={!proOnly} onClick={() => setProOnly(false)}>
+              {t("pro.filterAll")}
+            </button>
+            <button type="button" aria-pressed={proOnly} onClick={() => setProOnly(true)}>
+              {t("pro.filterPro")}
+            </button>
+          </div>
+
+          {proOnly ? (
+            <ProBuilds championId={championId} role={role} catalog={catalog} />
+          ) : build ? (
             <BuildSection stats={build} catalog={catalog} kit={kit ?? []} slots={details?.itemSlots ?? []} onImport={mySelection && state?.stats ? () => void bridge.importNow() : undefined} />
           ) : (
             <section className="cp-build" aria-label={t("champpage.build")}>
