@@ -164,7 +164,8 @@ pub struct CurrentGameDto {
     pub game_mode: String,
     pub map_id: u32,
     pub game_start_time: u64,
-    pub game_length: u64,
+    /// Negative while the game is loading.
+    pub game_length: i64,
     pub game_queue_config_id: u32,
     pub banned_champions: Vec<BannedChampionDto>,
     pub participants: Vec<CurrentParticipantDto>,

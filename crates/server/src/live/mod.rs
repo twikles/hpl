@@ -77,7 +77,7 @@ fn to_game(dto: CurrentGameDto) -> LiveGame {
         game_mode: dto.game_mode,
         map_id: dto.map_id,
         started_at_ms: dto.game_start_time,
-        length_s: dto.game_length,
+        length_s: u64::try_from(dto.game_length).unwrap_or(0),
         bans: dto
             .banned_champions
             .iter()
@@ -437,5 +437,12 @@ mod tests {
         tokio::time::sleep(Duration::from_millis(60)).await;
         svc.game("p1").await.unwrap();
         assert_eq!(*fake.calls.lock().unwrap(), 2);
+    }
+
+    #[test]
+    fn a_negative_game_length_during_loading_is_read_as_zero() {
+        let dto: CurrentGameDto =
+            serde_json::from_str(r#"{"gameId":1,"gameLength":-142}"#).unwrap();
+        assert_eq!(to_game(dto).length_s, 0);
     }
 }
