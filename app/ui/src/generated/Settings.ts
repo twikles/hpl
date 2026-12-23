@@ -54,4 +54,9 @@ startTab: string,
 /**
  * Overlay en jeu (objets et contres). Désactivé par défaut.
  */
-overlayEnabled: boolean, };
+overlayEnabled: boolean, 
+/**
+ * Réglage de l'indicateur de compétence sur la barre de sorts : décalage
+ * en pixels et taille en % (0 = 100 %), selon la résolution et le HUD.
+ */
+overlaySkillX: number, overlaySkillY: number, overlaySkillScale: number, };

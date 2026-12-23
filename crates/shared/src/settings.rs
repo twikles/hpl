@@ -61,6 +61,14 @@ pub struct Settings {
     /// Overlay en jeu (objets et contres). Désactivé par défaut.
     #[serde(default)]
     pub overlay_enabled: bool,
+    /// Réglage de l'indicateur de compétence sur la barre de sorts : décalage
+    /// en pixels et taille en % (0 = 100 %), selon la résolution et le HUD.
+    #[serde(default)]
+    pub overlay_skill_x: i32,
+    #[serde(default)]
+    pub overlay_skill_y: i32,
+    #[serde(default)]
+    pub overlay_skill_scale: u32,
 }
 
 fn default_true() -> bool {
@@ -267,6 +275,9 @@ impl Default for Settings {
             close_to_tray: true,
             start_tab: default_start_tab(),
             overlay_enabled: false,
+            overlay_skill_x: 0,
+            overlay_skill_y: 0,
+            overlay_skill_scale: 0,
         }
     }
 }

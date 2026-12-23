@@ -241,11 +241,35 @@ export default function Settings({ state, catalog = null }: { state?: AppState |
     control: <Switch id={id} checked={saved[key]} onChange={(v) => apply({ [key]: v })} />,
   });
 
+  // Position du repère de compétence : appliquée en quelques secondes en partie.
+  const offset = (key: "overlaySkillX" | "overlaySkillY" | "overlaySkillScale", id: string, label: string): RowDef => ({
+    key,
+    label,
+    help: t("settings.skillHelp"),
+    htmlFor: id,
+    control: (
+      <input
+        id={id}
+        className="st-input"
+        type="number"
+        step={key === "overlaySkillScale" ? 5 : 2}
+        value={key === "overlaySkillScale" ? saved[key] || 100 : saved[key]}
+        onChange={(e) => {
+          const n = Math.round(Number(e.target.value));
+          if (Number.isFinite(n)) apply({ [key]: key === "overlaySkillScale" ? Math.max(0, n) : n });
+        }}
+      />
+    ),
+  });
+
   const rows: Record<CardId, RowDef[]> = {
     app: [
       toggle("launchAtStartup", "startup", t("settings.startup"), t("settings.startupHelp")),
       toggle("closeToTray", "close-to-tray", t("settings.closeToTray"), t("settings.closeToTrayHelp")),
       toggle("overlayEnabled", "overlay", t("settings.overlay"), t("settings.overlayHelp")),
+      offset("overlaySkillX", "skill-x", t("settings.skillX")),
+      offset("overlaySkillY", "skill-y", t("settings.skillY")),
+      offset("overlaySkillScale", "skill-scale", t("settings.skillScale")),
       {
         key: "startTab",
         label: t("settings.startTab"),
