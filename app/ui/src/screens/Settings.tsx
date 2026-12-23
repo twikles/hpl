@@ -8,6 +8,7 @@ import EmptyBox from "../components/page/EmptyBox";
 import ChampionPoolEditor, { EMPTY_POOL_INPUTS, POOL_MAX } from "../components/settings/ChampionPoolEditor";
 import AccountsList from "../components/settings/AccountsList";
 import { Row, Switch, type RowDef } from "../components/settings/Rows";
+import { OverlayScale, useOverlayMove } from "../components/settings/OverlayMove";
 import { bracketTag } from "../format";
 import PageHead from "../components/page/PageHead";
 import Icon from "../components/Icon";
@@ -94,6 +95,7 @@ export default function Settings({ state, catalog = null }: { state?: AppState |
   const [invite, setInvite] = useState("");
   const [inviteStep, setInviteStep] = useState<InviteStep>({ kind: "idle" });
   const revision = useAccounts()?.revision ?? 0;
+  const overlayMove = useOverlayMove(bridge);
 
   const keep = (next: SettingsT) => {
     savedRef.current = next;
@@ -273,7 +275,7 @@ export default function Settings({ state, catalog = null }: { state?: AppState |
   };
 
   const riotIdInvalid = draft.myRiotId.trim() !== "" && parseRiotId(draft.myRiotId) === null;
-  const toggle = (key: "launchAtStartup" | "closeToTray" | "notifications" | "autoImport" | "overlayEnabled" | "loadingScreenEnabled" | "hardwareAcceleration", id: string, label: string, help: string): RowDef => ({
+  const toggle = (key: "launchAtStartup" | "closeToTray" | "notifications" | "autoImport" | "overlayEnabled" | "loadingScreenEnabled" | "hardwareAcceleration" | "notifyReadyCheck" | "notifyImportDone" | "notifyImportFailed", id: string, label: string, help: string): RowDef => ({
     key,
     label,
     help,
@@ -281,11 +283,25 @@ export default function Settings({ state, catalog = null }: { state?: AppState |
     control: <Switch id={id} checked={saved[key]} onChange={(v) => apply({ [key]: v })} />,
   });
 
+  const notice = (key: "notifyReadyCheck" | "notifyImportDone" | "notifyImportFailed", id: string, label: string, help: string): RowDef => ({
+    ...toggle(key, id, label, help),
+    sub: true,
+    control: <Switch id={id} checked={saved[key]} disabled={!saved.notifications} onChange={(v) => apply({ [key]: v })} />,
+  });
+
   const rows: Record<CardId, RowDef[]> = {
     app: [
       toggle("launchAtStartup", "startup", t("settings.startup"), t("settings.startupHelp")),
       toggle("closeToTray", "close-to-tray", t("settings.closeToTray"), t("settings.closeToTrayHelp")),
       toggle("overlayEnabled", "overlay", t("settings.overlay"), t("settings.overlayHelp")),
+      { key: "overlayPosition", label: t("settings.overlayPosition"), help: t("settings.overlayPositionHelp"), ...overlayMove },
+      {
+        key: "overlayScale",
+        label: t("settings.overlayScale"),
+        help: t("settings.overlayScaleHelp"),
+        htmlFor: "overlay-scale",
+        control: <OverlayScale id="overlay-scale" value={saved.overlayScale} onCommit={(v) => apply({ overlayScale: v })} />,
+      },
       toggle("loadingScreenEnabled", "loading-screen", t("settings.loadingScreen"), t("settings.loadingScreenHelp")),
       {
         key: "startTab",
@@ -336,6 +352,9 @@ export default function Settings({ state, catalog = null }: { state?: AppState |
         ),
       },
       toggle("notifications", "notifications", t("notify.setting"), t("settings.notificationsHelp")),
+      notice("notifyReadyCheck", "notify-ready", t("settings.notifyReady"), t("settings.notifyReadyHelp")),
+      notice("notifyImportDone", "notify-import", t("settings.notifyImportDone"), t("settings.notifyImportDoneHelp")),
+      notice("notifyImportFailed", "notify-failed", t("settings.notifyImportFailed"), t("settings.notifyImportFailedHelp")),
       toggle("hardwareAcceleration", "hardware-acceleration", t("settings.hardware"), t("settings.hardwareHelp")),
       {
         key: "version",
