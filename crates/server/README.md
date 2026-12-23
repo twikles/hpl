@@ -92,6 +92,8 @@ Les variables (`PLATFORM`, `REGIONAL`, `MIN_GAMES`, `RATE_LIMITS`, `ACCESS_KEYS`
 
 **Régions.** Le serveur sert la région de `PLATFORM` (EUW) et la Corée : `?region=euw|kr` sur toute route `/v1` (absent = EUW). Riot compte ses limites par région : la Corée a son limiteur, sa collecte et sa base (`hpl-kr.db`), et la base EUW n'est pas migrée. `KR_CRAWLER_ENABLED=false` arrête la collecte coréenne, `KR_ENABLED=false` ne la sert plus (réponse 503 `region_unavailable`). `forget` et `purge-all` agissent sur les deux bases.
 
+**Pro Builds.** `GET /v1/pros` et `GET /v1/pros/builds/{champion}?role=&from=euw|kr&limit=` lisent les parties gardées (30 jours) des comptes listés dans `pros/` (source Leaguepedia, à citer). La collecte fait au plus un appel Riot toutes les 12 s par région (10 sur les 100 appels par 2 minutes de la clé) ; elle suit le crawler (`CRAWLER_ENABLED`) et se coupe par `PRO_BUILDS_ENABLED=false`.
+
 Avec `OPEN_ACCESS=true`, une requête sans clé (ou avec une clé inconnue) est servie elle aussi, avec toutes les fonctions, dans les plafonds `ANON_*` de `.env.example` ; les porteurs d'une clé n'y sont pas soumis et ne sont pas mis en attente derrière elle. Au-delà d'un plafond : 429, ou 503 `rate_limited` pour le budget Riot. Les compteurs du crawler ne sont montrés qu'aux porteurs d'une clé. Les limites par adresse supposent un relais qui pose `X-Forwarded-For` (Tailscale Funnel) : sans lui l'en-tête se falsifie et seuls les plafonds globaux tiennent.
 
 ## Sur Windows (Docker Desktop)

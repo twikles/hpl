@@ -7,8 +7,8 @@ use hpl_shared::{
     Ability, ChampionDetails, ChampionPlayers, ChampionRotation, ChampionSouls, ChampionStats,
     ChampionSummary, ChampionSynergies, ChampionTrend, CounterAdvice, DuoResponse, HomeResponse,
     LadderResponse, LiveDetails, LiveGame, LoadingScreen, MatchupsResponse, ModeChampionStats,
-    ModeTierList, PatchChanges, ProfileErrorKind, RankAverages, SeasonImport, SeasonStats,
-    StudioResponse, TierListResponse,
+    ModeTierList, PatchChanges, ProBuilds, ProList, ProfileErrorKind, RankAverages, SeasonImport,
+    SeasonStats, StudioResponse, TierListResponse,
 };
 use tauri::State;
 
@@ -404,4 +404,23 @@ pub async fn get_champion_kit(
         tracing::debug!("champion kit failed: {e}");
         ProfileErrorKind::Unreachable
     })
+}
+
+/// Les pros suivis par le serveur ; la source à citer vient avec.
+#[tauri::command]
+pub async fn get_pros(core: State<'_, Core>) -> Result<ProList, ProfileErrorKind> {
+    core.meta.pros().await
+}
+
+/// Les parties des pros sur un champion, les deux régions sauf `from`.
+#[tauri::command]
+pub async fn get_pro_builds(
+    core: State<'_, Core>,
+    champion_id: u32,
+    role: Option<String>,
+    from: Option<String>,
+) -> Result<ProBuilds, ProfileErrorKind> {
+    core.meta
+        .pro_builds(champion_id, role.as_deref(), from.as_deref())
+        .await
 }
