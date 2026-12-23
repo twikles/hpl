@@ -156,7 +156,10 @@ function Shell({ initialTab, activity }: { initialTab: Tab; activity: Activity }
   const reload = () => {
     // Les Réglages ne se rechargent pas : la saisie non enregistrée serait perdue.
     if (tab === "settings") return;
-    if (usesPlayer(tab)) player.reload();
+    // En cours n'a besoin que de la partie : le profil n'est relu que s'il manque.
+    if (usesPlayer(tab) && !(tab === "live" && player.profile)) player.reload();
+    // « Recharger » redemande aussi ce qui était encore récent.
+    bridge.expire?.();
     setReloads((n) => n + 1);
   };
   // `null` : phase inconnue (`other`) ou état absent : ni entrée ni sortie.
@@ -217,7 +220,7 @@ function Shell({ initialTab, activity }: { initialTab: Tab; activity: Activity }
     <div className="app">
       <TopProgress activity={activity} screenKey={`${tab}:${championId}:${friend?.gameName}:${switches}:${reloads}:${match ? "m" : ""}`} />
       <Backdrop url={inSelect ? splashUrl(state?.labels) : null} />
-      <Header state={state}>
+      <Header>
         <TopBar
           catalog={catalog}
           canBack={navHistory.canBack(history)}
@@ -249,6 +252,7 @@ function Shell({ initialTab, activity }: { initialTab: Tab; activity: Activity }
           onTab={onTab}
           catalog={catalog}
           selecting={state?.lcu === "champ_select"}
+          onMyProfile={tab === "profile" && (!friend || Boolean(player.me && sameId(player.me.riotId, friend)))}
           onProfile={(id) => {
             onTab("profile");
             setFriend(id);

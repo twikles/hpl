@@ -24,6 +24,8 @@ export type { WindowBridge } from "./window";
 export type Bridge = CoreBridge & PlayerBridge & MetaBridge & AccountsBridge & RecapBridge & NotesBridge & FriendsBridge & CollectionBridge & WindowBridge & {
   /** Présent quand les réponses sont gardées (`cachedBridge`). */
   peek?: Peek;
+  /** Les réponses gardées restent affichables mais seront redemandées. */
+  expire?(): void;
 };
 
 /** Implémentation Tauri 2 : un sous-pont par domaine (`core`, `player`). */

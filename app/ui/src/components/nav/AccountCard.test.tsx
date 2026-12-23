@@ -29,6 +29,10 @@ const card = () => screen.findByRole("button", { name: /Lavande|Pivoine|Aucun co
 
 beforeEach(() => localStorage.clear());
 
+/** Le profil s'ouvre par le rappel du compte, sous « Tableau de bord ». */
+const openProfile = async () =>
+  userEvent.click(await within(screen.getByRole("navigation", { name: "Navigation" })).findByRole("button", { name: /^Ouvrir le profil de/ }));
+
 describe("carte du compte", () => {
   it("montre le niveau, le Riot ID et le rang solo du compte actif", async () => {
     setup();
@@ -148,7 +152,7 @@ describe("boîte de dialogue des comptes", () => {
 describe("changement de compte", () => {
   it("recharge l'écran courant (remontage) et oublie l'ami cherché", async () => {
     const bridge = setup();
-    await userEvent.click(await screen.findByRole("button", { name: "Joueur" }));
+    await openProfile();
     await userEvent.type(await screen.findByLabelText("Riot ID d'un ami"), "Mira Belle#0042{enter}");
     expect(await screen.findByText(/Profil d'un ami/)).toBeInTheDocument();
     await userEvent.click(await card());

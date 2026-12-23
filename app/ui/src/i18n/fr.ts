@@ -732,7 +732,7 @@ export const fr = {
   "friends.profileFor": "Voir le profil de {name}",
   "friends.starting": "Début",
   "friends.loading": "Lecture de la liste d'amis…",
-  "friends.empty": "Aucun ami suivi. Cherche un joueur sur l'écran Joueur et suis-le depuis son profil.",
+  "friends.empty": "Aucun ami suivi. Cherche un joueur avec la recherche du haut, puis suis-le depuis son profil.",
   "friends.unreadable": "La liste d'amis enregistrée est illisible. Suivre un joueur en crée une nouvelle et garde une copie de l'ancienne.",
   "friends.pending": "Rang en attente",
   "friends.win": "Victoire",

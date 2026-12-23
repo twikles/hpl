@@ -19,8 +19,8 @@ interface State {
 
 const empty = (puuid: string): State => ({ puuid, matches: [], scores: [], hasMore: false, loading: true, error: "" });
 
-/** Historique d'un joueur, toutes files, page par page. `nonce` : tout relire. */
-export function usePlayerHistory(puuid: string, nonce: number) {
+/** Historique d'un joueur, toutes files, page par page. */
+export function usePlayerHistory(puuid: string) {
   const bridge = useBridge();
   const [state, setState] = useState<State>(() => empty(puuid));
   // Une seule page demandée à la fois, et les réponses d'une lecture abandonnée sont ignorées.
@@ -64,7 +64,7 @@ export function usePlayerHistory(puuid: string, nonce: number) {
     run.current = { id: run.current.id + 1, busy: false };
     setState(empty(puuid));
     fetchPage(0);
-  }, [puuid, nonce, fetchPage]);
+  }, [puuid, fetchPage]);
 
   const current = state.puuid === puuid ? state : empty(puuid);
   const loadMore = () => {

@@ -76,6 +76,19 @@ describe("content background", () => {
   });
 });
 
+describe("menu", () => {
+  it("draws the profile entry with a rounded elbow, a small rounded avatar and a light background", () => {
+    expect(rules(".app .sidebar .nav-elbow")).toContain("border-bottom-left-radius");
+    expect(rules(".app .sidebar .nav-avatar")).toContain("width: 21px");
+    expect(rules('.app .sidebar button.nav-sub[aria-current="page"]')).toContain("background");
+    expect(rules(".app .sidebar button.nav-sub:hover")).toContain("background");
+  });
+
+  it("never gets its text selected by a click, like the buttons", () => {
+    for (const sel of [".app .sidebar", "button"]) expect(rules(sel)).toContain("user-select: none");
+  });
+});
+
 describe("content security policy", () => {
   it("lets the ward pictures of the local client through, without a new host", () => {
     expect(tauriConf).toContain("img-src 'self' data: https://ddragon.leagueoflegends.com;");

@@ -48,19 +48,17 @@ interface Props {
   own: boolean;
   tab: ProfileTab;
   onTab(tab: ProfileTab): void;
-  /** Change à chaque « Actualiser » : tout est relu. */
-  refresh: number;
   onSearch(id: RiotId): void;
   onMatch(match: OpenMatch): void;
 }
 
 /** Profil d'un joueur, disposé comme le tableau de bord : carte, historique, records et colonne de droite. */
-export default function ProfileView({ profile, catalog, source, note, own, tab, onTab, refresh, onSearch, onMatch }: Props) {
+export default function ProfileView({ profile, catalog, source, note, own, tab, onTab, onSearch, onMatch }: Props) {
   const puuid = profile.puuid;
   const { queue, setQueue } = useFilters();
   const [role, setRole] = useState<Role | null>(null);
-  const history = usePlayerHistory(puuid, refresh);
-  const lp = useLp(puuid, refresh);
+  const history = usePlayerHistory(puuid);
+  const lp = useLp(puuid);
   const points = lp && "points" in lp ? lp.points : null;
 
   const data = useMemo(() => {
