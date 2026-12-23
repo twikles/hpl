@@ -8,11 +8,12 @@ use axum::response::{IntoResponse, Response};
 use axum::routing::get;
 use axum::{Json, Router};
 use hpl_shared::{
-    HistoryPage, LpHistory, MatchRanks, MatchTimeline, PlayerPerformance, PlayerProfile, RiotId,
-    HISTORY_PAGE_DEFAULT, HISTORY_PAGE_MAX,
+    HistoryPage, LpHistory, MatchRanks, MatchTimeline, MetPlayers, PlayerPerformance,
+    PlayerProfile, RiotId, HISTORY_PAGE_DEFAULT, HISTORY_PAGE_MAX,
 };
 
 use super::{bad_request, error_with_message, ApiError, AppDeps};
+use crate::player::met::met;
 use crate::player::service::{PlayerError, PERFORMANCE_DEFAULT, PERFORMANCE_MAX};
 
 pub fn routes() -> Router<AppDeps> {
@@ -20,6 +21,7 @@ pub fn routes() -> Router<AppDeps> {
         .route("/profile/{game_name}/{tag_line}", get(profile))
         .route("/history/{puuid}", get(history))
         .route("/lp/{puuid}", get(lp))
+        .route("/met/{puuid}", get(met_players))
         .route("/performance/{puuid}", get(performance))
         .route("/match/{match_id}/timeline", get(timeline))
         .route("/match/{match_id}/ranks", get(ranks))
@@ -183,6 +185,44 @@ async fn ranks(
         .ok_or_else(|| no_match("Partie inconnue."))?;
     let puuids = summary.participants.into_iter().map(|p| p.puuid).collect();
     Ok(Json(deps.live.ranks(&match_id, puuids).await))
+}
+
+/// Players one question may ask about (a game holds ten).
+const MET_MAX: usize = 10;
+/// Stored summaries looked at.
+const MET_SCAN: usize = 5_000;
+
+/// `GET /v1/met/{puuid}?with=a,b`: which of these players the stored games of
+/// `puuid` already hold (no Riot call).
+async fn met_players(
+    State(deps): State<AppDeps>,
+    Path(puuid): Path<String>,
+    Query(q): Query<HashMap<String, String>>,
+) -> Result<Json<MetPlayers>, Response> {
+    let others: Vec<String> = q
+        .get("with")
+        .map(|w| w.split(',').map(str::to_string).collect())
+        .unwrap_or_default();
+    if !valid_puuid(&puuid)
+        || others.is_empty()
+        || others.len() > MET_MAX
+        || !others.iter().all(|o| valid_puuid(o))
+    {
+        return Err(bad_request("Identifiant de joueur invalide."));
+    }
+    let repo = deps.repo.clone();
+    tokio::task::spawn_blocking(move || {
+        let (games, truncated) = repo.summaries_of(&puuid, MET_SCAN)?;
+        let others: Vec<&str> = others.iter().map(String::as_str).collect();
+        Ok::<_, crate::db::DbError>(MetPlayers {
+            players: met(&games, &puuid, &others),
+            truncated,
+        })
+    })
+    .await
+    .map_err(|e| ApiError::Task(e).into_response())?
+    .map(Json)
+    .map_err(|e| ApiError::Db(e).into_response())
 }
 
 async fn lp(

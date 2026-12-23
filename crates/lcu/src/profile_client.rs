@@ -4,8 +4,8 @@
 
 use crate::region;
 use hpl_shared::{
-    HistoryPage, LpHistory, MatchRanks, MatchTimeline, PlayerProfile, ProfileErrorKind, Region,
-    RiotId, Settings, API_KEY_HEADER,
+    HistoryPage, LpHistory, MatchRanks, MatchTimeline, MetPlayers, PlayerProfile, ProfileErrorKind,
+    Region, RiotId, Settings, API_KEY_HEADER,
 };
 use serde::de::DeserializeOwned;
 use std::sync::{Arc, RwLock};
@@ -132,6 +132,10 @@ impl ProfileClient {
         }
         if !status.is_success() {
             let body = resp.text().await.unwrap_or_default();
+            // This route has no 404 of its own: a server older than it.
+            if status.as_u16() == 404 && matches!(segments, ["v1", "met", _]) {
+                return Err(ProfileErrorKind::NotFound);
+            }
             return Err(kind_for(status.as_u16(), &body));
         }
         let tag = etag_of(&resp);
@@ -185,6 +189,25 @@ impl ProfileClient {
 
     pub async fn lp(&self, puuid: &str) -> Result<LpHistory, ProfileErrorKind> {
         self.get(&["v1", "lp", puuid], "").await
+    }
+
+    /// Which of `others` the stored games of `puuid` already hold;
+    /// `NotFound` on an older server.
+    pub async fn met(
+        &self,
+        puuid: &str,
+        others: &[String],
+    ) -> Result<MetPlayers, ProfileErrorKind> {
+        let plain = |o: &String| {
+            !o.is_empty()
+                && o.chars()
+                    .all(|c| c.is_ascii_alphanumeric() || c == '-' || c == '_')
+        };
+        if others.is_empty() || !others.iter().all(plain) {
+            return Err(ProfileErrorKind::InvalidRiotId);
+        }
+        self.get(&["v1", "met", puuid], &format!("with={}", others.join(",")))
+            .await
     }
 
     /// Kills and purchases of a finished game (one Riot call on the server the

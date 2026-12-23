@@ -453,6 +453,47 @@ pub struct LpPoint {
 pub struct LpHistory {
     pub puuid: String,
     pub points: Vec<LpPoint>,
+    /// Écart de LP des parties que deux relevés isolent, de la plus ancienne à
+    /// la plus récente ; vide d'un ancien serveur.
+    #[serde(default)]
+    #[ts(as = "Option<Vec<LpGame>>", optional)]
+    pub games: Vec<LpGame>,
+}
+
+/// LP gagnés ou perdus sur une partie classée solo/duo.
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Eq, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export, export_to = "../../../app/ui/src/generated/")]
+pub struct LpGame {
+    pub match_id: String,
+    pub delta: i32,
+}
+
+/// Un joueur déjà présent dans des parties stockées du joueur.
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Eq, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export, export_to = "../../../app/ui/src/generated/")]
+pub struct MetPlayer {
+    pub puuid: String,
+    /// Parties communes, et celles que le joueur a gagnées.
+    pub games: u32,
+    pub wins: u32,
+    /// Parmi elles, dans la même équipe (le reste : en face).
+    pub together: u32,
+    pub together_wins: u32,
+    /// Début de la plus récente, en ms depuis l'époque Unix.
+    #[ts(type = "number")]
+    pub last_at: i64,
+}
+
+/// `GET /v1/met/{puuid}?with=` : seuls les joueurs déjà croisés sont listés.
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Eq, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export, export_to = "../../../app/ui/src/generated/")]
+pub struct MetPlayers {
+    pub players: Vec<MetPlayer>,
+    /// Des parties stockées plus anciennes n'ont pas été regardées.
+    pub truncated: bool,
 }
 
 /// Pourquoi le profil, l'historique ou la courbe n'a pas pu être chargé.

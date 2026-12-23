@@ -26,6 +26,7 @@ pub mod cache;
 
 pub mod loading;
 pub mod players;
+pub mod roles;
 
 use players::{DetailsLimits, DetailsState};
 
@@ -106,6 +107,7 @@ fn to_game(dto: CurrentGameDto) -> LiveGame {
                 keystone_id: p.perks.as_ref().and_then(|k| k.perk_ids.first().copied()),
                 primary_style: p.perks.as_ref().and_then(|k| k.perk_style),
                 sub_style: p.perks.as_ref().and_then(|k| k.perk_sub_style),
+                role: None,
             })
             .collect(),
     }

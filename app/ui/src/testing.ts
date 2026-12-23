@@ -71,6 +71,7 @@ export type FakeBridge = Bridge & {
   getHistory: ReturnType<typeof vi.fn<(puuid: string, start: number, queue: number | null, expectGame?: number) => Promise<HistoryPage>>>;
   getLp: ReturnType<typeof vi.fn<(puuid: string) => Promise<LpHistory>>>;
   getMatchTimeline: ReturnType<typeof vi.fn<(matchId: string) => Promise<MatchTimeline>>>;
+  getMetPlayers: ReturnType<typeof vi.fn<Bridge["getMetPlayers"]>>;
   getMatchRanks: ReturnType<typeof vi.fn<(matchId: string) => Promise<MatchRanks>>>;
   getTierlist: ReturnType<
     typeof vi.fn<(role: string | null, tier: string | null, max: string | null, patch: string | null, offMeta?: boolean, days?: number | null) => Promise<TierListResponse>>
@@ -90,6 +91,7 @@ export type FakeBridge = Bridge & {
   getModeTierList: ReturnType<typeof vi.fn<Bridge["getModeTierList"]>>;
   getModeChampion: ReturnType<typeof vi.fn<Bridge["getModeChampion"]>>;
   getStudio: ReturnType<typeof vi.fn<Bridge["getStudio"]>>;
+  getStudioOverview: ReturnType<typeof vi.fn<Bridge["getStudioOverview"]>>;
   getChampionPlayers: ReturnType<typeof vi.fn<Bridge["getChampionPlayers"]>>;
   getOtps: ReturnType<typeof vi.fn<Bridge["getOtps"]>>;
   getPros: ReturnType<typeof vi.fn<Bridge["getPros"]>>;
@@ -218,6 +220,7 @@ export function fakeBridge(
     getHistory: vi.fn((puuid: string, start: number, _queue: number | null, _expectGame?: number) => Promise.resolve(sampleHistory(start, puuid))),
     getLp: vi.fn((puuid: string) => Promise.resolve(sampleLp(puuid))),
     getMatchTimeline: vi.fn((_matchId: string) => Promise.resolve(sampleTimeline())),
+    getMetPlayers: vi.fn(() => Promise.resolve({ players: [], truncated: false })),
     getMatchRanks: vi.fn((_matchId: string) => Promise.resolve(sampleMatchRanks())),
     getHome: vi.fn(() => Promise.resolve(sampleHome())),
     getRotation: vi.fn(() => Promise.resolve(sampleRotation())),
@@ -235,6 +238,7 @@ export function fakeBridge(
     getModeTierList: vi.fn(() => Promise.reject("not_found")),
     getModeChampion: vi.fn(() => Promise.reject("not_found")),
     getStudio: vi.fn(() => Promise.reject("not_found")),
+    getStudioOverview: vi.fn(() => Promise.reject("not_found")),
     getChampionPlayers: vi.fn(() => Promise.reject("not_found")),
     getOtps: vi.fn(() => Promise.reject("not_found")),
     getPros: vi.fn(() => Promise.reject("not_found")),

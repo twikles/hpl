@@ -7,6 +7,7 @@ import PageHead from "../components/page/PageHead";
 import { RANK_OPTIONS } from "../components/rank-options";
 import Select from "../components/Select";
 import { METRICS, SECTIONS } from "../components/studio/metrics";
+import Overview from "../components/studio/Overview";
 import StudioTable from "../components/studio/StudioTable";
 import RoleIcon from "../components/tierlist/RoleIcon";
 import { bracketTag, count, ROLE_BUTTONS, ROLE_LABEL } from "../format";
@@ -27,6 +28,8 @@ export default function Studio({ state, catalog, onChampion }: TabProps) {
   const bridge = useBridge();
   const [id, setId] = useState("kills");
   const [by, setBy] = useState<StudioBy>("champion");
+  // La vue d'ensemble remplace les mesures, sans perdre celle qui était choisie.
+  const [overview, setOverview] = useState(false);
   const [role, setRole] = useState<Role | null>(null);
   const [bracket, setBracket] = useState<Bracket | null>(null);
   const [query, setQuery] = useState("");
@@ -51,7 +54,7 @@ export default function Studio({ state, catalog, onChampion }: TabProps) {
   const key = `${id}:${by}:${role}:${tier}:${max}:${patch}:${attempt}`;
 
   useEffect(() => {
-    if (!ready) return;
+    if (!ready || overview) return;
     // Changement rapide : seule la réponse de la mesure affichée est prise.
     let alive = true;
     Promise.all(entry.metrics.map((m) => (patch ? bridge.getStudio(m, by, role, tier, max, patch) : bridge.getStudio(m, by, role, tier, max))))
@@ -68,7 +71,7 @@ export default function Studio({ state, catalog, onChampion }: TabProps) {
       alive = false;
     };
     // `key` résume la mesure et les filtres.
-  }, [bridge, ready, key]);
+  }, [bridge, ready, key, overview]);
 
   const answer = load?.key === key ? load : null;
   const data = answer?.data ?? null;
@@ -82,12 +85,18 @@ export default function Studio({ state, catalog, onChampion }: TabProps) {
         <div className="tl-tabs" role="tablist" aria-label={t("studio.by")}>
           <Glider />
           {(["champion", "tier"] as const).map((v) => (
-            <button key={v} type="button" role="tab" aria-selected={by === v} onClick={() => setBy(v)}>
+            <button key={v} type="button" role="tab" aria-selected={!overview && by === v} onClick={() => (setBy(v), setOverview(false))}>
               {t(v === "champion" ? "studio.byChampion" : "studio.byTier")}
             </button>
           ))}
+          <button type="button" role="tab" aria-selected={overview} onClick={() => setOverview(true)}>
+            {t("studio.overview")}
+          </button>
         </div>
       </PageHead>
+      {overview ? (
+        <Overview catalog={catalog} />
+      ) : (
       <div className="studio-layout">
         <nav className="studio-nav" aria-label={t("studio.metrics")}>
           {SECTIONS.map((s) => (
@@ -163,6 +172,7 @@ export default function Studio({ state, catalog, onChampion }: TabProps) {
           )}
         </div>
       </div>
+      )}
     </main>
   );
 }

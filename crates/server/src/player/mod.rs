@@ -1,5 +1,7 @@
 //! Player profile, match history and LP curve (phase 2).
 
+pub mod lp_match;
+pub mod met;
 pub mod parse;
 pub mod performance;
 pub mod score;
