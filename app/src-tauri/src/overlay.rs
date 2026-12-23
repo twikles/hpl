@@ -330,13 +330,9 @@ pub fn spawn(app: AppHandle) {
             tokio::time::sleep(POLL).await;
             let (wanted, bracket) = {
                 let core = app.state::<Core>();
-                let (build_on, gold_on, timers_on) = {
+                let (build_on, gold_on) = {
                     let s = core.settings.read().unwrap_or_else(|e| e.into_inner());
-                    (
-                        s.overlay_enabled,
-                        s.overlay_gold_enabled,
-                        s.overlay_timers_enabled,
-                    )
+                    (s.overlay_enabled, s.overlay_gold_enabled)
                 };
                 let state = core.state.borrow();
                 let bracket = TierRange {
@@ -344,10 +340,7 @@ pub fn spawn(app: AppHandle) {
                     max: state.bracket_max,
                 };
                 let in_game = state.phase == GameflowPhase::InProgress;
-                (
-                    overlay_wanted(build_on, gold_on, timers_on, in_game),
-                    bracket,
-                )
+                (overlay_wanted(build_on, gold_on, in_game), bracket)
             };
             // Réglages désactivés ou hors partie : rien n'est lu ni copié.
             let Some(wanted) = wanted else {
@@ -378,19 +371,15 @@ pub fn spawn(app: AppHandle) {
             if wanted.gold {
                 view.matchups = gold_matchups(&game, &data);
             }
-            if wanted.timers {
-                view.objectives = game.objectives.clone();
-            }
             if !wanted.build {
                 view = OverlayState {
                     champion_name: view.champion_name,
                     matchups: view.matchups,
-                    objectives: view.objectives,
                     build_hidden: true,
                     ..OverlayState::default()
                 };
-                // Rien à montrer : pas de cadre vide sur le jeu.
-                if view.matchups.is_empty() && view.objectives.is_empty() {
+                // Aucune voie à comparer : pas de cadre vide sur le jeu.
+                if view.matchups.is_empty() {
                     close(&app);
                     continue;
                 }
