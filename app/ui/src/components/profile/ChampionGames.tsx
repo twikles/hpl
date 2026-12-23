@@ -1,5 +1,5 @@
 import type { MatchSummary } from "../../generated/MatchSummary";
-import { t } from "../../i18n";
+import { t, plural } from "../../i18n";
 import { duration, since } from "../../profile-format";
 
 /** Les parties chargées d'un champion, sous sa ligne ; leur nombre est écrit. */
@@ -7,7 +7,7 @@ export default function ChampionGames({ name, games, puuid, onOpen }: { name: st
   if (games.length === 0) return <p className="muted">{t("profile.champs.noGame")}</p>;
   return (
     <>
-      <p className="muted">{t(games.length > 1 ? "profile.champs.loaded" : "profile.champs.loadedOne", { n: games.length })}</p>
+      <p className="muted">{t(plural(games.length) ? "profile.champs.loaded" : "profile.champs.loadedOne", { n: games.length })}</p>
       <ul className="pch-games" aria-label={t("profile.champs.gamesOf", { name })}>
         {games.map((m) => {
           const p = m.participants.find((x) => x.puuid === puuid)!;

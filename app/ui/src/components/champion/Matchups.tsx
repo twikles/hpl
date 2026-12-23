@@ -4,18 +4,18 @@ import type { Catalog } from "../../generated/Catalog";
 import type { ChampionSynergies } from "../../generated/ChampionSynergies";
 import type { CounterStep } from "../../generated/CounterStep";
 import type { MatchupsResponse } from "../../generated/MatchupsResponse";
-import { t, type TKey } from "../../i18n";
+import { t, type TKey, LOCALE, numberFormat, plural } from "../../i18n";
 import { championImage, championName } from "../../profile-format";
 import Art from "../home/dash/Art";
 import { splashOf } from "../home/dash/dash-data";
 
-const signed = new Intl.NumberFormat("fr-FR", { style: "percent", minimumFractionDigits: 1, maximumFractionDigits: 1, signDisplay: "exceptZero" });
+const signed = numberFormat({ style: "percent", minimumFractionDigits: 1, maximumFractionDigits: 1, signDisplay: "exceptZero" });
 /** Écart à l'équilibre : 0,56 → « +6,0 % ». */
 export const edge = (winRate: number): string => signed.format(winRate - 0.5);
 
 /** Aucun duel assez joué pour être montré. Sans partie dans la tranche (réponse élargie), pas de « 0 parties ». */
 export const tooFew = (games: number): string =>
-  games === 0 ? t("matchups.noneReaches") : t(games > 1 ? "matchups.tooFew" : "matchups.tooFewOne", { n: count(games) });
+  games === 0 ? t("matchups.noneReaches") : t(plural(games) ? "matchups.tooFew" : "matchups.tooFewOne", { n: count(games) });
 
 /** Seuils sur le taux de victoire : HPL ne connaît pas le résultat de la voie. */
 export const FAVORABLE_FROM = 0.52;
@@ -80,8 +80,8 @@ export default function Matchups({ name, duels, synergies, catalog, onChampion }
   const all: Card[] = allies
     ? (synergies?.partners ?? []).map((p) => toCard(p.championId, p.games, p.winRate))
     : (duels?.matchups ?? []).map((m) => toCard(m.opponentId, m.games, m.winRate, m.step));
-  const needle = query.trim().toLocaleLowerCase("fr-FR");
-  const match = (c: Card) => championName(catalog, c.id, "").toLocaleLowerCase("fr-FR").includes(needle);
+  const needle = query.trim().toLocaleLowerCase(LOCALE);
+  const match = (c: Card) => championName(catalog, c.id, "").toLocaleLowerCase(LOCALE).includes(needle);
   const good = (allies ? all.filter((c) => c.winRate > 0.5) : (duels?.best ?? []).map((m) => toCard(m.opponentId, m.games, m.winRate, m.step))).filter(match).slice(0, 5);
   const bad = (allies ? all.filter((c) => c.winRate < 0.5).reverse() : (duels?.worst ?? []).map((m) => toCard(m.opponentId, m.games, m.winRate, m.step))).filter(match).slice(0, 5);
   const empty = all.length === 0 && good.length === 0 && bad.length === 0;

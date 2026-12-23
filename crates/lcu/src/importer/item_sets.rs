@@ -1,6 +1,6 @@
 use super::HPL_PREFIX;
 use crate::{LcuClient, LcuError};
-use hpl_shared::ChampionStats;
+use hpl_shared::{ChampionStats, Language};
 use reqwest::Method;
 use serde_json::{json, Map, Value};
 
@@ -8,7 +8,11 @@ fn item(id: u32, count: u32) -> Value {
     json!({"id": id.to_string(), "count": count})
 }
 
-fn blocks(stats: &ChampionStats) -> Vec<Value> {
+fn blocks(stats: &ChampionStats, language: Language) -> Vec<Value> {
+    let [start_name, core_name, boots_name] = match language {
+        Language::Fr => ["Départ", "Build principal", "Bottes"],
+        Language::En => ["Starting items", "Core build", "Boots"],
+    };
     // Start items aggregated, first-seen order.
     let mut start: Vec<(u32, u32)> = Vec::new();
     for &id in &stats.start_items.value {
@@ -19,13 +23,13 @@ fn blocks(stats: &ChampionStats) -> Vec<Value> {
     }
     let mut out = Vec::new();
     if !start.is_empty() {
-        out.push(json!({"type": "Départ", "items": start.iter().map(|&(i, c)| item(i, c)).collect::<Vec<_>>()}));
+        out.push(json!({"type": start_name, "items": start.iter().map(|&(i, c)| item(i, c)).collect::<Vec<_>>()}));
     }
     if !stats.core_items.value.is_empty() {
-        out.push(json!({"type": "Build principal", "items": stats.core_items.value.iter().map(|&i| item(i, 1)).collect::<Vec<_>>()}));
+        out.push(json!({"type": core_name, "items": stats.core_items.value.iter().map(|&i| item(i, 1)).collect::<Vec<_>>()}));
     }
     if let Some(b) = &stats.boots {
-        out.push(json!({"type": "Bottes", "items": [item(b.value, 1)]}));
+        out.push(json!({"type": boots_name, "items": [item(b.value, 1)]}));
     }
     out
 }
@@ -34,6 +38,16 @@ pub async fn import_item_set(
     lcu: &LcuClient,
     title: &str,
     stats: &ChampionStats,
+) -> Result<(), LcuError> {
+    import_item_set_in(lcu, title, stats, Language::Fr).await
+}
+
+/// [`import_item_set`], with block names in the given language.
+pub(crate) async fn import_item_set_in(
+    lcu: &LcuClient,
+    title: &str,
+    stats: &ChampionStats,
+    language: Language,
 ) -> Result<(), LcuError> {
     let me: Value = lcu.get("/lol-summoner/v1/current-summoner").await?;
     let summoner_id = me
@@ -77,7 +91,7 @@ pub async fn import_item_set(
         "preferredItemSlots": [],
         "associatedChampions": [stats.champion_id],
         "associatedMaps": [11],
-        "blocks": blocks(stats),
+        "blocks": blocks(stats, language),
     }));
     doc.insert("itemSets".into(), Value::Array(sets));
     lcu.send(Method::PUT, &path, Some(&Value::Object(doc)))

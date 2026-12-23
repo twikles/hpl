@@ -101,3 +101,57 @@ pub struct LiveDetails {
     /// réessayer plus tard.
     pub partial: bool,
 }
+
+/// Bilan en solo/duo sur une période. Jamais extrapolé : `wins` ne porte que
+/// sur les `analyzed` parties dont le résultat est connu.
+#[derive(Serialize, Deserialize, Clone, Copy, Debug, Default, PartialEq, Eq, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export, export_to = "../../../app/ui/src/generated/")]
+pub struct LoadingRecord {
+    /// Parties listées par Riot sur la période, remakes connus retirés.
+    pub games: u32,
+    pub wins: u32,
+    pub analyzed: u32,
+    /// Faux : des résultats manquent, ou la liste de Riot a été coupée
+    /// (100 parties) et `games` est un minimum.
+    pub complete: bool,
+}
+
+/// Un joueur de l'écran de chargement.
+#[derive(Serialize, Deserialize, Clone, Debug, Default, PartialEq, Eq, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export, export_to = "../../../app/ui/src/generated/")]
+pub struct LoadingPlayer {
+    /// Vide si le joueur est masqué.
+    pub puuid: String,
+    #[serde(default)]
+    pub riot_id: Option<RiotId>,
+    pub champion_id: u32,
+    pub team_id: u32,
+    /// Masqué, bot ou effacé à sa demande : rien n'est cherché sur lui.
+    pub hidden: bool,
+    /// Faux : rang non obtenu. Vrai avec `solo` absent : non classé.
+    pub rank_known: bool,
+    #[serde(default)]
+    pub solo: Option<RankedEntry>,
+    /// Absent : non obtenu.
+    #[serde(default)]
+    pub days3: Option<LoadingRecord>,
+    #[serde(default)]
+    pub days30: Option<LoadingRecord>,
+}
+
+/// `GET /v1/live/{puuid}/loading`.
+#[derive(Serialize, Deserialize, Clone, Debug, Default, PartialEq, Eq, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export, export_to = "../../../app/ui/src/generated/")]
+pub struct LoadingScreen {
+    #[ts(type = "number")]
+    pub game_id: u64,
+    pub queue_id: u32,
+    /// Partie personnalisée : aucune analyse, `players` est vide.
+    pub custom: bool,
+    pub players: Vec<LoadingPlayer>,
+    /// Des informations manquent : redemander plus tard peut en apporter.
+    pub partial: bool,
+}

@@ -8,6 +8,7 @@
 mod collection;
 mod commands;
 mod friends;
+mod loading;
 mod notes;
 mod notify;
 mod overlay;
@@ -21,7 +22,7 @@ use hpl_lcu::{
     CollectionStore, Command, Discover, FriendStore, ImporterFactory, LcuCredentials, LcuImporter,
     LcuRank, MetaClient, NoteStore, ProfileClient, StaticData, StatsClient,
 };
-use hpl_shared::{AppState, GameflowPhase, LcuState, Settings, TierRange};
+use hpl_shared::{AppState, GameflowPhase, Language, LcuState, Settings, TierRange};
 use serde::Serialize;
 use settings::SettingsError;
 use std::path::PathBuf;
@@ -164,16 +165,42 @@ const STATIC_DATA_RETRY: [Duration; 4] = [
 /// Windows le réseau n'est souvent pas encore prêt). En attendant,
 /// l'orchestrateur tourne avec `StaticData::default()` (ids à la place des
 /// noms) et recalcule les noms dès que `data` reçoit les vraies données.
-async fn load_static_data(data: watch::Sender<Arc<StaticData>>, cache: Option<PathBuf>) {
+async fn load_static_data(
+    data: watch::Sender<Arc<StaticData>>,
+    cache: Option<PathBuf>,
+    settings: Arc<RwLock<Settings>>,
+) {
+    let chosen = || settings.read().unwrap_or_else(|e| e.into_inner()).language;
+    loop {
+        let language = chosen();
+        load_static_data_in(&data, cache.as_deref(), language).await;
+        // Les noms suivent la langue : rechargés quand elle change.
+        while chosen() == language {
+            tokio::select! {
+                _ = data.closed() => return,
+                _ = tokio::time::sleep(LANGUAGE_CHECK) => {}
+            }
+        }
+    }
+}
+
+/// Cadence à laquelle un changement de langue est remarqué.
+const LANGUAGE_CHECK: Duration = Duration::from_secs(2);
+
+async fn load_static_data_in(
+    data: &watch::Sender<Arc<StaticData>>,
+    cache: Option<&std::path::Path>,
+    language: Language,
+) {
     // La liste gardée sert tout de suite ; la version est vérifiée ensuite.
-    if let Some(kept) = cache.as_deref().and_then(StaticData::cached) {
+    if let Some(kept) = cache.and_then(|c| StaticData::cached_in(c, language)) {
         let _ = data.send(Arc::new(kept));
     }
     let mut attempt = 0;
     loop {
         let error = match tokio::time::timeout(
             STATIC_DATA_TIMEOUT,
-            StaticData::load_keeping(None, cache.as_deref()),
+            StaticData::load_in(None, cache, language),
         )
         .await
         {
@@ -212,7 +239,7 @@ async fn run_core(
         .app_config_dir()
         .ok()
         .map(|d| d.join("ddragon.json"));
-    tokio::spawn(load_static_data(data_tx, cache));
+    tokio::spawn(load_static_data(data_tx, cache, settings.clone()));
     let builds = app
         .path()
         .app_config_dir()
@@ -329,6 +356,7 @@ fn setup(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>> {
     notify::spawn(app.handle().clone());
     app.manage(overlay::Latest::default());
     overlay::spawn(app.handle().clone());
+    loading::spawn(app.handle().clone());
     commands::recap::spawn(app.handle().clone());
     if updater::show_on_startup(std::env::args(), AUTOSTART_ARG, after_update) {
         show_main(app.handle());
@@ -414,6 +442,7 @@ fn main() {
             commands::meta::get_tierlist,
             commands::meta::get_live_game,
             commands::meta::get_live_players,
+            commands::meta::get_loading_screen,
             commands::meta::get_friend_game,
             friends::list_friends,
             friends::add_friend,

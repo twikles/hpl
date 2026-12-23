@@ -7,12 +7,12 @@ import type { Draft } from "../../generated/Draft";
 import type { Role } from "../../generated/Role";
 import type { Tier } from "../../generated/Tier";
 import type { TierEntry } from "../../generated/TierEntry";
-import { t } from "../../i18n";
+import { t, LOCALE } from "../../i18n";
 import { championImage, championName } from "../../profile-format";
 import GameIcon from "../GameIcon";
 import Icon from "../Icon";
 
-const fold = (s: string) => s.normalize("NFD").replace(/[^\p{L}\p{N}]/gu, "").toLocaleLowerCase("fr-FR");
+const fold = (s: string) => s.normalize("NFD").replace(/[^\p{L}\p{N}]/gu, "").toLocaleLowerCase(LOCALE);
 
 /** Champions bannis ou déjà pris : ils ne sont pas à choisir. Un survol n'en est pas une prise. */
 export function unavailable(draft: Draft): Set<number> {

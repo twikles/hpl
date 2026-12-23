@@ -1,5 +1,5 @@
 import { pct } from "../../format";
-import { t, type TKey } from "../../i18n";
+import { t, type TKey, numberFormat } from "../../i18n";
 import Sparkline from "./Sparkline";
 import { RECENT, type MetricId, type Tile } from "./tiles-format";
 
@@ -29,9 +29,9 @@ const SHORT: Record<MetricId, TKey> = {
   visionMin: "tiles.short.visionMin",
 };
 
-const num1 = new Intl.NumberFormat("fr-FR", { minimumFractionDigits: 1, maximumFractionDigits: 1 });
-const num2 = new Intl.NumberFormat("fr-FR", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-const int = new Intl.NumberFormat("fr-FR", { maximumFractionDigits: 0 });
+const num1 = numberFormat({ minimumFractionDigits: 1, maximumFractionDigits: 1 });
+const num2 = numberFormat({ minimumFractionDigits: 2, maximumFractionDigits: 2 });
+const int = numberFormat({ maximumFractionDigits: 0 });
 const signed = (f: Intl.NumberFormat, v: number) => (v > 0 ? "+" : v < 0 ? "\u2212" : "") + f.format(Math.abs(v));
 
 /** Valeur et écart signé, dans l'unité de la tuile. */

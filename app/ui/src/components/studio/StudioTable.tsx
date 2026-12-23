@@ -6,14 +6,14 @@ import type { StudioResponse } from "../../generated/StudioResponse";
 import type { StudioRow } from "../../generated/StudioRow";
 import type { StudioUnit } from "../../generated/StudioUnit";
 import type { Tier } from "../../generated/Tier";
-import { t } from "../../i18n";
+import { t, LANG, LOCALE, numberFormat, plural } from "../../i18n";
 import { championImage, championName, duration, tierFr } from "../../profile-format";
 import EmptyBox from "../page/EmptyBox";
 import type { StudioEntry } from "./metrics";
 
 const TIERS: readonly Tier[] = ["IRON", "BRONZE", "SILVER", "GOLD", "PLATINUM", "EMERALD", "DIAMOND", "MASTER", "GRANDMASTER", "CHALLENGER"];
 
-const fmt = (digits: number) => new Intl.NumberFormat("fr-FR", { minimumFractionDigits: digits, maximumFractionDigits: digits });
+const fmt = (digits: number) => numberFormat({ minimumFractionDigits: digits, maximumFractionDigits: digits });
 const FORMATS = [fmt(0), fmt(1), fmt(2), fmt(3)] as const;
 
 function show(unit: StudioUnit, value: number): string {
@@ -45,7 +45,7 @@ interface Props {
   onChampion(id: number): void;
 }
 
-const fold = (s: string) => s.normalize("NFD").replace(/\p{Diacritic}/gu, "").toLocaleLowerCase("fr-FR");
+const fold = (s: string) => s.normalize("NFD").replace(/\p{Diacritic}/gu, "").toLocaleLowerCase(LOCALE);
 
 export default function StudioTable({ entry, by, data, query, catalog, onChampion }: Props) {
   const [sort, setSort] = useState<Sort>(by === "tier" ? { column: "name", dir: "asc" } : { column: 0, dir: entry.better === "down" ? "asc" : "desc" });
@@ -84,8 +84,8 @@ export default function StudioTable({ entry, by, data, query, catalog, onChampio
     const [x, y] = [keyOf(a), keyOf(b)];
     const sign = sort.dir === "asc" ? 1 : -1;
     // Sans valeur : à la fin, quel que soit le sens.
-    if (x === null || y === null) return x === y ? sign * a.name.localeCompare(b.name, "fr") : x === null ? 1 : -1;
-    return sign * (x - y) || a.name.localeCompare(b.name, "fr");
+    if (x === null || y === null) return x === y ? sign * a.name.localeCompare(b.name, LANG) : x === null ? 1 : -1;
+    return sign * (x - y) || a.name.localeCompare(b.name, LANG);
   });
   const needle = by === "champion" ? fold(query.trim()) : "";
   // La place est celle du tableau entier : la recherche ne la change pas.
@@ -108,7 +108,7 @@ export default function StudioTable({ entry, by, data, query, catalog, onChampio
   );
 
   const note = hidden > 0 && (
-    <p className="studio-note">{t(hidden > 1 ? "studio.hidden" : "studio.hiddenOne", { n: count(hidden), min: count(minGames) })}</p>
+    <p className="studio-note">{t(plural(hidden) ? "studio.hidden" : "studio.hiddenOne", { n: count(hidden), min: count(minGames) })}</p>
   );
 
   if (kept.length === 0) {

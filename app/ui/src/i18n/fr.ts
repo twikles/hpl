@@ -1411,4 +1411,8 @@ export const fr = {
   "draft.bansTheirs": "Bans adverses",
   "draft.banned": "{name} banni",
   "draft.noBan": "Pas de ban",
+  "settings.language": "Langue",
+  "settings.languageHelp": "En changer recharge la fenêtre. Les noms des champions et des objets suivent en quelques secondes.",
+  "settings.languageFr": "Français",
+  "settings.languageEn": "English",
 } as const;

@@ -8,12 +8,12 @@ import Icon from "../components/Icon";
 import EmptyBox from "../components/page/EmptyBox";
 import PageHead from "../components/page/PageHead";
 import type { Collection as Data } from "../generated/Collection";
-import { t } from "../i18n";
+import { t, dateFormat } from "../i18n";
 import type { TabProps } from "../tabs";
 
 type Shown = View | "wards";
 const VIEWS: readonly Shown[] = ["skins", "champions", "wards"];
-const dateFmt = new Intl.DateTimeFormat("fr-FR", { dateStyle: "long", timeStyle: "short" });
+const dateFmt = dateFormat({ dateStyle: "long", timeStyle: "short" });
 
 const account = ({ riotId }: Data) => (riotId ? `${riotId.gameName}#${riotId.tagLine}` : t("collection.thisAccount"));
 

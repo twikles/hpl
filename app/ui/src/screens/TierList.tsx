@@ -20,7 +20,7 @@ import type { Bracket } from "../generated/Bracket";
 import type { Role } from "../generated/Role";
 import type { TierListResponse } from "../generated/TierListResponse";
 import { count, ROLE_BUTTONS, ROLE_LABEL, bracketTag } from "../format";
-import { t } from "../i18n";
+import { t, dateFormat } from "../i18n";
 import { isTransient } from "../retry";
 import { championName, profileErrorText } from "../profile-format";
 import type { TabProps, TierTab } from "../tabs";
@@ -30,7 +30,7 @@ type Load = { status: "loading" } | { status: "failed"; err: unknown } | { statu
 
 const PERIODS = [7, 14, 30] as const;
 const DAY_MS = 86_400_000;
-const sinceFmt = new Intl.DateTimeFormat("fr-FR", { day: "numeric", month: "short" });
+const sinceFmt = dateFormat({ day: "numeric", month: "short" });
 
 /** Tier list du patch : toutes les voies sont demandées une fois, voie et recherche filtrent côté écran. */
 export default function TierList({ state, catalog, onSettings, onChampion, tierTab: tab = "ranked", onTierTab, onAramFor }: TabProps) {

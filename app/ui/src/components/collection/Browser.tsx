@@ -5,7 +5,7 @@ import { count } from "../../format";
 import type { Catalog } from "../../generated/Catalog";
 import type { Collection } from "../../generated/Collection";
 import type { Role } from "../../generated/Role";
-import { t } from "../../i18n";
+import { t, plural } from "../../i18n";
 import Icon from "../Icon";
 import FilterColumn from "./FilterColumn";
 import { DEFAULT_DIR, filterItems, groupItems, items, NO_FILTERS, rolesByChampion, sortItems, type Filters, type GroupBy, type SortBy, type SortDir, type View } from "./format";
@@ -101,7 +101,7 @@ export default function Browser({ collection, catalog, view, notice }: Props) {
         <Summary collection={collection} view={view} />
         <div className="col-toolbar">
           <p aria-live="polite">
-            {t(`collection.count.${view}${list.length === 1 ? "One" : ""}`, { n: count(list.length) })}
+            {t(`collection.count.${view}${plural(list.length) ? "" : "One"}`, { n: count(list.length) })}
           </p>
           <Menu<GroupBy> label={t("collection.group")} value={group} options={groups} onChange={setGroup} />
           <Menu label={t("collection.sort")} value={sort.by} options={sorts} onChange={(by) => setSort({ by, dir: DEFAULT_DIR[by] })} />

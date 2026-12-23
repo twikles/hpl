@@ -1,13 +1,13 @@
 import type { Catalog } from "../../generated/Catalog";
 import type { LadderEntry } from "../../generated/LadderEntry";
 import { count, pct, ROLE_LABEL } from "../../format";
-import { t } from "../../i18n";
+import { t, numberFormat } from "../../i18n";
 import { profileIconUrl, tierFr, tierKey } from "../../profile-format";
 import { TierGem } from "../profile/RankCard";
 import RoleIcon from "../tierlist/RoleIcon";
 import ChampRow from "./ChampRow";
 
-const ratio = new Intl.NumberFormat("fr-FR", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+const ratio = numberFormat({ minimumFractionDigits: 2, maximumFractionDigits: 2 });
 
 export const nameOf = (e: LadderEntry): string | null => (e.gameName ? `${e.gameName}#${e.tagLine ?? ""}` : null);
 

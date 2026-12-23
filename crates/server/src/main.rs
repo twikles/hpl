@@ -220,7 +220,8 @@ async fn serve() {
             RiotClient::new(&cfg, limiter.clone()).with_priority(Priority::Interactive),
         )
         // Friend-list checks are automatic: they wait behind the players.
-        .with_background(RiotClient::new(&cfg, limiter.clone())),
+        .with_background(RiotClient::new(&cfg, limiter.clone()))
+        .with_repo(repo.clone()),
     );
     let season = Arc::new(Season::new(
         repo.clone(),

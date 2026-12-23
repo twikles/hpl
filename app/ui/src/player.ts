@@ -1,5 +1,6 @@
 // Joueur affiché par Profil et Historique : moi (client League ou réglage
 // « Mon Riot ID ») ou un ami cherché par Riot ID.
+import { LANG } from "./i18n";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { Bridge } from "./bridge";
 import type { Catalog } from "./generated/Catalog";
@@ -141,6 +142,8 @@ export function useCatalog(bridge: Bridge, active: boolean): Catalog | null {
           if (!alive) return;
           setCatalog(c);
           if (!c.version) timer = setTimeout(load, 15_000);
+          // Après un changement de langue, le cœur recharge les noms : bientôt.
+          else if ((c.language ?? LANG) !== LANG) timer = setTimeout(load, 2_000);
         })
         .catch((err: unknown) => {
           console.error("get_catalog", err);

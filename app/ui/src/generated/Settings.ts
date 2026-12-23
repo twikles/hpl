@@ -2,6 +2,7 @@
 import type { Bracket } from "./Bracket";
 import type { ChampionPool } from "./ChampionPool";
 import type { FlashKey } from "./FlashKey";
+import type { Language } from "./Language";
 import type { LinkedAccount } from "./LinkedAccount";
 import type { RiotId } from "./RiotId";
 
@@ -53,9 +54,17 @@ closeToTray: boolean,
  */
 startTab: string, 
 /**
+ * Langue de l'application. Absent des réglages anciens (= français).
+ */
+language: Language, 
+/**
  * Overlay en jeu (objets et contres). Désactivé par défaut.
  */
 overlayEnabled: boolean, 
+/**
+ * Fenêtre de l'écran de chargement. Désactivée par défaut.
+ */
+loadingScreenEnabled: boolean, 
 /**
  * Réglage de l'indicateur de compétence sur la barre de sorts : décalage
  * en pixels et taille en % (0 = 100 %), selon la résolution et le HUD.

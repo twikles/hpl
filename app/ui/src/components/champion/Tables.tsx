@@ -4,7 +4,7 @@ import type { Catalog } from "../../generated/Catalog";
 import type { ChampionDetails } from "../../generated/ChampionDetails";
 import type { RankAverages } from "../../generated/RankAverages";
 import type { Rated } from "../../generated/Rated";
-import { t, type TKey } from "../../i18n";
+import { t, type TKey, numberFormat } from "../../i18n";
 import { Items, Rune, Spells } from "./Icons";
 
 /** Sous ce nombre de parties, la ligne est grisée. */
@@ -112,7 +112,7 @@ export function Tables({ details, catalog }: { details: ChampionDetails; catalog
   );
 }
 
-const one = new Intl.NumberFormat("fr-FR", { maximumFractionDigits: 1 });
+const one = numberFormat({ maximumFractionDigits: 1 });
 
 /** Moyennes par partie du champion dans la tranche. */
 export function Averages({ data }: { data: RankAverages }) {
