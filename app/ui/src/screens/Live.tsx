@@ -117,7 +117,9 @@ export default function Live({ player, catalog, onSearch, onNavigate, onSettings
             console.error("get_live_players", err);
             return null;
           });
-          if (mine === seq.current) setLoad({ status: "ready", game, details });
+          if (mine !== seq.current) return;
+          // Détails manqués : ceux de la même partie restent à l'écran.
+          setLoad((prev) => ({ status: "ready", game, details: details ?? (prev.status === "ready" && prev.game.gameId === game.gameId ? prev.details : null) }));
         })
         .catch((err: unknown) => {
           if (mine !== seq.current) return;
@@ -169,6 +171,9 @@ export default function Live({ player, catalog, onSearch, onNavigate, onSettings
     body = (
       <EmptyBox>
         <p role="alert">{player.error}</p>
+        <button type="button" className="seg wide" onClick={player.reload}>
+          {t("common.retry")}
+        </button>
       </EmptyBox>
     );
   } else if (!puuid || load.status === "loading") {
