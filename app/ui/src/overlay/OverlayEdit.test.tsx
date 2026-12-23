@@ -9,9 +9,9 @@ describe("fenêtre de déplacement de l'overlay", () => {
   it("affiche un cadre nommé et suit la souris au clic gauche", () => {
     const bridge = fakeBridge(null);
     render(<OverlayEdit bridge={bridge} />);
-    fireEvent.mouseDown(screen.getByText("Déplacez-moi"), { button: 0 });
+    fireEvent.mouseDown(screen.getByText("Déplace-moi"), { button: 0 });
     expect(bridge.dragOverlay).toHaveBeenCalledTimes(1);
-    fireEvent.mouseDown(screen.getByText("Déplacez-moi"), { button: 2 });
+    fireEvent.mouseDown(screen.getByText("Déplace-moi"), { button: 2 });
     expect(bridge.dragOverlay).toHaveBeenCalledTimes(1);
   });
 

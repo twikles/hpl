@@ -77,3 +77,16 @@ describe("t()", () => {
     expect(t("settings.currentValue", { patch: "26.24" })).toBe("patch 26.24 · EUW · {bracket}");
   });
 });
+
+describe("français", () => {
+  const texts = Object.entries(fr);
+
+  it("tutoie partout", () => {
+    const formal = /(?<![\p{L}])(vous|votre|vos|(?!assez|chez|nez)\p{L}+ez)(?![\p{L}])/iu;
+    expect(texts.filter(([, text]) => formal.test(text)).map(([key]) => key)).toEqual([]);
+  });
+
+  it("écrit les points de ligue LP", () => {
+    expect(texts.filter(([, text]) => /(?<![\p{L}])PL(?![\p{L}])/u.test(text)).map(([key]) => key)).toEqual([]);
+  });
+});

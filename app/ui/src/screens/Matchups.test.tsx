@@ -1,4 +1,4 @@
-import { render, screen, within } from "@testing-library/react";
+import { render, screen, within, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it } from "vitest";
 import App from "../App";
@@ -125,6 +125,16 @@ describe("Matchups", () => {
     expect(await screen.findByRole("alert")).toHaveTextContent("Impossible de lire les duels");
     await userEvent.click(screen.getByRole("button", { name: "Réessayer" }));
     expect(await screen.findByRole("list", { name: "Duels connus" })).toBeInTheDocument();
+  });
+
+  it("serveur en erreur avant tout choix : les suggestions le disent et on peut réessayer", async () => {
+    const bridge = mk();
+    bridge.getTierlist.mockRejectedValueOnce("unreachable");
+    await open(bridge);
+    expect(await screen.findByRole("alert")).toHaveTextContent("Impossible de lire les duels");
+    await userEvent.click(screen.getByRole("button", { name: "Réessayer" }));
+    await waitFor(() => expect(screen.queryByRole("alert")).not.toBeInTheDocument());
+    expect(bridge.getTierlist).toHaveBeenCalledTimes(2);
   });
 
   it("catalogue absent : la liste l'explique", async () => {

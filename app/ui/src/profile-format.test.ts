@@ -35,8 +35,8 @@ describe("profil : mise en forme", () => {
     expect(ladderLabel(g4 + 200)).toBe("Or II");
     expect(ladderLabel(ladder({ tier: "MASTER", division: "I", lp: 0 }))).toBe("Maître");
     // Above Master the gridlines carry the LP, not a (wrong) tier name.
-    expect(ladderLabel(ladder({ tier: "CHALLENGER", division: "I", lp: 400 }))).toBe("Maître + 400 PL");
-    expect(ladderLabel(ladder({ tier: "GRANDMASTER", division: "I", lp: 200 }))).toBe("Maître + 200 PL");
+    expect(ladderLabel(ladder({ tier: "CHALLENGER", division: "I", lp: 400 }))).toBe("Maître + 400 LP");
+    expect(ladderLabel(ladder({ tier: "GRANDMASTER", division: "I", lp: 200 }))).toBe("Maître + 200 LP");
   });
 
   it("queues, durations and elapsed time", () => {

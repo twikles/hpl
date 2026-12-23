@@ -128,7 +128,7 @@ export default function Friends({ catalog, onSearch, onNavigate }: FriendsProps)
                 {missing && (
                   <span className="muted">
                     {t("friends.missing")}{" "}
-                    <button type="button" className="tl-sort" aria-label={t("friends.removeFor", { name: idText(f) })} onClick={() => remove(f)}>
+                    <button type="button" className="seg" aria-label={t("friends.removeFor", { name: idText(f) })} onClick={() => remove(f)}>
                       {t("friends.remove")}
                     </button>
                   </span>
