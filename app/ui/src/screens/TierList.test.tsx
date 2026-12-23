@@ -1,6 +1,6 @@
 import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import App from "../App";
 import { BridgeContext } from "../bridge";
 import type { TierListResponse } from "../generated/TierListResponse";
@@ -235,5 +235,14 @@ describe("note sous le tableau", () => {
     await open(mk());
     const foot = await screen.findByText(/parties analysées/);
     expect(foot.textContent).toMatch(/^Patch [\d.]+ · [\d\s\u202f\u00a0]+ parties analysées dans la tranche [^.]+\./);
+  });
+});
+
+describe("Tier list : hauteur des filtres collés", () => {
+  it("donne au tableau la hauteur mesurée de la barre, pour coller l'en-tête dessous", async () => {
+    const height = vi.spyOn(HTMLElement.prototype, "offsetHeight", "get").mockReturnValue(72);
+    await open(mk());
+    expect(screen.getByRole("main").style.getPropertyValue("--tl-bar-h")).toBe("72px");
+    height.mockRestore();
   });
 });

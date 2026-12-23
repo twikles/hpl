@@ -206,3 +206,22 @@ describe("champion select, DPM reference layout (1511x812)", () => {
     expect(rules(".sx-bar.none")).toContain("background: var(--line)");
   });
 });
+
+describe("tier list: stuck filter bar", () => {
+  const bar = ".page.tierlist > section.tl-bar";
+
+  it("keeps the filters at the very top of the scrolling page, above the table", () => {
+    expect(rules(bar)).toContain("position: sticky");
+    expect(rules(bar)).toContain("top: calc(-1 * var(--head-pad))");
+    expect(rules(bar)).toContain("z-index: 3");
+    expect(rules(bar)).toContain("background: var(--page)");
+  });
+
+  it("pins the table header right under the filters", () => {
+    expect(rules(".page.tierlist .tl-box .tl-table thead th")).toContain("top: calc(var(--tl-bar-h, 46px) - var(--head-pad))");
+  });
+
+  it("keeps a focused row clear of both stuck bands", () => {
+    expect(rules(".body > main.page.tierlist")).toContain("scroll-padding-top: calc(var(--tl-bar-h, 46px) + 40px)");
+  });
+});

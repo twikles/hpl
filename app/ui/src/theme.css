@@ -1353,7 +1353,10 @@ html[data-motion="paused"] *, html[data-motion="paused"] *::before, html[data-mo
 /* Le tableau défile avec la zone de contenu (molette sur le tableau comme dans
    la marge), son en-tête reste collé en haut. */
 .page.tierlist > .tl-box { flex: none; min-height: 0; overflow: clip; }
-.page.tierlist .tl-box .tl-table thead th { top: calc(-1 * var(--head-pad)); }
+/* Les filtres restent en haut, l'en-tête du tableau juste dessous (--tl-bar-h est mesurée). */
+.page.tierlist > section.tl-bar { position: sticky; top: calc(-1 * var(--head-pad)); z-index: 3; margin-block: -4px; padding-block: 4px; background: var(--page); }
+.page.tierlist .tl-box .tl-table thead th { top: calc(var(--tl-bar-h, 46px) - var(--head-pad)); }
+.body > main.page.tierlist { scroll-padding-top: calc(var(--tl-bar-h, 46px) + 40px); }
 
 /* Classements : podium puis tableau. */
 .page > ol.lad-podium { list-style: none; margin-block: 0; padding: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 9px; }
