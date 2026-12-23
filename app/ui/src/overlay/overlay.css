@@ -28,7 +28,4 @@ html.ov-root #root {
   border: 1px solid var(--line2);
   background: var(--cell);
 }
-.ov-next .ov-icon { border: 2px solid var(--acc); box-shadow: 0 0 8px var(--acc-35); }
 .ov-counters .ov-icon { border-color: rgba(240, 165, 165, 0.75); }
-.ov-owned .ov-icon { opacity: 0.35; filter: grayscale(1); }
-.ov-gold { margin-top: 3px; font-weight: 700; color: #e6c97a; }

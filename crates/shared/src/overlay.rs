@@ -12,8 +12,6 @@ pub struct OverlayItem {
     pub icon: String,
     /// Prix total en or (0 si inconnu).
     pub gold: u32,
-    /// Déjà dans l'inventaire du joueur.
-    pub owned: bool,
 }
 
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Eq, TS)]
@@ -33,7 +31,4 @@ pub struct OverlayState {
     pub start: Vec<OverlayItem>,
     pub build: Vec<OverlayItem>,
     pub counters: Vec<OverlayCounter>,
-    /// Or qui manque pour le prochain objet du build (composants possédés
-    /// déduits) ; `null` sans prochain objet ou sans prix.
-    pub missing_gold: Option<u32>,
 }
