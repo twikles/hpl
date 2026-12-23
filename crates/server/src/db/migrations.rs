@@ -38,6 +38,7 @@ const MIGRATIONS: &[Migration] = &[
     v17_pros,
     v18_studio_sides,
     v19_devices,
+    v20_one_ban_per_game,
 ];
 
 /// Latest schema version.
@@ -726,6 +727,23 @@ fn v19_devices(conn: &Connection) -> Result<()> {
     Ok(())
 }
 
+/// Up to 0.63.0 a champion banned by both teams was stored twice, which raised
+/// its ban rate. One pass over `bans`; the triggers take each row removed out of
+/// `live_bans`. Patches already purged keep their inflated totals: the games
+/// that would tell the duplicates apart are gone.
+fn v20_one_ban_per_game(conn: &Connection) -> Result<()> {
+    conn.execute_batch(
+        "DELETE FROM bans WHERE rowid IN (
+           SELECT rowid FROM (
+             SELECT rowid, ROW_NUMBER() OVER (PARTITION BY match_id, champion_id) AS n
+             FROM bans)
+           WHERE n > 1);
+         DELETE FROM schema_compat;
+         INSERT INTO schema_compat VALUES(20, 7);",
+    )?;
+    Ok(())
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -870,6 +888,34 @@ mod tests {
             .query_row("SELECT COUNT(*) FROM forgotten_puuids", [], |r| r.get(0))
             .unwrap();
         assert_eq!(n, 0);
+    }
+
+    #[test]
+    fn v20_counts_a_champion_banned_by_both_teams_once() {
+        let mut conn = Connection::open_in_memory().unwrap();
+        for m in &MIGRATIONS[..19] {
+            m(&conn).unwrap();
+        }
+        // As stored up to 0.63.0: one row per ban of either team.
+        conn.execute_batch(
+            "INSERT INTO matches(match_id, patch, game_creation, tier_rank)
+               VALUES('a', '26.9', 1, 6), ('b', '26.9', 1, 6);
+             INSERT INTO bans(match_id, champion_id)
+               VALUES('a', 7), ('a', 7), ('a', 8), ('b', 7);
+             PRAGMA user_version = 19;",
+        )
+        .unwrap();
+        run(&mut conn).unwrap();
+        let count = |sql: &str| -> i64 { conn.query_row(sql, [], |r| r.get(0)).unwrap() };
+        assert_eq!(count("SELECT COUNT(*) FROM bans"), 3);
+        assert_eq!(
+            count("SELECT SUM(bans) FROM live_bans WHERE champion_id = 7"),
+            2
+        );
+        assert_eq!(
+            count("SELECT SUM(bans) FROM live_bans WHERE champion_id = 8"),
+            1
+        );
     }
 
     /// A database as a later release leaves it: one more table, a higher
@@ -1062,6 +1108,7 @@ mod tests {
             .unwrap();
         // The binaries of the previous deliveries know migrations 1 to 10 (the
         // deploy script rolls back to them), 1 to 9 or 1 to 7.
+        run_with(&mut conn, &MIGRATIONS[..19]).unwrap();
         run_with(&mut conn, &MIGRATIONS[..18]).unwrap();
         run_with(&mut conn, &MIGRATIONS[..15]).unwrap();
         run_with(&mut conn, &MIGRATIONS[..14]).unwrap();
@@ -1077,7 +1124,7 @@ mod tests {
                 Ok((r.get(0)?, r.get(1)?))
             })
             .unwrap();
-        assert_eq!(declared, (19, 7));
+        assert_eq!(declared, (20, 7));
         // Anything older is still refused.
         assert!(run_with(&mut conn, &MIGRATIONS[..6]).is_err());
     }
