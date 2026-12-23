@@ -36,6 +36,8 @@ function Side({ team, open, catalog, onPlayer, rankOf }: Props & { team: number 
   const result = match.remake ? t("match.remake") : players[0]?.win ? t("match.win") : t("match.loss");
   const side = team === 100 ? t("match.blueTeam") : t("match.redTeam");
   const title = t("game.side", { result, side });
+  // La teinte dit le résultat, jamais le côté : le côté est écrit.
+  const tint = match.remake ? "" : players[0]?.win ? " win" : " loss";
   const maxDamage = Math.max(1, ...match.participants.map((p) => p.damage));
   const average = match.participants.reduce((n, p) => n + p.damage, 0) / Math.max(1, match.participants.length);
   const scored = Boolean(scores?.length);
@@ -112,7 +114,7 @@ function Side({ team, open, catalog, onPlayer, rankOf }: Props & { team: number 
   };
 
   return (
-    <section className={`gd-side ${team === 100 ? "blue" : "red"}`} aria-label={title}>
+    <section className={`gd-side ${team === 100 ? "blue" : "red"}${tint}`} aria-label={title}>
       <div className="gd-banner">
         <h2>{title}</h2>
         {info && (
@@ -176,6 +178,9 @@ function Side({ team, open, catalog, onPlayer, rankOf }: Props & { team: number 
 export function Compare({ open }: { open: OpenMatch }) {
   const blue = sideTotals(open.match, 100);
   const red = sideTotals(open.match, 200);
+  // La couleur d'un chiffre est celle du résultat de son équipe.
+  const won = (team: number) => (open.match.participants.find((p) => p.teamId === team)?.win ? "win" : "loss");
+  const tone = (team: number) => (open.match.remake ? undefined : won(team));
   const cells: [TKey, string, string][] = [
     ["game.compare.kills", String(blue.kills), String(red.kills)],
     ["game.compare.gold", thousands(blue.gold), thousands(red.gold)],
@@ -189,9 +194,9 @@ export function Compare({ open }: { open: OpenMatch }) {
         <li key={label}>
           <span className="gd-compare-label">{t(label)}</span>
           <span className="mono">
-            <strong className="blue">{a}</strong>
+            <strong className={tone(100)}>{a}</strong>
             <span className="sr-only"> ({t("match.blueTeam")})</span> <span className="muted">{t("game.versus")}</span>{" "}
-            <strong className="red">{b}</strong>
+            <strong className={tone(200)}>{b}</strong>
             <span className="sr-only"> ({t("match.redTeam")})</span>
           </span>
         </li>

@@ -164,7 +164,7 @@ export default function Ladder({ catalog, onSearch, onNavigate, onSettings, ladd
             <>
               {data.podium.length > 0 && <Podium entries={data.podium} region={region} catalog={catalog} onOpen={open} />}
               {data.entries.length > 0 && (
-                <div className={champs || lanes || kdas ? "lad-list" : "lad-list bare"}>
+                <div className="lad-list">
                   <table className="lad-table">
                     <caption className="sr-only">{t("ladder.table")}</caption>
                     <thead>

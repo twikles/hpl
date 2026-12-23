@@ -102,7 +102,8 @@ export default function Matchups({ name, duels, synergies, catalog, onChampion }
             <span className="cp-card-name">{championName(catalog, c.id, "")}</span>
             <span className={c.winRate >= 0.5 ? "cp-edge up" : "cp-edge down"}>{edge(c.winRate)}</span>
             <small>{t("champpage.games", { n: count(c.games) })}</small>
-            {note(c) && <small className="cp-step">{note(c)}</small>}
+            {/* La ligne est gardée sans mention : les cartes restent égales. */}
+            {!allies && <small className="cp-step">{note(c)}</small>}
             {!allies && <Pill rate={c.winRate} games={c.games} />}
           </button>
         </li>

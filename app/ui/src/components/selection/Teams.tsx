@@ -58,31 +58,16 @@ function Timer({ draft }: { draft: Draft }) {
 function Estimate({ draft, entries }: { draft: Draft; entries: TierEntry[] }) {
   const mine = teamWinRate(draft.allies, entries);
   const theirs = teamWinRate(draft.enemies, entries);
-  // La place est gardée même sans chiffres : les cartes ne bougent pas quand ils arrivent.
-  if (!mine || !theirs)
-    return (
-      <section className="sx-estimate" aria-label={t("draft.estimate")}>
-        <h2>{t("draft.estimateTitle")}</h2>
-        <div className="sx-versus">
-          <strong className="mine">—</strong>
-          <div className="sx-bar none" aria-hidden="true" />
-          <strong className="theirs">—</strong>
-        </div>
-        <small>{t("draft.estimateNone")}</small>
-      </section>
-    );
-  const share = mine.winRate / (mine.winRate + theirs.winRate);
+  // Deux moyennes indépendantes : ni barre partagée ni part de 100, elles n'en
+  // sont pas une. La place est gardée même sans chiffres.
   return (
     <section className="sx-estimate" aria-label={t("draft.estimate")}>
       <h2>{t("draft.estimateTitle")}</h2>
       <div className="sx-versus">
-        <strong className="mine">{pct(mine.winRate)}</strong>
-        <div className="sx-bar" aria-hidden="true">
-          <span style={{ transform: `scaleX(${share})` }} />
-        </div>
-        <strong className="theirs">{pct(theirs.winRate)}</strong>
+        <strong className="mine">{mine ? pct(mine.winRate) : "\u2014"}</strong>
+        <strong className="theirs">{theirs ? pct(theirs.winRate) : "\u2014"}</strong>
       </div>
-      <small>{t("draft.estimateNote", { mine: mine.champions, theirs: theirs.champions })}</small>
+      <small>{mine && theirs ? t("draft.estimateNote", { mine: mine.champions, theirs: theirs.champions }) : t("draft.estimateNone")}</small>
     </section>
   );
 }
@@ -95,6 +80,8 @@ const AXES: readonly { key: keyof Axes; label: TKey }[] = [
   { key: "taken", label: "draft.taken" },
 ];
 
+/** Rayon du radar : laisse la place aux noms de part et d'autre. */
+const RADIUS = 90;
 const isRate = (key: keyof Axes) => key === "early" || key === "mid" || key === "late";
 
 /** La grille et les axes sont toujours là ; les deux équipes s'y posent dès qu'on a leurs chiffres. */
@@ -104,14 +91,14 @@ function Radar({ teams }: { teams: { mine: Axes; theirs: Axes } | null }) {
     isRate(key) ? Math.min(1, Math.max(0.05, (team[key] - 0.4) / 0.2)) : team[key] / (Math.max(team[key], other[key]) || 1);
   const at = (i: number, r: number) => {
     const angle = (Math.PI * 2 * i) / AXES.length - Math.PI / 2;
-    return [173 + Math.cos(angle) * r * 115, 142 + Math.sin(angle) * r * 115] as const;
+    return [173 + Math.cos(angle) * r * RADIUS, 142 + Math.sin(angle) * r * RADIUS] as const;
   };
   const shape = (team: Axes, other: Axes) => AXES.map((a, i) => at(i, scale(team, other, a.key)).join(",")).join(" ");
   const say = (team: Axes) => AXES.map((a) => `${t(a.label)} ${isRate(a.key) ? pct(team[a.key]) : Math.round(team[a.key])}`).join(", ");
   return (
     <svg
       className="sx-radar"
-      viewBox="0 0 346 260"
+      viewBox="-26 0 398 260"
       {...(teams ? { role: "img", "aria-label": t("draft.radar", { mine: say(teams.mine), theirs: say(teams.theirs) }) } : { "aria-hidden": true })}
     >
       {[1, 0.66, 0.33].map((r) => (
@@ -124,10 +111,13 @@ function Radar({ teams }: { teams: { mine: Axes; theirs: Axes } | null }) {
         </>
       )}
       {AXES.map((a, i) => {
-        // Au-dessus des sommets hauts, au-dessous des sommets bas : rien ne déborde sur les côtés.
+        // Le sommet du haut a son nom au-dessus, ceux du bas au-dessous, ceux
+        // des côtés vers l'extérieur : le tracé ne passe jamais sur un nom.
         const [x, y] = at(i, 1);
+        const low = y > 180;
+        const side = low || Math.abs(x - 173) < 1 ? 0 : Math.sign(x - 173);
         return (
-          <text key={a.key} x={x} y={y > 180 ? y + 22 : y - 11} textAnchor="middle">
+          <text key={a.key} x={x + side * 9} y={low ? y + 22 : side ? y + 5 : y - 11} textAnchor={side < 0 ? "end" : side > 0 ? "start" : "middle"}>
             {t(a.label)}
           </text>
         );

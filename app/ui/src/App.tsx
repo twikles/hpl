@@ -276,7 +276,8 @@ function Shell({ initialTab, activity }: { initialTab: Tab; activity: Activity }
     <AccountsContext.Provider value={accounts}>
     <FiltersProvider resetKey={`${switches}:${friend && !(player.me && sameId(player.me.riotId, friend)) ? `${friend.gameName}#${friend.tagLine}`.toLowerCase() : ""}`}>
     <div className="app">
-      <TopProgress activity={activity} screenKey={screenKey} onRetry={reload} />
+      {/* La sélection dit elle-même, dans le bloc concerné, ce qui tarde. */}
+      <TopProgress activity={activity} screenKey={screenKey} onRetry={tab === "selection" ? undefined : reload} />
       <Backdrop url={inSelect ? splashUrl(state?.labels) : null} />
       <Header
         actions={
