@@ -43,6 +43,21 @@ pub struct Settings {
     /// est cachée. Absent des réglages anciens (= oui).
     #[serde(default = "default_true")]
     pub notifications: bool,
+    /// Choix une par une, sous l'interrupteur `notifications`. Absents des
+    /// réglages anciens (= oui).
+    #[serde(default = "default_true")]
+    pub notify_ready_check: bool,
+    #[serde(default = "default_true")]
+    pub notify_import_done: bool,
+    #[serde(default = "default_true")]
+    pub notify_import_failed: bool,
+    /// Coin haut gauche de l'overlay, en pixels logiques ; absent : bord droit.
+    /// Modifié par le mode déplacement, jamais par l'écran Réglages.
+    #[serde(default)]
+    pub overlay_position: Option<OverlayPosition>,
+    /// Taille de l'overlay en % (0 = 100 %).
+    #[serde(default)]
+    pub overlay_scale: u32,
     /// Comptes liés (locaux). Absent des réglages anciens : voir
     /// [`Settings::migrate_accounts`]. Modifiés par les commandes de comptes,
     /// jamais par l'écran Réglages.
@@ -87,6 +102,34 @@ pub struct Settings {
     /// Absent des réglages anciens (= oui).
     #[serde(default = "default_true")]
     pub hardware_acceleration: bool,
+}
+
+/// Une des notifications du système.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum NotificationKind {
+    ReadyCheck,
+    ImportDone,
+    ImportFailed,
+}
+
+impl Settings {
+    /// Cette notification est-elle voulue ?
+    pub fn notifies(&self, kind: NotificationKind) -> bool {
+        self.notifications
+            && match kind {
+                NotificationKind::ReadyCheck => self.notify_ready_check,
+                NotificationKind::ImportDone => self.notify_import_done,
+                NotificationKind::ImportFailed => self.notify_import_failed,
+            }
+    }
+}
+
+/// Position de l'overlay, en pixels logiques.
+#[derive(Serialize, Deserialize, Clone, Copy, Debug, Default, PartialEq, Eq, TS)]
+#[ts(export, export_to = "../../../app/ui/src/generated/")]
+pub struct OverlayPosition {
+    pub x: i32,
+    pub y: i32,
 }
 
 /// Champions gardés au plus par rôle.
@@ -356,6 +399,11 @@ impl Default for Settings {
             import_spells: true,
             import_items: true,
             notifications: true,
+            notify_ready_check: true,
+            notify_import_done: true,
+            notify_import_failed: true,
+            overlay_position: None,
+            overlay_scale: 0,
             accounts: Vec::new(),
             active_account: None,
             close_to_tray: true,
@@ -431,6 +479,35 @@ mod tests {
                 language: Language::Fr,
             }
         );
+    }
+
+    #[test]
+    fn each_notification_can_be_turned_off_under_the_main_switch() {
+        use NotificationKind::*;
+        let old: Settings = serde_json::from_str(
+            r#"{"serverUrl":"","accessKey":"","autoImport":true,"flashKey":"F","launchAtStartup":true}"#,
+        )
+        .unwrap();
+        assert!([ReadyCheck, ImportDone, ImportFailed]
+            .iter()
+            .all(|k| old.notifies(*k)));
+        assert_eq!((old.overlay_position, old.overlay_scale), (None, 0));
+        for (off, kind) in [(0, ReadyCheck), (1, ImportDone), (2, ImportFailed)] {
+            let mut s = Settings::default();
+            *[
+                &mut s.notify_ready_check,
+                &mut s.notify_import_done,
+                &mut s.notify_import_failed,
+            ][off] = false;
+            for k in [ReadyCheck, ImportDone, ImportFailed] {
+                assert_eq!(s.notifies(k), k != kind, "{off} {k:?}");
+            }
+        }
+        let off = Settings {
+            notifications: false,
+            ..Settings::default()
+        };
+        assert!(!off.notifies(ReadyCheck));
     }
 
     #[test]
