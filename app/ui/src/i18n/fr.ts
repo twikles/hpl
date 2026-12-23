@@ -212,6 +212,8 @@ export const fr = {
   "overlay.elder": "Ancestral",
   "overlay.ally": "Alliés",
   "overlay.enemy": "Ennemis",
+  "overlay.hasBuff": "a l'effet",
+  "overlay.noBuff": "sans effet",
   "settings.overlayTimers": "Effets du Nashor et de l'ancestral",
   "settings.overlayTimersHelp": "Qui l'a pris et le temps d'effet restant. Riot restreint les aides en jeu : à activer à tes risques. League doit être en « Sans bordure » ou « Fenêtré ».",
   "overlay.noBuild": "Pas de build disponible.",

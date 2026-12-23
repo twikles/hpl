@@ -8,8 +8,8 @@
 use crate::{settings, CommandError, Core};
 use hpl_lcu::overlay_layout::{game_running, panel_area, scale_percent, snapped, Area};
 use hpl_lcu::{
-    gold_matchups, overlay_state, wanted as overlay_wanted, BuildMemo, LiveGameClient, StatsClient,
-    StatsSource,
+    gold_matchups, overlay_state, wanted as overlay_wanted, BuffMemo, BuildMemo, LiveGameClient,
+    StatsClient, StatsSource,
 };
 use hpl_shared::{GameflowPhase, OverlayPosition, OverlayState, Role, TierRange};
 use std::sync::Mutex;
@@ -253,6 +253,7 @@ pub fn spawn(app: AppHandle) {
         let stats_client = StatsClient::new(app.state::<Core>().settings.clone());
         // Build déjà demandé pour ce champion, ce rôle et cette tranche.
         let mut build = BuildMemo::default();
+        let mut buffs = BuffMemo::default();
         loop {
             tokio::time::sleep(POLL).await;
             let (wanted, bracket) = {
@@ -279,6 +280,7 @@ pub fn spawn(app: AppHandle) {
             // Réglages désactivés ou hors partie : rien n'est lu ni copié.
             let Some(wanted) = wanted else {
                 build.clear();
+                buffs.clear();
                 close(&app);
                 continue;
             };
@@ -306,7 +308,7 @@ pub fn spawn(app: AppHandle) {
                 view.matchups = gold_matchups(&game, &data);
             }
             if wanted.timers {
-                view.objectives = game.objectives.clone();
+                view.objectives = buffs.objectives(&game, &data);
             }
             if !wanted.build {
                 view = OverlayState {

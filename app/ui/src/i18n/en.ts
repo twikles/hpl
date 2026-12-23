@@ -196,6 +196,8 @@ export const en: Record<keyof typeof fr, string> = {
   "overlay.elder": "Elder",
   "overlay.ally": "Allies",
   "overlay.enemy": "Enemies",
+  "overlay.hasBuff": "has the buff",
+  "overlay.noBuff": "no buff",
   "settings.overlayTimers": "Baron and Elder buffs",
   "settings.overlayTimersHelp": "Who took it and the buff time left. Riot restricts in-game help: enable at your own risk. League must be in Borderless or Windowed mode.",
   "overlay.noBuild": "No build available.",
