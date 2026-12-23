@@ -15,7 +15,7 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use futures_util::future::BoxFuture;
-use hpl_shared::{LiveBan, LiveDetails, LiveGame, LiveParticipant, RiotId};
+use hpl_shared::{LiveBan, LiveDetails, LiveGame, LiveParticipant, MatchRanks, RiotId};
 
 use crate::riot::client::{CurrentGameDto, LiveApi, PlayerApi, RiotError};
 use cache::BoundedTtl;
@@ -61,6 +61,8 @@ pub trait LiveQueries: Send + Sync {
     fn presence<'a>(&'a self, puuid: &'a str) -> BoxFuture<'a, Result<Arc<LiveGame>, LiveError>>;
     /// Rank and mastery of the ten players, within the call budget.
     fn details<'a>(&'a self, puuid: &'a str) -> BoxFuture<'a, Result<LiveDetails, LiveError>>;
+    /// Current rank of the players of a finished game, within the same budget.
+    fn ranks<'a>(&'a self, match_id: &'a str, puuids: Vec<String>) -> BoxFuture<'a, MatchRanks>;
 }
 
 fn to_game(dto: CurrentGameDto) -> LiveGame {
@@ -202,6 +204,10 @@ impl<R: LiveApi + PlayerApi + 'static> LiveQueries for LiveService<R> {
 
     fn details<'a>(&'a self, puuid: &'a str) -> BoxFuture<'a, Result<LiveDetails, LiveError>> {
         Box::pin(LiveService::details(self, puuid))
+    }
+
+    fn ranks<'a>(&'a self, match_id: &'a str, puuids: Vec<String>) -> BoxFuture<'a, MatchRanks> {
+        Box::pin(async move { self.current_ranks(match_id, &puuids).await })
     }
 }
 

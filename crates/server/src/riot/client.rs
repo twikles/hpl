@@ -122,6 +122,14 @@ pub trait PlayerApi: Send + Sync {
     ) -> impl Future<Output = Result<serde_json::Value, RiotError>> + Send;
 }
 
+/// match-v5 timeline, asked when a finished game is opened.
+pub trait TimelineApi: Send + Sync {
+    fn match_timeline(
+        &self,
+        id: &str,
+    ) -> impl Future<Output = Result<serde_json::Value, RiotError>> + Send;
+}
+
 /// Riot endpoints behind the season import.
 pub trait SeasonApi: Send + Sync {
     /// Match ids of every queue started at or after `start_time_s` (epoch
@@ -329,6 +337,12 @@ impl RiotClient {
                 retry_after,
             });
         }
+    }
+}
+
+impl TimelineApi for RiotClient {
+    async fn match_timeline(&self, id: &str) -> Result<serde_json::Value, RiotError> {
+        RiotApi::timeline(self, id).await
     }
 }
 
