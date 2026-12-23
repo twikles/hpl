@@ -170,3 +170,9 @@ describe("dropdowns above the content that follows", () => {
     }
   });
 });
+
+describe("cards that may hold a dropdown", () => {
+  it("do not keep a stacking context once they have risen", () => {
+    for (const block of [".card", ".field"]) expect(rules(block), block).toMatch(/animation: rise [^;]*backwards;/);
+  });
+});
