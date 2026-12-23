@@ -62,6 +62,18 @@ impl Repo {
         Ok(report)
     }
 
+    /// Whether one of these players asked to be erased.
+    pub fn any_forgotten(&self, puuids: &[&str]) -> Result<bool> {
+        let conn = self.read();
+        let mut st = conn.prepare("SELECT 1 FROM forgotten_puuids WHERE puuid = ?1")?;
+        for puuid in puuids {
+            if st.exists([puuid])? {
+                return Ok(true);
+            }
+        }
+        Ok(false)
+    }
+
     /// Deletes every table's content that came from the Riot API. The
     /// exclusion list `forgotten_puuids` is kept on purpose: it is not Riot
     /// content, and emptying it would let erased players come back. The schema

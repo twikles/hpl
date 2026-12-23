@@ -57,6 +57,10 @@ startTab: string,
  */
 overlayEnabled: boolean, 
 /**
+ * Fenêtre de l'écran de chargement. Désactivée par défaut.
+ */
+loadingScreenEnabled: boolean, 
+/**
  * Réglage de l'indicateur de compétence sur la barre de sorts : décalage
  * en pixels et taille en % (0 = 100 %), selon la résolution et le HUD.
  */

@@ -52,6 +52,7 @@ export type FakeBridge = Bridge & {
   chooseBuild: ReturnType<typeof vi.fn<Bridge["chooseBuild"]>>;
   setRole: ReturnType<typeof vi.fn<Bridge["setRole"]>>;
   getChampionMastery: ReturnType<typeof vi.fn<Bridge["getChampionMastery"]>>;
+  getLoadingScreen: ReturnType<typeof vi.fn<Bridge["getLoadingScreen"]>>;
   getSettings: ReturnType<typeof vi.fn<() => Promise<Settings>>>;
   setSettings: ReturnType<typeof vi.fn<Bridge["setSettings"]>>;
   getMyRiotId: ReturnType<typeof vi.fn<() => Promise<MyRiotId | null>>>;
@@ -178,6 +179,7 @@ export function fakeBridge(
     importNow: vi.fn(() => Promise.resolve()),
     setRole: vi.fn(() => Promise.resolve()),
     getChampionMastery: vi.fn(() => Promise.resolve([])),
+    getLoadingScreen: vi.fn(() => Promise.reject("not_found")),
     chooseBuild: vi.fn(() => Promise.resolve()),
     getSettings: vi.fn(() => Promise.resolve(settings)),
     setSettings: vi.fn(() => Promise.resolve()),

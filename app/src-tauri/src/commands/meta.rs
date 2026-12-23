@@ -6,9 +6,9 @@ use hpl_lcu::{discover_credentials, LcuClient};
 use hpl_shared::{
     Ability, ChampionDetails, ChampionPlayers, ChampionRotation, ChampionSouls, ChampionStats,
     ChampionSummary, ChampionSynergies, ChampionTrend, CounterAdvice, DuoResponse, HomeResponse,
-    LadderResponse, LiveDetails, LiveGame, MatchupsResponse, ModeChampionStats, ModeTierList,
-    PatchChanges, ProfileErrorKind, RankAverages, SeasonImport, SeasonStats, StudioResponse,
-    TierListResponse,
+    LadderResponse, LiveDetails, LiveGame, LoadingScreen, MatchupsResponse, ModeChampionStats,
+    ModeTierList, PatchChanges, ProfileErrorKind, RankAverages, SeasonImport, SeasonStats,
+    StudioResponse, TierListResponse,
 };
 use tauri::State;
 
@@ -163,6 +163,16 @@ pub async fn get_live_players(
     puuid: String,
 ) -> Result<LiveDetails, ProfileErrorKind> {
     core.meta.live_players(&puuid).await
+}
+
+/// Rang et bilan des joueurs pendant le chargement ; `NotFound` s'il n'est
+/// pas en partie (ou pas encore visible chez Riot).
+#[tauri::command]
+pub async fn get_loading_screen(
+    core: State<'_, Core>,
+    puuid: String,
+) -> Result<LoadingScreen, ProfileErrorKind> {
+    core.meta.loading_screen(&puuid).await
 }
 
 /// Stats d'un champion (rôle, tranche et palier max facultatifs) ; `NotFound`
