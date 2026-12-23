@@ -1,10 +1,13 @@
 //! Commandes de la méta : accueil et tier list (serveur HPL, 0 appel Riot).
 
 use crate::Core;
+use hpl_lcu::counters::{advice, pickable_champions};
+use hpl_lcu::{discover_credentials, LcuClient};
 use hpl_shared::{
-    Ability, ChampionDetails, ChampionRotation, ChampionStats, ChampionSynergies, ChampionTrend,
-    DuoResponse, HomeResponse, LadderResponse, LiveDetails, LiveGame, MatchupsResponse,
-    PatchChanges, ProfileErrorKind, RankAverages, SeasonImport, SeasonStats, TierListResponse,
+    Ability, ChampionDetails, ChampionRotation, ChampionStats, ChampionSummary, ChampionSynergies,
+    ChampionTrend, CounterAdvice, DuoResponse, HomeResponse, LadderResponse, LiveDetails, LiveGame,
+    MatchupsResponse, PatchChanges, ProfileErrorKind, RankAverages, SeasonImport, SeasonStats,
+    TierListResponse,
 };
 use tauri::State;
 
@@ -150,6 +153,35 @@ pub async fn get_champion_matchups(
             max.as_deref(),
         )
         .await
+}
+
+/// Contres à montrer pendant la sélection contre `opponent_id` sur la voie
+/// `role`. `recent` : champions des parties récentes (profil). Ne choisit et
+/// n'importe rien.
+#[tauri::command]
+pub async fn get_counters(
+    core: State<'_, Core>,
+    opponent_id: u32,
+    role: String,
+    tier: Option<String>,
+    max: Option<String>,
+    recent: Vec<ChampionSummary>,
+) -> Result<CounterAdvice, ProfileErrorKind> {
+    let response = core
+        .meta
+        .champion_counters(opponent_id, &role, tier.as_deref(), max.as_deref())
+        .await?;
+    let pickable = match discover_credentials().await {
+        Some(creds) => pickable_champions(&LcuClient::new(&creds)).await,
+        None => None,
+    };
+    let draft = core.state.borrow().draft.clone();
+    Ok(advice(
+        &response,
+        draft.as_ref(),
+        pickable.as_deref(),
+        &recent,
+    ))
 }
 
 /// Moyennes d'un champion dans un rôle et une tranche ; `NotFound` s'il n'y a
