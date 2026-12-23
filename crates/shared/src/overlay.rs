@@ -49,4 +49,34 @@ pub struct OverlayState {
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     #[ts(as = "Option<bool>", optional)]
     pub build_hidden: bool,
+    /// Panneau détaillé (réglage à part) : runes, sorts et ordre des sorts du
+    /// build, connus avant la partie. Vides quand le réglage est coupé.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    #[ts(as = "Option<Vec<OverlayItem>>", optional)]
+    pub runes: Vec<OverlayItem>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    #[ts(as = "Option<Vec<OverlayItem>>", optional)]
+    pub spells: Vec<OverlayItem>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    #[ts(as = "Option<Vec<crate::Skill>>", optional)]
+    pub skill_order: Vec<crate::Skill>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    #[ts(as = "Option<Vec<crate::Skill>>", optional)]
+    pub skill_path: Vec<crate::Skill>,
+    /// Fond opaque au lieu du fond translucide.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    #[ts(as = "Option<bool>", optional)]
+    pub solid: bool,
+    /// Opacité du fond translucide en % (0 = celle par défaut).
+    #[serde(default, skip_serializing_if = "is_zero")]
+    #[ts(as = "Option<u32>", optional)]
+    pub opacity: u32,
+    /// Déverrouillé avec Alt+B : le panneau se déplace à la souris.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    #[ts(as = "Option<bool>", optional)]
+    pub unlocked: bool,
+}
+
+fn is_zero(n: &u32) -> bool {
+    *n == 0
 }

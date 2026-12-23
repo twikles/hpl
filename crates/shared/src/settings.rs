@@ -83,6 +83,16 @@ pub struct Settings {
     /// défaut.
     #[serde(default)]
     pub overlay_gold_enabled: bool,
+    /// Runes, sorts et ordre des sorts dans le panneau de l'overlay, en plus
+    /// des objets. Désactivé par défaut.
+    #[serde(default)]
+    pub overlay_details: bool,
+    /// Fond de l'overlay opaque ; translucide sinon.
+    #[serde(default)]
+    pub overlay_solid: bool,
+    /// Opacité du fond translucide, en % (0 = 72).
+    #[serde(default)]
+    pub overlay_opacity: u32,
     /// Fenêtre de l'écran de chargement. Désactivée par défaut.
     #[serde(default)]
     pub loading_screen_enabled: bool,
@@ -431,6 +441,9 @@ impl std::fmt::Debug for Settings {
             .field("hide_hovers", &self.hide_hovers)
             .field("always_matchup", &self.always_matchup)
             .field("pool_any", &self.pool_any)
+            .field("overlay_details", &self.overlay_details)
+            .field("overlay_solid", &self.overlay_solid)
+            .field("overlay_opacity", &self.overlay_opacity)
             .field("hardware_acceleration", &self.hardware_acceleration)
             .finish()
     }
@@ -494,6 +507,9 @@ impl Default for Settings {
             hide_hovers: false,
             always_matchup: false,
             pool_any: BanList::default(),
+            overlay_details: false,
+            overlay_solid: false,
+            overlay_opacity: 0,
             hardware_acceleration: true,
         }
     }

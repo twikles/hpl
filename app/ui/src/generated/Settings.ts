@@ -84,6 +84,19 @@ overlayEnabled: boolean,
  */
 overlayGoldEnabled: boolean, 
 /**
+ * Runes, sorts et ordre des sorts dans le panneau de l'overlay, en plus
+ * des objets. Désactivé par défaut.
+ */
+overlayDetails: boolean, 
+/**
+ * Fond de l'overlay opaque ; translucide sinon.
+ */
+overlaySolid: boolean, 
+/**
+ * Opacité du fond translucide, en % (0 = 72).
+ */
+overlayOpacity: number, 
+/**
  * Fenêtre de l'écran de chargement. Désactivée par défaut.
  */
 loadingScreenEnabled: boolean, 
