@@ -364,6 +364,7 @@ const demo: Bridge = {
   setOverlayEditing: (editing) => wait(100, editing),
   onOverlayEditing: () => () => {},
   dragOverlay: () => wait(0, undefined),
+  getGameFullscreen: () => Promise.resolve(false),
   resetOverlayPosition: () => wait(100, undefined),
   getChampionSynergies: () => wait(200, sampleSynergies()),
   getChampionSouls: () => wait(200, sampleSouls()),

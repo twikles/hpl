@@ -61,6 +61,7 @@ export type FakeBridge = Bridge & {
   setOverlayEditing: ReturnType<typeof vi.fn<Bridge["setOverlayEditing"]>>;
   onOverlayEditing: ReturnType<typeof vi.fn<Bridge["onOverlayEditing"]>>;
   dragOverlay: ReturnType<typeof vi.fn<Bridge["dragOverlay"]>>;
+  getGameFullscreen: ReturnType<typeof vi.fn<Bridge["getGameFullscreen"]>>;
   resetOverlayPosition: ReturnType<typeof vi.fn<Bridge["resetOverlayPosition"]>>;
   getSettings: ReturnType<typeof vi.fn<() => Promise<Settings>>>;
   setSettings: ReturnType<typeof vi.fn<Bridge["setSettings"]>>;
@@ -201,6 +202,7 @@ export function fakeBridge(
     setOverlayEditing: vi.fn((editing: boolean) => Promise.resolve(editing)),
     onOverlayEditing: vi.fn(() => () => {}),
     dragOverlay: vi.fn(() => Promise.resolve()),
+    getGameFullscreen: vi.fn(() => Promise.resolve(null)),
     resetOverlayPosition: vi.fn(() => Promise.resolve()),
     chooseBuild: vi.fn(() => Promise.resolve()),
     getSettings: vi.fn(() => Promise.resolve(settings)),
