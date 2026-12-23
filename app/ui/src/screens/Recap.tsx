@@ -11,7 +11,8 @@ import Art from "../components/home/dash/Art";
 import { centeredOf } from "../components/home/dash/dash-data";
 import EmptyBox from "../components/page/EmptyBox";
 import PageHead from "../components/page/PageHead";
-import Progress from "../components/recap/Progress";
+import { NO_LANES } from "../components/postgame/moments";
+import PostGame from "../components/postgame/PostGame";
 import { count, initials, nameOr } from "../format";
 import type { HistoryPage } from "../generated/HistoryPage";
 import type { LpRank } from "../generated/LpRank";
@@ -228,33 +229,30 @@ export default function Recap({ state, catalog, onSearch, onNavigate }: TabProps
   );
   const which = (text: string) => <p className="muted recap-which">{text}</p>;
 
-  // Le détail complet dès que la partie est dans l'historique ; en attendant, les chiffres du client.
+  // L'écran d'après-partie dès que la partie est dans l'historique ; en attendant, les chiffres du client.
   if (last) {
-    const me = last.match.participants.find((x) => x.puuid === last.puuid);
     const openPlayer = (id: RiotId) => {
       onSearch(id);
       onNavigate("profile");
     };
-    return (
-      <main className="page recap detail" aria-label={t("recap.title")}>
-        <PageHead icon={<Icon name="recap" size={22} />} title={t("recap.title")} subtitle={t("page.recap.sub")}>
-          {me && (
-            <CopyImage
-              card={() => ({
-                title: championName(catalog, me.championId, me.championName),
-                subtitle: [t(last.match.remake ? "recap.remake" : me.win ? "match.win" : "match.loss"), queueName(last.match.queueId), duration(last.match.durationS)].join(" \u00b7 "),
-                image: championImage(catalog, me.championId, me.championName),
-                rows: [
-                  [t("recap.kda"), `${me.kills} / ${me.deaths} / ${me.assists}`],
-                  [t("recap.cs"), count(me.cs)],
-                  [t("recap.gold"), count(me.gold)],
-                  [t("recap.damage"), count(me.damage)],
-                ],
-              })}
-            />
-          )}
-        </PageHead>
-        {other}
+    const me = last.match.participants.find((x) => x.puuid === last.puuid);
+    const copy = me && (
+      <CopyImage
+        card={() => ({
+          title: championName(catalog, me.championId, me.championName),
+          subtitle: [t(last.match.remake ? "recap.remake" : me.win ? "match.win" : "match.loss"), queueName(last.match.queueId), duration(last.match.durationS)].join(" \u00b7 "),
+          image: championImage(catalog, me.championId, me.championName),
+          rows: [
+            [t("recap.kda"), `${me.kills} / ${me.deaths} / ${me.assists}`],
+            [t("recap.cs"), count(me.cs)],
+            [t("recap.gold"), count(me.gold)],
+            [t("recap.damage"), count(me.damage)],
+          ],
+        })}
+      />
+    );
+    const notes = (
+      <>
         {account &&
           which(
             recap
@@ -266,18 +264,40 @@ export default function Recap({ state, catalog, onSearch, onNavigate }: TabProps
                 }),
           )}
         {!recap && which(t("recap.customAbsent"))}
-        {/* Jamais pendant la sélection ni la partie suivante : après la partie seulement. */}
-        {recent && account && state?.phase !== "champSelect" && state?.phase !== "inProgress" && (
-          <Progress key={idText(account)} {...recent} account={idText(account)} catalog={catalog} />
-        )}
-        <MatchDetail
+      </>
+    );
+    // ARAM : pas d'écran d'après-partie, le détail ordinaire reste.
+    if (NO_LANES.includes(last.match.queueId))
+      return (
+        <main className="page recap detail" aria-label={t("recap.title")}>
+          <PageHead icon={<Icon name="recap" size={22} />} title={t("recap.title")} subtitle={t("page.recap.sub")}>
+            {copy}
+          </PageHead>
+          {other}
+          {notes}
+          <MatchDetail key={last.match.matchId} open={last} catalog={catalog} rank={null} lp={recap?.lp?.delta ?? null} onPlayer={openPlayer} />
+        </main>
+      );
+    return (
+      <main className="page recap postgame" aria-label={t("recap.title")}>
+        {/* Même place que sans la partie (après le titre) : l'avis annoncé n'est pas recréé. */}
+        {false}
+        {other}
+        <PostGame
           key={last.match.matchId}
           open={last}
+          history={recent?.matches ?? [last.match]}
           catalog={catalog}
-          rank={null}
           tier={recent?.tier ?? null}
           lp={recap?.lp?.delta ?? null}
           onPlayer={openPlayer}
+          coaching={state?.phase !== "champSelect" && state?.phase !== "inProgress"}
+          footer={
+            <>
+              {copy}
+              {notes}
+            </>
+          }
         />
       </main>
     );

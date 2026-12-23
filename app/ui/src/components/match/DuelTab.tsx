@@ -136,7 +136,7 @@ export default function DuelTab({ open, catalog, timeline, tier }: Props) {
       </div>
       <div>
         <h2>{t(`duel.verdict.${laneVerdict(gold.at15 ?? gold.at10, gold.end!)}` as TKey)}</h2>
-        <p className="muted">{t(you ? "duel.namesYou" : "duel.names", { mine: champOf(a, catalog), foe: champOf(b, catalog) })}</p>
+        <p className="muted">{t("duel.names", { mine: champOf(a, catalog), foe: champOf(b, catalog) })}</p>
       </div>
       <div>
         <div className="duel-segs duel-moments" role="group" aria-label={t("duel.moment")}>

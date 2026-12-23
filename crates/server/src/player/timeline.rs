@@ -3,7 +3,10 @@
 //! `MatchSummary.participants` through the puuids of the body, and no puuid is
 //! kept.
 
-use hpl_shared::{ItemEvent, MatchSummary, MatchTimeline};
+use hpl_shared::{
+    ItemEvent, KillEvent, MatchSummary, MatchTimeline, ObjectiveEvent, ObjectiveKind,
+    TimelineEvents,
+};
 use serde_json::Value;
 
 use crate::crawler::extract::remove_last;
@@ -51,12 +54,31 @@ pub fn parse_timeline(body: &Value, summary: &MatchSummary) -> Option<MatchTimel
         skills: vec![Vec::new(); n],
         cs: vec![Vec::with_capacity(frames.len()); n],
         damage: vec![Vec::with_capacity(frames.len()); n],
+        events: None,
     };
     let (mut has_cs, mut has_damage) = (false, false);
+    let mut events = TimelineEvents {
+        wards: vec![Vec::new(); n],
+        positions: vec![Vec::with_capacity(frames.len()); n],
+        ..TimelineEvents::default()
+    };
+    let slot = |v: &Value| at(v).and_then(|i| u8::try_from(i).ok());
+    let slots = |v: &Value| -> Vec<u8> {
+        v.as_array()
+            .into_iter()
+            .flatten()
+            .filter_map(slot)
+            .collect()
+    };
+    let small = |v: &Value| u32::try_from(v.as_u64().unwrap_or(0)).unwrap_or(u32::MAX);
     for frame in frames {
         let mut read = vec![(0, 0, 0, 0); n];
+        let mut stand = vec![[0, 0]; n];
         for (id, p) in frame["participantFrames"].as_object().into_iter().flatten() {
             let player = id.parse::<u64>().ok().and_then(|i| at(&Value::from(i)));
+            if let Some(here) = player.and_then(|i| stand.get_mut(i)) {
+                *here = [small(&p["position"]["x"]), small(&p["position"]["y"])];
+            }
             if let Some(slot) = player.and_then(|i| read.get_mut(i)) {
                 let number = |key: &str| u32::try_from(p[key].as_u64().unwrap_or(0));
                 let minions = p["minionsKilled"].as_u64();
@@ -79,6 +101,9 @@ pub fn parse_timeline(body: &Value, summary: &MatchSummary) -> Option<MatchTimel
             t.cs[i].push(cs);
             t.damage[i].push(damage);
         }
+        for (i, here) in stand.into_iter().enumerate() {
+            events.positions[i].push(here);
+        }
     }
     if !has_cs {
         t.cs.clear();
@@ -95,10 +120,51 @@ pub fn parse_timeline(body: &Value, summary: &MatchSummary) -> Option<MatchTimel
             let Some(victim) = at(&ev["victimId"]) else {
                 continue;
             };
+            if let Some(dead) = slot(&ev["victimId"]) {
+                events.kills.push(KillEvent {
+                    at_ms: small(&ev["timestamp"]),
+                    killer: slot(&ev["killerId"]),
+                    victim: dead,
+                    assists: slots(&ev["assistingParticipantIds"]),
+                    x: small(&ev["position"]["x"]),
+                    y: small(&ev["position"]["y"]),
+                });
+            }
             if ev["killerId"].as_u64() == Some(0) {
                 t.executions[victim] += 1;
             } else if let Some(killer) = at(&ev["killerId"]) {
                 t.kills[killer][victim] += 1;
+            }
+            continue;
+        }
+        if kind == "ELITE_MONSTER_KILL" {
+            let monster = match ev["monsterType"].as_str().unwrap_or_default() {
+                "DRAGON" => ObjectiveKind::Dragon,
+                "BARON_NASHOR" => ObjectiveKind::Baron,
+                "RIFTHERALD" => ObjectiveKind::Herald,
+                "HORDE" => ObjectiveKind::Grubs,
+                "ATAKHAN" => ObjectiveKind::Atakhan,
+                _ => continue,
+            };
+            let mut players = slots(&ev["assistingParticipantIds"]);
+            players.extend(slot(&ev["killerId"]));
+            events.objectives.push(ObjectiveEvent {
+                at_ms: small(&ev["timestamp"]),
+                kind: monster,
+                team_id: u16::try_from(small(&ev["killerTeamId"])).unwrap_or(0),
+                players,
+                x: small(&ev["position"]["x"]),
+                y: small(&ev["position"]["y"]),
+            });
+            continue;
+        }
+        if kind == "WARD_PLACED" {
+            let kept = matches!(
+                ev["wardType"].as_str(),
+                Some("YELLOW_TRINKET" | "SIGHT_WARD" | "CONTROL_WARD" | "BLUE_TRINKET")
+            );
+            if let Some(player) = at(&ev["creatorId"]).filter(|_| kept) {
+                events.wards[player].push(small(&ev["timestamp"]));
             }
             continue;
         }
@@ -136,12 +202,13 @@ pub fn parse_timeline(body: &Value, summary: &MatchSummary) -> Option<MatchTimel
             _ => {}
         }
     }
+    t.events = Some(events);
     Some(t)
 }
 
 #[cfg(test)]
 mod tests {
-    use hpl_shared::ItemEvent;
+    use hpl_shared::{ItemEvent, ObjectiveKind};
     use serde_json::json;
 
     use super::*;
@@ -262,5 +329,37 @@ mod tests {
             json!([{"participantFrames": {"10": {"totalGold": 1}}, "events": []}]);
         let t = parse_timeline(&body, &summary()).unwrap();
         assert!(t.cs.is_empty() && t.damage.is_empty());
+    }
+
+    #[test]
+    fn kills_objectives_wards_and_positions_keep_their_time_place_and_players() {
+        let at = json!({"x": 100, "y": 200});
+        let mut body = body(json!([]));
+        body["info"]["frames"] = json!([{"participantFrames": {"10": {"position": at}}, "events": [
+            {"type": "CHAMPION_KILL", "killerId": 1, "victimId": 6, "timestamp": 5,
+                "assistingParticipantIds": [2], "position": at},
+            {"type": "ELITE_MONSTER_KILL", "killerId": 2, "killerTeamId": 200,
+                "monsterType": "BARON_NASHOR", "timestamp": 7, "position": at},
+            {"type": "ELITE_MONSTER_KILL", "killerTeamId": 100, "monsterType": "UNKNOWN",
+                "timestamp": 8, "position": at},
+            {"type": "WARD_PLACED", "creatorId": 10, "wardType": "YELLOW_TRINKET", "timestamp": 9},
+            {"type": "WARD_PLACED", "creatorId": 10, "wardType": "TEEMO_MUSHROOM", "timestamp": 10}
+        ]}]);
+        let events = parse_timeline(&body, &summary()).unwrap().events.unwrap();
+        let kill = &events.kills[0];
+        assert_eq!(
+            (kill.at_ms, kill.killer, kill.victim, &kill.assists[..]),
+            (5, Some(9), 4, &[8u8][..])
+        );
+        assert_eq!((kill.x, kill.y), (100, 200));
+        assert_eq!(events.objectives.len(), 1);
+        let baron = &events.objectives[0];
+        assert_eq!(baron.kind, ObjectiveKind::Baron);
+        assert_eq!((baron.team_id, &baron.players[..]), (200, &[8u8][..]));
+        assert_eq!(events.wards[0], [9]);
+        assert_eq!(events.wards.len(), 10);
+        assert_eq!(events.positions[0], [[100, 200]]);
+        // A frame without a player's position keeps the minutes aligned.
+        assert_eq!(events.positions[1], [[0, 0]]);
     }
 }

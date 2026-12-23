@@ -19,6 +19,63 @@ pub struct ItemEvent {
     pub sold: bool,
 }
 
+/// Élimination : les joueurs sont des places dans `MatchSummary.participants`,
+/// `x`/`y` le lieu de la mort.
+#[derive(Serialize, Deserialize, Clone, Debug, Default, PartialEq, Eq, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export, export_to = "../../../app/ui/src/generated/")]
+pub struct KillEvent {
+    pub at_ms: u32,
+    /// `None` : exécution.
+    pub killer: Option<u8>,
+    pub victim: u8,
+    #[serde(default)]
+    pub assists: Vec<u8>,
+    pub x: u32,
+    pub y: u32,
+}
+
+#[derive(Serialize, Deserialize, Clone, Copy, Debug, PartialEq, Eq, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export, export_to = "../../../app/ui/src/generated/")]
+pub enum ObjectiveKind {
+    Dragon,
+    Baron,
+    Herald,
+    Grubs,
+    Atakhan,
+}
+
+/// Monstre épique pris : par quelle équipe, avec quels joueurs, où.
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Eq, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export, export_to = "../../../app/ui/src/generated/")]
+pub struct ObjectiveEvent {
+    pub at_ms: u32,
+    pub kind: ObjectiveKind,
+    pub team_id: u16,
+    #[serde(default)]
+    pub players: Vec<u8>,
+    pub x: u32,
+    pub y: u32,
+}
+
+#[derive(Serialize, Deserialize, Clone, Debug, Default, PartialEq, Eq, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export, export_to = "../../../app/ui/src/generated/")]
+pub struct TimelineEvents {
+    #[serde(default)]
+    pub kills: Vec<KillEvent>,
+    #[serde(default)]
+    pub objectives: Vec<ObjectiveEvent>,
+    /// Instants des balises posées par chaque joueur (Riot n'en donne pas le lieu).
+    #[serde(default)]
+    pub wards: Vec<Vec<u32>>,
+    /// Position `[x, y]` de chaque joueur, une par minute.
+    #[serde(default)]
+    pub positions: Vec<Vec<[u32; 2]>>,
+}
+
 /// Chronologie compacte d'une partie (`GET /v1/match/{id}/timeline`). Chaque
 /// liste suit l'ordre de `MatchSummary.participants`.
 #[derive(Serialize, Deserialize, Clone, Debug, Default, PartialEq, Eq, TS)]
@@ -48,6 +105,10 @@ pub struct MatchTimeline {
     #[serde(default)]
     #[ts(as = "Option<Vec<Vec<u32>>>", optional)]
     pub damage: Vec<Vec<u32>>,
+    /// Événements datés ; absents d'une chronologie gardée avant leur ajout.
+    #[serde(default)]
+    #[ts(optional)]
+    pub events: Option<TimelineEvents>,
     /// Points de compétence de chaque joueur dans l'ordre pris : 1 à 4 pour
     /// A, Z, E, R (Q, W, E, R).
     #[serde(default)]
