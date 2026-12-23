@@ -4,7 +4,7 @@ import { OverlayView } from "./Overlay";
 
 const item = (id: number, name: string, owned = false) => ({ id, name, owned, icon: "" });
 
-test("montre le build, les contres avec leur raison et les objets déjà achetés", () => {
+test("montre seulement les objets, avec ceux déjà achetés", () => {
   render(
     <OverlayView
       state={{
@@ -15,7 +15,8 @@ test("montre le build, les contres avec leur raison et les objets déjà acheté
       }}
     />,
   );
-  expect(screen.getByText("Caitlyn")).toBeTruthy();
+  expect(screen.queryByText("Caitlyn")).toBeNull();
+  expect(screen.getByText("Anti-soin")).toBeTruthy();
   expect(screen.getByText("Bottes").closest("li")?.textContent).toContain("acheté");
-  expect(screen.getByText("1 soigneur en face")).toBeTruthy();
+  expect(screen.queryByText("1 soigneur en face")).toBeNull();
 });

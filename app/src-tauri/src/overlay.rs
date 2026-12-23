@@ -89,7 +89,9 @@ pub fn spawn(app: AppHandle) {
                     max: state.bracket_max,
                 };
                 let in_game = state.phase == GameflowPhase::InProgress;
-                (enabled, in_game, bracket, core.static_data.borrow().clone())
+                drop(state);
+                let data = core.static_data.borrow().clone();
+                (enabled, in_game, bracket, data)
             };
             let game = if enabled && in_game {
                 client.read().await
