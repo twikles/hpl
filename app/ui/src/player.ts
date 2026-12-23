@@ -27,6 +27,8 @@ export interface PlayerView {
 
 const RETRY_MS = 30_000;
 const MAX_RETRIES = 3;
+/** Refus qu'une nouvelle demande ne changera pas. */
+const REFUSED = new Set<unknown>(["not_found", "unauthorized", "invalid_riot_id"]);
 
 const sameId = (a: RiotId | null, b: RiotId | null) =>
   a?.gameName.toLowerCase() === b?.gameName.toLowerCase() && a?.tagLine.toLowerCase() === b?.tagLine.toLowerCase();
@@ -50,6 +52,7 @@ export function usePlayer(
   const [nonce, setNonce] = useState(0);
   const shown = useRef<RiotId | null>(null);
   const quiet = useRef(false);
+  const refused = useRef(false);
 
   useEffect(() => {
     if (!active || account !== undefined) return;
@@ -109,6 +112,7 @@ export function usePlayer(
           setProfile(kept);
           return setStatus("ready");
         }
+        refused.current = REFUSED.has(err);
         setError(profileErrorText(err));
         setStatus("error");
       });
@@ -130,7 +134,7 @@ export function usePlayer(
   }, [whoKey]);
   useEffect(() => {
     if (status === "ready") retries.current = 0;
-    if (status !== "error" || !active || retries.current >= MAX_RETRIES) return;
+    if (status !== "error" || !active || refused.current || retries.current >= MAX_RETRIES) return;
     const timer = setTimeout(() => {
       retries.current += 1;
       reload();
