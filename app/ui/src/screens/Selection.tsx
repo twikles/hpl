@@ -10,6 +10,7 @@ import Loadout from "../components/selection/Loadout";
 import Runes from "../components/selection/Runes";
 import Teams from "../components/selection/Teams";
 import { useDraftData } from "../components/selection/useDraftData";
+import RecentChampions from "./RecentChampions";
 import type { Ability } from "../generated/Ability";
 import type { BuildChoice } from "../generated/BuildChoice";
 import type { ChampionDetails } from "../generated/ChampionDetails";
@@ -122,7 +123,7 @@ export default function Selection({ state, player, catalog, onNavigate, onChampi
   }, [champion, lastName]);
 
   const head = <PageHead icon={<Icon name="swords" size={22} />} title={t("tab.selection")} subtitle={t("page.selection.sub")} />;
-  const idle = (text: string) => {
+  const idle = (text: string, outOfGame = true) => {
     const last = readLast();
     return (
       <main className="page selection waiting">
@@ -140,13 +141,14 @@ export default function Selection({ state, player, catalog, onNavigate, onChampi
             </button>
           </div>
         </EmptyBox>
+        {outOfGame && <RecentChampions champions={player.profile?.topChampions} catalog={catalog} onChampion={onChampion} />}
       </main>
     );
   };
   if (!state || state.lcu === "disconnected") return idle(t("selection.launch"));
   if (!inSelect) return idle(t("selection.waiting"));
   // Sélection ouverte mais ni équipes ni champion encore lus.
-  if (!state.selection && !draft) return idle(t("selection.reading"));
+  if (!state.selection && !draft) return idle(t("selection.reading"), false);
 
   const onImport = () => {
     setImporting(true);

@@ -11,6 +11,7 @@ import PageHead from "../components/page/PageHead";
 import DuoTab from "../components/tierlist/DuoTab";
 import RoleIcon from "../components/tierlist/RoleIcon";
 import TierTable from "../components/tierlist/TierTable";
+import { TierSkeleton } from "./Skeletons";
 import { buildRows, sortRows, type SortDir, type SortKey } from "../components/tierlist/format";
 import { ENOUGH_MATCHES } from "../components/home/format";
 import type { Bracket } from "../generated/Bracket";
@@ -173,9 +174,7 @@ export default function TierList({ state, catalog, onSettings, onChampion }: Tab
           </div>
         </EmptyBox>
       ) : !data ? (
-        <EmptyBox pulse>
-          <p role="status">{t("tierlist.loading")}</p>
-        </EmptyBox>
+        <TierSkeleton label={t("tierlist.loading")} />
       ) : (
         <>
           {data.matches < ENOUGH_MATCHES && (

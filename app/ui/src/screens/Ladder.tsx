@@ -10,6 +10,7 @@ import PageHead from "../components/page/PageHead";
 import RoleFilter from "../components/page/RoleFilter";
 import { TierGem } from "../components/profile/RankCard";
 import RoleIcon from "../components/tierlist/RoleIcon";
+import { LadderSkeleton } from "./Skeletons";
 import type { LadderEntry } from "../generated/LadderEntry";
 import type { LadderQueue } from "../generated/LadderQueue";
 import type { LadderResponse } from "../generated/LadderResponse";
@@ -134,9 +135,7 @@ export default function Ladder({ catalog, onSearch, onNavigate, onSettings }: Ta
           </div>
         </EmptyBox>
       ) : !data ? (
-        <EmptyBox pulse>
-          <p role="status">{t("ladder.loading")}</p>
-        </EmptyBox>
+        <LadderSkeleton label={t("ladder.loading")} bar={!roles} />
       ) : isEmpty ? (
         <EmptyBox>
           <p role="status">{t("ladder.empty")}</p>

@@ -13,7 +13,10 @@ import type { LiveParticipant } from "../generated/LiveParticipant";
 import { count } from "../format";
 import { t } from "../i18n";
 import { championImage, championName, profileErrorText, queueName } from "../profile-format";
+import { isTransient, useRetry } from "../retry";
 import type { TabProps } from "../tabs";
+import RecentChampions from "./RecentChampions";
+import { LiveSkeleton } from "./Skeletons";
 import { watchWindow } from "../window-visible";
 
 /** Actualisation automatique tant que l'écran est visible. */
@@ -26,10 +29,10 @@ type Load =
   | { status: "ready"; game: LiveGame; details: LiveDetails | null; stale?: boolean };
 
 function Player({ p, details, catalog, onOpen }: { p: LiveParticipant; details: LiveDetails | null; catalog: Catalog | null; onOpen(p: LiveParticipant): void }) {
-  const champ = championName(catalog, p.championId, "");
+  const champ = catalog && !catalog.championNames[p.championId] ? t("live.unknownChampion") : championName(catalog, p.championId, "");
   const img = championImage(catalog, p.championId, "");
   const d = details?.players.find((x) => x.puuid === p.puuid);
-  const spells = [p.spell1Id, p.spell2Id].map((id) => catalog?.spellNames[id] ?? `#${id}`).join(" / ");
+  const spells = [p.spell1Id, p.spell2Id].map((id) => catalog?.spellNames[id] ?? t("live.unknownSpell")).join(" / ");
   const name = p.riotId ? `${p.riotId.gameName}#${p.riotId.tagLine}` : null;
   return (
     <li className="live-player">
@@ -85,7 +88,7 @@ function Team({ id, game, details, catalog, onOpen }: { id: number; game: LiveGa
 }
 
 /** Partie en cours du joueur affiché : consultation seulement, aucun overlay. */
-export default function Live({ player, catalog, onSearch, onNavigate, onSettings }: TabProps) {
+export default function Live({ player, catalog, onSearch, onNavigate, onSettings, onChampion }: TabProps) {
   const bridge = useBridge();
   const puuid = player.status === "ready" ? player.profile?.puuid : undefined;
   const [load, setLoad] = useState<Load>({ status: "loading" });
@@ -129,6 +132,12 @@ export default function Live({ player, catalog, onSearch, onNavigate, onSettings
     };
   }, [bridge, puuid, refresh]);
 
+  // Panne passagère : redemandée toute seule, sans effacer l'erreur affichée.
+  const [tick] = useRetry(load.status === "failed" ? (isTransient(load.err) ? "transient" : "done") : load.status === "loading" ? "pending" : "done");
+  useEffect(() => {
+    if (tick && puuid) refresh(puuid, true);
+  }, [tick]);
+
   const open = (p: LiveParticipant) => {
     if (!p.riotId) return;
     onSearch(p.riotId);
@@ -153,20 +162,24 @@ export default function Live({ player, catalog, onSearch, onNavigate, onSettings
     );
   } else if (!puuid || load.status === "loading") {
     body = (
-      <EmptyBox pulse>
-        <p role="status">{t("live.loading")}</p>
-      </EmptyBox>
+      <LiveSkeleton label={t("live.loading")} />
     );
   } else if (load.status === "none") {
     body = (
-      <EmptyBox>
-        <p role="status">{t("live.notInGame")}</p>
-      </EmptyBox>
+      <>
+        <EmptyBox>
+          <p role="status">{t("live.notInGame")}</p>
+        </EmptyBox>
+        <RecentChampions champions={player.profile?.topChampions} catalog={catalog} onChampion={onChampion} />
+      </>
     );
   } else if (load.status === "failed") {
     body = (
       <EmptyBox>
         <p role="alert">{load.err === "unreachable" ? t("live.unreachable") : profileErrorText(load.err)}</p>
+        <button type="button" className="seg wide" onClick={() => puuid && refresh(puuid, false)}>
+          {t("common.retry")}
+        </button>
       </EmptyBox>
     );
   } else {

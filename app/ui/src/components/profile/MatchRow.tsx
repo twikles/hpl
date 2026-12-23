@@ -33,7 +33,7 @@ function Items({ items, catalog }: { items: number[]; catalog: Catalog | null })
   return (
     <span className="items">
       {items.map((id, i) => {
-        const name = catalog?.itemNames[id] ?? (id ? `#${id}` : "");
+        const name = catalog?.itemNames[id] ?? (id ? t("match.unknownItem") : "");
         return (
           <span
             key={i}

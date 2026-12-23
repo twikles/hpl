@@ -1124,4 +1124,9 @@ export const fr = {
   "champpage.verdict.even": "Équilibré",
   "champpage.verdict.unfavorable": "Défavorable",
   "champpage.verdict.why": "Verdict d'après le taux de victoire : favorable à partir de {good} %, défavorable à {bad} % ou moins, à partir de {n} parties.",
+  "recentChamps.title": "Mes champions récents",
+  "recentChamps.one": "{n} partie",
+  "live.unknownSpell": "Sort inconnu",
+  "live.unknownChampion": "Champion inconnu",
+  "match.unknownItem": "Objet inconnu",
 } as const;

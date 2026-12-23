@@ -857,6 +857,12 @@ select.text-input { font-family: inherit; color: inherit; cursor: pointer; }
 .more-row { display: flex; justify-content: center; align-items: center; gap: 16px; padding-top: 8px; }
 .more-row .seg { height: 40px; min-width: 180px; }
 .skel-row { display: flex; align-items: center; gap: 24px; padding: 12px 16px; }
+.skel-shape { display: flex; flex: none; flex-direction: column; gap: 8px; }
+.tl-box.skel-shape { gap: 0; }
+.skel-line { display: flex; flex: none; align-items: center; gap: 16px; padding: 0 16px; border-top: 1px solid var(--line); }
+.skel-head { display: flex; flex: none; align-items: center; height: 32px; padding: 0 16px; }
+.skel-podium { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
+.skel-shape.live-teams { display: grid; }
 
 .field-stack { display: flex; flex-direction: column; gap: 6px; }
 .hint { font-size: 11px; color: var(--muted); }
@@ -2423,6 +2429,13 @@ button.gd-name:hover { color: var(--acc); }
 .page.selection.waiting > * { max-width: var(--w-detail); }
 .page.selection.waiting > .page-empty { max-width: 720px; }
 .page.live > .page-empty { max-width: 720px; }
+.recent-champs h2 { margin: 0 0 8px; color: var(--muted); font-size: 11px; font-weight: 700; letter-spacing: 0.06em; text-align: center; text-transform: uppercase; }
+.recent-champs ul { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; margin: 0; padding: 0; list-style: none; }
+.recent-champs button { display: flex; flex-direction: column; align-items: center; gap: 4px; width: 96px; padding: 10px 6px; border: 1px solid var(--line); border-radius: 10px; background: var(--panel); color: var(--text); font: inherit; cursor: pointer; }
+.recent-champs button:hover, .recent-champs button:focus-visible { background: var(--panel2); }
+.recent-champs :is(img, .tl-noimg) { width: 48px; height: 48px; border-radius: 8px; object-fit: cover; }
+.recent-champs strong { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 11px; }
+.recent-champs small { font-size: 10px; }
 .sx-shortcuts { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; }
 .sx-shortcuts .seg { padding: 6px 12px; }
 
