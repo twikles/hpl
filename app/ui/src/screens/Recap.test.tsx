@@ -329,3 +329,37 @@ describe("Récap : compte actif", () => {
     expect(document.querySelector(".recap.detail")).toBeNull();
   });
 });
+
+describe("Récap : un point à travailler", () => {
+  function bridgeWithGames() {
+    const base = sampleHistory(0, "puuid-me").matches[0]!;
+    const matches = Array.from({ length: 8 }, (_, i) => ({
+      ...base,
+      matchId: `EUW1_${900 - i}`,
+      gameCreation: base.gameCreation - i * 3_600_000,
+      queueId: 420,
+      participants: base.participants.map((p) => (p.puuid === "puuid-me" ? { ...p, championId: 103, role: "mid" as const, deaths: 9 + (i % 2) } : p)),
+    }));
+    const bridge = fakeBridge(null);
+    bridge.getHistory.mockImplementation((puuid, start) => Promise.resolve({ ...sampleHistory(start, puuid), matches }));
+    bridge.getChampionAverages.mockResolvedValue({
+      championId: 103, role: "mid", patch: "26.24", fromPreviousPatch: false, bracket: "GOLD", bracketMax: "PLATINUM", games: 900, lowData: false,
+      durationS: 1800, kills: 6, deaths: 5, assists: 7, csPerMin: 7, goldPerMin: 400, damagePerMin: 700, damageTakenPerMin: 600, visionPerMin: 0.8,
+    });
+    return bridge;
+  }
+  const name = { name: "Un point à travailler" };
+
+  it("après la partie, sans lecture d'historique de plus", async () => {
+    const bridge = setup(bridgeWithGames());
+    expect(await screen.findByRole("region", name)).toBeInTheDocument();
+    expect(bridge.getHistory).toHaveBeenCalledTimes(1);
+  });
+
+  it.each(["champSelect", "inProgress"] as const)("rien pendant %s", async (phase) => {
+    setup(bridgeWithGames(), { phase });
+    await screen.findByRole("region", { name: "Résumé de la partie" });
+    await act(async () => {});
+    expect(screen.queryByRole("region", name)).not.toBeInTheDocument();
+  });
+});
