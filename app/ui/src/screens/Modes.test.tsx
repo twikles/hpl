@@ -99,6 +99,18 @@ describe("Tier list ARAM et Flex", () => {
     expect(screen.queryByRole("table")).not.toBeInTheDocument();
   });
 
+  it("voie choisie sous le seuil : parle de la voie, sans lui prêter le total de la file", async () => {
+    const bridge = mk();
+    bridge.getModeTierList.mockImplementation((mode: GameMode, role: string | null) =>
+      Promise.resolve(sampleModeTierList({ mode, role: role as Role | null, matches: 900, champions: [] })),
+    );
+    await tierlist(bridge, "Flex");
+    await userEvent.click(within(screen.getByRole("group", { name: "Voie" })).getByRole("button", { name: "Mid" }));
+    const said = await screen.findByText("Flex Mid : collecte en cours. Aucun champion n'a encore 100 parties à cette voie.");
+    expect(said).not.toHaveTextContent("900");
+    expect(screen.getByText(/^Toute la file : 900 parties collectées/)).toBeInTheDocument();
+  });
+
   it("serveur ancien ; injoignable : Réessayer", async () => {
     const bridge = mk();
     bridge.getModeTierList.mockRejectedValueOnce("unreachable").mockRejectedValue("not_found");

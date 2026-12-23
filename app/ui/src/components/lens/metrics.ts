@@ -28,15 +28,15 @@ export interface LensGame {
   teamKills: number;
   teamDamage: number;
   damage: number;
-  taken: number;
-  mitigated: number;
+  taken: number | undefined;
+  mitigated: number | undefined;
   cs: number;
   gold: number;
-  objectiveDamage: number;
-  turretDamage: number;
-  turrets: number;
-  dragons: number;
-  barons: number;
+  objectiveDamage: number | undefined;
+  turretDamage: number | undefined;
+  turrets: number | undefined;
+  dragons: number | undefined;
+  barons: number | undefined;
   /** Les quatre chiffres de vision ; `null` sur un corps de partie qui ne les portait pas. */
   vision: { score: number; placed: number; control: number; destroyed: number } | null;
   timeDeadS: number | null;
@@ -51,6 +51,9 @@ export function lensGames(matches: readonly MatchSummary[], scores: readonly Mat
     const team = m.participants.filter((x) => x.teamId === p.teamId);
     // Sur un ancien corps de partie, les dix valent 0 : ce n'est pas « aucune vision ».
     const seen = m.participants.some((x) => x.visionScore > 0 || x.wardsPlaced > 0 || x.wardsKilled > 0 || x.controlWardsPlaced > 0);
+    // Résumé d'avant les champs ajoutés (tous rendus à 0) : dans une vraie partie, quelqu'un subit des dégâts.
+    const old = m.participants.every((x) => x.damageTaken === 0);
+    const added = (v: number) => (old ? undefined : v);
     const score = scoreOf(scores, m.matchId, puuid);
     return {
       matchId: m.matchId,
@@ -67,15 +70,15 @@ export function lensGames(matches: readonly MatchSummary[], scores: readonly Mat
       teamKills: team.reduce((s, x) => s + x.kills, 0),
       teamDamage: team.reduce((s, x) => s + x.damage, 0),
       damage: p.damage,
-      taken: p.damageTaken,
-      mitigated: p.damageMitigated,
+      taken: added(p.damageTaken),
+      mitigated: added(p.damageMitigated),
       cs: p.cs,
       gold: p.gold,
-      objectiveDamage: p.objectiveDamage,
-      turretDamage: p.turretDamage,
-      turrets: p.turretsDestroyed,
-      dragons: p.dragons,
-      barons: p.barons,
+      objectiveDamage: added(p.objectiveDamage),
+      turretDamage: added(p.turretDamage),
+      turrets: added(p.turretsDestroyed),
+      dragons: added(p.dragons),
+      barons: added(p.barons),
       vision: seen ? { score: p.visionScore, placed: p.wardsPlaced, control: p.controlWardsPlaced, destroyed: p.wardsKilled } : null,
       timeDeadS: p.extras?.timeDeadS ?? null,
       score: score?.points ?? null,

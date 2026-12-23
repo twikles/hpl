@@ -1393,4 +1393,7 @@ export const fr = {
   "modes.champion.sub": "Chiffres et choix de fin de partie en ARAM.",
   "modes.champion.heading": "en ARAM",
   "modes.champion.intro": "Ce que jouent les parties ARAM collectées par HPL avec {name}. Survole un sort pour sa description.",
+  "otp.allOf": "Tous les joueurs à {n} parties ou plus sur ce champion, qu'ils le jouent surtout ou non.",
+  "modes.wholeQueue": "Toute la file : {text}",
+  "modes.pendingRole": "{mode} : collecte en cours. Aucun champion n'a encore {min} parties à cette voie.",
 } as const;
