@@ -50,4 +50,8 @@ closeToTray: boolean,
 /**
  * Onglet affiché à l'ouverture (identifiant du menu).
  */
-startTab: string, };
+startTab: string, 
+/**
+ * Overlay en jeu (objets et contres). Désactivé par défaut.
+ */
+overlayEnabled: boolean, };
