@@ -319,7 +319,7 @@ export const fr = {
   "settings.checkFailed": "Recherche impossible.",
   "settings.upToDate": "HPL est à jour",
   "update.available": "Mise à jour {version} disponible",
-  "update.install": "Installer et redémarrer",
+  "update.install": "Redémarrer pour mettre à jour",
   "update.downloading": "Téléchargement…",
   "update.failed": "La mise à jour a échoué.",
   "importparts.label": "Éléments importés",
@@ -1593,4 +1593,9 @@ export const fr = {
   "record.qualityLight": "Légère (30 i/s)",
   "record.qualitySmooth": "Fluide (60 i/s)",
   "record.qualityHigh": "Élevée (60 i/s)",
+  "update.changes": "Ce qui change",
+  "settings.updateMode": "Installation des mises à jour",
+  "settings.updateModeHelp": "Automatique : téléchargées en arrière-plan, installées à la fermeture ou au lancement, jamais pendant une partie.",
+  "settings.updateAuto": "Automatique",
+  "settings.updateAsk": "Me demander",
 } as const;

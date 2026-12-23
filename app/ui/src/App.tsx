@@ -8,6 +8,7 @@ import { trackBridge, type Activity } from "./bridge/activity";
 import Icon from "./components/Icon";
 import FullscreenWarning from "./components/FullscreenWarning";
 import Header from "./components/Header";
+import UpdateBanner from "./components/UpdateBanner";
 import type { OpenMatch } from "./components/match/match-data";
 import Sidebar from "./components/nav/Sidebar";
 import { addRecent, sameId } from "./components/search/recent";
@@ -308,6 +309,7 @@ function Shell({ initialTab, activity }: { initialTab: Tab; activity: Activity }
           onMatchups={screenProps.onMatchups}
         />
       </Header>
+      <UpdateBanner />
       <FullscreenWarning />
       <div className="body" ref={body}>
         <Sidebar

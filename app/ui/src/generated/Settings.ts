@@ -8,6 +8,7 @@ import type { LinkedAccount } from "./LinkedAccount";
 import type { OverlayPosition } from "./OverlayPosition";
 import type { Region } from "./Region";
 import type { RiotId } from "./RiotId";
+import type { UpdateMode } from "./UpdateMode";
 
 export type Settings = { serverUrl: string, accessKey: string, autoImport: boolean, flashKey: FlashKey, launchAtStartup: boolean, 
 /**
@@ -66,6 +67,10 @@ activeAccount: RiotId | null,
  * quitter. Absent des réglages anciens (= oui, comme avant).
  */
 closeToTray: boolean, 
+/**
+ * Mises à jour. Absent des réglages anciens (= automatique).
+ */
+updateMode: UpdateMode, 
 /**
  * Onglet affiché à l'ouverture (identifiant du menu).
  */

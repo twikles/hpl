@@ -29,6 +29,7 @@ mod stats_cache;
 pub mod stats_client;
 pub mod summoner;
 pub mod tls;
+pub mod update;
 
 pub use champselect::derive_selection;
 pub use client::{LcuClient, LcuError};

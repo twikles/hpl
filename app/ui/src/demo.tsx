@@ -289,6 +289,7 @@ const demo: Bridge = {
   resetLocalData: async () => {},
   importInvite: async () => ({ status: "imported" as const, serverUrl: settings.serverUrl }),
   installUpdate: async () => {},
+  getUpdateStatus: async () => (params.has("update") ? { version: "0.60.0", notes: "- Fiche champion avec les statistiques de base\n- Vue de tous les comptes liés\n- Correctif : la sélection garde le rôle choisi" } : null),
   getSettings: async () => settings,
   setSettings: async (s) => {
     settings = s;

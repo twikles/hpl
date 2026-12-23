@@ -99,7 +99,7 @@ pub fn setup(app: &tauri::App) -> tauri::Result<()> {
                 let enabled = toggle_auto_import(app);
                 let _ = check.set_checked(enabled);
             }
-            ID_QUIT => app.exit(0),
+            ID_QUIT => crate::updater::quit(app),
             _ => {}
         })
         .on_tray_icon_event(|tray, event| {
