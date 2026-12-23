@@ -1,4 +1,4 @@
-import { act, render, screen, within } from "@testing-library/react";
+import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 import App from "../App";
@@ -25,7 +25,7 @@ const picking = (over: Partial<AppState> = {}) =>
     selection: null,
     stats: null,
     labels: null,
-    draft: sampleDraft({ phase: "BAN_PICK", bans: [THRESH], allies: [{ championId: JINX, role: "adc", me: false, hovering: false }, { championId: 0, role: "mid", me: true, hovering: false }], enemies: [] }),
+    draft: sampleDraft({ phase: "BAN_PICK", bans: [THRESH], allyBans: [THRESH], enemyBans: [], allies: [{ championId: JINX, role: "adc", me: false, hovering: false }, { championId: 0, role: "mid", me: true, hovering: false }], enemies: [] }),
     ...over,
   });
 
@@ -54,6 +54,11 @@ describe("état B : « Ton choix »", () => {
     expect(list[2]).toContain(names[YASUO]!);
     // Pas de colonnes de build avant mon choix.
     expect(screen.queryByRole("region", { name: "Sorts et objets" })).not.toBeInTheDocument();
+  });
+
+  it("la liste des champions du rôle a son titre, sous les contres", async () => {
+    start(picking());
+    expect(within(await choice()).getByRole("heading", { name: "Tous les champions" })).toBeInTheDocument();
   });
 
   it("un clic montre le build dans HPL sans rien toucher dans le client", async () => {
@@ -168,7 +173,7 @@ describe("bans", () => {
   });
 
   it("un banni de l'une ou l'autre équipe n'est pas à choisir", async () => {
-    start(picking({ draft: sampleDraft({ phase: "BAN_PICK", allies: [], enemies: [], allyBans: [WUKONG], enemyBans: [YASUO] }) }));
+    start(picking({ draft: sampleDraft({ phase: "BAN_PICK", allies: [], enemies: [], bans: [], allyBans: [WUKONG], enemyBans: [YASUO] }) }));
     const list = (await named()).join(" ");
     expect(list).not.toContain(names[WUKONG]!);
     expect(list).not.toContain(names[YASUO]!);
@@ -181,9 +186,47 @@ describe("bans", () => {
   });
 
   it("les bans arrivent au fur et à mesure", async () => {
-    const bridge = start(picking({ draft: sampleDraft({ phase: "BAN_PICK" }) }));
+    const bridge = start(picking({ draft: sampleDraft({ phase: "BAN_PICK", allyBans: [], enemyBans: [] }) }));
     expect((await side("Bans adverses"))[0]).toHaveTextContent("Pas de ban");
-    act(() => bridge.emit(picking({ draft: sampleDraft({ phase: "BAN_PICK", enemyBans: [DARIUS] }) })));
+    act(() => bridge.emit(picking({ draft: sampleDraft({ phase: "BAN_PICK", allyBans: [], enemyBans: [DARIUS] }) })));
     expect((await side("Bans adverses"))[0]).toHaveTextContent(`${names[DARIUS]} banni`);
+  });
+});
+
+describe("curseur de maîtrise", () => {
+  const slider = async () => within(await choice()).getByRole("slider", { name: "Maîtrise" });
+  const mastery = (b: FakeBridge) =>
+    b.getChampionMastery.mockResolvedValue([
+      { championId: AHRI, level: 12, points: 200_000 },
+      { championId: YASUO, level: 4, points: 20_000 },
+    ]);
+
+  it("vaut « Toutes » au départ, puis ne garde que les champions assez maîtrisés", async () => {
+    start(picking(), mastery);
+    await rows();
+    const input = await slider();
+    await vi.waitFor(() => expect(input).toBeEnabled());
+    expect(input).toHaveAttribute("aria-valuetext", "Toutes");
+    expect(await named()).toHaveLength(3);
+    fireEvent.change(input, { target: { value: "2" } });
+    expect(input).toHaveAttribute("aria-valuetext", "Niveau 3 et plus");
+    expect(await named()).toHaveLength(2);
+    fireEvent.change(input, { target: { value: "5" } });
+    expect(await named()).toHaveLength(1);
+  });
+
+  it("aucun champion à ce niveau : la phrase propose de baisser la maîtrise", async () => {
+    start(picking(), (b) => b.getChampionMastery.mockResolvedValue([{ championId: LEE, level: 9, points: 9 }]));
+    await rows();
+    const input = await slider();
+    await vi.waitFor(() => expect(input).toBeEnabled());
+    fireEvent.change(input, { target: { value: "1" } });
+    expect(within(await choice()).getByText(/baisse la maîtrise/)).toBeInTheDocument();
+  });
+
+  it("maîtrise illisible : curseur inactif, liste complète", async () => {
+    start(picking(), (b) => b.getChampionMastery.mockRejectedValue(new Error("client fermé")));
+    expect(await named()).toHaveLength(3);
+    expect(await slider()).toBeDisabled();
   });
 });

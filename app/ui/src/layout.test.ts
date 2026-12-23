@@ -201,7 +201,8 @@ describe("sélection des champions : repère 1920x1032", () => {
     expect(rules(".sx-team")).toContain(`gap: ${d(5)}`);
     expect(rules(".sx-card")).toContain(`height: ${d(190)}`);
     expect(rules(".sx-root.choosing .sx-card")).toContain(`height: ${d(286)}`);
-    expect(rules(".sx-card")).toMatch(/transition: [^;]*height 250ms/);
+    // Pas de transition de hauteur (règle d'animation) : le bas apparaît en fondu.
+    expect(rules(".sx-choice")).toContain("animation: fade-in 150ms var(--ease) backwards");
     expect(rules(".sx-card.hovering > img")).toContain("grayscale(1)");
   });
 
@@ -211,7 +212,7 @@ describe("sélection des champions : repère 1920x1032", () => {
     expect(rules(".sx-estimate")).toContain(`width: min(${d(743)}`);
     expect(rules(".sx-bar")).toContain(`height: ${d(11)}`);
     expect(rules(".sx-bar.none")).toContain("background: var(--line)");
-    expect(rules(".sx-roles button")).toContain(`width: ${d(36)}`);
+    expect(rules(".sx-roles button")).toContain(`width: max(24px, ${d(36)})`);
     expect(rules(".sx-search")).toContain(`width: ${d(320)}`);
   });
 
@@ -229,6 +230,12 @@ describe("sélection des champions : repère 1920x1032", () => {
   it("fenêtre étroite : la rangée des rôles passe à la ligne, le radar garde des libellés lisibles ou les cache", () => {
     expect(rules(".sx-pick")).toContain("flex-wrap: wrap");
     expect(css).toMatch(/@container \(max-width: 1000px\) \{[^}]*\.sx-radar text \{ display: none; \}/);
+  });
+
+  it("aux petites tailles : cibles d'au moins 24 px et texte d'au moins 10 px", () => {
+    for (const s of [".sx-roles button", ".sx-spells button"]) expect(rules(s), s).toContain(`width: max(24px, calc(36 * var(--d)))`);
+    expect(rules(".sx-vs .sel-button")).toContain("min-width: 24px");
+    expect(css).toMatch(/@container \(max-width: 1000px\) \{[^}]*\.sx-radar text \{ display: none; \}\s*\.sx-root \{ font-size: 11\.5px; \}/);
   });
 
   it("respecte la réduction des animations", () => {
