@@ -100,6 +100,11 @@ fn no_read_costs_more_than_its_data_explains() {
             work(&r, || r.duel_counts(p, champ, mid, all)),
         ),
         (
+            "counter_counts",
+            300_000,
+            work(&r, || r.counter_counts(p, Some("26.9"), champ, mid, all)),
+        ),
+        (
             "ally_counts",
             200_000,
             work(&r, || r.ally_counts(p, champ, mid, all)),

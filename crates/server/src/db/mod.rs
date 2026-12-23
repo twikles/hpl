@@ -31,7 +31,7 @@ mod work_tests;
 pub use averages_rows::AverageSums;
 pub use forget::ForgetReport;
 pub use ladder::{LadderName, LadderRow};
-pub use matchups_rows::DuelCount;
+pub use matchups_rows::{CounterCount, DuelCount};
 pub use pairs_rows::{DayCount, PairCount};
 pub use season::{FollowRules, JobTimes, SeasonJob, SeasonProgress, SeasonSlot};
 pub use tierlist_rows::{PatchFigures, RoleCount};
