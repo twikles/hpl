@@ -100,6 +100,7 @@ fn initial_state(bracket: TierRange) -> AppState {
         stats_cached: false,
         draft: None,
         build_choice: Default::default(),
+        off_rift: None,
     }
 }
 
