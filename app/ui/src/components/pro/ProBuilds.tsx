@@ -50,8 +50,9 @@ function Row({ game, catalog, compact }: { game: ProBuild; catalog: Catalog | nu
         <span className="pro-name">
           <strong title={`${game.player} · ${game.team}`}>{game.player}</strong>
           {game.probable && (
-            <span className={compact ? "pro-flag sr-only" : "pro-flag"} title={t("pro.probableWhy")}>
-              {t("pro.probable")}
+            <span className="pro-flag" title={t("pro.probableWhy")}>
+              {compact ? <span aria-hidden="true">?</span> : t("pro.probable")}
+              {compact && <span className="sr-only">{t("pro.probable")}</span>}
               <span className="sr-only"> : {t("pro.probableWhy")}</span>
             </span>
           )}
