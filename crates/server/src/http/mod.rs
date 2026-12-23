@@ -10,6 +10,7 @@ mod open;
 mod player;
 mod season;
 mod stats;
+mod wire;
 
 use std::sync::{Arc, RwLock};
 use std::time::Instant;
@@ -98,7 +99,11 @@ pub fn router(deps: AppDeps) -> Router {
         .route_layer(middleware::from_fn_with_state(
             (deps.clone(), gates),
             require_key,
-        ));
+        ))
+        // Outside the key check, which therefore runs on every request; a
+        // refusal is not a 200 and gets no tag.
+        .route_layer(middleware::from_fn(wire::etag))
+        .route_layer(wire::compression());
     Router::new()
         .route("/health", get(|| async { Json(json!({ "ok": true })) }))
         .nest("/v1", v1)
