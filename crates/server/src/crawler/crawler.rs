@@ -140,6 +140,13 @@ pub(super) fn is_rate_limited(e: &RiotError) -> bool {
     matches!(e, RiotError::Http { status: 429, .. })
 }
 
+/// A match id starts with its platform (`EUW1_…`): a transferred player still
+/// lists the games of the former one, which are not this region's.
+pub(super) fn other_platform(id: &str, platform: &str) -> bool {
+    id.split_once('_')
+        .is_some_and(|(p, _)| !p.eq_ignore_ascii_case(platform))
+}
+
 fn patch_key(p: &str) -> Option<(u32, u32)> {
     let (a, b) = p.split_once('.')?;
     Some((a.parse().ok()?, b.parse().ok()?))
@@ -265,7 +272,7 @@ pub struct Crawler<R: RiotApi> {
     pub(super) riot: R,
     pub(super) repo: Arc<Repo>,
     ddragon: Arc<DDragon>,
-    cfg: Config,
+    pub(super) cfg: Config,
     status: Arc<RwLock<CrawlerStatus>>,
     pub(super) counters: Arc<CrawlCounters>,
     /// Tier turns (see [`TIER_WEIGHTS`]) and position in them (see
@@ -546,7 +553,7 @@ impl<R: RiotApi> Crawler<R> {
         let mut stored = 0;
         let mut rate_limited = false;
         for id in ids {
-            if self.repo.has_match(&id)? {
+            if other_platform(&id, &self.cfg.platform) || self.repo.has_match(&id)? {
                 continue;
             }
             match self.process_match(&id, tier, &allowed, &items).await {
@@ -951,6 +958,24 @@ mod tests {
         assert!(!e.repo.has_match("EUW1_1").unwrap());
         assert!(!e.repo.has_match("EUW1_2").unwrap());
         assert!(e.repo.has_match("EUW1_3").unwrap());
+    }
+
+    /// A transferred player still lists games of their former platform.
+    #[tokio::test(start_paused = true)]
+    async fn games_of_another_platform_are_not_asked_for() {
+        let e = env().await;
+        e.repo
+            .upsert_players(&[("p".into(), "DIAMOND".into())])
+            .unwrap();
+        e.fake.with(|s| {
+            s.ids.push_back(Ok(vec!["EUN1_1".into(), "EUW1_2".into()]));
+            s.matches.insert(
+                "EUW1_2".into(),
+                Ok(match_json("EUW1_2", 420, "26.10.1")),
+            );
+        });
+        assert_eq!(e.crawler.crawl_one_player().await.unwrap(), 1);
+        assert!(!e.fake.calls().iter().any(|c| c.contains("EUN1_1")));
     }
 
     #[tokio::test(start_paused = true)]

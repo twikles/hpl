@@ -9,7 +9,7 @@ use std::time::Duration;
 use hpl_shared::GameMode;
 use tokio::time::Instant;
 
-use super::crawler::{is_auth, is_rate_limited, CrawlError, Crawler};
+use super::crawler::{is_auth, is_rate_limited, other_platform, CrawlError, Crawler};
 use crate::ddragon::ItemKind;
 use crate::modes::{read_match, ModeMatch};
 use crate::riot::client::{RiotApi, RiotError};
@@ -151,7 +151,7 @@ impl<R: RiotApi> Crawler<R> {
         };
         let mut stopped = None;
         while let Some(id) = ids.front() {
-            if !self.repo.has_mode_match(id)? {
+            if !other_platform(id, &self.cfg.platform) && !self.repo.has_mode_match(id)? {
                 if !self.mode_budget.try_spend() {
                     break;
                 }
