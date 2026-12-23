@@ -205,6 +205,7 @@ export const sampleSettings = (over: Partial<Settings> = {}): Settings => ({
   flashKey: "F",
   launchAtStartup: true,
   statsBracket: null,
+  language: "fr",
   myRiotId: "",
   importRunes: true,
   importSpells: true,
@@ -254,6 +255,7 @@ const ITEMS: [number, string][] = [
 ];
 
 export const sampleCatalog = (): Catalog => ({
+  language: "fr",
   version: VERSION,
   championNames: Object.fromEntries(CHAMPIONS.map(([id, , n]) => [id, n])),
   championImages: Object.fromEntries(

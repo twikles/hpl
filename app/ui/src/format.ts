@@ -4,14 +4,14 @@ import type { Role } from "./generated/Role";
 import type { Skill } from "./generated/Skill";
 import type { StatsErrorKind } from "./generated/StatsErrorKind";
 import type { Tier } from "./generated/Tier";
-import { t } from "./i18n";
+import { t, LOCALE, numberFormat } from "./i18n";
 
-const pctFmt = new Intl.NumberFormat("fr-FR", {
+const pctFmt = numberFormat({
   style: "percent",
   minimumFractionDigits: 1,
   maximumFractionDigits: 1,
 });
-const intFmt = new Intl.NumberFormat("fr-FR");
+const intFmt = numberFormat();
 
 /** `0.524` → `52,4 %`. */
 export const pct = (ratio: number): string => pctFmt.format(ratio);
@@ -158,5 +158,5 @@ export function bracketTag(b: Bracket, max?: Tier | null): string {
   const label = max
     ? `${TIER_LABELS[BRACKET_MIN_TIER[b]]}–${TIER_LABELS[max]}`
     : (BRACKET_OPTIONS.find((o) => o.value === b)?.label ?? b);
-  return label.toLocaleLowerCase("fr-FR");
+  return label.toLocaleLowerCase(LOCALE);
 }

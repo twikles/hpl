@@ -2,7 +2,7 @@
 import type { QueueKey } from "../../../filters";
 import type { Role } from "../../../generated/Role";
 import type { SeasonStats } from "../../../generated/SeasonStats";
-import { t } from "../../../i18n";
+import { t, plural } from "../../../i18n";
 import type { ChampionResult, RoleResult } from "../../profile/dashboard-format";
 import type { Season } from "../../season/useSeasonStats";
 
@@ -34,11 +34,11 @@ export const seasonRoles = (s: SeasonStats): RoleResult[] =>
 
 /** « Tout » n'a que les files de la Faille : le bilan de saison ignore l'ARAM, dit dans le libellé. */
 export const seasonSource = (s: SeasonStats, queue: QueueKey): string =>
-  t(queue === "all" ? "dash.source.seasonRift" : "dash.source.season", { n: s.games, unit: t(s.games > 1 ? "games.many" : "games.one") });
+  t(queue === "all" ? "dash.source.seasonRift" : "dash.source.season", { n: s.games, unit: t(plural(s.games) ? "games.many" : "games.one") });
 
 /** « 27 dernières parties », ou « 12 sur les 40 dernières parties » quand un filtre en écarte. */
 export const recentSource = (n: number, scanned: number): string =>
-  n === scanned ? t(n > 1 ? "dash.count" : "dash.countOne", { n }) : t("dash.countOf", { n, total: scanned });
+  n === scanned ? t(plural(n) ? "dash.count" : "dash.countOne", { n }) : t("dash.countOf", { n, total: scanned });
 
 /**
  * La ligne du bloc des champions : source des chiffres et avancement de l'import.

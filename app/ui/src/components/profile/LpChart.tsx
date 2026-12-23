@@ -1,11 +1,11 @@
 import type { LpPoint } from "../../generated/LpPoint";
-import { t } from "../../i18n";
+import { t, dateFormat } from "../../i18n";
 import { ladder, ladderLabel, rankLabel } from "../../profile-format";
 
 const W = 760;
 const H = 230;
 const PAD = { l: 92, r: 18, t: 16, b: 28 };
-const dateFmt = new Intl.DateTimeFormat("fr-FR", {
+const dateFmt = dateFormat({
   day: "numeric",
   month: "short",
 });

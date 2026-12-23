@@ -6,7 +6,7 @@
 use crate::Core;
 use hpl_lcu::loading::{LoadingAction, LoadingGate, LoadingInput};
 use hpl_lcu::LiveGameClient;
-use hpl_shared::GameflowPhase;
+use hpl_shared::{GameflowPhase, NativeText};
 use std::time::{Duration, Instant};
 use tauri::{AppHandle, Manager, WebviewUrl, WebviewWindowBuilder};
 
@@ -20,9 +20,16 @@ fn open(app: &AppHandle) -> tauri::Result<()> {
     if app.get_webview_window(WINDOW).is_some() {
         return Ok(());
     }
+    let language = app
+        .state::<Core>()
+        .settings
+        .read()
+        .unwrap_or_else(|e| e.into_inner())
+        .language;
+    let title = language.text(NativeText::LoadingTitle);
     WebviewWindowBuilder::new(app, WINDOW, WebviewUrl::App("index.html".into()))
         .initialization_script("window.__HPL_LOADING__ = true;")
-        .title("HPL : chargement")
+        .title(title)
         .inner_size(WIDTH, HEIGHT)
         .center()
         .always_on_top(true)

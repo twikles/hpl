@@ -589,6 +589,9 @@ pub struct MyRiotId {
 pub struct Catalog {
     /// Version Data Dragon (`26.10.1`), vide si inconnue.
     pub version: String,
+    /// Langue des noms : l'UI redemande tant qu'elle n'est pas la sienne.
+    #[serde(default)]
+    pub language: crate::Language,
     #[ts(type = "Record<number, string>")]
     pub champion_names: HashMap<u32, String>,
     #[ts(type = "Record<number, string>")]

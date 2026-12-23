@@ -484,6 +484,7 @@ async fn unchecked_runes_and_spells_touch_nothing_else() {
         runes: false,
         spells: false,
         items: true,
+        language: hpl_shared::Language::Fr,
     };
     import_all(&lcu, &stats([4, 14]), "Ahri", FlashKey::F, parts).await;
     {
@@ -644,4 +645,21 @@ async fn failed_spells_and_items_say_why() {
         Some("réponse inattendue du client : rien n'a été écrasé")
     );
     fake.stop().await;
+}
+
+#[tokio::test]
+async fn english_names_the_item_blocks_and_the_failures_in_english() {
+    let fake = FakeLcu::start().await;
+    let lcu = LcuClient::new(&fake.creds);
+    let parts = ImportParts {
+        language: hpl_shared::Language::En,
+        ..ImportParts::ALL
+    };
+    let r = import_all(&lcu, &stats([4, 14]), "Ahri", FlashKey::F, parts).await;
+    assert_eq!(r.items, PartResult::Ok);
+    let doc = fake.state.lock().unwrap().item_sets.clone();
+    let sets = doc["itemSets"].as_array().unwrap();
+    let blocks = sets.last().unwrap()["blocks"].as_array().unwrap();
+    let names: Vec<_> = blocks.iter().map(|b| b["type"].as_str().unwrap()).collect();
+    assert_eq!(names, ["Starting items", "Core build", "Boots"]);
 }

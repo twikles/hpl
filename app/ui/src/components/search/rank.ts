@@ -4,6 +4,7 @@ import type { LadderEntry } from "../../generated/LadderEntry";
 import type { RiotId } from "../../generated/RiotId";
 import { parseRiotId } from "../../profile-format";
 import { sameId } from "./recent";
+import { LANG } from "../../i18n";
 
 export type PlayerSource = "typed" | "friend" | "recent" | "ladder";
 
@@ -55,7 +56,7 @@ function sided(words: string[], champions: readonly Named[]): (Named & { score: 
       const score = championScore(c.name, needle);
       return score === 0 || (score === 1 && needle.length >= 3) ? [{ ...c, score }] : [];
     })
-    .sort((a, b) => a.score - b.score || a.name.localeCompare(b.name, "fr"));
+    .sort((a, b) => a.score - b.score || a.name.localeCompare(b.name, LANG));
   return found[0] ?? null;
 }
 
@@ -120,7 +121,7 @@ export function searchResults({ query, catalog, recent, friends = [], ladder = [
       const score = championScore(name, needle);
       return score === null ? [] : [{ score, championId, name }];
     })
-    .sort((a, b) => a.score - b.score || a.name.localeCompare(b.name, "fr"))
+    .sort((a, b) => a.score - b.score || a.name.localeCompare(b.name, LANG))
     .slice(0, CHAMPION_LIMIT)
     .map(({ championId, name }): SearchResult => ({ kind: "champion", championId, name }));
   const ranked: SearchResult[] = [];

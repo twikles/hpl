@@ -3,7 +3,7 @@ import type { Catalog } from "./generated/Catalog";
 import type { LpPoint } from "./generated/LpPoint";
 import type { ProfileErrorKind } from "./generated/ProfileErrorKind";
 import type { RankedEntry } from "./generated/RankedEntry";
-import { t } from "./i18n";
+import { t, dateFormat, numberFormat } from "./i18n";
 
 export const DDRAGON = "https://ddragon.leagueoflegends.com";
 
@@ -113,8 +113,8 @@ export function duration(s: number): string {
   return `${m}:${String(s % 60).padStart(2, "0")}`;
 }
 
-const dayYearFmt = new Intl.DateTimeFormat("fr-FR", { day: "numeric", month: "short", year: "numeric" });
-const dayFmt = new Intl.DateTimeFormat("fr-FR", {
+const dayYearFmt = dateFormat({ day: "numeric", month: "short", year: "numeric" });
+const dayFmt = dateFormat({
   day: "numeric",
   month: "short",
 });
@@ -133,11 +133,11 @@ export function since(atMs: number, nowMs: number): string {
   return day.getFullYear() === new Date(nowMs).getFullYear() ? dayFmt.format(day) : dayYearFmt.format(day);
 }
 
-const ratioFmt = new Intl.NumberFormat("fr-FR", {
+const ratioFmt = numberFormat({
   minimumFractionDigits: 2,
   maximumFractionDigits: 2,
 });
-const oneFmt = new Intl.NumberFormat("fr-FR", {
+const oneFmt = numberFormat({
   minimumFractionDigits: 1,
   maximumFractionDigits: 1,
 });

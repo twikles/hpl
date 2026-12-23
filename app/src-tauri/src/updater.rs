@@ -4,6 +4,7 @@
 //! Tout échec (hors ligne, GitHub indisponible…) est journalisé et reste
 //! silencieux : une vérification ne doit jamais bloquer ni faire planter HPL.
 
+use hpl_shared::{Language, NativeText};
 use serde::Serialize;
 use std::path::Path;
 use std::time::Duration;
@@ -60,18 +61,25 @@ impl From<&Update> for UpdateInfo {
     }
 }
 
-/// Message français (sans détail technique) pour un échec du module.
-pub fn user_message(e: &tauri_plugin_updater::Error) -> String {
+/// Message (sans détail technique) pour un échec du module.
+pub fn user_message(e: &tauri_plugin_updater::Error, language: Language) -> String {
     use tauri_plugin_updater::Error;
-    match e {
+    let text = match e {
         Error::Reqwest(_) | Error::Network(_) | Error::ReleaseNotFound => {
-            "Impossible de joindre le serveur de mises à jour.".into()
+            NativeText::UpdateUnreachable
         }
         Error::Minisign(_) | Error::Base64(_) | Error::SignatureUtf8(_) => {
-            "La signature de la mise à jour est invalide.".into()
+            NativeText::UpdateSignature
         }
-        _ => "La mise à jour a échoué.".into(),
-    }
+        _ => NativeText::UpdateFailed,
+    };
+    language.text(text).into()
+}
+
+fn language(app: &AppHandle) -> Language {
+    let core = app.state::<crate::Core>();
+    let settings = core.settings.read().unwrap_or_else(|e| e.into_inner());
+    settings.language
 }
 
 async fn fetch(app: &AppHandle) -> Result<Option<Update>, tauri_plugin_updater::Error> {
@@ -91,7 +99,7 @@ pub async fn check_update(app: AppHandle) -> Result<Option<UpdateInfo>, String> 
         }
         Err(e) => {
             tracing::warn!("recherche de mise à jour : {e}");
-            Err(user_message(&e))
+            Err(user_message(&e, language(&app)))
         }
     }
 }
@@ -99,14 +107,15 @@ pub async fn check_update(app: AppHandle) -> Result<Option<UpdateInfo>, String> 
 /// Commande : télécharge, installe puis relance HPL.
 #[tauri::command]
 pub async fn install_update(app: AppHandle) -> Result<(), String> {
+    let language = language(&app);
     let fail = |e: tauri_plugin_updater::Error| {
         tracing::warn!("installation de la mise à jour : {e}");
-        user_message(&e)
+        user_message(&e, language)
     };
     let update = fetch(&app)
         .await
         .map_err(fail)?
-        .ok_or_else(|| "HPL est déjà à jour.".to_string())?;
+        .ok_or_else(|| language.text(NativeText::UpdateCurrent).to_string())?;
     // Témoin pour réafficher la fenêtre après la relance (voir SHOW_MARKER).
     let marker_dir = app.path().app_config_dir().ok();
     if let Some(dir) = &marker_dir {
@@ -158,7 +167,7 @@ mod tests {
 
     #[test]
     fn network_errors_get_a_french_message() {
-        let msg = user_message(&tauri_plugin_updater::Error::ReleaseNotFound);
+        let msg = user_message(&tauri_plugin_updater::Error::ReleaseNotFound, Language::Fr);
         assert!(msg.contains("serveur de mises à jour"));
     }
 }

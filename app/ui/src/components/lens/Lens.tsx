@@ -8,7 +8,7 @@ import type { MatchSummary } from "../../generated/MatchSummary";
 import type { RankAverages } from "../../generated/RankAverages";
 import type { RankedEntry } from "../../generated/RankedEntry";
 import type { Role } from "../../generated/Role";
-import { t, type TKey } from "../../i18n";
+import { t, type TKey, dateFormat, numberFormat } from "../../i18n";
 import { championName, profileErrorText } from "../../profile-format";
 import { QUEUE_LABEL } from "../home/dash/Dashboard";
 import Select from "../Select";
@@ -26,10 +26,10 @@ const SECTIONS: readonly { id: string; title: TKey; metrics: readonly MetricId[]
   { id: "survival", title: "lens.survival", metrics: ["deaths", "timeDead", "takenMin", "mitigatedMin"] },
 ];
 
-const format = (digits: number) => new Intl.NumberFormat("fr-FR", { minimumFractionDigits: digits, maximumFractionDigits: digits });
+const format = (digits: number) => numberFormat({ minimumFractionDigits: digits, maximumFractionDigits: digits });
 const one = format(1);
 const two = format(2);
-const dateFmt = new Intl.DateTimeFormat("fr-FR", { day: "numeric", month: "short" });
+const dateFmt = dateFormat({ day: "numeric", month: "short" });
 
 function show(unit: Unit, value: number): string {
   if (unit === "pct") return pct(value);

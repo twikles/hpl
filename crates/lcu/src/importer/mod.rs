@@ -6,7 +6,7 @@ mod spells;
 
 use crate::LcuClient;
 use crate::LcuError;
-use hpl_shared::{ChampionStats, FlashKey, ImportParts, ImportResult, PartResult, Role};
+use hpl_shared::{ChampionStats, FlashKey, ImportParts, ImportResult, Language, PartResult, Role};
 
 pub use item_sets::import_item_set;
 pub use runes::import_runes;
@@ -22,25 +22,45 @@ pub fn page_title(champion_name: &str, role: Role) -> String {
 }
 
 /// The reason shown next to a failed import; `refused` names what was sent.
-fn failure(e: &LcuError, refused: &str) -> String {
+fn failure(e: &LcuError, refused: &str, language: Language) -> String {
+    let fr = language == Language::Fr;
+    let say = |f: &str, en: &str| if fr { f.to_string() } else { en.to_string() };
     match e {
-        LcuError::Import(m) if m.starts_with("no free rune page slot") => {
-            "aucune place libre et aucune page de runes remplaçable dans le client".into()
+        LcuError::Import(m) if m.starts_with("no free rune page slot") => say(
+            "aucune place libre et aucune page de runes remplaçable dans le client",
+            "no free slot and no replaceable rune page in the client",
+        ),
+        LcuError::Import(_) => say(
+            "réponse inattendue du client : rien n'a été écrasé",
+            "unexpected answer from the client: nothing was overwritten",
+        ),
+        LcuError::Http(code) if fr => {
+            format!("le client League a refusé {refused} (code {code})")
         }
-        LcuError::Import(_) => "réponse inattendue du client : rien n'a été écrasé".into(),
-        LcuError::Http(code) => format!("le client League a refusé {refused} (code {code})"),
-        LcuError::Net(_) => "le client League n'a pas répondu".into(),
-        LcuError::Json(_) => "réponse illisible du client League".into(),
+        LcuError::Http(code) => format!("the League client refused {refused} (code {code})"),
+        LcuError::Net(_) => say(
+            "le client League n'a pas répondu",
+            "the League client did not answer",
+        ),
+        LcuError::Json(_) => say(
+            "réponse illisible du client League",
+            "unreadable answer from the League client",
+        ),
     }
 }
 
 /// Outcome of one part, with the player-facing reason when it failed.
-fn part(name: &str, refused: &str, r: Result<(), LcuError>) -> (PartResult, Option<String>) {
+fn part(
+    name: &str,
+    refused: &str,
+    language: Language,
+    r: Result<(), LcuError>,
+) -> (PartResult, Option<String>) {
     match r {
         Ok(()) => (PartResult::Ok, None),
         Err(e) => {
             tracing::warn!("import {name} failed: {e}");
-            (PartResult::Error, Some(failure(&e, refused)))
+            (PartResult::Error, Some(failure(&e, refused, language)))
         }
     }
 }
@@ -56,22 +76,27 @@ pub async fn import_all(
     parts: ImportParts,
 ) -> ImportResult {
     let title = page_title(champion_name, stats.role);
+    let language = parts.language;
+    let refused = |fr: &'static str, en: &'static str| match language {
+        Language::Fr => fr,
+        Language::En => en,
+    };
     let skipped = (PartResult::Ok, None);
     let (runes, runes_error) = if parts.runes {
         let done = import_runes(lcu, &title, &stats.runes.value).await;
-        part("runes", "la page", done)
+        part("runes", refused("la page", "the page"), language, done)
     } else {
         skipped.clone()
     };
     let (spells, spells_error) = if parts.spells {
         let done = import_spells(lcu, stats.spells.value, flash).await;
-        part("spells", "les sorts", done)
+        part("spells", refused("les sorts", "the spells"), language, done)
     } else {
         skipped.clone()
     };
     let (items, items_error) = if parts.items {
-        let done = import_item_set(lcu, &title, stats).await;
-        part("items", "les objets", done)
+        let done = item_sets::import_item_set_in(lcu, &title, stats, language).await;
+        part("items", refused("les objets", "the items"), language, done)
     } else {
         skipped
     };

@@ -2,7 +2,7 @@ import GameIcon from "../components/GameIcon";
 import { count } from "../format";
 import type { Catalog } from "../generated/Catalog";
 import type { ChampionSummary } from "../generated/ChampionSummary";
-import { t } from "../i18n";
+import { t, plural } from "../i18n";
 import { championImage, championName } from "../profile-format";
 
 interface Props {
@@ -24,7 +24,7 @@ export default function RecentChampions({ champions, catalog, onChampion }: Prop
             <button type="button" onClick={() => onChampion(c.championId)}>
               <GameIcon src={championImage(catalog, c.championId, c.championName) || undefined} fallback={<span className="tl-noimg" aria-hidden="true" />} />
               <strong>{championName(catalog, c.championId, c.championName)}</strong>
-              <small className="muted">{t(c.games > 1 ? "champpage.games" : "recentChamps.one", { n: count(c.games) })}</small>
+              <small className="muted">{t(plural(c.games) ? "champpage.games" : "recentChamps.one", { n: count(c.games) })}</small>
             </button>
           </li>
         ))}

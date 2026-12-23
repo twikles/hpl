@@ -4,16 +4,9 @@
 //! partie à la place du joueur.
 
 use crate::{Core, MAIN_WINDOW};
-use hpl_shared::{AppState, GameflowPhase, ImportResult, PartResult};
+use hpl_shared::{AppState, GameflowPhase, ImportResult, Language, NativeText, PartResult};
 use tauri::{AppHandle, Manager};
 use tauri_plugin_notification::NotificationExt;
-
-const TITLE_READY: &str = "Partie trouvée";
-const BODY_READY: &str = "Ouvre le client League pour accepter.";
-const TITLE_IMPORT: &str = "Import fait";
-const BODY_IMPORT: &str = "Runes, sorts et objets sont prêts dans le client.";
-const TITLE_IMPORT_PARTIAL: &str = "Import partiel";
-const BODY_IMPORT_PARTIAL: &str = "Vérifie dans le client.";
 
 /// Une notification à afficher.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -24,12 +17,13 @@ pub enum Notice {
 }
 
 impl Notice {
-    fn text(self) -> (&'static str, &'static str) {
-        match self {
-            Notice::ReadyCheck => (TITLE_READY, BODY_READY),
-            Notice::ImportDone => (TITLE_IMPORT, BODY_IMPORT),
-            Notice::ImportPartial => (TITLE_IMPORT_PARTIAL, BODY_IMPORT_PARTIAL),
-        }
+    fn text(self, language: Language) -> (&'static str, &'static str) {
+        let (title, body) = match self {
+            Notice::ReadyCheck => (NativeText::ReadyTitle, NativeText::ReadyBody),
+            Notice::ImportDone => (NativeText::ImportTitle, NativeText::ImportBody),
+            Notice::ImportPartial => (NativeText::PartialTitle, NativeText::PartialBody),
+        };
+        (language.text(title), language.text(body))
     }
 }
 
@@ -89,12 +83,12 @@ pub fn spawn(app: AppHandle) {
         let mut prev = rx.borrow_and_update().clone();
         while rx.changed().await.is_ok() {
             let next = rx.borrow_and_update().clone();
-            let enabled = settings
-                .read()
-                .unwrap_or_else(|e| e.into_inner())
-                .notifications;
+            let (enabled, language) = {
+                let s = settings.read().unwrap_or_else(|e| e.into_inner());
+                (s.notifications, s.language)
+            };
             for notice in notices(&prev, &next, enabled, window_active(&app)) {
-                let (title, body) = notice.text();
+                let (title, body) = notice.text(language);
                 if let Err(e) = app.notification().builder().title(title).body(body).show() {
                     tracing::warn!("notification impossible : {e}");
                 }
@@ -186,7 +180,10 @@ mod tests {
             notices(&before, &failed, true, false),
             vec![Notice::ImportPartial]
         );
-        assert_ne!(Notice::ImportPartial.text(), Notice::ImportDone.text());
+        assert_ne!(
+            Notice::ImportPartial.text(Language::Fr),
+            Notice::ImportDone.text(Language::Fr)
+        );
         assert!(notices(&failed, &failed.clone(), true, false).is_empty());
     }
 }

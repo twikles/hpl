@@ -5,15 +5,15 @@ import type { Catalog } from "../../generated/Catalog";
 import type { MatchScores } from "../../generated/MatchScores";
 import type { MatchSummary } from "../../generated/MatchSummary";
 import type { SeasonStats } from "../../generated/SeasonStats";
-import { t, type TKey } from "../../i18n";
+import { t, type TKey, numberFormat } from "../../i18n";
 import { championImage, championName, thousands } from "../../profile-format";
 import GameIcon from "../GameIcon";
 import ChampionGames from "./ChampionGames";
 import { championTable, type ChampionLine } from "./profile-data";
 
 type Sort = "games" | "winRate" | "kda";
-const one = new Intl.NumberFormat("fr-FR", { minimumFractionDigits: 1, maximumFractionDigits: 1 });
-const two = new Intl.NumberFormat("fr-FR", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+const one = numberFormat({ minimumFractionDigits: 1, maximumFractionDigits: 1 });
+const two = numberFormat({ minimumFractionDigits: 2, maximumFractionDigits: 2 });
 const rate = (l: { wins: number; games: number }) => l.wins / Math.max(1, l.games);
 const BY: Record<Sort, (l: ChampionLine) => number> = { games: (l) => l.games, winRate: rate, kda: (l) => l.kda };
 

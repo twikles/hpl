@@ -2,7 +2,7 @@ import { useState } from "react";
 import { count, pct } from "../../format";
 import type { Collection } from "../../generated/Collection";
 import type { CollectionWard } from "../../generated/CollectionWard";
-import { t } from "../../i18n";
+import { t, LANG } from "../../i18n";
 import Icon from "../Icon";
 import EmptyBox from "../page/EmptyBox";
 import { fold } from "../tierlist/format";
@@ -10,7 +10,7 @@ import type { Status } from "./format";
 
 const STATUSES: readonly Status[] = ["all", "owned", "missing"];
 
-const order = (a: CollectionWard, b: CollectionWard) => Number(b.owned) - Number(a.owned) || a.name.localeCompare(b.name, "fr");
+const order = (a: CollectionWard, b: CollectionWard) => Number(b.owned) - Number(a.owned) || a.name.localeCompare(b.name, LANG);
 
 /** Wards du compte : recherche, possédées / manquantes, progression et grille. */
 export default function Wards({ collection, notice }: { collection: Collection; notice?: React.ReactNode }) {

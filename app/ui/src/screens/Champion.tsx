@@ -31,14 +31,14 @@ import type { RankAverages } from "../generated/RankAverages";
 import type { Role } from "../generated/Role";
 import type { TierListResponse } from "../generated/TierListResponse";
 import { count, pct, ROLE_BUTTONS, ROLE_LABEL } from "../format";
-import { t } from "../i18n";
+import { t, LOCALE, numberFormat } from "../i18n";
 import { championImage, championName, profileErrorText } from "../profile-format";
 import { isTransient, useRetry } from "../retry";
 import type { TabProps } from "../tabs";
 
 type Load = { status: "loading" } | { status: "failed"; err: unknown } | { status: "ready"; data: TierListResponse };
 
-const num = new Intl.NumberFormat("fr-FR", { maximumFractionDigits: 2 });
+const num = numberFormat({ maximumFractionDigits: 2 });
 
 /** `undefined` : en cours ; `null` : aucune donnée, route absente ou serveur en erreur. */
 function useFetched<T>(run: (() => Promise<T>) | null, deps: readonly unknown[], peek?: () => T | undefined): T | null | undefined {
@@ -160,7 +160,7 @@ export default function Champion({ state, catalog, championId, championRole, fro
   const build = stats ?? (state?.stats?.championId === championId ? state.stats : null);
   const opponents = duels?.matchups ?? [];
   const stepOf = (step: Parameters<typeof stepNote>[0]) => (duels ? stepNote(step, isAllRanks(duels)) : null);
-  const needle = query.trim().toLocaleLowerCase("fr-FR");
+  const needle = query.trim().toLocaleLowerCase(LOCALE);
   const chosen = versus?.champion === championId ? opponents.find((m) => m.opponentId === versus.id) : undefined;
   const band: [string, string][] = [
     [t("champpage.rank"), rank > 0 ? `${rank}/${rivals.length}` : "\u2014"],
@@ -254,7 +254,7 @@ export default function Champion({ state, catalog, championId, championRole, fro
                 <input type="search" aria-label={t("champpage.findOpponent")} placeholder={t("champpage.findOpponent")} value={query} onChange={(e) => setQuery(e.target.value)} autoFocus />
                 <ul>
                   {opponents
-                    .filter((m) => championName(catalog, m.opponentId, "").toLocaleLowerCase("fr-FR").includes(needle))
+                    .filter((m) => championName(catalog, m.opponentId, "").toLocaleLowerCase(LOCALE).includes(needle))
                     .map((m) => (
                       <li key={m.opponentId}>
                         <button
