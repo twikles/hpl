@@ -14,6 +14,7 @@ import Grade from "../components/page/Grade";
 import PageHead from "../components/page/PageHead";
 import RoleIcon from "../components/tierlist/RoleIcon";
 import { roleShares } from "../components/tierlist/format";
+import { ChampionSkeleton } from "./Skeletons";
 import type { Ability } from "../generated/Ability";
 import type { Bracket } from "../generated/Bracket";
 import type { ChampionChange } from "../generated/ChampionChange";
@@ -181,9 +182,7 @@ export default function Champion({ state, catalog, championId, championRole, fro
       </div>
 
       {load.status === "loading" ? (
-        <EmptyBox pulse>
-          <p role="status">{t("champpage.loading")}</p>
-        </EmptyBox>
+        <ChampionSkeleton label={t("champpage.loading")} />
       ) : load.status === "failed" ? (
         <EmptyBox>
           <p role="alert">{load.err === "unreachable" ? t("champpage.unreachable") : profileErrorText(load.err)}</p>
