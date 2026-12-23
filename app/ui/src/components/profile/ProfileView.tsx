@@ -81,7 +81,13 @@ export default function ProfileView({ profile, catalog, source, note, own, tab, 
   const main = data.champions.top[0] ?? profile.topChampions[0];
   const first = history.loading && history.matches.length === 0;
   const counted = t("dash.countOne", { n: data.window.length });
-  const from = data.window.length > 1 ? t("dash.count", { n: data.window.length }) : counted;
+  const games = data.window.length > 1 ? t("dash.count", { n: data.window.length }) : counted;
+  // Les moyennes portent sur les dernières parties, parfois à cheval sur deux saisons : on le dit.
+  const years = [...new Set(data.window.map((m) => new Date(m.gameCreation).getFullYear()))].sort();
+  const from =
+    years.length === 0
+      ? games
+      : `${games} · ${years.length === 1 ? t("dash.season", { year: years[0]! }) : t("profile.seasons", { from: years[0]!, to: years.at(-1)! })}`;
 
   return (
     <div className="pgrid swap" key={puuid}>
@@ -219,7 +225,7 @@ export default function ProfileView({ profile, catalog, source, note, own, tab, 
             </ul>
           )}
         </section>
-        <DashLanes roles={data.roles} source={from} />
+        <DashLanes roles={data.roles} source={games} />
         {note}
       </div>
     </div>

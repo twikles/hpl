@@ -4,7 +4,7 @@ import type { LpPoint } from "../../generated/LpPoint";
 import type { MatchScores } from "../../generated/MatchScores";
 import type { MatchSummary } from "../../generated/MatchSummary";
 import { t } from "../../i18n";
-import { duration, kdaRatio, queueName, since } from "../../profile-format";
+import { csPerMin, duration, kdaRatio, queueName, since } from "../../profile-format";
 import { lpDelta } from "../home/dash/dash-data";
 import { ChampFace, Items, ScoreRing, SpellsRunes } from "../match/parts";
 import { scoreOf } from "./score-format";
@@ -79,9 +79,16 @@ export default function ProfileHistory(props: Props) {
                         {p.deaths === 0 ? kdaRatio(p.kills, p.deaths, p.assists) : t("ladder.kda", { n: kdaRatio(p.kills, p.deaths, p.assists) })}
                       </small>
                     </span>
+                    <span className="pmatch-cs mono">
+                      {p.cs} CS
+                      <small>{csPerMin(p.cs, m.durationS)}/min</small>
+                    </span>
                     <SpellsRunes p={p} catalog={catalog} />
                     <Items items={p.items} catalog={catalog} />
-                    <span className="pmatch-score">{score && <ScoreRing score={score} size={32} />}</span>
+                    <span className="pmatch-score">
+                      {score && <ScoreRing score={score} size={32} />}
+                      {score?.badge && <span className={`score-badge ${score.badge}`}>{t(score.badge === "mvp" ? "score.mvp" : "score.ace")}</span>}
+                    </span>
                   </button>
                 </li>
               );

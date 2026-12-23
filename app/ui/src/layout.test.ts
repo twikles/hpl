@@ -89,6 +89,12 @@ describe("menu", () => {
   });
 });
 
+describe("player profile rows", () => {
+  it("writes a defeat with the same contrast as a win: the red background is enough", () => {
+    expect(rules(".pmatch.loss")).toContain("color: var(--text)");
+  });
+});
+
 describe("content security policy", () => {
   it("lets the ward pictures of the local client through, without a new host", () => {
     expect(tauriConf).toContain("img-src 'self' data: https://ddragon.leagueoflegends.com;");

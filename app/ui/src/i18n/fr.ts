@@ -758,6 +758,7 @@ export const fr = {
   "dash.queue.flex": "Flex",
   "dash.count": "{n} dernières parties",
   "dash.countOne": "{n} dernière partie",
+  "profile.seasons": "Saisons {from} et {to}",
   "dash.countOf": "{n} sur les {total} dernières parties",
   "dash.source.season": "Saison · {n} {unit}",
   "dash.source.seasonRift": "Saison (Faille) · {n} {unit}",
