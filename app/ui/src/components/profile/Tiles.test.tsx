@@ -165,3 +165,13 @@ describe("tuiles", () => {
     expect(screen.getByText("Score HPL").closest("li")).toHaveTextContent("—");
   });
 });
+
+describe("écart d'une tuile", () => {
+  it("dit la baisse par la couleur, la flèche et le signe", () => {
+    render(<TileGrid tiles={[{ id: "kda", value: 2, delta: -0.5, priorCount: 7, series: [2, 1] }]} />);
+    const delta = document.querySelector(".dtile-delta")!;
+    expect(delta).toHaveClass("down");
+    expect(delta.querySelector(".arrow")).toHaveClass("down");
+    expect(delta).toHaveTextContent("\u22120,50");
+  });
+});

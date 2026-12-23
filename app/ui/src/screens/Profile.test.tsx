@@ -235,3 +235,28 @@ describe("Joueur : bannière haute et lignes de parties", () => {
     expect(within(list).getAllByText("MVP").length).toBeGreaterThan(0);
   });
 });
+
+describe("Profil : libellé des écarts", () => {
+  const few = (n: number) => {
+    const bridge = fakeBridge(sampleState({ phase: "idle" }));
+    bridge.getHistory.mockImplementation((puuid, start) => {
+      const page = sampleHistory(start, puuid);
+      return Promise.resolve({ ...page, matches: page.matches.slice(0, n), hasMore: false });
+    });
+    return bridge;
+  };
+
+  it("masque « vs sa moyenne » quand aucune tuile n'a d'écart", async () => {
+    await openPlayer(few(6));
+    await searchPlayer("Mira#EUW");
+    await screen.findByRole("list", { name: "Statistiques récentes" });
+    expect(screen.queryByText("vs sa moyenne")).toBeNull();
+  });
+
+  it("le montre dès qu'un écart est affiché", async () => {
+    await openPlayer(few(27));
+    await searchPlayer("Mira#EUW");
+    await screen.findByRole("list", { name: "Statistiques récentes" });
+    expect(await screen.findByText("vs sa moyenne")).toBeInTheDocument();
+  });
+});

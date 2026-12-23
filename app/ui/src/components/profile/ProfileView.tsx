@@ -131,7 +131,8 @@ export default function ProfileView({ profile, catalog, source, note, own, tab, 
                 );
               })}
             </div>
-            <span aria-hidden="true">{t(own ? "dash.vsAverage" : "profile.vsAverage")}</span>
+            {/* Sans écart sur aucune tuile, le libellé n'annoncerait rien. */}
+            {data.tiles.some((x) => x.delta !== null) && <span aria-hidden="true">{t(own ? "dash.vsAverage" : "profile.vsAverage")}</span>}
           </div>
           {first ? (
             <p className="dhero-note">{t("tiles.loading")}</p>
