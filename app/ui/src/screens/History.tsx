@@ -1,7 +1,8 @@
 import Icon from "../components/Icon";
-import { useEffect, useRef, useState } from "react";
-import { useBridge } from "../bridge";
+import { useEffect, useRef } from "react";
 import MatchRow from "../components/profile/MatchRow";
+import useAutoLoad from "../components/profile/useAutoLoad";
+import { AUTO_LOAD_MAX, usePlayerHistory } from "../components/profile/usePlayerHistory";
 import MatchDetail from "../components/match/MatchDetail";
 import type { OpenMatch } from "../components/match/match-data";
 import { lpDelta } from "../components/home/dash/dash-data";
@@ -14,11 +15,9 @@ import PageHead from "../components/page/PageHead";
 import Skel from "../components/Skeleton";
 import { t } from "../i18n";
 import type { Catalog } from "../generated/Catalog";
-import type { MatchScores } from "../generated/MatchScores";
 import type { MatchSummary } from "../generated/MatchSummary";
 import type { RiotId } from "../generated/RiotId";
 import type { PlayerView } from "../player";
-import { profileErrorText } from "../profile-format";
 
 interface Props {
   player: PlayerView;
@@ -60,16 +59,6 @@ function won(m: MatchSummary, puuid: string): boolean | null {
   return me && !m.remake ? me.win : null;
 }
 
-interface Pages {
-  puuid: string;
-  queue: number | null;
-  matches: MatchSummary[];
-  scores: MatchScores[];
-  hasMore: boolean;
-  loading: boolean;
-  error: string;
-}
-
 function RowsSkeleton({ n }: { n: number }) {
   return (
     <ul className="matches" aria-hidden="true">
@@ -87,9 +76,7 @@ function RowsSkeleton({ n }: { n: number }) {
 }
 
 export default function History({ player, catalog, onSearch, onBack, onSettings, onNavigate, match, onMatch }: Props) {
-  const bridge = useBridge();
   const puuid = player.status === "ready" ? player.profile?.puuid : undefined;
-  const [pages, setPages] = useState<Pages | null>(null);
   // File : demandée à Riot (recharge). Champion et résultat : filtrent les parties déjà chargées.
   const filters = useFilters();
   const { champion, result } = filters;
@@ -106,38 +93,9 @@ export default function History({ player, catalog, onSearch, onBack, onSettings,
     }
   }, [match]);
 
-  const load = (who: string, start: number, q: number | null) => {
-    setPages((p) =>
-      p && p.puuid === who && p.queue === q
-        ? { ...p, loading: true, error: "" }
-        : { puuid: who, queue: q, matches: [], scores: [], hasMore: false, loading: true, error: "" },
-    );
-    bridge
-      .getHistory(who, start, q)
-      .then((page) =>
-        setPages((p) => {
-          if (!p || p.puuid !== who || p.queue !== q) return p;
-          const seen = new Set(p.matches.map((m) => m.matchId));
-          const fresh = page.matches.filter((m) => !seen.has(m.matchId));
-          // Newest first, whatever the page: a game played since the last load
-          // (page 0 fetched again) goes on top, not at the bottom.
-          const matches = [...p.matches, ...fresh].sort((a, b) => b.gameCreation - a.gameCreation);
-          return {
-            ...p,
-            matches,
-            scores: [...p.scores.filter((x) => !(page.scores ?? []).some((n) => n.matchId === x.matchId)), ...(page.scores ?? [])],
-            hasMore: page.hasMore,
-            loading: false,
-          };
-        }),
-      )
-      .catch((err: unknown) => {
-        console.error("get_history", err);
-        setPages((p) =>
-          p && p.puuid === who && p.queue === q ? { ...p, loading: false, error: profileErrorText(err) } : p,
-        );
-      });
-  };
+  const history = usePlayerHistory(puuid ?? "", queue);
+  // La suite arrive en défilant ; au-delà de la limite ou après une erreur, c'est au bouton.
+  const end = useAutoLoad(history.hasMore && !history.loading && !history.error && history.matches.length < AUTO_LOAD_MAX, history.loadMore);
 
   // Champion et résultat sont ceux d'un joueur : un autre joueur affiché les remet à zéro.
   const shownPuuid = useRef<string | undefined>(undefined);
@@ -150,11 +108,6 @@ export default function History({ player, catalog, onSearch, onBack, onSettings,
     shownPuuid.current = puuid;
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [puuid]);
-  useEffect(() => {
-    if (puuid) load(puuid, 0, queue);
-    // `load` ne dépend que du bridge.
-  }, [bridge, puuid, queue]);
-
   // On cherche un joueur avec la recherche du haut ; ici, seulement le retour à mon historique.
   const search = player.friend && player.me && !sameId(player.me.riotId, player.friend) && (
     <button type="button" className="seg back" onClick={onBack}>
@@ -162,7 +115,7 @@ export default function History({ player, catalog, onSearch, onBack, onSettings,
     </button>
   );
   const profile = player.profile;
-  const current = pages && puuid && pages.puuid === puuid && pages.queue === queue ? pages : null;
+  const current = puuid ? { ...history, puuid } : null;
   const champions = current
     ? [...new Set(current.matches.flatMap((m) => m.participants.filter((p) => p.puuid === puuid).map((p) => p.championName)))].sort()
     : [];
@@ -207,7 +160,7 @@ export default function History({ player, catalog, onSearch, onBack, onSettings,
     body = (
       <EmptyBox>
         <p role="alert">{current.error}</p>
-        <button type="button" className="seg wide" onClick={() => load(current.puuid, 0, current.queue)}>
+        <button type="button" className="seg wide" onClick={current.retry}>
           {t("common.retry")}
         </button>
       </EmptyBox>
@@ -240,21 +193,22 @@ export default function History({ player, catalog, onSearch, onBack, onSettings,
     body = (
       <>
         {rows}
-        <div className="more-row">
-          {current.error && (
-            <span className="reason" role="alert">
-              {current.error}
-            </span>
-          )}
-          {current.hasMore && (
-            <button
-              type="button"
-              className="seg wide"
-              disabled={current.loading}
-              onClick={() => load(current.puuid, current.matches.length, current.queue)}
-            >
-              {current.loading ? t("history.loadingMore") : t("history.more")}
-            </button>
+        <div className="more-row" ref={end}>
+          {current.error ? (
+            <>
+              <span className="reason" role="alert">
+                {current.error}
+              </span>
+              <button type="button" className="seg wide" onClick={current.retry}>
+                {t("common.retry")}
+              </button>
+            </>
+          ) : (
+            current.hasMore && (
+              <button type="button" className="seg wide" disabled={current.loading} onClick={current.loadMore}>
+                {current.loading ? t("history.loadingMore") : t("history.more")}
+              </button>
+            )
           )}
         </div>
       </>

@@ -1,4 +1,4 @@
-import { useEffect, useRef } from "react";
+import useAutoLoad from "./useAutoLoad";
 import type { Catalog } from "../../generated/Catalog";
 import type { LpPoint } from "../../generated/LpPoint";
 import type { MatchScores } from "../../generated/MatchScores";
@@ -29,16 +29,7 @@ interface Props {
 /** Liste compacte des parties ; les plus anciennes arrivent en défilant. */
 export default function ProfileHistory(props: Props) {
   const { matches, loaded, scores, puuid, catalog, points, loading, error, hasMore, onMore, onRetry, onOpen } = props;
-  const end = useRef<HTMLDivElement>(null);
-  const auto = hasMore && !loading && !error && loaded < AUTO_LOAD_MAX;
-  useEffect(() => {
-    const target = end.current;
-    if (!auto || !target || typeof IntersectionObserver === "undefined") return;
-    // La fenêtre du navigateur : la liste n'a pas de défilement à elle.
-    const watch = new IntersectionObserver((entries) => entries.some((e) => e.isIntersecting) && onMore());
-    watch.observe(target);
-    return () => watch.disconnect();
-  }, [auto, onMore]);
+  const end = useAutoLoad(hasMore && !loading && !error && loaded < AUTO_LOAD_MAX, onMore);
 
   return (
     <section className="dbox phist" aria-label={t("profile.games")}>
