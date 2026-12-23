@@ -105,7 +105,7 @@ describe("A3 : pas de « pas assez de parties » avant les données", () => {
   it("liste en cours : un squelette", async () => {
     start(picking(), (b) => b.getTierlist.mockImplementation(never));
     const counters = await screen.findByRole("region", { name: "Contres" });
-    expect(within(counters).queryByText(/Pas assez de parties/)).toBeNull();
+    expect(screen.queryByText(/Pas assez de parties/)).toBeNull();
     expect(within(counters).getByRole("status", { name: "Chargement" })).toBeInTheDocument();
   });
 

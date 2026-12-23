@@ -264,6 +264,11 @@ export default function Selection({ state, player, catalog, onNavigate, onChampi
               <div className="sx-nobuild" role="status">
                 <h2>{t("draft.noBuildTitle")}</h2>
                 <p>{t("draft.noBuildWhy")}</p>
+                {selection && selection.championId > 0 && (
+                  <button type="button" className="seg wide" onClick={() => onChampion(selection.championId, lane ?? undefined)}>
+                    {t("draft.openChampion")}
+                  </button>
+                )}
               </div>
             ) : (
               <>

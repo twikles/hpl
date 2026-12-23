@@ -10,8 +10,14 @@ import type { TierEntry } from "../../generated/TierEntry";
 import { t, LOCALE } from "../../i18n";
 import { championImage, championName } from "../../profile-format";
 import GameIcon from "../GameIcon";
+import Art from "../home/dash/Art";
+import { splashOf } from "../home/dash/dash-data";
+import BanAdvice from "./BanAdvice";
 import Icon from "../Icon";
 import SlowNote, { useSlow } from "./SlowNote";
+
+/** Au-delà, la liste serrée ; en deçà, des cartes illustrées. */
+const FEW = 12;
 
 const fold = (s: string) => s.normalize("NFD").replace(/[^\p{L}\p{N}]/gu, "").toLocaleLowerCase(LOCALE);
 
@@ -100,74 +106,119 @@ export default function Choice({ draft, catalog, entries, loading, error, onRetr
     // Sans voie connue, un champion peut venir de plusieurs voies : une ligne.
     .filter((e) => !seen.has(e.championId) && seen.add(e.championId));
   const waiting = offMeta ? wide === null : loading;
+  // Pendant les bans, la question est « qui bannir » ; mon choix reste à un clic.
+  const banning = draft.banning === true;
+  const [view, setView] = useState<"bans" | "picks">("bans");
+  useEffect(() => setView("bans"), [banning]);
+  const bans = banning && view === "bans";
+  // Peu de champions : des cartes illustrées plutôt que quelques lignes.
+  const few = list.length <= FEW;
   const slow = useSlow(waiting);
   const failed = !offMeta && error !== null;
 
   return (
-    <section className="sx-choice" aria-label={t("choice.title")}>
+    <section className="sx-choice" aria-label={t(bans ? "bans.title" : "choice.title")}>
       <header className="sx-tools">
-        <h2>{t("choice.title")}</h2>
-        {hovered !== null && (
-          <button type="button" className="seg" onClick={() => onOpen(hovered, lane ?? undefined)}>
-            {t("choice.hovered", { name: name(hovered) })}
-          </button>
+        <h2>{t(bans ? "bans.title" : "choice.title")}</h2>
+        {banning && (
+          <div className="sx-views" role="group" aria-label={t("choice.view")}>
+            <button type="button" className="seg" aria-pressed={bans} onClick={() => setView("bans")}>
+              {t("bans.title")}
+            </button>
+            <button type="button" className="seg" aria-pressed={!bans} onClick={() => setView("picks")}>
+              {t("choice.title")}
+            </button>
+          </div>
         )}
-        <label className="sx-mastery">
-          <span>{t("choice.mastery")}</span>
-          <input
-            type="range"
-            min={0}
-            max={STEPS.length - 1}
-            value={step}
-            disabled={levels === null}
-            aria-label={t("choice.mastery")}
-            aria-valuetext={level}
-            onChange={(e) => setStep(Number(e.target.value))}
-          />
-          <output>{level}</output>
-        </label>
-        <label className="tl-switch">
-          <input type="checkbox" role="switch" checked={offMeta} onChange={(e) => setOffMeta(e.target.checked)} />
-          {t("tierlist.offMeta")}
-        </label>
-        <label className="sx-search">
-          <span className="sr-only">{t("tierlist.searchPlaceholder")}</span>
-          <input type="search" value={query} placeholder={t("tierlist.searchPlaceholder")} onChange={(e) => setQuery(e.target.value)} />
-          <Icon name="search" size={15} />
-        </label>
+        {!bans && (
+          <>
+            {hovered !== null && (
+              <button type="button" className="seg" onClick={() => onOpen(hovered, lane ?? undefined)}>
+                {t("choice.hovered", { name: name(hovered) })}
+              </button>
+            )}
+            <label className="sx-mastery">
+              <span>{t("choice.mastery")}</span>
+              <input
+                type="range"
+                min={0}
+                max={STEPS.length - 1}
+                value={step}
+                disabled={levels === null}
+                aria-label={t("choice.mastery")}
+                aria-valuetext={level}
+                onChange={(e) => setStep(Number(e.target.value))}
+              />
+              <output>{level}</output>
+            </label>
+            <label className="tl-switch">
+              <input type="checkbox" role="switch" checked={offMeta} onChange={(e) => setOffMeta(e.target.checked)} />
+              {t("tierlist.offMeta")}
+            </label>
+            <label className="sx-search">
+              <span className="sr-only">{t("tierlist.searchPlaceholder")}</span>
+              <input type="search" value={query} placeholder={t("tierlist.searchPlaceholder")} onChange={(e) => setQuery(e.target.value)} />
+              <Icon name="search" size={15} />
+            </label>
+          </>
+        )}
       </header>
       <div className="sx-scroll">
-        {counters}
-        <h3 className="sx-pool-title">{t("choice.all")}</h3>
-        {slow && <SlowNote text={t("common.slow")} onRetry={onRetry} />}
-        {failed ? (
-          <SlowNote alert text={t(error === "unreachable" ? "counters.unreachable" : "counters.failed")} onRetry={onRetry} />
-        ) : waiting ? (
-          <div className="sx-skel-list" role="status" aria-label={t("common.loading")}>
-            <span className="skel block" />
-            <span className="skel block" />
-            <span className="skel block" />
-          </div>
-        ) : list.length === 0 ? (
-          <p className="sx-none" role="status">
-            {t("choice.none")}
-          </p>
+        {bans ? (
+          failed ? (
+            <SlowNote alert text={t(error === "unreachable" ? "counters.unreachable" : "counters.failed")} onRetry={onRetry} />
+          ) : loading ? (
+            <>
+              {slow && <SlowNote text={t("common.slow")} onRetry={onRetry} />}
+              <div className="sx-skel-list" role="status" aria-label={t("common.loading")}>
+                <span className="skel block" />
+                <span className="skel block" />
+                <span className="skel block" />
+              </div>
+            </>
+          ) : (
+            <BanAdvice draft={draft} catalog={catalog} entries={entries} lane={lane} onOpen={onOpen} />
+          )
         ) : (
-          <ul className="sx-pool" aria-label={t("choice.list")}>
-            {list.map((e) => (
-              <li key={e.championId}>
-                <button type="button" onClick={() => onOpen(e.championId, lane ?? e.role)}>
+          <>
+            {counters}
+            <h3 className="sx-pool-title">{t("choice.all")}</h3>
+            {slow && <SlowNote text={t("common.slow")} onRetry={onRetry} />}
+            {failed ? (
+              <SlowNote alert text={t(error === "unreachable" ? "counters.unreachable" : "counters.failed")} onRetry={onRetry} />
+            ) : waiting ? (
+              <div className="sx-skel-list" role="status" aria-label={t("common.loading")}>
+                <span className="skel block" />
+                <span className="skel block" />
+                <span className="skel block" />
+              </div>
+            ) : list.length === 0 ? (
+              <p className="sx-none" role="status">
+                {t("choice.none")}
+              </p>
+            ) : (
+              <ul className={few ? "sx-pool few" : "sx-pool"} aria-label={t("choice.list")}>
+                {list.map((e) => (
+                  <li key={e.championId}>
+                    <button type="button" onClick={() => onOpen(e.championId, lane ?? e.role)}>
+                      {few && (
+                    <span className="sx-pool-art" aria-hidden="true">
+                      <Art src={splashOf(catalog, e.championId, "")} />
+                    </span>
+                  )}
                   <span className="sx-face" aria-hidden="true">
-                    <GameIcon src={championImage(catalog, e.championId, "")} fallback={initials(name(e.championId))} />
-                  </span>
-                  <span className="sx-pool-name">{name(e.championId)}</span>
-                  <span className={`sx-grade g-${e.grade.toLowerCase().replace("+", "plus")}`}>{e.grade}</span>
-                  <span className="sx-pool-rate">{pct(e.winRate)}</span>
-                  <span className="sx-pool-games">{t("champpage.games", { n: count(e.games) })}</span>
-                </button>
-              </li>
-            ))}
-          </ul>
+                        <GameIcon src={championImage(catalog, e.championId, "")} fallback={initials(name(e.championId))} />
+                      </span>
+                      <span className="sx-pool-name">{name(e.championId)}</span>
+                      <span className={`sx-grade g-${e.grade.toLowerCase().replace("+", "plus")}`}>{e.grade}</span>
+                      <span className="sx-pool-rate">{pct(e.winRate)}</span>
+                      <span className="sx-pool-games">{t("champpage.games", { n: count(e.games) })}</span>
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </>
         )}
       </div>
     </section>

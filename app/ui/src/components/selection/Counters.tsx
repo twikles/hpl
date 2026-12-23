@@ -14,10 +14,7 @@ import { t, type TKey } from "../../i18n";
 import { championImage, championName } from "../../profile-format";
 import { isTransient, useRetry } from "../../retry";
 import GameIcon from "../GameIcon";
-import { entryOf, MIN_GAMES } from "./estimate";
-
-/** Contres et choix généraux proposés au plus. */
-const PICKS = 3;
+import { entryOf } from "./estimate";
 
 const STEPS: Record<CounterStep, TKey> = {
   tier: "counters.stepTier",
@@ -28,7 +25,7 @@ const STEPS: Record<CounterStep, TKey> = {
 interface Props {
   draft: Draft;
   catalog: Catalog | null;
-  /** Tier list : devine la voie des adversaires et donne les choix généraux. */
+  /** Tier list : devine la voie des adversaires. */
   entries: TierEntry[];
   /** La tier list n'est pas encore là. */
   loading: boolean;
@@ -143,9 +140,8 @@ export default function Counters({ draft, catalog, entries, loading, failed: lis
     </div>
   );
   if (lane === null) body = note(t("counters.noLane"));
-  // Sans tier list, ni adversaire deviné ni choix généraux : rien à conclure.
+  // Sans tier list, l'adversaire ne se devine pas : rien à conclure.
   else if (opponent === null && (loading || listFailed)) {
-    if (mine === null) title = t("counters.general", { role: ROLE_LABEL[lane] });
     body = loading ? skeleton : null;
   } else if (mine !== null) {
     // Verrouillé : il ne reste que mon duel.
@@ -160,20 +156,9 @@ export default function Counters({ draft, catalog, entries, loading, failed: lis
           : t("counters.lockedNone", { mine: name(mine), theirs: name(opponent) }),
       );
   } else if (opponent === null) {
-    title = t("counters.general", { role: ROLE_LABEL[lane] });
-    const out = new Set([...(draft.bans ?? []), ...[...draft.allies, ...draft.enemies].filter((p) => !p.hovering).map((p) => p.championId)]);
-    const best = entries
-      .filter((e) => e.role === lane && e.games >= MIN_GAMES && !out.has(e.championId))
-      .sort((a, b) => b.score - a.score)
-      .slice(0, PICKS);
-    body =
-      best.length >= 2 ? (
-        <ul className="sx-clist" aria-label={t("counters.list")}>
-          {best.map((e) => row(e.championId, e.winRate, e.games, [t("counters.tierlist", { grade: e.grade })]))}
-        </ul>
-      ) : (
-        note(t("counters.noGeneral"))
-      );
+    // « Ton choix » classe déjà tous les champions : rien à répéter ici.
+    if (enemies.length === 0) return null;
+    body = note(t("counters.pickOpponent"));
   } else if (!current) {
     title = t("counters.against", { name: name(opponent), role: ROLE_LABEL[lane] });
     body = skeleton;

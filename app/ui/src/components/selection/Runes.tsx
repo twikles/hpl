@@ -143,6 +143,7 @@ export default function Runes({ state, stats, catalog, kit, onRetry }: Props) {
             <span className="label">{t("runes.shards")}</span>
             {page.shardIds.map((id, i) => (
               <span className="chip" key={i}>
+                <GameIcon src={catalog?.runeIcons?.[id]} fallback={null} />
                 {name(id)}
               </span>
             ))}
