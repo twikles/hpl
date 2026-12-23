@@ -903,9 +903,10 @@ html[data-motion="paused"] *, html[data-motion="paused"] *::before, html[data-mo
 .acc-icon img { width: 100%; height: 100%; object-fit: cover; }
 .acc-text { display: flex; flex-direction: column; min-width: 0; font-size: 12px; }
 .acc-name { color: var(--text); font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.collapsed .acc-text { display: none; }
+.collapsed .acc-text { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 .collapsed .acc-card { padding: 4px; }
-.acc-pop { position: absolute; left: 0; bottom: calc(100% + 8px); z-index: 20; width: 260px; display: flex; flex-direction: column; gap: 10px; padding: 12px; border: 1px solid var(--line2); border-radius: 12px; background: var(--panel); box-shadow: var(--card); }
+/* Fixe : le menu découpe ce qui dépasse de lui ; la place est calculée depuis la carte. */
+.acc-pop { position: fixed; z-index: 20; width: 260px; overflow-y: auto; display: flex; flex-direction: column; gap: 10px; padding: 12px; border: 1px solid var(--line2); border-radius: 12px; background: var(--panel); box-shadow: var(--card); }
 .acc-pop ul { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 2px; }
 .acc-row { display: flex; align-items: center; gap: 4px; }
 .acc-pick { flex: 1; display: flex; align-items: center; gap: 10px; min-width: 0; padding: 6px; border: 0; border-radius: 8px; background: transparent; color: var(--text2); text-align: left; }
@@ -1467,6 +1468,9 @@ img.role-pos { width: 16px; height: 16px; flex: none; filter: grayscale(1) brigh
 .body > main.dashboard { padding: var(--head-pad) 0.78vw 0 0.94vw; font-size: var(--ui-size); }
 .dashboard .dash-view { display: grid; grid-template-rows: var(--head-h) minmax(0, 832.5fr) minmax(0, 14.5fr); grid-template-columns: minmax(0, 1fr); gap: 0; min-height: 0; }
 .dashboard .dash-view[hidden] { display: none; }
+.dashboard .dash-view:has(> .dash-state) { grid-template-rows: var(--head-h) minmax(0, 1fr) auto; row-gap: 9px; }
+.dashboard .dash-view > .dash-state { overflow-y: auto; }
+.dashboard .dash-top h1 { flex: none; }
 .dashboard .dash-view > .dash-state, .dashboard .dash-view > .dash-r3 { min-height: 0; }
 .drefresh { display: inline-flex; align-items: center; justify-content: center; gap: 0.6em; margin-left: auto; min-width: 8.2em; min-height: 2.5em; padding: 0 0.9em; border: 1px solid var(--line); border-radius: 0.55em; background: var(--panel); color: var(--text); font-size: 0.86em; font-weight: 700; }
 .drefresh::before { content: ""; width: 0.6em; height: 0.6em; border-radius: 50%; background: #f5cf6b; }

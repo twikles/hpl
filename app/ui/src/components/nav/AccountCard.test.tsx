@@ -42,6 +42,17 @@ describe("carte du compte", () => {
     expect(await within(c).findByText(/Émeraude II · 64 LP/)).toBeInTheDocument();
   });
 
+  it("ancre la liste sur la carte, au-dessus d'elle, hors du menu", async () => {
+    setup();
+    const toggle = await card();
+    toggle.getBoundingClientRect = () => ({ left: 12, top: 640, right: 150, bottom: 700, width: 138, height: 60, x: 12, y: 640, toJSON: () => ({}) });
+    await userEvent.click(toggle);
+    const list = screen.getByRole("dialog", { name: "Comptes liés" });
+    expect(list.style.left).toBe("12px");
+    expect(list.style.bottom).toBe(`${window.innerHeight - 640 + 8}px`);
+    expect(list.style.maxHeight).toBe("624px");
+  });
+
   it("la liste signale le compte du client, bascule, et les écrans reçoivent le nouveau puuid", async () => {
     const bridge = setup();
     await userEvent.click(await card());
