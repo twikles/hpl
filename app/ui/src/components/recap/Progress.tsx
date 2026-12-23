@@ -8,7 +8,7 @@ import type { RankAverages } from "../../generated/RankAverages";
 import { numberFormat, plural, t, type TKey } from "../../i18n";
 import { championName } from "../../profile-format";
 import { lensGames, metric, rankRange } from "../lens/metrics";
-import { compare, followUp, MIN_MINE, readFocus, SOLO, suggest, writeFocus, type FocusId, type Gap } from "./progress";
+import { compare, followUp, MIN_MINE, readFocus, SOLO, suggest, writeFocus, type FocusId, type Gap } from "./focus";
 
 const format = (digits: number) => numberFormat({ minimumFractionDigits: digits, maximumFractionDigits: digits });
 const one = format(1);

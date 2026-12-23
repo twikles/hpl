@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import type { RankAverages } from "../../generated/RankAverages";
 import type { LensGame } from "../lens/metrics";
-import { compare, followUp, readFocus, suggest, writeFocus, type Focus } from "./progress";
+import { compare, followUp, readFocus, suggest, writeFocus, type Focus } from "./focus";
 
 const game = (at: number, over: Partial<LensGame> = {}): LensGame => ({
   matchId: `EUW1_${at}`, at, queueId: 420, championId: 103, championName: "Ahri", role: "mid", win: true, durationS: 1800,
