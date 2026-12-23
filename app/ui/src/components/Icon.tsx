@@ -48,6 +48,8 @@ const ICONS = {
 
 /** Menu et titres de page : silhouettes pleines, dans un carré 20×20 (de 2 à 22). */
 const SOLID = {
+  // Deux colonnes et un axe : le comparateur.
+  compare: <path d="M11 2.500h2v19h-2zM2.500 6h6.500v3.500H2.500zM4.500 11.500H9V15H4.500zM15 6h4.500v3.500H15zM15 11.500h6.500V15H15z" />,
   // Fiole : le Data Studio.
   studio: <path d="M8 2.500h8v2h-1v5.200l5.400 8.800a2 2 0 0 1-1.700 3H5.300a2 2 0 0 1-1.700-3L9 9.700V4.500H8zM11 4.500v5.800L9 13.500h6l-2-3.200V4.500z" />,
   collection: (

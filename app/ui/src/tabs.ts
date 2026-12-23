@@ -12,6 +12,7 @@ import Home from "./screens/Home";
 import Live from "./screens/Live";
 import Champion from "./screens/Champion";
 import Collection from "./screens/Collection";
+import Compare from "./screens/Compare";
 import Matchups from "./screens/Matchups";
 import Ladder from "./screens/Ladder";
 import History from "./screens/History";
@@ -115,6 +116,7 @@ export const TABS = [
   { id: "tierlist", section: "hpl", icon: "tierlist", labelKey: "tab.tierlist", component: TierList, usesCatalog: true },
   { id: "ladder", section: "hpl", icon: "trophy", labelKey: "tab.ladder", component: Ladder, usesCatalog: true },
   { id: "matchups", section: "hpl", icon: "versus", labelKey: "tab.matchups", component: Matchups, usesCatalog: true },
+  { id: "compare", section: "hpl", icon: "compare", labelKey: "tab.compare", component: Compare, usesCatalog: true },
   { id: "studio", section: "hpl", icon: "studio", labelKey: "tab.studio", component: Studio, usesCatalog: true },
   { id: "live", section: "game", icon: "live", labelKey: "tab.live", component: Live, usesPlayer: true },
   { id: "recap", section: "game", icon: "recap", labelKey: "tab.recap", component: Recap, usesCatalog: true },
