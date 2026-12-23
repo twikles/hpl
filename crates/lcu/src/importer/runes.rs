@@ -62,6 +62,16 @@ async fn has_free_slot(lcu: &LcuClient, pages: &[Value]) -> Result<bool, LcuErro
     Ok(taken < owned)
 }
 
+/// Best effort: the page is written even if it cannot be selected.
+async fn select_page(lcu: &LcuClient, id: u64) {
+    if let Err(e) = lcu
+        .send(Method::PUT, "/lol-perks/v1/currentpage", Some(&json!(id)))
+        .await
+    {
+        tracing::warn!("could not select the HPL rune page {id}: {e}");
+    }
+}
+
 pub async fn import_runes(lcu: &LcuClient, title: &str, page: &RunePage) -> Result<(), LcuError> {
     let pages: Vec<Value> = lcu.get("/lol-perks/v1/pages").await?;
     let perks: Vec<u32> = page
@@ -92,13 +102,7 @@ pub async fn import_runes(lcu: &LcuClient, title: &str, page: &RunePage) -> Resu
     if let Some(target) = target {
         let id = put_page(lcu, target, &body).await?;
         if !flag(target, "current") {
-            // Best effort: the page is written even if it cannot be selected.
-            if let Err(e) = lcu
-                .send(Method::PUT, "/lol-perks/v1/currentpage", Some(&json!(id)))
-                .await
-            {
-                tracing::warn!("could not select the HPL rune page {id}: {e}");
-            }
+            select_page(lcu, id).await;
         }
         for extra in ours.iter().filter_map(|p| id_of(p)).filter(|x| *x != id) {
             if let Err(e) = delete_page(lcu, extra).await {
@@ -115,18 +119,27 @@ pub async fn import_runes(lcu: &LcuClient, title: &str, page: &RunePage) -> Resu
         return Ok(());
     }
 
-    // 3. No free slot. The only page we may ever overwrite: the current,
-    // editable one. It is replaced in place (PUT, same id), so a failure
-    // leaves the user's page as it was — it is never deleted first.
-    let editable_pages = || pages.iter().filter(|p| flag(p, "isEditable"));
-    let current = editable_pages()
+    // 3. No free slot: one of the player's pages is replaced (the owner's
+    // choice, rather than a failed import). The current one if possible, else
+    // the one left untouched the longest. Replaced in place (PUT, same id):
+    // a failure leaves it as it was, nothing is deleted first.
+    let replaceable = || {
+        pages
+            .iter()
+            .filter(|p| flag(p, "isEditable") && flag(p, "isDeletable") && id_of(p).is_some())
+    };
+    let target = replaceable()
         .find(|p| flag(p, "current"))
-        .or_else(|| editable_pages().find(|p| flag(p, "isActive")));
-    let Some(current) = current.filter(|p| flag(p, "isDeletable") && id_of(p).is_some()) else {
+        .or_else(|| replaceable().find(|p| flag(p, "isActive")))
+        .or_else(|| replaceable().min_by_key(|p| p.get("lastModified").and_then(Value::as_u64)));
+    let Some(target) = target else {
         return Err(LcuError::Import(
-            "no free rune page slot and the current page is not editable and deletable".into(),
+            "no free rune page slot and no page can be replaced".into(),
         ));
     };
-    put_page(lcu, current, &body).await?;
+    let id = put_page(lcu, target, &body).await?;
+    if !flag(target, "current") {
+        select_page(lcu, id).await;
+    }
     Ok(())
 }

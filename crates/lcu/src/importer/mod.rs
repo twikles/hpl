@@ -25,9 +25,7 @@ pub fn page_title(champion_name: &str, role: Role) -> String {
 fn failure(e: &LcuError, refused: &str) -> String {
     match e {
         LcuError::Import(m) if m.starts_with("no free rune page slot") => {
-            "aucune place libre : supprime une page de runes dans le client, \
-             ou sélectionne une de tes pages pour que HPL la remplace"
-                .into()
+            "aucune place libre et aucune page de runes remplaçable dans le client".into()
         }
         LcuError::Import(_) => "réponse inattendue du client : rien n'a été écrasé".into(),
         LcuError::Http(code) => format!("le client League a refusé {refused} (code {code})"),
