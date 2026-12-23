@@ -12,6 +12,7 @@ import Counters, { opponentOf, revealed } from "../components/selection/Counters
 import Backdrop from "../components/Backdrop";
 import ImportBar from "../components/selection/ImportBar";
 import Loadout from "../components/selection/Loadout";
+import OffRift from "../components/selection/OffRift";
 import Runes from "../components/selection/Runes";
 import Teams from "../components/selection/Teams";
 import { useDraftData } from "../components/selection/useDraftData";
@@ -189,7 +190,7 @@ export default function Selection({ state, player, catalog, onNavigate, onChampi
   // Sans voie (ARAM, Arena, URF…), ni contres ni écran de choix.
   const laneless = state.queueId !== null && LANELESS.has(state.queueId);
   // Pendant les picks, tant que mon champion n'est pas verrouillé.
-  const choosing = draft !== null && !laneless && (draft.phase === "PLANNING" || draft.phase === "BAN_PICK") && !selection?.locked;
+  const choosing = draft !== null && !laneless && !state.offRift && (draft.phase === "PLANNING" || draft.phase === "BAN_PICK") && !selection?.locked;
   const noBuild = !choosing && selection !== null && !state.stats && state.statsError === "no_data";
   const opponents = draft && !laneless ? revealed(draft) : [];
   const opponent = draft ? opponentOf(draft, entries, lane, picked) : null;
@@ -246,6 +247,8 @@ export default function Selection({ state, player, catalog, onNavigate, onChampi
             banList={settings?.banList ?? []}
             onOpen={onChampion}
           />
+        ) : state.offRift ? (
+          <OffRift state={state} off={state.offRift} catalog={catalog} importing={importing} failed={importFailed} onImport={onImport} />
         ) : (
           <div className={noBuild ? "sx-grid no-build" : "sx-grid"}>
             <Builds

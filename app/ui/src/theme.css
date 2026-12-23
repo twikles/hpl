@@ -3267,3 +3267,9 @@ button.pch-name:hover { color: var(--acc); }
 
 /* En cours : voie probable. */
 .live-role { display: inline-flex; align-items: center; gap: 4px; font-size: 11px; color: var(--muted); }
+
+/* ARAM et Arène : un seul panneau à la place du build. */
+.sx-offrift { grid-column: 1 / -1; align-self: start; justify-self: center; width: min(560px, 100%); padding: 16px; overflow: auto; }
+.sx-offrift ul { display: flex; flex-wrap: wrap; gap: 8px; margin: 0; padding: 0; list-style: none; }
+.sx-offrift li { display: flex; align-items: center; gap: 6px; }
+.sx-offrift li img { width: 32px; height: 32px; }
