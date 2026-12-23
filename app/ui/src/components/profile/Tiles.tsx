@@ -66,7 +66,7 @@ function TileCard({ id, tile }: { id: MetricId; tile: Tile | undefined }) {
         </span>
         <strong className="dtile-value">{tile ? f.value(tile.value) : "—"}</strong>
         {shown !== null && (
-          <span className="dtile-delta" title={t("tiles.vsAverage", { n: RECENT, m: tile!.priorCount })}>
+          <span className={!flat && d! < 0 ? "dtile-delta down" : "dtile-delta"} title={t("tiles.vsAverage", { n: RECENT, m: tile!.priorCount })}>
             {!flat && (
               <span className={d! > 0 ? "arrow up" : "arrow down"} aria-hidden="true">
                 {d! > 0 ? "↑" : "↓"}

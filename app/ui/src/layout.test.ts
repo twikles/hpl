@@ -225,3 +225,10 @@ describe("tier list: stuck filter bar", () => {
     expect(rules(".body > main.page.tierlist")).toContain("scroll-padding-top: calc(var(--tl-bar-h, 46px) + 40px)");
   });
 });
+
+describe("unfavourable trend", () => {
+  it("is red on the tile arrow and its figure, not grey", () => {
+    expect(rules(".arrow.down")).toContain("background: #f07c86");
+    expect(rules(".dtile-delta.down")).toContain("color: #f07c86");
+  });
+});
