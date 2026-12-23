@@ -15,6 +15,24 @@ export const edge = (winRate: number): string => signed.format(winRate - 0.5);
 /** Des parties, mais aucun duel assez joué pour être montré. */
 export const tooFew = (games: number): string => t(games > 1 ? "matchups.tooFew" : "matchups.tooFewOne", { n: count(games) });
 
+/** Seuils sur le taux de victoire : HPL ne connaît pas le résultat de la voie. */
+export const FAVORABLE_FROM = 0.52;
+export const UNFAVORABLE_TO = 0.48;
+export const VERDICT_MIN_GAMES = 50;
+
+export type Verdict = "favorable" | "even" | "unfavorable";
+
+export function verdict(winRate: number, games: number): Verdict | null {
+  if (games < VERDICT_MIN_GAMES) return null;
+  return winRate >= FAVORABLE_FROM ? "favorable" : winRate <= UNFAVORABLE_TO ? "unfavorable" : "even";
+}
+
+const VERDICT: Record<Verdict, TKey> = {
+  favorable: "champpage.verdict.favorable",
+  even: "champpage.verdict.even",
+  unfavorable: "champpage.verdict.unfavorable",
+};
+
 interface Card {
   id: number;
   games: number;
@@ -28,6 +46,11 @@ interface Props {
   synergies: ChampionSynergies | null | undefined;
   catalog: Catalog | null;
   onChampion(id: number): void;
+}
+
+function Pill({ rate, games }: { rate: number; games: number }) {
+  const v = verdict(rate, games);
+  return v && <span className={`cp-verdict ${v}`}>{t(VERDICT[v])}</span>;
 }
 
 /** « Bon contre / Mauvais contre » (et les synergies), en cartes illustrées. */
@@ -62,6 +85,7 @@ export default function Matchups({ name, duels, synergies, catalog, onChampion }
             <span className="cp-card-name">{championName(catalog, c.id, "")}</span>
             <span className={c.winRate >= 0.5 ? "cp-edge up" : "cp-edge down"}>{edge(c.winRate)}</span>
             <small>{t("champpage.games", { n: count(c.games) })}</small>
+            {!allies && <Pill rate={c.winRate} games={c.games} />}
           </button>
         </li>
       ))}
@@ -89,6 +113,11 @@ export default function Matchups({ name, duels, synergies, catalog, onChampion }
           <input type="search" value={query} placeholder={t("tierlist.searchPlaceholder")} onChange={(e) => setQuery(e.target.value)} />
         </label>
       </header>
+      {!allies && !empty && (
+        <p className="cp-verdict-why muted">
+          {t("champpage.verdict.why", { good: Math.round(FAVORABLE_FROM * 100), bad: Math.round(UNFAVORABLE_TO * 100), n: VERDICT_MIN_GAMES })}
+        </p>
+      )}
       {(allies ? synergies : duels) === undefined ? (
         <p className="muted" role="status">
           {t("champpage.loading")}
