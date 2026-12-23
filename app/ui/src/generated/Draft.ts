@@ -7,6 +7,10 @@ export type Draft = { allies: Array<DraftPick>, enemies: Array<DraftPick>,
  */
 bans?: Array<number>, 
 /**
+ * `Some(true)` quand le client attend une action du joueur (bannir ou choisir).
+ */
+myTurn?: boolean, 
+/**
  * Phase du minuteur du client (`BAN_PICK`, `FINALIZATION`, `GAME_STARTING`…).
  */
 phase: string, 

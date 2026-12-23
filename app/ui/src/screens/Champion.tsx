@@ -1,3 +1,4 @@
+import { useFadeOnChange } from "../motion";
 import Select from "../components/Select";
 import { RANK_OPTIONS } from "../components/rank-options";
 import Icon from "../components/Icon";
@@ -117,6 +118,8 @@ export default function Champion({ state, catalog, championId, fromSelection, on
   const allies = useFetched<ChampionSynergies>(on === null ? null : () => bridge.getChampionSynergies(on, role, tier, max), at, () => bridge.peek?.("getChampionSynergies", on!, role, tier, max));
   const averages = useFetched<RankAverages>(on === null ? null : () => bridge.getChampionAverages(on, role!, tier, max), at, () => bridge.peek?.("getChampionAverages", on!, role!, tier, max));
   const kit = useFetched<Ability[]>(championId === null ? null : () => bridge.getChampionKit(championId), [championId]);
+  // Autre rôle ou autre build : la partie « build » arrive en fondu.
+  const fade = useFadeOnChange<HTMLElement>(`${role}:${tier}:${max}`, ".cp-build");
 
   if (championId === null) {
     return (
@@ -149,7 +152,7 @@ export default function Champion({ state, catalog, championId, fromSelection, on
   ];
 
   return (
-    <main className="page champion" aria-label={name}>
+    <main ref={fade} className="page champion" aria-label={name}>
       <PageHead icon={<Icon name="champion" size={22} />} title={name} subtitle={t("page.champion.sub")}>
         <span className="tl-tabs">
           <button type="button" aria-pressed="true">

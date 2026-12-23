@@ -50,4 +50,9 @@ closeToTray: boolean,
 /**
  * Onglet affiché à l'ouverture (identifiant du menu).
  */
-startTab: string, };
+startTab: string, 
+/**
+ * Animations de l'interface : oui = suivre Windows, non = désactivées.
+ * Absent des réglages anciens (= oui).
+ */
+animations: boolean, };

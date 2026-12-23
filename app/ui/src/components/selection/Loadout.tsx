@@ -1,3 +1,4 @@
+import type { Ref } from "react";
 import { initials, nameOr, pct } from "../../format";
 import type { AppState } from "../../generated/AppState";
 import type { Catalog } from "../../generated/Catalog";
@@ -20,10 +21,11 @@ interface Props {
   catalog: Catalog | null;
   flashKey: FlashKey | null;
   onSwap(): void;
+  ref?: Ref<HTMLElement>;
 }
 
 /** Colonne droite : sorts (touches D et F) et objets. */
-export default function Loadout({ state, stats, details, catalog, flashKey, onSwap }: Props) {
+export default function Loadout({ state, stats, details, catalog, flashKey, onSwap, ref }: Props) {
   const { labels, lastImport } = state;
   const item = (id: number) => nameOr(labels?.itemNames, id);
   // Les icônes de la partie (libellés) d'abord : le catalogue peut ne pas être encore là.
@@ -57,7 +59,7 @@ export default function Loadout({ state, stats, details, catalog, flashKey, onSw
   // Sans stats : la colonne garde sa place et ses titres.
   if (!stats)
     return (
-      <section className="sx-loadout" aria-label={t("draft.loadout")}>
+      <section ref={ref} className="sx-loadout" aria-label={t("draft.loadout")}>
         {(["build.spells", "draft.items"] as const).map((key) => (
           <div key={key} className="sx-empty">
             <h3>{t(key)}</h3>
@@ -68,7 +70,7 @@ export default function Loadout({ state, stats, details, catalog, flashKey, onSw
     );
 
   return (
-    <section className="sx-loadout" aria-label={t("draft.loadout")}>
+    <section ref={ref} className="sx-loadout" aria-label={t("draft.loadout")}>
       <header className="sx-head">
         <h3>{t("build.spells")}</h3>
         <Imported on={lastImport?.result.spells === "ok"} />

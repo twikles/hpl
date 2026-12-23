@@ -12,6 +12,7 @@ import Sidebar from "./components/nav/Sidebar";
 import { addRecent, sameId } from "./components/search/recent";
 import TopBar from "./components/search/TopBar";
 import TopProgress from "./components/TopProgress";
+import { useMotionLevel } from "./motion";
 import * as navHistory from "./nav-history";
 import { splashUrl } from "./format";
 import type { AppState } from "./generated/AppState";
@@ -164,6 +165,19 @@ function Shell({ initialTab, activity }: { initialTab: Tab; activity: Activity }
     bridge.expire?.();
     setReloads((n) => n + 1);
   };
+  useMotionLevel(bridge, state?.phase === "inProgress");
+  // Les apparitions en cascade ne jouent qu'à l'ouverture d'un écran : ensuite
+  // (tri, filtre, rafraîchissement) les lignes arrivent sans bouger.
+  const screenKey = `${tab}:${championId}:${friend?.gameName}:${switches}:${reloads}:${match ? "m" : ""}`;
+  const body = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const el = body.current;
+    if (!el) return;
+    delete el.dataset.settled;
+    const timer = setTimeout(() => (el.dataset.settled = "true"), 800);
+    return () => clearTimeout(timer);
+  }, [screenKey]);
+
   // `null` : phase inconnue (`other`) ou état absent : ni entrée ni sortie.
   const inChampSelect = state === null || typeof state.phase !== "string" ? null : state.phase === "champSelect";
   const wasChampSelect = useRef<boolean | null>(null);
@@ -224,7 +238,7 @@ function Shell({ initialTab, activity }: { initialTab: Tab; activity: Activity }
     <AccountsContext.Provider value={accounts}>
     <FiltersProvider resetKey={`${switches}:${friend && !(player.me && sameId(player.me.riotId, friend)) ? `${friend.gameName}#${friend.tagLine}`.toLowerCase() : ""}`}>
     <div className="app">
-      <TopProgress activity={activity} screenKey={`${tab}:${championId}:${friend?.gameName}:${switches}:${reloads}:${match ? "m" : ""}`} />
+      <TopProgress activity={activity} screenKey={screenKey} onRetry={reload} />
       <Backdrop url={inSelect ? splashUrl(state?.labels) : null} />
       <Header
         actions={
@@ -258,7 +272,7 @@ function Shell({ initialTab, activity }: { initialTab: Tab; activity: Activity }
           onMatchups={screenProps.onMatchups}
         />
       </Header>
-      <div className="body">
+      <div className="body" ref={body}>
         <Sidebar
           tab={tab === "champion" && fromSelection ? "selection" : tab}
           onTab={onTab}

@@ -1,3 +1,5 @@
+import { useFadeOnChange } from "../motion";
+import Glider from "../components/Glider";
 import Select from "../components/Select";
 import { RANK_OPTIONS } from "../components/rank-options";
 import Icon from "../components/Icon";
@@ -86,12 +88,16 @@ export default function TierList({ state, catalog, onSettings, onChampion }: Tab
     // Chaque onglet repart de son tri par défaut.
     setSort({ key: "rank", dir: "asc" });
   };
+  // Changement de voie ou de filtre : le tableau entier en fondu, pas de lignes qui volent.
+  const fade = useFadeOnChange<HTMLElement>(`${role}:${data?.bracket}:${data?.patch}:${offMeta}`, "table");
+
   const names = query.trim() ? [...new Set(rows.map((r) => r.name))].slice(0, 8) : [];
 
   return (
-    <main className="page tierlist" aria-label={t("tierlist.title")}>
+    <main ref={fade} className="page tierlist" aria-label={t("tierlist.title")}>
       <PageHead icon={<Icon name="tierlist" size={22} />} title={t("tab.tierlist")} subtitle={t("page.tierlist.sub")}>
         <div className="tl-tabs" role="tablist" aria-label={t("tierlist.title")}>
+            <Glider />
           <button type="button" role="tab" aria-selected={tab === "ranked"} onClick={() => switchTab("ranked")}>
             {t("tierlist.tab.ranked")}
           </button>

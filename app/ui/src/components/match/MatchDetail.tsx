@@ -1,3 +1,4 @@
+import Glider from "../Glider";
 import { useEffect, useRef, useState, type KeyboardEvent } from "react";
 import { pct } from "../../format";
 import type { Catalog } from "../../generated/Catalog";
@@ -111,6 +112,7 @@ export default function MatchDetail({ open, catalog, rank, lp, onBack, onPlayer 
         ))}
       </ul>
       <div className="gd-tabs" role="tablist" aria-label={t("game.tabs")}>
+            <Glider />
         {TABS.map(([id, label], i) => (
           <button
             key={id}

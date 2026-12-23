@@ -15,6 +15,7 @@ import type { ChampionDetails } from "../generated/ChampionDetails";
 import type { ChampionStats } from "../generated/ChampionStats";
 import type { Settings } from "../generated/Settings";
 import { t } from "../i18n";
+import { useFadeOnChange } from "../motion";
 import { isTransient, useRetry } from "../retry";
 import type { TabProps } from "../tabs";
 
@@ -63,6 +64,10 @@ export default function Selection({ state, catalog, onNavigate, onChampion }: Ta
   const max = state?.bracketMax ?? null;
   const { entries, loading, axesOf } = useDraftData(draft, tier, max);
   const champion = inSelect ? (state.selection?.championId ?? null) : null;
+  // Changement de build : les runes et les objets arrivent en fondu.
+  const build = `${champion}:${state?.role ?? ""}:${state?.buildChoice.runes}:${state?.buildChoice.core}`;
+  const mainFade = useFadeOnChange<HTMLDivElement>(build);
+  const loadoutFade = useFadeOnChange<HTMLElement>(build);
   const role = state?.role ?? state?.stats?.role ?? null;
 
   // Kit et détail manqués à cause d'un serveur injoignable : redemandés.
@@ -178,7 +183,7 @@ export default function Selection({ state, catalog, onNavigate, onChampion }: Ta
             bridge.chooseBuild(runes, core).catch((err: unknown) => console.error("choose_build", err));
           }}
         />
-        <div className="sx-main">
+        <div className="sx-main" ref={mainFade}>
           {selection ? (
             <>
               <ImportBar
@@ -204,6 +209,7 @@ export default function Selection({ state, catalog, onNavigate, onChampion }: Ta
           )}
         </div>
         <Loadout
+          ref={loadoutFade}
           state={state}
           stats={stats}
           details={details}

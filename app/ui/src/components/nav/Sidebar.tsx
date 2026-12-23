@@ -4,6 +4,7 @@ import type { Catalog } from "../../generated/Catalog";
 import type { RiotId } from "../../generated/RiotId";
 import { useAccounts } from "../../account";
 import AccountCard from "./AccountCard";
+import Glider from "../Glider";
 import Icon from "../Icon";
 import GameIcon from "../GameIcon";
 import { profileIconUrl } from "../../profile-format";
@@ -58,6 +59,7 @@ export default function Sidebar({ tab, onTab, catalog = null, onProfile, selecti
       aria-label={t("nav.label")}
       onKeyDown={onKeyDown}
     >
+      <Glider vertical />
       {groups.map((g) => (
         <div key={g.id} className={g.id === "live" ? "nav-section live" : "nav-section"} role="group" aria-label={t(g.labelKey)}>
           <div className="nav-title">{t(g.labelKey)}</div>

@@ -45,7 +45,7 @@ function Timer({ draft }: { draft: Draft }) {
         <>
           <strong>{t("draft.seconds", { n: left })}</strong>
           <i className="sx-track" aria-hidden="true">
-            <b style={{ width: `${total.seconds > 0 ? (left / total.seconds) * 100 : 0}%` }} />
+            <b style={{ transform: `scaleX(${total.seconds > 0 ? left / total.seconds : 0})` }} />
           </i>
         </>
       )}
@@ -77,7 +77,7 @@ function Estimate({ draft, entries }: { draft: Draft; entries: TierEntry[] }) {
       <div className="sx-versus">
         <strong className="mine">{pct(mine.winRate)}</strong>
         <div className="sx-bar" aria-hidden="true">
-          <span style={{ width: `${share * 100}%` }} />
+          <span style={{ transform: `scaleX(${share})` }} />
         </div>
         <strong className="theirs">{pct(theirs.winRate)}</strong>
       </div>
@@ -152,7 +152,7 @@ export default function Teams({ draft, catalog, entries, loading, axesOf }: Prop
         const entry = p.championId ? entryOf(p, entries) : undefined;
         const name = p.championId ? championName(catalog, p.championId, "") : t("draft.empty");
         return (
-          <li key={i} className={p.me ? "me" : undefined}>
+          <li key={i} className={!p.me ? undefined : draft.myTurn ? "me turn" : "me"}>
             <div className={p.championId === 0 ? "sx-card empty" : p.hovering ? "sx-card hovering" : "sx-card"} title={name}>
               {p.championId !== 0 && <Art key={p.championId} src={splashOf(catalog, p.championId, "")} />}
               {p.championId === 0 && <RoleIcon role={p.role} />}
@@ -165,6 +165,7 @@ export default function Teams({ draft, catalog, entries, loading, axesOf }: Prop
               {loading && p.championId !== 0 && <span className="sx-tier skel" aria-hidden="true" />}
               <span className="sx-name">{name}</span>
               {p.hovering && <span className="sx-hover">{t("draft.hovering")}</span>}
+              {p.me && draft.myTurn && <span className="sx-turn">{t("draft.yourTurn")}</span>}
             </div>
             <span className="sx-role">
               {p.role && (
