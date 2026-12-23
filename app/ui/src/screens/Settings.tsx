@@ -2,6 +2,7 @@ import Select from "../components/Select";
 import { RANK_OPTIONS } from "../components/rank-options";
 import { useEffect, useRef, useState } from "react";
 import { useAccounts } from "../account";
+import type { Region } from "../generated/Region";
 import type { UpdateInfo } from "../bridge";
 import { useBridge } from "../bridge";
 import EmptyBox from "../components/page/EmptyBox";
@@ -581,6 +582,24 @@ export default function Settings({ state, catalog = null }: { state?: AppState |
       },
     ],
     stats: [
+      {
+        key: "region",
+        label: t("settings.region"),
+        help: t("settings.regionHelp"),
+        htmlFor: "region",
+        control: (
+          <Select<Region>
+            id="region"
+            label={t("settings.region")}
+            value={saved.region}
+            onChange={(v) => apply({ region: v })}
+            options={[
+              { value: "euw", label: t("settings.regionEuw") },
+              { value: "kr", label: t("settings.regionKr") },
+            ]}
+          />
+        ),
+      },
       {
         key: "bracket",
         label: t("settings.bracket"),

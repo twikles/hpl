@@ -9,7 +9,7 @@ use crate::stats_cache::StatsCache;
 use crate::stats_client::{StatsError, StatsSource};
 use hpl_shared::{
     AppState, BuildChoice, ChampionStats, FlashKey, GameflowPhase, ImportParts, ImportResult,
-    LastImport, LcuState, Role, Selection, Settings, StatsErrorKind, Tier, TierRange,
+    LastImport, LcuState, Region, Role, Selection, Settings, StatsErrorKind, Tier, TierRange,
 };
 use serde_json::Value;
 use std::collections::HashSet;
@@ -148,6 +148,7 @@ where
         rank_reads: 0,
         rank_wait_until: None,
         fetched_bracket: None,
+        fetched_region: Region::default(),
         rank,
         rank_tx,
         client: None,
@@ -218,6 +219,8 @@ struct Orchestrator<S, I, R> {
     rank_wait_until: Option<Instant>,
     /// Bracket of the last fetch started for `target` (`None` before it).
     fetched_bracket: Option<TierRange>,
+    /// Region of the last fetch, for the builds kept.
+    fetched_region: Region,
     rank: Arc<R>,
     /// Answers of own-tier reads; `None` = the read failed.
     rank_tx: mpsc::UnboundedSender<Option<Option<Tier>>>,
@@ -572,6 +575,7 @@ where
         let generation = self.generation;
         let bracket = self.bracket();
         self.fetched_bracket = Some(bracket);
+        self.fetched_region = self.settings().region;
         let source = self.stats.clone();
         let tx = self.fetch_tx.clone();
         tokio::spawn(async move {
@@ -592,7 +596,7 @@ where
         match result {
             Ok(stats) => {
                 self.retries = 0;
-                self.cache.put(role, bracket, &stats);
+                self.cache.put(self.fetched_region, role, bracket, &stats);
                 self.show(stats, false);
             }
             Err(StatsError(kind)) => {
@@ -604,7 +608,11 @@ where
                 }
                 // Serveur absent : le dernier build connu vaut mieux que rien.
                 // Un refus (clé, pas de données) n'est jamais masqué.
-                match self.cache.get(champion, role, bracket).filter(|_| away) {
+                match self
+                    .cache
+                    .get(self.fetched_region, champion, role, bracket)
+                    .filter(|_| away)
+                {
                     Some(stats) => self.show(stats, true),
                     None => {
                         self.app.stats = None;

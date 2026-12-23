@@ -7,7 +7,7 @@ use hpl_server::config::Config;
 use hpl_server::crawler::crawler::CrawlCounters;
 use hpl_server::db::Repo;
 use hpl_server::ddragon::DDragon;
-use hpl_server::http::{router, AppDeps, StatsService};
+use hpl_server::http::{router, router_with, AppDeps, StatsService};
 use hpl_server::live::LiveService;
 use hpl_server::player::service::PlayerService;
 use hpl_server::riot::client::RiotClient;
@@ -112,6 +112,18 @@ async fn app_env(
     extra: &[(&str, &str)],
     seed_fn: impl Fn(&Repo),
 ) -> (Router, Arc<Repo>) {
+    let (deps, db) = deps_env(server, version, access, min_games, extra, seed_fn).await;
+    (router(deps), db)
+}
+
+async fn deps_env(
+    server: &MockServer,
+    version: &str,
+    access: &[&str],
+    min_games: u32,
+    extra: &[(&str, &str)],
+    seed_fn: impl Fn(&Repo),
+) -> (AppDeps, Arc<Repo>) {
     Mock::given(method("GET"))
         .and(path("/api/versions.json"))
         .respond_with(ResponseTemplate::new(200).set_body_json(json!([version])))
@@ -141,7 +153,7 @@ async fn app_env(
         },
     ));
     let db = repo.clone();
-    let app = router(AppDeps {
+    let deps = AppDeps {
         season,
         stats: Arc::new(StatsService::new(repo.clone(), ddragon.clone(), min_games)),
         live: Arc::new(
@@ -162,8 +174,8 @@ async fn app_env(
         crawl_counters: Arc::new(CrawlCounters::default()),
         limiter,
         cfg,
-    });
-    (app, db)
+    };
+    (deps, db)
 }
 
 async fn get(app: &Router, uri: &str, key: Option<&str>) -> (StatusCode, Value) {
@@ -735,7 +747,7 @@ async fn leaderboard_serves_the_cached_ladder_and_validates_parameters() {
     assert_eq!(v["entries"][0]["rank"], 5);
     for bad in [
         "queue=aram",
-        "region=kr",
+        "region=na1",
         "role=nope",
         "limit=0",
         "limit=301",
@@ -746,6 +758,9 @@ async fn leaderboard_serves_the_cached_ladder_and_validates_parameters() {
         let (st, _) = get(&app, &format!("/v1/leaderboard?{bad}"), None).await;
         assert_eq!(st, StatusCode::BAD_REQUEST, "{bad}");
     }
+    // This server serves no Korea: said, not answered with EUW places.
+    let (st, _) = get(&app, "/v1/leaderboard?region=kr", None).await;
+    assert_eq!(st, StatusCode::SERVICE_UNAVAILABLE);
 }
 
 #[tokio::test]
@@ -2271,4 +2286,111 @@ async fn meta_shows_the_mode_share_and_calls_to_key_holders_only() {
     assert!(v.get("modes").is_none(), "{v}");
     let (_, v) = get(&app, "/v1/meta", Some("secreT")).await;
     assert_eq!(v["modes"]["sharePercent"], json!(5));
+}
+
+/// EUW and Korea side by side, each with one game of its own champion.
+async fn two_regions(access: &[&str], korea: bool) -> Router {
+    let server = MockServer::start().await;
+    let (euw, _) = deps_env(&server, "26.14.1", access, 1, &[], |repo| {
+        seed(repo, "26.14", 103, Role::Mid, 4);
+    })
+    .await;
+    let (mut kr, _) = deps_env(&server, "26.14.1", access, 1, &[], |repo| {
+        seed(repo, "26.14", 238, Role::Mid, 4);
+    })
+    .await;
+    kr.cfg = Arc::new(kr.cfg.korea().unwrap());
+    Box::leak(Box::new(server));
+    router_with(euw, korea.then_some(kr))
+}
+
+/// Status, `x-hpl-region`, `ETag` and body of a GET.
+async fn region_get(
+    app: &Router,
+    uri: &str,
+    key: Option<&str>,
+    tag: Option<&str>,
+) -> (StatusCode, Option<String>, Option<String>, Value) {
+    let mut req = Request::builder().uri(uri);
+    if let Some(key) = key {
+        req = req.header("x-hpl-key", key);
+    }
+    if let Some(tag) = tag {
+        req = req.header("if-none-match", tag);
+    }
+    let res = app
+        .clone()
+        .oneshot(req.body(Body::empty()).unwrap())
+        .await
+        .unwrap();
+    let status = res.status();
+    let header = |name: &str| {
+        res.headers()
+            .get(name)
+            .map(|v| v.to_str().unwrap().to_string())
+    };
+    let (region, etag) = (header("x-hpl-region"), header("etag"));
+    let bytes = res.into_body().collect().await.unwrap().to_bytes();
+    let body = serde_json::from_slice(&bytes).unwrap_or(Value::Null);
+    (status, region, etag, body)
+}
+
+#[tokio::test]
+async fn each_region_answers_from_its_own_database() {
+    let app = two_regions(&[], true).await;
+    // No region and `euw` are the same answer, without the Korean mark.
+    for uri in ["/v1/stats/103", "/v1/stats/103?region=euw"] {
+        let (st, region, _, body) = region_get(&app, uri, None, None).await;
+        assert_eq!((st, region), (StatusCode::OK, None), "{uri}");
+        assert_eq!(body["championId"], 103);
+    }
+    let (st, ..) = region_get(&app, "/v1/stats/238", None, None).await;
+    assert_eq!(st, StatusCode::NOT_FOUND);
+    // A route with a path parameter, in Korea.
+    let (st, region, etag, body) = region_get(&app, "/v1/stats/238?region=kr", None, None).await;
+    assert_eq!((st, region.as_deref()), (StatusCode::OK, Some("kr")));
+    assert_eq!(body["championId"], 238);
+    let (st, region, ..) = region_get(&app, "/v1/stats/103?region=kr", None, None).await;
+    assert_eq!((st, region.as_deref()), (StatusCode::NOT_FOUND, Some("kr")));
+    // An unchanged answer keeps its mark.
+    let (st, region, ..) = region_get(&app, "/v1/stats/238?region=kr", None, etag.as_deref()).await;
+    assert_eq!(
+        (st, region.as_deref()),
+        (StatusCode::NOT_MODIFIED, Some("kr"))
+    );
+}
+
+#[tokio::test]
+async fn the_region_of_meta_and_ladder_follows_the_request() {
+    let app = two_regions(&[], true).await;
+    for (query, expected) in [("", "euw1"), ("?region=kr", "kr")] {
+        let (_, _, _, meta) = region_get(&app, &format!("/v1/meta{query}"), None, None).await;
+        assert_eq!(meta["region"], expected);
+    }
+    for query in ["", "?region=euw", "?region=EUW1", "?region=kr"] {
+        let (st, ..) = region_get(&app, &format!("/v1/leaderboard{query}"), None, None).await;
+        assert_eq!(st, StatusCode::OK, "{query}");
+    }
+}
+
+#[tokio::test]
+async fn an_unknown_or_absent_region_never_falls_back_to_euw() {
+    let app = two_regions(&[], true).await;
+    let (st, ..) = region_get(&app, "/v1/stats/103?region=na1", None, None).await;
+    assert_eq!(st, StatusCode::BAD_REQUEST);
+    let off = two_regions(&[], false).await;
+    let (st, region, _, body) = region_get(&off, "/v1/stats/103?region=kr", None, None).await;
+    assert_eq!((st, region), (StatusCode::SERVICE_UNAVAILABLE, None));
+    assert_eq!(body["error"], "region_unavailable");
+    let (st, ..) = region_get(&off, "/v1/stats/103", None, None).await;
+    assert_eq!(st, StatusCode::OK);
+}
+
+#[tokio::test]
+async fn korea_is_behind_the_same_access_key() {
+    let app = two_regions(&["secret"], true).await;
+    let (st, ..) = region_get(&app, "/v1/stats/238?region=kr", None, None).await;
+    assert_eq!(st, StatusCode::UNAUTHORIZED);
+    let (st, ..) = region_get(&app, "/v1/stats/238?region=kr", Some("secret"), None).await;
+    assert_eq!(st, StatusCode::OK);
 }

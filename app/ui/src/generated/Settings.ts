@@ -5,6 +5,7 @@ import type { FlashKey } from "./FlashKey";
 import type { Language } from "./Language";
 import type { LinkedAccount } from "./LinkedAccount";
 import type { OverlayPosition } from "./OverlayPosition";
+import type { Region } from "./Region";
 import type { RiotId } from "./RiotId";
 
 export type Settings = { serverUrl: string, accessKey: string, autoImport: boolean, flashKey: FlashKey, launchAtStartup: boolean, 
@@ -80,6 +81,10 @@ overlayEnabled: boolean,
  * Fenêtre de l'écran de chargement. Désactivée par défaut.
  */
 loadingScreenEnabled: boolean, 
+/**
+ * Région des données demandées au serveur (EUW par défaut).
+ */
+region: Region, 
 /**
  * Enregistrement des parties, sur ce PC. Désactivé par défaut.
  */

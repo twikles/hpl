@@ -227,6 +227,7 @@ export const sampleSettings = (over: Partial<Settings> = {}): Settings => ({
   notifyImportFailed: true,
   overlayPosition: null,
   overlayScale: 0,
+  region: "euw",
   recordingEnabled: false,
   recordingMaxGb: 0,
   overlaySkillX: 0,
