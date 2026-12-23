@@ -7,7 +7,8 @@
 
 use crate::{settings, CommandError, Core};
 use hpl_lcu::overlay_layout::{
-    exclusive_fullscreen, game_running, panel_area, scale_percent, snapped, with_details, Area,
+    exclusive_fullscreen, game_running, panel_area, scale_percent, screen_at, with_details, Area,
+    Screen,
 };
 use hpl_lcu::{
     add_details, gold_matchups, imported_for, overlay_state, wanted as overlay_wanted, BuildMemo,
@@ -18,8 +19,8 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Mutex;
 use std::time::Duration;
 use tauri::{
-    AppHandle, Emitter, LogicalPosition, LogicalSize, Manager, WebviewUrl, WebviewWindow,
-    WebviewWindowBuilder, WindowEvent,
+    AppHandle, Emitter, Manager, Monitor, PhysicalPosition, PhysicalSize, WebviewUrl,
+    WebviewWindow, WebviewWindowBuilder, WindowEvent,
 };
 
 const WINDOW: &str = "overlay";
@@ -39,6 +40,11 @@ pub struct Lock {
     unlocked: AtomicBool,
     keys: Mutex<Option<hpl_record::Hotkeys>>,
 }
+
+/// Screen last used by the game or by a dragged window: the move mode opens
+/// there once the game is over.
+#[derive(Default)]
+pub struct LastScreen(Mutex<Option<Screen>>);
 
 /// Alt+B: the panel takes the mouse to be moved, or lets clicks through again
 /// (its new place is then kept).
@@ -78,34 +84,71 @@ pub fn get_overlay(latest: tauri::State<'_, Latest>) -> Option<OverlayState> {
     latest.0.lock().unwrap_or_else(|e| e.into_inner()).clone()
 }
 
-fn screen_size(app: &AppHandle) -> tauri::Result<(f64, f64)> {
-    Ok(app.primary_monitor()?.map_or((1920.0, 1080.0), |m| {
-        let size = m.size().to_logical::<f64>(m.scale_factor());
-        (size.width, size.height)
-    }))
+fn screen(monitor: &Monitor) -> Screen {
+    Screen {
+        x: monitor.position().x,
+        y: monitor.position().y,
+        width: monitor.size().width,
+        height: monitor.size().height,
+        scale: monitor.scale_factor(),
+    }
 }
 
-/// Position et taille voulues par les réglages, dans l'écran principal.
-fn wanted(app: &AppHandle) -> tauri::Result<(Area, f64)> {
-    let screen = screen_size(app)?;
+/// L'écran montrant `point` (et retenu) ; sinon le dernier retenu s'il est
+/// toujours branché, sinon le principal.
+fn screen_for(app: &AppHandle, point: Option<(i32, i32)>) -> tauri::Result<Screen> {
+    let screens: Vec<Screen> = app.available_monitors()?.iter().map(screen).collect();
+    let state = app.state::<LastScreen>();
+    let mut last = state.0.lock().unwrap_or_else(|e| e.into_inner());
+    if let Some(found) = point.and_then(|p| screen_at(&screens, p)) {
+        *last = Some(screens[found]);
+        return Ok(screens[found]);
+    }
+    if let Some(kept) = last.filter(|kept| screens.contains(kept)) {
+        return Ok(kept);
+    }
+    Ok(app.primary_monitor()?.map_or(
+        Screen {
+            x: 0,
+            y: 0,
+            width: 1920,
+            height: 1080,
+            scale: 1.0,
+        },
+        |m| screen(&m),
+    ))
+}
+
+/// Écran, position et taille voulues par les réglages : l'écran du jeu.
+fn wanted(app: &AppHandle) -> tauri::Result<(Screen, Area, f64)> {
+    let screen = screen_for(app, hpl_record::game_window_center())?;
+    let size = screen.logical_size();
     let core = app.state::<Core>();
     let s = core.settings.read().unwrap_or_else(|e| e.into_inner());
-    let mut area = panel_area(screen, s.overlay_position, s.overlay_scale);
+    let mut area = panel_area(size, s.overlay_position, s.overlay_scale);
     if s.overlay_details {
-        area = with_details(area, screen);
+        area = with_details(area, size);
     }
-    Ok((area, f64::from(scale_percent(s.overlay_scale)) / 100.0))
+    let zoom = f64::from(scale_percent(s.overlay_scale)) / 100.0;
+    Ok((screen, area, zoom))
 }
 
-fn place(window: &WebviewWindow, area: Area, zoom: f64) -> tauri::Result<()> {
-    window.set_size(LogicalSize::new(area.width, area.height))?;
-    window.set_position(LogicalPosition::new(area.x, area.y))?;
+/// En pixels physiques : des pixels logiques seraient convertis avec l'échelle
+/// de l'écran que la fenêtre quitte.
+fn place(window: &WebviewWindow, (screen, area, zoom): (Screen, Area, f64)) -> tauri::Result<()> {
+    let ((x, y), (width, height)) = screen.to_physical(area);
+    let position = PhysicalPosition::new(x, y);
+    window.set_position(position)?;
+    window.set_size(PhysicalSize::new(width, height))?;
+    // Windows redimensionne en changeant d'échelle, et peut alors la décaler.
+    window.set_position(position)?;
     window.set_zoom(zoom)
 }
 
 /// Une fenêtre transparente au premier plan ; `editing` la rend cliquable.
 fn build(app: &AppHandle, label: &str, kind: &str, editing: bool) -> tauri::Result<WebviewWindow> {
-    let (area, zoom) = wanted(app)?;
+    let at = wanted(app)?;
+    let area = at.1;
     let window = WebviewWindowBuilder::new(app, label, WebviewUrl::App("index.html".into()))
         .initialization_script(format!("window.__HPL_OVERLAY__ = '{kind}';"))
         .title("HPL overlay")
@@ -120,7 +163,7 @@ fn build(app: &AppHandle, label: &str, kind: &str, editing: bool) -> tauri::Resu
         .focusable(editing)
         .resizable(false)
         .build()?;
-    window.set_zoom(zoom)?;
+    place(&window, at)?;
     Ok(window)
 }
 
@@ -131,8 +174,7 @@ fn open(app: &AppHandle) -> tauri::Result<()> {
         if app.state::<Lock>().unlocked.load(Ordering::SeqCst) {
             return Ok(());
         }
-        let (area, zoom) = wanted(app)?;
-        return place(&window, area, zoom);
+        return place(&window, wanted(app)?);
     }
     let window = build(app, WINDOW, "panel", false)?;
     // Sans clics traversants, la fenêtre avalerait ceux du jeu : on la ferme.
@@ -168,16 +210,19 @@ fn announce(app: &AppHandle, editing: bool) {
 /// Enregistre la position de la fenêtre de déplacement, calée sur la grille.
 fn keep_position(app: &AppHandle, window: &WebviewWindow) -> Result<(), CommandError> {
     let read = || -> tauri::Result<OverlayPosition> {
-        let at = window
-            .outer_position()?
-            .to_logical::<f64>(window.scale_factor()?);
+        let at = window.outer_position()?;
+        let size = window.outer_size()?;
+        let middle = (
+            at.x + (size.width / 2) as i32,
+            at.y + (size.height / 2) as i32,
+        );
         let scale = app
             .state::<Core>()
             .settings
             .read()
             .unwrap_or_else(|e| e.into_inner())
             .overlay_scale;
-        Ok(snapped(at.x, at.y, screen_size(app)?, scale))
+        Ok(screen_for(app, Some(middle))?.snapped((at.x, at.y), scale))
     };
     match read() {
         Ok(position) => store_position(&app.state::<Core>(), Some(position)),
@@ -260,7 +305,7 @@ pub async fn reset_overlay_position(app: AppHandle) -> Result<(), CommandError> 
     store_position(&app.state::<Core>(), None)?;
     for label in [EDIT_WINDOW, WINDOW] {
         if let Some(window) = app.get_webview_window(label) {
-            let moved = wanted(&app).and_then(|(area, zoom)| place(&window, area, zoom));
+            let moved = wanted(&app).and_then(|at| place(&window, at));
             if let Err(e) = moved {
                 tracing::warn!("replacement de l'overlay : {e}");
             }

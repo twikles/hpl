@@ -57,3 +57,8 @@ impl Hotkeys {
         None
     }
 }
+
+/// No game window to find.
+pub fn game_window_center() -> Option<(i32, i32)> {
+    None
+}

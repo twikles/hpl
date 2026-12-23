@@ -48,11 +48,11 @@ pub use hotkeys::Hotkeys;
 #[cfg(windows)]
 mod window;
 #[cfg(windows)]
-pub use window::focus_league_client;
+pub use window::{focus_league_client, game_window_center};
 #[cfg(not(windows))]
 mod unsupported;
 #[cfg(not(windows))]
-pub use unsupported::{free_bytes, Clipper, Hotkeys, Recorder};
+pub use unsupported::{free_bytes, game_window_center, Clipper, Hotkeys, Recorder};
 
 /// Length of one file: a crash loses at most this much.
 pub const SEGMENT: Duration = Duration::from_secs(5 * 60);
@@ -352,6 +352,10 @@ impl Gate {
         self.started = true;
     }
 }
+
+/// Title of the game's window.
+#[cfg(windows)]
+pub(crate) const GAME_WINDOW: &str = "League of Legends (TM) Client";
 
 #[cfg(test)]
 mod tests {
