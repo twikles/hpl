@@ -13,7 +13,8 @@ use hpl_shared::{
 
 use super::stats::{CrawlSnapshot, HomeCached};
 use super::{ApiError, AppDeps};
-use crate::db::Repo;
+use crate::db::{PatchFigures, Repo};
+use crate::player::service::now_ms;
 use crate::tierlist::{compute, compute_with_off_meta};
 
 /// Fewest games for a pair to show up as off-meta.
@@ -160,6 +161,21 @@ async fn duo(
     Ok(Json((*out).clone()))
 }
 
+/// `days=7|14|30`, exclusive with `patch`.
+fn parse_days(q: &HashMap<String, String>) -> Result<Option<u32>, ()> {
+    let days = match q.get("days").map(String::as_str) {
+        None => return Ok(None),
+        Some("7") => 7,
+        Some("14") => 14,
+        Some("30") => 30,
+        Some(_) => return Err(()),
+    };
+    if q.contains_key("patch") {
+        return Err(());
+    }
+    Ok(Some(days))
+}
+
 async fn tierlist(
     State(deps): State<AppDeps>,
     Query(q): Query<HashMap<String, String>>,
@@ -174,6 +190,7 @@ async fn tierlist(
     };
     let range = parse_range(&q)?;
     let wanted = q.get("patch").cloned();
+    let days = parse_days(&q).map_err(|()| bad())?;
     // The current patch is part of the key: a new patch never serves the
     // previous patch's answer (old entries just expire).
     let current = deps
@@ -187,10 +204,33 @@ async fn tierlist(
         Some("1") => true,
         Some(_) => return Err(bad()),
     };
-    let key = format!("{current:?}|{wanted:?}|{role:?}|{range:?}|{off_meta}");
+    let key = format!("{current:?}|{wanted:?}|{days:?}|{role:?}|{range:?}|{off_meta}");
     let repo = deps.repo.clone();
     let min_games = deps.cfg.min_games;
     let compute = move || {
+        let entries = |cur: &PatchFigures, prev: Option<&PatchFigures>| {
+            if off_meta {
+                compute_with_off_meta(cur, prev, min_games, OFF_META_MIN.min(min_games))
+            } else {
+                compute(cur, prev, min_games)
+            }
+        };
+        if let Some(days) = days {
+            let since = now_ms() - i64::from(days) * 86_400_000;
+            let (figures, first) = repo.period_figures(since, range, role)?;
+            // No delta: there is no previous period to compare with.
+            return Ok::<_, ApiError>(Some(TierListResponse {
+                entries: entries(&figures, None),
+                matches: figures.matches,
+                patch: String::new(),
+                previous_patch: None,
+                role,
+                bracket: range.min,
+                bracket_max: range.max,
+                days: Some(days),
+                since_ms: first,
+            }));
+        }
         let known = known_patches(&repo)?;
         let patch = match wanted {
             Some(p) if known.contains(&p) => p,
@@ -210,17 +250,15 @@ async fn tierlist(
             None => None,
         };
         Ok::<_, ApiError>(Some(TierListResponse {
-            entries: if off_meta {
-                compute_with_off_meta(&cur, prev.as_ref(), min_games, OFF_META_MIN.min(min_games))
-            } else {
-                compute(&cur, prev.as_ref(), min_games)
-            },
+            entries: entries(&cur, prev.as_ref()),
             matches: cur.matches,
             patch,
             previous_patch: previous,
             role,
             bracket: range.min,
             bracket_max: range.max,
+            days: None,
+            since_ms: None,
         }))
     };
     let out = deps
@@ -323,4 +361,31 @@ async fn home(
         falling: data.meta.falling.clone(),
         most_banned: data.meta.most_banned.clone(),
     }))
+}
+
+#[cfg(test)]
+mod period_tests {
+    use super::*;
+
+    fn query(pairs: &[(&str, &str)]) -> HashMap<String, String> {
+        pairs
+            .iter()
+            .map(|(k, v)| (k.to_string(), v.to_string()))
+            .collect()
+    }
+
+    #[test]
+    fn days_is_7_14_or_30_and_excludes_a_patch() {
+        assert_eq!(parse_days(&query(&[])), Ok(None));
+        for d in [7, 14, 30] {
+            assert_eq!(parse_days(&query(&[("days", &d.to_string())])), Ok(Some(d)));
+        }
+        for bad in ["0", "1", "31", "07", "-7", "", "x"] {
+            assert_eq!(parse_days(&query(&[("days", bad)])), Err(()), "{bad}");
+        }
+        assert_eq!(
+            parse_days(&query(&[("days", "7"), ("patch", "26.9")])),
+            Err(())
+        );
+    }
 }

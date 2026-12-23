@@ -31,6 +31,7 @@ pub async fn get_tierlist(
     max: Option<String>,
     patch: Option<String>,
     off_meta: Option<bool>,
+    days: Option<u32>,
 ) -> Result<TierListResponse, ProfileErrorKind> {
     core.meta
         .tierlist(
@@ -39,6 +40,7 @@ pub async fn get_tierlist(
             max.as_deref(),
             patch.as_deref(),
             off_meta.unwrap_or(false),
+            days,
         )
         .await
 }
