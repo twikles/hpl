@@ -7,14 +7,11 @@ import type { OverlayState } from "../generated/OverlayState";
 import { t } from "../i18n";
 import "./overlay.css";
 
-function Item({ item, note }: { item: OverlayItem; note?: string }) {
+function Item({ item }: { item: OverlayItem }) {
   return (
     <li className={item.owned ? "ov-item ov-owned" : "ov-item"}>
       <GameIcon src={item.icon} className="ov-icon" fallback={<span className="ov-icon" aria-hidden="true" />} />
-      <span className="ov-text">
-        <span className="ov-name">{item.name}</span>
-        {note && <small>{note}</small>}
-      </span>
+      <span className="ov-name">{item.name}</span>
       {item.owned && <span className="ov-badge">{t("overlay.owned")}</span>}
     </li>
   );
@@ -32,10 +29,6 @@ function Card({ title, children }: { title: string; children: ReactNode }) {
 export function OverlayView({ state }: { state: OverlayState }) {
   return (
     <main className="ov">
-      <header className="ov-head">
-        <span className="ov-brand">HPL</span>
-        <h1>{state.championName}</h1>
-      </header>
       {state.start.length > 0 && (
         <Card title={t("overlay.start")}>
           <ul>{state.start.map((i, n) => <Item key={n} item={i} />)}</ul>
@@ -50,7 +43,7 @@ export function OverlayView({ state }: { state: OverlayState }) {
       </Card>
       {state.counters.length > 0 && (
         <Card title={t("overlay.counters")}>
-          <ul>{state.counters.map((c) => <Item key={c.item.id} item={c.item} note={c.reason} />)}</ul>
+          <ul>{state.counters.map((c) => <Item key={c.item.id} item={c.item} />)}</ul>
         </Card>
       )}
     </main>
