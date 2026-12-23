@@ -16,7 +16,8 @@ interface Props {
   catalog: Catalog | null;
   /** Région du classement (`EUW`). */
   region: string;
-  onOpen(e: LadderEntry): void;
+  /** Absent : les noms ne s'ouvrent pas. */
+  onOpen?: (e: LadderEntry) => void;
 }
 
 /** Les trois premiers, de gauche à droite (l'ordre de lecture est l'ordre affiché). */
@@ -42,8 +43,13 @@ export default function Podium({ entries, region, catalog, onOpen }: Props) {
             </div>
             <div className="lad-who">
               {icon ? <img src={icon} alt="" width="40" height="40" /> : <span className="lad-noicon" aria-hidden="true" />}
-              {name ? (
-                <button type="button" className="lad-name" aria-label={t("ladder.open", { name })} onClick={() => onOpen(e)}>
+              {name && !onOpen ? (
+                <span className="lad-name">
+                  {e.gameName}
+                  <span>#{e.tagLine}</span>
+                </span>
+              ) : name ? (
+                <button type="button" className="lad-name" aria-label={t("ladder.open", { name })} onClick={() => onOpen?.(e)}>
                   {e.gameName}
                   <span>#{e.tagLine}</span>
                 </button>
