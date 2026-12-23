@@ -1191,7 +1191,8 @@ async fn live_players_route_spends_at_most_twenty_calls_and_caches() {
         .map(|i| json!({
             "championId": 100 + i, "profileIconId": 1, "bot": false,
             "teamId": if i < 5 { 100 } else { 200 },
-            "puuid": format!("pl{i}"), "spell1Id": 4, "spell2Id": 14
+            "puuid": format!("pl{i}"), "spell1Id": 4, "spell2Id": 14,
+            "riotId": format!("Joueur {i}#EUW")
         }))
         .collect::<Vec<_>>());
     Mock::given(method("GET"))
