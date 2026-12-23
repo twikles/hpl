@@ -1,3 +1,4 @@
+import { runeTitle } from "../../profile-format";
 import { useState, type CSSProperties } from "react";
 import { nameOr } from "../../format";
 import type { Catalog } from "../../generated/Catalog";
@@ -66,7 +67,7 @@ export default function Loadout({ open, catalog, timeline }: { open: OpenMatch; 
                         {slot.map((x) => {
                           const name = nameOr(catalog?.runeNames, x);
                           return (
-                            <li key={x} className={taken.includes(x) ? "on" : undefined}>
+                            <li key={x} className={taken.includes(x) ? "on" : undefined} title={runeTitle(catalog, x, name)}>
                               <Pic src={catalog?.runeIcons[x]} name={name} />
                               {taken.includes(x) && <span className="sr-only">{t("champpage.runeTaken", { name })}</span>}
                             </li>

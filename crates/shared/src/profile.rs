@@ -661,6 +661,14 @@ pub struct Catalog {
     #[serde(default)]
     #[ts(type = "Record<number, string>")]
     pub item_texts: HashMap<u32, String>,
+    /// Composants directs des objets (recettes).
+    #[serde(default)]
+    #[ts(type = "Record<number, Array<number>>")]
+    pub item_from: HashMap<u32, Vec<u32>>,
+    /// Description courte des runes, texte sans balises.
+    #[serde(default)]
+    #[ts(type = "Record<number, string>")]
+    pub rune_texts: HashMap<u32, String>,
     /// Statistiques de base des champions, telles que Data Dragon les publie.
     #[serde(default)]
     pub champion_stats: HashMap<u32, BaseStats>,

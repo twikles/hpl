@@ -127,6 +127,7 @@ pub struct StaticData {
     /// Item id → direct components.
     item_from: HashMap<u32, Vec<u32>>,
     item_texts: HashMap<u32, String>,
+    rune_texts: HashMap<u32, String>,
 }
 
 impl StaticData {
@@ -293,6 +294,17 @@ impl StaticData {
             }
         }
 
+        let rune_texts = runes_reforged
+            .as_array()
+            .into_iter()
+            .flatten()
+            .filter_map(|style| style["slots"].as_array())
+            .flatten()
+            .filter_map(|slot| slot["runes"].as_array())
+            .flatten()
+            .filter_map(|r| Some((id_of(r)?, plain_text(r["shortDesc"].as_str()?))))
+            .collect();
+
         let rune_trees = runes_reforged
             .as_array()
             .into_iter()
@@ -368,6 +380,7 @@ impl StaticData {
             item_gold,
             item_from,
             item_texts,
+            rune_texts,
         }
     }
 
@@ -534,6 +547,8 @@ impl StaticData {
             rune_trees: self.rune_trees.clone(),
             item_gold: self.item_gold.clone(),
             item_texts: self.item_texts.clone(),
+            item_from: self.item_from.clone(),
+            rune_texts: self.rune_texts.clone(),
             champion_stats: self
                 .champions
                 .iter()
@@ -773,10 +788,11 @@ mod tests {
             "16.1.1".into(),
             &json!({"data": {}}),
             &json!([{"id": 8100, "name": "Domination", "slots": [
-                {"runes": [{"id": 8112, "name": "a"}, {"id": 8128, "name": "b"}]},
+                {"runes": [{"id": 8112, "name": "a", "shortDesc": "Inflige <b>plus</b> de dégâts.<br>Vite."}, {"id": 8128, "name": "b"}]},
                 {"runes": [{"id": 8126, "name": "c"}]}]}]),
             &json!({"data": {"1056": {"name": "Anneau", "gold": {"total": 400},
-                "description": "<mainText><stats><attention>18</attention> puissance<br><attention>90</attention> PV</stats><br><br><passive>Focus</passive> : mana &amp; plus</mainText>"}}}),
+                "description": "<mainText><stats><attention>18</attention> puissance<br><attention>90</attention> PV</stats><br><br><passive>Focus</passive> : mana &amp; plus</mainText>"},
+                "3000": {"name": "Fini", "from": ["1056", "1056"]}}}),
             &json!({"data": {}}),
         );
         let c = d.catalog();
@@ -787,6 +803,10 @@ mod tests {
             c.item_texts[&1056],
             "18 puissance\n90 PV\nFocus : mana & plus"
         );
+        assert_eq!(c.rune_texts[&8112], "Inflige plus de dégâts.\nVite.");
+        assert!(!c.rune_texts.contains_key(&8128));
+        assert_eq!(c.item_from[&3000], vec![1056, 1056]);
+        assert!(!c.item_from.contains_key(&1056));
     }
 
     #[test]

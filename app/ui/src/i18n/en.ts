@@ -576,6 +576,7 @@ export const en: Record<keyof typeof fr, string> = {
   "champpage.runeTaken": "{name}, taken",
   "champpage.shards": "Shards",
   "champpage.boots": "Boots",
+  "champpage.recipe": "Recipe: {parts}",
   "champpage.gold": "{n} gold",
   "champpage.noBuild": "No build for this role in this bracket yet.",
   "champpage.matchupsOf": "{name}'s matchups",

@@ -2,6 +2,7 @@ import { useId, useState } from "react";
 import { count, initials, nameOr } from "../../format";
 import type { Catalog } from "../../generated/Catalog";
 import { t } from "../../i18n";
+import { runeTitle } from "../../profile-format";
 import GameIcon from "../GameIcon";
 
 /** Objet avec sa bulle (nom, prix, description) au survol et au clavier. */
@@ -11,6 +12,7 @@ export function ItemIcon({ id, catalog }: { id: number; catalog: Catalog | null 
   const name = nameOr(catalog?.itemNames, id);
   const gold = catalog?.itemGold?.[id];
   const text = catalog?.itemTexts?.[id];
+  const parts = (catalog?.itemFrom?.[id] ?? []).map((part) => nameOr(catalog?.itemNames, part));
   return (
     <span className="cp-item" onMouseEnter={() => setOpen(true)} onMouseLeave={() => setOpen(false)}>
       <button type="button" aria-label={name} aria-describedby={open ? tip : undefined} onFocus={() => setOpen(true)} onBlur={() => setOpen(false)}>
@@ -21,6 +23,7 @@ export function ItemIcon({ id, catalog }: { id: number; catalog: Catalog | null 
           <strong>{name}</strong>
           {gold !== undefined && <span className="cp-gold">{t("champpage.gold", { n: count(gold) })}</span>}
           {text && <span className="cp-tip-text">{text}</span>}
+          {parts.length > 0 && <span className="cp-tip-text">{t("champpage.recipe", { parts: parts.join(" + ") })}</span>}
         </span>
       )}
     </span>
@@ -61,7 +64,7 @@ export function Spells({ ids, catalog }: { ids: readonly number[]; catalog: Cata
 export function Rune({ id, catalog, on }: { id: number; catalog: Catalog | null; on: boolean }) {
   const name = nameOr(catalog?.runeNames, id);
   return (
-    <span className={on ? "cp-rune on" : "cp-rune"} title={name} role="img" aria-label={on ? t("champpage.runeTaken", { name }) : name}>
+    <span className={on ? "cp-rune on" : "cp-rune"} title={runeTitle(catalog, id, name)} role="img" aria-label={on ? t("champpage.runeTaken", { name }) : name}>
       <GameIcon src={catalog?.runeIcons?.[id]} fallback={initials(name)} />
     </span>
   );
