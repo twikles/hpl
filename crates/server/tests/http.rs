@@ -2573,3 +2573,40 @@ async fn bans_fall_back_to_the_previous_patch_while_the_new_one_is_thin() {
     assert_eq!(v["patch"], "26.9");
     assert_eq!(ids(&v), [157, 238]);
 }
+
+#[tokio::test]
+async fn s_plus_is_only_sent_to_an_app_that_asks_for_it() {
+    // An older app cannot read the grade: its whole list would fail.
+    let app = app_with("26.10.1", &[], 20, |r| {
+        seed(r, "26.10", 103, Role::Mid, 220);
+        seed(r, "26.10", 238, Role::Mid, 40);
+    })
+    .await;
+    let grades = |v: &Value| -> Vec<String> {
+        v["entries"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|e| e["grade"].as_str().unwrap().to_string())
+            .collect()
+    };
+    let (_, old) = get(&app, "/v1/tierlist?role=mid", None).await;
+    assert!(!grades(&old).contains(&"S+".to_string()), "{old}");
+    let (st, new) = get(&app, "/v1/tierlist?role=mid&splus=1", None).await;
+    assert_eq!(st, StatusCode::OK, "{new}");
+    assert_eq!(grades(&new)[0], "S+", "{new}");
+    let (st, _) = get(&app, "/v1/tierlist?splus=yes", None).await;
+    assert_eq!(st, StatusCode::BAD_REQUEST);
+}
+
+#[tokio::test]
+async fn a_role_filtered_list_still_measures_the_lane_share() {
+    let app = app_with("26.10.1", &[], 20, |r| {
+        seed(r, "26.10", 103, Role::Mid, 200);
+        seed(r, "26.10", 103, Role::Support, 24);
+        seed(r, "26.10", 64, Role::Support, 100);
+    })
+    .await;
+    let (_, v) = get(&app, "/v1/tierlist?role=support", None).await;
+    assert_eq!(ids(&v), [64], "{v}");
+}

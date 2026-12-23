@@ -16,7 +16,7 @@ import type { LadderEntry } from "../generated/LadderEntry";
 import type { LadderQueue } from "../generated/LadderQueue";
 import type { LadderResponse } from "../generated/LadderResponse";
 import type { Role } from "../generated/Role";
-import { count, initials, pct, ROLE_LABEL } from "../format";
+import { count, initials, pct, ROLE_LABEL, toned } from "../format";
 import { t, LOCALE, numberFormat } from "../i18n";
 import { isTransient } from "../retry";
 import { profileErrorText, profileIconUrl, tierFr, tierKey } from "../profile-format";
@@ -221,7 +221,7 @@ export default function Ladder({ catalog, onSearch, onNavigate, onSettings, ladd
                               <span className="lad-record">
                                 {t("rank.wins", { n: e.wins })} {t("rank.losses", { n: e.losses })}
                               </span>
-                              <span className={`wr-pill ${wrTone(e.winRate)}`}>{pct(e.winRate)}</span>
+                              <span className={`wr-pill ${toned(e.games) ? wrTone(e.winRate) : ""}`}>{pct(e.winRate)}</span>
                             </td>
                             {kdas && <td className="num mono">{typeof e.kda === "number" ? ratio.format(e.kda) : "\u2014"}</td>}
                             {champs && (

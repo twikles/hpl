@@ -1,6 +1,6 @@
 import { Fragment, useEffect, useId, useState } from "react";
 import { useBridge } from "../../bridge";
-import { initials, pct } from "../../format";
+import { initials, pct, toned } from "../../format";
 import type { Catalog } from "../../generated/Catalog";
 import type { MatchScores } from "../../generated/MatchScores";
 import type { MatchSummary } from "../../generated/MatchSummary";
@@ -113,7 +113,7 @@ export default function ProfileChampions({ puuid, matches, scores, seasonQueue, 
         </th>
         <td className="num mono">{l.games}</td>
         <td className="num mono">
-          <span className={rate(l) < 0.5 ? "wr-pill low" : "wr-pill"}>{pct(rate(l))}</span>
+          <span className={rate(l) < 0.5 && toned(l.games) ? "wr-pill low" : "wr-pill"}>{pct(rate(l))}</span>
           <small>
             {t("rank.wins", { n: l.wins })} {t("rank.losses", { n: l.games - l.wins })}
           </small>

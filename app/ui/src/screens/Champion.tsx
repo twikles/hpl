@@ -88,10 +88,10 @@ export default function Champion({ state, catalog, championId, championRole, fro
   useEffect(() => {
     if (!ready) return;
     let alive = true;
-    const kept = bridge.peek?.("getTierlist", null, tier, max, null);
+    const kept = bridge.peek?.("getTierlist", null, tier, max, null, true);
     setLoad(kept ? { status: "ready", data: kept } : { status: "loading" });
     bridge
-      .getTierlist(null, tier, max, null)
+      .getTierlist(null, tier, max, null, true)
       .then((data) => alive && setLoad({ status: "ready", data }))
       .catch((err: unknown) => {
         console.error("get_tierlist", err);
