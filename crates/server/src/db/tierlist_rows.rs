@@ -36,7 +36,75 @@ const BANS_SQL: &str = "SELECT champion_id, SUM(bans) FROM live_bans
      WHERE patch = ?1 AND tier_rank BETWEEN ?2 AND ?3
      GROUP BY champion_id HAVING SUM(bans) > 0";
 
+/// A period cuts across patches, so the prepared totals (kept per patch) do not
+/// serve: the games are counted. `CROSS JOIN` keeps `matches` first. Measured on
+/// 65 000 games and 657 000 builds, all inside the period: about 0.6 s (picks)
+/// and 0.25 s (bans), on a reader connection, then cached.
+const PERIOD_PICKS_SQL: &str = "SELECT b.champion_id, b.role, COUNT(*), SUM(b.win)
+     FROM matches m CROSS JOIN builds b ON b.match_id = m.match_id
+     WHERE m.game_creation >= ?1 AND m.tier_rank BETWEEN ?2 AND ?3 AND (?4 IS NULL OR b.role = ?4)
+     GROUP BY b.champion_id, b.role";
+const PERIOD_BANS_SQL: &str = "SELECT n.champion_id, COUNT(*)
+     FROM matches m CROSS JOIN bans n ON n.match_id = m.match_id
+     WHERE m.game_creation >= ?1 AND m.tier_rank BETWEEN ?2 AND ?3
+     GROUP BY n.champion_id";
+
 impl Repo {
+    /// The same figures over the games started since `since_ms`, whatever
+    /// their patch, and when the oldest of them started.
+    pub fn period_figures(
+        &self,
+        since_ms: i64,
+        range: impl Into<TierRange>,
+        role: Option<Role>,
+    ) -> Result<(PatchFigures, Option<i64>)> {
+        let (lo, hi) = rank_bounds(range);
+        let role = role.map(role_str);
+        let reader = self.read();
+        // One snapshot: picks, bans and matches of the same moment.
+        let conn = reader.unchecked_transaction()?;
+        let (matches, first) = conn
+            .prepare_cached(
+                "SELECT COUNT(*), MIN(game_creation) FROM matches
+                 WHERE game_creation >= ?1 AND tier_rank BETWEEN ?2 AND ?3",
+            )?
+            .query_row(params![since_ms, lo, hi], |r| Ok((r.get(0)?, r.get(1)?)))?;
+        let raw = conn
+            .prepare_cached(PERIOD_PICKS_SQL)?
+            .query_map(params![since_ms, lo, hi, role], |r| {
+                Ok((
+                    r.get::<_, u32>(0)?,
+                    r.get::<_, String>(1)?,
+                    r.get::<_, u64>(2)?,
+                    r.get::<_, u64>(3)?,
+                ))
+            })?
+            .collect::<rusqlite::Result<Vec<_>>>()?;
+        let mut picks = Vec::with_capacity(raw.len());
+        for (champion_id, role, games, wins) in raw {
+            picks.push(RoleCount {
+                champion_id,
+                role: parse_role(&role)?,
+                games,
+                wins,
+            });
+        }
+        let bans = conn
+            .prepare_cached(PERIOD_BANS_SQL)?
+            .query_map(params![since_ms, lo, hi], |r| {
+                Ok((r.get::<_, u32>(0)?, r.get::<_, u64>(1)?))
+            })?
+            .collect::<rusqlite::Result<HashMap<_, _>>>()?;
+        Ok((
+            PatchFigures {
+                matches,
+                picks,
+                bans,
+            },
+            first,
+        ))
+    }
+
     /// Patches kept only as aggregates, newest data included.
     pub fn archived_patches(&self) -> Result<Vec<String>> {
         let conn = self.read();
@@ -120,5 +188,69 @@ impl Repo {
             picks,
             bans,
         })
+    }
+}
+
+#[cfg(test)]
+mod period_tests {
+    use hpl_shared::{Bracket, Role, Tier};
+
+    use super::*;
+    use crate::types::BuildRow;
+
+    fn build(match_id: &str, champion_id: u32, role: Role, win: bool) -> BuildRow {
+        BuildRow {
+            match_id: match_id.into(),
+            patch: "26.9".into(),
+            champion_id,
+            role,
+            win,
+            primary_style_id: 8100,
+            sub_style_id: 8300,
+            perk_ids: vec![],
+            shard_ids: vec![],
+            spells: [4, 14],
+            start_items: vec![],
+            core_items: vec![],
+            core_times_min: vec![],
+            boots: None,
+            skill_path: vec![],
+            skill_max_order: [
+                hpl_shared::Skill::Q,
+                hpl_shared::Skill::W,
+                hpl_shared::Skill::E,
+            ],
+            extra: Default::default(),
+        }
+    }
+
+    #[test]
+    fn only_games_started_in_the_period_count_whatever_their_patch() {
+        let r = Repo::open(":memory:").unwrap();
+        for (id, patch, at, tier) in [
+            ("OLD", "26.8", 99, Tier::Diamond),
+            ("EDGE", "26.8", 100, Tier::Diamond),
+            ("NEW", "26.9", 500, Tier::Diamond),
+            ("LOW", "26.9", 500, Tier::Iron),
+        ] {
+            let mut rows = vec![
+                build(id, 1, Role::Mid, true),
+                build(id, 2, Role::Top, false),
+            ];
+            rows.iter_mut().for_each(|b| b.patch = patch.into());
+            r.insert_match(id, patch, tier, at, &rows, &[7]).unwrap();
+        }
+        let (f, since) = r.period_figures(100, Bracket::Diamond, None).unwrap();
+        assert_eq!((f.matches, since), (2, Some(100)));
+        let mid = f.picks.iter().find(|c| c.champion_id == 1).unwrap();
+        assert_eq!((mid.games, mid.wins, mid.role), (2, 2, Role::Mid));
+        assert_eq!(f.bans.get(&7), Some(&2));
+        // One role; matches and bans stay those of every game.
+        let (f, _) = r
+            .period_figures(100, Bracket::Diamond, Some(Role::Top))
+            .unwrap();
+        assert_eq!((f.picks.len(), f.matches, f.bans.get(&7)), (1, 2, Some(&2)));
+        let (none, since) = r.period_figures(1_000, Bracket::Diamond, None).unwrap();
+        assert_eq!((none, since), (PatchFigures::default(), None));
     }
 }

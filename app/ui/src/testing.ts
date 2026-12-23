@@ -61,7 +61,7 @@ export type FakeBridge = Bridge & {
   getMatchTimeline: ReturnType<typeof vi.fn<(matchId: string) => Promise<MatchTimeline>>>;
   getMatchRanks: ReturnType<typeof vi.fn<(matchId: string) => Promise<MatchRanks>>>;
   getTierlist: ReturnType<
-    typeof vi.fn<(role: string | null, tier: string | null, max: string | null, patch: string | null) => Promise<TierListResponse>>
+    typeof vi.fn<(role: string | null, tier: string | null, max: string | null, patch: string | null, offMeta?: boolean, days?: number | null) => Promise<TierListResponse>>
   >;
   getLeaderboard: ReturnType<typeof vi.fn<(queue: string | null, role: string | null, region: string | null) => Promise<LadderResponse>>>;
   getRotation: ReturnType<typeof vi.fn<() => Promise<ChampionRotation>>>;
@@ -74,6 +74,7 @@ export type FakeBridge = Bridge & {
   getChampionStats: ReturnType<typeof vi.fn<(championId: number, role: string | null, tier: string | null, max: string | null) => Promise<ChampionStats>>>;
   getChampionDetails: ReturnType<typeof vi.fn<Bridge["getChampionDetails"]>>;
   getChampionSynergies: ReturnType<typeof vi.fn<Bridge["getChampionSynergies"]>>;
+  getChampionSouls: ReturnType<typeof vi.fn<Bridge["getChampionSouls"]>>;
   getDuo: ReturnType<typeof vi.fn<Bridge["getDuo"]>>;
   getChampionKit: ReturnType<typeof vi.fn<Bridge["getChampionKit"]>>;
   getChampionPatches: ReturnType<typeof vi.fn<(championId: number, role: string | null, tier: string | null, max: string | null) => Promise<ChampionTrend>>>;
@@ -197,13 +198,16 @@ export function fakeBridge(
     getChampionStats: vi.fn(() => Promise.reject("not_found")),
     getChampionDetails: vi.fn(() => Promise.reject("not_found")),
     getChampionSynergies: vi.fn(() => Promise.reject("not_found")),
+    getChampionSouls: vi.fn(() => Promise.reject("not_found")),
     getDuo: vi.fn(() => Promise.reject("not_found")),
     getChampionKit: vi.fn(() => Promise.resolve([])),
     getChampionPatches: vi.fn(() => Promise.reject("not_found")),
     getChampionMatchups: vi.fn(() => Promise.reject("not_found")),
     getChampionAverages: vi.fn(() => Promise.reject("not_found")),
     getCounters: vi.fn(() => Promise.reject("not_found")),
-    getTierlist: vi.fn(() => Promise.resolve(sampleTierlist())),
+    getTierlist: vi.fn((_role: string | null, _tier: string | null, _max: string | null, _patch: string | null, _offMeta?: boolean, days?: number | null) =>
+      Promise.resolve(days ? { ...sampleTierlist(), patch: "", previousPatch: null, days, sinceMs: Date.now() - 9 * 86_400_000 } : sampleTierlist()),
+    ),
     getPlayerNote: vi.fn((_puuid: string) => Promise.resolve(null)),
     setPlayerNote: vi.fn((_puuid: string, text: string) => Promise.resolve(text ? { text, updatedAtMs: 1 } : null)),
     listFriends: vi.fn(() => Promise.resolve(friends)),

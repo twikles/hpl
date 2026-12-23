@@ -61,6 +61,16 @@ pub struct TierListResponse {
     pub matches: u64,
     /// Meilleurs d'abord ; champions sous le minimum de parties exclus.
     pub entries: Vec<TierEntry>,
+    /// Période demandée (`days`) ; `null` : la réponse est celle d'un patch.
+    /// Sur une période, `patch` est vide et il n'y a pas d'écart.
+    #[serde(default)]
+    #[ts(optional = nullable)]
+    pub days: Option<u32>,
+    /// Début RÉEL des parties comptées (millisecondes) : la base peut couvrir
+    /// moins que la période. `null` sans partie ou sans période.
+    #[serde(default)]
+    #[ts(optional, type = "number | null")]
+    pub since_ms: Option<i64>,
 }
 
 /// Les meilleurs champions d'un rôle (accueil).
@@ -188,6 +198,59 @@ pub struct ChampionRotation {
     /// Niveau d'invocateur jusqu'auquel un joueur est « nouveau ».
     #[serde(default)]
     pub max_new_player_level: u32,
+}
+
+/// Parties et victoires d'un champion d'un côté d'une âme.
+#[derive(Serialize, Deserialize, Clone, Copy, Debug, Default, PartialEq, Eq, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export, export_to = "../../../app/ui/src/generated/")]
+pub struct SoulGames {
+    pub games: u32,
+    pub wins: u32,
+}
+
+/// Une âme de dragon (`FIRE`, `WATER`, `EARTH`, `AIR`, `HEXTECH`, `CHEMTECH`).
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Eq, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export, export_to = "../../../app/ui/src/generated/")]
+pub struct SoulRecord {
+    pub element: String,
+    /// L'équipe du champion l'a prise ; `null` sous le minimum de parties.
+    #[serde(default)]
+    pub taken: Option<SoulGames>,
+    /// L'équipe adverse l'a prise ; `null` sous le minimum de parties.
+    #[serde(default)]
+    pub conceded: Option<SoulGames>,
+}
+
+/// Victoires d'un champion selon les âmes de dragon
+/// (`GET /v1/champion/{id}/souls`). Seules les parties dont l'âme est connue
+/// comptent : celles collectées avant sa lecture n'y sont pas.
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Eq, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export, export_to = "../../../app/ui/src/generated/")]
+pub struct ChampionSouls {
+    pub champion_id: u32,
+    pub role: Role,
+    /// Patch réellement utilisé.
+    pub patch: String,
+    #[serde(default)]
+    pub from_previous_patch: bool,
+    pub bracket: Bracket,
+    #[serde(default)]
+    pub bracket_max: Option<Tier>,
+    /// Parties du champion dont l'âme est connue ; 0 = données en cours.
+    pub games: u32,
+    /// Début de la plus ancienne (millisecondes).
+    #[serde(default)]
+    #[ts(type = "number | null")]
+    pub since_ms: Option<i64>,
+    /// Parties sans âme prise.
+    pub no_soul: u32,
+    /// Minimum de parties d'un côté d'une âme pour être montré.
+    pub min_games: u32,
+    #[serde(default)]
+    pub souls: Vec<SoulRecord>,
 }
 
 /// `GET /v1/champion/{id}/averages` : ce que fait en moyenne un champion dans

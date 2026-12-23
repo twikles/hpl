@@ -3,6 +3,7 @@ import type { MatchTimeline } from "./generated/MatchTimeline";
 import type { Draft } from "./generated/Draft";
 import type { Ability } from "./generated/Ability";
 import type { ChampionDetails } from "./generated/ChampionDetails";
+import type { ChampionSouls } from "./generated/ChampionSouls";
 import type { ChampionSynergies } from "./generated/ChampionSynergies";
 import type { DuoResponse } from "./generated/DuoResponse";
 import type { Recap } from "./generated/Recap";
@@ -779,6 +780,16 @@ export const sampleDetails = (over: Partial<ChampionDetails> = {}): ChampionDeta
     { day: Date.UTC(2026, 11, 19), patch: "26.10", games: 180, winRate: 0.53, pickRate: 0.09, banRate: 0.06 },
   ],
   ...over,
+});
+
+/** Âmes inventées : une sous le minimum d'un côté. */
+export const sampleSouls = (): ChampionSouls => ({
+  championId: 103, role: "mid", patch: "26.10", fromPreviousPatch: false, bracket: "DIAMOND", bracketMax: null,
+  games: 412, sinceMs: Date.now() - 6 * 86_400_000, noSoul: 251, minGames: 30,
+  souls: [
+    { element: "FIRE", taken: { games: 46, wins: 39 }, conceded: { games: 41, wins: 9 } },
+    { element: "HEXTECH", taken: { games: 33, wins: 27 }, conceded: null },
+  ],
 });
 
 export const sampleSynergies = (): ChampionSynergies => ({

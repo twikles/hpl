@@ -6,9 +6,9 @@
 //! server...); a `400` (a filter the server does not know) is a `Server` error.
 
 use hpl_shared::{
-    Bracket, ChampionDetails, ChampionRotation, ChampionStats, ChampionSynergies, ChampionTrend,
-    CountersResponse, DuoResponse, HomeResponse, LadderResponse, LiveDetails, LiveGame,
-    MatchupsResponse, PatchChanges, ProfileErrorKind, RankAverages, Role, SeasonImport,
+    Bracket, ChampionDetails, ChampionRotation, ChampionSouls, ChampionStats, ChampionSynergies,
+    ChampionTrend, CountersResponse, DuoResponse, HomeResponse, LadderResponse, LiveDetails,
+    LiveGame, MatchupsResponse, PatchChanges, ProfileErrorKind, RankAverages, Role, SeasonImport,
     SeasonStats, Settings, Tier, TierListResponse, API_KEY_HEADER,
 };
 use serde::de::DeserializeOwned;
@@ -274,7 +274,9 @@ impl MetaClient {
         max: Option<&str>,
         patch: Option<&str>,
         off_meta: bool,
+        days: Option<u32>,
     ) -> Result<TierListResponse, ProfileErrorKind> {
+        let days = days.map(|d| d.to_string());
         self.get(
             &["v1", "tierlist"],
             &[
@@ -283,6 +285,7 @@ impl MetaClient {
                 ("max", max),
                 ("patch", patch),
                 ("offmeta", off_meta.then_some("1")),
+                ("days", days.as_deref()),
             ],
         )
         .await
@@ -350,6 +353,23 @@ impl MetaClient {
         let id = champion_id.to_string();
         self.get(
             &["v1", "champion", &id, "details"],
+            &[("role", role), ("tier", tier), ("max", max)],
+        )
+        .await
+    }
+
+    /// A champion's wins by dragon soul (`GET /v1/champion/{id}/souls`).
+    pub async fn champion_souls(
+        &self,
+        champion_id: u32,
+        role: Option<&str>,
+        tier: Option<&str>,
+        max: Option<&str>,
+    ) -> Result<ChampionSouls, ProfileErrorKind> {
+        champion_filters(champion_id, role, tier, max)?;
+        let id = champion_id.to_string();
+        self.get(
+            &["v1", "champion", &id, "souls"],
             &[("role", role), ("tier", tier), ("max", max)],
         )
         .await

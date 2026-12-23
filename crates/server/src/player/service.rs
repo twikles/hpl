@@ -237,9 +237,10 @@ impl<R: PlayerApi + TimelineApi> PlayerService<R> {
         if let Some(stored) = blocking(&self.repo, move |r| r.match_timeline(&id)).await? {
             return stored.ok_or(PlayerError::NotFound);
         }
-        // Only an absence is remembered: a 429 or a 5xx is asked again.
+        // Only an absence (404) is remembered: a 429, a 5xx or a body that
+        // cannot be read is asked again.
         let timeline = match self.riot.match_timeline(match_id).await {
-            Ok(body) => parse_timeline(&body, &summary),
+            Ok(body) => Some(parse_timeline(&body, &summary).ok_or(PlayerError::NotFound)?),
             Err(RiotError::Http { status: 404, .. }) => None,
             Err(e) => return Err(e.into()),
         };
@@ -589,6 +590,7 @@ mod tests {
         accounts: HashMap<String, Account>,
         ranked: Vec<RankedEntryDto>,
         timeline_err: Option<u16>,
+        timeline_unreadable: bool,
         ranked_err: Option<u16>,
         ids: Vec<String>,
         matches: HashMap<String, Value>,
@@ -687,6 +689,7 @@ mod tests {
                 s.log.push(format!("timeline {id}"));
                 match s.timeline_err {
                     Some(c) => Err(err(c)),
+                    None if s.timeline_unreadable => Ok(json!({})),
                     None => Ok(json!({"info": {"frames": []}})),
                 }
             })
@@ -706,6 +709,21 @@ mod tests {
         assert_eq!(a.unwrap(), b.unwrap());
         svc.timeline("M1").await.unwrap();
         assert_eq!(fake.count("timeline "), 1);
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn an_unreadable_timeline_is_asked_again() {
+        let (fake, repo, svc) = setup();
+        repo.put_match_summary(&parse_match(&body("M1", (1, "Annie"), true)).unwrap())
+            .unwrap();
+        fake.with(|s| s.timeline_unreadable = true);
+        assert!(matches!(
+            svc.timeline("M1").await,
+            Err(PlayerError::NotFound)
+        ));
+        fake.with(|s| s.timeline_unreadable = false);
+        assert!(svc.timeline("M1").await.is_ok());
+        assert_eq!(fake.count("timeline "), 2);
     }
 
     #[tokio::test(start_paused = true)]
