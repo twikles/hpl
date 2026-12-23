@@ -40,6 +40,8 @@ export interface CoreBridge {
   onOverlayEditing(cb: (editing: boolean) => void): () => void;
   /** Depuis la fenêtre de déplacement, au clic : elle suit la souris. */
   dragOverlay(): Promise<void>;
+  /** `null` sans client League. */
+  getGameFullscreen(): Promise<boolean | null>;
   /** Remet l'overlay au bord droit de l'écran. */
   resetOverlayPosition(): Promise<void>;
   /**
@@ -101,6 +103,7 @@ export const coreBridge: CoreBridge = {
   setOverlayEditing: (editing) => invoke<boolean>("set_overlay_editing", { editing }),
   onOverlayEditing: (cb) => subscribe<boolean>("hpl://overlay-editing", cb),
   dragOverlay: () => invoke<void>("drag_overlay"),
+  getGameFullscreen: () => invoke<boolean | null>("get_game_fullscreen"),
   resetOverlayPosition: () => invoke<void>("reset_overlay_position"),
   importInvite: (link, confirmed) => invoke<InviteResult>("import_invite", { link, confirmed }),
   getVersion: () => getVersion(),

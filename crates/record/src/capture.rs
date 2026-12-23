@@ -8,13 +8,20 @@
 
 use std::panic::{catch_unwind, AssertUnwindSafe};
 use std::path::{Path, PathBuf};
-use std::sync::atomic::{AtomicBool, Ordering};
-use std::sync::Arc;
+use std::sync::atomic::{AtomicBool, AtomicU32, Ordering};
+use std::sync::{Arc, Mutex, TryLockError};
 use std::thread::JoinHandle;
+use std::time::{Duration, Instant};
 
 use windows::core::HSTRING;
+use windows::Foundation::TimeSpan;
+use windows::Media::Editing::{MediaClip, MediaComposition};
+use windows::Media::Transcoding::TranscodeFailureReason;
+use windows::Storage::{CreationCollisionOption, StorageFile, StorageFolder};
 use windows::Win32::Storage::FileSystem::GetDiskFreeSpaceExW;
+use windows::Win32::System::Diagnostics::Debug::MessageBeep;
 use windows::Win32::System::SystemInformation::GetLocalTime;
+use windows::Win32::UI::WindowsAndMessaging::MB_OK;
 use windows_capture::capture::{CaptureControl, Context, GraphicsCaptureApiHandler};
 use windows_capture::encoder::{
     AudioSettingsBuilder, ContainerSettingsBuilder, VideoEncoder, VideoSettingsBuilder,
@@ -28,7 +35,10 @@ use windows_capture::settings::{
 };
 use windows_capture::window::Window;
 
-use crate::{even, file_name, new_segment, Stamp, Throttle, BITRATE, FRAMES_PER_SECOND};
+use crate::{
+    buffer_files, clip_cut, clip_name, even, file_name, mark_line, marks_name, new_segment,
+    Options, Stamp, Throttle, BUFFER_DIR, CLIP_SEGMENT, SEGMENT,
+};
 
 const GAME_WINDOW: &str = "League of Legends (TM) Client";
 
@@ -58,7 +68,56 @@ fn now() -> Stamp {
     }
 }
 
+/// The files of one capture, shared between it and the clip saver.
+#[derive(Default)]
+struct Files {
+    /// Finalised ones, oldest first.
+    done: Mutex<Vec<PathBuf>>,
+    closed: AtomicU32,
+    /// Held while a clip is being made: nothing is deleted meanwhile.
+    composing: Mutex<()>,
+    /// Asks the capture to end the current file now.
+    cut: AtomicBool,
+}
+
+impl Files {
+    fn done(&self) -> std::sync::MutexGuard<'_, Vec<PathBuf>> {
+        self.done.lock().unwrap_or_else(|e| e.into_inner())
+    }
+
+    /// Deletes buffer files beyond `keep`, unless a clip is reading them.
+    fn prune(&self, keep: usize) {
+        let _free = match self.composing.try_lock() {
+            Ok(guard) => guard,
+            Err(TryLockError::Poisoned(e)) => e.into_inner(),
+            Err(TryLockError::WouldBlock) => return,
+        };
+        let mut done = self.done();
+        while done.len() > keep {
+            let old = done.remove(0);
+            if let Err(e) = std::fs::remove_file(&old) {
+                tracing::debug!("tampon non effacé : {e}");
+            }
+        }
+    }
+}
+
+/// Empties the buffer folder of HPL's own files.
+fn clear_buffer(dir: &Path) {
+    let Ok(entries) = std::fs::read_dir(dir.join(BUFFER_DIR)) else {
+        return;
+    };
+    for entry in entries.filter_map(Result::ok) {
+        let name = entry.file_name();
+        if name.to_string_lossy().starts_with("HPL_") {
+            let _ = std::fs::remove_file(entry.path());
+        }
+    }
+}
+
 struct Flags {
+    options: Options,
+    files: Arc<Files>,
     dir: PathBuf,
     stamp: Stamp,
     dead: Arc<AtomicBool>,
@@ -66,6 +125,7 @@ struct Flags {
 }
 
 struct Segment {
+    path: PathBuf,
     encoder: VideoEncoder,
     start: i64,
     size: (u32, u32),
@@ -83,6 +143,9 @@ struct Handler {
 impl Handler {
     fn push(&mut self, frame: &Frame) -> Result<(), Error> {
         let ticks = frame.timestamp()?.Duration;
+        if self.flags.files.cut.swap(false, Ordering::SeqCst) {
+            self.close_segment();
+        }
         if !self.throttle.accept(ticks) {
             return Ok(());
         }
@@ -90,7 +153,7 @@ impl Handler {
         if self
             .segment
             .as_ref()
-            .is_some_and(|s| new_segment(ticks - s.start, size, s.size))
+            .is_some_and(|s| new_segment(ticks - s.start, self.length(), size, s.size))
         {
             self.close_segment();
         }
@@ -103,11 +166,27 @@ impl Handler {
         Ok(())
     }
 
+    fn length(&self) -> Duration {
+        if self.flags.options.clips_only {
+            CLIP_SEGMENT
+        } else {
+            SEGMENT
+        }
+    }
+
+    fn folder(&self) -> PathBuf {
+        if self.flags.options.clips_only {
+            self.flags.dir.join(BUFFER_DIR)
+        } else {
+            self.flags.dir.clone()
+        }
+    }
+
     fn open(&mut self, start: i64, size: (u32, u32)) -> Result<Segment, Error> {
         // The encoder truncates an existing file: never reuse a name.
         let path = loop {
             self.part += 1;
-            let path = self.flags.dir.join(file_name(self.flags.stamp, self.part));
+            let path = self.folder().join(file_name(self.flags.stamp, self.part));
             if !path.exists() {
                 break path;
             }
@@ -115,13 +194,14 @@ impl Handler {
         let encoder = VideoEncoder::new(
             VideoSettingsBuilder::new(size.0, size.1)
                 .sub_type(VideoSettingsSubType::H264)
-                .bitrate(BITRATE)
-                .frame_rate(FRAMES_PER_SECOND),
+                .bitrate(self.flags.options.quality.bitrate)
+                .frame_rate(self.flags.options.quality.fps),
             AudioSettingsBuilder::default().disabled(true),
             ContainerSettingsBuilder::default(),
-            path,
+            &path,
         )?;
         Ok(Segment {
+            path,
             encoder,
             start,
             size,
@@ -132,9 +212,21 @@ impl Handler {
     fn close_segment(&mut self) {
         self.closing.retain(|t| !t.is_finished());
         if let Some(segment) = self.segment.take() {
+            let files = self.flags.files.clone();
+            let options = self.flags.options;
             self.closing.push(std::thread::spawn(move || {
-                if let Err(e) = segment.encoder.finish() {
-                    tracing::warn!("enregistrement non finalisé : {e}");
+                match segment.encoder.finish() {
+                    Ok(()) => {
+                        let mut done = files.done();
+                        done.push(segment.path);
+                        // Names carry the part number: order of recording.
+                        done.sort();
+                    }
+                    Err(e) => tracing::warn!("enregistrement non finalisé : {e}"),
+                }
+                files.closed.fetch_add(1, Ordering::SeqCst);
+                if options.clips_only {
+                    files.prune(buffer_files(options.clip_minutes));
                 }
             }));
         }
@@ -147,6 +239,15 @@ impl Handler {
                 tracing::warn!("finalisation d'un enregistrement interrompue");
             }
         }
+        if self.flags.options.clips_only {
+            let _free = self
+                .flags
+                .files
+                .composing
+                .lock()
+                .unwrap_or_else(|e| e.into_inner());
+            clear_buffer(&self.flags.dir);
+        }
     }
 }
 
@@ -156,8 +257,8 @@ impl GraphicsCaptureApiHandler for Handler {
 
     fn new(ctx: Context<Flags>) -> Result<Self, Error> {
         Ok(Self {
+            throttle: Throttle::new(ctx.flags.options.quality.fps),
             flags: ctx.flags,
-            throttle: Throttle::default(),
             segment: None,
             part: 0,
             closing: Vec::new(),
@@ -195,8 +296,98 @@ impl GraphicsCaptureApiHandler for Handler {
     }
 }
 
+/// Clips and marks of a running capture, usable without holding it.
+#[derive(Clone)]
+pub struct Clipper {
+    files: Arc<Files>,
+    dir: PathBuf,
+    stamp: Stamp,
+    started: Instant,
+    minutes: u32,
+    clips: Arc<AtomicU32>,
+}
+
+impl Clipper {
+    /// Ends the current file and joins the last minutes into a new one.
+    /// Blocks for as long as Windows takes to write it.
+    pub fn save_clip(&self) -> Result<PathBuf, String> {
+        let _busy = self
+            .files
+            .composing
+            .lock()
+            .unwrap_or_else(|e| e.into_inner());
+        let before = self.files.closed.load(Ordering::SeqCst);
+        self.files.cut.store(true, Ordering::SeqCst);
+        let asked = Instant::now();
+        while self.files.closed.load(Ordering::SeqCst) == before {
+            if asked.elapsed() > Duration::from_secs(15) {
+                return Err("le fichier en cours n'a pas pu être fermé".to_string());
+            }
+            std::thread::sleep(Duration::from_millis(100));
+        }
+        let parts = self.files.done().clone();
+        let n = self.clips.fetch_add(1, Ordering::SeqCst) + 1;
+        let name = clip_name(self.stamp, n);
+        let wanted = i64::from(self.minutes) * 60 * 10_000_000;
+        if let Err(e) = compose(&parts, wanted, &self.dir, &name) {
+            // The half written file is the one just created here.
+            let out = self.dir.join(&name);
+            if std::fs::metadata(&out).is_ok_and(|m| m.len() == 0) {
+                let _ = std::fs::remove_file(out);
+            }
+            return Err(e.to_string());
+        }
+        beep();
+        Ok(self.dir.join(name))
+    }
+
+    /// Writes the time of this moment next to the recording.
+    pub fn mark(&self) -> std::io::Result<()> {
+        use std::io::Write;
+        let mut file = std::fs::OpenOptions::new()
+            .create(true)
+            .append(true)
+            .open(self.dir.join(marks_name(self.stamp)))?;
+        file.write_all(mark_line(self.started.elapsed().as_secs()).as_bytes())?;
+        beep();
+        Ok(())
+    }
+}
+
+fn beep() {
+    // SAFETY: a system sound, no pointer involved.
+    let _ = unsafe { MessageBeep(MB_OK) };
+}
+
+fn compose(parts: &[PathBuf], wanted: i64, dir: &Path, name: &str) -> Result<(), Error> {
+    let mut clips = Vec::new();
+    let mut durations = Vec::new();
+    for part in parts {
+        let file = StorageFile::GetFileFromPathAsync(&HSTRING::from(part.as_os_str()))?.join()?;
+        let clip = MediaClip::CreateFromFileAsync(&file)?.join()?;
+        durations.push(clip.OriginalDuration()?.Duration);
+        clips.push(clip);
+    }
+    let (first, trim) = clip_cut(&durations, wanted).ok_or("rien à enregistrer")?;
+    clips[first].SetTrimTimeFromStart(TimeSpan { Duration: trim })?;
+    let composition = MediaComposition::new()?;
+    for clip in &clips[first..] {
+        composition.Clips()?.Append(clip)?;
+    }
+    let folder = StorageFolder::GetFolderFromPathAsync(&HSTRING::from(dir.as_os_str()))?.join()?;
+    let out = folder
+        .CreateFileAsync(&HSTRING::from(name), CreationCollisionOption::FailIfExists)?
+        .join()?;
+    let result = composition.RenderToFileAsync(&out)?.join()?;
+    if result != TranscodeFailureReason::None {
+        return Err(format!("Windows n'a pas écrit le clip ({})", result.0).into());
+    }
+    Ok(())
+}
+
 /// A running capture, on its own thread.
 pub struct Recorder {
+    clipper: Clipper,
     control: Option<CaptureControl<Handler, Error>>,
     dead: Arc<AtomicBool>,
     broken: Arc<AtomicBool>,
@@ -210,14 +401,30 @@ const _: fn() = || {
 
 impl Recorder {
     /// Records the game window into `dir`. Fails while there is no such window.
-    pub fn start(dir: &Path) -> Result<Recorder, String> {
+    pub fn start(dir: &Path, options: Options) -> Result<Recorder, String> {
         std::fs::create_dir_all(dir).map_err(|e| e.to_string())?;
+        if options.clips_only {
+            std::fs::create_dir_all(dir.join(BUFFER_DIR)).map_err(|e| e.to_string())?;
+        }
+        clear_buffer(dir);
         let dead = Arc::new(AtomicBool::new(false));
         let broken = Arc::new(AtomicBool::new(false));
+        let files = Arc::new(Files::default());
+        let stamp = now();
+        let clipper = Clipper {
+            files: files.clone(),
+            dir: dir.to_path_buf(),
+            stamp,
+            started: Instant::now(),
+            minutes: options.clip_minutes,
+            clips: Default::default(),
+        };
         let flags = Flags {
+            options,
+            files,
             broken: broken.clone(),
             dir: dir.to_path_buf(),
-            stamp: now(),
+            stamp,
             dead: dead.clone(),
         };
         let started = catch_unwind(AssertUnwindSafe(move || {
@@ -238,6 +445,7 @@ impl Recorder {
         }));
         match started {
             Ok(Ok(control)) => Ok(Recorder {
+                clipper,
                 control: Some(control),
                 dead,
                 broken,
@@ -245,6 +453,10 @@ impl Recorder {
             Ok(Err(e)) => Err(e),
             Err(_) => Err("panique au démarrage de la capture".to_string()),
         }
+    }
+
+    pub fn clipper(&self) -> Option<Clipper> {
+        Some(self.clipper.clone())
     }
 
     pub fn alive(&self) -> bool {

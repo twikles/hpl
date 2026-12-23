@@ -19,6 +19,8 @@ use crate::tierlist::{ban_suggestions, compute, compute_with_off_meta, promote_s
 
 /// Fewest games for a pair to show up as off-meta.
 const OFF_META_MIN: u32 = 10;
+/// Most pairs one `only=` may ask.
+const ONLY_MAX: usize = 5;
 /// Longest duo list returned.
 const DUO_MAX: usize = 100;
 
@@ -93,13 +95,27 @@ async fn duo(
     }
     let range = parse_range(&q)?;
     let wanted = q.get("patch").cloned();
+    // `only=103-64,…`: these pairs, wherever they stand in the list.
+    let only = match q.get("only") {
+        None => Vec::new(),
+        Some(list) => list
+            .split(',')
+            .map(|pair| {
+                let (a, b) = pair.split_once('-')?;
+                let id = |s: &str| s.parse::<u32>().ok().filter(|&id| id != 0);
+                Some((id(a)?, id(b)?))
+            })
+            .collect::<Option<Vec<_>>>()
+            .filter(|pairs| pairs.len() <= ONLY_MAX)
+            .ok_or_else(bad)?,
+    };
     let current = deps
         .ddragon
         .current_patch()
         .await
         .ok()
         .filter(|p| !p.is_empty());
-    let key = format!("{current:?}|{wanted:?}|{first:?}|{second:?}|{range:?}");
+    let key = format!("{current:?}|{wanted:?}|{first:?}|{second:?}|{range:?}|{only:?}");
     let repo = deps.repo.clone();
     let min_games = u64::from(deps.cfg.min_games);
     let compute = move || {
@@ -123,6 +139,7 @@ async fn duo(
             .duo_counts(&patch, first, second, range)?
             .into_iter()
             .filter(|p| p.games >= crate::matchups::MIN_PAIR_GAMES)
+            .filter(|p| only.is_empty() || only.contains(&(p.first, p.second)))
             .filter_map(|p| {
                 let win_rate = p.wins as f64 / p.games as f64;
                 let base = (a.get(&p.first)? + b.get(&p.second)?) / 2.0;

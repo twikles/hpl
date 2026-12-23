@@ -87,3 +87,20 @@ describe("enregistrement des parties", () => {
     expect(screen.getAllByText(/^HPL_\d+\.mp4$/)).toHaveLength(10);
   });
 });
+
+describe("clips et qualité", () => {
+  it("clips seulement, durée et qualité s'enregistrent ; les raccourcis sont dits", async () => {
+    const bridge = await open();
+    expect(text()).toContain("Ctrl+F10");
+    expect(text()).toContain("Ctrl+F9");
+    fireEvent.click(screen.getByRole("switch", { name: "Ne garder que des clips" }));
+    await waitFor(() => expect(bridge.setSettings).toHaveBeenLastCalledWith(expect.objectContaining({ recordingClipsOnly: true })));
+    fireEvent.click(screen.getByRole("combobox", { name: "Durée d'un clip" }));
+    expect(screen.getByRole("option", { name: "2 min" }).getAttribute("aria-selected")).toBe("true");
+    fireEvent.click(screen.getByRole("option", { name: "5 min" }));
+    await waitFor(() => expect(bridge.setSettings).toHaveBeenLastCalledWith(expect.objectContaining({ recordingClipMinutes: 5 })));
+    fireEvent.click(screen.getByRole("combobox", { name: "Qualité" }));
+    fireEvent.click(screen.getByRole("option", { name: /^Fluide/ }));
+    await waitFor(() => expect(bridge.setSettings).toHaveBeenLastCalledWith(expect.objectContaining({ recordingQuality: 2 })));
+  });
+});

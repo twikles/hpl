@@ -33,6 +33,7 @@ pub async fn get_studio(
     role: Option<String>,
     tier: Option<String>,
     max: Option<String>,
+    patch: Option<String>,
 ) -> Result<StudioResponse, ProfileErrorKind> {
     core.meta
         .studio(
@@ -41,6 +42,7 @@ pub async fn get_studio(
             role.as_deref(),
             tier.as_deref(),
             max.as_deref(),
+            patch.as_deref(),
         )
         .await
 }
@@ -396,6 +398,21 @@ pub async fn get_duo(
             max.as_deref(),
             patch.as_deref(),
         )
+        .await
+}
+
+/// Synergie de paires précises de deux voies alliées (écran de sélection).
+#[tauri::command]
+pub async fn get_duo_pairs(
+    core: State<'_, Core>,
+    first: String,
+    second: String,
+    pairs: Vec<(u32, u32)>,
+    tier: Option<String>,
+    max: Option<String>,
+) -> Result<DuoResponse, ProfileErrorKind> {
+    core.meta
+        .duo_pairs(&first, &second, &pairs, tier.as_deref(), max.as_deref())
         .await
 }
 

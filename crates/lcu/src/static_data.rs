@@ -527,16 +527,7 @@ impl StaticData {
                 .rune_icons
                 .iter()
                 .map(|(id, path)| (*id, format!("{IMAGE_BASE}/cdn/img/{path}")))
-                // Nothing before Data Dragon is loaded, like the other icons.
-                .chain(
-                    SHARD_ICONS
-                        .iter()
-                        .filter(|_| !version.is_empty())
-                        .map(|(id, name)| {
-                            let path = format!("perk-images/StatMods/StatMods{name}Icon.png");
-                            (*id, format!("{IMAGE_BASE}/cdn/img/{path}"))
-                        }),
-                )
+                .chain(self.shard_icons())
                 .collect(),
             rune_trees: self.rune_trees.clone(),
             item_gold: self.item_gold.clone(),
@@ -546,6 +537,18 @@ impl StaticData {
 
     /// Names and image URLs for the champion and, when given, for every rune /
     /// item / spell of the build (ids without a known name or icon are left out).
+    /// The stat shard images; none before Data Dragon is loaded, like the
+    /// other icons.
+    pub(crate) fn shard_icons(&self) -> impl Iterator<Item = (u32, String)> + '_ {
+        SHARD_ICONS
+            .iter()
+            .filter(|_| !self.version.is_empty())
+            .map(|(id, name)| {
+                let path = format!("perk-images/StatMods/StatMods{name}Icon.png");
+                (*id, format!("{IMAGE_BASE}/cdn/img/{path}"))
+            })
+    }
+
     pub fn labels_for(&self, champion_id: u32, stats: Option<&ChampionStats>) -> Labels {
         let version = &self.version;
         let champion = self.champions.get(&champion_id);

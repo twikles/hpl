@@ -14,6 +14,9 @@ use crate::crawler::extract::duration_s;
 
 /// Summoner spell id of Flash.
 const FLASH: u64 = 4;
+/// Summoner spell ids of Ghost and Cleanse.
+const GHOST: u64 = 6;
+const CLEANSE: u64 = 1;
 /// Shorter games are remakes: they count for nothing.
 const MIN_DURATION_S: u32 = 300;
 /// « Early » and « late » games, by their length.
@@ -37,6 +40,8 @@ const PINGS: [&str; 8] = [
 pub struct PlayerFigures {
     pub champion_id: u32,
     pub role: Role,
+    /// Blue side (team 100); `None` when the game does not say.
+    pub blue: Option<bool>,
     pub values: Vec<(StudioMetric, u64)>,
 }
 
@@ -74,6 +79,18 @@ fn values(p: &Value, duration: u32, at_15: Option<&Value>) -> Vec<(StudioMetric,
         (Some(FLASH), Some(_)) => Some(true),
         (Some(_), Some(FLASH)) => Some(false),
         _ => None,
+    };
+    // A surrendered game (not the early one of a remake).
+    let surrendered = p["gameEndedInSurrender"]
+        .as_bool()
+        .map(|s| s && p["gameEndedInEarlySurrender"].as_bool() != Some(true));
+    let ghost_cleanse = n("summoner1Id")
+        .zip(n("summoner2Id"))
+        .map(|(a, b)| u64::from((a.min(b), a.max(b)) == (CLEANSE, GHOST)));
+    let surrender = |won: bool| {
+        surrendered
+            .zip(win)
+            .map(|(s, w)| u64::from(s && (w == 1) == won))
     };
     let frame = at_15.zip(n("participantId")).map(|(f, pid)| {
         let of = &f["participantFrames"][pid.to_string()];
@@ -119,6 +136,12 @@ fn values(p: &Value, duration: u32, at_15: Option<&Value>) -> Vec<(StudioMetric,
         (Cs15, cs_15),
         (Gold15, gold_15),
         (Xp15, xp_15),
+        (ObjectivesStolen, n("objectivesStolen")),
+        (VoidGrubs, c("voidMonsterKill")),
+        (Heralds, c("riftHeraldTakedowns")),
+        (GhostCleanse, ghost_cleanse),
+        (SurrenderWin, surrender(true)),
+        (SurrenderLoss, surrender(false)),
     ]
     .into_iter()
     .filter_map(|(metric, value)| Some((metric, value?)))
@@ -143,6 +166,11 @@ pub fn figures(m: &Value, timeline: &Value) -> GameFigures {
             Some(PlayerFigures {
                 champion_id: u32::try_from(p["championId"].as_u64()?).ok()?,
                 role: Role::from_team_position(p["teamPosition"].as_str()?)?,
+                blue: match p["teamId"].as_u64() {
+                    Some(100) => Some(true),
+                    Some(200) => Some(false),
+                    _ => None,
+                },
                 values: values(p, duration_s, at_15),
             })
         })

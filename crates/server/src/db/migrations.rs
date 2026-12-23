@@ -36,6 +36,7 @@ const MIGRATIONS: &[Migration] = &[
     v15_apex_games,
     v16_modes,
     v17_pros,
+    v18_studio_sides,
 ];
 
 /// Latest schema version.
@@ -572,6 +573,24 @@ fn v17_pros(conn: &Connection) -> Result<()> {
     Ok(())
 }
 
+/// Side split of the Data Studio sums. `sided_*` counts the games added since
+/// the columns exist (earlier ones have no side kept), `blue_*` those of the
+/// blue side. Columns with a default: a v17 binary still writes and reads.
+fn v18_studio_sides(conn: &Connection) -> Result<()> {
+    for column in ["sided_games", "sided_total", "blue_games", "blue_total"] {
+        if !has_column(conn, "studio_sums", column)? {
+            conn.execute_batch(&format!(
+                "ALTER TABLE studio_sums ADD COLUMN {column} INTEGER NOT NULL DEFAULT 0"
+            ))?;
+        }
+    }
+    conn.execute_batch(
+        "DELETE FROM schema_compat;
+         INSERT INTO schema_compat VALUES(18, 7);",
+    )?;
+    Ok(())
+}
+
 /// Takes the database back to before version 10 (tests).
 #[cfg(test)]
 pub(super) fn drop_totals(conn: &Connection) {
@@ -1042,7 +1061,7 @@ mod tests {
                 Ok((r.get(0)?, r.get(1)?))
             })
             .unwrap();
-        assert_eq!(declared, (17, 7));
+        assert_eq!(declared, (18, 7));
         // Anything older is still refused.
         assert!(run_with(&mut conn, &MIGRATIONS[..6]).is_err());
     }

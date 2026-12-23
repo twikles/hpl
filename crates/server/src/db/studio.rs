@@ -15,6 +15,11 @@ pub struct StudioSum {
     pub games: u64,
     pub total: u64,
     pub seconds: u64,
+    /// Games whose side is kept, and among them those of the blue side.
+    pub sided_games: u64,
+    pub sided_total: u64,
+    pub blue_games: u64,
+    pub blue_total: u64,
 }
 
 /// Ajoute une partie, dans la transaction qui l'enregistre.
@@ -26,11 +31,17 @@ pub(super) fn add_figures(
     game: &GameFigures,
 ) -> Result<()> {
     let mut sum = conn.prepare_cached(
-        "INSERT INTO studio_sums(metric, patch, role, tier_rank, champion_id, games, total, seconds)
-         VALUES(?1, ?2, ?3, ?4, ?5, 1, ?6, ?7)
+        "INSERT INTO studio_sums(metric, patch, role, tier_rank, champion_id, games, total, seconds,
+           sided_games, sided_total, blue_games, blue_total)
+         VALUES(?1, ?2, ?3, ?4, ?5, 1, ?6, ?7,
+           ?8 IS NOT NULL, iif(?8 IS NULL, 0, ?6), ifnull(?8, 0), iif(?8, ?6, 0))
          ON CONFLICT(metric, patch, role, tier_rank, champion_id) DO UPDATE SET
            games = games + 1, total = total + excluded.total,
-           seconds = seconds + excluded.seconds",
+           seconds = seconds + excluded.seconds,
+           sided_games = sided_games + excluded.sided_games,
+           sided_total = sided_total + excluded.sided_total,
+           blue_games = blue_games + excluded.blue_games,
+           blue_total = blue_total + excluded.blue_total",
     )?;
     let mut since = conn.prepare_cached(
         "INSERT INTO studio_since(patch, metric, first_ms) VALUES(?1, ?2, ?3)
@@ -47,6 +58,7 @@ pub(super) fn add_figures(
                 player.champion_id,
                 i64::try_from(value).unwrap_or(i64::MAX),
                 game.duration_s,
+                player.blue,
             ])?;
             // A game without its date does not move the start date.
             if created > 0 && !seen.contains(&metric) {
@@ -133,7 +145,8 @@ impl Repo {
         };
         let conn = self.read();
         let mut st = conn.prepare_cached(&format!(
-            "SELECT {key}, SUM(games), SUM(total), SUM(seconds) FROM studio_sums
+            "SELECT {key}, SUM(games), SUM(total), SUM(seconds), SUM(sided_games),
+                    SUM(sided_total), SUM(blue_games), SUM(blue_total) FROM studio_sums
              WHERE metric = ?1 AND patch = ?2 AND tier_rank BETWEEN ?3 AND ?4
                AND (?5 IS NULL OR role = ?5)
              GROUP BY 1 ORDER BY 1"
@@ -147,6 +160,10 @@ impl Repo {
                         games: r.get::<_, i64>(1)?.max(0) as u64,
                         total: r.get::<_, i64>(2)?.max(0) as u64,
                         seconds: r.get::<_, i64>(3)?.max(0) as u64,
+                        sided_games: r.get::<_, i64>(4)?.max(0) as u64,
+                        sided_total: r.get::<_, i64>(5)?.max(0) as u64,
+                        blue_games: r.get::<_, i64>(6)?.max(0) as u64,
+                        blue_total: r.get::<_, i64>(7)?.max(0) as u64,
                     })
                 },
             )?
@@ -181,6 +198,7 @@ mod tests {
             players: vec![PlayerFigures {
                 champion_id,
                 role: Role::Mid,
+                blue: None,
                 values: values.to_vec(),
             }],
         }
@@ -192,6 +210,10 @@ mod tests {
             games,
             total,
             seconds,
+            sided_games: 0,
+            sided_total: 0,
+            blue_games: 0,
+            blue_total: 0,
         }
     }
 

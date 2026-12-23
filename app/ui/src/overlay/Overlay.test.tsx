@@ -54,3 +54,20 @@ test("les effets d'objectifs disent l'équipe et le temps restant", () => {
   expect(screen.getByText("Ahri : a l'effet")).toBeTruthy();
   expect(screen.getByText("Zed : sans effet")).toBeTruthy();
 });
+
+const tile = (id: number, name: string) => ({ id, name, icon: "", gold: 0 });
+
+test("panneau détaillé : runes, sorts et ordre des compétences, sur fond choisi", () => {
+  const { container } = render(
+    <OverlayPanel state={{ ...state, runes: [tile(8112, "Électrocution")], spells: [tile(4, "Saut éclair")], skillOrder: ["Q", "E", "W"], skillPath: ["Q", "W", "E"], solid: true }} />,
+  );
+  expect(screen.getByRole("region", { name: "Runes" })).toHaveTextContent("Électrocution");
+  expect(screen.getByRole("region", { name: "Sorts d'invocateur" })).toHaveTextContent("Saut éclair");
+  expect(screen.getByRole("region", { name: "Ordre des compétences" })).toHaveTextContent("Q > E > W");
+  expect(container.querySelector("main")).toHaveClass("ov-solid");
+});
+
+test("déverrouillé : le panneau dit comment le reverrouiller", () => {
+  render(<OverlayPanel state={{ ...state, unlocked: true }} />);
+  expect(screen.getByText(/Alt\+B pour verrouiller/)).toBeTruthy();
+});

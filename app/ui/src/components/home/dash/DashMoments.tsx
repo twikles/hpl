@@ -5,7 +5,7 @@ import { championImage, championName, duration, queueName, since } from "../../.
 import GameIcon from "../../GameIcon";
 import type { Moment, MomentKind } from "../../profile/dashboard-format";
 import Art from "./Art";
-import { splashOf } from "./dash-data";
+import { centeredOf } from "./dash-data";
 
 const KIND: Record<MomentKind, TKey> = {
   penta: "dash.moment.penta",
@@ -32,7 +32,7 @@ export default function DashMoments({ moments, matches, loading, catalog, onAll 
     <section className={`dbox dmoments${rest.length === 0 ? " solo" : ""}`} aria-label={t("dash.moments")}>
       {first ? (
         <div className="dmoment-big">
-          <Art className="dbox-art" src={splashOf(catalog, first.championId, first.championName)} />
+          <Art className="dbox-art" src={centeredOf(catalog, first.championId, first.championName)} />
           <span className={`dmoment-res ${first.win ? "win" : "loss"}`}>{t(first.win ? "home.res.win" : "home.res.loss")}</span>
           {length !== undefined && <span className="dmoment-time">{duration(length)}</span>}
           <span className="dmoment-line">

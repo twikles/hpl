@@ -6,12 +6,15 @@
 //! partie n'est jamais cliquable.
 
 use crate::{settings, CommandError, Core};
-use hpl_lcu::overlay_layout::{game_running, panel_area, scale_percent, snapped, Area};
+use hpl_lcu::overlay_layout::{
+    exclusive_fullscreen, game_running, panel_area, scale_percent, snapped, with_details, Area,
+};
 use hpl_lcu::{
-    gold_matchups, overlay_state, wanted as overlay_wanted, BuffMemo, BuildMemo, LiveGameClient,
-    StatsClient, StatsSource,
+    add_details, gold_matchups, overlay_state, wanted as overlay_wanted, BuffMemo, BuildMemo,
+    LiveGameClient, StatsClient, StatsSource,
 };
 use hpl_shared::{GameflowPhase, OverlayPosition, OverlayState, Role, TierRange};
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Mutex;
 use std::time::Duration;
 use tauri::{
@@ -30,6 +33,46 @@ const EDIT_EVENT: &str = "hpl://overlay-editing";
 #[derive(Default)]
 pub struct Latest(Mutex<Option<OverlayState>>);
 
+/// Alt+B, held while the game's overlay window exists.
+#[derive(Default)]
+pub struct Lock {
+    unlocked: AtomicBool,
+    keys: Mutex<Option<hpl_record::Hotkeys>>,
+}
+
+/// Alt+B: the panel takes the mouse to be moved, or lets clicks through again
+/// (its new place is then kept).
+fn toggle_lock(app: &AppHandle) {
+    let Some(window) = app.get_webview_window(WINDOW) else {
+        return;
+    };
+    let lock = app.state::<Lock>();
+    let unlocked = !lock.unlocked.load(Ordering::SeqCst);
+    if let Err(e) = window.set_ignore_cursor_events(!unlocked) {
+        tracing::warn!("verrouillage de l'overlay : {e}");
+        return;
+    }
+    lock.unlocked.store(unlocked, Ordering::SeqCst);
+    if !unlocked {
+        if let Err(e) = keep_position(app, &window) {
+            tracing::warn!("position de l'overlay non enregistrée : {e}");
+        }
+    }
+    let view = {
+        let latest = app.state::<Latest>();
+        let mut latest = latest.0.lock().unwrap_or_else(|e| e.into_inner());
+        latest.as_mut().map(|view| {
+            view.unlocked = unlocked;
+            view.clone()
+        })
+    };
+    if let Some(view) = view {
+        if let Err(e) = app.emit_to(WINDOW, EVENT, &view) {
+            tracing::warn!("émission de {EVENT} impossible : {e}");
+        }
+    }
+}
+
 #[tauri::command]
 pub fn get_overlay(latest: tauri::State<'_, Latest>) -> Option<OverlayState> {
     latest.0.lock().unwrap_or_else(|e| e.into_inner()).clone()
@@ -47,10 +90,11 @@ fn wanted(app: &AppHandle) -> tauri::Result<(Area, f64)> {
     let screen = screen_size(app)?;
     let core = app.state::<Core>();
     let s = core.settings.read().unwrap_or_else(|e| e.into_inner());
-    Ok((
-        panel_area(screen, s.overlay_position, s.overlay_scale),
-        f64::from(scale_percent(s.overlay_scale)) / 100.0,
-    ))
+    let mut area = panel_area(screen, s.overlay_position, s.overlay_scale);
+    if s.overlay_details {
+        area = with_details(area, screen);
+    }
+    Ok((area, f64::from(scale_percent(s.overlay_scale)) / 100.0))
 }
 
 fn place(window: &WebviewWindow, area: Area, zoom: f64) -> tauri::Result<()> {
@@ -83,6 +127,10 @@ fn build(app: &AppHandle, label: &str, kind: &str, editing: bool) -> tauri::Resu
 /// Ouvre la fenêtre de la partie, ou la replace (un réglage a pu changer).
 fn open(app: &AppHandle) -> tauri::Result<()> {
     if let Some(window) = app.get_webview_window(WINDOW) {
+        // Being moved by hand: not put back under the player's mouse.
+        if app.state::<Lock>().unlocked.load(Ordering::SeqCst) {
+            return Ok(());
+        }
         let (area, zoom) = wanted(app)?;
         return place(&window, area, zoom);
     }
@@ -92,6 +140,13 @@ fn open(app: &AppHandle) -> tauri::Result<()> {
         let _ = window.destroy();
         return Err(e);
     }
+    let handle = app.clone();
+    let keys =
+        hpl_record::Hotkeys::register(hpl_record::OVERLAY_LOCK, move |_| toggle_lock(&handle));
+    *app.state::<Lock>()
+        .keys
+        .lock()
+        .unwrap_or_else(|e| e.into_inner()) = keys;
     Ok(())
 }
 
@@ -191,7 +246,8 @@ pub async fn set_overlay_editing(app: AppHandle, editing: bool) -> Result<bool, 
 /// Fait suivre la souris à la fenêtre de déplacement, et à elle seule.
 #[tauri::command]
 pub fn drag_overlay(window: WebviewWindow) {
-    if window.label() == EDIT_WINDOW {
+    let unlocked = window.state::<Lock>().unlocked.load(Ordering::SeqCst);
+    if window.label() == EDIT_WINDOW || (window.label() == WINDOW && unlocked) {
         if let Err(e) = window.start_dragging() {
             tracing::warn!("déplacement de l'overlay : {e}");
         }
@@ -213,6 +269,18 @@ pub async fn reset_overlay_position(app: AppHandle) -> Result<(), CommandError> 
     Ok(())
 }
 
+/// Le jeu est réglé en plein écran exclusif (lu dans ses réglages par le
+/// client) : l'overlay ne peut pas s'afficher. `None` sans client.
+#[tauri::command]
+pub async fn get_game_fullscreen() -> Option<bool> {
+    let creds = hpl_lcu::discover_credentials().await?;
+    let settings = hpl_lcu::LcuClient::new(&creds)
+        .get::<serde_json::Value>("/lol-game-settings/v1/game-settings")
+        .await
+        .ok()?;
+    exclusive_fullscreen(&settings)
+}
+
 /// Une partie qui démarre ferme le mode déplacement.
 fn watch_editing(app: AppHandle) {
     let mut state = app.state::<Core>().state.clone();
@@ -228,6 +296,11 @@ fn watch_editing(app: AppHandle) {
 }
 
 fn close(app: &AppHandle) {
+    let lock = app.state::<Lock>();
+    lock.unlocked.store(false, Ordering::SeqCst);
+    // Dropped outside the lock: it waits for the shortcut thread.
+    let keys = lock.keys.lock().unwrap_or_else(|e| e.into_inner()).take();
+    drop(keys);
     if let Some(window) = app.get_webview_window(WINDOW) {
         // `destroy` : pas de `CloseRequested`, réservé à la fenêtre principale.
         if let Err(e) = window.destroy() {
@@ -324,6 +397,16 @@ pub fn spawn(app: AppHandle) {
                     continue;
                 }
             }
+            let (details, solid, opacity) = {
+                let core = app.state::<Core>();
+                let s = core.settings.read().unwrap_or_else(|e| e.into_inner());
+                (s.overlay_details, s.overlay_solid, s.overlay_opacity)
+            };
+            if let (true, true, Some(stats)) = (details, wanted.build, build.stats()) {
+                add_details(&mut view, &data, stats);
+            }
+            (view.solid, view.opacity) = (solid, opacity);
+            view.unlocked = app.state::<Lock>().unlocked.load(Ordering::SeqCst);
             *app.state::<Latest>()
                 .0
                 .lock()

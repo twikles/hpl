@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import { subscribe } from "../bridge/core";
 import GameIcon from "../components/GameIcon";
+import type { Skill } from "../generated/Skill";
 import type { OverlayItem } from "../generated/OverlayItem";
 import type { OverlayObjective } from "../generated/OverlayObjective";
 import type { OverlayMatchup } from "../generated/OverlayMatchup";
@@ -84,10 +85,48 @@ function Objectives({ objectives }: { objectives: OverlayObjective[] }) {
   );
 }
 
+/** Runes et sorts, en rangée d'icônes. */
+function Row({ label, items }: { label: string; items: OverlayItem[] }) {
+  return (
+    <section aria-label={label}>
+      <ul className="ov-items">
+        {items.map((i, n) => (
+          <Tile key={n} item={i} />
+        ))}
+      </ul>
+    </section>
+  );
+}
+
+function Skills({ order, path }: { order: Skill[]; path: Skill[] }) {
+  return (
+    <section aria-label={t("overlay.skills")}>
+      <p className="ov-order">{order.join(" > ")}</p>
+      {path.length > 0 && (
+        <ol className="ov-path">
+          {path.map((s, n) => (
+            <li key={n}>{s}</li>
+          ))}
+        </ol>
+      )}
+    </section>
+  );
+}
+
+/** Fond : opaque, ou translucide à l'opacité choisie. */
+function background(state: OverlayState): React.CSSProperties | undefined {
+  if (state.solid) return undefined;
+  return state.opacity ? { background: `color-mix(in srgb, var(--bg) ${state.opacity}%, transparent)` } : undefined;
+}
+
 export function OverlayPanel({ state }: { state: OverlayState }) {
   const build = [...state.start, ...state.build];
+  const drag = () => {
+    if (state.unlocked) invoke("drag_overlay").catch((err: unknown) => console.error("drag_overlay", err));
+  };
   return (
-    <main className="ov">
+    <main className={["ov", state.solid && "ov-solid", state.unlocked && "ov-unlocked"].filter(Boolean).join(" ")} style={background(state)} onMouseDown={drag}>
+      {state.unlocked && <p className="ov-note">{t("overlay.unlocked")}</p>}
       {state.objectives && state.objectives.length > 0 && <Objectives objectives={state.objectives} />}
       {state.buildHidden ? null : build.length > 0 ? (
         <section aria-label={t("overlay.build")}>
@@ -96,6 +135,9 @@ export function OverlayPanel({ state }: { state: OverlayState }) {
       ) : (
         <p className="muted">{t("overlay.noBuild")}</p>
       )}
+      {state.spells && state.spells.length > 0 && <Row label={t("overlay.spells")} items={state.spells} />}
+      {state.runes && state.runes.length > 0 && <Row label={t("overlay.runes")} items={state.runes} />}
+      {state.skillOrder && state.skillOrder.length > 0 && <Skills order={state.skillOrder} path={state.skillPath ?? []} />}
       {state.matchups && state.matchups.length > 0 && <Gold matchups={state.matchups} />}
     </main>
   );

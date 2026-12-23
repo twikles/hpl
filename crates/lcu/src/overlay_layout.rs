@@ -6,7 +6,9 @@ use hpl_shared::{GameflowPhase, OverlayPosition};
 /// The overlay snaps to this grid, in logical pixels.
 pub const GRID: i32 = 20;
 const WIDTH: f64 = 200.0;
-const HEIGHT: f64 = 300.0;
+const HEIGHT: f64 = 440.0;
+/// Height with the detailed panel (runes, spells, skill order).
+const DETAILED_HEIGHT: f64 = 440.0;
 
 /// Position and size, in logical pixels.
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -49,6 +51,22 @@ pub fn panel_area(screen: (f64, f64), position: Option<OverlayPosition>, scale: 
         width,
         height,
     }
+}
+
+/// The same window made tall enough for the detailed panel, still on screen.
+pub fn with_details(area: Area, screen: (f64, f64)) -> Area {
+    let height = area.height * DETAILED_HEIGHT / HEIGHT;
+    Area {
+        y: inside(area.y, height, screen.1),
+        height,
+        ..area
+    }
+}
+
+/// Whether the game's settings (LCU `game-settings`) ask for the exclusive
+/// full screen, over which no window can draw. `None` when they do not say.
+pub fn exclusive_fullscreen(settings: &serde_json::Value) -> Option<bool> {
+    settings["General"]["WindowMode"].as_u64().map(|m| m == 0)
 }
 
 /// The position to save after a move: on the grid, inside the screen.
@@ -95,11 +113,11 @@ mod tests {
     fn without_a_saved_position_the_overlay_keeps_its_old_place() {
         assert_eq!(
             panel_area(SCREEN, None, 0),
-            area(1712.0, 160.0, 200.0, 300.0)
+            area(1712.0, 160.0, 200.0, 440.0)
         );
         assert_eq!(
             panel_area(SCREEN, None, 150),
-            area(1612.0, 160.0, 300.0, 450.0)
+            area(1612.0, 160.0, 300.0, 660.0)
         );
     }
 
@@ -107,12 +125,12 @@ mod tests {
     fn a_saved_position_is_kept_inside_the_screen() {
         assert_eq!(
             panel_area(SCREEN, Some(at(40, 60)), 0),
-            area(40.0, 60.0, 200.0, 300.0)
+            area(40.0, 60.0, 200.0, 440.0)
         );
         // A smaller screen than the one it was saved on.
         assert_eq!(
             panel_area((1280.0, 720.0), Some(at(1700, 900)), 0),
-            area(1080.0, 420.0, 200.0, 300.0)
+            area(1080.0, 280.0, 200.0, 440.0)
         );
         assert_eq!(panel_area(SCREEN, Some(at(-50, -5)), 0).x, 0.0);
     }
@@ -128,7 +146,7 @@ mod tests {
     #[test]
     fn a_move_snaps_to_the_grid_and_stays_on_screen() {
         assert_eq!(snapped(31.0, 49.0, SCREEN, 0), at(40, 40));
-        assert_eq!(snapped(-30.0, 2000.0, SCREEN, 0), at(0, 780));
+        assert_eq!(snapped(-30.0, 2000.0, SCREEN, 0), at(0, 640));
         assert_eq!(snapped(1915.0, 5.0, SCREEN, 0), at(1720, 0));
     }
 
@@ -149,5 +167,22 @@ mod tests {
         ] {
             assert!(!game_running(&phase), "{phase:?}");
         }
+    }
+
+    #[test]
+    fn the_detailed_panel_is_taller_and_stays_on_screen() {
+        let low = panel_area(SCREEN, Some(at(100, 780)), 100);
+        let tall = with_details(low, SCREEN);
+        assert_eq!((tall.width, tall.height), (200.0, 440.0));
+        assert_eq!((tall.x, tall.y), (100.0, 640.0));
+    }
+
+    #[test]
+    fn only_the_exclusive_full_screen_hides_the_overlay() {
+        let mode = |m: u64| serde_json::json!({"General": {"WindowMode": m}});
+        assert_eq!(exclusive_fullscreen(&mode(0)), Some(true));
+        assert_eq!(exclusive_fullscreen(&mode(1)), Some(false));
+        assert_eq!(exclusive_fullscreen(&mode(2)), Some(false));
+        assert_eq!(exclusive_fullscreen(&serde_json::json!({})), None);
     }
 }
