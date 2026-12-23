@@ -47,12 +47,10 @@ test("la fenêtre de l'overlay ne peut qu'écouter les évènements", () => {
 });
 
 test("les effets d'objectifs disent l'équipe et le temps restant", () => {
-  render(<OverlayPanel state={{ ...state, objectives: [{ kind: "baron", ally: false, remainingS: 125, players: [{ name: "Ahri", icon: "", has: true }, { name: "Zed", icon: "", has: false }] }] }} />);
+  render(<OverlayPanel state={{ ...state, objectives: [{ kind: "baron", ally: false, remainingS: 125 }] }} />);
   expect(screen.getByText("Nashor")).toBeTruthy();
   expect(screen.getByText("Ennemis")).toBeTruthy();
   expect(screen.getByText("2:05")).toBeTruthy();
-  expect(screen.getByText("Ahri : a l'effet")).toBeTruthy();
-  expect(screen.getByText("Zed : sans effet")).toBeTruthy();
 });
 
 const tile = (id: number, name: string) => ({ id, name, icon: "", gold: 0 });

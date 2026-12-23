@@ -3,16 +3,13 @@
 //! default), the item gold difference per lane, shown as an estimate. Nothing
 //! else is drawn from the running game.
 
-use std::collections::HashMap;
-
-use crate::live_game::{Death, LiveGame, LivePlayer};
+use crate::live_game::{LiveGame, LivePlayer};
 use crate::static_data::StaticData;
 use crate::stats_client::StatsError;
 use hpl_shared::{
     ChampionStats, OverlayItem, OverlayMatchup, OverlayState, Role, StatsErrorKind, TierRange,
     ROLES,
 };
-use hpl_shared::{OverlayHolder, OverlayObjective};
 
 /// What the overlay must show, each part with its own setting.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -66,65 +63,6 @@ pub fn gold_matchups(game: &LiveGame, data: &StaticData) -> Vec<OverlayMatchup> 
             })
         })
         .collect()
-}
-
-/// Who was seen dead, and when. The game does not list buffs, so a player dead
-/// when the objective fell is known only from having been seen dead then: the
-/// overlay reads the game more often than the shortest respawn lasts. A game
-/// joined after the kill cannot know it.
-#[derive(Default)]
-pub struct BuffMemo {
-    deaths: Vec<Death>,
-    time_s: f64,
-}
-
-impl BuffMemo {
-    pub fn objectives(&mut self, game: &LiveGame, data: &StaticData) -> Vec<OverlayObjective> {
-        // The clock went back: another game.
-        if game.time_s < self.time_s {
-            self.deaths.clear();
-        }
-        self.time_s = game.time_s;
-        for d in &game.dead {
-            match self
-                .deaths
-                .iter_mut()
-                .find(|k| k.name == d.name && k.since_s == d.since_s)
-            {
-                Some(known) => known.until_s = d.until_s,
-                None => self.deaths.push(d.clone()),
-            }
-        }
-        game.objectives
-            .iter()
-            .map(|o| OverlayObjective {
-                kind: o.kind,
-                ally: o.ally,
-                remaining_s: o.remaining_s,
-                players: o
-                    .team
-                    .iter()
-                    .filter_map(|h| {
-                        let id = data.champion_id_by_key(&h.champion_key)?;
-                        let dead_then = self.deaths.iter().any(|d| {
-                            d.name == h.name
-                                && d.since_s <= o.taken_at_s
-                                && o.taken_at_s < d.until_s
-                        });
-                        Some(OverlayHolder {
-                            name: data.champion_name(id),
-                            icon: data.champion_image(id)?,
-                            has: !h.died_since && !dead_then,
-                        })
-                    })
-                    .collect(),
-            })
-            .collect()
-    }
-
-    pub fn clear(&mut self) {
-        *self = Self::default();
-    }
 }
 
 /// The build of the champion being played, asked once: an answer, even « no
@@ -286,8 +224,6 @@ mod tests {
             my_level: 1,
             my_ranks: [0; 4],
             objectives: Vec::new(),
-            dead: Vec::new(),
-            time_s: 0.0,
         }
     }
 
@@ -419,44 +355,5 @@ mod tests {
         let shows = |build, gold| wanted(build, gold, false, true).map(|w| (w.build, w.gold));
         assert_eq!(shows(true, false), Some((true, false)));
         assert_eq!(shows(false, true), Some((false, true)));
-    }
-
-    #[test]
-    fn dead_when_the_objective_fell_or_since_means_no_buff() {
-        use crate::live_game::{Holder, LiveObjective};
-        let holder = |name: &str, key: &str, died_since| Holder {
-            name: name.into(),
-            champion_key: key.into(),
-            died_since,
-        };
-        let mut memo = BuffMemo::default();
-        let mut g = game(player("Jinx", &[]), Vec::new());
-        g.time_s = 1198.0;
-        g.dead = vec![Death {
-            name: "a".into(),
-            since_s: 1190.0,
-            until_s: 1220.0,
-        }];
-        memo.objectives(&g, &data());
-        // Respawned by now; the kill fell at 1200 while « a » was dead.
-        g.time_s = 1230.0;
-        g.dead.clear();
-        g.objectives = vec![LiveObjective {
-            kind: hpl_shared::ObjectiveKind::Baron,
-            ally: true,
-            remaining_s: 150,
-            taken_at_s: 1200.0,
-            team: vec![
-                holder("a", "Jinx", false),
-                holder("b", "Zed", true),
-                holder("c", "Darius", false),
-            ],
-        }];
-        let has: Vec<bool> = memo.objectives(&g, &data())[0]
-            .players
-            .iter()
-            .map(|p| p.has)
-            .collect();
-        assert_eq!(has, [false, false, true]);
     }
 }
