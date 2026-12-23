@@ -27,6 +27,10 @@ pub struct DraftPick {
 pub struct Draft {
     pub allies: Vec<DraftPick>,
     pub enemies: Vec<DraftPick>,
+    /// Champions bannis des deux équipes ; absent tant qu'il n'y en a aucun.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub bans: Option<Vec<u32>>,
     /// Phase du minuteur du client (`BAN_PICK`, `FINALIZATION`, `GAME_STARTING`…).
     pub phase: String,
     /// Fin de la phase (ms depuis l'époque) ; `None` si le client ne le dit pas.

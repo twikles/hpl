@@ -45,6 +45,16 @@ pub struct FakeState {
     pub deleted_page_ids: Vec<u64>,
     /// Bodies received by `PUT /lol-perks/v1/pages/{id}`, in order.
     pub put_page_bodies: Vec<Value>,
+    /// Test knob: `GET /lol-perks/v1/pages` keeps listing deleted pages, like
+    /// the client right after a delete.
+    pub lagging_delete: bool,
+    /// Test knob: the champ-select selection PATCH answers 500.
+    pub fail_patch_selection: bool,
+    pub ghost_pages: Vec<Value>,
+    /// Ids received by `PUT /lol-perks/v1/currentpage`, in order.
+    pub current_page_puts: Vec<u64>,
+    /// `canAddCustomPage` of the inventory; `None` leaves the field out.
+    pub can_add_custom_page: Option<bool>,
     /// Test knob: serve an inventory without `ownedPageCount`.
     pub omit_owned_page_count: bool,
     /// Body of `GET /lol-ranked/v1/current-ranked-stats`; `None` answers 404.
@@ -128,6 +138,10 @@ impl FakeLcu {
             .route(
                 "/lol-perks/v1/pages/{id}",
                 axum::routing::delete(delete_page).put(put_page),
+            )
+            .route(
+                "/lol-perks/v1/currentpage",
+                axum::routing::put(put_current_page),
             )
             .route("/lol-perks/v1/inventory", get(inventory))
             .route("/lol-summoner/v1/current-summoner", get(current_summoner))
@@ -261,7 +275,22 @@ fn lock(s: &Shared) -> std::sync::MutexGuard<'_, FakeState> {
 }
 
 async fn get_pages(State(s): State<Shared>) -> Json<Value> {
-    Json(Value::Array(lock(&s).pages.clone()))
+    let st = lock(&s);
+    Json(Value::Array(
+        st.pages.iter().chain(&st.ghost_pages).cloned().collect(),
+    ))
+}
+
+async fn put_current_page(State(s): State<Shared>, Json(id): Json<u64>) -> StatusCode {
+    let mut st = lock(&s);
+    st.current_page_puts.push(id);
+    for p in &mut st.pages {
+        let is_it = p.get("id").and_then(Value::as_u64) == Some(id);
+        if let Some(obj) = p.as_object_mut() {
+            obj.insert("current".into(), json!(is_it));
+        }
+    }
+    StatusCode::CREATED
 }
 
 async fn post_page(State(s): State<Shared>, Json(mut body): Json<Value>) -> Response {
@@ -269,7 +298,8 @@ async fn post_page(State(s): State<Shared>, Json(mut body): Json<Value>) -> Resp
     if st.fail_post_pages {
         return StatusCode::INTERNAL_SERVER_ERROR.into_response();
     }
-    if st.pages.len() as u32 >= st.owned_page_count {
+    let taken = st.pages.iter().filter(|p| p["isTemporary"] != true).count();
+    if taken as u32 >= st.owned_page_count {
         return (
             StatusCode::BAD_REQUEST,
             Json(json!({"message": "Max pages reached"})),
@@ -324,6 +354,14 @@ async fn delete_page(State(s): State<Shared>, Path(id): Path<u64>) -> StatusCode
         return StatusCode::INTERNAL_SERVER_ERROR;
     }
     let before = st.pages.len();
+    if st.lagging_delete {
+        let gone = st
+            .pages
+            .iter()
+            .find(|p| p.get("id").and_then(Value::as_u64) == Some(id))
+            .cloned();
+        st.ghost_pages.extend(gone);
+    }
     st.pages
         .retain(|p| p.get("id").and_then(Value::as_u64) != Some(id));
     if st.pages.len() == before {
@@ -338,7 +376,11 @@ async fn inventory(State(s): State<Shared>) -> Json<Value> {
     if st.omit_owned_page_count {
         return Json(json!({}));
     }
-    Json(json!({"ownedPageCount": st.owned_page_count}))
+    let mut inv = json!({"ownedPageCount": st.owned_page_count});
+    if let Some(can) = st.can_add_custom_page {
+        inv["canAddCustomPage"] = json!(can);
+    }
+    Json(inv)
 }
 
 async fn ranked_stats(State(s): State<Shared>) -> Response {
@@ -419,6 +461,9 @@ async fn get_session(State(s): State<Shared>) -> Response {
 }
 
 async fn patch_selection(State(s): State<Shared>, Json(body): Json<Value>) -> StatusCode {
+    if lock(&s).fail_patch_selection {
+        return StatusCode::INTERNAL_SERVER_ERROR;
+    }
     lock(&s).my_selection = Some(body);
     StatusCode::NO_CONTENT
 }

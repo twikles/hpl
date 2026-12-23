@@ -1,7 +1,6 @@
 //! Meta endpoints computed over all the stored games: `GET /v1/tierlist`.
 
 use std::collections::HashMap;
-use std::sync::Arc;
 
 use axum::extract::{Query, State};
 use axum::response::{IntoResponse, Response};
@@ -99,12 +98,9 @@ async fn duo(
         .ok()
         .filter(|p| !p.is_empty());
     let key = format!("{current:?}|{wanted:?}|{first:?}|{second:?}|{range:?}");
-    if let Some(hit) = deps.stats.champions.duos.get(&key) {
-        return Ok(Json((*hit).clone()));
-    }
     let repo = deps.repo.clone();
     let min_games = u64::from(deps.cfg.min_games);
-    let out = tokio::task::spawn_blocking(move || {
+    let compute = move || {
         let known = known_patches(&repo)?;
         let patch = match wanted.or(current) {
             Some(p) if known.contains(&p) => p,
@@ -144,20 +140,23 @@ async fn duo(
                 .then((x.first, x.second).cmp(&(y.first, y.second)))
         });
         pairs.truncate(DUO_MAX);
-        Ok::<_, ApiError>(DuoResponse {
+        Ok::<_, ApiError>(Some(DuoResponse {
             patch,
             bracket: range.min,
             bracket_max: range.max,
             first,
             second,
             pairs,
-        })
-    })
-    .await
-    .map_err(|e| ApiError::from(e).into_response())?
-    .map_err(IntoResponse::into_response)?;
-    let out = Arc::new(out);
-    deps.stats.champions.duos.put(key, out.clone());
+        }))
+    };
+    let out = deps
+        .stats
+        .champions
+        .duos
+        .get_or_compute(key, compute)
+        .await
+        .map_err(IntoResponse::into_response)?;
+    let out = out.ok_or_else(bad)?;
     Ok(Json((*out).clone()))
 }
 
@@ -189,12 +188,9 @@ async fn tierlist(
         Some(_) => return Err(bad()),
     };
     let key = format!("{current:?}|{wanted:?}|{role:?}|{range:?}|{off_meta}");
-    if let Some(hit) = deps.stats.tierlists.get(&key) {
-        return Ok(Json((*hit).clone()));
-    }
     let repo = deps.repo.clone();
     let min_games = deps.cfg.min_games;
-    let out = tokio::task::spawn_blocking(move || {
+    let compute = move || {
         let known = known_patches(&repo)?;
         let patch = match wanted {
             Some(p) if known.contains(&p) => p,
@@ -226,15 +222,14 @@ async fn tierlist(
             bracket: range.min,
             bracket_max: range.max,
         }))
-    })
-    .await
-    .map_err(|e| ApiError::from(e).into_response())?
-    .map_err(IntoResponse::into_response)?;
-    let Some(resp) = out else {
-        return Err(bad());
     };
-    let resp = Arc::new(resp);
-    deps.stats.tierlists.put(key, resp.clone());
+    let out = deps
+        .stats
+        .tierlists
+        .get_or_compute(key, compute)
+        .await
+        .map_err(IntoResponse::into_response)?;
+    let resp = out.ok_or_else(bad)?;
     Ok(Json((*resp).clone()))
 }
 
@@ -281,44 +276,40 @@ async fn home(
         .read()
         .unwrap_or_else(|e| e.into_inner());
     let snapshot = CrawlSnapshot::take(&deps, status);
-    let cached = deps.stats.homes.get(&key);
     let repo = deps.repo.clone();
     let min_games = deps.cfg.min_games;
-    let was_cached = cached.is_some();
-    let (data, crawler) = tokio::task::spawn_blocking(move || {
-        let data = match cached {
-            Some(c) => c,
-            None => {
-                let known = known_patches(&repo)?;
-                let patch = match current {
-                    Some(c) if known.contains(&c) => c,
-                    _ => known.first().cloned().unwrap_or_default(),
-                };
-                let previous = previous_of(&patch, &known);
-                let cur = repo.patch_figures(&patch, range, None)?;
-                let prev = match &previous {
-                    Some(p) => Some(repo.patch_figures(p, range, None)?),
-                    None => None,
-                };
-                Arc::new(HomeCached {
-                    meta: crate::home::build(&cur, prev.as_ref(), min_games),
-                    matches: cur.matches,
-                    total_matches: repo.match_count(&patch, Bracket::All)?,
-                    patch,
-                    previous_patch: previous,
-                })
-            }
+    let compute = move || {
+        let known = known_patches(&repo)?;
+        let patch = match current {
+            Some(c) if known.contains(&c) => c,
+            _ => known.first().cloned().unwrap_or_default(),
         };
-        let crawler = snapshot.info(&repo)?;
-        Ok::<_, ApiError>((data, crawler))
-    })
-    .await
-    .map_err(|e| ApiError::from(e).into_response())?
-    .map_err(IntoResponse::into_response)?;
-    // Only a recomputed answer is stored: a hit must not renew its entry.
-    if !was_cached {
-        deps.stats.homes.put(key, data.clone());
-    }
+        let previous = previous_of(&patch, &known);
+        let cur = repo.patch_figures(&patch, range, None)?;
+        let prev = match &previous {
+            Some(p) => Some(repo.patch_figures(p, range, None)?),
+            None => None,
+        };
+        Ok::<_, ApiError>(Some(HomeCached {
+            meta: crate::home::build(&cur, prev.as_ref(), min_games),
+            matches: cur.matches,
+            total_matches: repo.match_count(&patch, Bracket::All)?,
+            patch,
+            previous_patch: previous,
+        }))
+    };
+    let data = deps
+        .stats
+        .homes
+        .get_or_compute(key, compute)
+        .await
+        .map_err(IntoResponse::into_response)?
+        .ok_or_else(|| ApiError::Unavailable.into_response())?;
+    let repo = deps.repo.clone();
+    let crawler = tokio::task::spawn_blocking(move || snapshot.info(&repo))
+        .await
+        .map_err(|e| ApiError::from(e).into_response())?
+        .map_err(|e| ApiError::from(e).into_response())?;
     Ok(Json(HomeResponse {
         patch: data.patch.clone(),
         previous_patch: data.previous_patch.clone(),

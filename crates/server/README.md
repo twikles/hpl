@@ -106,12 +106,12 @@ Une clé développeur Riot expire au bout de 24 h. Quand elle expire, `/v1/meta`
 
 ## Où sont les données
 
-La base SQLite est dans `crates/server/data/hpl.db` (volume `./data` monté sur `/data` dans le conteneur). Pour sauvegarder, copier ce dossier ; pour repartir de zéro, arrêter le conteneur et le supprimer.
+La base SQLite est dans `crates/server/data/hpl.db` (volume `./data` monté sur `/data` dans le conteneur). Pour sauvegarder, arrêter le serveur puis copier ce dossier en entier (la base est en mode WAL : des écritures récentes peuvent être dans `hpl.db-wal`, à côté de `hpl.db`) ; pour repartir de zéro, arrêter le conteneur et le supprimer.
 
 ## Dépannage
 
 - `unable to open database file` dans les logs, et le conteneur redémarre en boucle : le dossier `data` n'appartient pas à l'utilisateur du conteneur (uid 10001). Corriger avec `sudo chown 10001:10001 crates/server/data`, puis `docker compose up -d`.
-- Même erreur sous Windows (Docker Desktop) : en principe le partage de fichiers de Docker Desktop ignore les propriétaires et laisse écrire le conteneur, mais ça n'a pas été vérifié sur toutes les configurations. Vérifie que le dossier `crates\server\data` existe et que le dépôt n'est pas dans un dossier synchronisé (OneDrive). En dernier recours, remplace dans `docker-compose.yml` la ligne `- ./data:/data` par `- hpl-data:/data` et ajoute à la fin du fichier `volumes:` puis, en dessous, `  hpl-data:` (volume géré par Docker ; la base n'est alors plus visible dans `data`, sauvegarde avec `docker compose cp hpl-server:/data/hpl.db .`).
+- Même erreur sous Windows (Docker Desktop) : en principe le partage de fichiers de Docker Desktop ignore les propriétaires et laisse écrire le conteneur, mais ça n'a pas été vérifié sur toutes les configurations. Vérifie que le dossier `crates\server\data` existe et que le dépôt n'est pas dans un dossier synchronisé (OneDrive). En dernier recours, remplace dans `docker-compose.yml` la ligne `- ./data:/data` par `- hpl-data:/data` et ajoute à la fin du fichier `volumes:` puis, en dessous, `  hpl-data:` (volume géré par Docker ; la base n'est alors plus visible dans `data`, sauvegarde, serveur arrêté, avec `docker compose cp hpl-server:/data/. ./sauvegarde`).
 
 ## Lire les logs
 

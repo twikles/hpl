@@ -26,6 +26,7 @@ import type { TierListResponse } from "../generated/TierListResponse";
 import { count, pct, ROLE_BUTTONS, ROLE_LABEL } from "../format";
 import { t } from "../i18n";
 import { championImage, championName, profileErrorText } from "../profile-format";
+import { isTransient, useRetry } from "../retry";
 import type { TabProps } from "../tabs";
 
 type Load = { status: "loading" } | { status: "failed"; err: unknown } | { status: "ready"; data: TierListResponse };
@@ -33,25 +34,32 @@ type Load = { status: "loading" } | { status: "failed"; err: unknown } | { statu
 const num = new Intl.NumberFormat("fr-FR", { maximumFractionDigits: 2 });
 
 /** `undefined` : en cours ; `null` : aucune donnée, route absente ou serveur en erreur. */
-function useFetched<T>(run: (() => Promise<T>) | null, deps: readonly unknown[]): T | null | undefined {
-  const [value, setValue] = useState<{ key: string; data: T | null }>();
+function useFetched<T>(run: (() => Promise<T>) | null, deps: readonly unknown[], peek?: () => T | undefined): T | null | undefined {
+  const [value, setValue] = useState<{ key: string; data: T | null; err?: unknown }>();
   const key = JSON.stringify(deps);
+  const current = value && value.key === key ? value : undefined;
+  const [tick] = useRetry(current === undefined ? "pending" : isTransient(current.err) ? "transient" : "done");
   useEffect(() => {
     if (!run) return;
     let alive = true;
     run()
       .then((data) => alive && setValue({ key, data }))
-      .catch(() => alive && setValue({ key, data: null }));
+      .catch((err: unknown) => {
+        console.error("champion", err);
+        if (alive) setValue({ key, data: null, err });
+      });
     return () => {
       alive = false;
     };
     // `key` résume les entrées de `run`.
-  }, [key, run === null]);
-  return value && value.key === key ? value.data : undefined;
+  }, [key, run === null, tick]);
+  // En attendant (ou serveur injoignable) : la dernière réponse gardée.
+  if (run && (current === undefined || isTransient(current.err))) return peek?.() ?? current?.data;
+  return current?.data;
 }
 
 /** Page d'un champion : identité, filtres, chiffres, build, duels, courbes et tableaux. */
-export default function Champion({ state, catalog, championId, onNavigate, onChampion }: TabProps) {
+export default function Champion({ state, catalog, championId, fromSelection, onNavigate, onChampion }: TabProps) {
   const bridge = useBridge();
   const [load, setLoad] = useState<Load>({ status: "loading" });
   const [changes, setChanges] = useState<{ patch: string; change: ChampionChange | null } | null>(null);
@@ -64,22 +72,26 @@ export default function Champion({ state, catalog, championId, onNavigate, onCha
   const ready = state !== null && championId !== null;
   const tier = bracket ?? state?.bracket ?? null;
   const max = bracket ? null : (state?.bracketMax ?? null);
+  const [tick, retry] = useRetry(
+    load.status === "loading" ? "pending" : load.status === "failed" && isTransient(load.err) ? "transient" : "done",
+  );
 
   useEffect(() => {
     if (!ready) return;
     let alive = true;
-    setLoad({ status: "loading" });
+    const kept = bridge.peek?.("getTierlist", null, tier, max, null);
+    setLoad(kept ? { status: "ready", data: kept } : { status: "loading" });
     bridge
       .getTierlist(null, tier, max, null)
       .then((data) => alive && setLoad({ status: "ready", data }))
       .catch((err: unknown) => {
         console.error("get_tierlist", err);
-        if (alive) setLoad({ status: "failed", err });
+        if (alive && !(kept && isTransient(err))) setLoad({ status: "failed", err });
       });
     return () => {
       alive = false;
     };
-  }, [bridge, ready, tier, max, championId]);
+  }, [bridge, ready, tier, max, championId, tick]);
 
   // Changements du patch : facultatif (ancien serveur ou erreur : la section n'apparaît pas).
   useEffect(() => {
@@ -99,11 +111,11 @@ export default function Champion({ state, catalog, championId, onNavigate, onCha
   const role: Role | null = (picked && picked.champion === championId ? picked.role : null) ?? mine[0]?.role ?? null;
   const on = ready && role !== null ? championId : null;
   const at = [championId, role, tier, max];
-  const stats = useFetched<ChampionStats>(on === null ? null : () => bridge.getChampionStats(on, role!, tier, max), at);
-  const details = useFetched<ChampionDetails>(on === null ? null : () => bridge.getChampionDetails(on, role, tier, max), at);
-  const duels = useFetched<MatchupsResponse>(on === null ? null : () => bridge.getChampionMatchups(on, role, tier, max), at);
-  const allies = useFetched<ChampionSynergies>(on === null ? null : () => bridge.getChampionSynergies(on, role, tier, max), at);
-  const averages = useFetched<RankAverages>(on === null ? null : () => bridge.getChampionAverages(on, role!, tier, max), at);
+  const stats = useFetched<ChampionStats>(on === null ? null : () => bridge.getChampionStats(on, role!, tier, max), at, () => bridge.peek?.("getChampionStats", on!, role!, tier, max));
+  const details = useFetched<ChampionDetails>(on === null ? null : () => bridge.getChampionDetails(on, role, tier, max), at, () => bridge.peek?.("getChampionDetails", on!, role, tier, max));
+  const duels = useFetched<MatchupsResponse>(on === null ? null : () => bridge.getChampionMatchups(on, role, tier, max), at, () => bridge.peek?.("getChampionMatchups", on!, role, tier, max));
+  const allies = useFetched<ChampionSynergies>(on === null ? null : () => bridge.getChampionSynergies(on, role, tier, max), at, () => bridge.peek?.("getChampionSynergies", on!, role, tier, max));
+  const averages = useFetched<RankAverages>(on === null ? null : () => bridge.getChampionAverages(on, role!, tier, max), at, () => bridge.peek?.("getChampionAverages", on!, role!, tier, max));
   const kit = useFetched<Ability[]>(championId === null ? null : () => bridge.getChampionKit(championId), [championId]);
 
   if (championId === null) {
@@ -143,8 +155,8 @@ export default function Champion({ state, catalog, championId, onNavigate, onCha
           <button type="button" aria-pressed="true">
             {t("champpage.tabBuild")}
           </button>
-          <button type="button" onClick={() => onNavigate("tierlist")}>
-            {t("champpage.back")}
+          <button type="button" onClick={() => onNavigate(fromSelection ? "selection" : "tierlist")}>
+            {t(fromSelection ? "champpage.backSelection" : "champpage.back")}
           </button>
         </span>
       </PageHead>
@@ -172,6 +184,9 @@ export default function Champion({ state, catalog, championId, onNavigate, onCha
       ) : load.status === "failed" ? (
         <EmptyBox>
           <p role="alert">{load.err === "unreachable" ? t("champpage.unreachable") : profileErrorText(load.err)}</p>
+          <button type="button" className="seg" onClick={retry}>
+            {t("common.retry")}
+          </button>
         </EmptyBox>
       ) : mine.length === 0 ? (
         <EmptyBox>
@@ -198,7 +213,8 @@ export default function Champion({ state, catalog, championId, onNavigate, onCha
             </div>
             <span className="cp-patch">{t("champpage.patchChip", { patch: load.data.patch })}</span>
             <button type="button" className="cp-versus" aria-label={t("champpage.pickOpponent")} aria-expanded={finder} onClick={() => setFinder(!finder)}>
-              {chosen && championImage(catalog, chosen.opponentId, "") ? <img src={championImage(catalog, chosen.opponentId, "")!} alt="" /> : "?"}
+              {chosen && championImage(catalog, chosen.opponentId, "") && <img src={championImage(catalog, chosen.opponentId, "")!} alt="" />}
+              {t("champpage.opponent")}
             </button>
             {finder && (
               <div className="cp-finder" role="dialog" aria-label={t("champpage.opponents")} onKeyDown={(e) => e.key === "Escape" && setFinder(false)}>

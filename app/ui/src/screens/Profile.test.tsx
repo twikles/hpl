@@ -16,9 +16,17 @@ function renderApp(bridge = fakeBridge(sampleState({ phase: "idle" })), initialT
   return bridge;
 }
 
+/** La recherche du haut (Ctrl K), seule façon de chercher un joueur. */
+async function searchPlayer(riotId: string) {
+  await userEvent.keyboard("{Control>}k{/Control}");
+  await userEvent.keyboard(`${riotId}{enter}`);
+}
+
 async function openPlayer(bridge = fakeBridge(sampleState({ phase: "idle" }))) {
-  renderApp(bridge);
-  await userEvent.click(screen.getByRole("button", { name: "Joueur" }));
+  // La page de recherche, sans joueur choisi (on y revient en changeant de compte).
+  renderApp(bridge, "profile");
+  // La carte du compte a lu mon rang : la suite ne vise que le joueur saisi.
+  await screen.findByRole("button", { name: /^Ouvrir le profil de/ });
   return bridge;
 }
 
@@ -72,8 +80,8 @@ describe("Accueil : mon profil", () => {
   it("the Player screen shows the full profile of a searched player", async () => {
     const bridge = renderApp();
     await screen.findByRole("heading", { name: /Lavande/ });
-    await userEvent.click(screen.getByRole("button", { name: "Joueur" }));
-    await userEvent.type(await screen.findByLabelText("Riot ID d'un ami"), "Mira Belle#0042{enter}");
+    await userEvent.click(await screen.findByRole("button", { name: /^Ouvrir le profil de/ }));
+    await searchPlayer("Mira Belle#0042");
     expect(await screen.findByRole("heading", { name: /Mira Belle/ })).toBeInTheDocument();
     for (const name of ["Solo/duo", "Flexible", "Courbe de LP"]) {
       expect(screen.getByRole("region", { name })).toBeInTheDocument();
@@ -84,21 +92,31 @@ describe("Accueil : mon profil", () => {
 });
 
 describe("Joueur : recherche", () => {
+  it("keeps one view button, Champions, which a second click leaves", async () => {
+    await openPlayer();
+    await searchPlayer("Mira Belle#0042");
+    await screen.findByRole("heading", { name: /Mira Belle/ });
+    expect(screen.queryByRole("button", { name: "Aperçu" })).toBeNull();
+    const champions = screen.getByRole("button", { name: "Champions" });
+    await userEvent.click(champions);
+    expect(champions).toHaveAttribute("aria-pressed", "true");
+    await userEvent.click(champions);
+    expect(champions).toHaveAttribute("aria-pressed", "false");
+    expect(screen.getByRole("region", { name: "Solo/duo" })).toBeInTheDocument();
+  });
+
   it("opens on a search prompt, not on my profile", async () => {
     await openPlayer();
-    expect(await screen.findByText(/Saisis le Riot ID d'un joueur/)).toBeInTheDocument();
+    expect(await screen.findByText(/sous la forme Nom#TAG\./)).toBeInTheDocument();
     expect(screen.queryByRole("region", { name: "Solo/duo" })).toBeNull();
   });
 
-  it("searches a friend by Riot ID, then goes back home to my profile", async () => {
+  it("has no search field of its own: the top search opens a friend, then back to my profile", async () => {
     const bridge = await openPlayer();
-    const input = await screen.findByLabelText("Riot ID d'un ami");
-    const before = bridge.getProfile.mock.calls.length;
-    await userEvent.type(input, "Mira{enter}");
-    expect(screen.getByRole("alert")).toHaveTextContent("Format attendu : Nom#TAG");
-    expect(bridge.getProfile).toHaveBeenCalledTimes(before);
-    await userEvent.clear(input);
-    await userEvent.type(input, "Mira Belle#0042{enter}");
+    await screen.findByText(/sous la forme Nom#TAG\./);
+    expect(screen.queryByRole("button", { name: "Voir le profil" })).toBeNull();
+    expect(screen.queryByPlaceholderText(/Riot ID d'un ami/)).toBeNull();
+    await searchPlayer("Mira Belle#0042");
     expect(await screen.findByRole("heading", { name: /Mira Belle/ })).toBeInTheDocument();
     expect(bridge.getProfile).toHaveBeenLastCalledWith("Mira Belle", "0042");
     expect(screen.getByText(/Profil d'un ami/)).toBeInTheDocument();
@@ -110,7 +128,7 @@ describe("Joueur : recherche", () => {
   it("an unknown friend shows a French error and can be retried", async () => {
     const bridge = await openPlayer();
     bridge.getProfile.mockRejectedValueOnce("not_found");
-    await userEvent.type(await screen.findByLabelText("Riot ID d'un ami"), "Personne#EUW{enter}");
+    await searchPlayer("Personne#EUW");
     expect(await screen.findByRole("alert")).toHaveTextContent("Aucun joueur avec ce Riot ID sur EUW.");
     await userEvent.click(screen.getByRole("button", { name: "Réessayer" }));
     expect(await screen.findByRole("heading", { name: /Personne/ })).toBeInTheDocument();
@@ -118,7 +136,7 @@ describe("Joueur : recherche", () => {
 
   it("leaving a friend for the Home tab shows my profile again", async () => {
     await openPlayer();
-    await userEvent.type(await screen.findByLabelText("Riot ID d'un ami"), "Mira Belle#0042{enter}");
+    await searchPlayer("Mira Belle#0042");
     await screen.findByRole("heading", { name: /Mira Belle/ });
     await userEvent.click(screen.getByRole("button", { name: "Tableau de bord" }));
     expect(await screen.findByRole("heading", { name: /Lavande/ })).toBeInTheDocument();
@@ -145,7 +163,7 @@ describe("profil d'un joueur : disposition", () => {
   const open = async (bridge = fakeBridge(sampleState({ phase: "idle" }))) => {
     bridge.getHistory.mockImplementation((puuid, start) => Promise.resolve(withScores(sampleHistory(start, puuid))));
     await openPlayer(bridge);
-    await userEvent.type(await screen.findByLabelText("Riot ID d'un ami"), "Mira Belle#0042{enter}");
+    await searchPlayer("Mira Belle#0042");
     await screen.findByRole("heading", { name: /Mira Belle/ });
     return bridge;
   };
@@ -190,23 +208,30 @@ describe("profil d'un joueur : disposition", () => {
 });
 
 describe("Joueur : bannière haute et lignes de parties", () => {
-  it("range la recherche de Riot ID dans l'en-tête", async () => {
-    await openPlayer();
-    const search = await screen.findByRole("search");
-    expect(search.closest(".head-side")).not.toBeNull();
+  it("dit sur quelles saisons portent les moyennes", async () => {
+    const bridge = fakeBridge(sampleState({ phase: "idle" }));
+    const games = sampleHistory(0, "puuid-me", Date.parse("2026-01-02T12:00:00Z"));
+    bridge.getHistory.mockImplementation((puuid) => Promise.resolve(sampleHistory(0, puuid, Date.parse("2026-01-02T12:00:00Z"))));
+    expect(games.matches.length).toBeGreaterThan(1);
+    await openPlayer(bridge);
+    await searchPlayer("Mira Belle#0042");
+    expect(await screen.findByText(/dernières parties · Saisons 2025 et 2026/)).toBeInTheDocument();
   });
 
   it("donne la durée et le ratio KDA de chaque partie", async () => {
     const bridge = fakeBridge(sampleState({ phase: "idle" }));
     bridge.getHistory.mockImplementation((puuid, start) => Promise.resolve(withScores(sampleHistory(start, puuid))));
     await openPlayer(bridge);
-    await userEvent.type(await screen.findByLabelText("Riot ID d'un ami"), "Mira Belle#0042{enter}");
+    await searchPlayer("Mira Belle#0042");
     const list = await screen.findByRole("list", { name: "Parties" });
     const rows = within(list).getAllByRole("listitem");
     expect(rows.length).toBeGreaterThan(0);
     for (const row of rows) {
       expect(row.querySelector(".pmatch-time")?.textContent).toMatch(/^\d+:\d{2}$/);
       expect(row.querySelector(".pmatch-ratio")?.textContent).toMatch(/(KDA|Parfait)/);
+      expect(row.querySelector(".pmatch-cs")?.textContent).toMatch(/\d+ CS.*\/min/);
     }
+    // La distinction de la note est la même que dans l'Historique.
+    expect(within(list).getAllByText("MVP").length).toBeGreaterThan(0);
   });
 });

@@ -6,7 +6,8 @@ import type { Catalog } from "../../generated/Catalog";
 import type { DuoResponse } from "../../generated/DuoResponse";
 import type { Role } from "../../generated/Role";
 import { t } from "../../i18n";
-import { championImage, championName } from "../../profile-format";
+import { isTransient, useRetry } from "../../retry";
+import { championImage, championName, profileErrorText } from "../../profile-format";
 import { deltaPoints } from "../home/format";
 import RoleIcon from "./RoleIcon";
 
@@ -24,18 +25,29 @@ export default function DuoTab({ tier, max, patch, catalog, onChampion }: Props)
   const [first, setFirst] = useState<Role>("mid");
   const [second, setSecond] = useState<Role>("jungle");
   const [data, setData] = useState<DuoResponse | null | undefined>(undefined);
+  // Serveur injoignable : ce n'est pas « pas assez de paires ».
+  const [error, setError] = useState<unknown>(null);
+  const [tick, retry] = useRetry(isTransient(error) ? "transient" : data === undefined ? "pending" : "done");
 
   useEffect(() => {
     let alive = true;
-    setData(undefined);
+    const kept = bridge.peek?.("getDuo", first, second, tier, max, patch);
+    setData(kept);
+    setError(null);
     bridge
       .getDuo(first, second, tier, max, patch)
       .then((d) => alive && setData(d))
-      .catch(() => alive && setData(null));
+      .catch((err: unknown) => {
+        console.error("get_duo", err);
+        if (!alive) return;
+        if (kept && isTransient(err)) return;
+        setError(err);
+        setData(null);
+      });
     return () => {
       alive = false;
     };
-  }, [bridge, first, second, tier, max, patch]);
+  }, [bridge, first, second, tier, max, patch, tick]);
 
   const select = (label: string, value: Role, other: Role, onChange: (r: Role) => void) => (
     <div className="tl-select">
@@ -69,6 +81,13 @@ export default function DuoTab({ tier, max, patch, catalog, onChampion }: Props)
         <p className="tl-state" role="status">
           {t("duo.loading")}
         </p>
+      ) : isTransient(error) ? (
+        <div className="tl-state">
+          <p role="alert">{profileErrorText(error)}</p>
+          <button type="button" className="seg" onClick={retry}>
+            {t("common.retry")}
+          </button>
+        </div>
       ) : !data || data.pairs.length === 0 ? (
         <p className="tl-state" role="status">
           {t("duo.empty")}

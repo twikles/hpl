@@ -183,7 +183,8 @@ export default function Matchups({ state, catalog, championId, onMatchups }: Tab
         </div>
         <RoleFilter label={t("matchups.roles")} allLabel={t("matchups.autoRole")} value={role} onChange={setRole} />
         {duel()}
-        {championId === null && state && (
+        {/* Rien de choisi, ou un champion sans duel connu : on propose ceux qui ont des données. */}
+        {(championId === null || duels === null || (typeof duels === "object" && duels.matchups.length === 0)) && state && (
           <Frequent
             catalog={catalog}
             tier={state.bracket}

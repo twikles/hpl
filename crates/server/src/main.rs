@@ -11,6 +11,7 @@ use hpl_server::player::service::{run_lp_refresher, PlayerService};
 use hpl_server::riot::client::RiotClient;
 use hpl_server::riot::rate_limiter::{Priority, RateLimiter};
 use hpl_server::season::{run_importer, Season, SeasonSettings};
+use hpl_server::shutdown::run_bounded;
 use hpl_shared::CrawlerStatus;
 use tokio_util::sync::CancellationToken;
 
@@ -115,8 +116,21 @@ async fn run_admin(cmd: Result<admin::Command, String>, cfg: Config) -> i32 {
     }
 }
 
-#[tokio::main]
-async fn main() {
+/// Left to tasks still running once the server has stopped.
+const EXIT_GRACE: std::time::Duration = std::time::Duration::from_secs(1);
+
+fn main() {
+    let rt = match tokio::runtime::Runtime::new() {
+        Ok(rt) => rt,
+        Err(e) => {
+            eprintln!("Impossible de démarrer le serveur : {e}");
+            std::process::exit(1);
+        }
+    };
+    run_bounded(rt, serve(), EXIT_GRACE);
+}
+
+async fn serve() {
     tracing_subscriber::fmt()
         .with_env_filter(
             tracing_subscriber::EnvFilter::try_from_default_env()

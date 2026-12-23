@@ -44,6 +44,38 @@ pub fn assigned_champion(session: &Value) -> Option<u32> {
     (!has_own_pick).then_some(champion)
 }
 
+/// Champions banned by either team: `bans.myTeamBans` / `bans.theirTeamBans`
+/// and the completed ban actions (names from the community LCU schema).
+fn bans_of(session: &Value) -> Option<Vec<u32>> {
+    let listed = ["myTeamBans", "theirTeamBans"]
+        .into_iter()
+        .filter_map(|side| session.get("bans")?.get(side)?.as_array())
+        .flatten()
+        .map(Value::as_u64);
+    let acted = session
+        .get("actions")
+        .and_then(Value::as_array)
+        .into_iter()
+        .flatten()
+        .filter_map(Value::as_array)
+        .flatten()
+        .filter(|a| {
+            a.get("type").and_then(Value::as_str) == Some("ban")
+                && a.get("completed").and_then(Value::as_bool) == Some(true)
+        })
+        .map(|a| a.get("championId").and_then(Value::as_u64));
+    let mut bans = Vec::new();
+    for id in listed.chain(acted).flatten() {
+        // 0 : pas de ban ; -1 n'est pas un `u64`.
+        if let Ok(id) = u32::try_from(id) {
+            if id != 0 && !bans.contains(&id) {
+                bans.push(id);
+            }
+        }
+    }
+    (!bans.is_empty()).then_some(bans)
+}
+
 /// Both teams, the timer and nothing else: names and account ids of the
 /// session are never read.
 pub fn derive_draft(session: &Value) -> Draft {
@@ -105,6 +137,7 @@ pub fn derive_draft(session: &Value) -> Draft {
     Draft {
         allies: team("myTeam"),
         enemies: team("theirTeam"),
+        bans: bans_of(session),
         phase: session
             .get("timer")
             .and_then(|t| t.get("phase"))
@@ -308,5 +341,22 @@ mod tests {
         let s = derive_selection(&v).unwrap();
         assert_eq!(s.game_id, 0);
         assert!(!s.locked);
+    }
+
+    /// Field names from the community LCU schema (`bans.myTeamBans`,
+    /// `bans.theirTeamBans`, actions of type `ban`); no real capture.
+    #[test]
+    fn the_bans_of_both_teams_are_read_once_each() {
+        let session = json!({
+            "bans": {"myTeamBans": [103, 0], "theirTeamBans": [238, -1], "numBans": 10},
+            "actions": [[
+                {"type": "ban", "actorCellId": 0, "championId": 103, "completed": true},
+                {"type": "ban", "actorCellId": 5, "championId": 64, "completed": true},
+                {"type": "ban", "actorCellId": 1, "championId": 11, "completed": false},
+                {"type": "pick", "actorCellId": 1, "championId": 12, "completed": true}
+            ]]
+        });
+        assert_eq!(derive_draft(&session).bans, Some(vec![103, 238, 64]));
+        assert_eq!(derive_draft(&json!({})).bans, None);
     }
 }

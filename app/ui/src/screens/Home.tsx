@@ -1,20 +1,20 @@
 import { useEffect, useRef, useState } from "react";
 import { useActiveAccount } from "../account";
 import { useBridge } from "../bridge";
-import { RotationTile } from "../components/home/dash/DashTiles";
+import { OverlaysTile } from "../components/home/dash/DashTiles";
 import MeSection from "../components/home/MeSection";
 import MetaCard from "../components/home/MetaCard";
 import PatchChangesCard from "../components/home/PatchChangesCard";
 import RotationCard from "../components/home/RotationCard";
 import ServerCard from "../components/home/ServerCard";
-import { useServerCard } from "../components/home/useServerCard";
 import type { HomeResponse } from "../generated/HomeResponse";
 import { t } from "../i18n";
+import { isTransient } from "../retry";
 import type { TabProps } from "../tabs";
 
 type HomeLoad = { status: "loading" } | { status: "failed" } | { status: "ready"; home: HomeResponse };
 
-/** Accueil : le tableau de bord, et le détail du patch derrière la tuile de rotation. */
+/** Accueil : le tableau de bord, et le détail du patch derrière un lien d'en-tête. */
 export default function Home({ state, player, catalog, onSettings, onNavigate, onSearch, onMatch }: TabProps) {
   const bridge = useBridge();
   const account = useActiveAccount();
@@ -28,19 +28,20 @@ export default function Home({ state, player, catalog, onSettings, onNavigate, o
   useEffect(() => {
     if (!ready) return;
     let alive = true;
+    const kept = bridge.peek?.("getHome", tier, max);
+    if (kept) setLoad({ status: "ready", home: kept });
     bridge
       .getHome(tier, max)
       .then((home) => alive && setLoad({ status: "ready", home }))
       .catch((err: unknown) => {
         console.error("get_home", err);
-        if (alive) setLoad({ status: "failed" });
+        if (alive && !(kept && isTransient(err))) setLoad({ status: "failed" });
       });
     return () => {
       alive = false;
     };
   }, [bridge, ready, tier, max, nonce]);
-  const rotation = useServerCard(() => bridge.getRotation());
-  // La tuile de rotation ouvre le détail (méta, changements, rotation, serveur).
+  // « Patch et rotation », en tête, ouvre le détail (méta, changements, rotation, serveur).
   const [view, setView] = useState<"dash" | "meta">("dash");
   const back = useRef<HTMLButtonElement>(null);
   useEffect(() => {
@@ -48,8 +49,6 @@ export default function Home({ state, player, catalog, onSettings, onNavigate, o
   }, [view]);
   const home = load.status === "ready" ? load.home : null;
   const failed = load.status === "failed";
-  const openMeta = () => setView("meta");
-  const meta = <RotationTile rotation={rotation} catalog={catalog} onOpen={openMeta} />;
   return (
     <main className="dashboard" aria-label={t("tab.home")}>
       <div className="dash-view" hidden={view !== "dash"}>
@@ -57,7 +56,8 @@ export default function Home({ state, player, catalog, onSettings, onNavigate, o
           player={player}
           active={account}
           catalog={catalog}
-          meta={meta}
+          meta={<OverlaysTile />}
+          onPatch={() => setView("meta")}
           onSettings={onSettings}
           onNavigate={onNavigate}
           onSearch={onSearch}

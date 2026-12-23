@@ -1,3 +1,4 @@
+import { sampleCatalog } from "./fixtures";
 import { describe, expect, it } from "vitest";
 import {
   championName,
@@ -50,6 +51,8 @@ describe("profil : mise en forme", () => {
     expect(since(now - 2 * 3600_000, now)).toBe("il y a 2 h");
     expect(since(now - 3 * 86_400_000, now)).toBe("il y a 3 j");
     expect(since(Date.UTC(2026, 10, 12, 12), now)).toBe("12 nov.");
+    // Une autre année se dit, sinon « 9 janv. » paraît plus récent que « 20 nov. ».
+    expect(since(Date.UTC(2025, 0, 9, 12), now)).toBe("9 janv. 2025");
   });
 
   it("KDA, CS per minute and thousands", () => {
@@ -83,5 +86,13 @@ describe("messages d'erreur", () => {
     expect(profileErrorText("riot_unavailable")).toContain("API Riot");
     expect(profileErrorText("riot_unavailable")).not.toContain("mettre à jour");
     expect(profileErrorText("unreachable")).toContain("injoignable");
+  });
+});
+
+describe("championName", () => {
+  it("n'affiche pas d'identifiant brut tant que le catalogue n'est pas là", () => {
+    expect(championName(null, 103, "")).toBe("…");
+    expect(championName({ ...sampleCatalog(), version: "" , championNames: {} }, 103, "")).toBe("…");
+    expect(championName(sampleCatalog(), 999_999, "")).toBe("#999999");
   });
 });

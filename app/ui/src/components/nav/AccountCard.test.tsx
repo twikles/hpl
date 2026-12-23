@@ -29,6 +29,10 @@ const card = () => screen.findByRole("button", { name: /Lavande|Pivoine|Aucun co
 
 beforeEach(() => localStorage.clear());
 
+/** Le profil s'ouvre par le rappel du compte, sous « Tableau de bord ». */
+const openProfile = async () =>
+  userEvent.click(await within(screen.getByRole("navigation", { name: "Navigation" })).findByRole("button", { name: /^Ouvrir le profil de/ }));
+
 describe("carte du compte", () => {
   it("montre le niveau, le Riot ID et le rang solo du compte actif", async () => {
     setup();
@@ -148,12 +152,13 @@ describe("boîte de dialogue des comptes", () => {
 describe("changement de compte", () => {
   it("recharge l'écran courant (remontage) et oublie l'ami cherché", async () => {
     const bridge = setup();
-    await userEvent.click(await screen.findByRole("button", { name: "Joueur" }));
-    await userEvent.type(await screen.findByLabelText("Riot ID d'un ami"), "Mira Belle#0042{enter}");
+    await openProfile();
+    await userEvent.keyboard("{Control>}k{/Control}");
+    await userEvent.keyboard("Mira Belle#0042{enter}");
     expect(await screen.findByText(/Profil d'un ami/)).toBeInTheDocument();
     await userEvent.click(await card());
     await userEvent.click(within(screen.getByRole("dialog", { name: "Comptes liés" })).getByRole("button", { name: "Pivoine#EUW" }));
-    await screen.findByText(/Saisis le Riot ID d'un joueur/);
+    await screen.findByText(/sous la forme Nom#TAG\./);
     expect(screen.queryByText(/Profil d'un ami/)).toBeNull();
     expect(screen.queryByRole("heading", { name: /Mira Belle/ })).toBeNull();
     expect(bridge.getProfile).toHaveBeenLastCalledWith("Pivoine", "EUW");

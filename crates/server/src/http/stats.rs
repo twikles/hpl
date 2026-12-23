@@ -59,6 +59,7 @@ pub struct StatsService {
     ddragon: Arc<DDragon>,
     min_games: u32,
     cache: Arc<Cache>,
+    flights: crate::flights::Flights,
     /// Current patch the cache was last purged for.
     purged_for: Arc<Mutex<String>>,
     /// Tier list answers (see `meta.rs`).
@@ -76,6 +77,7 @@ impl StatsService {
             ddragon,
             min_games,
             cache: Arc::new(Mutex::new(HashMap::new())),
+            flights: Default::default(),
             purged_for: Arc::new(Mutex::new(String::new())),
             tierlists: Default::default(),
             homes: Default::default(),
@@ -97,12 +99,18 @@ impl StatsService {
         if current.is_empty() {
             return Err(ApiError::Unavailable);
         }
+        // Identical requests queue here; those behind find the answer cached.
+        let turn = self
+            .flights
+            .turn(&format!("{current}|{champion_id}|{role:?}|{bracket:?}"))
+            .await;
         // SQLite is synchronous: run the queries off the async workers.
         let repo = self.repo.clone();
         let cache = self.cache.clone();
         let purged_for = self.purged_for.clone();
         let min_games = self.min_games;
         tokio::task::spawn_blocking(move || {
+            let _turn = turn;
             compute(
                 &repo,
                 &cache,

@@ -7,6 +7,7 @@ import type { MyRiotId } from "./generated/MyRiotId";
 import type { PlayerProfile } from "./generated/PlayerProfile";
 import type { RiotId } from "./generated/RiotId";
 import { profileErrorText } from "./profile-format";
+import { isTransient } from "./retry";
 
 export type PlayerStatus = "resolving" | "no_id" | "loading" | "ready" | "error";
 
@@ -78,7 +79,8 @@ export function usePlayer(
     }
     let alive = true;
     // Le profil précédent reste visible si c'est le même joueur (rechargement).
-    if (!sameId(shown.current, who)) setProfile(null);
+    const kept = bridge.peek?.("getProfile", who.gameName, who.tagLine);
+    if (!sameId(shown.current, who)) setProfile(kept ?? null);
     setStatus("loading");
     setError("");
     bridge
@@ -92,6 +94,12 @@ export function usePlayer(
       .catch((err: unknown) => {
         console.error("get_profile", err);
         if (!alive) return;
+        // Serveur injoignable : le profil gardé reste à l'écran.
+        if (kept && isTransient(err)) {
+          shown.current = who;
+          setProfile(kept);
+          return setStatus("ready");
+        }
         setError(profileErrorText(err));
         setStatus("error");
       });
@@ -134,7 +142,10 @@ export function useCatalog(bridge: Bridge, active: boolean): Catalog | null {
           setCatalog(c);
           if (!c.version) timer = setTimeout(load, 15_000);
         })
-        .catch((err: unknown) => console.error("get_catalog", err));
+        .catch((err: unknown) => {
+          console.error("get_catalog", err);
+          if (alive) timer = setTimeout(load, 15_000);
+        });
     };
     load();
     return () => {

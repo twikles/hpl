@@ -9,7 +9,7 @@ impl Repo {
     /// Stored matches (with a patch, i.e. not only seen) whose game started
     /// at or after `since_ms`.
     pub fn matches_stored_since(&self, since_ms: i64) -> Result<u64> {
-        Ok(self.lock().query_row(
+        Ok(self.read().query_row(
             "SELECT COUNT(*) FROM matches WHERE patch IS NOT NULL AND game_creation >= ?1",
             params![since_ms],
             |r| r.get(0),
@@ -25,7 +25,7 @@ impl Repo {
         range: impl Into<TierRange>,
     ) -> Result<Vec<(Role, u32)>> {
         let (lo, hi) = rank_bounds(range);
-        let conn = self.lock();
+        let conn = self.read();
         let mut st = conn.prepare_cached(
             "SELECT role, COUNT(*) FROM builds
              WHERE patch = ?1 AND champion_id = ?2 AND tier_rank BETWEEN ?3 AND ?4
@@ -43,7 +43,7 @@ impl Repo {
 
     /// Players never crawled yet, per tier (tiers without any are absent).
     pub fn pending_players_by_tier(&self) -> Result<Vec<(Tier, u64)>> {
-        let conn = self.lock();
+        let conn = self.read();
         let mut st = conn.prepare(
             "SELECT tier, COUNT(*) FROM players WHERE last_crawled_at IS NULL GROUP BY tier",
         )?;

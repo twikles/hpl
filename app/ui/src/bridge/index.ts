@@ -1,4 +1,5 @@
 import { createContext, useContext } from "react";
+import type { Peek } from "./cache";
 import { accountsBridge, type AccountsBridge } from "./accounts";
 import { collectionBridge, type CollectionBridge } from "./collection";
 import { coreBridge, type CoreBridge } from "./core";
@@ -20,7 +21,12 @@ export type { RecapBridge } from "./recap";
 export type { WindowBridge } from "./window";
 
 /** Pont entre l'UI et le cœur Rust (implémenté par `app/src-tauri`). */
-export type Bridge = CoreBridge & PlayerBridge & MetaBridge & AccountsBridge & RecapBridge & NotesBridge & FriendsBridge & CollectionBridge & WindowBridge;
+export type Bridge = CoreBridge & PlayerBridge & MetaBridge & AccountsBridge & RecapBridge & NotesBridge & FriendsBridge & CollectionBridge & WindowBridge & {
+  /** Présent quand les réponses sont gardées (`cachedBridge`). */
+  peek?: Peek;
+  /** Les réponses gardées restent affichables mais seront redemandées. */
+  expire?(): void;
+};
 
 /** Implémentation Tauri 2 : un sous-pont par domaine (`core`, `player`). */
 export const bridge: Bridge = { ...coreBridge, ...playerBridge, ...metaBridge, ...accountsBridge, ...recapBridge, ...notesBridge, ...friendsBridge, ...collectionBridge, ...windowBridge };

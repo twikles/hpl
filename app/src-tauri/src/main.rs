@@ -399,6 +399,7 @@ fn main() {
             commands::meta::get_champion_stats,
             commands::meta::get_champion_patches,
             commands::meta::get_champion_matchups,
+            commands::meta::get_counters,
             commands::meta::get_champion_averages,
             commands::meta::get_champion_details,
             commands::meta::get_champion_synergies,

@@ -15,6 +15,10 @@ const wrap = (bridge: FakeBridge, ui: React.ReactElement) =>
 
 const box = (bridge: FakeBridge) => wrap(bridge, <PlayerNoteBox puuid="p-1" riotId={{ gameName: "Ami", tagLine: "EUW" }} />);
 
+/** Le profil s'ouvre par le rappel du compte, sous « Tableau de bord ». */
+const openProfile = async () =>
+  userEvent.click(await within(screen.getByRole("navigation", { name: "Navigation" })).findByRole("button", { name: /^Ouvrir le profil de/ }));
+
 describe("Note sur un joueur", () => {
   it("s'ajoute au clavier, avec un champ étiqueté et borné", async () => {
     const bridge = bridgeOf();
@@ -96,9 +100,9 @@ describe("Note sur un joueur", () => {
 });
 
 describe("Rappel des notes", () => {
-  const app = async (bridge: FakeBridge, tab: string) => {
+  const app = async (bridge: FakeBridge, tab?: string) => {
     wrap(bridge, <App />);
-    await userEvent.click(await screen.findByRole("button", { name: tab }));
+    if (tab) await userEvent.click(await screen.findByRole("button", { name: tab }));
   };
 
   it("partie en cours : rappel, mais rien pour moi, un bot ou un joueur masqué", async () => {
@@ -126,8 +130,10 @@ describe("Rappel des notes", () => {
     });
     bridge.getLiveGame.mockResolvedValue(sampleLiveGame());
     bridge.getLivePlayers.mockResolvedValue(sampleLiveDetails());
-    await app(bridge, "Joueur");
-    await userEvent.type(screen.getByRole("textbox"), "Ami#EUW{Enter}");
+    await app(bridge);
+    await openProfile();
+    await userEvent.keyboard("{Control>}k{/Control}");
+    await userEvent.keyboard("Ami#EUW{Enter}");
     await screen.findByRole("button", { name: "Ajouter une note sur Ami#EUW" });
     await userEvent.click(screen.getByRole("button", { name: "En cours" }));
     await screen.findByRole("button", { name: "Ajouter une note sur Joueur1#EUW" });
@@ -139,8 +145,10 @@ describe("Rappel des notes", () => {
 
   it("écran Joueur : aucune note sur un compte lié", async () => {
     const bridge = bridgeOf();
-    await app(bridge, "Joueur");
-    await userEvent.type(screen.getByRole("textbox"), "lavande#euw{Enter}");
+    await app(bridge);
+    await openProfile();
+    await userEvent.keyboard("{Control>}k{/Control}");
+    await userEvent.keyboard("lavande#euw{Enter}");
     await screen.findByRole("region", { name: "Joueur" });
     expect(screen.queryByRole("button", { name: /note sur/ })).not.toBeInTheDocument();
     expect(bridge.getPlayerNote).not.toHaveBeenCalled();
@@ -150,8 +158,10 @@ describe("Rappel des notes", () => {
     const bridge = bridgeOf();
     const { accounts, active } = await bridge.listAccounts();
     bridge.listAccounts.mockRejectedValue("io");
-    await app(bridge, "Joueur");
-    await userEvent.type(screen.getByRole("textbox"), "Ami#EUW{Enter}");
+    // Comptes illisibles : pas de rappel du compte au menu, l'écran est ouvert directement.
+    wrap(bridge, <App initialTab="profile" />);
+    await userEvent.keyboard("{Control>}k{/Control}");
+    await userEvent.keyboard("Ami#EUW{Enter}");
     await screen.findByRole("region", { name: "Joueur" });
     expect(screen.queryByRole("button", { name: /note sur/ })).not.toBeInTheDocument();
     expect(bridge.getPlayerNote).not.toHaveBeenCalled();
@@ -159,7 +169,8 @@ describe("Rappel des notes", () => {
     bridge.listAccounts.mockResolvedValue({ accounts, active });
     act(() => bridge.emit(sampleState({ lcu: "disconnected", phase: "idle", selection: null, stats: null })));
     await waitFor(() => expect(screen.queryByRole("region", { name: "Joueur" })).not.toBeInTheDocument());
-    await userEvent.type(screen.getByRole("textbox"), "Ami#EUW{Enter}");
+    await userEvent.keyboard("{Control>}k{/Control}");
+    await userEvent.keyboard("Ami#EUW{Enter}");
     expect(await screen.findByRole("button", { name: "Ajouter une note sur Ami#EUW" })).toBeInTheDocument();
   });
 
@@ -171,9 +182,9 @@ describe("Rappel des notes", () => {
     const field = () => screen.findByRole("textbox", { name: "Note sur Joueur1#EUW" });
     await userEvent.click(await screen.findByRole("button", { name: "Ajouter une note sur Joueur1#EUW" }));
     await userEvent.type(await field(), "brouillon");
-    await userEvent.click(screen.getByRole("button", { name: "Actualiser" }));
+    await userEvent.click(screen.getByRole("button", { name: "Recharger l'écran" }));
     expect(await field()).toHaveValue("brouillon");
-    await userEvent.click(screen.getByRole("button", { name: "Joueur" }));
+    await openProfile();
     await userEvent.click(screen.getByRole("button", { name: "En cours" }));
     expect(await field()).toHaveValue("brouillon");
     expect(bridge.setPlayerNote).not.toHaveBeenCalled();
@@ -182,8 +193,10 @@ describe("Rappel des notes", () => {
   it("écran Joueur : la note du joueur cherché est rappelée", async () => {
     const bridge = bridgeOf();
     bridge.getPlayerNote.mockResolvedValue(stored("déjà croisé"));
-    await app(bridge, "Joueur");
-    await userEvent.type(screen.getByRole("textbox"), "Ami#EUW{Enter}");
+    await app(bridge);
+    await openProfile();
+    await userEvent.keyboard("{Control>}k{/Control}");
+    await userEvent.keyboard("Ami#EUW{Enter}");
     expect(await screen.findByText("déjà croisé")).toBeInTheDocument();
     expect(bridge.getPlayerNote).toHaveBeenCalledWith("puuid-Ami");
   });

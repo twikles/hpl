@@ -18,31 +18,62 @@ async fn delete_page(lcu: &LcuClient, id: u64) -> Result<(), LcuError> {
     Ok(())
 }
 
-pub async fn import_runes(lcu: &LcuClient, title: &str, page: &RunePage) -> Result<(), LcuError> {
-    // 1. Remove our previous pages (and only those).
-    let pages: Vec<Value> = lcu.get("/lol-perks/v1/pages").await?;
-    for p in &pages {
-        let ours = p
-            .get("name")
-            .and_then(Value::as_str)
-            .is_some_and(|n| n.starts_with(HPL_PREFIX));
-        if let (true, true, Some(id)) = (ours, flag(p, "isDeletable"), id_of(p)) {
-            // Best effort: a failed cleanup must not cancel the import.
-            if let Err(e) = delete_page(lcu, id).await {
-                tracing::warn!("could not delete old HPL rune page {id}: {e}");
-            }
-        }
+/// Writes `body` over `page` (same id): the full object the client gave is
+/// kept, only the HPL fields change.
+async fn put_page(lcu: &LcuClient, page: &Value, body: &Value) -> Result<u64, LcuError> {
+    let mut full = page.clone();
+    let (Some(id), Some(obj), Some(src)) = (id_of(page), full.as_object_mut(), body.as_object())
+    else {
+        return Err(LcuError::Import("rune page is not a JSON object".into()));
+    };
+    for (k, v) in src {
+        obj.insert(k.clone(), v.clone());
     }
+    lcu.send(
+        Method::PUT,
+        &format!("/lol-perks/v1/pages/{id}"),
+        Some(&full),
+    )
+    .await?;
+    Ok(id)
+}
 
-    // 2. Free slot? Recount after the deletes.
-    let pages: Vec<Value> = lcu.get("/lol-perks/v1/pages").await?;
+fn is_ours(p: &Value) -> bool {
+    p.get("name")
+        .and_then(Value::as_str)
+        .is_some_and(|n| n.starts_with(HPL_PREFIX))
+}
+
+/// Whether the player can take one more page. The client's own answer comes
+/// first; else count the pages that take a slot (temporary ones do not).
+async fn has_free_slot(lcu: &LcuClient, pages: &[Value]) -> Result<bool, LcuError> {
     let inv: Value = lcu.get("/lol-perks/v1/inventory").await?;
+    if let Some(can) = inv.get("canAddCustomPage").and_then(Value::as_bool) {
+        return Ok(can);
+    }
     let owned = inv
         .get("ownedPageCount")
         .and_then(Value::as_u64)
         .ok_or_else(|| LcuError::Import("inventory has no valid ownedPageCount".into()))?;
-    let editable = pages.iter().filter(|p| flag(p, "isEditable")).count() as u64;
+    let taken = pages
+        .iter()
+        .filter(|p| flag(p, "isEditable") && !flag(p, "isTemporary"))
+        .count() as u64;
+    Ok(taken < owned)
+}
 
+/// Best effort: the page is written even if it cannot be selected.
+async fn select_page(lcu: &LcuClient, id: u64) {
+    if let Err(e) = lcu
+        .send(Method::PUT, "/lol-perks/v1/currentpage", Some(&json!(id)))
+        .await
+    {
+        tracing::warn!("could not select the HPL rune page {id}: {e}");
+    }
+}
+
+pub async fn import_runes(lcu: &LcuClient, title: &str, page: &RunePage) -> Result<(), LcuError> {
+    let pages: Vec<Value> = lcu.get("/lol-perks/v1/pages").await?;
     let perks: Vec<u32> = page
         .perk_ids
         .iter()
@@ -57,42 +88,58 @@ pub async fn import_runes(lcu: &LcuClient, title: &str, page: &RunePage) -> Resu
         "current": true,
     });
 
-    if editable >= owned {
-        // No free slot. The only page we may ever overwrite: the current,
-        // editable one. It is replaced in place (PUT, same id), so a failure
-        // leaves the user's page as it was — it is never deleted first.
-        let editable_pages = || pages.iter().filter(|p| flag(p, "isEditable"));
-        let current = editable_pages()
-            .find(|p| flag(p, "current"))
-            .or_else(|| editable_pages().find(|p| flag(p, "isActive")));
-        let current = current.filter(|p| flag(p, "isDeletable"));
-        let Some((id, mut full)) = current.and_then(|p| Some((id_of(p)?, p.clone()))) else {
-            return Err(LcuError::Import(
-                "no free rune page slot and the current page is not editable and deletable".into(),
-            ));
-        };
-        // Start from the full page object the client gave us; overwrite only
-        // the HPL fields and keep `id` and every other field verbatim.
-        let Some(obj) = full.as_object_mut() else {
-            return Err(LcuError::Import("rune page is not a JSON object".into()));
-        };
-        if let Some(src) = body.as_object() {
-            for (k, v) in src {
-                obj.insert(k.clone(), v.clone());
+    // 1. Our own page is rewritten in place. Deleting it first and counting
+    //    again is not reliable: the client may still list the deleted page,
+    //    and the player's current page would then be overwritten.
+    let ours: Vec<&Value> = pages
+        .iter()
+        .filter(|p| is_ours(p) && flag(p, "isEditable") && flag(p, "isDeletable"))
+        .collect();
+    let target = ours
+        .iter()
+        .find(|p| flag(p, "current"))
+        .or_else(|| ours.first());
+    if let Some(target) = target {
+        let id = put_page(lcu, target, &body).await?;
+        if !flag(target, "current") {
+            select_page(lcu, id).await;
+        }
+        for extra in ours.iter().filter_map(|p| id_of(p)).filter(|x| *x != id) {
+            if let Err(e) = delete_page(lcu, extra).await {
+                tracing::warn!("could not delete old HPL rune page {extra}: {e}");
             }
         }
-        let body = full;
-        lcu.send(
-            Method::PUT,
-            &format!("/lol-perks/v1/pages/{id}"),
-            Some(&body),
-        )
-        .await?;
         return Ok(());
     }
 
-    // 3. Create ours in the free slot.
-    lcu.send(Method::POST, "/lol-perks/v1/pages", Some(&body))
-        .await?;
+    // 2. Create ours in a free slot.
+    if has_free_slot(lcu, &pages).await? {
+        lcu.send(Method::POST, "/lol-perks/v1/pages", Some(&body))
+            .await?;
+        return Ok(());
+    }
+
+    // 3. No free slot: one of the player's pages is replaced (the owner's
+    // choice, rather than a failed import). The current one if possible, else
+    // the one left untouched the longest. Replaced in place (PUT, same id):
+    // a failure leaves it as it was, nothing is deleted first.
+    let replaceable = || {
+        pages
+            .iter()
+            .filter(|p| flag(p, "isEditable") && flag(p, "isDeletable") && id_of(p).is_some())
+    };
+    let target = replaceable()
+        .find(|p| flag(p, "current"))
+        .or_else(|| replaceable().find(|p| flag(p, "isActive")))
+        .or_else(|| replaceable().min_by_key(|p| p.get("lastModified").and_then(Value::as_u64)));
+    let Some(target) = target else {
+        return Err(LcuError::Import(
+            "no free rune page slot and no page can be replaced".into(),
+        ));
+    };
+    let id = put_page(lcu, target, &body).await?;
+    if !flag(target, "current") {
+        select_page(lcu, id).await;
+    }
     Ok(())
 }
