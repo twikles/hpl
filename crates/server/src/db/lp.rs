@@ -61,6 +61,19 @@ impl Repo {
     }
 
     /// Players whose profile was viewed at or after `since_ms`.
+    /// [`Repo::tracked_since`], the latest viewed first.
+    pub fn tracked_latest_first(&self, since_ms: i64) -> Result<Vec<String>> {
+        let conn = self.read();
+        let mut st = conn.prepare(
+            "SELECT puuid FROM tracked_players WHERE last_viewed_at >= ?1
+             ORDER BY last_viewed_at DESC, puuid",
+        )?;
+        let v = st
+            .query_map([since_ms], |r| r.get(0))?
+            .collect::<rusqlite::Result<Vec<String>>>()?;
+        Ok(v)
+    }
+
     pub fn tracked_since(&self, since_ms: i64) -> Result<Vec<String>> {
         let conn = self.lock();
         let mut st = conn.prepare(
