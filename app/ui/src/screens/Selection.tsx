@@ -5,6 +5,7 @@ import EmptyBox from "../components/page/EmptyBox";
 import PageHead from "../components/page/PageHead";
 import Select from "../components/Select";
 import Builds from "../components/selection/Builds";
+import ProBuilds from "../components/pro/ProBuilds";
 import Choice from "../components/selection/Choice";
 import GameIcon from "../components/GameIcon";
 import Counters, { opponentOf, revealed } from "../components/selection/Counters";
@@ -242,6 +243,7 @@ export default function Selection({ state, player, catalog, onNavigate, onChampi
               catalog={catalog}
               counters={counters}
               versus={versus}
+              pros={selection && selection.championId > 0 && <ProBuilds championId={selection.championId} role={lane} catalog={catalog} compact />}
               onRole={(r) => {
                 bridge.setRole(r).catch((err: unknown) => console.error("set_role", err));
               }}

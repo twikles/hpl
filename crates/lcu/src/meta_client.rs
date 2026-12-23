@@ -10,8 +10,9 @@ use hpl_shared::{
     Bracket, ChampionDetails, ChampionPlayers, ChampionRotation, ChampionSouls, ChampionStats,
     ChampionSynergies, ChampionTrend, CountersResponse, DuoResponse, GameMode, HomeResponse,
     LadderResponse, LiveDetails, LiveGame, LoadingScreen, MatchupsResponse, ModeChampionStats,
-    ModeTierList, PatchChanges, ProfileErrorKind, RankAverages, Region, Role, SeasonImport,
-    SeasonStats, Settings, StudioMetric, StudioResponse, Tier, TierListResponse, API_KEY_HEADER,
+    ModeTierList, PatchChanges, ProBuilds, ProList, ProfileErrorKind, RankAverages, Region, Role,
+    SeasonImport, SeasonStats, Settings, StudioMetric, StudioResponse, Tier, TierListResponse,
+    API_KEY_HEADER,
 };
 use serde::de::DeserializeOwned;
 use std::sync::{Arc, RwLock};
@@ -178,6 +179,8 @@ impl MetaClient {
                         | ["v1", "modes", _, "tierlist"]
                         | ["v1", "modes", _, "champion", _]
                         | ["v1", "live", _, "loading"]
+                        | ["v1", "pros"]
+                        | ["v1", "pros", "builds", _]
                 )
             {
                 return Err(ProfileErrorKind::NotFound);
@@ -201,6 +204,34 @@ impl MetaClient {
             self.etags.put(&address, tag, &body);
         }
         Ok(value)
+    }
+
+    /// The listed pro players (`GET /v1/pros`); `NotFound` on an older server.
+    pub async fn pros(&self) -> Result<ProList, ProfileErrorKind> {
+        self.get(&["v1", "pros"], &[]).await
+    }
+
+    /// Pro players' games on a champion (`GET /v1/pros/builds/{id}`), both
+    /// regions unless `from` names one.
+    pub async fn pro_builds(
+        &self,
+        champion_id: u32,
+        role: Option<&str>,
+        from: Option<&str>,
+    ) -> Result<ProBuilds, ProfileErrorKind> {
+        champion_filters(champion_id, role, None, None)?;
+        if from
+            .filter(|f| !f.is_empty())
+            .is_some_and(|f| Region::parse(f).is_none())
+        {
+            return Err(ProfileErrorKind::InvalidRiotId);
+        }
+        let id = champion_id.to_string();
+        self.get(
+            &["v1", "pros", "builds", &id],
+            &[("role", role), ("from", from)],
+        )
+        .await
     }
 
     /// Everything the home screen needs, in one call. `tier` is a bracket
