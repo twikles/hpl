@@ -122,7 +122,11 @@ describe("Historique", () => {
   it("follows the friend searched in Profil", async () => {
     const bridge = await openHistory();
     await screen.findAllByText("Victoire");
-    await userEvent.type(screen.getByLabelText("Riot ID d'un ami"), "Mira#0042{enter}");
+    // Plus de champ en double : la recherche du haut suffit.
+    expect(screen.queryByLabelText("Riot ID d'un ami")).toBeNull();
+    await userEvent.keyboard("{Control>}k{/Control}");
+    await userEvent.keyboard("Mira#0042{enter}");
+    await userEvent.click(within(screen.getByRole("navigation", { name: "Navigation" })).getByRole("button", { name: "Historique" }));
     await screen.findByText("Mira#0042");
     expect(bridge.getHistory).toHaveBeenLastCalledWith("puuid-Mira", 0, null);
   });
@@ -202,7 +206,9 @@ describe("Historique", () => {
     choose(screen.getByLabelText("Résultat"), "loss");
     const options = optionsOf(screen.getByLabelText("Champion"));
     choose(screen.getByLabelText("Champion"), options[1]!);
-    await userEvent.type(screen.getByRole("textbox"), "Ami#EUW{Enter}");
+    await userEvent.keyboard("{Control>}k{/Control}");
+    await userEvent.keyboard("Ami#EUW{Enter}");
+    await userEvent.click(within(screen.getByRole("navigation", { name: "Navigation" })).getByRole("button", { name: "Historique" }));
     await vi.waitFor(() => expect(bridge.getProfile).toHaveBeenCalledWith("Ami", "EUW"));
     await vi.waitFor(() => expect(bridge.getHistory).toHaveBeenCalledWith("puuid-Ami", 0, null));
     await vi.waitFor(() => expect(screen.getByLabelText("Résultat")).toHaveAttribute("data-value", "all"));

@@ -216,7 +216,7 @@ function Shell({ initialTab, activity }: { initialTab: Tab; activity: Activity }
   const inSelect = tab === "selection" && state?.lcu === "champ_select" && state.selection !== null;
   return (
     <AccountsContext.Provider value={accounts}>
-    <FiltersProvider resetKey={switches}>
+    <FiltersProvider resetKey={`${switches}:${friend && !(player.me && sameId(player.me.riotId, friend)) ? `${friend.gameName}#${friend.tagLine}`.toLowerCase() : ""}`}>
     <div className="app">
       <TopProgress activity={activity} screenKey={`${tab}:${championId}:${friend?.gameName}:${switches}:${reloads}:${match ? "m" : ""}`} />
       <Backdrop url={inSelect ? splashUrl(state?.labels) : null} />

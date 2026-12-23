@@ -131,6 +131,16 @@ describe("ladder rows", () => {
   });
 });
 
+describe("history and search", () => {
+  it("keeps a defeat as readable as a win", () => {
+    expect(rules(".match.loss")).toContain("color: var(--text)");
+  });
+
+  it("gives the search window the width of the reference", () => {
+    expect(rules(".palette")).toContain("width: min(710px, 100%)");
+  });
+});
+
 describe("content security policy", () => {
   it("lets the ward pictures of the local client through, without a new host", () => {
     expect(tauriConf).toContain("img-src 'self' data: https://ddragon.leagueoflegends.com;");
