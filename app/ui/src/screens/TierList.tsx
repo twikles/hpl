@@ -15,6 +15,7 @@ import type { Role } from "../generated/Role";
 import type { TierListResponse } from "../generated/TierListResponse";
 import { count, ROLE_BUTTONS, ROLE_LABEL, bracketTag } from "../format";
 import { t } from "../i18n";
+import { isTransient } from "../retry";
 import { championName, profileErrorText } from "../profile-format";
 import type { TabProps } from "../tabs";
 
@@ -40,22 +41,27 @@ export default function TierList({ state, catalog, onSettings, onChampion }: Tab
   useEffect(() => {
     if (!ready) return;
     let alive = true;
-    setLoad({ status: "loading" });
     // Le 5e paramètre n'est passé que coché : les autres écrans gardent l'appel simple.
     const query: Parameters<typeof bridge.getTierlist> = offMeta ? [null, tier, max, patch, true] : [null, tier, max, patch];
+    const show = (data: TierListResponse) => {
+      setKnown((k) => {
+        const all = new Set([...k, data.patch, ...(data.previousPatch ? [data.previousPatch] : [])]);
+        return [...all].sort((a, b) => cmpPatch(b, a));
+      });
+      setLoad({ status: "ready", data });
+    };
+    // La dernière réponse s'affiche pendant qu'on redemande.
+    const kept = bridge.peek?.("getTierlist", ...query);
+    if (kept) show(kept);
+    else setLoad({ status: "loading" });
     bridge
       .getTierlist(...query)
       .then((data) => {
-        if (!alive) return;
-        setKnown((k) => {
-          const all = new Set([...k, data.patch, ...(data.previousPatch ? [data.previousPatch] : [])]);
-          return [...all].sort((a, b) => cmpPatch(b, a));
-        });
-        setLoad({ status: "ready", data });
+        if (alive) show(data);
       })
       .catch((err: unknown) => {
         console.error("get_tierlist", err);
-        if (alive) setLoad({ status: "failed", err });
+        if (alive && !(kept && isTransient(err))) setLoad({ status: "failed", err });
       });
     return () => {
       alive = false;
