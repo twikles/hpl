@@ -1,3 +1,4 @@
+import type { ChampionPlayers } from "../generated/ChampionPlayers";
 import type { StudioBy } from "../generated/StudioBy";
 import type { StudioMetric } from "../generated/StudioMetric";
 import type { StudioResponse } from "../generated/StudioResponse";
@@ -38,6 +39,10 @@ export interface MetaBridge {
   /** Victoires selon les âmes de dragon (`GET /v1/champion/{id}/souls`) ; `games` à 0 = données en
    * cours ; rejette `not_found` sans données ou serveur trop ancien. */
   getChampionSouls(championId: number, role: string | null, tier: string | null, max: string | null): Promise<ChampionSouls>;
+  /** Joueurs d'apex d'un champion, par rang officiel ; « not_found » sur un serveur antérieur. */
+  getChampionPlayers(championId: number, limit: number | null): Promise<ChampionPlayers>;
+  /** Joueurs d'apex qui jouent surtout un champion. */
+  getOtps(limit: number | null): Promise<ChampionPlayers>;
   /** Une mesure du Data Studio ; « not_found » sur un serveur antérieur. */
   getStudio(metric: StudioMetric, by: StudioBy, role: string | null, tier: string | null, max: string | null): Promise<StudioResponse>;
   getChampionSynergies(championId: number, role: string | null, tier: string | null, max: string | null): Promise<ChampionSynergies>;
@@ -78,6 +83,8 @@ export const metaBridge: MetaBridge = {
   getTierlist: (role, tier, max, patch, offMeta = false, days = null) => invoke<TierListResponse>("get_tierlist", { role, tier, max, patch, offMeta, days }),
   getChampionDetails: (championId, role, tier, max) => invoke<ChampionDetails>("get_champion_details", { championId, role, tier, max }),
   getChampionSouls: (championId, role, tier, max) => invoke<ChampionSouls>("get_champion_souls", { championId, role, tier, max }),
+  getChampionPlayers: (championId, limit) => invoke<ChampionPlayers>("get_champion_players", { championId, limit }),
+  getOtps: (limit) => invoke<ChampionPlayers>("get_otps", { limit }),
   getStudio: (metric, by, role, tier, max) => invoke<StudioResponse>("get_studio", { metric, by, role, tier, max }),
   getChampionSynergies: (championId, role, tier, max) => invoke<ChampionSynergies>("get_champion_synergies", { championId, role, tier, max }),
   getDuo: (first, second, tier, max, patch) => invoke<DuoResponse>("get_duo", { first, second, tier, max, patch }),

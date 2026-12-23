@@ -428,6 +428,8 @@ fn main() {
             commands::meta::get_champion_synergies,
             commands::meta::get_champion_souls,
             commands::meta::get_studio,
+            commands::meta::get_champion_players,
+            commands::meta::get_otps,
             commands::meta::get_champion_kit,
             commands::meta::get_duo,
             commands::meta::get_patch_changes,

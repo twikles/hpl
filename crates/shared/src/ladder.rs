@@ -93,3 +93,52 @@ pub struct LadderResponse {
     #[serde(default)]
     pub role_filter_available: bool,
 }
+
+/// Un joueur d'apex sur un champion, d'après les parties collectées.
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export, export_to = "../../../app/ui/src/generated/")]
+pub struct ChampionPlayer {
+    /// Place officielle dans le classement solo/duo (1 = premier).
+    pub rank: u32,
+    pub tier: Tier,
+    pub lp: u32,
+    /// Riot ID ; `null` tant qu'il n'est pas connu.
+    #[serde(default)]
+    pub game_name: Option<String>,
+    #[serde(default)]
+    pub tag_line: Option<String>,
+    pub champion_id: u32,
+    /// Parties stockées sur ce champion, et les victoires parmi elles.
+    pub games: u32,
+    pub wins: u32,
+    /// Parties stockées du joueur, tous champions.
+    pub player_games: u32,
+    /// `games / player_games`, entre 0 et 1.
+    pub share: f64,
+    /// (éliminations + assistances) / morts sur ce champion.
+    #[serde(default)]
+    pub kda: Option<f32>,
+    /// Début de la plus ancienne partie stockée du joueur.
+    #[serde(default)]
+    #[ts(type = "number | null")]
+    pub since_ms: Option<i64>,
+    /// Au moins la moitié de ses parties stockées sont sur ce champion.
+    pub mostly: bool,
+}
+
+/// `GET /v1/champion/{id}/players` et `GET /v1/otps` (solo/duo).
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export, export_to = "../../../app/ui/src/generated/")]
+pub struct ChampionPlayers {
+    /// `None` pour `/v1/otps` (tous champions).
+    #[serde(default)]
+    pub champion_id: Option<u32>,
+    /// Parties minimum sur le champion pour y figurer.
+    pub min_games: u32,
+    /// Joueurs qui remplissent la condition, avant la limite.
+    pub total: u32,
+    /// Dans l'ordre du classement officiel.
+    pub players: Vec<ChampionPlayer>,
+}

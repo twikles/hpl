@@ -706,3 +706,42 @@ async fn studio_sends_its_filters_and_an_old_server_is_not_found() {
         ProfileErrorKind::NotFound
     );
 }
+
+#[tokio::test]
+async fn player_routes_send_the_limit_and_an_old_server_is_not_found() {
+    let server = MockServer::start().await;
+    let row = serde_json::json!({"rank": 3, "tier": "CHALLENGER", "lp": 900,
+        "gameName": null, "tagLine": null, "championId": 103, "games": 12, "wins": 7,
+        "playerGames": 20, "share": 0.6, "kda": 3.5, "sinceMs": 5, "mostly": true});
+    let body = serde_json::json!({"championId": 103, "minGames": 10, "total": 1,
+        "players": [row]});
+    Mock::given(method("GET"))
+        .and(path("/v1/champion/103/players"))
+        .and(query_param("limit", "5"))
+        .respond_with(ResponseTemplate::new(200).set_body_json(body))
+        .expect(1)
+        .mount(&server)
+        .await;
+    Mock::given(method("GET"))
+        .and(path("/v1/otps"))
+        .respond_with(ResponseTemplate::new(200).set_body_json(serde_json::json!(
+            {"championId": null, "minGames": 10, "total": 0, "players": []})))
+        .expect(1)
+        .mount(&server)
+        .await;
+    let c = client(&server.uri(), "k");
+    let got = c.champion_players(103, Some(5)).await.unwrap();
+    assert_eq!((got.total, got.players[0].rank), (1, 3));
+    assert!(c.otps(None).await.unwrap().champion_id.is_none());
+    assert_eq!(
+        c.champion_players(0, None).await.unwrap_err(),
+        ProfileErrorKind::InvalidRiotId
+    );
+    let old = MockServer::start().await;
+    let c = client(&old.uri(), "k");
+    assert_eq!(
+        c.champion_players(103, None).await.unwrap_err(),
+        ProfileErrorKind::NotFound
+    );
+    assert_eq!(c.otps(None).await.unwrap_err(), ProfileErrorKind::NotFound);
+}
