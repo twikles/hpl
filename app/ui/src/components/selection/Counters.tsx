@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { useBridge } from "../../bridge";
-import { count, initials, pct, ROLE_LABEL } from "../../format";
+import { count, initials, pct, ROLE_LABEL, toned } from "../../format";
 import type { Bracket } from "../../generated/Bracket";
 import type { Catalog } from "../../generated/Catalog";
 import type { ChampionSummary } from "../../generated/ChampionSummary";
@@ -14,6 +14,7 @@ import { t, type TKey } from "../../i18n";
 import { championImage, championName } from "../../profile-format";
 import { isTransient, useRetry } from "../../retry";
 import GameIcon from "../GameIcon";
+import ChampionCard from "./ChampionCard";
 import { entryOf } from "./estimate";
 
 const STEPS: Record<CounterStep, TKey> = {
@@ -39,6 +40,8 @@ interface Props {
   recent: ChampionSummary[];
   /** Mon champion une fois verrouillé. */
   mine: number | null;
+  /** Le build affiché est déjà calculé contre un adversaire. */
+  matchup?: boolean;
   /** Adversaire choisi à la main ; `null` : deviné. */
   picked: number | null;
   onPick(championId: number): void;
@@ -63,7 +66,7 @@ export function opponentOf(draft: Draft, entries: TierEntry[], lane: Role | null
 type Loaded = { key: string; advice: CounterAdvice | null; err?: unknown };
 
 /** Contres à l'adversaire de voie. La place est réservée dès le début. */
-export default function Counters({ draft, catalog, entries, loading, failed: listFailed, lane, tier, max, recent, mine, picked, onPick, onOpen }: Props) {
+export default function Counters({ draft, catalog, entries, loading, failed: listFailed, lane, tier, max, recent, mine, matchup, picked, onPick, onOpen }: Props) {
   const bridge = useBridge();
   const enemies = revealed(draft);
   const opponent = opponentOf(draft, entries, lane, picked);
@@ -103,19 +106,17 @@ export default function Counters({ draft, catalog, entries, loading, failed: lis
     </span>
   );
 
-  const row = (id: number, winRate: number, games: number, tags: string[]) => (
+  const card = (id: number, winRate: number, games: number, mineTag: boolean, step: string) => (
     <li key={id}>
-      <button type="button" onClick={() => lane && onOpen(id, lane)}>
-        {face(id)}
-        <span className="sx-cname">
-          <strong>{name(id)}</strong>
-          <small>{tags.join(" · ")}</small>
-        </span>
-        <span className="sx-crate">
-          <strong>{pct(winRate)}</strong>
-          <small>{t("champpage.games", { n: count(games) })}</small>
-        </span>
-      </button>
+      <ChampionCard
+        championId={id}
+        name={name(id)}
+        catalog={catalog}
+        head={<span className={toned(games) ? "sx-pick-rate" : "sx-pick-rate thin"}>{pct(winRate)}</span>}
+        badge={mineTag ? t("counters.mine") : undefined}
+        detail={`${t("champpage.games", { n: count(games) })} · ${step}`}
+        onClick={() => lane && onOpen(id, lane)}
+      />
     </li>
   );
 
@@ -174,8 +175,8 @@ export default function Counters({ draft, catalog, entries, loading, failed: lis
     } else {
       title = t("counters.against", { name: name(opponent), role: ROLE_LABEL[lane] });
       body = (
-        <ul className="sx-clist" aria-label={t("counters.list")}>
-          {picks.map((p) => row(p.duel.championId, p.duel.winRate, p.duel.games, [...(p.mine ? [t("counters.mine")] : []), t(STEPS[p.duel.step])]))}
+        <ul className="sx-cards sx-clist" aria-label={t("counters.list")}>
+          {picks.map((p) => card(p.duel.championId, p.duel.winRate, p.duel.games, p.mine, t(STEPS[p.duel.step])))}
         </ul>
       );
     }
@@ -196,7 +197,7 @@ export default function Counters({ draft, catalog, entries, loading, failed: lis
         </div>
       )}
       {body}
-      {mine !== null && opponent !== null && <small className="sx-cwarn">{t("counters.sameBuild")}</small>}
+      {mine !== null && opponent !== null && !matchup && <small className="sx-cwarn">{t("counters.sameBuild")}</small>}
       {mine === null && advice && !advice.ownedChecked && advice.picks.length > 0 && <small className="sx-cwarn">{t("counters.unowned")}</small>}
     </section>
   );

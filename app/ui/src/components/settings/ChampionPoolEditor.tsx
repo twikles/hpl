@@ -15,9 +15,11 @@ interface Props {
   inputs: Record<Role, string>;
   onInputs(next: Record<Role, string>): void;
   onChange(pool: ChampionPool): void;
+  /** Pool « tous les rôles » : sert quand celui d'un rôle est vide. */
+  any: { ids: number[]; input: string; onInput(text: string): void; onChange(ids: number[]): void };
 }
 
-export default function ChampionPoolEditor({ pool, catalog, inputs, onInputs, onChange }: Props) {
+export default function ChampionPoolEditor({ pool, catalog, inputs, onInputs, onChange, any }: Props) {
   return (
     <div className="st-pool">
       <ChampionOptions catalog={catalog} />
@@ -34,6 +36,13 @@ export default function ChampionPoolEditor({ pool, catalog, inputs, onInputs, on
           onChange={(ids) => onChange({ ...pool, [role]: ids })}
         />
       ))}
+      <ChampionListEditor
+        title={t("settings.poolAnyTitle")}
+        groupLabel={t("settings.poolAnyGroup")}
+        addLabel={t("settings.poolAnyAdd")}
+        catalog={catalog}
+        {...any}
+      />
     </div>
   );
 }
