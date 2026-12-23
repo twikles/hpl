@@ -91,7 +91,20 @@ describe("menu", () => {
 
 describe("player profile rows", () => {
   it("writes a defeat with the same contrast as a win: the red background is enough", () => {
+    expect(rules(".dmatch.loss")).toContain("color: var(--text)");
     expect(rules(".pmatch.loss")).toContain("color: var(--text)");
+  });
+});
+
+describe("dashboard", () => {
+  it("stacks the last games at the top, never spread over the column height", () => {
+    const list = rules(".dashboard .dmatches");
+    expect(list).toContain("justify-content: flex-start");
+    expect(list).not.toContain("space-between");
+  });
+
+  it("gives the whole clip card to a single moment", () => {
+    expect(rules(".dashboard .dmoments.solo")).toContain("grid-template-columns: minmax(0, 1fr)");
   });
 });
 

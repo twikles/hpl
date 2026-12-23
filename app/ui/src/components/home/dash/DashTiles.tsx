@@ -1,59 +1,26 @@
-// Les tuiles de la troisième rangée : rotation gratuite, point fort.
-import Icon from "../../Icon";
-import type { Catalog } from "../../../generated/Catalog";
-import type { ChampionRotation } from "../../../generated/ChampionRotation";
+// Les tuiles de la troisième rangée : overlays à venir, point fort.
 import { t, type TKey } from "../../../i18n";
-import { championImage, championName } from "../../../profile-format";
-import GameIcon from "../../GameIcon";
 import type { Axis, StrongPoint } from "../../profile/dashboard-format";
-import type { useServerCard } from "../useServerCard";
-import Art from "./Art";
-import { splashOf } from "./dash-data";
 
-function Title({ label, onOpen }: { label: string; onOpen(): void }) {
+/** Les overlays en jeu ne sont pas livrés : la carte les annonce, sans rien à ouvrir. */
+export function OverlaysTile() {
   return (
-    <button type="button" className="dbox-link" onClick={onOpen}>
-      {label}
-      <Icon name="open" size={12} />
-    </button>
-  );
-}
-
-interface RotationProps {
-  /** Lu par l'Accueil : la tuile peut être remontée sans redemander la rotation. */
-  rotation: ReturnType<typeof useServerCard<ChampionRotation>>;
-  catalog: Catalog | null;
-  onOpen(): void;
-}
-
-export function RotationTile({ rotation: { state, retry }, catalog, onOpen }: RotationProps) {
-  const ids = state.status === "ready" ? state.data.freeChampionIds : [];
-  const names = ids.map((id) => championName(catalog, id, ""));
-  return (
-    <div className="dbox drot">
-      {ids[0] !== undefined && <Art className="dbox-art" src={splashOf(catalog, ids[0], "")} />}
-      {state.status === "loading" ? (
-        <p className="dbox-note">{t("rotation.loading")}</p>
-      ) : state.status === "failed" ? (
-        <div className="dbox-note">
-          <p>{t("rotation.error")}</p>
-          <button type="button" className="seg" onClick={retry}>
-            {t("dash.rotation.retry")}
-          </button>
-        </div>
-      ) : ids.length === 0 ? (
-        <p className="dbox-note">{t("rotation.empty")}</p>
-      ) : (
-        <ul className="drot-icons" aria-label={t("dash.rotation.list", { names: names.join(", ") })}>
-          {ids.slice(0, 4).map((id) => (
-            <li key={id} title={championName(catalog, id, "")}>
-              <GameIcon src={championImage(catalog, id, "")} fallback={<span className="dnoimg" />} />
-            </li>
-          ))}
-        </ul>
-      )}
-      <Title label={t("rotation.title")} onOpen={onOpen} />
-    </div>
+    <section className="dbox dovl" aria-labelledby="dash-overlays">
+      {/* Un écran de jeu et deux panneaux posés dessus, aux couleurs de HPL. */}
+      <svg className="dovl-art" viewBox="0 0 320 120" preserveAspectRatio="xMidYMid meet" aria-hidden="true">
+        <rect className="screen" x="56" y="8" width="208" height="104" rx="10" />
+        <path className="lane" d="M70 98 250 24M70 24h60M190 98h60" />
+        <rect className="panel" x="28" y="24" width="72" height="44" rx="7" />
+        <path className="line" d="M38 36h34M38 46h50M38 56h24" />
+        <rect className="panel" x="224" y="52" width="68" height="48" rx="7" />
+        <circle className="dial" cx="258" cy="76" r="14" />
+        <path className="line" d="M258 68v8l6 4" />
+      </svg>
+      <div className="dovl-text">
+        <h2 id="dash-overlays">{t("dash.overlays")}</h2>
+        <span>{t("dash.overlays.soon")}</span>
+      </div>
+    </section>
   );
 }
 

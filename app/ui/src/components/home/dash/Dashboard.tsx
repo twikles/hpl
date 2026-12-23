@@ -1,3 +1,4 @@
+import type { CSSProperties } from "react";
 import { useMemo, useState, type ReactNode } from "react";
 import { useAccounts, useActiveAccount } from "../../../account";
 import { useBridge } from "../../../bridge";
@@ -48,12 +49,21 @@ interface Props {
   meta: ReactNode;
   onNavigate(tab: string): void;
   onSearch(id: RiotId): void;
+  /** Ouvre le détail du patch (changements, rotation, serveur). */
+  onPatch(): void;
   /** Ouvre le détail d'une partie. */
   onMatch(match: OpenMatch): void;
 }
 
+/** Rangées de la colonne de droite : les parties n'occupent que leur part, le vide passe en bas. */
+function rightRows(games: number): CSSProperties {
+  const mine = (420 * Math.max(1, games)) / 6;
+  const rows = [105.5, 19, mine, 208.5, 79.5, 420 - mine].map((n) => `minmax(0, ${n}fr)`).join(" ");
+  return { "--rows": rows } as CSSProperties;
+}
+
 /** Tableau de bord : l'historique déjà demandé, le profil, la méta, et la saison importée pour les champions et les rôles. */
-export default function Dashboard({ profile, catalog, source, meta, onNavigate, onSearch, onMatch }: Props) {
+export default function Dashboard({ profile, catalog, source, meta, onNavigate, onSearch, onPatch, onMatch }: Props) {
   const { queue, setQueue } = useFilters();
   const [role, setRole] = useState<Role | null>(null);
   const history = useRecentWindow(profile.puuid);
@@ -111,6 +121,9 @@ export default function Dashboard({ profile, catalog, source, meta, onNavigate, 
           {ready ? recentSource(data.count, data.scanned) : t("tiles.loading")}
         </span>
         {year !== null && <span className="dash-season">{t("dash.season", { year })}</span>}
+        <button type="button" className="dash-patch" onClick={onPatch}>
+          {t("dash.patch")}
+        </button>
       </DashTop>
       <div className="dash-grid">
         <div className="dash-left">
@@ -141,7 +154,8 @@ export default function Dashboard({ profile, catalog, source, meta, onNavigate, 
                   );
                 })}
               </div>
-              <span aria-hidden="true">{t("dash.vsAverage")}</span>
+              {/* Sans écart sur aucune tuile, le libellé n'annoncerait rien. */}
+              {data.tiles.some((x) => x.delta !== null) && <span aria-hidden="true">{t("dash.vsAverage")}</span>}
             </div>
             {history.status === "failed" ? (
               <div className="dhero-note">
@@ -177,7 +191,7 @@ export default function Dashboard({ profile, catalog, source, meta, onNavigate, 
             <StrongTile loading={history.status === "loading"} point={data.strong} />
           </div>
         </div>
-        <div className="dash-right">
+        <div className="dash-right" style={rightRows(ready ? Math.min(6, data.matches.length) : 6)}>
           <DashRank
             profile={profile}
             flex={queue === "flex"}

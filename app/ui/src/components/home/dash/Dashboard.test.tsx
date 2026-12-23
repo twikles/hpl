@@ -198,14 +198,47 @@ describe("tableau de bord", () => {
     expect(container.querySelector(".dhero-region")).toBeNull();
   });
 
-  it("la tuile de rotation ouvre le détail, avec un retour ; aucune tuile méta", async () => {
+  it("le patch et la rotation s'ouvrent depuis l'en-tête, avec un retour ; aucune tuile méta", async () => {
     show();
     await tiles();
     expect(screen.queryByRole("button", { name: "Méta du patch" })).not.toBeInTheDocument();
-    await userEvent.click(screen.getByRole("button", { name: "Rotation gratuite" }));
+    await userEvent.click(screen.getByRole("button", { name: "Patch et rotation" }));
     expect(await screen.findByRole("region", { name: "Serveur" })).toBeInTheDocument();
     await userEvent.click(screen.getByRole("button", { name: "← Tableau de bord" }));
     expect(screen.queryByRole("region", { name: "Serveur" })).toBeNull();
+  });
+
+  it("annonce les overlays comme à venir : ni bouton, ni carte de rotation", async () => {
+    show();
+    await tiles();
+    const card = screen.getByRole("region", { name: "Overlays" });
+    expect(card).toHaveTextContent("Bientôt disponible");
+    expect(within(card).queryByRole("button")).toBeNull();
+    expect(screen.queryByRole("button", { name: "Rotation gratuite" })).toBeNull();
+  });
+
+  it("peu de parties : la colonne de droite se tasse, « Performance par champion » remonte", async () => {
+    const b = idle();
+    b.getHistory.mockImplementation((puuid, start) => {
+      const page = sampleHistory(start, puuid);
+      return Promise.resolve({ ...page, matches: page.matches.slice(0, 3), hasMore: false });
+    });
+    show(b);
+    await tiles().catch(() => {});
+    const list = await games();
+    // 3 parties sur 6 : la rangée des parties vaut la moitié, le reste passe sous les rôles.
+    expect(list.closest<HTMLElement>(".dash-right")!.style.getPropertyValue("--rows")).toContain("210fr");
+  });
+
+  it("sans écart à montrer, pas de libellé « vs ta moyenne »", async () => {
+    const b = idle();
+    b.getHistory.mockImplementation((puuid, start) => {
+      const page = sampleHistory(start, puuid);
+      return Promise.resolve({ ...page, matches: page.matches.slice(0, 6), hasMore: false });
+    });
+    show(b);
+    await tiles();
+    expect(screen.queryByText("vs ta moyenne")).toBeNull();
   });
 
   it("la carte du rang ouvre mon profil complet (courbe de LP)", async () => {
