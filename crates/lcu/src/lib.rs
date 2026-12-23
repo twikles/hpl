@@ -19,6 +19,7 @@ pub mod meta_client;
 pub mod notes;
 pub mod orchestrator;
 pub mod overlay;
+pub mod overlay_layout;
 pub mod profile_client;
 pub mod ranked;
 pub mod static_data;

@@ -53,6 +53,11 @@ export type FakeBridge = Bridge & {
   setRole: ReturnType<typeof vi.fn<Bridge["setRole"]>>;
   getChampionMastery: ReturnType<typeof vi.fn<Bridge["getChampionMastery"]>>;
   getLoadingScreen: ReturnType<typeof vi.fn<Bridge["getLoadingScreen"]>>;
+  getOverlayEditing: ReturnType<typeof vi.fn<Bridge["getOverlayEditing"]>>;
+  setOverlayEditing: ReturnType<typeof vi.fn<Bridge["setOverlayEditing"]>>;
+  onOverlayEditing: ReturnType<typeof vi.fn<Bridge["onOverlayEditing"]>>;
+  dragOverlay: ReturnType<typeof vi.fn<Bridge["dragOverlay"]>>;
+  resetOverlayPosition: ReturnType<typeof vi.fn<Bridge["resetOverlayPosition"]>>;
   getSettings: ReturnType<typeof vi.fn<() => Promise<Settings>>>;
   setSettings: ReturnType<typeof vi.fn<Bridge["setSettings"]>>;
   getMyRiotId: ReturnType<typeof vi.fn<() => Promise<MyRiotId | null>>>;
@@ -180,6 +185,11 @@ export function fakeBridge(
     setRole: vi.fn(() => Promise.resolve()),
     getChampionMastery: vi.fn(() => Promise.resolve([])),
     getLoadingScreen: vi.fn(() => Promise.reject("not_found")),
+    getOverlayEditing: vi.fn(() => Promise.resolve(false)),
+    setOverlayEditing: vi.fn((editing: boolean) => Promise.resolve(editing)),
+    onOverlayEditing: vi.fn(() => () => {}),
+    dragOverlay: vi.fn(() => Promise.resolve()),
+    resetOverlayPosition: vi.fn(() => Promise.resolve()),
     chooseBuild: vi.fn(() => Promise.resolve()),
     getSettings: vi.fn(() => Promise.resolve(settings)),
     setSettings: vi.fn(() => Promise.resolve()),
