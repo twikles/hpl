@@ -1,9 +1,11 @@
+import { t } from "./i18n";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { FiltersProvider } from "./filters";
 import { AccountsContext, useAccountsSource } from "./account";
 import { BridgeContext, useBridge } from "./bridge";
 import { trackBridge, type Activity } from "./bridge/activity";
 import Backdrop from "./components/Backdrop";
+import Icon from "./components/Icon";
 import Header from "./components/Header";
 import type { OpenMatch } from "./components/match/match-data";
 import Sidebar from "./components/nav/Sidebar";
@@ -224,7 +226,13 @@ function Shell({ initialTab, activity }: { initialTab: Tab; activity: Activity }
     <div className="app">
       <TopProgress activity={activity} screenKey={`${tab}:${championId}:${friend?.gameName}:${switches}:${reloads}:${match ? "m" : ""}`} />
       <Backdrop url={inSelect ? splashUrl(state?.labels) : null} />
-      <Header>
+      <Header
+        actions={
+          <button type="button" className="topbar-btn" aria-label={t("tab.settings")} title={t("tab.settings")} aria-current={tab === "settings" ? "page" : undefined} onClick={() => onTab("settings")}>
+            <Icon name="settings" size={18} />
+          </button>
+        }
+      >
         <TopBar
           catalog={catalog}
           canBack={navHistory.canBack(history)}

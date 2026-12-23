@@ -1038,6 +1038,8 @@ select.text-input { font-family: inherit; color: inherit; cursor: pointer; }
 .topbar-nav { position: absolute; right: calc(100% + 8px); top: 1px; display: flex; gap: 2px; }
 .topbar-btn { width: 30px; height: 30px; border: 0; border-radius: 8px; background: transparent; color: var(--text2); }
 .topbar-btn:hover { background: var(--acc-12); color: var(--text); }
+.topbar-btn[aria-current="page"] { background: var(--acc-12); color: var(--text); }
+.header > .topbar-btn { display: grid; place-items: center; flex: none; }
 .topbar-btn[aria-disabled="true"] { color: var(--field-line); background: transparent; cursor: default; }
 .topbar-search { flex: 1; display: flex; align-items: center; gap: 8px; min-width: 0; height: 32px; padding: 0 12px; border: 1px solid var(--line2); border-radius: 10px; background: var(--panel); color: var(--muted); font-size: 13px; text-align: left; }
 .topbar-search:hover { border-color: var(--field-line); color: var(--text2); }

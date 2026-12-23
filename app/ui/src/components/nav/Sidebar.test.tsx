@@ -15,7 +15,7 @@ describe("menu latéral", () => {
     expect(screen.queryByRole("button", { name: "Champion" })).toBeNull();
     const names = (group: string) => within(screen.getByRole("group", { name: group })).getAllByRole("button").map((b) => b.getAttribute("aria-label"));
     expect(names("HPL")).toEqual(["Tableau de bord", "Tier list & Builds", "Classements", "Matchups"]);
-    expect(names("Joueurs")).toEqual(["Historique", "Collection", "Réglages"]);
+    expect(names("Joueurs")).toEqual(["Historique", "Collection"]);
     expect(within(screen.getByRole("group", { name: "Partie" })).getByRole("button", { name: "Sélection" })).toBeInTheDocument();
   });
 

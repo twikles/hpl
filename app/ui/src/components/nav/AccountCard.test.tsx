@@ -108,6 +108,17 @@ describe("carte du compte", () => {
   });
 });
 
+describe("Réglages dans la barre du haut", () => {
+  it("s'ouvrent par la roue à droite, plus par le menu", async () => {
+    setup();
+    const gear = await screen.findByRole("button", { name: "Réglages" });
+    expect(gear.closest("header")).not.toBeNull();
+    await userEvent.click(gear);
+    expect(await screen.findByLabelText("Adresse du serveur")).toBeInTheDocument();
+    expect(gear).toHaveAttribute("aria-current", "page");
+  });
+});
+
 describe("Réglages après un retrait", () => {
   it("n'enregistre jamais l'ancien « Mon Riot ID » d'un compte retiré", async () => {
     const bridge = setup({ accounts: [sampleAccount("Lavande")], active: { gameName: "Lavande", tagLine: "EUW" } });
