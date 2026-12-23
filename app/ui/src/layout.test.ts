@@ -296,3 +296,21 @@ describe("selection estimate note", () => {
     expect(rules(".sx-estimate small")).not.toContain("nowrap");
   });
 });
+
+describe("small screen details", () => {
+  it.each([
+    [".gd-side tr.me .muted", "color: var(--text2)"],
+    [".gd-side tr.me .gd-under", "color: var(--text2)"],
+    [".app .sidebar .nav-title", "font-size: max(10.5px, 0.86em)"],
+    [".sidebar .nav-toggle", "min-height: 24px"],
+    [".dashboard .dpills button", "min-height: max(24px, 2.25em)"],
+    ["button.gd-name", "padding-block: 4px"],
+    [".sx-builds .pro-source p", "display: inline"],
+  ])("%s keeps %s", (selector, declaration) => {
+    expect(rules(selector)).toContain(declaration);
+  });
+
+  it("tightens the sidebar on short windows so the account card stays in view", () => {
+    expect(css).toMatch(/@media \(max-height: 760px\) \{\s*\.app \.sidebar \{/);
+  });
+});

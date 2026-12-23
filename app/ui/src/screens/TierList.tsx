@@ -169,7 +169,7 @@ export default function TierList({ state, catalog, onSettings, onChampion, tierT
             value={shownPatch}
             onChange={choosePatch}
             disabled={known.length === 0}
-            options={[...(shownPatch === "" && known.length ? [{ value: "", label: "—", disabled: true }] : []), ...known.map((p) => ({ value: p, label: p }))]}
+            options={[...(shownPatch === "" ? [{ value: "", label: known.length ? "—" : t("tierlist.patch"), disabled: true }] : []), ...known.map((p) => ({ value: p, label: p }))]}
           />
         </div>
           </>

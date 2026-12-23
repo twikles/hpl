@@ -18,18 +18,16 @@ export default function RoleFilter({ label, allLabel, value, onChange }: Props) 
       <button type="button" aria-pressed={value === null} onClick={() => onChange(null)}>
         <RoleIcon role={null} /> {allLabel}
       </button>
-      {ROLE_BUTTONS.map((r) => (
-        <button
-          key={r.role}
-          type="button"
-          aria-pressed={value === r.role}
-          aria-label={ROLE_LABEL[r.role]}
-          title={ROLE_LABEL[r.role]}
-          onClick={() => onChange(r.role)}
-        >
-          <RoleIcon role={r.role} /> {r.short}
+      {ROLE_BUTTONS.map(({ role, short }) => {
+        // Le nom accessible commence par le texte visible (commande vocale) : « JGL (Jungle) ».
+        const full = ROLE_LABEL[role];
+        const name = full.toLowerCase().startsWith(short.toLowerCase()) ? full : `${short} (${full})`;
+        return (
+        <button key={role} type="button" aria-pressed={value === role} aria-label={name} title={full} onClick={() => onChange(role)}>
+          <RoleIcon role={role} /> {short}
         </button>
-      ))}
+        );
+      })}
     </div>
   );
 }

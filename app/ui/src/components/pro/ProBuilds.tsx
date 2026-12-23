@@ -41,6 +41,13 @@ function Row({ game, catalog, compact }: { game: ProBuild; catalog: Catalog | nu
   const rune = (id: number) => catalog?.runeNames[id] ?? t("common.unknown");
   const items = compact ? game.items.slice(0, COMPACT_ITEMS) : game.items;
   const opponent = game.opponentChampionId;
+  const flag = game.probable && (
+    <span className="pro-flag" title={t("pro.probableWhy")}>
+      {compact ? <span aria-hidden="true">?</span> : t("pro.probable")}
+      {compact && <span className="sr-only">{t("pro.probable")}</span>}
+      <span className="sr-only"> : {t("pro.probableWhy")}</span>
+    </span>
+  );
   return (
     <li className="pro-row">
       <span className="pro-avatar" aria-hidden="true">
@@ -49,15 +56,10 @@ function Row({ game, catalog, compact }: { game: ProBuild; catalog: Catalog | nu
       <span className="pro-who">
         <span className="pro-name">
           <strong title={`${game.player} · ${game.team}`}>{game.player}</strong>
-          {game.probable && (
-            <span className="pro-flag" title={t("pro.probableWhy")}>
-              {compact ? <span aria-hidden="true">?</span> : t("pro.probable")}
-              {compact && <span className="sr-only">{t("pro.probable")}</span>}
-              <span className="sr-only"> : {t("pro.probableWhy")}</span>
-            </span>
-          )}
+          {!compact && flag}
         </span>
         <small>
+          {compact && flag}
           <span>{since(game.playedAtMs, Date.now())}</span>
           <span className={compact ? "sr-only" : game.win ? "pro-win" : "pro-loss"}>{game.win ? t("pro.win") : t("pro.loss")}</span>
           {!compact && <span>{game.region.toUpperCase()}</span>}
@@ -110,14 +112,16 @@ function Row({ game, catalog, compact }: { game: ProBuild; catalog: Catalog | nu
   );
 }
 
-function Source({ source }: { source: ProSource }) {
+function Source({ source, compact }: { source: ProSource; compact: boolean }) {
+  // Colonne étroite de la sélection : adresses sans protocole, pour tenir en peu de lignes.
+  const address = (url: string) => (compact ? url.replace(/^https?:\/\//, "").replace(/\/$/, "") : url);
   const date = new Date(source.fetched);
   return (
     <footer className="pro-source">
       <p>{t("pro.source", { name: source.name, license: source.license, date: Number.isNaN(date.getTime()) ? source.fetched : longDate.format(date) })}</p>
       {/* Pas de liens cliquables : l'application n'ouvre pas encore le navigateur. */}
-      <p className="pro-url">{source.url}</p>
-      <p className="pro-url">{source.licenseUrl}</p>
+      <p className="pro-url">{address(source.url)}</p>
+      <p className="pro-url">{address(source.licenseUrl)}</p>
     </footer>
   );
 }
@@ -194,7 +198,7 @@ export default function ProBuilds({ championId, role, catalog, compact = false }
           )}
           {!compact && load.data.games.some((g) => g.probable) && <p className="pro-legend">{t("pro.probableLegend")}</p>}
           {/* La mention de licence accompagne la liste affichée. */}
-          {load.data.games.length > 0 && <Source source={load.data.source} />}
+          {load.data.games.length > 0 && <Source compact={compact} source={load.data.source} />}
         </>
       )}
     </section>

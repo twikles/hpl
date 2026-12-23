@@ -36,6 +36,22 @@ describe("Pro builds", () => {
     expect(first!.textContent).toMatch(/il y a|\d/);
   });
 
+  it("en compact, la marque « ? » laisse toute la ligne au nom", async () => {
+    show(undefined, true);
+    await screen.findAllByRole("listitem");
+    expect(document.querySelector(".pro-flag")).not.toBeNull();
+    expect(document.querySelector(".pro-name .pro-flag")).toBeNull();
+  });
+
+  it("en compact, la source garde nom, licence et adresses, sans protocole", async () => {
+    show(undefined, true);
+    const source = sampleProBuilds().source;
+    const note = await screen.findByText(/Leaguepedia/);
+    const text = note.closest("footer")!.textContent;
+    for (const part of [source.name, source.license, "lol.fandom.com", "creativecommons.org/licenses/by-sa/3.0"]) expect(text).toContain(part);
+    expect(text).not.toContain("https://");
+  });
+
   it("explique « probable » à l'écran et nomme le KDA", async () => {
     show();
     await screen.findByText("Exemple Un");
