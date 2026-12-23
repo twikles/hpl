@@ -795,6 +795,7 @@ export const en: Record<keyof typeof fr, string> = {
   "dash.rank.first": "1st",
   "dash.rank.nth": "#{n}",
   "dash.history": "See the whole history",
+  "dash.mastery": "Mastery {level} · {points} points",
   "dash.champions": "Performance by champion",
   "dash.champions.all": "All champions, in History",
   "dash.champions.allShort": "ALL",

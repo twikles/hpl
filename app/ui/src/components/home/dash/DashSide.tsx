@@ -1,7 +1,8 @@
 // Colonne de droite : rang, dernières parties, champions, rôles.
+import type { ChampionMastery } from "../../../generated/ChampionMastery";
 import Icon from "../../Icon";
 import RoleIcon from "../../tierlist/RoleIcon";
-import { ROLE_LABEL, pct } from "../../../format";
+import { count, ROLE_LABEL, pct } from "../../../format";
 import type { Catalog } from "../../../generated/Catalog";
 import type { LpGame } from "../../../generated/LpGame";
 import type { LpPoint } from "../../../generated/LpPoint";
@@ -155,10 +156,17 @@ interface ChampionsProps {
   /** D'où viennent les chiffres (saison ou dernières parties) et où en est l'import. */
   source: string;
   catalog: Catalog | null;
+  /** Compte du client seulement ; absente sinon. */
+  mastery?: ReadonlyMap<number, ChampionMastery> | null;
   onAll(): void;
 }
 
-export function DashChampions({ top, rest, source, catalog, onAll }: ChampionsProps) {
+export function DashChampions({ top, rest, source, catalog, mastery, onAll }: ChampionsProps) {
+  // La maîtrise reste au survol : rien de plus à l'écran.
+  const tip = (id: number, name: string) => {
+    const m = mastery?.get(id);
+    return m ? `${name} · ${t("dash.mastery", { level: m.level, points: count(m.points) })}` : name;
+  };
   // Podium : le plus joué au milieu.
   const podium = [top[1], top[0], top[2]];
   return (
@@ -176,7 +184,7 @@ export function DashChampions({ top, rest, source, catalog, onAll }: ChampionsPr
           <div className="dpodium">
             {podium.map((c, i) =>
               c ? (
-                <div key={c.championId} className={i === 1 ? "first" : ""}>
+                <div key={c.championId} className={i === 1 ? "first" : ""} title={tip(c.championId, championName(catalog, c.championId, c.championName))}>
                   <GameIcon src={championImage(catalog, c.championId, c.championName)} fallback={<span className="dnoimg" />} />
                   <span>{championName(catalog, c.championId, c.championName)}</span>
                   <strong>
@@ -193,7 +201,7 @@ export function DashChampions({ top, rest, source, catalog, onAll }: ChampionsPr
           </div>
           <div className="dminis">
             {rest.slice(0, 5).map((c) => (
-              <span key={c.championId} title={championName(catalog, c.championId, c.championName)}>
+              <span key={c.championId} title={tip(c.championId, championName(catalog, c.championId, c.championName))}>
                 <GameIcon src={championImage(catalog, c.championId, c.championName)} fallback={<span className="dnoimg" />} />
               </span>
             ))}

@@ -29,6 +29,7 @@ import DashMoments from "./DashMoments";
 import DashSpotlight from "./DashSpotlight";
 import { DashChampions, DashLanes, DashMatches, DashRank } from "./DashSide";
 import { StrongTile } from "./DashTiles";
+import { useClientMastery } from "./useMastery";
 import DashTop from "./DashTop";
 
 export const QUEUE_LABEL: Record<QueueKey, TKey> = {
@@ -69,6 +70,7 @@ export default function Dashboard({ profile, catalog, source, meta, onNavigate, 
   // La saison par défaut dès qu'elle est utilisable.
   const [wantSeason, setWantSeason] = useState(true);
   const history = useRecentWindow(profile.puuid);
+  const mastery = useClientMastery(profile.gameName, profile.tagLine, true);
   const lp = useLp(profile.puuid);
   const account = useActiveAccount().account;
   const puuid = profile.puuid;
@@ -227,6 +229,7 @@ export default function Dashboard({ profile, catalog, source, meta, onNavigate, 
               />
               <DashChampions
                 {...champions}
+                mastery={mastery}
                 source={championsLine(season, fullChampions, queue, recentSource(data.count, data.scanned))}
                 catalog={catalog}
                 onAll={() => onNavigate("history")}
