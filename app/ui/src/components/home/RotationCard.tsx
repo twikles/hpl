@@ -33,7 +33,7 @@ interface Props {
 
 export default function RotationCard({ catalog, onNavigate }: Props) {
   const bridge = useBridge();
-  const { state, retry } = useServerCard(() => bridge.getRotation());
+  const { state, retry } = useServerCard(() => bridge.getRotation(), () => bridge.peek?.("getRotation"));
   if (state.status === "absent") return null;
   const data = state.status === "ready" ? state.data : null;
   const empty = data !== null && data.freeChampionIds.length === 0 && data.freeChampionIdsForNewPlayers.length === 0;

@@ -34,7 +34,7 @@ type Load = { status: "loading" } | { status: "failed"; err: unknown } | { statu
 const num = new Intl.NumberFormat("fr-FR", { maximumFractionDigits: 2 });
 
 /** `undefined` : en cours ; `null` : aucune donnée, route absente ou serveur en erreur. */
-function useFetched<T>(run: (() => Promise<T>) | null, deps: readonly unknown[]): T | null | undefined {
+function useFetched<T>(run: (() => Promise<T>) | null, deps: readonly unknown[], peek?: () => T | undefined): T | null | undefined {
   const [value, setValue] = useState<{ key: string; data: T | null; err?: unknown }>();
   const key = JSON.stringify(deps);
   const current = value && value.key === key ? value : undefined;
@@ -53,6 +53,8 @@ function useFetched<T>(run: (() => Promise<T>) | null, deps: readonly unknown[])
     };
     // `key` résume les entrées de `run`.
   }, [key, run === null, tick]);
+  // En attendant (ou serveur injoignable) : la dernière réponse gardée.
+  if (run && (current === undefined || isTransient(current.err))) return peek?.() ?? current?.data;
   return current?.data;
 }
 
@@ -77,13 +79,14 @@ export default function Champion({ state, catalog, championId, onNavigate, onCha
   useEffect(() => {
     if (!ready) return;
     let alive = true;
-    setLoad({ status: "loading" });
+    const kept = bridge.peek?.("getTierlist", null, tier, max, null);
+    setLoad(kept ? { status: "ready", data: kept } : { status: "loading" });
     bridge
       .getTierlist(null, tier, max, null)
       .then((data) => alive && setLoad({ status: "ready", data }))
       .catch((err: unknown) => {
         console.error("get_tierlist", err);
-        if (alive) setLoad({ status: "failed", err });
+        if (alive && !(kept && isTransient(err))) setLoad({ status: "failed", err });
       });
     return () => {
       alive = false;
@@ -108,11 +111,11 @@ export default function Champion({ state, catalog, championId, onNavigate, onCha
   const role: Role | null = (picked && picked.champion === championId ? picked.role : null) ?? mine[0]?.role ?? null;
   const on = ready && role !== null ? championId : null;
   const at = [championId, role, tier, max];
-  const stats = useFetched<ChampionStats>(on === null ? null : () => bridge.getChampionStats(on, role!, tier, max), at);
-  const details = useFetched<ChampionDetails>(on === null ? null : () => bridge.getChampionDetails(on, role, tier, max), at);
-  const duels = useFetched<MatchupsResponse>(on === null ? null : () => bridge.getChampionMatchups(on, role, tier, max), at);
-  const allies = useFetched<ChampionSynergies>(on === null ? null : () => bridge.getChampionSynergies(on, role, tier, max), at);
-  const averages = useFetched<RankAverages>(on === null ? null : () => bridge.getChampionAverages(on, role!, tier, max), at);
+  const stats = useFetched<ChampionStats>(on === null ? null : () => bridge.getChampionStats(on, role!, tier, max), at, () => bridge.peek?.("getChampionStats", on!, role!, tier, max));
+  const details = useFetched<ChampionDetails>(on === null ? null : () => bridge.getChampionDetails(on, role, tier, max), at, () => bridge.peek?.("getChampionDetails", on!, role, tier, max));
+  const duels = useFetched<MatchupsResponse>(on === null ? null : () => bridge.getChampionMatchups(on, role, tier, max), at, () => bridge.peek?.("getChampionMatchups", on!, role, tier, max));
+  const allies = useFetched<ChampionSynergies>(on === null ? null : () => bridge.getChampionSynergies(on, role, tier, max), at, () => bridge.peek?.("getChampionSynergies", on!, role, tier, max));
+  const averages = useFetched<RankAverages>(on === null ? null : () => bridge.getChampionAverages(on, role!, tier, max), at, () => bridge.peek?.("getChampionAverages", on!, role!, tier, max));
   const kit = useFetched<Ability[]>(championId === null ? null : () => bridge.getChampionKit(championId), [championId]);
 
   if (championId === null) {

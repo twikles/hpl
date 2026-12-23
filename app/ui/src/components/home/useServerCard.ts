@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { isTransient } from "../../retry";
 
 export type CardLoad<T> = { status: "loading" } | { status: "failed" } | { status: "absent" } | { status: "ready"; data: T };
 
@@ -6,12 +7,17 @@ export type CardLoad<T> = { status: "loading" } | { status: "failed" } | { statu
  * Charge une carte indépendante. `not_found` = serveur trop ancien pour cette API : la carte
  * disparaît (`absent`) au lieu d'afficher une erreur.
  */
-export function useServerCard<T>(load: () => Promise<T>): { state: CardLoad<T>; retry(): void } {
-  const [state, setState] = useState<CardLoad<T>>({ status: "loading" });
+export function useServerCard<T>(load: () => Promise<T>, peek?: () => T | undefined): { state: CardLoad<T>; retry(): void } {
+  const first = (): CardLoad<T> => {
+    const kept = peek?.();
+    return kept === undefined ? { status: "loading" } : { status: "ready", data: kept };
+  };
+  const [state, setState] = useState<CardLoad<T>>(first);
   const [nonce, setNonce] = useState(0);
   useEffect(() => {
     let alive = true;
-    setState({ status: "loading" });
+    const shown = first();
+    setState(shown);
     load()
       .then((data) => alive && setState({ status: "ready", data }))
       .catch((err: unknown) => {
@@ -19,7 +25,7 @@ export function useServerCard<T>(load: () => Promise<T>): { state: CardLoad<T>; 
         if (err === "not_found") setState({ status: "absent" });
         else {
           console.error("carte de l'accueil", err);
-          setState({ status: "failed" });
+          if (!(shown.status === "ready" && isTransient(err))) setState({ status: "failed" });
         }
       });
     return () => {

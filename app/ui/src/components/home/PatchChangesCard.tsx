@@ -30,7 +30,7 @@ function Stat({ s }: { s: StatChange }) {
 
 export default function PatchChangesCard({ catalog }: { catalog: Catalog | null }) {
   const bridge = useBridge();
-  const { state, retry } = useServerCard(() => bridge.getPatchChanges());
+  const { state, retry } = useServerCard(() => bridge.getPatchChanges(), () => bridge.peek?.("getPatchChanges"));
   if (state.status === "absent") return null;
   const data = state.status === "ready" ? state.data : null;
   const title = data ? t("patchchanges.title", { patch: data.patch }) : t("patchchanges.titleNoPatch");
