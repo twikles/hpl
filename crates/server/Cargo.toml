@@ -18,6 +18,8 @@ axum = { workspace = true }
 futures-util = { workspace = true }
 
 [dev-dependencies]
+# `hooks`: counts the work of each query in the tests.
+rusqlite = { workspace = true, features = ["hooks"] }
 tokio = { workspace = true, features = ["test-util"] }
 wiremock = { workspace = true }
 tower = { workspace = true }
