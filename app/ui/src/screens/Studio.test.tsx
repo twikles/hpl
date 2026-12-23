@@ -1,0 +1,210 @@
+import { act, render, screen, waitFor, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { describe, expect, it } from "vitest";
+import App from "../App";
+import { BridgeContext } from "../bridge";
+import { METRICS, SECTIONS } from "../components/studio/metrics";
+import { sampleCatalog, sampleState, sampleStudio } from "../fixtures";
+import type { StudioMetric } from "../generated/StudioMetric";
+import type { StudioResponse } from "../generated/StudioResponse";
+import { choose, fakeBridge, type FakeBridge } from "../testing";
+
+const names = sampleCatalog().championNames;
+const mk = () => {
+  const bridge = fakeBridge(sampleState({ lcu: "connected", phase: "idle", selection: null, stats: null }));
+  bridge.getStudio.mockImplementation((metric, by) => Promise.resolve(sampleStudio({ metric, by })));
+  return bridge;
+};
+
+async function open(bridge: FakeBridge) {
+  render(
+    <BridgeContext.Provider value={bridge}>
+      <App />
+    </BridgeContext.Provider>,
+  );
+  await userEvent.click(await screen.findByRole("button", { name: "Data Studio" }));
+  return screen.findByRole("navigation", { name: "Mesures" });
+}
+const metric = async (name: string) => userEvent.click(within(screen.getByRole("navigation", { name: "Mesures" })).getByRole("button", { name }));
+const rows = () => within(screen.getByRole("table")).getAllByRole("row").slice(1);
+const first = () => rows().map((r) => within(r).getByRole("rowheader").textContent);
+
+describe("Data Studio : registre", () => {
+  it("chaque mesure du serveur y est une fois, avec sa phrase, dans une rubrique du sommaire", () => {
+    // `tsc` refuse cette table s'il manque une mesure ou s'il y en a une de trop.
+    const all: Record<StudioMetric, true> = {
+      kills: true, deaths: true, assists: true, cs: true, gold: true, damage: true, damage_taken: true, vision: true, duration: true,
+      win_blue: true, win_red: true, win_early: true, win_late: true, solo_kills: true, time_dead: true, first_blood: true, pentakills: true,
+      control_wards: true, plates: true, skillshots_dodged: true, pings: true, casts_q: true, casts_w: true, casts_e: true, casts_r: true,
+      flash_d: true, flash_f: true, win_flash_d: true, win_flash_f: true, dragons: true, barons: true, cs_15: true, gold_15: true, xp_15: true,
+    };
+    expect(METRICS.flatMap((m) => [...m.metrics]).sort()).toEqual(Object.keys(all).sort());
+    for (const m of METRICS) expect(SECTIONS.map((s) => s.id)).toContain(m.section);
+    expect(new Set(METRICS.map((m) => m.id)).size).toBe(METRICS.length);
+  });
+});
+
+describe("Data Studio : tableau", () => {
+  it("place, champion, valeur et parties ; sous le minimum, la ligne est masquée et c'est écrit", async () => {
+    const bridge = mk();
+    await open(bridge);
+    await screen.findByRole("table");
+    expect(bridge.getStudio).toHaveBeenCalledTimes(1);
+    expect(bridge.getStudio).toHaveBeenCalledWith("kills", "champion", null, "DIAMOND", null);
+    expect(first()).toEqual([names[103], names[64]]);
+    expect(rows()[0]).toHaveTextContent(/1.*7,40.*412/);
+    expect(screen.getByText("1 ligne masquée : moins de 30 parties.")).toBeInTheDocument();
+    const day = new Intl.DateTimeFormat("fr-FR", { day: "2-digit", month: "2-digit" }).format(Date.now() - 6 * 86_400_000);
+    expect(screen.getByText(new RegExp(`Patch 26\\.10 · diamant\\+ · depuis le ${day}`))).toBeInTheDocument();
+  });
+
+  it("morts : le plus petit d'abord ; le tri se renverse et suit les parties", async () => {
+    await open(mk());
+    await metric("Morts");
+    await waitFor(() => expect(first()).toEqual([names[64], names[103]]));
+    const table = screen.getByRole("table");
+    await userEvent.click(within(table).getByRole("button", { name: /Valeur/ }));
+    expect(first()).toEqual([names[103], names[64]]);
+    await userEvent.click(within(table).getByRole("button", { name: /Parties/ }));
+    expect(within(table).getByRole("columnheader", { name: /Parties/ })).toHaveAttribute("aria-sort", "descending");
+    expect(first()).toEqual([names[103], names[64]]);
+  });
+
+  it("recherche, voie et tranche", async () => {
+    const bridge = mk();
+    await open(bridge);
+    await screen.findByRole("table");
+    await userEvent.type(screen.getByRole("searchbox", { name: "Rechercher un champion" }), names[64]!.slice(0, 3));
+    expect(first()).toEqual([names[64]]);
+    expect(rows()[0]).toHaveTextContent(/^2/);
+    await userEvent.click(within(screen.getByRole("group", { name: "Voie" })).getByRole("button", { name: "Mid" }));
+    expect(bridge.getStudio).toHaveBeenLastCalledWith("kills", "champion", "mid", "DIAMOND", null);
+    choose(screen.getByRole("combobox", { name: "Tranche" }), "GOLD");
+    expect(bridge.getStudio).toHaveBeenLastCalledWith("kills", "champion", "mid", "GOLD", null);
+  });
+
+  it("par rang : tous les rangs demandés, noms français, du plus bas au plus haut", async () => {
+    const bridge = mk();
+    await open(bridge);
+    await userEvent.click(await screen.findByRole("tab", { name: "Rang" }));
+    expect(bridge.getStudio).toHaveBeenLastCalledWith("kills", "tier", null, null, null);
+    await waitFor(() => expect(first()).toEqual(["Or", "Diamant"]));
+    expect(screen.queryByRole("searchbox", { name: "Rechercher un champion" })).not.toBeInTheDocument();
+  });
+
+  it("le champion mène à sa page", async () => {
+    await open(mk());
+    await userEvent.click(await screen.findByRole("button", { name: `Ouvrir la page de ${names[103]}` }));
+    expect(await screen.findByRole("main", { name: names[103] })).toBeInTheDocument();
+  });
+
+  it("côté bleu et rouge : deux mesures, deux barres par ligne", async () => {
+    const bridge = mk();
+    bridge.getStudio.mockImplementation((m, by) =>
+      Promise.resolve(sampleStudio({ metric: m, by, unit: "percent", rows: [{ championId: 103, tier: null, games: 200, value: m === "win_red" ? 0.47 : 0.53, perMinute: null }] })),
+    );
+    await open(bridge);
+    await metric("Victoires par côté");
+    await screen.findByRole("columnheader", { name: /Côté rouge/ });
+    expect(bridge.getStudio).toHaveBeenCalledWith("win_blue", "champion", null, "DIAMOND", null);
+    expect(bridge.getStudio).toHaveBeenCalledWith("win_red", "champion", null, "DIAMOND", null);
+    expect(rows()[0]).toHaveTextContent(/53,0\s%.*200.*47,0\s%.*200/);
+    expect(rows()[0]!.querySelectorAll(".studio-bar")).toHaveLength(2);
+  });
+
+  it("durées en minutes, valeurs par minute quand le serveur les donne", async () => {
+    const bridge = mk();
+    bridge.getStudio.mockImplementation((m, by) =>
+      Promise.resolve(sampleStudio({ metric: m, by, unit: m === "duration" ? "seconds" : "count", rows: [{ championId: 103, tier: null, games: 50, value: m === "duration" ? 1834.6 : 20512.4, perMinute: m === "duration" ? null : 671.3 }] })),
+    );
+    await open(bridge);
+    await metric("Dégâts aux champions");
+    await waitFor(() => expect(rows()[0]).toHaveTextContent(/20\s512/));
+    expect(screen.getByRole("columnheader", { name: /Par minute/ })).toBeInTheDocument();
+    await metric("Durée des parties");
+    await waitFor(() => expect(rows()[0]).toHaveTextContent("30:35"));
+    expect(screen.queryByRole("columnheader", { name: /Par minute/ })).not.toBeInTheDocument();
+  });
+});
+
+describe("Data Studio : états", () => {
+  it("une réponse tardive d'une autre mesure est ignorée", async () => {
+    const bridge = mk();
+    let late = (_: StudioResponse) => {};
+    bridge.getStudio.mockImplementation((m, by) =>
+      m === "kills" ? new Promise<StudioResponse>((resolve) => (late = resolve)) : Promise.resolve(sampleStudio({ metric: m, by })),
+    );
+    await open(bridge);
+    expect(screen.getByRole("status", { name: "" })).toHaveTextContent("Chargement");
+    await metric("Morts");
+    await screen.findByRole("table");
+    await act(async () => late(sampleStudio({ metric: "kills", rows: [] })));
+    expect(rows()).toHaveLength(2);
+    expect(screen.getByRole("heading", { level: 2, name: "Morts" })).toBeInTheDocument();
+  });
+
+  it("en attendant la nouvelle mesure, les chiffres de la précédente ne restent pas sous son titre", async () => {
+    const bridge = mk();
+    bridge.getStudio.mockImplementation((m, by) => (m === "kills" ? Promise.resolve(sampleStudio({ metric: m, by })) : new Promise<StudioResponse>(() => {})));
+    await open(bridge);
+    await screen.findByRole("table");
+    await metric("Morts");
+    expect(screen.queryByRole("table")).not.toBeInTheDocument();
+  });
+
+  it("mesure encore vide : données en cours, sans date inventée", async () => {
+    const bridge = mk();
+    bridge.getStudio.mockImplementation((m, by) => Promise.resolve(sampleStudio({ metric: m, by, sinceMs: null, rows: [] })));
+    await open(bridge);
+    expect(await screen.findByText(/Données en cours/)).toBeInTheDocument();
+    expect(screen.queryByText(/depuis le/)).not.toBeInTheDocument();
+    expect(screen.queryByRole("table")).not.toBeInTheDocument();
+  });
+
+  it("toutes les lignes sous le minimum : le dit", async () => {
+    const bridge = mk();
+    bridge.getStudio.mockImplementation((m, by) => Promise.resolve(sampleStudio({ metric: m, by, minGames: 1000 })));
+    await open(bridge);
+    expect(await screen.findByText("3 lignes masquées : moins de 1 000 parties.".replace("1 000", "1\u202f000"), { normalizer: (s) => s })).toBeInTheDocument();
+    expect(screen.queryByRole("table")).not.toBeInTheDocument();
+  });
+
+  it("serveur ancien : message clair", async () => {
+    const bridge = mk();
+    bridge.getStudio.mockRejectedValue("not_found");
+    await open(bridge);
+    expect(await screen.findByText(/Ce serveur ne propose pas encore le Data Studio/)).toBeInTheDocument();
+  });
+
+  it("serveur injoignable : Réessayer redemande", async () => {
+    const bridge = mk();
+    bridge.getStudio.mockRejectedValueOnce("unreachable");
+    await open(bridge);
+    await userEvent.click(await screen.findByRole("button", { name: "Réessayer" }));
+    expect(await screen.findByRole("table")).toBeInTheDocument();
+  });
+
+  it("le titre de la mesure choisie revient à l'écran", async () => {
+    const seen: string[] = [];
+    const before = Element.prototype.scrollIntoView;
+    Element.prototype.scrollIntoView = function (this: Element) {
+      seen.push(this.textContent ?? "");
+    };
+    try {
+      await open(mk());
+      await metric("Lancers de R");
+      expect(seen.some((s) => s.startsWith("Lancers de R"))).toBe(true);
+    } finally {
+      Element.prototype.scrollIntoView = before;
+    }
+  });
+
+  it("se parcourt au clavier", async () => {
+    await open(mk());
+    const button = within(screen.getByRole("navigation", { name: "Mesures" })).getByRole("button", { name: "Morts" });
+    button.focus();
+    await userEvent.keyboard("{Enter}");
+    expect(button).toHaveAttribute("aria-current", "page");
+    expect(await screen.findByRole("heading", { level: 2, name: "Morts" })).toBeInTheDocument();
+  });
+});

@@ -19,6 +19,7 @@ import Profile from "./screens/Profile";
 import Recap from "./screens/Recap";
 import Selection from "./screens/Selection";
 import Settings from "./screens/Settings";
+import Studio from "./screens/Studio";
 import TierList from "./screens/TierList";
 
 /** Props communes passées à l'écran de chaque onglet (il ignore celles qu'il n'utilise pas). */
@@ -31,6 +32,9 @@ export interface TabProps {
   onSettings(): void;
   /** Ouvre un autre écran du registre. */
   onNavigate(tab: string): void;
+  /** Le menu a demandé mon Lens : le profil l'ouvre puis le dit. */
+  lensAsked?: boolean;
+  onLensShown?(): void;
   /** Champion de la page « Champion » ; `null` tant qu'aucun n'a été ouvert. */
   championId: number | null;
   /** La page Champion a été ouverte depuis la Sélection. */
@@ -89,6 +93,7 @@ export const TABS = [
   { id: "tierlist", section: "hpl", icon: "tierlist", labelKey: "tab.tierlist", component: TierList, usesCatalog: true },
   { id: "ladder", section: "hpl", icon: "trophy", labelKey: "tab.ladder", component: Ladder },
   { id: "matchups", section: "hpl", icon: "versus", labelKey: "tab.matchups", component: Matchups, usesCatalog: true },
+  { id: "studio", section: "hpl", icon: "studio", labelKey: "tab.studio", component: Studio, usesCatalog: true },
   { id: "live", section: "game", icon: "live", labelKey: "tab.live", component: Live, usesPlayer: true },
   { id: "recap", section: "game", icon: "recap", labelKey: "tab.recap", component: Recap, usesCatalog: true },
   { id: "champion", section: "hpl", icon: "champion", labelKey: "tab.champion", component: Champion, hidden: true, parent: "tierlist", usesCatalog: true },

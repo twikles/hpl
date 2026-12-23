@@ -48,6 +48,8 @@ const ICONS = {
 
 /** Menu et titres de page : silhouettes pleines, dans un carré 20×20 (de 2 à 22). */
 const SOLID = {
+  // Fiole : le Data Studio.
+  studio: <path d="M8 2.500h8v2h-1v5.200l5.400 8.800a2 2 0 0 1-1.700 3H5.300a2 2 0 0 1-1.700-3L9 9.700V4.500H8zM11 4.500v5.800L9 13.500h6l-2-3.200V4.500z" />,
   collection: (
     <>
       <path d="M7 2.200h12a2.800 2.800 0 0 1 2.800 2.800v12h-2V5a.800.800 0 0 0-.800-.800H7z" />
