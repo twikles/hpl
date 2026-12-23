@@ -94,6 +94,8 @@ const demoCatalog = () => {
   }
   // Les cinq arbres, pour les captures : trois ne portent que leur icône.
   const others: [number, string][] = [[8000, "7201_Precision"], [8400, "7204_Resolve"], [8300, "7203_Whimsy"]];
+  // Statistiques de base d'Ahri, pour la fiche champion.
+  c.championStats = { 103: { hp: 590, hpPerLevel: 104, mp: 418, mpPerLevel: 25, armor: 21, armorPerLevel: 4.7, magicResist: 30, magicResistPerLevel: 1.3, attackDamage: 53, attackDamagePerLevel: 3, attackSpeed: 0.668, attackSpeedPerLevel: 2.2, moveSpeed: 330, range: 550, tags: ["Mage", "Assassin"], resource: "Mana" } };
   c.runeTrees = [...demoTrees, ...others.filter(([id]) => !demoTrees.some((tree) => tree.id === id)).map(([id]) => ({ id, slots: [] }))];
   for (const [id, file] of others) c.runeIcons[id] = `${PERKS}Styles/${file}.png`;
   for (const [id, path] of Object.entries(demoRuneIcons)) c.runeIcons[Number(id)] = PERKS + path;
@@ -432,7 +434,7 @@ const demo: Bridge = {
   getPlayerNote: (puuid) =>
     wait(100, puuid === "puuid-live0" ? { text: "Très bon en début de partie.", updatedAtMs: Date.now() } : null),
   setPlayerNote: (_puuid, text) => wait(100, text ? { text, updatedAtMs: Date.now() } : null),
-  listAccounts: () => wait(100, { accounts: [{ riotId: { gameName: "Lavande", tagLine: "EUW" }, puuid: "puuid-me", region: "euw1", profileIconId: 0, summonerLevel: 312, lastUsedMs: 0, origin: "client" as const }], active: { gameName: "Lavande", tagLine: "EUW" } }),
+  listAccounts: () => wait(100, { accounts: [{ riotId: { gameName: "Lavande", tagLine: "EUW" }, puuid: "puuid-me", region: "euw1", profileIconId: 0, summonerLevel: 312, lastUsedMs: 0, origin: "client" as const }, { riotId: { gameName: "Pivoine", tagLine: "EUW" }, puuid: "puuid-pivoine", region: "euw1", profileIconId: 0, summonerLevel: 64, lastUsedMs: 0, origin: "manual" as const }], active: { gameName: "Lavande", tagLine: "EUW" } }),
   addAccount: () => Promise.reject("not_found"),
   removeAccount: () => wait(100, { accounts: [{ riotId: { gameName: "Lavande", tagLine: "EUW" }, puuid: "puuid-me", region: "euw1", profileIconId: 0, summonerLevel: 312, lastUsedMs: 0, origin: "client" as const }], active: { gameName: "Lavande", tagLine: "EUW" } }),
   setActiveAccount: () => wait(100, { accounts: [{ riotId: { gameName: "Lavande", tagLine: "EUW" }, puuid: "puuid-me", region: "euw1", profileIconId: 0, summonerLevel: 312, lastUsedMs: 0, origin: "client" as const }], active: { gameName: "Lavande", tagLine: "EUW" } }),

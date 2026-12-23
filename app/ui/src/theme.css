@@ -3136,3 +3136,13 @@ button.pch-name:hover { color: var(--acc); }
 .sx-center .sx-shard-row .sx-rune img { width: max(14px, calc(22 * var(--d))); height: max(14px, calc(22 * var(--d))); }
 .sx-grid > .sx-main { gap: 0; padding: 0; }
 .sx-main > .banner { margin: 6px 12px 0; }
+
+/* Fiche champion, tous mes comptes, écart à la moyenne. */
+.sheet { display: flex; flex-direction: column; gap: 10px; }
+.sheet h2, .accounts-sum h2 { margin: 0; font-size: 14px; }
+.sheet p { margin: 0; }
+.sheet-stats, .accounts-sum table { border-collapse: collapse; font-variant-numeric: tabular-nums; }
+.sheet-stats { max-width: 440px; }
+.sheet-stats th, .sheet-stats td, .accounts-sum th, .accounts-sum td { padding: 4px 10px 4px 0; border-bottom: 1px solid var(--line); text-align: left; font-weight: 500; }
+.sheet-stats thead th, .accounts-sum thead th { color: var(--muted); font-size: 11px; font-weight: 700; }
+.accounts-sum table { width: 100%; }
