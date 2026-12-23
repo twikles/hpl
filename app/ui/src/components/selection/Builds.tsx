@@ -33,23 +33,15 @@ export default function Builds({ state, selection, catalog, counters, versus, pr
   const item = (id: number) => nameOr(labels?.itemNames, id);
   const runeIcon = (id: number) => labels?.runeIcons?.[id] ?? catalog?.runeIcons?.[id];
 
-  // Le build recommandé, puis les variantes qui en diffèrent.
-  const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
+  // Les builds du serveur ; un serveur d'avant n'envoie que celui qui sera importé.
   const builds = !stats
     ? []
-    : [
-        { runes: 0, core: 0, title: t("draft.recommended"), page: stats.runes.value, items: stats.coreItems.value, rated: stats.coreItems },
-        ...stats.coreVariants.flatMap((v, i) =>
-          same(v.value, stats.coreItems.value)
-            ? []
-            : [{ runes: 0, core: i + 1, title: t("draft.itemVariant", { n: i + 1 }), page: stats.runes.value, items: v.value, rated: v }],
-        ),
-        ...stats.runeVariants.flatMap((v, i) =>
-          same(v.value, stats.runes.value)
-            ? []
-            : [{ runes: i + 1, core: 0, title: t("draft.runeVariant", { n: i + 1 }), page: v.value, items: stats.coreItems.value, rated: v }],
-        ),
-      ];
+    : stats.builds?.length
+      ? stats.builds
+      : [{ runes: stats.runes.value, core: stats.coreItems.value, games: stats.coreItems.games, winRate: stats.coreItems.winRate }];
+  const picked = builds[buildChoice.runes] ? buildChoice.runes : 0;
+  /** Rune clé et premier objet du cœur : ce qui distingue un build d'un autre. */
+  const titleOf = (b: (typeof builds)[number]) => [rune(b.runes.perkIds[0]!), ...b.core.slice(0, 1).map(item)].join(" · ");
 
   return (
     <section className="sx-builds" aria-label={t("champion.aria")}>
@@ -95,29 +87,29 @@ export default function Builds({ state, selection, catalog, counters, versus, pr
         )
       ) : (
         <ul className="sx-list" aria-label={t("draft.builds")}>
-          {builds.map((b) => (
-            <li key={`${b.runes}-${b.core}`}>
+          {builds.map((b, i) => (
+            <li key={titleOf(b)}>
               <button
                 type="button"
-                aria-pressed={buildChoice.runes === b.runes && buildChoice.core === b.core}
-                aria-label={t("draft.buildRow", { title: b.title, rune: rune(b.page.perkIds[0]!), items: b.items.map(item).join(", "), winRate: pct(b.rated.winRate), games: count(b.rated.games) })}
-                onClick={() => onChoose(b.runes, b.core)}
+                aria-pressed={picked === i}
+                aria-label={t("draft.buildRow", { title: titleOf(b), items: b.core.map(item).join(", "), winRate: pct(b.winRate), games: count(b.games) })}
+                onClick={() => onChoose(i, i)}
               >
                 <span className="sx-row-title">
-                  <strong title={b.title}>{b.title}</strong>
-                  <small>{t("champpage.games", { n: count(b.rated.games) })}</small>
+                  <strong title={titleOf(b)}>{titleOf(b)}</strong>
+                  <small>{t("champpage.games", { n: count(b.games) })}</small>
                 </span>
                 <span className="sx-row-icons" aria-hidden="true">
                   <span className="sx-keys">
-                    <GameIcon src={runeIcon(b.page.perkIds[0]!)} fallback={null} />
-                    <GameIcon src={runeIcon(b.page.subStyleId)} fallback={null} />
+                    <GameIcon src={runeIcon(b.runes.perkIds[0]!)} fallback={null} />
+                    <GameIcon src={runeIcon(b.runes.subStyleId)} fallback={null} />
                   </span>
                   {/* Deux objets suffisent à reconnaître un build ; le libellé les nomme tous. */}
-                  {b.items.slice(0, 2).map((id) => (
+                  {b.core.slice(0, 2).map((id) => (
                     <GameIcon key={id} src={labels?.itemIcons?.[id] ?? catalog?.itemIcons?.[id]} fallback={null} />
                   ))}
                 </span>
-                <span className={!toned(b.rated.games) ? "sx-pill" : b.rated.winRate >= 0.5 ? "sx-pill up" : "sx-pill down"}>{pct0(b.rated.winRate)}</span>
+                <span className={!toned(b.games) ? "sx-pill" : b.winRate >= 0.5 ? "sx-pill up" : "sx-pill down"}>{pct0(b.winRate)}</span>
               </button>
             </li>
           ))}

@@ -1,5 +1,5 @@
 use crate::types::BuildRow;
-use hpl_shared::{ChampionStats, Rated, Role, RunePage, Skill, TierRange};
+use hpl_shared::{BuildOption, ChampionStats, Rated, Role, RunePage, Skill, TierRange};
 use std::collections::BTreeMap;
 
 pub struct AggContext {
@@ -51,20 +51,16 @@ fn better<T>(a: &Group<T>, b: &Group<T>) -> std::cmp::Ordering {
         .then(a.key.cmp(&b.key))
 }
 
-pub fn pick_best<T: Clone>(
+/// La valeur la plus jouée (à égalité : winrate, puis clé) : le défaut de
+/// l'écran et de l'import. `None` sans aucune ligne à clé.
+pub fn pick_most<T: Clone>(
     rows: &[&BuildRow],
     key_of: impl Fn(&BuildRow) -> Option<String>,
     value_of: impl Fn(&BuildRow) -> T,
 ) -> Option<Rated<T>> {
-    let overall_games = rows.len() as u32;
-    let overall_wins = rows.iter().filter(|r| r.win).count() as u32;
-    let overall = rate(overall_wins, overall_games);
-
     let mut groups: BTreeMap<String, Group<T>> = BTreeMap::new();
-    let mut keyed = 0u32;
     for row in rows {
         let Some(key) = key_of(row) else { continue };
-        keyed += 1;
         let g = groups.entry(key.clone()).or_insert_with(|| Group {
             key,
             value: value_of(row),
@@ -74,31 +70,7 @@ pub fn pick_best<T: Clone>(
         g.games += 1;
         g.wins += u32::from(row.win);
     }
-
-    let threshold = f64::max(10.0, f64::from(keyed) * 0.05);
-    let (mut candidates, mut rest): (Vec<_>, Vec<_>) = groups
-        .into_values()
-        .partition(|g| f64::from(g.games) >= threshold);
-
-    if candidates.is_empty() {
-        rest.sort_by(better);
-        return rest.into_iter().next().map(rated);
-    }
-
-    candidates.sort_by(better);
-    if let Some(i) = candidates
-        .iter()
-        .position(|g| g.win_rate() >= overall - 0.01)
-    {
-        return Some(rated(candidates.swap_remove(i)));
-    }
-    candidates.sort_by(|a, b| {
-        b.win_rate()
-            .total_cmp(&a.win_rate())
-            .then(b.games.cmp(&a.games))
-            .then(a.key.cmp(&b.key))
-    });
-    candidates.into_iter().next().map(rated)
+    groups.into_values().min_by(better).map(rated)
 }
 
 /// Variants shown per list.
@@ -107,8 +79,7 @@ pub const VARIANTS: usize = 3;
 /// The `VARIANTS` most played distinct values, most played first (ties: higher
 /// win rate, then key). A value seen fewer than `max(5, 1 % of the rows that
 /// have one)` times is noise and left out, so a thin pool gives fewer than
-/// three variants. Unlike [`pick_best`] this is plain popularity: the
-/// recommended value stays the one `pick_best` chose.
+/// three variants.
 pub fn top_variants<T: Clone>(
     rows: &[&BuildRow],
     key_of: impl Fn(&BuildRow) -> Option<String>,
@@ -135,6 +106,112 @@ pub fn top_variants<T: Clone>(
         .collect();
     v.sort_by(better);
     v.into_iter().take(VARIANTS).map(rated).collect()
+}
+
+/// Lignes groupées par clé (ordre des clés), sans les lignes sans clé.
+fn group_by<'a, K: Ord>(
+    rows: impl IntoIterator<Item = &'a BuildRow>,
+    key_of: impl Fn(&BuildRow) -> Option<K>,
+) -> BTreeMap<K, Vec<&'a BuildRow>> {
+    let mut groups: BTreeMap<K, Vec<&BuildRow>> = BTreeMap::new();
+    for row in rows {
+        if let Some(key) = key_of(row) {
+            groups.entry(key).or_default().push(row);
+        }
+    }
+    groups
+}
+
+/// Les groupes du plus joué au moins joué (à égalité : victoires, puis clé).
+fn most_played<K: Ord>(groups: BTreeMap<K, Vec<&BuildRow>>) -> Vec<(K, Vec<&BuildRow>)> {
+    let wins = |rows: &[&BuildRow]| rows.iter().filter(|r| r.win).count();
+    let mut v: Vec<_> = groups.into_iter().collect();
+    // Tri stable : l'ordre des clés départage le reste.
+    v.sort_by(|a, b| b.1.len().cmp(&a.1.len()).then(wins(&b.1).cmp(&wins(&a.1))));
+    v
+}
+
+fn page_of(r: &BuildRow) -> RunePage {
+    RunePage {
+        primary_style_id: r.primary_style_id,
+        sub_style_id: r.sub_style_id,
+        perk_ids: r.perk_ids.clone(),
+        shard_ids: r.shard_ids.clone(),
+    }
+}
+
+fn page_key(r: &BuildRow) -> String {
+    format!(
+        "{}|{}|{}|{}",
+        r.primary_style_id,
+        r.sub_style_id,
+        join(&r.perk_ids),
+        join(&r.shard_ids)
+    )
+}
+
+/// La page la plus jouée de ces parties.
+fn usual_page(rows: &[&BuildRow]) -> Option<RunePage> {
+    let pages = group_by(rows.iter().copied(), |r| Some(page_key(r)));
+    most_played(pages).first().map(|(_, rows)| page_of(rows[0]))
+}
+
+/// Builds complets montrés à l'écran.
+const BUILDS: usize = 3;
+
+/// Les builds (rune clé et premier objet du cœur) : d'abord le plus joué de la
+/// rune clé la plus jouée, puis les autres par nombre de parties. Sous
+/// `max(5, 5 %)` parties un build est du bruit, sauf s'il n'y a que lui ; mêmes
+/// rune clé et mêmes objets dans un autre ordre ne font pas un second build.
+fn builds_of(rows: &[&BuildRow]) -> Vec<BuildOption> {
+    let keystone = |r: &BuildRow| r.perk_ids.first().copied();
+    let favourites = most_played(group_by(rows.iter().copied(), keystone));
+    let Some(&(favourite, _)) = favourites.first() else {
+        return Vec::new();
+    };
+    let groups = group_by(rows.iter().copied(), |r| {
+        Some((keystone(r)?, core_of(r)?[0]))
+    });
+    let keyed: usize = groups.values().map(Vec::len).sum();
+    let threshold = f64::max(5.0, keyed as f64 * 0.05);
+    let mut sorted = most_played(groups);
+    // Le défaut en tête : la rune clé la plus jouée, même si ses parties se
+    // répartissent sur plusieurs objets.
+    if let Some(i) = sorted.iter().position(|((k, _), _)| *k == favourite) {
+        let first = sorted.remove(i);
+        sorted.insert(0, first);
+    }
+    let mut kept: Vec<(u32, Vec<u32>)> = Vec::new();
+    let mut out = Vec::new();
+    for (i, ((key, item), rows)) in sorted.into_iter().enumerate() {
+        if out.len() == BUILDS || (i > 0 && (rows.len() as f64) < threshold) {
+            continue;
+        }
+        let cores = group_by(rows.iter().copied(), |r| core_of(r).map(<[u32]>::to_vec));
+        let core = most_played(cores)
+            .into_iter()
+            .next()
+            .map_or_else(|| vec![item], |(core, _)| core);
+        let mut items = core.clone();
+        items.sort_unstable();
+        if kept.contains(&(key, items.clone())) {
+            continue;
+        }
+        let Some(runes) = usual_page(&rows) else {
+            continue;
+        };
+        kept.push((key, items));
+        out.push(BuildOption {
+            runes,
+            core,
+            games: rows.len() as u32,
+            win_rate: rate(
+                rows.iter().filter(|r| r.win).count() as u32,
+                rows.len() as u32,
+            ),
+        });
+    }
+    out
 }
 
 fn join<T: ToString>(items: &[T]) -> String {
@@ -188,71 +265,60 @@ pub fn aggregate(rows: &[BuildRow], ctx: &AggContext) -> Option<ChampionStats> {
     }
     let refs: Vec<&BuildRow> = rows.iter().collect();
 
-    let runes = pick_best(
-        &refs,
-        |r| {
-            Some(format!(
-                "{}|{}|{}|{}",
-                r.primary_style_id,
-                r.sub_style_id,
-                join(&r.perk_ids),
-                join(&r.shard_ids)
-            ))
-        },
-        |r| RunePage {
-            primary_style_id: r.primary_style_id,
-            sub_style_id: r.sub_style_id,
-            perk_ids: r.perk_ids.clone(),
-            shard_ids: r.shard_ids.clone(),
-        },
-    )?;
-    let spells = pick_best(
+    let spells = pick_most(
         &refs,
         |r| Some(format!("{},{}", r.spells[0], r.spells[1])),
         |r| r.spells,
     )?;
-    let start_items = pick_best(
+    let start_items = pick_most(
         &refs,
         |r| Some(join(&r.start_items)),
         |r| r.start_items.clone(),
     )
     .unwrap_or_else(empty_rated);
-    let core_items = pick_best(
-        &refs,
-        |r| core_of(r).map(join),
-        |r| core_of(r).map(<[u32]>::to_vec).unwrap_or_default(),
-    )
-    .unwrap_or_else(empty_rated);
-    let boots = pick_best(
+    // Le défaut (écran, page champion, import) est le plus joué, pas le meilleur
+    // winrate : le premier build, avec ses seuls chiffres.
+    let builds = builds_of(&refs);
+    let (runes, core_items) = match builds.first() {
+        Some(b) => (
+            Rated {
+                value: b.runes.clone(),
+                games: b.games,
+                win_rate: b.win_rate,
+            },
+            Rated {
+                value: b.core.clone(),
+                games: b.games,
+                win_rate: b.win_rate,
+            },
+        ),
+        // Sans aucun objet : la page de la rune clé la plus jouée.
+        None => {
+            let keystones = group_by(refs.iter().copied(), |r| r.perk_ids.first().copied());
+            let (_, played) = most_played(keystones).into_iter().next()?;
+            let wins = played.iter().filter(|r| r.win).count() as u32;
+            let games = played.len() as u32;
+            let runes = Rated {
+                value: usual_page(&played)?,
+                games,
+                win_rate: rate(wins, games),
+            };
+            (runes, empty_rated())
+        }
+    };
+    let boots = pick_most(
         &refs,
         |r| r.boots.map(|b| b.to_string()),
         |r| r.boots.unwrap_or(0),
     );
-    let skill_path = pick_best(
+    let skill_path = pick_most(
         &refs,
         |r| (r.skill_path.len() == 11).then(|| skills_key(&r.skill_path)),
         |r| r.skill_path.clone(),
     )
     .unwrap_or_else(empty_rated);
 
-    let rune_variants = top_variants(
-        &refs,
-        |r| {
-            Some(format!(
-                "{}|{}|{}|{}",
-                r.primary_style_id,
-                r.sub_style_id,
-                join(&r.perk_ids),
-                join(&r.shard_ids)
-            ))
-        },
-        |r| RunePage {
-            primary_style_id: r.primary_style_id,
-            sub_style_id: r.sub_style_id,
-            perk_ids: r.perk_ids.clone(),
-            shard_ids: r.shard_ids.clone(),
-        },
-    );
+    let rune_variants = top_variants(&refs, |r| Some(page_key(r)), page_of);
     let core_variants = top_variants(
         &refs,
         |r| core_of(r).map(join),
@@ -306,6 +372,7 @@ pub fn aggregate(rows: &[BuildRow], ctx: &AggContext) -> Option<ChampionStats> {
         bracket_max: ctx.bracket.max,
         rune_variants,
         core_variants,
+        builds,
         // Filled by the caller: it needs the rows of the other roles.
         role_share: Vec::new(),
         versus: None,
@@ -352,7 +419,7 @@ mod tests {
 
     fn pick_boots(rows: &[BuildRow]) -> Option<Rated<u32>> {
         let refs: Vec<&BuildRow> = rows.iter().collect();
-        pick_best(
+        pick_most(
             &refs,
             |r| r.boots.map(|b| b.to_string()),
             |r| r.boots.unwrap_or(0),
@@ -398,11 +465,68 @@ mod tests {
         assert_eq!(cores, vec![vec![1, 2, 3], vec![4, 5, 6], vec![7, 8, 9]]);
         assert_eq!(v[0].games, 40);
         assert!((v[1].win_rate - 20.0 / 30.0).abs() < 1e-9);
-        // The recommended core is still `core_items`, even if not the most played.
+        // Les variantes restent servies aux clients d'avant les builds.
         let s = aggregate(&rows, &ctx(1000, 0)).unwrap();
         assert_eq!(s.core_variants.len(), 3);
         assert_eq!(s.rune_variants.len(), 1);
         assert!(s.role_share.is_empty());
+    }
+
+    /// `n` parties d'une rune clé et d'un cœur.
+    fn played(keystone: u32, core: [u32; 3], n: usize, wins: usize) -> Vec<BuildRow> {
+        let mut rows = with_core(core, n, wins);
+        for r in &mut rows {
+            r.perk_ids[0] = keystone;
+        }
+        rows
+    }
+
+    #[test]
+    fn the_default_is_the_most_played_keystone_and_build_not_the_best_win_rate() {
+        // Le cas signalé : 432 parties en Tempo mortel, 128 sur une autre rune
+        // qui gagne davantage.
+        let mut rows = played(8008, [3153, 2, 3], 250, 110);
+        rows.extend(played(8008, [3031, 4, 5], 182, 80));
+        rows.extend(played(8010, [6672, 6, 7], 128, 80));
+        let s = aggregate(&rows, &ctx(1000, 0)).unwrap();
+        assert_eq!(s.runes.value.perk_ids[0], 8008);
+        assert_eq!(s.core_items.value, vec![3153, 2, 3]);
+        let shown: Vec<(u32, u32, u32)> = s
+            .builds
+            .iter()
+            .map(|b| (b.runes.perk_ids[0], b.core[0], b.games))
+            .collect();
+        assert_eq!(
+            shown,
+            vec![(8008, 3153, 250), (8008, 3031, 182), (8010, 6672, 128)]
+        );
+        // Un seul effectif par build : celui de ses parties.
+        assert_eq!((s.runes.games, s.core_items.games), (250, 250));
+    }
+
+    #[test]
+    fn near_identical_builds_and_noise_are_left_out() {
+        let mut rows = played(8010, [3153, 2, 3], 200, 100);
+        rows.extend(played(8010, [3031, 4, 5], 100, 50));
+        // Mêmes objets dans un autre ordre, même rune : quasi le premier build.
+        rows.extend(played(8010, [2, 3153, 3], 60, 30));
+        rows.extend(played(8008, [9, 10, 11], 4, 4));
+        let s = aggregate(&rows, &ctx(1000, 0)).unwrap();
+        let firsts: Vec<u32> = s.builds.iter().map(|b| b.core[0]).collect();
+        assert_eq!(firsts, vec![3153, 3031]);
+        assert!((s.builds[0].win_rate - 0.5).abs() < 1e-9);
+    }
+
+    #[test]
+    fn without_any_item_the_runes_are_still_the_most_played_keystone() {
+        let mut rows = played(8008, [1, 2, 3], 30, 10);
+        rows.extend(played(8010, [1, 2, 3], 12, 12));
+        for r in &mut rows {
+            r.core_items.clear();
+        }
+        let s = aggregate(&rows, &ctx(100, 0)).unwrap();
+        assert!(s.builds.is_empty());
+        assert_eq!((s.runes.value.perk_ids[0], s.runes.games), (8008, 30));
     }
 
     #[test]
@@ -426,59 +550,36 @@ mod tests {
     }
 
     #[test]
-    fn solid_winrate_beats_popular_loser() {
-        // overall = 46/100 = 0.46; A 55% passes (>= 0.45), B 40% does not.
+    fn spells_start_boots_and_skills_are_the_most_played_not_the_best_win_rate() {
+        // 70 parties perdantes d'un côté, 30 gagnantes de l'autre.
+        let mut rows: Vec<BuildRow> = (0..70).map(|_| row(false)).collect();
+        rows.extend((0..30).map(|_| {
+            let mut r = row(true);
+            r.spells = [4, 12];
+            r.start_items = vec![1055];
+            r.boots = Some(3006);
+            r.skill_path = vec![E, W, Q, E, E, R, E, W, E, W, R];
+            r
+        }));
+        let s = aggregate(&rows, &ctx(1000, 0)).unwrap();
+        assert_eq!((s.spells.value, s.spells.games), ([4, 14], 70));
+        assert_eq!((s.start_items.value, s.start_items.games), (vec![1056], 70));
+        assert_eq!(s.boots.map(|b| (b.value, b.games)), Some((3020, 70)));
+        assert_eq!((s.skill_path.value[0], s.skill_path.games), (Q, 70));
+    }
+
+    #[test]
+    fn the_most_played_wins_even_with_a_lower_win_rate_and_ties_go_to_the_win_rate() {
         let mut rows = group(1, 40, 22);
         rows.extend(group(2, 60, 24));
-        let best = pick_boots(&rows).unwrap();
-        assert_eq!(best.value, 1);
-        assert_eq!(best.games, 40);
-        assert!((best.win_rate - 0.55).abs() < 1e-9);
+        assert_eq!(pick_boots(&rows).unwrap().value, 2);
+        let mut tied = group(1, 10, 3);
+        tied.extend(group(2, 10, 6));
+        assert_eq!(pick_boots(&tied).unwrap().value, 2);
     }
 
     #[test]
-    fn tiny_sample_is_ignored() {
-        let mut rows = group(1, 3, 3);
-        rows.extend(group(2, 97, 50));
-        let best = pick_boots(&rows).unwrap();
-        assert_eq!(best.value, 2);
-    }
-
-    #[test]
-    fn falls_back_to_most_played_when_no_candidate() {
-        // 6 groups of 5 games: threshold is max(10, 5%) = 10, nobody qualifies.
-        let mut rows = group(1, 5, 5);
-        rows.extend(group(2, 6, 0));
-        rows.extend(group(3, 4, 4));
-        let best = pick_boots(&rows).unwrap();
-        assert_eq!(best.value, 2);
-        assert_eq!(best.games, 6);
-    }
-
-    #[test]
-    fn highest_winrate_candidate_when_none_near_average() {
-        // overall = (10+0)/... use two candidates both below overall-0.01 is impossible
-        // with only two groups, so add a big keyed-less filler via a third key.
-        let mut rows = group(1, 20, 6); // 0.30
-        rows.extend(group(2, 20, 8)); // 0.40
-        rows.extend(group(3, 60, 60)); // 1.00 but we exclude it via key_of
-        let refs: Vec<&BuildRow> = rows.iter().collect();
-        let best = pick_best(
-            &refs,
-            |r| match r.boots {
-                Some(3) => None,
-                Some(b) => Some(b.to_string()),
-                None => None,
-            },
-            |r| r.boots.unwrap_or(0),
-        )
-        .unwrap();
-        // overall over all rows = 74/100 -> neither 0.30 nor 0.40 qualifies -> highest win rate.
-        assert_eq!(best.value, 2);
-    }
-
-    #[test]
-    fn pick_best_empty_is_none() {
+    fn pick_most_empty_is_none() {
         assert!(pick_boots(&[]).is_none());
     }
 

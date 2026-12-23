@@ -30,13 +30,12 @@ import { championImage, championName } from "../profile-format";
 import { isTransient, useRetry } from "../retry";
 import type { TabProps } from "../tabs";
 
-/** Même règle que le cœur : une variante absente garde le build recommandé. */
+/** Même règle que le cœur : le premier build est déjà `runes` et `coreItems`. */
 function chosen(stats: ChampionStats, choice: BuildChoice): ChampionStats {
-  return {
-    ...stats,
-    runes: stats.runeVariants[choice.runes - 1] ?? stats.runes,
-    coreItems: stats.coreVariants[choice.core - 1] ?? stats.coreItems,
-  };
+  const build = choice.runes > 0 ? stats.builds?.[choice.runes] : undefined;
+  if (!build) return stats;
+  const { games, winRate } = build;
+  return { ...stats, runes: { value: build.runes, games, winRate }, coreItems: { value: build.core, games, winRate }, coreTimingsMin: [] };
 }
 
 /** Files sans voie : ARAM et variantes, URF, modes tournants, Arena. */

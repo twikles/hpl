@@ -240,32 +240,52 @@ describe("Sélection : équipes et estimation", () => {
 });
 
 describe("Sélection : builds, sorts et objets", () => {
-  const variants = () => {
+  /** Le build le plus joué est aussi `runes` et `coreItems`, comme le serveur l'envoie. */
+  const builds = () => {
     const s = sampleStats();
-    s.runeVariants = [{ ...s.runes, value: { ...s.runes.value, perkIds: [8128, 8139, 8138, 8106, 8210, 8237] }, games: 900 }];
-    s.coreVariants = [{ value: [3089, 6655, 4645], games: 700, winRate: 0.49 }];
+    const page = s.runes.value;
+    s.builds = [
+      { runes: page, core: s.coreItems.value, games: 4210, winRate: 0.561 },
+      { runes: { ...page, perkIds: [8128, 8139, 8138, 8106, 8210, 8237] }, core: [3089, 6655, 4645], games: 900, winRate: 0.49 },
+      { runes: page, core: [3089, 4645, 6655], games: 40, winRate: 0.9 },
+    ];
     return s;
   };
+  const rows = async () => within(await screen.findByRole("list", { name: "Builds" })).getAllByRole("button");
 
-  it("choisir une variante la demande au cœur sans rien importer", async () => {
-    const bridge = renderDraft(inDraft({ stats: variants() }));
-    const list = await screen.findByRole("list", { name: "Builds" });
-    const rows = within(list).getAllByRole("button");
-    expect(rows).toHaveLength(3);
-    expect(rows[0]).toHaveAttribute("aria-pressed", "true");
-    await userEvent.click(rows[1]!);
-    expect(bridge.chooseBuild).toHaveBeenLastCalledWith(0, 1);
-    await userEvent.click(rows[2]!);
-    expect(bridge.chooseBuild).toHaveBeenLastCalledWith(1, 0);
+  it("chaque ligne : rune clé · premier objet, son effectif, sans « variante » ni « Recommandé »", async () => {
+    renderDraft(inDraft({ stats: builds() }));
+    const [first, second, third] = await rows();
+    expect(first).toHaveTextContent("Électrocution · Compagnon de Luden");
+    expect(first).toHaveTextContent(/4\s210 parties/);
+    expect(second).toHaveTextContent("Coiffe de Rabadon");
+    expect(third).toHaveTextContent("Électrocution · Coiffe de Rabadon");
+    expect(screen.queryByText(/variante|Recommandé/i)).not.toBeInTheDocument();
+    // Sous 50 parties, le winrate reste neutre.
+    expect(third!.querySelector(".sx-pill")).toHaveClass("sx-pill", { exact: true });
+  });
+
+  it("le premier est sélectionné ; en choisir un autre le demande au cœur sans rien importer", async () => {
+    const bridge = renderDraft(inDraft({ stats: builds() }));
+    const list = await rows();
+    expect(list[0]).toHaveAttribute("aria-pressed", "true");
+    await userEvent.click(list[1]!);
+    expect(bridge.chooseBuild).toHaveBeenLastCalledWith(1, 1);
     expect(bridge.importNow).not.toHaveBeenCalled();
   });
 
-  it("la variante choisie par le cœur est celle affichée", async () => {
-    renderDraft(inDraft({ stats: variants(), buildChoice: { runes: 0, core: 1 } }));
-    const rows = within(await screen.findByRole("list", { name: "Builds" })).getAllByRole("button");
-    expect(rows[1]).toHaveAttribute("aria-pressed", "true");
+  it("le build choisi par le cœur est celui affiché", async () => {
+    renderDraft(inDraft({ stats: builds(), buildChoice: { runes: 1, core: 1 } }));
+    expect((await rows())[1]).toHaveAttribute("aria-pressed", "true");
     const order = screen.getByRole("list", { name: "Build principal" });
     expect(within(order).getAllByRole("listitem")[0]).toHaveTextContent("Coiffe de Rabadon");
+  });
+
+  it("serveur sans builds : une seule ligne, celle qui sera importée", async () => {
+    renderDraft(inDraft());
+    const list = await rows();
+    expect(list).toHaveLength(1);
+    expect(list[0]).toHaveTextContent("Électrocution · Compagnon de Luden");
   });
 
   it("« Importé » seulement pour ce que le dernier import a posé", async () => {
