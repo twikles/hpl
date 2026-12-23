@@ -4,9 +4,7 @@
 use crate::live_game::{LiveGame, LivePlayer};
 use crate::static_data::StaticData;
 use hpl_shared::complete_skill_path;
-use hpl_shared::{
-    ChampionStats, OverlayCounter, OverlayItem, OverlayMatchup, OverlayState, Role, ROLES,
-};
+use hpl_shared::{ChampionStats, OverlayCounter, OverlayItem, OverlayState};
 use hpl_shared::{OverlaySkills, Skill};
 
 /// Champions whose healing is a large part of their kit.
@@ -111,38 +109,6 @@ fn counter_ids(game: &LiveGame, data: &StaticData) -> Vec<(u32, String)> {
     out
 }
 
-/// Item value per lane, for the lanes where both teams have a player.
-fn matchups(game: &LiveGame, data: &StaticData) -> Vec<OverlayMatchup> {
-    let side = |players: &[LivePlayer], role: Role| {
-        let p = players
-            .iter()
-            .find(|p| Role::from_team_position(&p.position) == Some(role))?;
-        let id = data.champion_id_by_key(&p.champion_key)?;
-        let value: u32 = p.items.iter().map(|&i| data.item_price(i)).sum();
-        Some((
-            data.champion_name(id),
-            data.champion_image(id)?,
-            i32::try_from(value).unwrap_or(i32::MAX),
-        ))
-    };
-    ROLES
-        .into_iter()
-        .filter_map(|role| {
-            let (ally_name, ally_icon, ally) = side(&game.allies, role)?;
-            let (enemy_name, enemy_icon, enemy) = side(&game.enemies, role)?;
-            Some(OverlayMatchup {
-                role,
-                ally_name,
-                ally_icon,
-                enemy_name,
-                enemy_icon,
-                diff: ally.saturating_sub(enemy),
-                mine: Role::from_team_position(&game.me.position) == Some(role),
-            })
-        })
-        .collect()
-}
-
 /// The first skill of the recommended path that is behind what was taken: it
 /// stays right after a point was spent differently.
 fn next_skill(path: &[Skill], ranks: [u32; 4]) -> Option<Skill> {
@@ -209,7 +175,6 @@ pub fn overlay_state(
     OverlayState {
         missing_gold,
         skills: stats.map(|s| skills(game, s)),
-        matchups: matchups(game, data),
         champion_name: data
             .champion_id_by_key(&game.me.champion_key)
             .map(|id| data.champion_name(id))
@@ -321,18 +286,6 @@ mod tests {
         assert_eq!(d.item_cost_left(3, &[2]), 2100);
         assert_eq!(d.item_cost_left(3, &[1]), 2700);
         assert_eq!(d.item_cost_left(2, &[1, 1, 1]), 300);
-    }
-
-    #[test]
-    fn matchup_difference_is_the_item_value_of_the_same_lane() {
-        let lane = |key: &str, items: &[u32]| LivePlayer {
-            position: "BOTTOM".into(),
-            ..player(key, items)
-        };
-        let g = game(lane("Jinx", &[2]), vec![lane("Ashe", &[1])]);
-        let m = overlay_state(&g, &priced(), None).matchups;
-        assert_eq!(m.len(), 1);
-        assert_eq!((m[0].diff, m[0].mine), (600, true));
     }
 
     #[test]

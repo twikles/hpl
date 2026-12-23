@@ -10,16 +10,14 @@ const state = {
   build: [item(1, "Bottes", true)],
   counters: [{ item: item(2, "Anti-soin"), reason: "1 soigneur en face" }],
   missingGold: 450,
-  matchups: [{ role: "adc" as const, allyName: "Caitlyn", allyIcon: "", enemyName: "Ashe", enemyIcon: "", diff: -1200, mine: true }],
   skills: { maxOrder: ["Q" as const, "W" as const, "E" as const] as ["Q", "W", "E"], next: "W" as const, ready: true },
 };
 
-test("le panneau montre les objets, l'or manquant et les écarts, sans texte en trop", () => {
+test("le panneau montre les objets, l'or manquant, sans texte en trop", () => {
   render(<OverlayPanel state={state} />);
   expect(screen.getByText("Bottes, acheté")).toBeTruthy();
   expect(screen.getByText("Anti-soin")).toBeTruthy();
   expect(screen.getByText("manque 450")).toBeTruthy();
-  expect(screen.getByText("-1,2k")).toBeTruthy();
   expect(screen.queryByText("1 soigneur en face")).toBeNull();
 });
 
