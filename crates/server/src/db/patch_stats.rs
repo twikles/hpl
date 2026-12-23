@@ -2,14 +2,14 @@
 //!
 //! [`Repo::archive_patches_except`] runs just before `delete_patches_except`
 //! and writes, for every patch about to be purged, its games / wins / bans per
-//! (champion, role, tier) plus the match count per tier. It replaces the rows
-//! of a patch wholesale, so running it again (e.g. after a failed purge) gives
-//! the same result.
+//! (champion, role, tier) plus the match count per tier. A patch is archived
+//! once: after a purge cut short, running it again changes nothing.
 
 use super::{Repo, Result};
 
 impl Repo {
-    /// Aggregates every patch not in `keep`; returns how many patches were archived.
+    /// Aggregates every patch not in `keep` and not archived yet; returns how
+    /// many patches were archived.
     pub fn archive_patches_except(&self, keep: &[String]) -> Result<usize> {
         let mut conn = self.lock();
         let tx = conn.transaction()?;
@@ -23,7 +23,19 @@ impl Repo {
                 .collect::<rusqlite::Result<Vec<_>>>()?;
             v
         };
-        let old: Vec<&String> = old.iter().filter(|p| !keep.contains(p)).collect();
+        // Already archived: its purge was cut short, and what is left of it
+        // would shrink the figures. Totals are written with the archive.
+        let archived: Vec<String> = {
+            let mut st = tx.prepare("SELECT DISTINCT patch FROM patch_totals")?;
+            let v = st
+                .query_map([], |r| r.get::<_, String>(0))?
+                .collect::<rusqlite::Result<Vec<_>>>()?;
+            v
+        };
+        let old: Vec<&String> = old
+            .iter()
+            .filter(|p| !keep.contains(p) && !archived.contains(p))
+            .collect();
         for p in &old {
             tx.execute("DELETE FROM patch_champion_stats WHERE patch = ?1", [p])?;
             tx.execute("DELETE FROM patch_totals WHERE patch = ?1", [p])?;
@@ -177,6 +189,24 @@ mod tests {
         // Once purged, nothing is left to archive: the aggregate survives.
         r.delete_patches_except(&keep).unwrap();
         assert_eq!(r.archive_patches_except(&keep).unwrap(), 0);
+        assert_eq!(stats(&r, "26.8"), first);
+    }
+
+    #[test]
+    fn a_purge_cut_short_does_not_shrink_the_archive() {
+        let r = Repo::open(":memory:").unwrap();
+        put(&r, "a", "26.8", Tier::Gold, 1, true, &[7]);
+        put(&r, "b", "26.8", Tier::Gold, 1, false, &[7]);
+        let keep = ["26.10".to_string()];
+        r.archive_patches_except(&keep).unwrap();
+        let first = stats(&r, "26.8");
+        // The process is killed during the purge: one game is already gone.
+        r.lock()
+            .execute_batch(
+                "DELETE FROM builds WHERE match_id = 'a'; DELETE FROM matches WHERE match_id = 'a';",
+            )
+            .unwrap();
+        r.archive_patches_except(&keep).unwrap();
         assert_eq!(stats(&r, "26.8"), first);
     }
 }
