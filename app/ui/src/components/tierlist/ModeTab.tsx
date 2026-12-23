@@ -59,7 +59,7 @@ export default function ModeTab({ mode, role, query, catalog, onChampion }: Prop
     <>
       {data.matches > 0 && (
         <p className="apex-note" role="status">
-          {collected(data.matches, data.sinceMs)} {"\u00b7"} {t("modes.patch", { patch: data.patch })}
+          {role ? t("modes.wholeQueue", { text: collected(data.matches, data.sinceMs) }) : collected(data.matches, data.sinceMs)} {"\u00b7"} {t("modes.patch", { patch: data.patch })}
         </p>
       )}
       <p className="apex-note">{t("modes.sample")}</p>
@@ -69,7 +69,11 @@ export default function ModeTab({ mode, role, query, catalog, onChampion }: Prop
         </EmptyBox>
       ) : data.champions.length === 0 ? (
         <EmptyBox>
-          <p role="status">{t("modes.pendingChampions", { mode: label, n: count(data.matches), min: data.minGames })}</p>
+          <p role="status">
+            {role
+              ? t("modes.pendingRole", { mode: `${label} ${ROLE_LABEL[role]}`, min: data.minGames })
+              : t("modes.pendingChampions", { mode: label, n: count(data.matches), min: data.minGames })}
+          </p>
         </EmptyBox>
       ) : rows.length === 0 ? (
         <EmptyBox>

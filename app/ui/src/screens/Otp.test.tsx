@@ -141,14 +141,30 @@ describe("Page champion : meilleurs joueurs", () => {
     const bridge = idle();
     bridge.getChampionPlayers.mockResolvedValue(sampleChampionPlayers());
     const base = sampleChampionPlayers({ championId: null });
-    bridge.getOtps.mockResolvedValue({ ...base, players: [base.players[0]!, { ...base.players[1]!, championId: 64 }] });
+    // La liste de l'onglet ne les a pas : ils ne jouent pas surtout ce champion.
+    bridge.getOtps.mockResolvedValue({ ...base, players: [{ ...base.players[1]!, championId: 64 }] });
     const box = await championPage(bridge);
     await userEvent.click(await within(box).findByRole("button", { name: "Voir l'onglet OTP" }));
     const table = await screen.findByRole("table", { name: "OTP" });
-    expect(lines(table)).toHaveLength(1);
+    expect(lines(table)).toHaveLength(2);
+    expect(bridge.getChampionPlayers).toHaveBeenLastCalledWith(103, 100);
+    expect(screen.getByText(/Tous les joueurs à 10 parties ou plus sur ce champion/)).toBeInTheDocument();
     const search = screen.getByRole("searchbox", { name: "Rechercher un champion" });
     expect(search).toHaveValue(names[103]!);
     await userEvent.clear(search);
-    expect(lines(screen.getByRole("table", { name: "OTP" }))).toHaveLength(2);
+    expect(lines(screen.getByRole("table", { name: "OTP" }))).toHaveLength(1);
+    expect(screen.queryByText(/Tous les joueurs à 10 parties/)).not.toBeInTheDocument();
+  });
+
+  it("champion filtré sans joueur au retour : la recherche reste pour en sortir", async () => {
+    const bridge = idle();
+    bridge.getChampionPlayers.mockResolvedValue(sampleChampionPlayers());
+    bridge.getOtps.mockResolvedValue(sampleChampionPlayers({ championId: null }));
+    const box = await championPage(bridge);
+    bridge.getChampionPlayers.mockResolvedValue(sampleChampionPlayers({ total: 0, players: [] }));
+    await userEvent.click(await within(box).findByRole("button", { name: "Voir l'onglet OTP" }));
+    expect(await screen.findByText(/aucun joueur n'a encore 10 parties sur ce champion/)).toBeInTheDocument();
+    await userEvent.clear(screen.getByRole("searchbox", { name: "Rechercher un champion" }));
+    expect(await screen.findByRole("table", { name: "OTP" })).toBeInTheDocument();
   });
 });

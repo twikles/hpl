@@ -33,6 +33,21 @@ describe("Lens : mesures", () => {
     expect(measure("visionMin", list)).toEqual({ value: null, games: 0 });
   });
 
+  const ADDED = ["objMin", "turretMin", "turrets", "dragons", "barons", "takenMin", "mitigatedMin", "visionMin", "placed", "control", "destroyed"] as const;
+
+  it.each(ADDED)("résumé ancien : %s ne le compte pas", (id) => {
+    const list = lensGames([lensMatch(0), lensMatch(1, { old: true })], [], ME_PUUID);
+    expect(measure(id, list).games).toBe(1);
+    expect(measure("csMin", list).games).toBe(2);
+  });
+
+  it("un vrai zéro reste compté", () => {
+    const list = lensGames([lensMatch(0, { me: { dragons: 0, turretDamage: 0, damageTaken: 0 } })], [], ME_PUUID);
+    expect(measure("dragons", list)).toEqual({ value: 0, games: 1 });
+    expect(measure("turretMin", list)).toEqual({ value: 0, games: 1 });
+    expect(measure("takenMin", list)).toEqual({ value: 0, games: 1 });
+  });
+
   it("temps passé mort absent des parties sans détail", () => {
     const list = lensGames([lensMatch(0, { me: { extras: null } })], [], ME_PUUID);
     expect(measure("timeDead", list).value).toBeNull();
