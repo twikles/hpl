@@ -1,8 +1,8 @@
 //! Lane matchups of one champion from its duel counts.
 
-use hpl_shared::Matchup;
+use hpl_shared::{CounterDuel, CounterStep, Matchup, COUNTER_MIN_GAMES};
 
-use crate::db::DuelCount;
+use crate::db::{CounterCount, DuelCount};
 
 /// Fewest games against an opponent for the duel to be shown.
 pub const MIN_PAIR_GAMES: u64 = 50;
@@ -42,6 +42,43 @@ pub fn build(duels: &[DuelCount]) -> (Vec<Matchup>, Vec<Matchup>, Vec<Matchup>) 
         .copied()
         .collect();
     (all, best, worst)
+}
+
+/// Every duel reaching the counters' threshold, each at the first step where
+/// it does, ranked by corrected rate (the screen picks among them).
+pub fn counters(counts: &[CounterCount], tier_is_all: bool) -> Vec<CounterDuel> {
+    let need = u64::from(COUNTER_MIN_GAMES);
+    let mut all: Vec<CounterDuel> = counts
+        .iter()
+        .filter_map(|c| {
+            let ((games, wins), step) = [
+                (c.tier, CounterStep::Tier),
+                (c.all_ranks, CounterStep::AllRanks),
+                (c.two_patches, CounterStep::TwoPatches),
+            ]
+            .into_iter()
+            .find(|((games, _), _)| *games >= need)?;
+            // With every rank chosen, the first step is not "your rank".
+            let step = match step {
+                CounterStep::Tier if tier_is_all => CounterStep::AllRanks,
+                other => other,
+            };
+            let short = |n: u64| u32::try_from(n).unwrap_or(u32::MAX);
+            Some(CounterDuel::new(
+                c.champion_id,
+                short(games),
+                short(wins),
+                step,
+            ))
+        })
+        .collect();
+    let corrected = |d: &CounterDuel| (f64::from(d.wins) + 25.0) / (f64::from(d.games) + 50.0);
+    all.sort_by(|a, b| {
+        corrected(b)
+            .total_cmp(&corrected(a))
+            .then(a.champion_id.cmp(&b.champion_id))
+    });
+    all
 }
 
 #[cfg(test)]

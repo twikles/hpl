@@ -1948,3 +1948,87 @@ async fn an_unchanged_answer_is_not_sent_again() {
     assert_eq!(st, StatusCode::UNAUTHORIZED);
     assert!(headers.get("etag").is_none());
 }
+
+/// `games` duels mid `patch`/`tier`: `candidate` beats champion 1 `wins` times.
+fn duels(r: &Repo, patch: &str, tier: Tier, candidate: u32, games: usize, wins: usize) {
+    for i in 0..games {
+        let id = format!("C-{patch}-{}-{candidate}-{i}", tier.as_riot());
+        let mut theirs = build(patch, 1, Role::Mid, 0);
+        theirs.match_id = id.clone();
+        theirs.win = i >= wins;
+        let mut mine = build(patch, candidate, Role::Mid, 0);
+        mine.match_id = id.clone();
+        mine.win = i < wins;
+        r.insert_match(&id, patch, tier, 1, &[theirs, mine], &[])
+            .unwrap();
+    }
+}
+
+#[tokio::test]
+async fn counters_give_the_first_step_reaching_fifty_games_per_duel() {
+    let app = app_with("26.10.1", &[], 4, |r| {
+        // 2: enough in the bracket. Its lower-rank games must not count.
+        duels(r, "26.10", Tier::Diamond, 2, 60, 40);
+        duels(r, "26.10", Tier::Gold, 2, 100, 0);
+        // 3: enough only with every rank.
+        duels(r, "26.10", Tier::Diamond, 3, 30, 20);
+        duels(r, "26.10", Tier::Gold, 3, 30, 10);
+        // 4: enough only with the previous patch, unfavourable.
+        duels(r, "26.10", Tier::Gold, 4, 20, 5);
+        duels(r, "26.9", Tier::Diamond, 4, 40, 10);
+        // 5: never enough; 26.8 is two patches old.
+        duels(r, "26.9", Tier::Diamond, 5, 49, 49);
+        duels(r, "26.8", Tier::Diamond, 5, 90, 90);
+    })
+    .await;
+    let (st, v) = get(&app, "/v1/champion/1/counters?role=mid", None).await;
+    assert_eq!(st, StatusCode::OK);
+    assert_eq!(v["championId"], 1);
+    assert_eq!(v["patch"], "26.10");
+    assert_eq!(v["previousPatch"], "26.9");
+    assert_eq!(v["bracket"], "DIAMOND");
+    let got: Vec<_> = v["duels"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|d| {
+            (
+                d["championId"].as_u64().unwrap(),
+                d["step"].as_str().unwrap().to_string(),
+                d["games"].as_u64().unwrap(),
+                d["wins"].as_u64().unwrap(),
+            )
+        })
+        .collect();
+    assert_eq!(
+        got,
+        [
+            (2, "tier".to_string(), 60, 40),
+            (3, "allRanks".to_string(), 60, 30),
+            (4, "twoPatches".to_string(), 60, 15),
+        ]
+    );
+    // Every rank from the start: the first step is already "all ranks".
+    let (_, v) = get(&app, "/v1/champion/1/counters?role=mid&tier=ALL", None).await;
+    assert_eq!(v["duels"][0]["step"], "allRanks");
+    // No duel is an answer, not an error: the screen says so.
+    let (st, v) = get(&app, "/v1/champion/1/counters?role=top", None).await;
+    assert_eq!(st, StatusCode::OK);
+    assert!(v["duels"].as_array().unwrap().is_empty());
+    for bad in [
+        "/v1/champion/x/counters?role=mid",
+        "/v1/champion/1/counters",
+        "/v1/champion/1/counters?role=zz",
+        "/v1/champion/1/counters?role=mid&tier=IRON",
+    ] {
+        let (st, _) = get(&app, bad, None).await;
+        assert_eq!(st, StatusCode::BAD_REQUEST, "{bad}");
+    }
+}
+
+#[tokio::test]
+async fn counters_without_any_game_are_not_found() {
+    let app = app_with("26.10.1", &[], 4, |_| {}).await;
+    let (st, _) = get(&app, "/v1/champion/1/counters?role=mid", None).await;
+    assert_eq!(st, StatusCode::NOT_FOUND);
+}
