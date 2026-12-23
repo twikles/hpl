@@ -223,10 +223,11 @@ async fn preset_selected_with_full_slots_rewrites_our_page() {
         .await
         .unwrap();
     assert_eq!(names(&fake), vec!["Préréglage", "A", "HPL · Ahri Mid"]);
-    let st = fake.state.lock().unwrap();
-    assert!(st.deleted_page_ids.is_empty());
-    assert_eq!(st.current_page_puts, vec![2]);
-    drop(st);
+    {
+        let st = fake.state.lock().unwrap();
+        assert!(st.deleted_page_ids.is_empty());
+        assert_eq!(st.current_page_puts, vec![2]);
+    }
     fake.stop().await;
 }
 
