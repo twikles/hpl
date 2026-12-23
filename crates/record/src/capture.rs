@@ -213,6 +213,14 @@ impl Handler {
             let options = self.flags.options;
             let number = files.closing().begin();
             self.closing.push(std::thread::spawn(move || {
+                // Même après une panique, les clips ne doivent pas attendre ce fichier.
+                struct End<'a>(&'a Files, u64);
+                impl Drop for End<'_> {
+                    fn drop(&mut self) {
+                        self.0.closing().end(self.1);
+                    }
+                }
+                let end = End(&files, number);
                 match segment.encoder.finish() {
                     Ok(()) => {
                         let mut done = files.done();
@@ -222,7 +230,7 @@ impl Handler {
                     }
                     Err(e) => tracing::warn!("enregistrement non finalisé : {e}"),
                 }
-                files.closing().end(number);
+                drop(end);
                 if options.clips_only {
                     files.prune(buffer_files(options.clip_minutes));
                 }
