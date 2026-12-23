@@ -1,12 +1,15 @@
 // Historique de navigation interne (précédent / suivant) : des fonctions pures.
 import type { OpenMatch } from "./components/match/match-data";
 import type { RiotId } from "./generated/RiotId";
+import type { Role } from "./generated/Role";
 import type { Tab } from "./tabs";
 
 /** Ce qu'il faut pour réafficher un écran. */
 export interface NavEntry {
   tab: Tab;
   championId: number | null;
+  /** Voie demandée avec le champion. */
+  championRole?: Role | null;
   friend: RiotId | null;
   /** Partie ouverte en détail (Historique) ; absente ou `null` : la liste. */
   match?: OpenMatch | null;
@@ -28,6 +31,7 @@ const matchKey = (o: OpenMatch | null | undefined) => (o ? `${o.match.matchId}:$
 const sameEntry = (a: NavEntry, b: NavEntry) =>
   a.tab === b.tab &&
   a.championId === b.championId &&
+  (a.championRole ?? null) === (b.championRole ?? null) &&
   playerKey(a.friend) === playerKey(b.friend) &&
   matchKey(a.match) === matchKey(b.match) &&
   (a.opponentId ?? null) === (b.opponentId ?? null);

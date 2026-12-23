@@ -76,6 +76,7 @@ export default function Champion({ state, catalog, championId, championRole, fro
   const [bracket, setBracket] = useState<Bracket | null>(null);
   const [hovered, setHovered] = useState<Ability | null>(null);
   const [finder, setFinder] = useState(false);
+  const [importFailed, setImportFailed] = useState<number | null>(null);
   const [proOnly, setProOnly] = useState(false);
   const [query, setQuery] = useState("");
   const [versus, setVersus] = useState<{ champion: number; id: number } | null>(null);
@@ -118,7 +119,9 @@ export default function Champion({ state, catalog, championId, championRole, fro
   }, [bridge, championId]);
 
   const mine = load.status === "ready" ? load.data.entries.filter((e) => e.championId === championId).sort((a, b) => b.games - a.games) : [];
-  const role: Role | null = (picked && picked.champion === championId ? picked.role : null) ?? championRole ?? mine[0]?.role ?? null;
+  // Une voie demandée que le champion ne joue pas ne montrerait que des tirets.
+  const asked = championRole && (mine.length === 0 || mine.some((e) => e.role === championRole)) ? championRole : null;
+  const role: Role | null = (picked && picked.champion === championId ? picked.role : null) ?? asked ?? mine[0]?.role ?? null;
   const on = ready && role !== null ? championId : null;
   const at = [championId, role, tier, max];
   const stats = useFetched<ChampionStats>(on === null ? null : () => bridge.getChampionStats(on, role!, tier, max), at, () => bridge.peek?.("getChampionStats", on!, role!, tier, max));
@@ -158,7 +161,17 @@ export default function Champion({ state, catalog, championId, championRole, fro
   const entry = mine.find((e) => e.role === role);
   const rivals = load.status === "ready" ? load.data.entries.filter((e) => e.role === role && !e.offMeta).sort((a, b) => b.score - a.score) : [];
   const rank = entry ? rivals.findIndex((e) => e.championId === championId) + 1 : 0;
-  const mySelection = state?.selection?.championId === championId;
+  // « Importer » envoie le build de la sélection : proposé seulement si c'est celui de la page.
+  const imported = state?.selection?.championId === championId ? state.stats : null;
+  const samePage =
+    !!imported && imported.championId === championId && imported.role === role && bracket === null && !imported.versus && !state?.buildChoice.runes && !state?.buildChoice.core;
+  const importBuild = () => {
+    setImportFailed(null);
+    bridge.importNow().catch((err: unknown) => {
+      console.error("import_now", err);
+      setImportFailed(championId);
+    });
+  };
   // Build du serveur ; à défaut, celui de la sélection en cours pour ce champion.
   const build = stats ?? (state?.stats?.championId === championId ? state.stats : null);
   const opponents = duels?.matchups ?? [];
@@ -316,7 +329,14 @@ export default function Champion({ state, catalog, championId, championRole, fro
           {proOnly ? (
             <ProBuilds championId={championId} role={role} catalog={catalog} />
           ) : build ? (
-            <BuildSection stats={build} catalog={catalog} kit={kit ?? []} slots={details?.itemSlots ?? []} onImport={mySelection && state?.stats ? () => void bridge.importNow() : undefined} />
+            <>
+              <BuildSection stats={build} catalog={catalog} kit={kit ?? []} slots={details?.itemSlots ?? []} onImport={samePage ? importBuild : undefined} />
+              {importFailed !== null && importFailed === championId && (
+                <p className="page-warn" role="alert">
+                  {t("runes.importFailed")}
+                </p>
+              )}
+            </>
           ) : (
             <section className="cp-build" aria-label={t("champpage.build")}>
               <p className="muted" role="status">

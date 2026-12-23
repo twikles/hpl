@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { AppState } from "../generated/AppState";
 import { t } from "../i18n";
 import { useBridge, type UpdateInfo } from "../bridge";
@@ -33,7 +33,28 @@ export default function UpdateBanner() {
       stop();
     };
   }, [bridge]);
-  useEffect(() => bridge.onState((s) => setBusy(inGame(s))), [bridge]);
+  const told = useRef(false);
+  useEffect(
+    () =>
+      bridge.onState((s) => {
+        told.current = true;
+        setBusy(inGame(s));
+      }),
+    [bridge],
+  );
+  // La partie a pu commencer avant que le bandeau n'écoute.
+  const found = update !== null;
+  useEffect(() => {
+    if (!found || told.current) return;
+    let alive = true;
+    bridge
+      .getState()
+      .then((s) => alive && !told.current && setBusy(inGame(s)))
+      .catch((err: unknown) => console.error("get_state", err));
+    return () => {
+      alive = false;
+    };
+  }, [bridge, found]);
 
   if (!update || busy) return null;
 

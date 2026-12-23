@@ -144,7 +144,9 @@ export default function Settings({ state, catalog = null, settingsTarget = null,
   const [reporting, setReporting] = useState(false);
   const [invite, setInvite] = useState("");
   const [inviteStep, setInviteStep] = useState<InviteStep>({ kind: "idle" });
-  const revision = useAccounts()?.revision ?? 0;
+  const accounts = useAccounts();
+  const revision = accounts?.revision ?? 0;
+  const [linking, setLinking] = useState(false);
   const overlayMove = useOverlayMove(bridge);
   const recordingRows = useRecordingRows(bridge, saved?.recordingMaxGb ?? 0, (gb) => apply({ recordingMaxGb: gb }));
 
@@ -189,10 +191,12 @@ export default function Settings({ state, catalog = null, settingsTarget = null,
   useEffect(() => {
     if (revision === 0) return;
     let alive = true;
+    const writesBefore = writes.current;
     bridge
       .getSettings()
       .then((s) => {
-        if (!alive || !savedRef.current) return;
+        // Une réponse plus vieille qu'un enregistrement ne l'annule pas.
+        if (!alive || !savedRef.current || (lastWrite.current.myRiotId ?? 0) > writesBefore) return;
         keep({ ...savedRef.current, myRiotId: s.myRiotId });
         setDraft((d) => ({ ...d, myRiotId: s.myRiotId }));
       })
@@ -347,6 +351,20 @@ export default function Settings({ state, catalog = null, settingsTarget = null,
   };
 
   const riotIdInvalid = draft.myRiotId.trim() !== "" && parseRiotId(draft.myRiotId) === null;
+  // Le compte affiché vient des comptes liés : le réglage seul ne le changerait pas.
+  const saveRiotId = async () => {
+    const myRiotId = draft.myRiotId;
+    const id = parseRiotId(myRiotId);
+    if (id && accounts) {
+      setLinking(true);
+      const added = await accounts.add(id);
+      // Un compte déjà lié ne devient pas actif tout seul.
+      if (added) await accounts.switchTo(id);
+      setLinking(false);
+      if (!added) return;
+    }
+    apply({ myRiotId });
+  };
   const toggle = (key: "launchAtStartup" | "closeToTray" | "notifications" | "autoImport" | "overlayEnabled" | "overlayGoldEnabled" | "loadingScreenEnabled" | "hardwareAcceleration" | "notifyReadyCheck" | "notifyImportDone" | "notifyImportFailed" | "recordingEnabled" | "focusOnSelect" | "focusBackToLeague" | "hideHovers" | "alwaysMatchup" | "overlayDetails" | "overlaySolid" | "recordingClipsOnly" | "sendErrors", id: string, label: string, help: string): RowDef => ({
     key,
     label,
@@ -648,12 +666,18 @@ export default function Settings({ state, catalog = null, settingsTarget = null,
               aria-invalid={riotIdInvalid}
               onChange={(e) => setDraft({ ...draft, myRiotId: e.target.value })}
             />
-            <button type="button" className="st-btn" aria-label={t("settings.saveRiotId")} disabled={riotIdInvalid} onClick={() => apply({ myRiotId: draft.myRiotId })}>
+            <button type="button" className="st-btn" aria-label={t("settings.saveRiotId")} disabled={riotIdInvalid || linking} onClick={() => void saveRiotId()}>
               {t("settings.save")}
             </button>
           </>
         ),
-        below: riotIdInvalid ? <p className="st-note warn">{t("search.invalid")}</p> : undefined,
+        below: riotIdInvalid ? (
+          <p className="st-note warn">{t("search.invalid")}</p>
+        ) : accounts?.error ? (
+          <p className="st-note warn" role="alert">
+            {accounts.error}
+          </p>
+        ) : undefined,
       },
       {
         key: "known",

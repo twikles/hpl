@@ -33,6 +33,8 @@ export interface Accounts {
   switchTo(id: RiotId): Promise<void>;
   add(raw: { gameName: string; tagLine: string }): Promise<boolean>;
   remove(id: RiotId): Promise<void>;
+  /** Les rangs ont pu changer (fin de partie) : les lecteurs de `revision` relisent. */
+  refresh(): void;
 }
 
 const same = (a: RiotId, b: RiotId) =>
@@ -140,8 +142,10 @@ export function useAccountsSource(bridge: Bridge, refreshKey: string): Accounts 
     [bridge, apply],
   );
 
+  const refresh = useCallback(() => setRevision((r) => r + 1), []);
+
   const active = useMemo(() => activeOf(state), [state]);
-  return { state, unreadable, active, revision, error, pickerOpen, setPickerOpen, switchTo, add, remove };
+  return { state, unreadable, active, revision, error, pickerOpen, setPickerOpen, switchTo, add, remove, refresh };
 }
 
 export const AccountsContext = createContext<Accounts | null>(null);
