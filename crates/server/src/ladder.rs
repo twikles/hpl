@@ -195,8 +195,9 @@ pub async fn resolve_names<R: LadderApi>(
 }
 
 /// Profile icons of at most [`ICONS_PER_PASS`] named players without a recent
-/// one: the podiums of both queues first, then down the ranks. A failure is
-/// remembered for [`ICON_TTL`] so that it does not eat the budget of each pass.
+/// one: the podiums of both queues first, then down the ranks. A refusal (4xx)
+/// is remembered for [`ICON_TTL`] so that it does not eat the budget of each
+/// pass; a network or server error is asked again at the next pass.
 pub async fn fetch_icons<R: PlayerApi>(
     riot: &R,
     repo: &Repo,
@@ -228,7 +229,15 @@ pub async fn fetch_icons<R: PlayerApi>(
             Err(e) if stop_pass(&e) => return Err(e.into()),
             Err(e) => {
                 tracing::debug!("classement : icône non lue : {e}");
-                repo.mark_ladder_icon_tried(&puuid, now)?;
+                if matches!(
+                    e,
+                    RiotError::Http {
+                        status: 400..=499,
+                        ..
+                    }
+                ) {
+                    repo.mark_ladder_icon_tried(&puuid, now)?;
+                }
             }
         }
     }
@@ -823,6 +832,22 @@ mod tests {
         let before = summoners(&f).len();
         assert!(fetch_icons(&f, &repo, 25 * 3_600_000).await.is_err());
         assert_eq!(summoners(&f)[before..], ["Solo-00", "Flex-00"]);
+    }
+
+    #[tokio::test]
+    async fn a_server_error_is_not_remembered() {
+        let repo = Repo::open(":memory:").unwrap();
+        let f = Fake::default();
+        named(&repo, 1);
+        f.with(|s| {
+            s.summoner_errs.insert("Solo-00".into(), 503);
+            s.summoner_errs.insert("Flex-00".into(), 400);
+        });
+        fetch_icons(&f, &repo, 0).await.unwrap();
+        f.with(|s| s.summoner_errs.clear());
+        fetch_icons(&f, &repo, 60_000).await.unwrap();
+        // The 503 is asked again at once, the refusal (400) waits a day.
+        assert_eq!(summoners(&f), ["Solo-00", "Flex-00", "Solo-00"]);
     }
 
     #[tokio::test]
