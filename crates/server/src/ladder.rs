@@ -8,7 +8,9 @@
 //!   best ranks first, Challenger and Grandmaster fully but Master only for
 //!   its first [`MASTER_NAMED`] players, and kept [`NAME_TTL`] (about 1 000
 //!   calls a week at steady state);
-//! * the profile icon is fetched for the podium only ([`PODIUM`] x 2 queues).
+//! * profile icons of the named players, podiums first then down the ranks,
+//!   [`ICONS_PER_PASS`] per pass and kept [`ICON_TTL`] (120 calls an hour at
+//!   most; 100 players take five passes, 50 minutes).
 //!
 //! All of it goes through a client of `Background` priority: the limiter
 //! keeps 30 % of every window for players and lets them go first. One pass
@@ -43,10 +45,12 @@ pub const NAME_RETRY: Duration = Duration::from_secs(86_400);
 pub const MASTER_NAMED: usize = 100;
 pub const ICON_TTL: Duration = Duration::from_secs(86_400);
 pub const PODIUM: usize = 3;
+/// Profile icons fetched at most per pass, both queues together.
+pub const ICONS_PER_PASS: usize = 20;
 /// Stored games of the queue needed before saying anything about a player.
 pub const MIN_SEASON_GAMES: usize = 5;
-/// Calls of one pass at most: 6 lists, the names, one icon per podium player.
-pub const MAX_CALLS_PER_PASS: usize = 6 + NAMES_PER_PASS + PODIUM * 2;
+/// Calls of one pass at most: 6 lists, the names and the icons.
+pub const MAX_CALLS_PER_PASS: usize = 6 + NAMES_PER_PASS + ICONS_PER_PASS;
 pub const LIMIT_DEFAULT: usize = 300;
 pub const LIMIT_MAX: usize = 300;
 /// Largest `offset` accepted (a ladder has about a thousand players).
@@ -190,36 +194,48 @@ pub async fn resolve_names<R: LadderApi>(
     Ok(stored)
 }
 
-/// Profile icon of the podium players who have a name and no recent icon.
-pub async fn fetch_podium_icons<R: PlayerApi>(
+/// Profile icons of at most [`ICONS_PER_PASS`] named players without a recent
+/// one: the podiums of both queues first, then down the ranks. A failure is
+/// remembered for [`ICON_TTL`] so that it does not eat the budget of each pass.
+pub async fn fetch_icons<R: PlayerApi>(
     riot: &R,
     repo: &Repo,
     now: i64,
 ) -> Result<usize, LadderError> {
-    let mut stored = 0;
-    for queue in QUEUES {
+    let mut due: Vec<(usize, usize, String)> = Vec::new();
+    for (q, queue) in QUEUES.into_iter().enumerate() {
         let names = repo.ladder_names(queue)?;
-        for row in rank_rows(repo.ladder_rows(queue)?).into_iter().take(PODIUM) {
-            let Some(n) = names.get(&row.puuid).filter(|n| !n.game_name.is_empty()) else {
-                continue;
-            };
-            if n.icon_at.is_some_and(|at| now - at < ms(ICON_TTL)) {
-                continue;
+        for (rank, row) in rank_rows(repo.ladder_rows(queue)?).into_iter().enumerate() {
+            let wanted = names.get(&row.puuid).is_some_and(|n| {
+                !n.game_name.is_empty() && n.icon_at.is_none_or(|at| now - at >= ms(ICON_TTL))
+            });
+            if wanted {
+                due.push((rank, q, row.puuid));
             }
-            match riot.summoner_by_puuid(&row.puuid).await {
-                Ok(s) => {
-                    repo.save_ladder_icon(&row.puuid, s.profile_icon_id, now)?;
-                    stored += 1;
-                }
-                Err(e) if stop_pass(&e) => return Err(e.into()),
-                Err(e) => tracing::debug!("classement : icône non lue : {e}"),
+        }
+    }
+    due.sort_by_key(|(rank, queue, _)| (*rank, *queue));
+    // A player ranked in both queues is asked once.
+    let mut seen = HashSet::new();
+    due.retain(|(_, _, puuid)| seen.insert(puuid.clone()));
+    let mut stored = 0;
+    for (_, _, puuid) in due.into_iter().take(ICONS_PER_PASS) {
+        match riot.summoner_by_puuid(&puuid).await {
+            Ok(s) => {
+                repo.save_ladder_icon(&puuid, s.profile_icon_id, now)?;
+                stored += 1;
+            }
+            Err(e) if stop_pass(&e) => return Err(e.into()),
+            Err(e) => {
+                tracing::debug!("classement : icône non lue : {e}");
+                repo.mark_ladder_icon_tried(&puuid, now)?;
             }
         }
     }
     Ok(stored)
 }
 
-/// One pass: lists, then names, then podium icons.
+/// One pass: lists, then names, then icons.
 pub async fn run_pass<R: LadderApi + PlayerApi>(
     riot: &R,
     repo: &Repo,
@@ -227,7 +243,7 @@ pub async fn run_pass<R: LadderApi + PlayerApi>(
 ) -> Result<(), LadderError> {
     let lists = refresh_lists(riot, repo, now).await?;
     let names = resolve_names(riot, repo, now).await?;
-    let icons = fetch_podium_icons(riot, repo, now).await?;
+    let icons = fetch_icons(riot, repo, now).await?;
     if lists + names + icons > 0 {
         tracing::info!("classements : {lists} liste(s), {names} nom(s), {icons} icône(s)");
     }
@@ -310,11 +326,7 @@ pub fn build_response(
             } else {
                 f64::from(r.wins) / f64::from(games)
             },
-            profile_icon_id: if i < PODIUM {
-                name.and_then(|n| n.profile_icon_id)
-            } else {
-                None
-            },
+            profile_icon_id: name.and_then(|n| n.profile_icon_id),
             main_role: None,
             top_champions: Vec::new(),
             kda: None,
@@ -364,6 +376,7 @@ mod tests {
         unknown: HashSet<String>,
         nameless: HashSet<String>,
         calls: Vec<String>,
+        summoner_errs: HashMap<String, u16>,
     }
 
     #[derive(Clone, Default)]
@@ -436,7 +449,16 @@ mod tests {
             })
         }
         async fn summoner_by_puuid(&self, puuid: &str) -> Result<Summoner, RiotError> {
-            self.with(|s| s.calls.push(format!("summoner {puuid}")));
+            let err = self.with(|s| {
+                s.calls.push(format!("summoner {puuid}"));
+                s.summoner_errs.get(puuid).copied()
+            });
+            if let Some(status) = err {
+                return Err(RiotError::Http {
+                    status,
+                    retry_after: None,
+                });
+            }
             Ok(Summoner {
                 profile_icon_id: 4321,
                 summoner_level: 300,
@@ -700,7 +722,7 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn a_whole_pass_stays_within_its_call_budget_and_fills_podium_icons() {
+    async fn a_whole_pass_stays_within_its_call_budget_and_fills_icons() {
         let repo = Repo::open(":memory:").unwrap();
         let f = Fake::default();
         f.with(|s| {
@@ -725,20 +747,107 @@ mod tests {
         assert!(f.calls().len() <= MAX_CALLS_PER_PASS, "{}", f.calls().len());
         let r = build_response(&repo, LadderQueue::Solo, "euw1", None, 100, 0).unwrap();
         assert_eq!(r.podium[0].profile_icon_id, Some(4321));
-        assert!(r.entries[0].profile_icon_id.is_none());
-        // Icons are not asked again within a day.
-        let n = f
-            .calls()
-            .iter()
-            .filter(|c| c.starts_with("summoner"))
-            .count();
+        // A later pass goes on down the ranks: nobody is asked twice in a day.
         run_pass(&f, &repo, 60_000).await.unwrap();
+        let asked = summoners(&f);
+        let distinct: HashSet<&String> = asked.iter().collect();
+        assert_eq!(distinct.len(), asked.len());
+        assert!(asked.len() <= 2 * ICONS_PER_PASS);
+    }
+
+    /// `n` named Challengers in each queue, lists just read.
+    fn named(repo: &Repo, n: u32) {
+        for q in QUEUES {
+            let rows: Vec<LadderRow> = (0..n)
+                .map(|i| LadderRow {
+                    puuid: format!("{q:?}-{i:02}"),
+                    tier: Tier::Challenger,
+                    lp: 2000 - i,
+                    wins: 10,
+                    losses: 10,
+                })
+                .collect();
+            repo.replace_ladder_tier(q, Tier::Challenger, &rows, 0, 0)
+                .unwrap();
+            for r in &rows {
+                repo.save_ladder_name(&r.puuid, "Nom", "EUW", 0).unwrap();
+            }
+        }
+    }
+
+    fn summoners(f: &Fake) -> Vec<String> {
+        f.calls()
+            .iter()
+            .filter_map(|c| c.strip_prefix("summoner ").map(str::to_string))
+            .collect()
+    }
+
+    #[tokio::test]
+    async fn icons_go_past_the_podium_in_rank_order_within_the_budget() {
+        let repo = Repo::open(":memory:").unwrap();
+        let f = Fake::default();
+        named(&repo, 30);
+        fetch_icons(&f, &repo, 0).await.unwrap();
+        let asked = summoners(&f);
+        assert_eq!(asked.len(), ICONS_PER_PASS);
+        // Both podiums first, then rank by rank.
         assert_eq!(
-            f.calls()
-                .iter()
-                .filter(|c| c.starts_with("summoner"))
-                .count(),
-            n
+            asked[..8],
+            [
+                "Solo-00", "Flex-00", "Solo-01", "Flex-01", "Solo-02", "Flex-02", "Solo-03",
+                "Flex-03"
+            ]
         );
+        let r = build_response(&repo, LadderQueue::Solo, "euw1", None, 100, 0).unwrap();
+        assert_eq!(r.entries[0].rank, 4);
+        assert_eq!(r.entries[0].profile_icon_id, Some(4321));
+        // The next pass goes on where the budget stopped.
+        fetch_icons(&f, &repo, 60_000).await.unwrap();
+        assert_eq!(summoners(&f)[ICONS_PER_PASS], "Solo-10");
+    }
+
+    #[tokio::test]
+    async fn a_failed_icon_waits_a_day_and_a_429_stops_the_pass() {
+        let repo = Repo::open(":memory:").unwrap();
+        let f = Fake::default();
+        named(&repo, 2);
+        f.with(|s| {
+            s.summoner_errs.insert("Solo-00".into(), 404);
+        });
+        assert_eq!(fetch_icons(&f, &repo, 0).await.unwrap(), 3);
+        fetch_icons(&f, &repo, 3_600_000).await.unwrap();
+        assert_eq!(summoners(&f).len(), 4, "not asked again within a day");
+        f.with(|s| {
+            s.summoner_errs.insert("Flex-00".into(), 429);
+        });
+        let before = summoners(&f).len();
+        assert!(fetch_icons(&f, &repo, 25 * 3_600_000).await.is_err());
+        assert_eq!(summoners(&f)[before..], ["Solo-00", "Flex-00"]);
+    }
+
+    #[tokio::test]
+    async fn a_forgotten_player_is_never_asked_for_an_icon() {
+        let repo = Repo::open(":memory:").unwrap();
+        let f = Fake::default();
+        named(&repo, 2);
+        repo.forget_puuid("Solo-00").unwrap();
+        fetch_icons(&f, &repo, 0).await.unwrap();
+        // Even when the public list brings the player back.
+        refresh_lists(&fixture_with("Solo-00"), &repo, 3_600_000)
+            .await
+            .unwrap();
+        fetch_icons(&f, &repo, 3_600_000).await.unwrap();
+        assert!(!summoners(&f).contains(&"Solo-00".to_string()));
+    }
+
+    fn fixture_with(puuid: &str) -> Fake {
+        let f = Fake::default();
+        f.with(|s| {
+            s.lists.insert(
+                (Tier::Challenger, LadderQueue::Solo),
+                vec![item(puuid, 3000, 10, 10)],
+            );
+        });
+        f
     }
 }
