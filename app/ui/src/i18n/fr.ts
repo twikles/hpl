@@ -672,6 +672,7 @@ export const fr = {
   "champpage.unreachable": "Serveur injoignable : les statistiques du champion ne sont pas disponibles.",
   "champpage.noData": "Pas encore de parties analysées pour ce champion dans cette tranche.",
   "champpage.games": "{n} parties",
+  "champpage.picked": "joué {rate}",
   "champpage.winRate": "Victoires",
   "champpage.pickRate": "Jeu",
   "champpage.banRate": "Bans",

@@ -654,6 +654,7 @@ export const en: Record<keyof typeof fr, string> = {
   "champpage.unreachable": "Server unreachable: the champion's statistics are not available.",
   "champpage.noData": "No game analysed yet for this champion in this bracket.",
   "champpage.games": "{n} games",
+  "champpage.picked": "picked {rate}",
   "champpage.winRate": "Win rate",
   "champpage.pickRate": "Pick",
   "champpage.banRate": "Ban",
