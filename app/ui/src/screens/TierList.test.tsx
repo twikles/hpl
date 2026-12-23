@@ -192,19 +192,6 @@ describe("Tier list", () => {
     await userEvent.click(screen.getByRole("button", { name: "Réessayer" }));
     expect(await screen.findByRole("table")).toBeInTheDocument();
   });
-
-  it("la carte Méta de l'Accueil ouvre la tier list", async () => {
-    const bridge = mk();
-    render(
-      <BridgeContext.Provider value={bridge}>
-        <App />
-      </BridgeContext.Provider>,
-    );
-    await screen.findByRole("list", { name: "Statistiques récentes" });
-    await userEvent.click(screen.getByRole("button", { name: "Patch et rotation" }));
-    await userEvent.click(await screen.findByRole("button", { name: "Voir la tier list" }));
-    expect(await screen.findByRole("table")).toBeInTheDocument();
-  });
 });
 
 describe("tier list ouverte directement", () => {

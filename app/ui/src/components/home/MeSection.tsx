@@ -19,7 +19,6 @@ interface Props {
   /** La carte à côté du point fort. */
   meta: ReactNode;
   onSettings(page?: SettingsPage): void;
-  onPatch(): void;
   onNavigate(tab: string): void;
   onSearch(id: RiotId): void;
   onMatch(match: OpenMatch): void;
@@ -84,7 +83,7 @@ function Offline({ player, active }: { player: PlayerView; active: ActiveAccount
 }
 
 /** Cœur de l'Accueil : le tableau de bord du compte actif, sinon l'état qui l'empêche. */
-export default function MeSection({ player, active, catalog, meta, onPatch, onSettings, onNavigate, onSearch, onMatch }: Props) {
+export default function MeSection({ player, active, catalog, meta, onSettings, onNavigate, onSearch, onMatch }: Props) {
   const state = (card: ReactNode) => (
     <>
       <DashTop />
@@ -107,7 +106,7 @@ export default function MeSection({ player, active, catalog, meta, onPatch, onSe
   const source = player.me?.source === "client" ? t("profile.sourceClient") : t("profile.sourceMine");
   return (
     <HistoryProvider puuid={profile.puuid}>
-      <Dashboard key={profile.puuid} profile={profile} catalog={catalog} source={source} meta={meta} onPatch={onPatch} onNavigate={onNavigate} onSearch={onSearch} onMatch={onMatch} />
+      <Dashboard key={profile.puuid} profile={profile} catalog={catalog} source={source} meta={meta} onNavigate={onNavigate} onSearch={onSearch} onMatch={onMatch} />
     </HistoryProvider>
   );
 }

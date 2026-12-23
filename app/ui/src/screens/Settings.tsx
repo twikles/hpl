@@ -1,3 +1,4 @@
+import type { ServerAlert } from "../generated/ServerAlert";
 import type { SettingsPage } from "../settings-pages";
 import Select from "../components/Select";
 import { RANK_OPTIONS } from "../components/rank-options";
@@ -52,6 +53,14 @@ function current(state: AppState | null | undefined): string {
   const bracketMax = state?.stats ? state.stats.bracketMax : state?.bracketMax;
   return t("settings.currentValue", { patch, bracket: bracket ? bracketTag(bracket, bracketMax) : "—" });
 }
+
+const ALERT_TEXT: Record<ServerAlert, string> = {
+  riot_key_refused: t("settings.alert.key"),
+  collect_stalled: t("settings.alert.stalled"),
+  disk_low: t("settings.alert.disk"),
+  backup_failed: t("settings.alert.backup"),
+  unknown: t("settings.alert.other"),
+};
 
 type CardId = "app" | "server" | "accounts" | "help" | "danger" | "import" | "stats" | "pool" | "bans" | "overlay" | "record";
 type Draft = Pick<SettingsT, "serverUrl" | "accessKey" | "myRiotId">;
@@ -133,6 +142,7 @@ export default function Settings({ state, catalog = null, settingsTarget = null,
   // Serveur qui ne répond pas : adresse et clé sortent de « Avancé », et y restent
   // tant que l'écran est ouvert (elles ne disparaissent pas pendant la saisie).
   const [serverBroken, setServerBroken] = useState(false);
+  const [alerts, setAlerts] = useState<ServerAlert[]>([]);
   const [query, setQuery] = useState("");
   const [version, setVersion] = useState("");
   const [copied, setCopied] = useState<boolean | null>(null);
@@ -228,10 +238,13 @@ export default function Settings({ state, catalog = null, settingsTarget = null,
     if (page !== "server" || serverUrl === undefined) return;
     if (serverUrl === "") return setServerBroken(true);
     let alive = true;
-    bridge.getHome(null, null).catch((err: unknown) => {
-      console.error("get_home", err);
-      if (alive) setServerBroken(true);
-    });
+    bridge
+      .getHome(null, null)
+      .then((home) => alive && setAlerts(home.crawler.alerts ?? []))
+      .catch((err: unknown) => {
+        console.error("get_home", err);
+        if (alive) setServerBroken(true);
+      });
     return () => {
       alive = false;
     };
@@ -590,6 +603,23 @@ export default function Settings({ state, catalog = null, settingsTarget = null,
       },
     ],
     server: [
+      // Ennuis signalés par le serveur : la ligne n'existe que s'il y en a.
+      ...(alerts.length
+        ? [
+            {
+              key: "alerts",
+              label: t("settings.serverAlerts"),
+              help: "",
+              control: (
+                <ul className="st-alerts" aria-label={t("settings.serverAlerts")}>
+                  {alerts.map((a) => (
+                    <li key={a}>{ALERT_TEXT[a] ?? ALERT_TEXT.unknown}</li>
+                  ))}
+                </ul>
+              ),
+            },
+          ]
+        : []),
       {
         key: "serverUrl",
         advanced: fine,

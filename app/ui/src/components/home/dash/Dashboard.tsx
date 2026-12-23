@@ -51,7 +51,6 @@ interface Props {
   onNavigate(tab: string): void;
   onSearch(id: RiotId): void;
   /** Ouvre le détail du patch (changements, rotation, serveur). */
-  onPatch(): void;
   /** Ouvre le détail d'une partie. */
   onMatch(match: OpenMatch): void;
 }
@@ -64,7 +63,7 @@ function rightRows(games: number): CSSProperties {
 }
 
 /** Tableau de bord : l'historique déjà demandé, le profil, la méta, et la saison importée pour les champions et les rôles. */
-export default function Dashboard({ profile, catalog, source, meta, onNavigate, onSearch, onPatch, onMatch }: Props) {
+export default function Dashboard({ profile, catalog, source, meta, onNavigate, onSearch, onMatch }: Props) {
   const { queue, setQueue } = useFilters();
   const [role, setRole] = useState<Role | null>(null);
   // La saison par défaut dès qu'elle est utilisable.
@@ -137,9 +136,6 @@ export default function Dashboard({ profile, catalog, source, meta, onNavigate, 
           {!ready ? t("tiles.loading") : fullChampions ? seasonSource(fullChampions, queue) : recentSource(data.count, data.scanned)}
         </span>
         {year !== null && <span className="dash-season">{t("dash.season", { year })}</span>}
-        <button type="button" className="dash-patch" onClick={onPatch}>
-          {t("dash.patch")}
-        </button>
       </DashTop>
       <div className="dash-grid">
         <div className="dash-left">
