@@ -38,6 +38,9 @@ const REFUSED = new Set<unknown>(["not_found", "unauthorized", "invalid_riot_id"
 const sameId = (a: RiotId | null, b: RiotId | null) =>
   a?.gameName.toLowerCase() === b?.gameName.toLowerCase() && a?.tagLine.toLowerCase() === b?.tagLine.toLowerCase();
 
+/** Le profil chargé, seulement si c'est le mien : celui d'un ami n'est jamais « mes » parties. */
+export const ownProfile = ({ profile, me }: Pick<PlayerView, "profile" | "me">) => (profile && me && sameId(me.riotId, profile) ? profile : undefined);
+
 /**
  * Charge le profil de `friend` (ou le mien). Rien n'est demandé tant que
  * `active` est faux : le profil coûte des requêtes Riot au serveur.
