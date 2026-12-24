@@ -326,7 +326,16 @@ describe("Sélection : places réservées et serveur absent", () => {
 
   it("le dernier build connu est signalé", async () => {
     renderDraft(inDraft({ statsCached: true }));
-    expect(await screen.findByText("Serveur de stats injoignable : dernier build connu, nouvel essai automatique.")).toBeInTheDocument();
+    const mark = await screen.findByRole("img", { name: "Dernier build connu" });
+    expect(mark).toHaveAttribute("data-tip", "Dernier build connu");
+    expect(screen.getByRole("button", { name: "Importer runes, sorts et objets" })).toBeEnabled();
+  });
+
+  it("le dernier build connu ne s'importe pas tant que le serveur n'a pas répondu", async () => {
+    renderDraft(inDraft({ statsCached: true, loading: true, lastImport: null }));
+    await screen.findByRole("img", { name: "Dernier build connu" });
+    expect(screen.getByRole("button", { name: "Importer runes, sorts et objets" })).toBeDisabled();
+    expect(screen.queryByText("Import indisponible sans stats")).toBeNull();
   });
 });
 

@@ -12,6 +12,7 @@ import GameIcon from "../components/GameIcon";
 import Counters, { opponentOf, revealed } from "../components/selection/Counters";
 import Backdrop from "../components/Backdrop";
 import ImportBar from "../components/selection/ImportBar";
+import { tip } from "../ui/Tips";
 import Loadout from "../components/selection/Loadout";
 import OffRift from "../components/selection/OffRift";
 import { storedMission } from "../components/postgame/mission";
@@ -302,11 +303,6 @@ export default function Selection({ state, player, catalog, onNavigate, onChampi
                 <Backdrop url={splashUrl(state.labels)} />
                 {selection ? (
                   <>
-                    {state.statsCached && (
-                      <p className="banner" role="status">
-                        {t("draft.cached")}
-                      </p>
-                    )}
                     <Runes
                       state={state}
                       stats={stats}
@@ -314,13 +310,22 @@ export default function Selection({ state, player, catalog, onNavigate, onChampi
                       kit={kit}
                       onRetry={onImport}
                       tools={
-                        <ImportBar
-                          last={state.lastImport}
-                          blocked={!stats}
-                          importing={importing}
-                          failed={importFailed}
-                          onImport={onImport}
-                        />
+                        <>
+                          {state.statsCached && (
+                            <span className="sx-cached" role="img" tabIndex={0} aria-label={t("draft.cached")} {...tip(t("draft.cached"))}>
+                              <Icon name="history" size={16} />
+                            </span>
+                          )}
+                          <ImportBar
+                            last={state.lastImport}
+                            blocked={!stats}
+                            // Build gardé, serveur pas encore entendu : rien n'est écrit.
+                            waiting={state.statsCached && state.loading}
+                            importing={importing}
+                            failed={importFailed}
+                            onImport={onImport}
+                          />
+                        </>
                       }
                     />
                   </>

@@ -184,7 +184,8 @@ export default function Champion({ state, catalog, championId, championRole, fro
   const rivals = load.status === "ready" ? load.data.entries.filter((e) => e.role === role && !e.offMeta).sort((a, b) => b.score - a.score) : [];
   const rank = entry ? rivals.findIndex((e) => e.championId === championId) + 1 : 0;
   // « Importer » envoie le build de la sélection : proposé seulement si c'est celui de la page.
-  const imported = state?.selection?.championId === championId ? state.stats : null;
+  // Un build gardé ne s'importe pas tant que le serveur n'a pas répondu.
+  const imported = state?.selection?.championId === championId && !(state.statsCached && state.loading) ? state.stats : null;
   const samePage =
     !!imported && imported.championId === championId && imported.role === role && bracket === null && !imported.versus && !state?.buildChoice.runes && !state?.buildChoice.core;
   // La commande part sans attendre le client League : son refus arrive par l'état.
