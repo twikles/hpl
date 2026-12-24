@@ -60,9 +60,9 @@ describe("onglet Duel", () => {
     await open();
     const weak = await screen.findByRole("region", { name: "À travailler" });
     const said = within(weak).getByText("Tu es mort trop souvent.");
-    await waitFor(() => expect(said.title).toContain("moyenne"));
-    expect(said.title).toContain("30");
-    expect(said.title).toContain("vis-à-vis");
+    await waitFor(() => expect(said.dataset.tip).toContain("moyenne"));
+    expect(said.dataset.tip).toContain("30");
+    expect(said.dataset.tip).toContain("vis-à-vis");
     expect(bridge.getChampionAverages).toHaveBeenCalledWith(me.championId, me.role, null, null);
   });
 

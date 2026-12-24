@@ -1,3 +1,4 @@
+import { tip } from "../../ui/Tips";
 import { useEffect, useMemo, useState } from "react";
 import { useBridge } from "../../bridge";
 import { QUEUE_IDS, QUEUE_KEYS, type QueueKey } from "../../filters";
@@ -196,7 +197,7 @@ export default function Lens({ puuid, own, solo, matches, scores, loading, error
           {ROLES.map((r) => {
             const label = r ? ROLE_LABEL[r] : t("dash.role.all");
             return (
-              <button key={r ?? "all"} type="button" aria-pressed={role === r} aria-label={label} title={label} onClick={() => onRole(r)}>
+              <button key={r ?? "all"} type="button" aria-pressed={role === r} aria-label={label} {...tip(label)} onClick={() => onRole(r)}>
                 <RoleIcon role={r} />
               </button>
             );

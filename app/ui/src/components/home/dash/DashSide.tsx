@@ -1,4 +1,5 @@
 // Colonne de droite : rang, dernières parties, champions, rôles.
+import { tip as bubble } from "../../../ui/Tips";
 import type { ChampionMastery } from "../../../generated/ChampionMastery";
 import Icon from "../../Icon";
 import RoleIcon from "../../tierlist/RoleIcon";
@@ -38,7 +39,7 @@ export function DashRank({ profile, flex, onOpen }: { profile: PlayerProfile; fl
         <p className="dsmall">{t("rank.noPlacement")}</p>
       )}
       <TierGem tier={entry?.tier ?? null} />
-      <button type="button" className="drank-open" aria-label={t("dash.rank.open")} title={t("dash.rank.open")} onClick={onOpen} />
+      <button type="button" className="drank-open" aria-label={t("dash.rank.open")} {...bubble(t("dash.rank.open"))} onClick={onOpen} />
     </section>
   );
 }
@@ -79,7 +80,7 @@ export function DashMatches({ matches, scores, puuid, lp, lpGames, catalog, onOp
                     {change === null ? (
                       <strong>{duration(m.durationS)}</strong>
                     ) : (
-                      <strong className={change.delta < 0 ? "lp-down" : "lp-up"} title={change.approx ? t("lp.approx") : undefined}>
+                      <strong className={change.delta < 0 ? "lp-down" : "lp-up"} {...bubble(change.approx ? t("lp.approx") : undefined)}>
                         {change.approx && "≈ "}
                         {change.delta > 0 ? "+" : "−"}
                         {Math.abs(change.delta)} LP
@@ -140,7 +141,7 @@ export function DashMatches({ matches, scores, puuid, lp, lpGames, catalog, onOp
         })}
       </ul>
       {matches.length === 0 && <p className="dbox-empty dbox">{t("history.empty")}</p>}
-      <button type="button" className="dmore" aria-label={t("dash.history")} title={t("dash.history")} onClick={onAll}>
+      <button type="button" className="dmore" aria-label={t("dash.history")} {...bubble(t("dash.history"))} onClick={onAll}>
         <Icon name="more" size={14} />
       </button>
       </div>
@@ -170,7 +171,7 @@ export function DashChampions({ top, rest, source, catalog, mastery, onAll }: Ch
   // Podium : le plus joué au milieu.
   const podium = [top[1], top[0], top[2]];
   return (
-    <section className="dbox dperf" aria-labelledby="dash-perf" title={source}>
+    <section className="dbox dperf" aria-labelledby="dash-perf" {...bubble(source)}>
       <h2 id="dash-perf">
         <Icon name="champion" size={14} /> {t("dash.champions")}
       </h2>
@@ -184,7 +185,7 @@ export function DashChampions({ top, rest, source, catalog, mastery, onAll }: Ch
           <div className="dpodium">
             {podium.map((c, i) =>
               c ? (
-                <div key={c.championId} className={i === 1 ? "first" : ""} title={tip(c.championId, championName(catalog, c.championId, c.championName))}>
+                <div key={c.championId} className={i === 1 ? "first" : ""} {...bubble(tip(c.championId, championName(catalog, c.championId, c.championName)))}>
                   <GameIcon src={championImage(catalog, c.championId, c.championName)} fallback={<span className="dnoimg" />} />
                   <span>{championName(catalog, c.championId, c.championName)}</span>
                   <strong>
@@ -201,8 +202,9 @@ export function DashChampions({ top, rest, source, catalog, mastery, onAll }: Ch
           </div>
           <div className="dminis">
             {rest.slice(0, 5).map((c) => (
-              <span key={c.championId} title={tip(c.championId, championName(catalog, c.championId, c.championName))}>
+              <span key={c.championId} {...bubble(tip(c.championId, championName(catalog, c.championId, c.championName)))}>
                 <GameIcon src={championImage(catalog, c.championId, c.championName)} fallback={<span className="dnoimg" />} />
+                <span className="sr-only">{tip(c.championId, championName(catalog, c.championId, c.championName))}</span>
               </span>
             ))}
             <button type="button" onClick={onAll} aria-label={t("dash.champions.all")}>
@@ -217,7 +219,7 @@ export function DashChampions({ top, rest, source, catalog, mastery, onAll }: Ch
 
 export function DashLanes({ roles, source }: { roles: RoleResult[]; source: string }) {
   return (
-    <section className="dlanes-box" aria-label={t("dash.lanes")} title={source}>
+    <section className="dlanes-box" aria-label={t("dash.lanes")} {...bubble(source)}>
       <ul className="dlanes">
         {roles.map((r) => (
           <li key={r.role}>

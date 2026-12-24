@@ -1,4 +1,5 @@
 // La carte à l'instant choisi, et les couches « toute la partie ».
+import { tip } from "../../ui/Tips";
 import type { Catalog } from "../../generated/Catalog";
 import type { MatchSummary } from "../../generated/MatchSummary";
 import type { ObjectiveEvent } from "../../generated/ObjectiveEvent";
@@ -119,22 +120,22 @@ export default function ReplayMap({ match, catalog, events, minutes, end, atMs, 
         })}
       </svg>
       {dead.map((c) => (
-        <span key={`${c.kill.atMs}-${c.kill.victim}`} className={`pg-cross${match.participants[c.kill.victim]!.teamId === team ? "" : " enemy"}`} style={at(c)} title={t("postgame.feed.death", { champion: name(c.kill.victim), time: duration(c.kill.atMs / 1000) })} />
+        <span key={`${c.kill.atMs}-${c.kill.victim}`} className={`pg-cross${match.participants[c.kill.victim]!.teamId === team ? "" : " enemy"}`} style={at(c)} role="img" aria-label={t("postgame.feed.death", { champion: name(c.kill.victim), time: duration(c.kill.atMs / 1000) })} {...tip(t("postgame.feed.death", { champion: name(c.kill.victim), time: duration(c.kill.atMs / 1000) }))} />
       ))}
       {icons.map((i) => (
-        <span key={i.objective.atMs} className={`pg-pit${i.objective.teamId === team ? "" : " enemy"}`} style={at(i)} title={t(`postgame.objective.${i.objective.kind}` as TKey)}>
+        <span key={i.objective.atMs} className={`pg-pit${i.objective.teamId === team ? "" : " enemy"}`} style={at(i)} role="img" aria-label={t(`postgame.objective.${i.objective.kind}` as TKey)} {...tip(t(`postgame.objective.${i.objective.kind}` as TKey))}>
           {short(i.objective.kind)}
         </span>
       ))}
       {spots.map((s) => (
-        <span key={`${s.x}-${s.y}`} className="pg-spot" style={at(s)} title={s.items.map((k) => duration(k.atMs / 1000)).join(", ")}>
+        <span key={`${s.x}-${s.y}`} className="pg-spot" style={at(s)} role="img" aria-label={s.items.map((k) => duration(k.atMs / 1000)).join(", ")} {...tip(s.items.map((k) => duration(k.atMs / 1000)).join(", "))}>
           {s.items.length > 1 ? s.items.length : ""}
         </span>
       ))}
       {pits.map((s) => {
         const kinds = new Set(s.items.map((k) => k.o.kind));
         return (
-          <span key={`${s.x}-${s.y}`} className="pg-pit all" style={at(s)} title={s.items.map((k) => `${t(`postgame.objective.${k.o.kind}` as TKey)} ${duration(k.o.atMs / 1000)}`).join(", ")}>
+          <span key={`${s.x}-${s.y}`} className="pg-pit all" style={at(s)} role="img" aria-label={s.items.map((k) => `${t(`postgame.objective.${k.o.kind}` as TKey)} ${duration(k.o.atMs / 1000)}`).join(", ")} {...tip(s.items.map((k) => `${t(`postgame.objective.${k.o.kind}` as TKey)} ${duration(k.o.atMs / 1000)}`).join(", "))}>
             {kinds.size === 1 ? short(s.items[0]!.o.kind) : ""}
             {s.items.length > 1 && <b>{s.items.length}</b>}
           </span>
@@ -153,7 +154,7 @@ export default function ReplayMap({ match, catalog, events, minutes, end, atMs, 
               className={`pg-pin${p.teamId === team ? "" : " enemy"}${pin.i === me ? " me" : ""}${pin.i === followed ? " followed" : ""}${faded ? (moment ? " out" : " dim") : ""}`}
               aria-label={t("postgame.follow", { champion: said })}
               aria-pressed={pin.i === followed}
-              title={t("postgame.followHint", { champion: said })}
+              {...tip(t("postgame.followHint", { champion: said }))}
               onClick={() => onFollow(pin.i)}
             >
               <GameIcon src={championImage(catalog, p.championId, p.championName)} fallback={<span aria-hidden="true">{initials(champion)}</span>} />

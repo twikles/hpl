@@ -1,3 +1,4 @@
+import { tip } from "../../ui/Tips";
 import { useEffect, useState, type CSSProperties } from "react";
 import { initials } from "../../format";
 import type { Catalog } from "../../generated/Catalog";
@@ -38,9 +39,10 @@ function Items({ items, catalog }: { items: number[]; catalog: Catalog | null })
           <span
             key={i}
             className={`item${i === 6 ? " trinket" : ""}${id ? "" : " slot-empty"}`}
-            title={name || undefined}
+            {...tip(name || undefined)}
           >
             {id ? <GameIcon src={catalog?.itemIcons[id]} fallback={initials(name)} /> : null}
+            {name && <span className="sr-only">{name}</span>}
           </span>
         );
       })}
@@ -50,7 +52,7 @@ function Items({ items, catalog }: { items: number[]; catalog: Catalog | null })
 
 function Spells({ p, catalog }: { p: MatchParticipant; catalog: Catalog | null }) {
   const icon = (map: Record<number, string> | undefined, names: Record<number, string> | undefined, id: number) => (
-    <span className="mini-icon" title={names?.[id]}>
+    <span className="mini-icon" {...tip(names?.[id])}>
       <GameIcon src={map?.[id]} fallback="" />
     </span>
   );

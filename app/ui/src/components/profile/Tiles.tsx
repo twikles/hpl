@@ -1,3 +1,4 @@
+import { tip } from "../../ui/Tips";
 import { pct } from "../../format";
 import { t, type TKey, numberFormat } from "../../i18n";
 import Sparkline from "./Sparkline";
@@ -61,12 +62,12 @@ function TileCard({ id, tile }: { id: MetricId; tile: Tile | undefined }) {
   return (
     <li className="dtile">
       <span className="dtile-text">
-        <span className="dtile-label" title={label}>
+        <span className="dtile-label" {...tip(label)}>
           {t(SHORT[id])}
         </span>
         <strong className="dtile-value">{tile ? f.value(tile.value) : "—"}</strong>
         {shown !== null && (
-          <span className={!flat && d! < 0 ? "dtile-delta down" : "dtile-delta"} title={t("tiles.vsAverage", { n: RECENT, m: tile!.priorCount })}>
+          <span className={!flat && d! < 0 ? "dtile-delta down" : "dtile-delta"} {...tip(t("tiles.vsAverage", { n: RECENT, m: tile!.priorCount }))}>
             {!flat && (
               <span className={d! > 0 ? "arrow up" : "arrow down"} aria-hidden="true">
                 {d! > 0 ? "↑" : "↓"}

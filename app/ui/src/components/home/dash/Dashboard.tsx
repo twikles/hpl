@@ -1,3 +1,4 @@
+import { tip } from "../../../ui/Tips";
 import type { CSSProperties } from "react";
 import { useMemo, useState, type ReactNode } from "react";
 import { useAccounts, useActiveAccount } from "../../../account";
@@ -152,7 +153,7 @@ export default function Dashboard({ profile, catalog, source, meta, onNavigate, 
               <span className="dhero-av">
                 {region && <span className="dhero-region">{region}</span>}
                 <GameIcon src={profileIconUrl(catalog, profile.profileIconId)} fallback={<span className="dnoimg">{profile.gameName.slice(0, 1)}</span>} />
-                <span className="dhero-level" title={t("profile.levelTitle")}>
+                <span className="dhero-level" {...tip(t("profile.levelTitle"))}>
                   {profile.summonerLevel}
                 </span>
               </span>
@@ -167,7 +168,7 @@ export default function Dashboard({ profile, catalog, source, meta, onNavigate, 
                 {ROLES.map((r) => {
                   const label = r ? ROLE_LABEL[r] : t("dash.role.all");
                   return (
-                    <button key={r ?? "all"} type="button" aria-pressed={role === r} aria-label={label} title={label} onClick={() => setRole(r)}>
+                    <button key={r ?? "all"} type="button" aria-pressed={role === r} aria-label={label} {...tip(label)} onClick={() => setRole(r)}>
                       <RoleIcon role={r} />
                     </button>
                   );

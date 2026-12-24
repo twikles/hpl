@@ -1,3 +1,4 @@
+import { tip } from "../../ui/Tips";
 import Glider from "../Glider";
 import { useFadeOnChange } from "../../motion";
 import { useTabKeys } from "../../ui/tabs";
@@ -136,7 +137,7 @@ export default function MatchDetail({ open, catalog, rank, lp, lpApprox = false,
             {nameOfPlayer(p, catalog)}
             {p.tagLine && <span className="muted">#{p.tagLine}</span>}
             {rank && (
-              <span className={`gd-rank tier-${tierKey(rank.tier)}`} title={t("game.rankNow")}>
+              <span className={`gd-rank tier-${tierKey(rank.tier)}`} {...tip(t("game.rankNow"))}>
                 <span className="sr-only">{t("game.rankNow")} : </span>
                 {rankLabel(rank.tier, rank.division)}
               </span>
@@ -145,7 +146,7 @@ export default function MatchDetail({ open, catalog, rank, lp, lpApprox = false,
           <p>
             {[champOf(p, catalog), queueName(match.queueId), duration(match.durationS), since(match.gameCreation, Date.now())].join(" · ")}
             {lp !== null && (
-              <strong className={lp < 0 ? "lp-down" : "lp-up"} title={lpApprox ? t("lp.approx") : undefined}>
+              <strong className={lp < 0 ? "lp-down" : "lp-up"} {...tip(lpApprox ? t("lp.approx") : undefined)}>
                 {" "}
                 {lpApprox && "≈ "}
                 {lp > 0 ? "+" : "−"}
@@ -160,7 +161,7 @@ export default function MatchDetail({ open, catalog, rank, lp, lpApprox = false,
         </div>
       </section>
       <div className="gd-vs">
-        <button type="button" className="seg" aria-pressed={compared} title={t("game.vs.help")} onClick={toggle}>
+        <button type="button" className="seg" aria-pressed={compared} {...tip(t("game.vs.help"))} onClick={toggle}>
           {t("game.vs.toggle")}
         </button>
         {compared && !against && (

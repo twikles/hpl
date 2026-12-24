@@ -1,4 +1,5 @@
 // Petites briques communes aux vues du détail d'une partie.
+import { tip } from "../../ui/Tips";
 import { initials, nameOr } from "../../format";
 import type { Catalog } from "../../generated/Catalog";
 import type { MatchParticipant } from "../../generated/MatchParticipant";
@@ -14,11 +15,11 @@ export const nameOfPlayer = (p: MatchParticipant, catalog: Catalog | null) => p.
 export function ChampFace({ p, catalog, size, level }: { p: MatchParticipant; catalog: Catalog | null; size: number; level?: boolean }) {
   const name = champOf(p, catalog);
   return (
-    <span className="gd-face" style={{ width: size, height: size }} title={name}>
+    <span className="gd-face" style={{ width: size, height: size }} {...tip(name)}>
       <GameIcon src={championImage(catalog, p.championId, p.championName)} fallback={<span aria-hidden="true">{initials(name)}</span>} />
       <span className="sr-only">{name}</span>
       {level && (
-        <span className="gd-level mono" title={t("game.level", { n: p.championLevel })}>
+        <span className="gd-level mono" {...tip(t("game.level", { n: p.championLevel }))}>
           {p.championLevel}
         </span>
       )}
@@ -29,7 +30,7 @@ export function ChampFace({ p, catalog, size, level }: { p: MatchParticipant; ca
 /** Icône d'objet, de sort ou de rune ; le nom reste lu par les lecteurs d'écran. */
 export function Pic({ src, name, className = "" }: { src: string | undefined; name: string; className?: string }) {
   return (
-    <span className={`gd-pic ${className}`} title={name}>
+    <span className={`gd-pic ${className}`} {...tip(name)}>
       <GameIcon src={src} fallback={<span aria-hidden="true">{initials(name)}</span>} />
       <span className="sr-only">{name}</span>
     </span>

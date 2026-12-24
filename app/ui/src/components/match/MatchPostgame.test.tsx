@@ -208,7 +208,7 @@ describe("tableau des scores : rang actuel des joueurs", () => {
     expect(screen.getByText(/Rang actuel en solo\/duo, pas celui du jour de la partie/)).toBeInTheDocument();
     const [first] = slots();
     expect(first).toHaveTextContent("Or II");
-    expect(first!.getAttribute("title")).toBe("Rang actuel : Or II, 10 LP");
+    expect(first!.getAttribute("data-tip")).toBe("Rang actuel : Or II, 10 LP");
     expect(slots()[7]).toHaveTextContent("Non classé");
     expect(slots()[9]!.textContent).toBe("");
     expect(slots()).toHaveLength(10);
