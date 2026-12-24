@@ -232,7 +232,8 @@ describe("Joueur : bannière haute et lignes de parties", () => {
     for (const row of rows) {
       expect(row.querySelector(".pmatch-time")?.textContent).toMatch(/^\d+:\d{2}$/);
       expect(row.querySelector(".pmatch-ratio")?.textContent).toMatch(/(KDA|Parfait)/);
-      expect(row.querySelector(".pmatch-cs")?.textContent).toMatch(/\d+ CS.*\/min/);
+      // Partie annulée : pas de rythme à la minute.
+      expect(row.querySelector(".pmatch-cs")?.textContent).toMatch(row.querySelector(".pmatch.remake") ? /^\d+ CS$/ : /\d+ CS.*\/min/);
     }
     // La distinction de la note est la même que dans l'Historique.
     expect(within(list).getAllByText("MVP").length).toBeGreaterThan(0);
