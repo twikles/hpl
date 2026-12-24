@@ -1,5 +1,6 @@
 import { act, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { useEffect } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import App from "../App";
 import { BridgeContext } from "../bridge";
@@ -127,10 +128,22 @@ describe("barrière racine", () => {
     expect(report).toHaveBeenCalledWith("Error: boum");
   });
 
+  it("la fenêtre de déplacement de l'overlay, sans cadre, se referme au lieu de rester", () => {
+    const giveUp = vi.fn();
+    broken.on = true;
+    const { container } = render(
+      <ErrorBoundary kind="edit" onGiveUp={giveUp}>
+        <Fragile />
+      </ErrorBoundary>,
+    );
+    expect(container).toBeEmptyDOMElement();
+    expect(giveUp).toHaveBeenCalledTimes(1);
+  });
+
   it("chaque fenêtre a sa barrière", () => {
     expect(windowKind({})).toBe("app");
     expect(windowKind({ __HPL_OVERLAY__: true })).toBe("quiet");
-    expect(windowKind({ __HPL_OVERLAY__: "edit" })).toBe("window");
+    expect(windowKind({ __HPL_OVERLAY__: "edit" })).toBe("edit");
     expect(windowKind({ __HPL_LOADING__: true })).toBe("window");
   });
 
@@ -150,6 +163,19 @@ describe("barrière racine", () => {
     );
     expect(screen.getByRole("alert")).toHaveTextContent("HPL n'a pas pu s'afficher");
     vi.doUnmock("../i18n");
+  });
+});
+
+describe("quand rien ne casse", () => {
+  it("la barrière ne remonte pas la page quand la clé change", () => {
+    const mounted = vi.fn();
+    function Kept() {
+      useEffect(() => mounted(), []);
+      return <p>contenu</p>;
+    }
+    const view = render(<ErrorBoundary kind="page" resetKey="a"><Kept /></ErrorBoundary>);
+    view.rerender(<ErrorBoundary kind="page" resetKey="b"><Kept /></ErrorBoundary>);
+    expect(mounted).toHaveBeenCalledTimes(1);
   });
 });
 
