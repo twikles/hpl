@@ -1,3 +1,4 @@
+import { tip } from "../../ui/Tips";
 import { runeTitle } from "../../profile-format";
 import type { ReactNode } from "react";
 import { completeSkillPath, count, nameOr, pct, STATS_ERROR_TEXT } from "../../format";
@@ -30,7 +31,7 @@ function Skills({ stats, kit }: { stats: ChampionStats; kit: Ability[] }) {
         {stats.skillMaxOrder.map((k, i) => {
           const ability = kit.find((a) => a.key === k);
           return (
-            <span key={k} title={ability?.name}>
+            <span key={k} {...tip(ability?.name)}>
               {i > 0 && <i aria-hidden="true">›</i>}
               <GameIcon src={ability?.image} fallback={null} />
               <strong>{k}</strong>
@@ -119,7 +120,7 @@ export default function Runes({ state, stats, catalog, kit, onRetry, tools }: Pr
         {rows.map((row, i) => (
           <div className={primary && i === 0 ? "sx-slot key" : "sx-slot"} key={i}>
             {row.map((id) => (
-              <span key={id} className={taken.has(id) ? "sx-rune on" : "sx-rune"} title={runeTitle(catalog, id, taken.has(id) ? name(id) : nameOr(catalog?.runeNames, id))}>
+              <span key={id} className={taken.has(id) ? "sx-rune on" : "sx-rune"} {...tip(runeTitle(catalog, id, taken.has(id) ? name(id) : nameOr(catalog?.runeNames, id)))}>
                 <GameIcon src={icon(id)} fallback={<span className="sx-dot" />} />
                 {taken.has(id) && <span className="sr-only">{name(id)}</span>}
               </span>
@@ -161,7 +162,7 @@ export default function Runes({ state, stats, catalog, kit, onRetry, tools }: Pr
               return (
                 <div className="sx-shard-row" key={i}>
                   {ids.map((id) => (
-                    <span key={id} className={id === chosen ? "sx-rune on" : "sx-rune"} title={id === chosen ? name(id) : nameOr(catalog?.runeNames, id)}>
+                    <span key={id} className={id === chosen ? "sx-rune on" : "sx-rune"} {...tip(id === chosen ? name(id) : nameOr(catalog?.runeNames, id))}>
                       <GameIcon src={icon(id)} fallback={<span className="sx-dot" />} />
                       {id === chosen && <span className="sr-only">{name(id)}</span>}
                     </span>

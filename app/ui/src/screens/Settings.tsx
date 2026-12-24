@@ -25,6 +25,8 @@ import Icon from "../components/Icon";
 import { t, LOCALE, applyLanguage } from "../i18n";
 import { parseRiotId } from "../profile-format";
 import Glider from "../components/Glider";
+import { useAction } from "../ui/action";
+import { usePresence } from "../ui/presence";
 import { setAnimationsEnabled } from "../motion";
 import { rememberSettingsTab } from "../language-boot";
 import { START_TABS, startTab } from "../start-tabs";
@@ -91,6 +93,9 @@ const CARDS = {
   record: { title: "settings.card.record", short: "settings.short.record" },
 } as const;
 
+/** Liste d'identifiants pour `aria-describedby`. */
+const ids = (...list: string[]) => list.join(" ");
+
 /** Sans accents ni casse. */
 const fold = (text: string) => text.normalize("NFD").replace(/\p{Diacritic}/gu, "").toLocaleLowerCase(LOCALE);
 
@@ -155,6 +160,8 @@ export default function Settings({ state, catalog = null, settingsTarget = null,
   const [logs, setLogs] = useState<{ path: string } | "failed" | null>(null);
   const [reset, setReset] = useState<"idle" | "confirm" | "failed">("idle");
   const [reporting, setReporting] = useState(false);
+  const report = usePresence(reporting);
+  const resetButton = useRef<HTMLButtonElement>(null);
   const [invite, setInvite] = useState("");
   const [inviteStep, setInviteStep] = useState<InviteStep>({ kind: "idle" });
   const accounts = useAccounts();
@@ -168,6 +175,12 @@ export default function Settings({ state, catalog = null, settingsTarget = null,
     setSaved(next);
   };
   const draftOf = (s: SettingsT): Draft => ({ serverUrl: s.serverUrl, accessKey: s.accessKey, myRiotId: s.myRiotId });
+
+  useEffect(() => {
+    if (status !== "saved") return;
+    const timer = setTimeout(() => setStatus("idle"), 2_000);
+    return () => clearTimeout(timer);
+  }, [status]);
 
   useEffect(() => {
     let alive = true;
@@ -253,6 +266,51 @@ export default function Settings({ state, catalog = null, settingsTarget = null,
     };
   }, [bridge, page, serverUrl, accessKey]);
 
+  const inviting = useAction((confirmed: boolean) =>
+    bridge
+      .importInvite(invite.trim(), confirmed)
+      .then((r) => {
+        if (r.status === "needs_confirmation") {
+          setInviteStep({ kind: "confirm", server: r.serverUrl });
+          return;
+        }
+        setInvite("");
+        setInviteStep({ kind: "done", server: r.serverUrl });
+        // Seuls l'adresse et la clé changent : les autres modifications en cours restent.
+        return bridge.getSettings().then((s) => {
+          keep({ ...savedRef.current!, serverUrl: s.serverUrl, accessKey: s.accessKey });
+          setDraft((d) => ({ ...d, serverUrl: s.serverUrl, accessKey: s.accessKey }));
+        });
+      })
+      .catch((err: unknown) => {
+        // Le lien (donc la clé) n'est jamais écrit dans la console.
+        const message =
+          err === "unknown_scheme"
+            ? t("invite.notInvite")
+            : err === "save_failed"
+              ? t("invite.saveFailed")
+              : typeof err === "string" && err
+              ? t("invite.invalid")
+              : t("invite.failed");
+        setInviteStep({ kind: "error", message });
+      }),
+  );
+
+  const erasing = useAction(() =>
+    bridge
+      .resetLocalData()
+      .then(() => {
+        localStorage.clear();
+        window.location.reload();
+      })
+      .catch((err: unknown) => {
+        console.error("reset_local_data", err);
+        setReset("failed");
+      }),
+  );
+
+  const savingId = useAction(async (run: () => Promise<void>) => run());
+
   if (!saved) {
     return (
       <main className="page settings" aria-label={t("settings.title")}>
@@ -322,36 +380,6 @@ export default function Settings({ state, catalog = null, settingsTarget = null,
       });
   };
 
-  const runInvite = (confirmed: boolean) => {
-    bridge
-      .importInvite(invite.trim(), confirmed)
-      .then((r) => {
-        if (r.status === "needs_confirmation") {
-          setInviteStep({ kind: "confirm", server: r.serverUrl });
-          return;
-        }
-        setInvite("");
-        setInviteStep({ kind: "done", server: r.serverUrl });
-        // Seuls l'adresse et la clé changent : les autres modifications en cours restent.
-        return bridge.getSettings().then((s) => {
-          keep({ ...savedRef.current!, serverUrl: s.serverUrl, accessKey: s.accessKey });
-          setDraft((d) => ({ ...d, serverUrl: s.serverUrl, accessKey: s.accessKey }));
-        });
-      })
-      .catch((err: unknown) => {
-        // Le lien (donc la clé) n'est jamais écrit dans la console.
-        const message =
-          err === "unknown_scheme"
-            ? t("invite.notInvite")
-            : err === "save_failed"
-              ? t("invite.saveFailed")
-              : typeof err === "string" && err
-              ? t("invite.invalid")
-              : t("invite.failed");
-        setInviteStep({ kind: "error", message });
-      });
-  };
-
   const exportLogs = () => {
     setLogs(null);
     bridge
@@ -360,19 +388,6 @@ export default function Settings({ state, catalog = null, settingsTarget = null,
       .catch((err: unknown) => {
         console.error("export_logs", err);
         setLogs("failed");
-      });
-  };
-
-  const erase = () => {
-    bridge
-      .resetLocalData()
-      .then(() => {
-        localStorage.clear();
-        window.location.reload();
-      })
-      .catch((err: unknown) => {
-        console.error("reset_local_data", err);
-        setReset("failed");
       });
   };
 
@@ -483,7 +498,7 @@ export default function Settings({ state, catalog = null, settingsTarget = null,
         label: t("settings.version", { version: version || "…" }),
         help: t("settings.versionHelp"),
         control: (
-          <button type="button" className="st-btn" disabled={check === "checking"} onClick={onCheck}>
+          <button type="button" className="st-btn" disabled={check === "checking"} aria-busy={check === "checking" || undefined} onClick={onCheck}>
             {t("settings.checkUpdate")}
           </button>
         ),
@@ -579,7 +594,7 @@ export default function Settings({ state, catalog = null, settingsTarget = null,
             {t("report.title")}
           </button>
         ),
-        below: reporting ? <ReportDialog onClose={() => setReporting(false)} /> : undefined,
+        below: report.shown ? <ReportDialog closing={report.closing} onClose={() => setReporting(false)} /> : undefined,
       },
       toggle("sendErrors", "send-errors", t("settings.sendErrors"), t("settings.sendErrorsHelp")),
       {
@@ -677,13 +692,15 @@ export default function Settings({ state, catalog = null, settingsTarget = null,
               autoComplete="off"
               spellCheck={false}
               placeholder="hpl://join?…"
+              aria-invalid={inviteStep.kind === "error"}
+              aria-describedby={ids("invite-link-help", "invite-link-note")}
               value={invite}
               onChange={(e) => {
                 setInvite(e.target.value);
                 setInviteStep({ kind: "idle" });
               }}
             />
-            <button type="button" className="st-btn" disabled={invite.trim() === ""} onClick={() => runInvite(false)}>
+            <button type="button" className="st-btn" disabled={invite.trim() === ""} aria-busy={inviting.busy || undefined} onClick={() => inviting.run(false)}>
               {t("invite.import")}
             </button>
           </>
@@ -693,7 +710,7 @@ export default function Settings({ state, catalog = null, settingsTarget = null,
             {inviteStep.kind === "confirm" && (
               <div className="st-confirm" role="alertdialog" aria-label={t("invite.title")}>
                 <span>{t("invite.confirm", { server: inviteStep.server })}</span>
-                <button type="button" className="st-btn primary" onClick={() => runInvite(true)}>
+                <button type="button" className="st-btn primary" aria-busy={inviting.busy || undefined} onClick={() => inviting.run(true)}>
                   {t("invite.replace")}
                 </button>
                 <button type="button" className="st-btn" onClick={() => setInviteStep({ kind: "idle" })}>
@@ -701,7 +718,7 @@ export default function Settings({ state, catalog = null, settingsTarget = null,
                 </button>
               </div>
             )}
-            <p className="st-note" role="status">
+            <p className="st-note" role="status" id="invite-link-note">
               {inviteStep.kind === "done" && t("invite.done", { server: inviteStep.server })}
               {inviteStep.kind === "error" && inviteStep.message}
             </p>
@@ -726,17 +743,18 @@ export default function Settings({ state, catalog = null, settingsTarget = null,
               autoComplete="off"
               value={draft.myRiotId}
               aria-invalid={riotIdInvalid}
+              aria-describedby={riotIdInvalid || accounts?.error ? ids("my-riot-id-help", "my-riot-id-error") : "my-riot-id-help"}
               onChange={(e) => setDraft({ ...draft, myRiotId: e.target.value })}
             />
-            <button type="button" className="st-btn" aria-label={t("settings.saveRiotId")} disabled={riotIdInvalid || linking} onClick={() => void saveRiotId()}>
+            <button type="button" className="st-btn" aria-label={t("settings.saveRiotId")} disabled={riotIdInvalid || linking} aria-busy={linking || undefined} onClick={() => savingId.run(saveRiotId)}>
               {t("settings.save")}
             </button>
           </>
         ),
         below: riotIdInvalid ? (
-          <p className="st-note warn">{t("search.invalid")}</p>
+          <p className="st-note warn" id="my-riot-id-error">{t("search.invalid")}</p>
         ) : accounts?.error ? (
-          <p className="st-note warn" role="alert">
+          <p className="st-note warn" role="alert" id="my-riot-id-error">
             {accounts.error}
           </p>
         ) : undefined,
@@ -755,7 +773,7 @@ export default function Settings({ state, catalog = null, settingsTarget = null,
         label: t("settings.reset"),
         help: t("settings.resetHelp"),
         control: (
-          <button type="button" className="st-btn danger" onClick={() => setReset("confirm")}>
+          <button ref={resetButton} type="button" className="st-btn danger" onClick={() => setReset("confirm")}>
             {t("settings.resetButton")}
           </button>
         ),
@@ -763,10 +781,18 @@ export default function Settings({ state, catalog = null, settingsTarget = null,
           reset === "confirm" ? (
             <div className="st-confirm" role="alertdialog" aria-label={t("settings.reset")}>
               <span>{t("settings.resetConfirm")}</span>
-              <button type="button" className="st-btn danger" onClick={erase}>
+              <button type="button" className="st-btn danger" aria-busy={erasing.busy || undefined} onClick={() => erasing.run()}>
                 {t("settings.resetYes")}
               </button>
-              <button type="button" className="st-btn" onClick={() => setReset("idle")}>
+              <button
+                type="button"
+                className="st-btn"
+                autoFocus
+                onClick={() => {
+                  setReset("idle");
+                  resetButton.current?.focus();
+                }}
+              >
                 {t("invite.cancel")}
               </button>
             </div>
@@ -988,11 +1014,17 @@ export default function Settings({ state, catalog = null, settingsTarget = null,
             <section className="st-card st-advanced" aria-labelledby="st-advanced-title">
               <h2 id="st-advanced-title">
                 <button type="button" aria-expanded={advancedOpen} onClick={() => setAdvancedOpen(!advancedOpen)}>
-                  <span aria-hidden="true">{advancedOpen ? "▾" : "▸"}</span>
+                  <Icon name="chevronRight" size={12} />
                   {t("settings.advanced")}
                 </button>
               </h2>
-              {advancedOpen && advanced.map((row) => <Row {...row} key={row.key} />)}
+              {advancedOpen && (
+                <div className="ui-reveal">
+                  {advanced.map((row) => (
+                    <Row {...row} key={row.key} />
+                  ))}
+                </div>
+              )}
             </section>
           )}
           {main.filter((c) => c.id === "danger").map(card)}

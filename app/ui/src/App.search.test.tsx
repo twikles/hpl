@@ -35,7 +35,7 @@ describe("ouverture de la recherche", () => {
     const { user } = setup("tierlist");
     const opener = screen.getByRole("button", { name: /Recherche un joueur, un champion/ });
     opener.focus();
-    expect(palette()).toBeNull();
+    await waitFor(() => expect(palette()).toBeNull());
     await user.keyboard("{Control>}k{/Control}");
     expect(palette()).toBeInTheDocument();
     expect(box()).toHaveFocus();
@@ -45,7 +45,7 @@ describe("ouverture de la recherche", () => {
     await user.tab({ shift: true });
     expect(box()).toHaveFocus();
     await user.keyboard("{Escape}");
-    expect(palette()).toBeNull();
+    await waitFor(() => expect(palette()).toBeNull());
     expect(opener).toHaveFocus();
   });
 
@@ -64,13 +64,13 @@ describe("ouverture de la recherche", () => {
     await user.click(within(palette()!).getByRole("status"));
     expect(box()).toHaveFocus();
     await user.click(palette()!.parentElement!);
-    expect(palette()).toBeNull();
+    await waitFor(() => expect(palette()).toBeNull());
   });
 
   it("does nothing on a plain k", async () => {
     const { user } = setup();
     await user.keyboard("k");
-    expect(palette()).toBeNull();
+    await waitFor(() => expect(palette()).toBeNull());
   });
 });
 
@@ -83,7 +83,7 @@ describe("champions", () => {
     await user.keyboard("ahr");
     expect(await list().findByRole("option", { name: /Ahri/ })).toHaveAttribute("aria-selected", "true");
     await user.keyboard("{Enter}");
-    expect(palette()).toBeNull();
+    await waitFor(() => expect(palette()).toBeNull());
     expect(await screen.findByRole("heading", { level: 1, name: "Ahri" })).toBeInTheDocument();
     expect(bridge.getProfile).not.toHaveBeenCalled();
   });

@@ -96,6 +96,8 @@ describe("Joueur : recherche", () => {
     await openPlayer();
     await searchPlayer("Mira Belle#0042");
     await screen.findByRole("heading", { name: /Mira Belle/ });
+    // La recherche s'efface : ses puces portent aussi le nom « Champions ».
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
     expect(screen.queryByRole("button", { name: "Aperçu" })).toBeNull();
     const champions = screen.getByRole("button", { name: "Champions" });
     await userEvent.click(champions);
@@ -199,6 +201,7 @@ describe("profil d'un joueur : disposition", () => {
     const bridge = await open();
     await screen.findByRole("list", { name: "Parties" });
     bridge.requestSeasonImport.mockClear();
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
     await userEvent.click(screen.getByRole("button", { name: "Champions" }));
     const table = await screen.findByRole("table", { name: "Champions joués" });
     expect(within(table).getAllByRole("row")[1]).toHaveTextContent("Tous les champions");

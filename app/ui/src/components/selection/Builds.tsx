@@ -1,3 +1,4 @@
+import { tip } from "../../ui/Tips";
 import type { ReactNode } from "react";
 import { count, nameOr, pct, pct0, ROLE_BUTTONS, ROLE_LABEL, toned } from "../../format";
 import type { AppState } from "../../generated/AppState";
@@ -53,7 +54,7 @@ export default function Builds({ state, selection, catalog, counters, versus, pr
         {versus}
         <div className="sx-roles" role="group" aria-label={t("champion.role")}>
           {ROLE_BUTTONS.map((b) => (
-            <button key={b.role} type="button" aria-pressed={role === b.role} title={ROLE_LABEL[b.role]} disabled={!selection} onClick={() => onRole(b.role)}>
+            <button key={b.role} type="button" aria-pressed={role === b.role} {...tip(ROLE_LABEL[b.role])} disabled={!selection} onClick={() => onRole(b.role)}>
               <RoleIcon role={b.role} />
               <span className="sr-only">{b.short}</span>
             </button>
@@ -62,7 +63,7 @@ export default function Builds({ state, selection, catalog, counters, versus, pr
       </div>
       {/* Le portrait le montre : nom et état ne sont que pour les lecteurs d'écran. */}
       <div className="sx-who sr-only">
-        <h2 title={name}>{name}</h2>
+        <h2 {...tip(name)}>{name}</h2>
         {selection && (
           <small>
             <span>{selection.locked ? t("champion.locked") : t("champion.picking")}</span>
@@ -96,7 +97,7 @@ export default function Builds({ state, selection, catalog, counters, versus, pr
                 onClick={() => onChoose(i, i)}
               >
                 <span className="sx-row-title">
-                  <strong title={titleOf(b)}>{titleOf(b)}</strong>
+                  <strong {...tip(titleOf(b))}>{titleOf(b)}</strong>
                   <small>{t("champpage.games", { n: count(b.games) })}</small>
                 </span>
                 <span className="sx-row-icons" aria-hidden="true">

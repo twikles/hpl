@@ -1,3 +1,4 @@
+import { tip } from "../../ui/Tips";
 import type { ReactNode } from "react";
 import type { Catalog } from "../../generated/Catalog";
 import Art from "../home/dash/Art";
@@ -21,7 +22,7 @@ interface Props {
 /** Carte illustrée d'un champion proposé, dans le langage de l'écran des bans. */
 export default function ChampionCard({ championId, name, catalog, head, badge, wide, detail, onClick }: Props) {
   return (
-    <button type="button" title={detail} onClick={onClick}>
+    <button type="button" {...tip(detail)} onClick={onClick}>
       <span className="sx-pick-head">{head}</span>
       <span className="sx-adv-art">
         <span aria-hidden="true">

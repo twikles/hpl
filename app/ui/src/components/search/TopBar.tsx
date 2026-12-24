@@ -5,8 +5,10 @@ import { t } from "../../i18n";
 import Icon from "../Icon";
 import { OPEN_KEY } from "./keys";
 import SearchPalette, { type PaletteProps } from "./SearchPalette";
+import { usePresence } from "../../ui/presence";
+import { tip } from "../../ui/Tips";
 
-interface Props extends Omit<PaletteProps, "onClose" | "query" | "onQuery" | "ladder" | "onLadder"> {
+interface Props extends Omit<PaletteProps, "onClose" | "closing" | "query" | "onQuery" | "ladder" | "onLadder"> {
   canBack: boolean;
   canForward: boolean;
   onBack(): void;
@@ -19,6 +21,9 @@ interface Props extends Omit<PaletteProps, "onClose" | "query" | "onQuery" | "la
 /** Barre du haut : précédent, suivant, recharger et la recherche (Ctrl+K). */
 export default function TopBar({ canBack, canForward, onBack, onForward, onReload, onOpen, ...palette }: Props) {
   const [open, setOpen] = useState(false);
+  const dialog = usePresence(open);
+  // Rouverte pendant sa sortie : une fenêtre neuve, pas l'ancienne qui reprend.
+  const [session, setSession] = useState(0);
   // Gardés ici : la fenêtre se referme, le texte et le classement restent.
   const [query, setQuery] = useState("");
   const [ladder, setLadder] = useState<LadderEntry[] | null>(null);
@@ -26,6 +31,7 @@ export default function TopBar({ canBack, canForward, onBack, onForward, onReloa
   const region = useRef<string>(undefined);
   const show = () => {
     onOpen();
+    if (!open) setSession((n) => n + 1);
     setOpen(true);
     // Le classement gardé est celui d'une région : changée, il est relu.
     bridge
@@ -63,7 +69,7 @@ export default function TopBar({ canBack, canForward, onBack, onForward, onReloa
             type="button"
             className="topbar-btn"
             aria-label={b.label}
-            title={b.label}
+            {...tip(b.label)}
             aria-disabled={!b.enabled}
             onClick={() => b.enabled && b.run()}
           >
@@ -76,8 +82,8 @@ export default function TopBar({ canBack, canForward, onBack, onForward, onReloa
         <span className="topbar-placeholder">{t("palette.open")}</span>
         <kbd aria-hidden="true">{t("palette.shortcut")}</kbd>
       </button>
-      {open && (
-        <SearchPalette {...palette} query={query} onQuery={setQuery} ladder={ladder} onLadder={setLadder} onClose={() => setOpen(false)} />
+      {dialog.shown && (
+        <SearchPalette key={session} {...palette} closing={dialog.closing} query={query} onQuery={setQuery} ladder={ladder} onLadder={setLadder} onClose={() => setOpen(false)} />
       )}
     </div>
   );
