@@ -1,4 +1,5 @@
 // Présentation de l'onglet Duel. Les calculs sont dans `duel.ts`, le style sous « Duel » dans theme.css.
+import { tip } from "../../ui/Tips";
 import { useEffect, useState } from "react";
 import { useBridge } from "../../bridge";
 import { count, ROLE_LABEL } from "../../format";
@@ -69,7 +70,7 @@ function Said({ title, points, side }: { title: TKey; points: Point[]; side: "up
         <p>
           {points.map((p) => (
             <span key={p.id}>
-              <span className="duel-said" title={figures(p)} tabIndex={0}>
+              <span className="duel-said" {...tip(figures(p))} tabIndex={0}>
                 {t(`duel.say.${side}.${p.id}` as TKey)}
               </span>
               <span className="sr-only"> ({figures(p)})</span>{" "}

@@ -23,7 +23,7 @@ const show = async (b: FakeBridge) => {
   await act(() => new Promise<void>((r) => setTimeout(r, 100)));
   return box;
 };
-const tips = (box: HTMLElement) => [...box.querySelectorAll("[title]")].map((e) => e.getAttribute("title")!);
+const tips = (box: HTMLElement) => [...box.querySelectorAll<HTMLElement>("[data-tip]")].map((e) => e.dataset.tip!);
 
 describe("maîtrise sur le profil", () => {
   it("au survol d'un champion, pour le compte connecté au client", async () => {

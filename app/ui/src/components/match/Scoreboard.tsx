@@ -1,3 +1,4 @@
+import { tip } from "../../ui/Tips";
 import type { CSSProperties } from "react";
 import { pct } from "../../format";
 import type { Catalog } from "../../generated/Catalog";
@@ -102,7 +103,7 @@ function Side({ team, open, catalog, onPlayer, rankOf }: Props & { team: number 
         <td className="mono">
           <span className="gd-dmg">
             <span>{thousands(p.damage)}</span>
-            <span className="gd-bar" aria-hidden="true" title={t("game.average", { n: thousands(Math.round(average)) })}>
+            <span className="gd-bar" aria-hidden="true" {...tip(t("game.average", { n: thousands(Math.round(average)) }))}>
               <span className="fill" style={{ "--v": p.damage / maxDamage } as CSSProperties} />
               <span className="tick" style={{ left: `${(100 * average) / maxDamage}%` }} />
             </span>
@@ -133,7 +134,7 @@ function Side({ team, open, catalog, onPlayer, rankOf }: Props & { team: number 
               {info.bans.map((id, i) => {
                 const name = championName(catalog, id, "");
                 return (
-                  <li key={`${id}-${i}`} title={name}>
+                  <li key={`${id}-${i}`} {...tip(name)}>
                     <GameIcon src={championImage(catalog, id, "")} fallback={<span aria-hidden="true">{name.slice(0, 2)}</span>} />
                     <span className="sr-only">{name}</span>
                   </li>

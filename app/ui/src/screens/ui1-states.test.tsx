@@ -80,7 +80,7 @@ describe("En cours", () => {
     const match = sampleHistory(0, ME_PUUID).matches[0]!;
     match.participants = match.participants.map((p) => ({ ...p, items: [123456, 0, 0, 0, 0, 0, 0] }));
     const { container } = render(<MatchRow match={match} puuid={ME_PUUID} catalog={null} index={0} onOpen={() => {}} />);
-    expect(container.querySelector('[title="Objet inconnu"]')).not.toBeNull();
+    expect(container.querySelector('[data-tip="Objet inconnu"]')).not.toBeNull();
     expect(container.innerHTML).not.toContain("#123456");
   });
 });

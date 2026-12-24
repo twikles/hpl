@@ -30,3 +30,18 @@ button.pg-name { padding-block: 1.5px; margin-block: -1.5px; }
 .pg-layer .sel-button { min-height: 28px; padding: 0 8px; background: var(--panel2); font-weight: 400; }
 .droles button { position: relative; }
 .droles button::after { content: ""; position: absolute; left: 50%; top: 50%; width: max(100%, 24px); height: max(100%, 24px); translate: -50% -50%; }
+
+/* Thème clair : la conversion donnait 3,99:1 à #8fd3ff. Sous 200° de teinte elle
+   assombrit davantage ; en sombre, la différence ne se voit pas. */
+.dmatch-kda b { color: #8fdaff; }
+
+/* Accueil : rien sous 11 px là où la place existe (essayé règle par règle à 1100x700 sans
+   ligne ni coupure de plus). L'échelle de l'accueil reprend au-dessus. */
+.dashboard .dtile-label, .dashboard .dpills button, .dashboard .dash-count, .dashboard .dsource, .dashboard .dspot-region,
+.dashboard .dpodium span:not(.dnoimg), .dashboard .dpodium strong, .dashboard .dmoment-res, .dashboard .dmoment-time,
+.dashboard .dmoment-text small, .dashboard .dbox-more, .dashboard .dovl-text button, .dashboard .dspot-watch,
+.dashboard .dminis button { font-size: max(11px, 0.86em); }
+.dashboard .dmatch-kda strong, .dashboard .dscore strong, .dashboard .dlanes strong, .dashboard .dbox h2 { font-size: max(11px, 0.93em); }
+.dashboard .dmatch-kda small, .dashboard .droles > span, .dashboard .dpodium small, .dashboard .dsmall { font-size: max(11px, 0.79em); }
+.dashboard .dhero-region, .dashboard .dhero-level { font-size: max(11px, 0.72em); }
+.dashboard .dtile-delta .arrow, .dashboard .dspot-who strong { font-size: max(11px, 1em); }

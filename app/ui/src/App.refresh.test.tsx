@@ -1,6 +1,6 @@
-import { act, render, screen, waitFor, within } from "@testing-library/react";
+import { act, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { beforeEach, describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import App from "./App";
 import { BridgeContext } from "./bridge";
 import { sampleHistory, sampleState } from "./fixtures";
@@ -58,6 +58,6 @@ describe("maîtrise d'un profil consulté", () => {
     await userEvent.keyboard("{Control>}k{/Control}");
     await userEvent.type(screen.getByRole("combobox"), "Faker#KR1{Enter}");
     await waitFor(() => expect(bridge.getPlayerMastery).toHaveBeenCalledWith("puuid-Faker"));
-    await within(screen.getByRole("main")).findAllByTitle(/123\s456 points/);
+    await vi.waitFor(() => expect([...screen.getByRole("main").querySelectorAll<HTMLElement>("[data-tip]")].filter((e) => /123\s456 points/.test(e.dataset.tip!)).length).toBeGreaterThan(0));
   });
 });

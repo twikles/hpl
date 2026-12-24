@@ -1,4 +1,5 @@
 // La barre de temps : commandes de lecture, moments, courbe d'or et repères.
+import { tip } from "../../ui/Tips";
 import type { KeyboardEvent } from "react";
 import type { TimelineEvents } from "../../generated/TimelineEvents";
 import { t, type TKey } from "../../i18n";
@@ -114,7 +115,7 @@ export default function TimeBar({ gold, end, moments, events, me, atMs, playing,
             </button>
           ))}
         </span>
-        <span className="muted pg-keys" title={t("postgame.keys")}>
+        <span className="muted pg-keys" {...tip(t("postgame.keys"))}>
           {t("postgame.howTo")}
         </span>
       </div>
@@ -127,7 +128,7 @@ export default function TimeBar({ gold, end, moments, events, me, atMs, playing,
             style={{ left: `${places[i]}%` }}
             aria-pressed={atMs === moment.atMs}
             aria-label={`${duration(moment.atMs / 1000)}, ${title}`}
-            title={`${duration(moment.atMs / 1000)}, ${title}`}
+            {...tip(`${duration(moment.atMs / 1000)}, ${title}`)}
             onClick={() => onSeek(moment.atMs)}
           >
             <span>
@@ -144,7 +145,7 @@ export default function TimeBar({ gold, end, moments, events, me, atMs, playing,
             key={m.items[0]!.atMs}
             className={m.items.some((i) => i.mine) ? "mine" : m.items.some((i) => i.objective) ? "objective" : undefined}
             style={{ left: `${m.at}%` }}
-            title={m.items.map((i) => `${duration(i.atMs / 1000)} ${i.label}`).join("\n")}
+            {...tip(m.items.map((i) => `${duration(i.atMs / 1000)} ${i.label}`).join("\n"))}
             onClick={() => onSeek(m.items[m.items.length - 1]!.atMs)}
           />
         ))}

@@ -1,4 +1,5 @@
 // Rang ACTUEL des joueurs : Riot ne donne pas celui du jour de la partie.
+import { tip } from "../../ui/Tips";
 import type { MatchRanks } from "../../generated/MatchRanks";
 import type { RankedEntry } from "../../generated/RankedEntry";
 import { t } from "../../i18n";
@@ -24,7 +25,7 @@ export function RankSlot({ rank }: { rank: SlotRank }) {
     );
   const label = rankLabel(rank.tier, rank.division);
   return (
-    <span className={`gd-rk tier-${tierKey(rank.tier)}`} title={t("game.ranks.title", { rank: label, lp: Math.round(rank.lp) })}>
+    <span className={`gd-rk tier-${tierKey(rank.tier)}`} {...tip(t("game.ranks.title", { rank: label, lp: Math.round(rank.lp) }))}>
       <TierGem tier={rank.tier} />
       <span className="sr-only">{t("game.rankNow")} : </span>
       {label}

@@ -1,3 +1,4 @@
+import { tip } from "../../ui/Tips";
 import type { Catalog } from "../../generated/Catalog";
 import type { MatchParticipant } from "../../generated/MatchParticipant";
 import type { MatchSummary } from "../../generated/MatchSummary";
@@ -25,10 +26,10 @@ function Row({ p, match, puuid, catalog, onPlayer }: Props & { p: MatchParticipa
   const full = p.gameName && p.tagLine ? `${p.gameName}#${p.tagLine}` : null;
   return (
     <li className={`pg-row${mine ? " me" : p.teamId === team ? " ally" : " enemy"}`}>
-      <span className="pg-face" title={champion}>
+      <span className="pg-face" {...tip(champion)}>
         <GameIcon src={championImage(catalog, p.championId, p.championName)} fallback={<span aria-hidden="true">{initials(champion)}</span>} />
         <span className="sr-only">{champion}</span>
-        <span className="pg-level" title={t("game.level", { n: p.championLevel })}>
+        <span className="pg-level" {...tip(t("game.level", { n: p.championLevel }))}>
           {p.championLevel}
         </span>
       </span>
@@ -36,7 +37,7 @@ function Row({ p, match, puuid, catalog, onPlayer }: Props & { p: MatchParticipa
         {p.spells.map((id, i) => {
           const name = nameOr(catalog?.spellNames, id);
           return (
-            <span key={i} title={name}>
+            <span key={i} {...tip(name)}>
               <GameIcon src={catalog?.spellIcons[id]} fallback={<span aria-hidden="true" />} />
               <span className="sr-only">{name}</span>
             </span>
@@ -61,7 +62,7 @@ function Row({ p, match, puuid, catalog, onPlayer }: Props & { p: MatchParticipa
           if (!id) return <span key={i}>{empty}</span>;
           const name = nameOr(catalog?.itemNames, id);
           return (
-            <span key={i} title={name}>
+            <span key={i} {...tip(name)}>
               <GameIcon src={catalog?.itemIcons[id]} fallback={empty} />
               <span className="sr-only">{name}</span>
             </span>

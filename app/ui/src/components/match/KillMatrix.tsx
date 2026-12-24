@@ -1,3 +1,4 @@
+import { tip } from "../../ui/Tips";
 import { useRef, useState, type KeyboardEvent } from "react";
 import type { Catalog } from "../../generated/Catalog";
 import type { MatchTimeline } from "../../generated/MatchTimeline";
@@ -70,7 +71,7 @@ export default function KillMatrix({ open, catalog, data }: { open: OpenMatch; c
                 {t("game.kills.corner")}
               </th>
               {players.map((p, c) => (
-                <th key={p.puuid} scope="col" className={`${side(c)}${c === col ? " cross" : ""}`} title={nameOfPlayer(p, catalog)}>
+                <th key={p.puuid} scope="col" className={`${side(c)}${c === col ? " cross" : ""}`} {...tip(nameOfPlayer(p, catalog))}>
                   {who(c)}
                 </th>
               ))}

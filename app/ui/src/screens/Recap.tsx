@@ -1,3 +1,4 @@
+import { tip } from "../ui/Tips";
 import CopyImage from "../components/CopyImage";
 import Icon from "../components/Icon";
 import { useEffect, useRef, useState, type ReactNode } from "react";
@@ -389,7 +390,7 @@ export default function Recap({ state, catalog, onSearch, onNavigate }: TabProps
               : recap.items.map((id, i) => {
               const name = nameOr(catalog.itemNames, id);
               return (
-                <li key={`${id}-${i}`} title={name}>
+                <li key={`${id}-${i}`} {...tip(name)}>
                   <GameIcon src={catalog.itemIcons[id]} fallback={<span aria-hidden="true">{initials(name)}</span>} />
                   <span className="sr-only">{name}</span>
                 </li>

@@ -1,3 +1,4 @@
+import { tip } from "../../ui/Tips";
 import CopyImage from "../CopyImage";
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { useBridge } from "../../bridge";
@@ -166,7 +167,7 @@ export default function ProfileView({ profile, catalog, source, note, own, tab, 
             <span className="dhero-av">
               {region && <span className="dhero-region">{regionLabel(region)}</span>}
               <GameIcon src={profileIconUrl(catalog, profile.profileIconId)} fallback={<span className="dnoimg">{profile.gameName.slice(0, 1)}</span>} />
-              <span className="dhero-level" title={t("profile.levelTitle")}>
+              <span className="dhero-level" {...tip(t("profile.levelTitle"))}>
                 {profile.summonerLevel}
               </span>
             </span>
@@ -183,7 +184,7 @@ export default function ProfileView({ profile, catalog, source, note, own, tab, 
               {ROLES.map((r) => {
                 const label = r ? ROLE_LABEL[r] : t("dash.role.all");
                 return (
-                  <button key={r ?? "all"} type="button" aria-pressed={role === r} aria-label={label} title={label} onClick={() => setRole(r)}>
+                  <button key={r ?? "all"} type="button" aria-pressed={role === r} aria-label={label} {...tip(label)} onClick={() => setRole(r)}>
                     <RoleIcon role={r} />
                   </button>
                 );
