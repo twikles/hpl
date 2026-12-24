@@ -1,3 +1,4 @@
+import { tip } from "../ui/Tips";
 import { useBridge } from "../bridge";
 import { t } from "../i18n";
 
@@ -12,7 +13,7 @@ export default function WindowControls() {
   return (
     <div className="winctl">
       {buttons.map((b) => (
-        <button key={b.id} type="button" className={`winbtn ${b.id}`} aria-label={b.label} title={b.label} onClick={() => void b.run().catch((err: unknown) => console.error(b.id, err))}>
+        <button key={b.id} type="button" className={`winbtn ${b.id}`} aria-label={b.label} {...tip(b.label)} onClick={() => void b.run().catch((err: unknown) => console.error(b.id, err))}>
           <svg width="11" height="11" viewBox="0 0 11 11" fill="none" stroke="currentColor" aria-hidden="true">
             <path d={b.path} />
           </svg>

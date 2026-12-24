@@ -64,6 +64,7 @@ export default function PlayerCard({ name, onOpen, openLabel, champion, art, ran
   const said = read ? phrase(read.tags, champion, self, other) : null;
   return (
     <li className={`hc${me ? " me" : ""}`}>
+      {/* Info-bulle native : la fenêtre de chargement n'a pas la couche commune, et elle est coupée en partie. */}
       <div className="hc-art" title={hint}>
         <GameIcon src={art ?? undefined} fallback={<span className="hc-noart" />} />
         <span className="sr-only">{champion}</span>

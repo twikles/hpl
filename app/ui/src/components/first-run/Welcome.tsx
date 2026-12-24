@@ -11,7 +11,7 @@ import Glider from "../Glider";
 import Select from "../Select";
 import AccountsList from "../settings/AccountsList";
 import { Row, Switch, type RowDef } from "../settings/Rows";
-import Dialog from "./Dialog";
+import Dialog, { useLeave } from "./Dialog";
 
 const STEPS = ["welcome.where", "welcome.account", "welcome.useful"] as const;
 
@@ -27,6 +27,7 @@ export default function Welcome({ initial, catalog, onDone }: { initial: Setting
   const [adding, setAdding] = useState(false);
   const [invite, setInvite] = useState("");
   const [invited, setInvited] = useState("");
+  const { closing, leave } = useLeave();
 
   /** Écrit par-dessus ce qui est enregistré : le compte et l'invitation passent par d'autres commandes. */
   const write = async (changes: Partial<Settings>) => {
@@ -48,7 +49,7 @@ export default function Welcome({ initial, catalog, onDone }: { initial: Setting
   // Sans écriture possible, le guide se ferme quand même et reviendra au prochain lancement.
   const finish = () => {
     write({ onboardingDone: true }).catch((err: unknown) => console.error("set_settings", err));
-    onDone();
+    leave(onDone);
   };
 
   const addAccount = (e: FormEvent) => {
@@ -195,7 +196,7 @@ export default function Welcome({ initial, catalog, onDone }: { initial: Setting
 
   const last = step === STEPS.length - 1;
   return (
-    <Dialog title={t("welcome.title")} onDismiss={finish}>
+    <Dialog title={t("welcome.title")} closing={closing} onDismiss={finish}>
       <p className="fr-step">{t("welcome.step", { n: step + 1, total: STEPS.length })}</p>
       <div className="fr-body">
         <h3 aria-live="polite">{t(STEPS[step]!)}</h3>

@@ -1,1 +1,30 @@
 /* Finitions de la coque. */
+
+/* Recherche : le corps reprend la mise en page de la fenêtre, pour que tout clic
+   dedans laisse le focus au champ. */
+.palette { padding: 0; }
+.palette-body { display: flex; flex-direction: column; gap: 8px; min-height: 0; padding: 10px; }
+.palette-clear { display: grid; place-items: center; }
+
+/* Premier lancement : la fenêtre est posée sur la page entière, l'en-tête reste libre. */
+.fr-veil { position: fixed; top: clamp(44px, 4.9vh, 60px); }
+
+/* Panneaux : ils arrivent depuis leur bouton, repartent en fondu (.ui-closing). */
+.hstat-panel, .acc-pop, .update-bar { animation: rise var(--d-open) var(--ease) backwards; }
+.acc-remove { display: grid; place-items: center; }
+.acc-ask { flex-wrap: wrap; align-items: center; gap: 6px; padding: 4px 6px; font-size: 12px; }
+.acc-ask > span { flex: 1 1 100%; }
+
+/* Contenu déplié. */
+.ui-reveal { animation: rise var(--d-open) var(--ease) backwards; }
+.st-advanced h2 button svg { transition: rotate var(--d-fast) ease-out; }
+.st-advanced h2 button[aria-expanded="true"] svg { rotate: 90deg; }
+
+/* Sélection : survol et appui des choix. Partie en cours : nom cliquable de 24 px,
+   sans déplacer la carte. */
+.sx-spells button:active:not(:disabled), .sx-list button:active:not(:disabled) { scale: 0.98; }
+.sx-pick { transition: border-color var(--d-fast) ease-out, background-color var(--d-fast) ease-out, scale var(--d-fast) ease-out; }
+.hc-name button { min-width: 24px; min-height: 24px; margin-block: -2px; }
+/* Réglages : sous-parties et « Avancé » à 24 px, sans déplacer leurs voisins. */
+.st-nav li button { min-height: 24px; margin-block: -0.5px; }
+.st-advanced h2 button { min-height: 24px; margin-block: -2px; }

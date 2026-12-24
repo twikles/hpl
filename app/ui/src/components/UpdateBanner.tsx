@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import type { AppState } from "../generated/AppState";
 import { t } from "../i18n";
 import { useBridge, type UpdateInfo } from "../bridge";
+import { useAction } from "../ui/action";
 
 type Step = "idle" | "installing" | "error";
 
@@ -56,16 +57,17 @@ export default function UpdateBanner() {
     };
   }, [bridge, found]);
 
-  if (!update || busy) return null;
-
-  const install = () => {
+  const install = useAction(() => {
     setStep("installing");
-    bridge.installUpdate().catch((err: unknown) => {
+    return bridge.installUpdate().catch((err: unknown) => {
       console.error("install_update", err);
       setError(typeof err === "string" && err ? err : t("update.failed"));
       setStep("error");
     });
-  };
+  });
+
+  if (!update || busy) return null;
+
   const changes = update.notes ? lines(update.notes) : [];
 
   return (
@@ -79,12 +81,12 @@ export default function UpdateBanner() {
             {t("update.changes")}
           </button>
         )}
-        <button type="button" className="update-btn" disabled={step === "installing"} onClick={install}>
+        <button type="button" className="update-btn" disabled={step === "installing"} aria-busy={step === "installing" || undefined} onClick={() => install.run()}>
           {t(step === "installing" ? "update.downloading" : "update.install")}
         </button>
       </div>
       {open && changes.length > 0 && (
-        <ul className="update-notes">
+        <ul className="update-notes ui-reveal">
           {changes.map((line, i) => (
             <li key={i}>{line}</li>
           ))}

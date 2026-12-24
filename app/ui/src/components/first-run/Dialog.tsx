@@ -1,37 +1,45 @@
-import { useEffect, useId, useRef, type KeyboardEvent, type ReactNode } from "react";
+import { useEffect, useId, useRef, useState, type ReactNode } from "react";
+import Modal from "../../ui/Modal";
+import { animated, CLOSE_MS } from "../../ui/presence";
 
-const FOCUSABLE = "button:not(:disabled), input:not(:disabled), [tabindex]";
+/** Ces fenêtres sont retirées par leur parent : la sortie se joue avant de le prévenir. */
+export function useLeave() {
+  const [closing, setClosing] = useState(false);
+  const timer = useRef<ReturnType<typeof setTimeout>>();
+  useEffect(() => () => clearTimeout(timer.current), []);
+  const leave = (done: () => void) => {
+    if (!animated()) return done();
+    setClosing(true);
+    timer.current = setTimeout(done, CLOSE_MS);
+  };
+  return { closing, leave };
+}
 
 /**
  * Carte posée par-dessus l'écran (l'en-tête reste libre : la fenêtre se ferme
- * et se déplace). Le focus y entre, y reste, et revient d'où il venait.
+ * et se déplace). Un clic à côté ne la ferme pas : le guide ne se perd pas par mégarde.
  */
-export default function Dialog({ title, onDismiss, children }: { title: string; onDismiss(): void; children: ReactNode }) {
-  const box = useRef<HTMLDivElement>(null);
+export default function Dialog({ title, closing = false, onDismiss, children }: { title: string; closing?: boolean; onDismiss(): void; children: ReactNode }) {
+  const heading = useRef<HTMLHeadingElement>(null);
   const titleId = useId();
 
-  useEffect(() => {
-    const before = document.activeElement as HTMLElement | null;
-    box.current?.focus();
-    return () => before?.focus?.();
-  }, []);
-
-  const onKeyDown = (e: KeyboardEvent) => {
-    if (e.key === "Escape") return onDismiss();
-    if (e.key.toLowerCase() !== "tab") return;
-    const all = [...box.current!.querySelectorAll<HTMLElement>(FOCUSABLE)];
-    const edge = e.shiftKey ? all[0] : all[all.length - 1];
-    if (document.activeElement !== edge && document.activeElement !== box.current) return;
-    e.preventDefault();
-    (e.shiftKey ? all[all.length - 1] : all[0])?.focus();
-  };
+  // Le focus sur la fenêtre elle-même, pas sur son premier contrôle.
+  useEffect(() => heading.current?.closest<HTMLElement>('[role="dialog"]')?.focus(), []);
 
   return (
-    <div className="fr-veil">
-      <div className="fr-box" role="dialog" aria-modal="true" aria-labelledby={titleId} tabIndex={-1} ref={box} onKeyDown={onKeyDown}>
-        <h2 id={titleId}>{title}</h2>
-        {children}
-      </div>
-    </div>
+    <Modal
+      label={title}
+      labelledBy={titleId}
+      closing={closing}
+      onClose={onDismiss}
+      dismissOnVeil={false}
+      className="fr-box"
+      veilClassName="fr-veil"
+    >
+      <h2 id={titleId} ref={heading}>
+        {title}
+      </h2>
+      {children}
+    </Modal>
   );
 }

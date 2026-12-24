@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef, useState, type FormEvent, type KeyboardEvent } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, type FormEvent } from "react";
 import { regionLabel } from "../home/dash/dash-data";
 import { readRankCache, useAccounts, writeRankCache, type CachedRank } from "../../account";
 import { useBridge } from "../../bridge";
@@ -9,7 +9,11 @@ import type { RiotId } from "../../generated/RiotId";
 import { t } from "../../i18n";
 import { parseRiotId, profileIconUrl, rankLabel } from "../../profile-format";
 import GameIcon from "../GameIcon";
-import { CLOSE_KEY } from "./keys";
+import Icon from "../Icon";
+import { useKeyedAction } from "../../ui/action";
+import { useDismiss } from "../../ui/dismiss";
+import { DIALOG_KEYS } from "../../ui/keys";
+import { leaving, usePresence } from "../../ui/presence";
 
 /** Rang solo du compte actif : profil serveur, sinon cache local marqué « non actualisé ». */
 type Load = "loading" | "ready" | "failed";
@@ -59,14 +63,55 @@ function rankText(rank: CachedRank | null, load: Load): string {
   return rank.entry ? `${rankLabel(rank.entry.tier, rank.entry.division)} · ${rank.entry.lp} LP` : t("account.unranked");
 }
 
-function Row({ account, current, catalog, onPick, onRemove }: {
+function Row({ account, current, catalog, busy, onPick, onRemove }: {
   account: LinkedAccount;
   current: boolean;
   catalog: Catalog | null;
+  busy: boolean;
   onPick(): void;
   onRemove(): void;
 }) {
   const name = `${account.riotId.gameName}#${account.riotId.tagLine}`;
+  const [asking, setAsking] = useState(false);
+  const cross = useRef<HTMLButtonElement>(null);
+  const keep = useRef<HTMLButtonElement>(null);
+  // Le focus va sur « Garder » (le choix sans risque), puis revient à la croix.
+  const asked = useRef(false);
+  useEffect(() => {
+    if (asking) keep.current?.focus();
+    else if (asked.current) cross.current?.focus();
+    asked.current = asking;
+  }, [asking]);
+
+  if (asking)
+    return (
+      <li
+        className="acc-row acc-ask"
+        onKeyDown={(e) => {
+          // Échap annule la question, pas la liste.
+          if (DIALOG_KEYS[e.key] !== "close") return;
+          e.preventDefault();
+          setAsking(false);
+        }}
+      >
+        <span>
+          {t("ux.account.ask")} <strong>{name}</strong>
+        </span>
+        <button
+          type="button"
+          className="st-btn danger"
+          onClick={() => {
+            setAsking(false);
+            onRemove();
+          }}
+        >
+          {t("ux.account.remove")}
+        </button>
+        <button ref={keep} type="button" className="st-btn" onClick={() => setAsking(false)}>
+          {t("ux.account.keep")}
+        </button>
+      </li>
+    );
   return (
     <li className="acc-row">
       <button type="button" className="acc-pick" aria-current={current ? "true" : undefined} onClick={onPick}>
@@ -78,8 +123,8 @@ function Row({ account, current, catalog, onPick, onRemove }: {
           {account.origin === "client" && <span className="muted">{t("account.fromClient")}</span>}
         </span>
       </button>
-      <button type="button" className="acc-remove" aria-label={t("account.remove", { name })} onClick={onRemove}>
-        <span aria-hidden="true">×</span>
+      <button ref={cross} type="button" className="acc-remove" aria-label={t("account.remove", { name })} aria-busy={busy || undefined} onClick={() => setAsking(true)}>
+        <Icon name="close" size={14} />
       </button>
     </li>
   );
@@ -94,6 +139,10 @@ export default function AccountCard({ catalog }: { catalog: Catalog | null }) {
   const box = useRef<HTMLDivElement>(null);
   const toggle = useRef<HTMLButtonElement>(null);
   const open = accounts?.pickerOpen ?? false;
+  const pop = usePresence(open);
+  const removal = useKeyedAction();
+  const adding = useKeyedAction();
+  const switching = useKeyedAction();
 
   useEffect(() => {
     if (open) box.current?.querySelector<HTMLElement>("button, input")?.focus();
@@ -119,16 +168,7 @@ export default function AccountCard({ catalog }: { catalog: Catalog | null }) {
   }, [open]);
 
   // Boîte non modale : un clic en dehors la ferme (le focus reste où l'utilisateur a cliqué).
-  const setPickerOpen = accounts?.setPickerOpen;
-  useEffect(() => {
-    if (!open || !setPickerOpen) return;
-    const away = (e: MouseEvent) => {
-      const target = e.target as Node;
-      if (!box.current?.contains(target) && !toggle.current?.contains(target)) setPickerOpen(false);
-    };
-    document.addEventListener("mousedown", away);
-    return () => document.removeEventListener("mousedown", away);
-  }, [open, setPickerOpen]);
+  useDismiss(open, [toggle, box], () => accounts?.setPickerOpen(false));
 
   if (!accounts) return null;
   const { active, state } = accounts;
@@ -137,24 +177,20 @@ export default function AccountCard({ catalog }: { catalog: Catalog | null }) {
     accounts.setPickerOpen(false);
     toggle.current?.focus();
   };
-  const onKeyDown = (e: KeyboardEvent) => {
-    if (e.key.toLowerCase() === CLOSE_KEY) {
-      e.stopPropagation();
-      close();
-    }
-  };
-  const submit = async (e: FormEvent) => {
+  const submit = (e: FormEvent) => {
     e.preventDefault();
     const id = parseRiotId(draft);
     setInvalid(id === null);
-    if (!id) return;
-    if (await accounts.add(id)) setDraft("");
+    if (id)
+      adding.run(`${id.gameName}#${id.tagLine}`, async () => {
+        if (await accounts.add(id)) setDraft("");
+      });
   };
 
   const account = active.account;
   const icon = account ? profileIconUrl(catalog, account.profileIconId) : undefined;
   return (
-    <div className="acc" onKeyDown={onKeyDown}>
+    <div className="acc">
       <button ref={toggle} type="button" className="acc-card" aria-expanded={open} aria-haspopup="dialog" onClick={() => accounts.setPickerOpen(!open)}>
         <span className="acc-icon" aria-hidden="true">
           <GameIcon src={icon} fallback={account ? initials(account.riotId.gameName) : "?"} />
@@ -177,8 +213,8 @@ export default function AccountCard({ catalog }: { catalog: Catalog | null }) {
           )}
         </span>
       </button>
-      {open && (
-        <div ref={box} className="acc-pop" role="dialog" aria-label={t("account.list")}>
+      {pop.shown && (
+        <div ref={box} className={pop.closing ? "acc-pop ui-closing" : "acc-pop"} role="dialog" aria-label={t("account.list")} {...leaving(pop.closing)}>
           {list.length === 0 ? (
             <p className="muted">{t("account.empty")}</p>
           ) : (
@@ -189,16 +225,21 @@ export default function AccountCard({ catalog }: { catalog: Catalog | null }) {
                   account={a}
                   catalog={catalog}
                   current={active.account === a}
+                  busy={removal.busy(a.puuid)}
                   onPick={() => {
-                    void accounts.switchTo(a.riotId);
+                    switching.run(a.puuid, () => accounts.switchTo(a.riotId));
                     close();
                   }}
-                  onRemove={() => void accounts.remove(a.riotId)}
+                  onRemove={() => {
+                    // La ligne va partir : le focus reste dans la liste.
+                    box.current?.querySelector<HTMLElement>("input")?.focus();
+                    removal.run(a.puuid, () => accounts.remove(a.riotId));
+                  }}
                 />
               ))}
             </ul>
           )}
-          <form onSubmit={(e) => void submit(e)}>
+          <form onSubmit={submit}>
             <label htmlFor="acc-add">{t("account.add")}</label>
             <input
               id="acc-add"
@@ -213,7 +254,7 @@ export default function AccountCard({ catalog }: { catalog: Catalog | null }) {
                 setInvalid(false);
               }}
             />
-            <button type="submit" className="seg">
+            <button type="submit" className="seg" aria-busy={adding.any || undefined}>
               {t("account.addButton")}
             </button>
             {(invalid || accounts.error) && (
