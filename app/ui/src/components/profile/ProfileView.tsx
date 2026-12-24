@@ -121,6 +121,8 @@ export default function ProfileView({ profile, catalog, source, note, own, tab, 
           loading={history.loading}
           error={history.error}
           onRetry={history.retry}
+          hasMore={history.hasMore}
+          onMore={history.fill}
           catalog={catalog}
           queue={queue}
           onQueue={setQueue}
