@@ -1,6 +1,7 @@
 import { useEffect, useRef, type KeyboardEvent, type ReactNode, type RefObject } from "react";
 import { createPortal } from "react-dom";
 import { DIALOG_KEYS } from "./keys";
+import { isTop, isTopModal, pushLayer, type Layer } from "./layers";
 import { leaving } from "./presence";
 
 type Props = {
@@ -19,12 +20,15 @@ type Props = {
 
 const STOPS = 'button:not(:disabled), [href], input:not(:disabled), select:not(:disabled), textarea:not(:disabled), [tabindex]:not([tabindex="-1"])';
 
-/** Fenêtres ouvertes, la dernière au-dessus. */
-const stack: object[] = [];
-
 /** Fenêtre modale : voile, focus gardé dedans puis rendu, Échap et clic sur le voile. */
 export default function Modal({ label, labelledBy, closing = false, onClose, initialFocus, className, veilClassName, onKeyDown, children }: Props) {
   const box = useRef<HTMLDivElement>(null);
+  const layer = useRef<Layer>({
+    modal: true,
+    // Le voile compte : il couvre la page.
+    contains: (node) => box.current?.parentElement?.contains(node) ?? false,
+    anchor: () => box.current,
+  }).current;
   // Le clic ne ferme que s'il a commencé sur le voile (pas un texte sélectionné puis lâché dehors).
   const onVeil = useRef(false);
   const close = useRef(onClose);
@@ -35,16 +39,22 @@ export default function Modal({ label, labelledBy, closing = false, onClose, ini
     const node = box.current!;
     const before = document.activeElement as HTMLElement | null;
     (initialFocus?.current ?? node.querySelector<HTMLElement>(STOPS) ?? node).focus();
-    // Échap quand le focus est retombé sur la page (élément focalisé disparu).
-    const id = {};
-    stack.push(id);
-    const escape = (e: globalThis.KeyboardEvent) => {
-      if (DIALOG_KEYS[e.key] === "close" && e.target === document.body && stack[stack.length - 1] === id) close.current();
+    const remove = pushLayer(layer);
+    // Échap et Tab quand le focus est retombé sur la page (élément focalisé disparu).
+    const lost = (e: globalThis.KeyboardEvent) => {
+      if (e.target !== document.body || e.defaultPrevented) return;
+      const role = DIALOG_KEYS[e.key];
+      if (role === "close" && isTop(layer)) close.current();
+      if (role === "move" && isTopModal(layer)) {
+        e.preventDefault();
+        const stops = node.querySelectorAll<HTMLElement>(STOPS);
+        (stops[e.shiftKey ? stops.length - 1 : 0] ?? node).focus();
+      }
     };
-    window.addEventListener("keydown", escape);
+    window.addEventListener("keydown", lost);
     return () => {
-      window.removeEventListener("keydown", escape);
-      stack.splice(stack.indexOf(id), 1);
+      window.removeEventListener("keydown", lost);
+      remove();
       const active = document.activeElement;
       if (!node.isConnected || node.contains(active) || active === document.body) before?.focus();
     };
@@ -54,8 +64,10 @@ export default function Modal({ label, labelledBy, closing = false, onClose, ini
 
   const keys = (e: KeyboardEvent) => {
     onKeyDown?.(e);
-    // Une fenêtre au-dessus d'une autre (portail) ne laisse rien remonter.
     const role = DIALOG_KEYS[e.key];
+    // Un menu est ouvert devant : Échap continue jusqu'à lui (useDismiss).
+    if (role === "close" && !isTop(layer)) return;
+    // Une fenêtre au-dessus d'une autre (portail) ne laisse rien remonter.
     if (role) e.stopPropagation();
     if (e.defaultPrevented) return;
     if (role === "close") return close.current();

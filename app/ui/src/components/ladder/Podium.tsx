@@ -1,3 +1,4 @@
+import { tip } from "../../ui/Tips";
 import type { Catalog } from "../../generated/Catalog";
 import type { LadderEntry } from "../../generated/LadderEntry";
 import { count, pct, ROLE_LABEL } from "../../format";
@@ -35,7 +36,7 @@ export default function Podium({ entries, region, catalog, onOpen }: Props) {
               </span>
               <span className="lad-zone">{region}</span>
               {e.mainRole && (
-                <span className="lad-role" title={ROLE_LABEL[e.mainRole]}>
+                <span className="lad-role" {...tip(ROLE_LABEL[e.mainRole])}>
                   <RoleIcon role={e.mainRole} />
                   <span className="sr-only">{ROLE_LABEL[e.mainRole]}</span>
                 </span>
