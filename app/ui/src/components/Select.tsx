@@ -1,6 +1,27 @@
-import { useEffect, useId, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
+import { useEffect, useId, useLayoutEffect, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import { LIST_KEYS } from "./select/keys";
 import { LOCALE } from "../i18n";
+import { leaving, usePresence } from "../ui/presence";
+
+/** Hauteur maximale de la liste (.sel-list) et marge gardée autour d'elle. */
+const LIST_MAX = 320;
+const GAP = 8;
+
+/** Ouvre vers le haut quand la place manque dessous, sans dépasser la zone qui défile. */
+function place(button: HTMLElement, list: HTMLElement, count: number) {
+  if (document.documentElement.dataset.motion === "paused") return;
+  let zone = button.parentElement;
+  while (zone && !/auto|scroll/.test(getComputedStyle(zone).overflowY)) zone = zone.parentElement;
+  const bounds = zone?.getBoundingClientRect();
+  const at = button.getBoundingClientRect();
+  const below = Math.min(window.innerHeight, bounds?.bottom ?? Infinity) - at.bottom - GAP;
+  const above = at.top - Math.max(0, bounds?.top ?? 0) - GAP;
+  const wanted = Math.min(LIST_MAX, list.scrollHeight || count * 32 + 10);
+  const up = wanted > below && above > below;
+  const room = up ? above : below;
+  list.dataset.side = up ? "top" : "bottom";
+  list.style.maxHeight = room < LIST_MAX ? `${Math.max(64, room)}px` : "";
+}
 
 export interface Option<T extends string = string> {
   value: T;
@@ -28,6 +49,13 @@ export default function Select<T extends string>({ value, options, onChange, lab
   const root = useRef<HTMLDivElement>(null);
   const list = useRef<HTMLUListElement>(null);
   const listId = useId();
+  const button = useRef<HTMLButtonElement>(null);
+  const { shown, closing } = usePresence(open || null);
+  useLayoutEffect(() => {
+    if (open && button.current && list.current) place(button.current, list.current, options.length);
+    // La place se mesure à l'ouverture seulement.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [open]);
   const chosen = options.find((o) => o.value === value);
   const optionId = (i: number) => `${listId}-${i}`;
 
@@ -86,6 +114,7 @@ export default function Select<T extends string>({ value, options, onChange, lab
     <div className={className ? `sel ${className}` : "sel"} ref={root}>
       <button
         type="button"
+        ref={button}
         id={id}
         className="sel-button"
         role="combobox"
@@ -103,8 +132,8 @@ export default function Select<T extends string>({ value, options, onChange, lab
         <span className="sel-text">{chosen?.label ?? ""}</span>
         <span className="sel-chevron" aria-hidden="true" />
       </button>
-      {open && (
-        <ul className="sel-list" role="listbox" id={listId} aria-label={label} ref={list}>
+      {shown && (
+        <ul className={closing ? "sel-list ui-closing" : "sel-list"} role="listbox" id={listId} aria-label={label} ref={list} {...leaving(closing)}>
           {options.map((o, i) => (
             <li
               key={o.value}

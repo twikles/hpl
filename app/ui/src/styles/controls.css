@@ -61,3 +61,6 @@ html[data-motion="paused"] .ui-toasts, html[data-motion="paused"] .ui-tip { disp
 
 /* Info-bulles (ui/Tips.tsx). */
 .ui-tip { position: fixed; top: 0; left: 0; z-index: 200; width: max-content; max-width: min(280px, calc(100vw - 8px)); padding: 6px 9px; border: 1px solid var(--line2); border-radius: var(--r-s); background: var(--panel); color: var(--text); box-shadow: var(--shadow); font-size: 12px; font-weight: 600; line-height: 1.4; white-space: pre-line; overflow-wrap: anywhere; pointer-events: none; animation: fade-in var(--d-close) ease-out backwards; }
+
+/* Liste déroulante : ouverte vers le haut faute de place (components/Select.tsx). */
+.sel-list[data-side="top"] { top: auto; bottom: calc(100% + 4px); }
