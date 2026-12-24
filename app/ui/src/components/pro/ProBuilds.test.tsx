@@ -36,15 +36,80 @@ describe("Pro builds", () => {
     expect(flag.getAttribute("data-tip")).toContain("homonyme");
   });
 
-  it.each([false, true])("compact %s : KDA, adversaire, runes, sorts et tous les objets dans l'ordre", async (compact) => {
-    show(undefined, compact);
+  const cells = (row: Element) => [...row.querySelector(".pb-line")!.children].map((c) => c.classList[0]);
+
+  it("page champion : les colonnes dans l'ordre de lecture", async () => {
+    show();
     await screen.findByText("Exemple Un");
     const row = rows()[0]!;
-    expect(row.querySelector(".pb-kda")!.textContent).toBe("KDA 9/2/7");
+    expect(cells(row)).toEqual(["pb-when", "pb-where", "pb-player", "pb-spells", "pb-runes", "pb-items", "pb-vs", "pb-kda", "pb-chev"]);
+    expect(row.querySelector(".pb-when")!.textContent).toContain("28:30");
+    expect(row.querySelector(".pb-where")!.textContent).toBe("KR26.14");
+    expect(row.querySelector(".pb-player")!.textContent).toContain("Équipe Lavande");
+    expect(row.querySelector(".pb-kda")!.textContent).toBe("KDA 9/2/78,0 KDA");
     expect(row.querySelector(".pb-vs .pro-icon")).not.toBeNull();
-    expect(row.querySelectorAll(".pb-runes .pro-icon")).toHaveLength(2);
     expect(row.querySelectorAll(".pb-spells .pro-icon")).toHaveLength(2);
-    expect(row.querySelectorAll(".pb-items .pro-icon")).toHaveLength(3);
+    expect(row.querySelectorAll(".pb-runes .pro-icon")).toHaveLength(2);
+    // Six cases, puis le bibelot : les colonnes restent alignées.
+    expect(row.querySelectorAll(".pb-items .pro-icon")).toHaveLength(7);
+  });
+
+  it("colonne de la sélection : joueur et ancienneté, runes, deux objets", async () => {
+    show(undefined, true);
+    await screen.findByText("Exemple Un");
+    const row = rows()[0]!;
+    expect(cells(row)).toEqual(["pb-player", "pb-runes", "pb-items"]);
+    expect(row.querySelector(".pb-player time")).not.toBeNull();
+    expect(row.querySelectorAll(".pb-items .pro-icon")).toHaveLength(2);
+    // Ce qui n'est pas montré reste dit.
+    expect(row.textContent).toContain("KDA 9/2/7");
+    expect(row.textContent).toContain("Victoire");
+  });
+
+  it("les deux objets montrés sont des objets finis quand on en connaît les prix", async () => {
+    const data = sampleProBuilds();
+    data.games = [{ ...data.games[0]!, items: [1001, 3089, 3157] }];
+    const catalog = { ...sampleCatalog(), itemGold: { 1001: 300, 3089: 3600, 3157: 3000 } };
+    const bridge = fakeBridge(null);
+    bridge.getProBuilds.mockResolvedValue(data);
+    render(
+      <BridgeContext.Provider value={bridge}>
+        <ProBuilds championId={103} role="mid" catalog={{ ...catalog, itemIcons: { 1001: "a.png", 3089: "b.png", 3157: "c.png" } }} compact />
+      </BridgeContext.Provider>,
+    );
+    await screen.findByText("Exemple Un");
+    expect([...rows()[0]!.querySelectorAll(".pb-items img")].map((i) => i.getAttribute("src"))).toEqual(["b.png", "c.png"]);
+  });
+
+  it.each([false, true])("compact %s : un clic déplie la page de runes et l'inventaire, un second replie", async (compact) => {
+    show(undefined, compact);
+    await screen.findByText("Exemple Un");
+    const [first, second] = rows();
+    const line = first!.querySelector<HTMLButtonElement>(".pb-line")!;
+    expect(line.getAttribute("aria-expanded")).toBe("false");
+    expect(first!.querySelector(".pb-detail")).toBeNull();
+    await userEvent.click(line);
+    expect(line.getAttribute("aria-expanded")).toBe("true");
+    const detail = first!.querySelector<HTMLElement>(".pb-detail")!;
+    expect(line.getAttribute("aria-controls")).toBe(detail.id);
+    expect(within(within(detail).getByRole("group", { name: "Runes" })).getAllByRole("img")).toHaveLength(9);
+    // Trois objets et le bibelot, sans chevron d'ordre : ce n'est pas l'ordre d'achat.
+    expect(within(within(detail).getByRole("group", { name: "Inventaire de fin de partie" })).getAllByRole("button")).toHaveLength(4);
+    expect(detail.querySelector(".cp-chev")).toBeNull();
+    await userEvent.click(second!.querySelector(".pb-line")!);
+    expect(first!.querySelector(".pb-detail")).toBeNull();
+    await userEvent.click(second!.querySelector(".pb-line")!);
+    expect(second!.querySelector(".pb-detail")).toBeNull();
+  });
+
+  it("le détail compact redonne KDA, adversaire et durée", async () => {
+    show(undefined, true);
+    await screen.findByText("Exemple Un");
+    await userEvent.click(rows()[0]!.querySelector(".pb-line")!);
+    const facts = rows()[0]!.querySelector(".pb-facts")!;
+    expect(facts.textContent).toContain("9/2/7");
+    expect(facts.textContent).toContain("28:30");
+    expect(facts.querySelector(".pro-icon")).not.toBeNull();
   });
 
   it("l'ancienneté est courte à l'écran et entière pour les lecteurs d'écran", async () => {
