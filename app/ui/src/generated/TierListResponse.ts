@@ -6,6 +6,11 @@ import type { TierEntry } from "./TierEntry";
 
 export type TierListResponse = { patch: string, previousPatch: string | null, 
 /**
+ * Le patch le plus récent : `patch` peut être celui d'avant tant que le
+ * nouveau est trop maigre. `null` sur une période ou d'un ancien serveur.
+ */
+latestPatch?: string | null, 
+/**
  * `null` : tous les rôles.
  */
 role: Role | null, bracket: Bracket, bracketMax: Tier | null, 
