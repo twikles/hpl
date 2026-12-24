@@ -25,6 +25,7 @@ import type { AppState } from "./generated/AppState";
 import type { MyRiotId } from "./generated/MyRiotId";
 import type { RiotId } from "./generated/RiotId";
 import { useCatalog, usePlayer } from "./player";
+import ErrorBoundary from "./ui/ErrorBoundary";
 import Tips from "./ui/Tips";
 import { ToastProvider } from "./ui/Toasts";
 import { startTab } from "./start-tabs";
@@ -393,9 +394,11 @@ function Shell({ initialTab, activity }: { initialTab: Tab; activity: Activity }
             setLensAsked(true);
           }}
         />
-        {TABS.filter((def) => def.id === tab).map(({ id, component: Screen }) => (
-          <Screen key={`${id}:${switches}:${reloads}`} {...screenProps} />
-        ))}
+        <ErrorBoundary kind="page" resetKey={screenKey}>
+          {TABS.filter((def) => def.id === tab).map(({ id, component: Screen }) => (
+            <Screen key={`${id}:${switches}:${reloads}`} {...screenProps} />
+          ))}
+        </ErrorBoundary>
         <FirstRun state={state} catalog={catalog} />
       </div>
     </div>

@@ -5,6 +5,7 @@ import { BridgeContext, bridge } from "./bridge";
 import { cachedBridge } from "./bridge/cache";
 import { followLanguage, takeReturnTab } from "./language-boot";
 import { watchUiErrors } from "./ui-errors";
+import ErrorBoundary, { windowKind } from "./ui/ErrorBoundary";
 
 declare global {
   interface Window {
@@ -43,5 +44,9 @@ async function screen() {
 }
 
 if (root) {
-  void screen().then((content) => createRoot(root).render(<StrictMode>{content}</StrictMode>));
+  void screen().then((content) => createRoot(root).render(
+    <StrictMode>
+      <ErrorBoundary kind={windowKind(window)}>{content}</ErrorBoundary>
+    </StrictMode>,
+  ));
 }
