@@ -116,9 +116,9 @@ export default function MatchRow({ match, puuid, catalog, index, scores, onOpen 
         </span>
         <span className="m-cs mono">
           <span>{p.cs} CS</span>
-          <span className="muted">{csPerMin(p.cs, match.durationS)}/min</span>
+          {o !== "remake" && <span className="muted">{csPerMin(p.cs, match.durationS)}/min</span>}
         </span>
-        <span className="m-score">{mine && <ScoreChip score={mine} />}</span>
+        <span className="m-score">{mine && o !== "remake" && <ScoreChip score={mine} />}</span>
         <Items items={p.items} catalog={catalog} />
         <span className="m-name sr-only">{name}</span>
         <span className="chev" aria-hidden="true" />

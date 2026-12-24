@@ -59,7 +59,7 @@ describe("pendant les bans", () => {
     const bridge = open(three);
     expect(await names()).toEqual(["Zed", "Lux", "Twisted Fate"]);
     const gains = [...(await list()).querySelectorAll(".sx-adv-gain")];
-    expect(gains.map((g) => g.textContent!.replace(/\s/g, ""))).toEqual(["+1,20%", "+0,40%", "-0,20%"]);
+    expect(gains.map((g) => g.textContent!.replace(/\s/g, ""))).toEqual(["+1,20pt", "+0,40pt", "−0,20pt"]);
     expect(gains.map((g) => g.classList.contains("hot"))).toEqual([true, false, false]);
     expect(bridge.getBanSuggestions).toHaveBeenCalledWith(["mid"], expect.anything(), null);
     expect(screen.queryByRole("region", { name: "Contres" })).toBeNull();
