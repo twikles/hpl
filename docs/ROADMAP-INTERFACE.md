@@ -4,6 +4,10 @@ Document destiné à un agent (Claude) qui reprend le travail sur **l'interface*
 transitions, couleurs, lisibilité, confort d'utilisation. Une fonctionnalité viendra ensuite
 (voir la dernière section).
 
+> **En cours (24/12)** : le chantier d'interface (lots I1 à I5) est mené par l'équipe du
+> propriétaire. **Ne pas le commencer** pour éviter de modifier les mêmes fichiers. L'inventaire
+> (I0) reste possible, sans changement de code.
+
 ## Avant de commencer
 
 1. Lire [`HANDOFF.md`](HANDOFF.md) (règles du projet) et [`AGENTS.md`](AGENTS.md) (méthode, règles de code).
