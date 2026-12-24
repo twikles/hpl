@@ -1507,7 +1507,6 @@ export const en: Record<keyof typeof fr, string> = {
   "pro.old": "Server too old: pro builds unavailable.",
   "pro.probable": "likely",
   "pro.probableWhy": "Assumed account: could be a namesake.",
-  "pro.probableLegend": "“likely”: assumed account, could be a namesake.",
   "pro.win": "Victory",
   "pro.loss": "Defeat",
   "pro.build": "Rune: {rune}. Items: {items}.",
