@@ -1,6 +1,7 @@
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { ToastProvider } from "../../ui/Toasts";
 import { AccountsContext, type Accounts } from "../../account";
 import { BridgeContext } from "../../bridge";
 import { sampleProfile } from "../../fixtures";
@@ -15,7 +16,9 @@ function show(bridge: FakeBridge, profile = ami) {
   render(
     <BridgeContext.Provider value={bridge}>
       <AccountsContext.Provider value={accounts}>
-        <FriendActions profile={profile} onNavigate={onNavigate} />
+        <ToastProvider>
+          <FriendActions profile={profile} onNavigate={onNavigate} />
+        </ToastProvider>
       </AccountsContext.Provider>
     </BridgeContext.Provider>,
   );
@@ -54,5 +57,46 @@ describe("Suivre un ami", () => {
     show(bridge, sampleProfile());
     expect(screen.queryByRole("button")).not.toBeInTheDocument();
     expect(bridge.listFriends).not.toHaveBeenCalled();
+  });
+});
+
+describe("Ne plus suivre se rattrape", () => {
+  const follow = async (bridge: FakeBridge) => {
+    show(bridge);
+    await userEvent.click(await screen.findByRole("button", { name: "Suivre Ami#EUW" }));
+    await userEvent.click(await screen.findByRole("button", { name: "Ne plus suivre Ami#EUW" }));
+  };
+
+  it("« Annuler » rappelle addFriend avec les mêmes valeurs", async () => {
+    const bridge = fakeBridge(null);
+    await follow(bridge);
+    expect(await screen.findByText("Ami retiré de tes amis")).toBeInTheDocument();
+    bridge.addFriend.mockClear();
+    await userEvent.click(screen.getByRole("button", { name: "Annuler" }));
+    expect(bridge.addFriend).toHaveBeenCalledTimes(1);
+    expect(bridge.addFriend).toHaveBeenCalledWith("puuid-Ami", { gameName: "Ami", tagLine: "EUW" }, ami.profileIconId);
+    expect(await screen.findByRole("button", { name: "Ne plus suivre Ami#EUW" })).toBeInTheDocument();
+    expect(screen.queryByText("Ami retiré de tes amis")).not.toBeInTheDocument();
+  });
+
+  it("dit quand l'annulation échoue", async () => {
+    const bridge = fakeBridge(null);
+    await follow(bridge);
+    bridge.addFriend.mockRejectedValueOnce("unreachable");
+    await userEvent.click(await screen.findByRole("button", { name: "Annuler" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent("Ami n'a pas pu être remis dans tes amis.");
+  });
+
+  it("un double clic n'écrit qu'une fois", async () => {
+    const bridge = fakeBridge(null);
+    let finish!: (list: never[]) => void;
+    bridge.addFriend.mockImplementationOnce(() => new Promise((ok) => (finish = ok)));
+    show(bridge);
+    const button = await screen.findByRole("button", { name: "Suivre Ami#EUW" });
+    await userEvent.dblClick(button);
+    expect(bridge.addFriend).toHaveBeenCalledTimes(1);
+    expect(button).toHaveAttribute("aria-busy", "true");
+    finish([]);
+    await vi.waitFor(() => expect(button).not.toHaveAttribute("aria-busy"));
   });
 });

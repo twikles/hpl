@@ -1,15 +1,16 @@
 import { useRef, useState } from "react";
-import { useBridge } from "../../bridge";
 import type { Catalog } from "../../generated/Catalog";
 import type { Friend } from "../../generated/Friend";
 import type { LiveGame } from "../../generated/LiveGame";
 import { t } from "../../i18n";
+import { useAction } from "../../ui/action";
+import { useUnfriend } from "../profile/useUnfriend";
 import { championName, duration, profileIconUrl, rankLabel, since } from "../../profile-format";
 import type { TabProps } from "../../tabs";
 import GameIcon from "../GameIcon";
 import { centeredOf } from "./dash/dash-data";
 import FriendRanking from "./FriendRanking";
-import { forgetSnapshot, readSnapshot, shownPresence } from "./friends-data";
+import { readSnapshot, shownPresence } from "./friends-data";
 import { useFriendsWatch } from "./useFriendsWatch";
 
 /**
@@ -41,7 +42,6 @@ function Tile({ friend, game, catalog, onWatch }: { friend: Friend; game: LiveGa
 
 /** Amis suivis : qui joue en ce moment, rang et dernière partie (écran Joueur). */
 export default function Friends({ catalog, onSearch, onNavigate }: FriendsProps) {
-  const bridge = useBridge();
   const { friends, setFriends, failed, memory, now, playing } = useFriendsWatch();
   const [removeFailed, setRemoveFailed] = useState(false);
   const listCard = useRef<HTMLElement>(null);
@@ -50,21 +50,18 @@ export default function Friends({ catalog, onSearch, onNavigate }: FriendsProps)
     onSearch(f.riotId);
     onNavigate(screen);
   };
-  const remove = (f: Friend) => {
+  const unfriend = useUnfriend(setFriends);
+  const remove = useAction(async (f: Friend) => {
     setRemoveFailed(false);
-    bridge
-      .removeFriend(f.puuid)
-      .then((list) => {
-        forgetSnapshot(f.puuid);
-        setFriends(list);
-        // Le bouton « Retirer » disparaît : le clavier reste sur la carte.
-        listCard.current?.focus();
-      })
-      .catch((err: unknown) => {
-        console.error("remove_friend", err);
-        setRemoveFailed(true);
-      });
-  };
+    try {
+      await unfriend(f);
+      // Le bouton « Retirer » disparaît : le clavier reste sur la carte.
+      listCard.current?.focus();
+    } catch (err) {
+      console.error("remove_friend", err);
+      setRemoveFailed(true);
+    }
+  });
 
   const announce = (
     // Annonce vocale quand quelqu'un se met à jouer, sans relire les tuiles. La zone reste en place.
@@ -128,7 +125,7 @@ export default function Friends({ catalog, onSearch, onNavigate }: FriendsProps)
                 {missing && (
                   <span className="muted">
                     {t("friends.missing")}{" "}
-                    <button type="button" className="seg" aria-label={t("friends.removeFor", { name: idText(f) })} onClick={() => remove(f)}>
+                    <button type="button" className="seg" aria-label={t("friends.removeFor", { name: idText(f) })} aria-busy={remove.busy || undefined} onClick={() => remove.run(f)}>
                       {t("friends.remove")}
                     </button>
                   </span>
