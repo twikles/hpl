@@ -39,3 +39,7 @@ input[type="checkbox"]:hover:not(:disabled) { box-shadow: 0 0 0 3px var(--acc-12
 button[aria-busy="true"] { overflow: hidden; pointer-events: none; }
 button[aria-busy="true"]::after { content: ""; position: absolute; left: 0; bottom: 0; width: 40%; height: 2px; background: linear-gradient(90deg, transparent, var(--acc), transparent); animation: sweep 1.1s ease-in-out infinite; }
 html[data-motion="reduced"] button[aria-busy="true"]::after { width: 100%; opacity: 0.5; animation: none !important; }
+
+/* Sortie d'un panneau, d'une liste, d'une fenêtre (ui/presence.ts). `translate` et non
+   `transform` : la mise en place propre de l'élément n'est pas touchée. */
+.ui-closing.ui-closing { animation: none; opacity: 0; translate: 0 4px; pointer-events: none; transition: opacity var(--d-close) ease-out, translate var(--d-close) ease-out; }
