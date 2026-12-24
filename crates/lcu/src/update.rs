@@ -4,14 +4,30 @@
 //! La version trouvée est téléchargée en arrière-plan, puis installée à la
 //! fermeture ou au lancement suivant, jamais pendant une partie.
 
+use crate::LcuCredentials;
 use hpl_shared::{GameflowPhase, UpdateMode};
 use serde::{Deserialize, Serialize};
-use std::path::PathBuf;
+use std::future::Future;
+use std::io::Write;
+use std::path::{Path, PathBuf};
+use std::time::Duration;
 
 /// Entre deux vérifications, appli ouverte.
 pub const CHECK_EVERY_MS: u64 = 30 * 60_000;
 /// Délai minimal entre deux vérifications au retour sur la fenêtre.
 pub const FOCUS_EVERY_MS: u64 = 5 * 60_000;
+/// Temps laissé au client pour être trouvé, puis pour dire sa phase.
+pub const PROBE_TIMEOUT: Duration = Duration::from_secs(2);
+/// Vérification d'une nouvelle version, au plus.
+const CHECK_TIMEOUT: Duration = Duration::from_secs(30);
+/// Téléchargement de l'installateur, au plus : sans commune mesure avec la
+/// vérification, sinon une connexion lente ne se mettrait plus jamais à jour.
+pub const DOWNLOAD_TIMEOUT: Duration = Duration::from_secs(15 * 60);
+
+/// Délai d'une vérification : celui demandé, sinon celui par défaut.
+pub fn check_timeout(asked: Option<Duration>) -> Duration {
+    asked.unwrap_or(CHECK_TIMEOUT)
+}
 
 /// De la partie trouvée à l'écran de fin : rien ne s'installe ni ne s'affiche.
 /// Les phases non modélisées (`GameStart`, `Reconnect`...) comptent comme en jeu.
@@ -36,6 +52,26 @@ pub fn install_blocked(phase: &GameflowPhase, client: bool) -> bool {
 /// `Some(None)` s'il est là sans dire sa phase (une partie peut être en cours).
 pub fn client_busy(answer: Option<Option<&str>>) -> bool {
     answer.is_some_and(|phase| phase.is_none_or(|p| busy(&GameflowPhase::from_lcu(p))))
+}
+
+/// Interroge le client avant une installation. Seule la réponse « pas de
+/// client », arrivée à temps, ou une phase libre l'autorisent : une recherche
+/// trop lente ne prouve pas qu'il n'y a pas de partie.
+pub async fn client_may_be_in_game<F>(
+    discover: impl Future<Output = Option<LcuCredentials>>,
+    phase: impl FnOnce(LcuCredentials) -> F,
+) -> bool
+where
+    F: Future<Output = Option<String>>,
+{
+    let Ok(found) = tokio::time::timeout(PROBE_TIMEOUT, discover).await else {
+        return true;
+    };
+    let Some(creds) = found else {
+        return false;
+    };
+    let answer = tokio::time::timeout(PROBE_TIMEOUT, phase(creds)).await;
+    client_busy(Some(answer.ok().flatten().as_deref()))
 }
 
 fn parts(version: &str) -> Option<(u64, u64, u64)> {
@@ -71,6 +107,20 @@ struct State {
     notified: Option<String>,
 }
 
+/// Écrit à côté puis renomme : interrompue, l'écriture laisse l'ancien
+/// fichier entier.
+fn write_whole(path: &Path, bytes: &[u8]) -> std::io::Result<()> {
+    let mut name = path.file_name().unwrap_or_default().to_os_string();
+    name.push(".tmp");
+    let tmp = path.with_file_name(name);
+    let mut file = std::fs::File::create(&tmp)?;
+    file.write_all(bytes)?;
+    // Sans quoi une coupure peut laisser un fichier vide après le renommage.
+    file.sync_all()?;
+    drop(file);
+    std::fs::rename(&tmp, path)
+}
+
 /// Ce que HPL retient d'un lancement à l'autre, dans son dossier de réglages.
 pub struct UpdateStore {
     dir: PathBuf,
@@ -92,7 +142,7 @@ impl UpdateStore {
 
     fn write(&self, state: &State) -> std::io::Result<()> {
         std::fs::create_dir_all(&self.dir)?;
-        std::fs::write(self.dir.join("state.json"), serde_json::to_vec(state)?)
+        write_whole(&self.dir.join("state.json"), &serde_json::to_vec(state)?)
     }
 
     fn package(&self) -> PathBuf {
@@ -143,7 +193,7 @@ impl UpdateStore {
 
     pub fn save_pending(&self, version: &str, package: &[u8]) -> std::io::Result<()> {
         std::fs::create_dir_all(&self.dir)?;
-        std::fs::write(self.package(), package)?;
+        write_whole(&self.package(), package)?;
         let mut state = self.state();
         state.pending = Some(version.into());
         self.write(&state)
@@ -304,5 +354,81 @@ mod manual_tests {
         assert!(install_blocked(&Idle, true));
         assert!(!install_blocked(&Idle, false));
         assert!(!install_blocked(&Lobby, false));
+    }
+}
+
+#[cfg(test)]
+mod safety_tests {
+    use super::*;
+    use std::future::{pending, ready};
+    use std::time::Duration;
+
+    fn creds() -> Option<LcuCredentials> {
+        Some(LcuCredentials {
+            port: 1,
+            password: "p".into(),
+        })
+    }
+
+    async fn says(phase: &str) -> Option<String> {
+        Some(phase.to_string())
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn a_client_not_found_in_time_counts_as_busy() {
+        let slow = async {
+            tokio::time::sleep(PROBE_TIMEOUT + Duration::from_millis(1)).await;
+            None
+        };
+        assert!(client_may_be_in_game(slow, |_| says("None")).await);
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn only_an_answer_that_there_is_no_client_lets_the_update_go() {
+        let started = tokio::time::Instant::now();
+        assert!(!client_may_be_in_game(ready(None), |_| says("InProgress")).await);
+        assert_eq!(started.elapsed(), Duration::ZERO);
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn a_found_client_is_believed_only_when_it_says_it_is_free() {
+        assert!(!client_may_be_in_game(ready(creds()), |_| says("Lobby")).await);
+        assert!(client_may_be_in_game(ready(creds()), |_| says("InProgress")).await);
+        // Refus de répondre, puis silence.
+        assert!(client_may_be_in_game(ready(creds()), |_| ready(None)).await);
+        assert!(client_may_be_in_game(ready(creds()), |_| pending()).await);
+    }
+
+    #[test]
+    fn a_download_gets_far_longer_than_a_check() {
+        assert_eq!(check_timeout(None), Duration::from_secs(30));
+        let short = Duration::from_secs(4);
+        assert_eq!(check_timeout(Some(short)), short);
+        assert_eq!(DOWNLOAD_TIMEOUT, Duration::from_secs(15 * 60));
+    }
+
+    /// Un dossier à la place du fichier temporaire : l'écriture échoue en route.
+    fn block(dir: &std::path::Path, name: &str) {
+        std::fs::create_dir_all(dir.join("update").join(name)).unwrap();
+    }
+
+    #[test]
+    fn an_interrupted_state_write_leaves_the_old_state_readable() {
+        let tmp = tempfile::tempdir().unwrap();
+        let s = UpdateStore::new(tmp.path().into());
+        s.save_pending("0.60.0", b"setup").unwrap();
+        block(tmp.path(), "state.json.tmp");
+        assert!(s.mark_attempt("0.60.0").is_err());
+        assert_eq!(s.ready("0.59.0"), Some("0.60.0".into()));
+    }
+
+    #[test]
+    fn an_interrupted_download_write_leaves_the_old_package_whole() {
+        let tmp = tempfile::tempdir().unwrap();
+        let s = UpdateStore::new(tmp.path().into());
+        s.save_pending("0.60.0", b"setup").unwrap();
+        block(tmp.path(), "pending.bin.tmp");
+        assert!(s.save_pending("0.61.0", b"newer").is_err());
+        assert_eq!(s.pending_bytes("0.60.0"), Some(b"setup".to_vec()));
     }
 }
