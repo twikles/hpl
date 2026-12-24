@@ -263,7 +263,7 @@ describe("Profil : libellé des écarts", () => {
 
 describe("profil sans joueur cherché", () => {
   it("sans Riot ID, propose les Réglages", async () => {
-    const bridge = fakeBridge(sampleState({ phase: "idle", lcu: "unknown" }));
+    const bridge = fakeBridge(sampleState({ phase: "idle", lcu: "disconnected" }));
     bridge.getMyRiotId.mockResolvedValue(null);
     bridge.listAccounts.mockResolvedValue({ accounts: [], active: null });
     renderApp(bridge, "profile");
