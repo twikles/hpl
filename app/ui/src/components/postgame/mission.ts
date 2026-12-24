@@ -82,15 +82,17 @@ export function mission(history: readonly MatchSummary[], puuid: string, early: 
   return found.sort((a, b) => b.share - a.share)[0] ?? null;
 }
 
-/** La mission qu'avaient laissée les parties d'avant, tenue ou manquée dans celle-ci.
- * Sans les morts avant 10 minutes : elles demandent le serveur. */
+/** La mission annoncée par les parties d'avant, tenue ou manquée dans celle-ci.
+ * Rien si elle n'a pas été montrée, ou si le calcul d'ici en donne une autre :
+ * les morts avant 10 minutes demandent le serveur et n'y sont pas. */
 export function missionVerdict(history: readonly MatchSummary[], puuid: string, match: MatchSummary): { id: MissionId; held: boolean } | null {
   const me = match.participants.find((p) => p.puuid === puuid);
   if (!me || !counts(match)) return null;
   const before = mission(history.filter((m) => m.gameCreation < match.gameCreation), puuid);
   const rule = RULES.find((r) => r.id === before?.id);
-  const value = rule?.value(me, match) ?? null;
-  return rule && value !== null ? { id: rule.id, held: !rule.missed(value) } : null;
+  if (!rule || announcedMission(me, match.gameCreation) !== rule.id) return null;
+  const value = rule.value(me, match);
+  return value !== null ? { id: rule.id, held: !rule.missed(value) } : null;
 }
 
 /** Au-delà, la mission gardée ne dit plus rien de ton jeu. */
@@ -100,31 +102,44 @@ const IDS: readonly string[] = [...RULES.map((r) => r.id), "early"];
 type Owner = { gameName: string; tagLine: string };
 const key = (who: Owner) => `hpl.mission.${who.gameName}#${who.tagLine}`.toLowerCase();
 
-function read(who: Owner): { id?: unknown; at?: unknown } | null {
+/** `id` `null` : plus rien à travailler. */
+type Entry = { id?: unknown; at?: unknown };
+/** La dernière, et celle d'avant : une partie rouverte retrouve ce qui lui avait été annoncé. */
+type Kept = Entry & { prev?: Entry };
+
+function read(who: Owner): Kept | null {
   try {
-    return JSON.parse(localStorage.getItem(key(who)) ?? "null") as { id?: unknown; at?: unknown } | null;
+    return JSON.parse(localStorage.getItem(key(who)) ?? "null") as Kept | null;
   } catch {
     return null;
   }
 }
 
 /** Une liste plus vieille que celle qui a donné la mission gardée ne la change pas. */
-const outdated = (who: Owner, at: number) => {
-  const kept = read(who)?.at;
-  return typeof kept === "number" && kept > at;
-};
+function write(who: Owner, id: MissionId | null, at: number) {
+  const old = read(who);
+  const kept = typeof old?.at === "number" ? old.at : null;
+  if (kept !== null && kept > at) return;
+  const prev = kept === at ? old?.prev : kept !== null ? { id: old?.id, at: kept } : undefined;
+  localStorage.setItem(key(who), JSON.stringify({ id, at, prev }));
+}
 
 /** Gardée sur ce PC seulement ; `at` : la partie la plus récente qui l'a donnée. */
-export function saveMission(who: Owner, id: MissionId, at: number) {
-  if (!outdated(who, at)) localStorage.setItem(key(who), JSON.stringify({ id, at }));
-}
+export const saveMission = (who: Owner, id: MissionId, at: number) => write(who, id, at);
 
-export function forgetMission(who: Owner, at = Infinity) {
-  if (!outdated(who, at)) localStorage.removeItem(key(who));
-}
+export const forgetMission = (who: Owner, at: number) => write(who, null, at);
 
-export function storedMission(who: Owner, now = Date.now()): MissionId | null {
-  const v = read(who);
+/** La mission d'une entrée, si elle n'est pas périmée à la date `now`. */
+function valid(v: Entry | null | undefined, now: number): MissionId | null {
   const fresh = typeof v?.at === "number" && now - v.at <= MISSION_DAYS * 86_400_000;
   return fresh && typeof v?.id === "string" && IDS.includes(v.id) ? (v.id as MissionId) : null;
+}
+
+export const storedMission = (who: Owner, now = Date.now()) => valid(read(who), now);
+
+/** Celle que le joueur avait vue avant la partie commencée à `start`. */
+function announcedMission(who: Owner, start: number) {
+  const kept = read(who);
+  const seen = [kept, kept?.prev].find((v) => typeof v?.at === "number" && v.at < start);
+  return valid(seen, start);
 }
