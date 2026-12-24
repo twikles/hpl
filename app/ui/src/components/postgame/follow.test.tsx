@@ -9,7 +9,7 @@ import type { MatchParticipant } from "../../generated/MatchParticipant";
 import type { MatchSummary } from "../../generated/MatchSummary";
 import { fakeBridge, sampleAccount } from "../../testing";
 import { lensMatch } from "../lens/test-matches";
-import { forgetMission, missionVerdict, saveMission, storedMission } from "./mission";
+import { forgetMission, missionVerdict, saveMission, storedMission, type MissionId } from "./mission";
 import PostGame from "./PostGame";
 
 const DAY = 86_400_000;
@@ -24,10 +24,16 @@ const game = (n: number, deaths: number, over: Partial<MatchSummary> = {}) => {
 /** La n° 0 est la partie montrée ; les dix d'avant ont `before` morts. */
 const history = (now: number, before = 9) => [game(0, now), ...Array.from({ length: 10 }, (_, i) => game(i + 1, before))];
 
+/** La mission annoncée après la partie d'avant (la n° 1). */
+const told = (id: MissionId = "deaths", at = history(3)[1]!.gameCreation) => saveMission(MINE, id, at);
+
 afterEach(() => localStorage.clear());
 
 describe("mission : tenue ou manquée dans la partie montrée", () => {
-  const verdict = (list: MatchSummary[], shown = list[0]!) => missionVerdict(list, ME_PUUID, shown);
+  const verdict = (list: MatchSummary[], shown = list[0]!) => {
+    told();
+    return missionVerdict(list, ME_PUUID, shown);
+  };
 
   it("tenue", () => {
     expect(verdict(history(3))).toEqual({ id: "deaths", held: true });
@@ -58,6 +64,27 @@ describe("mission : tenue ou manquée dans la partie montrée", () => {
     }
   });
 
+  it("jamais annoncée : rien", () => {
+    expect(missionVerdict(history(3), ME_PUUID, history(3)[0]!)).toBeNull();
+  });
+
+  it("une autre mission annoncée, ou celle d'avant 10 minutes : rien", () => {
+    for (const id of ["cs", "early"] as const) {
+      localStorage.clear();
+      told(id);
+      expect(missionVerdict(history(3), ME_PUUID, history(3)[0]!)).toBeNull();
+    }
+  });
+
+  it("annoncée par la partie montrée ou plus tard, ou périmée avant elle : rien", () => {
+    const shown = history(3)[0]!;
+    for (const at of [shown.gameCreation, shown.gameCreation - 15 * DAY]) {
+      localStorage.clear();
+      told("deaths", at);
+      expect(missionVerdict(history(3), ME_PUUID, shown)).toBeNull();
+    }
+  });
+
   it("autre joueur : rien", () => {
     const list = history(3);
     expect(missionVerdict(list, "puuid-autre", list[0]!)).toBeNull();
@@ -70,7 +97,7 @@ describe("mission gardée sur ce PC", () => {
     expect(storedMission(MINE, 1000 + 14 * DAY)).toBe("deaths");
     expect(storedMission(MINE, 1001 + 14 * DAY)).toBeNull();
     expect(storedMission(OTHER, 1000)).toBeNull();
-    forgetMission(MINE);
+    forgetMission(MINE, 1000);
     expect(storedMission(MINE, 1000)).toBeNull();
   });
 
@@ -91,18 +118,40 @@ function recap(list: MatchSummary[], props: { coaching?: boolean; past?: boolean
 }
 
 describe("après-partie", () => {
+  it.each([
+    ["la mission suivante est la même", 8, "manquée"],
+    ["il n'y a plus de mission", 3, "tenue"],
+  ])("la partie rouverte garde sa ligne : %s", (_, deaths, word) => {
+    // Quatre manquées sur dix, dont la plus ancienne : celle-ci tenue, il n'en reste que trois.
+    const list = deaths === 3 ? [game(0, 3), ...Array.from({ length: 10 }, (_, i) => game(i + 1, i < 3 || i === 9 ? 9 : 2))] : history(deaths);
+    told("deaths", list[1]!.gameCreation);
+    recap(list);
+    expect(storedMission(MINE, list[0]!.gameCreation)).toBe(deaths === 3 ? null : "deaths");
+    cleanup();
+    recap(list);
+    expect(screen.getByRole("banner")).toHaveTextContent(`Mission ${word}`);
+  });
+
+  it("sans mission annoncée, pas de ligne", () => {
+    recap(history(3));
+    expect(document.body).not.toHaveTextContent(/Mission (tenue|manquée)/);
+  });
+
   it("la bannière dit si la mission est tenue", () => {
+    told();
     const bridge = recap(history(3));
     expect(screen.getByRole("banner")).toHaveTextContent("Mission tenue : Reste sous 7 morts");
     expect(bridge.getHistory).not.toHaveBeenCalled();
   });
 
   it("ou manquée", () => {
+    told();
     recap(history(8));
     expect(screen.getByRole("banner")).toHaveTextContent("Mission manquée : Reste sous 7 morts");
   });
 
   it("aucune ligne sans mission, ni pendant la partie suivante", () => {
+    told();
     recap(history(3, 2));
     recap(history(3), { coaching: false });
     expect(document.body).not.toHaveTextContent(/Mission (tenue|manquée)/);
