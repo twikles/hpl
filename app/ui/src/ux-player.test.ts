@@ -77,3 +77,10 @@ describe("lisibilité en thème clair", () => {
     expect(plain).not.toContain("light-dark(");
   });
 });
+
+describe("plancher de 11 px de l'accueil", () => {
+  it("ne rabaisse ni le nom du héros ni le titre du rang, plus grands que les autres titres", () => {
+    expect(plain).not.toMatch(/\.dashboard \.dbox h2[\s,{]/);
+    expect(bodies(".dashboard .dbox:not(.dhero, .drank) h2")).toContain("max(11px, 0.93em)");
+  });
+});
