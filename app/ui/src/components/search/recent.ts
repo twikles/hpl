@@ -35,3 +35,12 @@ export function clearRecent(): void {
     // Stockage indisponible : il n'y a alors rien à effacer.
   }
 }
+
+/** « Annuler » après un effacement. */
+export function restoreRecent(list: RiotId[]): void {
+  try {
+    localStorage.setItem(KEY, JSON.stringify(list.slice(0, RECENT_MAX)));
+  } catch {
+    // Stockage indisponible : il n'y avait rien à remettre.
+  }
+}

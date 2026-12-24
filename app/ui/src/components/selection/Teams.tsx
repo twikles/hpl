@@ -1,3 +1,4 @@
+import { tip } from "../../ui/Tips";
 import { useEffect, useState } from "react";
 import { initials, ROLE_LABEL, pct } from "../../format";
 import type { Catalog } from "../../generated/Catalog";
@@ -144,7 +145,7 @@ function Bans({ ids = [], label, cls, catalog }: { ids?: number[]; label: TKey; 
         const id = ids[i];
         const name = id ? championName(catalog, id, "") : "";
         return (
-          <li key={i} className={id ? "sx-ban" : "sx-ban none"} title={name || undefined}>
+          <li key={i} className={id ? "sx-ban" : "sx-ban none"} {...tip(name)}>
             {id ? <GameIcon src={championImage(catalog, id, "")} fallback={<span className="sx-noimg">{initials(name)}</span>} /> : null}
             <span className="sr-only">{id ? t("draft.banned", { name }) : t("draft.noBan")}</span>
           </li>
@@ -165,7 +166,7 @@ export default function Teams({ draft, catalog, entries, loading, axesOf }: Prop
         const name = p.championId ? championName(catalog, p.championId, "") : t("draft.empty");
         return (
           <li key={i} className={!p.me ? undefined : draft.myTurn ? "me turn" : "me"}>
-            <div className={p.championId === 0 ? "sx-card blank" : p.hovering ? "sx-card hovering" : "sx-card"} title={name}>
+            <div className={p.championId === 0 ? "sx-card blank" : p.hovering ? "sx-card hovering" : "sx-card"} {...tip(name)}>
               {p.championId !== 0 && <Art key={p.championId} src={portraitOf(catalog, p.championId, "")} />}
               {p.championId === 0 && <RoleIcon role={p.role} />}
               {entry && (

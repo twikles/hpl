@@ -89,6 +89,7 @@ describe("carte du compte", () => {
     const bridge = setup();
     await userEvent.click(await card());
     await userEvent.click(screen.getByRole("button", { name: "Retirer Lavande#EUW" }));
+    await userEvent.click(screen.getByRole("button", { name: "Retirer" }));
     expect(bridge.removeAccount).toHaveBeenCalledWith("Lavande", "EUW");
     expect(await screen.findByRole("button", { name: /Pivoine/, expanded: true })).toBeInTheDocument();
     // Sa saison n'est plus suivie par le serveur.
@@ -99,6 +100,7 @@ describe("carte du compte", () => {
     setup({ accounts: [sampleAccount("Lavande")], active: { gameName: "Lavande", tagLine: "EUW" } });
     await userEvent.click(await card());
     await userEvent.click(screen.getByRole("button", { name: "Retirer Lavande#EUW" }));
+    await userEvent.click(screen.getByRole("button", { name: "Retirer" }));
     expect(await screen.findByRole("button", { name: /Aucun compte lié/ })).toBeInTheDocument();
     expect(screen.getByText(/Ouvre League of Legends ou saisis un Riot ID/)).toBeInTheDocument();
   });
@@ -109,7 +111,7 @@ describe("carte du compte", () => {
     await userEvent.click(c);
     expect(screen.getByRole("dialog", { name: "Comptes liés" })).toBeInTheDocument();
     await userEvent.keyboard("{Escape}");
-    expect(screen.queryByRole("dialog", { name: "Comptes liés" })).toBeNull();
+    await waitFor(() => expect(screen.queryByRole("dialog", { name: "Comptes liés" })).toBeNull());
     expect(c).toHaveFocus();
   });
 
@@ -147,6 +149,7 @@ describe("Réglages après un retrait", () => {
     });
     await userEvent.click(await card());
     await userEvent.click(screen.getByRole("button", { name: "Retirer Lavande#EUW" }));
+    await userEvent.click(screen.getByRole("button", { name: "Retirer" }));
     await userEvent.click(await screen.findByRole("button", { name: "Enregistrer le Riot ID" }));
     expect(bridge.setSettings).toHaveBeenCalledWith(expect.objectContaining({ myRiotId: "" }));
   });
@@ -161,14 +164,14 @@ describe("boîte de dialogue des comptes", () => {
     await userEvent.click(await card());
     expect(screen.getByRole("dialog", { name: "Comptes liés" })).toBeInTheDocument();
     await userEvent.click(document.body);
-    expect(screen.queryByRole("dialog", { name: "Comptes liés" })).toBeNull();
+    await waitFor(() => expect(screen.queryByRole("dialog", { name: "Comptes liés" })).toBeNull());
   });
 
   it("choisir un compte ferme la boîte et rend le focus à la carte", async () => {
     setup();
     await userEvent.click(await card());
     await userEvent.click(within(screen.getByRole("dialog", { name: "Comptes liés" })).getByRole("button", { name: "Pivoine#EUW" }));
-    expect(screen.queryByRole("dialog", { name: "Comptes liés" })).toBeNull();
+    await waitFor(() => expect(screen.queryByRole("dialog", { name: "Comptes liés" })).toBeNull());
     expect(await screen.findByRole("button", { name: /Pivoine/, expanded: false })).toHaveFocus();
   });
 });
@@ -273,6 +276,7 @@ describe("Réglages et retrait d'un compte non actif", () => {
     });
     await userEvent.click(await card());
     await userEvent.click(screen.getByRole("button", { name: "Retirer Pivoine#EUW" }));
+    await userEvent.click(screen.getByRole("button", { name: "Retirer" }));
     await userEvent.click(screen.getByRole("button", { name: "Enregistrer le Riot ID" }));
     expect(bridge.setSettings).toHaveBeenCalledWith(expect.objectContaining({ myRiotId: "" }));
   });
@@ -286,6 +290,7 @@ describe("cache du rang", () => {
     expect(readRankCache(lavande, "puuid-me")?.entry?.tier).toBe("EMERALD");
     expect(localStorage.getItem("hpl.rank.puuid-me")).not.toBeNull();
     await userEvent.click(screen.getByRole("button", { name: "Retirer Lavande#EUW" }));
+    await userEvent.click(screen.getByRole("button", { name: "Retirer" }));
     expect(bridge.removeAccount).toHaveBeenCalled();
     expect(localStorage.getItem("hpl.rank.puuid-me")).toBeNull();
     expect(readRankCache(lavande)).toBeNull();

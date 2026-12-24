@@ -1,3 +1,4 @@
+import { tip } from "../../ui/Tips";
 import { Fragment, useRef, useState, type KeyboardEvent } from "react";
 import { t, type TKey } from "../../i18n";
 import type { Catalog } from "../../generated/Catalog";
@@ -72,7 +73,7 @@ export default function Sidebar({ tab, onTab, catalog = null, onProfile, onLens,
               className="nav-item"
               aria-current={tab === def.id || parentOf(tab) === def.id ? "page" : undefined}
               aria-label={tabLabel(def.labelKey)}
-              title={tabLabel(def.labelKey)}
+              {...tip(tabLabel(def.labelKey))}
               onClick={() => onTab(def.id)}
             >
               <span className="nav-icon" aria-hidden="true">
@@ -88,7 +89,7 @@ export default function Sidebar({ tab, onTab, catalog = null, onProfile, onLens,
                 className="nav-sub"
                 aria-label={t("nav.openProfile", { name: `${me.gameName}#${me.tagLine}` })}
                 aria-current={onMyProfile ? "page" : undefined}
-                title={`${me.gameName}#${me.tagLine}`}
+                {...tip(`${me.gameName}#${me.tagLine}`)}
                 onClick={() => onProfile?.(me)}
               >
                 <span className="nav-elbow" aria-hidden="true" />
@@ -100,7 +101,7 @@ export default function Sidebar({ tab, onTab, catalog = null, onProfile, onLens,
               </button>
             )}
             {def.id === "home" && me && (
-              <button type="button" className="nav-sub nav-lens" aria-label={t("nav.openLens")} title={t("nav.openLens")} onClick={() => onLens?.(me)}>
+              <button type="button" className="nav-sub nav-lens" aria-label={t("nav.openLens")} {...tip(t("nav.openLens"))} onClick={() => onLens?.(me)}>
                 <span className="nav-sub-name">{t("profile.tab.lens")}</span>
               </button>
             )}

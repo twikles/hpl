@@ -110,7 +110,7 @@ describe("quoi de neuf", () => {
     expect(within(box).getByRole("heading", { name: `Version ${latest}` })).toBeInTheDocument();
     expect(within(box).getAllByRole("listitem").length).toBeGreaterThan(0);
     await click("Compris");
-    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
     expect(localStorage.getItem(SEEN)).toBe(latest);
   });
 
@@ -152,7 +152,7 @@ describe("quoi de neuf", () => {
     setup();
     await news();
     await userEvent.keyboard("{Escape}");
-    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
     expect(localStorage.getItem(SEEN)).toBe(latest);
   });
 });

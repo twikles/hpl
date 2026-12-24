@@ -3,6 +3,9 @@ import { useBridge } from "../../bridge";
 import type { LcuState } from "../../generated/LcuState";
 import { t, type TKey } from "../../i18n";
 import { watchWindow } from "../../window-visible";
+import { useDismiss } from "../../ui/dismiss";
+import { leaving, usePresence } from "../../ui/presence";
+import { tip } from "../../ui/Tips";
 import ReportDialog from "./ReportDialog";
 
 /** Une lecture légère (cache du serveur), seulement fenêtre affichée. */
@@ -35,7 +38,10 @@ export default function StatusButton({ lcu, onSettings }: Props) {
   const [server, setServer] = useState<Server>("checking");
   const [open, setOpen] = useState(false);
   const [reporting, setReporting] = useState(false);
-  const root = useRef<HTMLDivElement>(null);
+  const toggle = useRef<HTMLButtonElement>(null);
+  const box = useRef<HTMLDivElement>(null);
+  const panel = usePresence(open);
+  const report = usePresence(reporting);
   // Une réponse plus ancienne que la dernière demande est ignorée.
   const asked = useRef(0);
 
@@ -58,30 +64,20 @@ export default function StatusButton({ lcu, onSettings }: Props) {
     };
   }, [bridge, check]);
 
-  useEffect(() => {
-    if (!open) return;
-    const close = (e: Event) => {
-      if (e instanceof KeyboardEvent ? e.key === "Escape" : !root.current?.contains(e.target as Node)) setOpen(false);
-    };
-    document.addEventListener("keydown", close);
-    document.addEventListener("pointerdown", close);
-    return () => {
-      document.removeEventListener("keydown", close);
-      document.removeEventListener("pointerdown", close);
-    };
-  }, [open]);
+  useDismiss(open, [toggle, box], () => setOpen(false));
 
   const problem = server === "ok" || server === "checking" ? null : PROBLEMS[server];
   const league = lcu === undefined ? null : lcu !== "disconnected";
   const summary = problem ? t(problem.short) : server === "checking" ? t("status.checking") : t("status.ok");
 
   return (
-    <div className="hstat" ref={root}>
+    <div className="hstat">
       <button
+        ref={toggle}
         type="button"
         className={problem ? "hstat-btn bad" : "hstat-btn"}
         aria-label={t("status.button", { summary })}
-        title={t("status.button", { summary })}
+        {...tip(t("status.button", { summary }))}
         aria-expanded={open}
         onClick={() => {
           if (!open) check();
@@ -91,8 +87,8 @@ export default function StatusButton({ lcu, onSettings }: Props) {
         <span className={server === "ok" ? "hstat-dot ok" : "hstat-dot"} aria-hidden="true" />
         {problem && <span role="status">{t(problem.short)}</span>}
       </button>
-      {open && (
-        <div className="hstat-panel" role="dialog" aria-label={t("status.title")}>
+      {panel.shown && (
+        <div ref={box} className={panel.closing ? "hstat-panel ui-closing" : "hstat-panel"} role="dialog" aria-label={t("status.title")} {...leaving(panel.closing)}>
           <h2>{t("status.server")}</h2>
           <p>{problem ? t(problem.long) : server === "checking" ? t("status.checking") : t("status.serverOk")}</p>
           {problem && (
@@ -118,6 +114,8 @@ export default function StatusButton({ lcu, onSettings }: Props) {
             type="button"
             className="st-btn hstat-report"
             onClick={() => {
+              // Le rapport rendra le focus ici : ce bouton-ci disparaît avec le panneau.
+              toggle.current?.focus();
               setOpen(false);
               setReporting(true);
             }}
@@ -126,7 +124,7 @@ export default function StatusButton({ lcu, onSettings }: Props) {
           </button>
         </div>
       )}
-      {reporting && <ReportDialog onClose={() => setReporting(false)} />}
+      {report.shown && <ReportDialog closing={report.closing} onClose={() => setReporting(false)} />}
     </div>
   );
 }
