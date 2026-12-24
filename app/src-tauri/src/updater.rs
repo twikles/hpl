@@ -6,7 +6,10 @@
 //! Tout échec (hors ligne, GitHub indisponible…) est journalisé et reste
 //! silencieux : une vérification ne doit jamais bloquer ni faire planter HPL.
 
-use hpl_lcu::update::{busy, check_due, client_busy, install_blocked, UpdateStore};
+use hpl_lcu::update::{
+    busy, check_due, check_timeout, client_may_be_in_game, install_blocked, UpdateStore,
+    DOWNLOAD_TIMEOUT,
+};
 use hpl_lcu::{discover_credentials, ensure_crypto_provider, LcuClient};
 use hpl_shared::{Language, NativeText, UpdateMode};
 use serde::Serialize;
@@ -107,13 +110,17 @@ async fn fetch(
     // Remplace le nettoyage du plugin, fait avant de savoir si l'installateur
     // démarre : en cas d'échec, fenêtre et icône auraient disparu.
     let handle = app.clone();
-    let mut builder = app
+    let builder = app
         .updater_builder()
-        .on_before_exit(move || crate::recording::shutdown(&handle));
-    if let Some(timeout) = timeout {
-        builder = builder.timeout(timeout);
+        .on_before_exit(move || crate::recording::shutdown(&handle))
+        .timeout(check_timeout(timeout));
+    let mut found = builder.build()?.check().await?;
+    // Le greffon applique aussi le délai de la vérification au téléchargement :
+    // sans ceci, un installateur long à venir échouerait à chaque fois.
+    if let Some(update) = &mut found {
+        update.timeout = Some(DOWNLOAD_TIMEOUT);
     }
-    builder.build()?.check().await
+    Ok(found)
 }
 
 fn store(app: &AppHandle) -> UpdateStore {
@@ -131,18 +138,15 @@ fn update_mode(app: &AppHandle) -> UpdateMode {
 }
 
 /// Au lancement, l'orchestrateur n'a pas encore lu le client : on le demande
-/// directement. Client fermé : pas de partie ; client muet : on attend.
+/// directement. Client fermé : pas de partie ; client lent ou muet : on attend.
 async fn game_running() -> bool {
     ensure_crypto_provider();
-    let limit = Duration::from_secs(2);
-    let Ok(Some(creds)) = tokio::time::timeout(limit, discover_credentials()).await else {
-        return false;
-    };
-    let client = LcuClient::new(&creds);
-    let request = client.get::<String>(hpl_lcu::gameflow::PHASE_PATH);
-    let phase = tokio::time::timeout(limit, request).await;
-    let phase = phase.ok().and_then(Result::ok);
-    client_busy(Some(phase.as_deref()))
+    client_may_be_in_game(discover_credentials(), |creds| async move {
+        let client = LcuClient::new(&creds);
+        let phase = client.get::<String>(hpl_lcu::gameflow::PHASE_PATH).await;
+        phase.ok()
+    })
+    .await
 }
 
 fn set_found(app: &AppHandle, info: Option<UpdateInfo>) {
