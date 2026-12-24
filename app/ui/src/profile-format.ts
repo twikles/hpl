@@ -109,8 +109,9 @@ export const queueName = (id: number): string => QUEUES[id] ?? t("queue.game");
 
 /** `1835` → `30:35`. */
 export function duration(s: number): string {
-  const m = Math.floor(s / 60);
-  return `${m}:${String(s % 60).padStart(2, "0")}`;
+  const whole = Math.floor(s);
+  const m = Math.floor(whole / 60);
+  return `${m}:${String(whole % 60).padStart(2, "0")}`;
 }
 
 const dayYearFmt = dateFormat({ day: "numeric", month: "short", year: "numeric" });
