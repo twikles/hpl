@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { cluster, group, inventory, layout, lastMinute, minuteAt, spread } from "./replay";
+import { cluster, endOf, group, inventory, layout, lastMinute, minuteAt, spread } from "./replay";
 
 const apart = (points: { x: number; y: number }[], sizes: number[]) => {
   for (let i = 0; i < points.length; i += 1) {
@@ -53,6 +53,15 @@ describe("barre de temps", () => {
 describe("instant choisi", () => {
   it("prend la minute la plus proche, bornée à la partie", () => {
     expect([minuteAt(370_000, 29), minuteAt(-5, 29), minuteAt(9_000_000, 29)]).toEqual([6, 0, 28]);
+  });
+
+  it("la dernière image est à la fin réelle de la partie, pas une minute plus loin", () => {
+    expect([endOf(29, 1650), endOf(29, 2000), minuteAt(1_650_000, 29, 1_650_000), minuteAt(1_600_000, 29, 1_650_000)]).toEqual([1_650_000, 1_680_000, 28, 27]);
+  });
+
+  it("ignore les consommables et ne garde qu'un bijou", () => {
+    const events = [3340, 2003, 2055, 1001, 3364].map((itemId, i) => ({ atMs: i, itemId, sold: false }));
+    expect(inventory(events, 10, {})).toEqual([1001, 3364]);
   });
 
   it("garde les événements de la dernière minute, instant compris", () => {

@@ -27,6 +27,7 @@ interface Props {
   catalog: Catalog | null;
   events: TimelineEvents;
   minutes: number;
+  end: number;
   atMs: number;
   moment: Moment | undefined;
   layer: Layer;
@@ -61,9 +62,9 @@ export function Legend({ layer }: { layer: Layer }) {
   );
 }
 
-export default function ReplayMap({ match, catalog, events, minutes, atMs, moment, layer, me, followed, onFollow }: Props) {
+export default function ReplayMap({ match, catalog, events, minutes, end, atMs, moment, layer, me, followed, onFollow }: Props) {
   const team = match.participants[me]!.teamId;
-  const minute = minuteAt(atMs, minutes);
+  const minute = minuteAt(atMs, minutes, end);
   const name = (i: number) => champOf(match.participants[i]!, catalog);
   const known = (i: number, m: number): Point | null => {
     const p = events.positions[i]?.[m];

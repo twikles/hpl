@@ -161,7 +161,7 @@ describe("détail d'une partie : équipement et statistiques complètes", () => 
     await userEvent.click(screen.getByRole("tab", { name: "Détails" }));
     expect(Number(screen.getByText(/\d+ stats/).textContent!.split(" ")[0])).toBeGreaterThanOrEqual(53);
     const table = screen.getByRole("table", { name: "Toutes les stats" });
-    for (const name of ["Plus longue série", "Plus d’éliminations enchaînées"]) expect(within(table).getByRole("rowheader", { name })).toBeInTheDocument();
+    for (const name of ["Plus longue série", "Plus gros enchaînement"]) expect(within(table).getByRole("rowheader", { name })).toBeInTheDocument();
   });
 
   it("met des tirets quand la partie n'a pas ces chiffres", async () => {

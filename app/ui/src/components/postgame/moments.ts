@@ -64,7 +64,7 @@ export interface Moment {
 
 const WARD_WINDOW_MS = 90_000;
 /** Avant, personne n'a encore à poser de balise. */
-const FIRST_WARD_MS = 120_000;
+export const FIRST_WARD_MS = 120_000;
 const FIGHT_GAP_MS = 20_000;
 const AROUND_MS = 30_000;
 const APART_MS = 90_000;
@@ -125,7 +125,8 @@ function blindDeaths(ctx: Ctx): Moment[] {
 function duels(ctx: Ctx): Moment[] {
   return ctx.events.kills.flatMap((k) => {
     if (k.killer !== ctx.me || k.assists.length > 0 || k.victim !== ctx.foe) return [];
-    const m = minuteOf(k.atMs);
+    // L'image d'avant : la suivante compte déjà l'or de l'élimination.
+    const m = Math.floor(k.atMs / 60_000);
     const [mine, theirs] = [ctx.data.gold?.[ctx.me]?.[m], ctx.data.gold?.[k.victim]?.[m]];
     const goldAhead = mine === undefined || theirs === undefined ? null : mine - theirs;
     return [{ ...base(ctx, "duelWon", true, k.atMs, k.x, k.y, [ctx.me, k.victim]), victim: k.victim, goldAhead }];
