@@ -45,7 +45,7 @@ export default function ReportDialog({ closing, onClose }: { closing?: boolean; 
   });
 
   return (
-    <Modal label={t("report.title")} labelledBy="report-title" closing={closing} onClose={onClose} initialFocus={field} className="report" veilClassName="report-veil">
+    <Modal label={t("report.title")} labelledBy="report-title" closing={closing} onClose={onClose} dismissOnVeil={false} initialFocus={field} className="report" veilClassName="report-veil">
         <header>
           <h2 id="report-title">{t("report.title")}</h2>
           <button type="button" className="st-btn" aria-label={t("report.close")} onClick={onClose}>

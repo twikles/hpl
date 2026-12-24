@@ -10,7 +10,7 @@ import { t } from "../../i18n";
 import { parseRiotId, profileIconUrl, rankLabel } from "../../profile-format";
 import GameIcon from "../GameIcon";
 import Icon from "../Icon";
-import { useAction } from "../../ui/action";
+import { useKeyedAction } from "../../ui/action";
 import { useDismiss } from "../../ui/dismiss";
 import { DIALOG_KEYS } from "../../ui/keys";
 import { leaving, usePresence } from "../../ui/presence";
@@ -140,12 +140,9 @@ export default function AccountCard({ catalog }: { catalog: Catalog | null }) {
   const toggle = useRef<HTMLButtonElement>(null);
   const open = accounts?.pickerOpen ?? false;
   const pop = usePresence(open);
-  const [removing, setRemoving] = useState("");
-  const removal = useAction(async (id: RiotId) => accounts?.remove(id));
-  const adding = useAction(async (id: RiotId) => {
-    if (await accounts?.add(id)) setDraft("");
-  });
-  const switching = useAction(async (id: RiotId) => accounts?.switchTo(id));
+  const removal = useKeyedAction();
+  const adding = useKeyedAction();
+  const switching = useKeyedAction();
 
   useEffect(() => {
     if (open) box.current?.querySelector<HTMLElement>("button, input")?.focus();
@@ -184,7 +181,10 @@ export default function AccountCard({ catalog }: { catalog: Catalog | null }) {
     e.preventDefault();
     const id = parseRiotId(draft);
     setInvalid(id === null);
-    if (id) adding.run(id);
+    if (id)
+      adding.run(`${id.gameName}#${id.tagLine}`, async () => {
+        if (await accounts.add(id)) setDraft("");
+      });
   };
 
   const account = active.account;
@@ -225,16 +225,15 @@ export default function AccountCard({ catalog }: { catalog: Catalog | null }) {
                   account={a}
                   catalog={catalog}
                   current={active.account === a}
-                  busy={removal.busy && removing === a.puuid}
+                  busy={removal.busy(a.puuid)}
                   onPick={() => {
-                    switching.run(a.riotId);
+                    switching.run(a.puuid, () => accounts.switchTo(a.riotId));
                     close();
                   }}
                   onRemove={() => {
-                    setRemoving(a.puuid);
                     // La ligne va partir : le focus reste dans la liste.
                     box.current?.querySelector<HTMLElement>("input")?.focus();
-                    removal.run(a.riotId);
+                    removal.run(a.puuid, () => accounts.remove(a.riotId));
                   }}
                 />
               ))}
@@ -255,7 +254,7 @@ export default function AccountCard({ catalog }: { catalog: Catalog | null }) {
                 setInvalid(false);
               }}
             />
-            <button type="submit" className="seg" aria-busy={adding.busy || undefined}>
+            <button type="submit" className="seg" aria-busy={adding.any || undefined}>
               {t("account.addButton")}
             </button>
             {(invalid || accounts.error) && (

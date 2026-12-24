@@ -5,20 +5,15 @@ import { t } from "../../i18n";
 import { initials } from "../../format";
 import { profileIconUrl } from "../../profile-format";
 import GameIcon from "../GameIcon";
-import { useAction } from "../../ui/action";
+import { useKeyedAction } from "../../ui/action";
 
 /** Comptes connus sur cette machine : en choisir un, ou le dissocier après confirmation. */
 export default function AccountsList({ catalog }: { catalog: Catalog | null }) {
   const accounts = useAccounts();
   const [leaving, setLeaving] = useState<string | null>(null);
   const list = accounts?.state?.accounts ?? [];
-  // Une seule écriture à la fois ; `working` dit sur quelle ligne.
-  const [working, setWorking] = useState("");
-  const change = useAction(async (run: () => Promise<unknown>) => run());
-  const start = (name: string, run: () => Promise<unknown>) => {
-    setWorking(name);
-    change.run(run);
-  };
+  // Une écriture à la fois par compte et par geste.
+  const change = useKeyedAction();
   // Le focus va sur « Annuler » à la question, puis revient au bouton « Dissocier ».
   const root = useRef<HTMLUListElement>(null);
   const cancel = useRef<HTMLButtonElement>(null);
@@ -51,7 +46,10 @@ export default function AccountsList({ catalog }: { catalog: Catalog | null }) {
                   className="st-btn danger"
                   onClick={() => {
                     setLeaving(null);
-                    start(name, () => accounts.remove(a.riotId));
+                    // La ligne va partir : le focus passe à un autre compte.
+                    const next = list.find((other) => other !== a);
+                    if (next) back.current = `${next.riotId.gameName}#${next.riotId.tagLine}`;
+                    change.run(`remove:${name}`, () => accounts.remove(a.riotId));
                   }}
                 >
                   {t("settings.confirm")}
@@ -73,11 +71,11 @@ export default function AccountsList({ catalog }: { catalog: Catalog | null }) {
                 {current ? (
                   <span className="st-tag">{t("settings.activeAccount")}</span>
                 ) : (
-                  <button type="button" className="st-btn" aria-label={t("settings.useAccount", { name })} aria-busy={(change.busy && working === name) || undefined} onClick={() => start(name, () => accounts.switchTo(a.riotId))}>
+                  <button type="button" className="st-btn" aria-label={t("settings.useAccount", { name })} aria-busy={change.busy(`use:${name}`) || undefined} onClick={() => change.run(`use:${name}`, () => accounts.switchTo(a.riotId))}>
                     {t("settings.use")}
                   </button>
                 )}
-                <button type="button" className="st-btn" aria-label={t("settings.unlinkAccount", { name })} data-unlink={name} aria-busy={(change.busy && working === name && current) || undefined} onClick={() => setLeaving(name)}>
+                <button type="button" className="st-btn" aria-label={t("settings.unlinkAccount", { name })} data-unlink={name} aria-busy={change.busy(`remove:${name}`) || undefined} onClick={() => setLeaving(name)}>
                   {t("settings.unlink")}
                 </button>
               </>

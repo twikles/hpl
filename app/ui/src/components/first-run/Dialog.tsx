@@ -1,6 +1,5 @@
 import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import Modal from "../../ui/Modal";
-import { DIALOG_KEYS } from "../../ui/keys";
 import { animated, CLOSE_MS } from "../../ui/presence";
 
 /** Ces fenêtres sont retirées par leur parent : la sortie se joue avant de le prévenir. */
@@ -32,14 +31,10 @@ export default function Dialog({ title, closing = false, onDismiss, children }: 
       label={title}
       labelledBy={titleId}
       closing={closing}
-      onClose={() => {}}
+      onClose={onDismiss}
+      dismissOnVeil={false}
       className="fr-box"
       veilClassName="fr-veil"
-      onKeyDown={(e) => {
-        if (DIALOG_KEYS[e.key] !== "close" || e.defaultPrevented) return;
-        e.preventDefault();
-        onDismiss();
-      }}
     >
       <h2 id={titleId} ref={heading}>
         {title}
