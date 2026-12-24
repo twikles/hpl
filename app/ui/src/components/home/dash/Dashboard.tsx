@@ -4,6 +4,7 @@ import { useAccounts, useActiveAccount } from "../../../account";
 import { useBridge } from "../../../bridge";
 import { QUEUE_IDS, QUEUE_KEYS, useFilters, type QueueKey } from "../../../filters";
 import { ROLE_LABEL } from "../../../format";
+import { useFadeOnChange } from "../../../motion";
 import type { Catalog } from "../../../generated/Catalog";
 import type { PlayerProfile } from "../../../generated/PlayerProfile";
 import type { RiotId } from "../../../generated/RiotId";
@@ -113,6 +114,10 @@ export default function Dashboard({ profile, catalog, source, meta, onNavigate, 
   const main = data.champions.top[0] ?? profile.topChampions[0];
   const region = regionLabel(account?.region);
   const year = seasonYear(season.stats?.import.seasonStart);
+  // Période, file ou poste changés : les chiffres reviennent en fondu, les images restent.
+  const filtered = `${queue}:${role}:${!!shown}`;
+  const tilesFade = useFadeOnChange<HTMLElement>(filtered, ".dtiles");
+  const sideFade = useFadeOnChange<HTMLDivElement>(filtered);
   return (
     <>
       <DashTop>
@@ -141,7 +146,7 @@ export default function Dashboard({ profile, catalog, source, meta, onNavigate, 
       </DashTop>
       <div className="dash-grid">
         <div className="dash-left">
-          <section className="dbox dhero" aria-label={t("profile.player")}>
+          <section ref={tilesFade} className="dbox dhero" aria-label={t("profile.player")}>
             {main && <Art className="dbox-art" src={centeredOf(catalog, main.championId, championName(null, main.championId, main.championName))} />}
             <div className="dhero-id">
               <span className="dhero-av">
@@ -206,7 +211,7 @@ export default function Dashboard({ profile, catalog, source, meta, onNavigate, 
             <StrongTile loading={history.status === "loading"} point={data.strong} />
           </div>
         </div>
-        <div className="dash-right" style={rightRows(ready ? Math.min(6, data.matches.length) : 6)}>
+        <div ref={sideFade} className="dash-right" style={rightRows(ready ? Math.min(6, data.matches.length) : 6)}>
           <DashRank
             profile={profile}
             flex={queue === "flex"}
