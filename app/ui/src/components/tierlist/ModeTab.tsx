@@ -41,7 +41,8 @@ export default function ModeTab({ mode, role, query, catalog, onChampion, onClea
   const [sort, setSort] = useState<{ key: Key; dir: 1 | -1 } | null>(null);
   const kept = useKept(load.status === "ready" ? { data: load.data, role } : undefined, load.status === "loading");
   if (load.status === "failed") return <ModeFailure err={load.err} onRetry={retry} />;
-  if (!kept) {
+  // Un « pas encore de données » ne vaut que pour la demande qui l'a donné.
+  if (!kept || (load.status === "loading" && kept.data.champions.length === 0)) {
     return (
       <p className="apex-note" role="status">
         {t("common.loading")}

@@ -10,8 +10,8 @@ tr.is-clickable { cursor: pointer; }
 
 /* Changement de filtre : l'ancien résultat reste, grisé. Le délai évite un clignotement
    quand la réponse arrive tout de suite. */
-:is(.tl-box, .apex-box, .studio-box, .lad-list, .cp-band, .lad-podium, div)[aria-busy] { transition: opacity var(--d-fast) ease-out var(--d-fast); }
-:is(.tl-box, .apex-box, .studio-box, .lad-list, .cp-band, div)[aria-busy="true"], .ladder:has(.lad-list[aria-busy="true"]) .lad-podium { opacity: 0.55; }
+:is(.tl-box, .apex-box, .studio-box, .lad-list, .cp-band, .lad-podium, .kept)[aria-busy] { transition: opacity var(--d-fast) ease-out var(--d-fast); }
+:is(.tl-box, .apex-box, .studio-box, .lad-list, .cp-band, .kept)[aria-busy="true"], .ladder:has(.lad-list[aria-busy="true"]) .lad-podium { opacity: 0.55; }
 
 /* Recherche d'adversaire : même entrée que les autres panneaux. */
 .cp-finder { animation: rise var(--d-open) var(--ease) backwards; }

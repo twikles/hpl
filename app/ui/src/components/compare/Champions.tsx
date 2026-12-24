@@ -1,5 +1,5 @@
 import { usePresence } from "../../ui/presence";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { useBridge } from "../../bridge";
 import { count, initials, pct, ROLE_LABEL } from "../../format";
 import type { Bracket } from "../../generated/Bracket";
@@ -58,6 +58,7 @@ export default function Champions({ catalog, bracket, bracketMax, picks, onPicks
   const [picking, setPicking] = useState<0 | 1 | null>(null);
   const [attempt, setAttempt] = useState(0);
   const picker = usePresence(picking);
+  const faces = useRef<(HTMLButtonElement | null)[]>([]);
   const tier = chosen ?? bracket;
   const max = chosen ? null : bracketMax;
   const [a, b] = picks;
@@ -144,7 +145,7 @@ export default function Champions({ catalog, bracket, bracketMax, picks, onPicks
           const role = roleOf(pick);
           return (
             <div key={i} className="card cmp-pick">
-              <button type="button" className="cmp-face" aria-label={t("compare.champion.button", { slot: SLOTS[i]!, name: pick ? names[i]! : t("compare.champion.none") })} onClick={() => setPicking(i as 0 | 1)}>
+              <button ref={(el) => (faces.current[i] = el)} type="button" className="cmp-face" aria-label={t("compare.champion.button", { slot: SLOTS[i]!, name: pick ? names[i]! : t("compare.champion.none") })} onClick={() => setPicking(i as 0 | 1)}>
                 <span aria-hidden="true">{pick ? <GameIcon src={championImage(catalog, pick.id, "")} fallback={initials(names[i]!)} /> : "+"}</span>
                 <strong>{names[i]}</strong>
               </button>
@@ -220,6 +221,8 @@ export default function Champions({ catalog, bracket, bracketMax, picks, onPicks
           onClose={() => setPicking(null)}
           onPick={(id) => {
             onPicks(picks.map((p, k) => (k === picker.shown ? { id, role: null } : p)) as Picks);
+            // Le bouton du bloc vide disparaît : le focus va à la case remplie.
+            faces.current[picker.shown!]?.focus();
             setPicking(null);
           }}
         />

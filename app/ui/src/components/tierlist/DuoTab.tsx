@@ -50,7 +50,9 @@ export default function DuoTab({ tier, max, patch, catalog, onChampion }: Props)
     };
   }, [bridge, first, second, tier, max, patch, tick]);
 
-  const shown = useKept(data, data === undefined);
+  // Seul un tableau rempli reste pendant la demande suivante : un « vide » ou une panne ne vaut que pour la sienne.
+  const kept = useKept(data?.pairs.length ? data : undefined, data === undefined);
+  const shown = data === undefined ? kept : data;
   const busy = data === undefined && shown !== undefined;
 
   const select = (label: string, value: Role, other: Role, onChange: (r: Role) => void) => (

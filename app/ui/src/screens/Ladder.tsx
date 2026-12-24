@@ -193,7 +193,7 @@ export default function Ladder({ catalog, onSearch, onNavigate, onSettings, ladd
                 </button>
               </div>
             </EmptyBox>
-          ) : !data ? (
+          ) : !data || (busy && isEmpty) ? (
             <LadderSkeleton label={t("ladder.loading")} bar={!roles} />
           ) : isEmpty ? (
             <EmptyBox>

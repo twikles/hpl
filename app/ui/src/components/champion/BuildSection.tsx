@@ -105,6 +105,7 @@ export default function BuildSection({ stats, catalog, onImport, kit = [], slots
                 <li key={key} {...tip(ability?.name)}>
                   {ability && <img src={ability.image} alt="" width="28" height="28" />}
                   <strong>{key}</strong>
+                  {ability && <span className="sr-only">{ability.name}</span>}
                 </li>
               );
             })}
