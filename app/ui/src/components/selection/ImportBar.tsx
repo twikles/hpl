@@ -45,12 +45,14 @@ interface Props {
   last: LastImport | null;
   /** Import impossible : pas encore de stats. */
   blocked: boolean;
+  /** Build affiché mais pas encore importable : bouton inactif, sans texte. */
+  waiting?: boolean;
   importing: boolean;
   failed: boolean;
   onImport(): void;
 }
 
-export default function ImportBar({ last, blocked, importing, failed, onImport }: Props) {
+export default function ImportBar({ last, blocked, waiting, importing, failed, onImport }: Props) {
   const fresh = useFreshImport(last);
   return (
     <div className="sx-import">
@@ -59,7 +61,7 @@ export default function ImportBar({ last, blocked, importing, failed, onImport }
         <button
           type="button"
           className={`import${importing ? " busy" : ""}${fresh ? ` fresh-${fresh}` : ""}`}
-          disabled={blocked || importing}
+          disabled={blocked || waiting || importing}
           aria-busy={importing || undefined}
           aria-describedby={blocked ? "import-blocked" : undefined}
           onClick={onImport}

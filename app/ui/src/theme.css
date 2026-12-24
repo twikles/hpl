@@ -2244,6 +2244,7 @@ button.gd-name:hover { color: var(--acc); }
 .sx-counters.locked h3 { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 .sx-runes-head { display: flex; flex-wrap: wrap; align-items: center; gap: 4px calc(10 * var(--d)); }
 .sx-runes-head small { color: var(--muted); font-size: 11px; }
+.sx-cached { display: inline-grid; place-items: center; width: 24px; height: 24px; color: var(--muted); border-radius: 50%; }
 .sx-runes-head .sx-import { flex: 1 1 auto; justify-content: flex-end; }
 .sx-runes-head .sx-import .last { flex: 0 1 auto; min-height: 0; }
 .sx-shards { display: flex; flex-direction: column; align-items: center; gap: calc(6 * var(--d)); margin-top: calc(8 * var(--d)); }
