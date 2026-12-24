@@ -9,6 +9,8 @@ import type { Tier } from "./Tier";
  */
 export type DuoResponse = { patch: string, bracket: Bracket, bracketMax: Tier | null, first: Role, second: Role, 
 /**
- * Les paires avec assez de parties, de la meilleure synergie à la moins bonne.
+ * Les paires avec assez de parties, de la meilleure synergie à la moins
+ * bonne ; pour l'ordre seulement, une synergie vue sur peu de parties
+ * compte moins.
  */
 pairs: Array<DuoPair>, };
