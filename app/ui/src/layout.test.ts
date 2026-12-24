@@ -124,9 +124,10 @@ describe("duo table", () => {
 });
 
 describe("champion page", () => {
-  it("draws the tier badge as the shield of the tier list, everywhere", () => {
-    expect(rules(".tl-grade")).toContain("polygon(0 0, 100% 0, 100% 64%, 50% 100%, 0 64%)");
-    expect(rules(".tl-grade")).not.toContain("50% 0, 100% 24%");
+  it("shows the tier as a bare coloured letter, everywhere", () => {
+    expect(rules(".tl-grade")).not.toContain("clip-path");
+    expect(rules(".tl-grade")).not.toContain("background");
+    expect(css).toContain(":is(.tl-grade, .sx-grade).g-s { color: #c4a6ff; }");
   });
 });
 
