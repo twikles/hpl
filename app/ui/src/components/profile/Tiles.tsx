@@ -57,8 +57,10 @@ function TileCard({ id, tile }: { id: MetricId; tile: Tile | undefined }) {
   const label = t(LABEL[id]);
   const d = tile?.delta ?? null;
   // Un écart arrondi à zéro n'est ni une hausse ni une baisse.
-  const shown = d === null ? null : f.delta(d);
-  const flat = shown === null || !/[1-9]/.test(shown);
+  const written = d === null ? null : f.delta(d);
+  const flat = written === null || !/[1-9]/.test(written);
+  // Et ne porte aucun signe : « −0,0 » annoncerait une baisse.
+  const shown = written !== null && flat ? f.delta(0) : written;
   return (
     <li className="dtile">
       <span className="dtile-text">
