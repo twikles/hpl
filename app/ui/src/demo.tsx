@@ -364,26 +364,47 @@ const demo: Bridge = {
       games: sampleHistory(0, puuid).matches.filter((m) => m.queueId === 420 && !m.remake).map((m) => ({ matchId: m.matchId, delta: m.participants.find((p) => p.puuid === puuid)?.win ? 21 : -17 })),
     }),
   getMatchTimeline: () => {
-    // Événements inventés autour du joueur de la dernière partie, pour l'écran d'après-partie.
+    // Partie inventée : trajets par voie, éliminations, objectifs et achats datés.
     const players = sampleHistory(0, "puuid-me").matches[0]!.participants;
     const me = Math.max(0, players.findIndex((p) => p.puuid === "puuid-me"));
     const foe = (me + 5) % 10;
     const jungle = me < 5 ? 6 : 1;
     const ally = me < 5 ? 1 : 6;
+    const lane: [number, number][] = [[2200, 11_500], [6500, 8200], [7600, 7400], [11_800, 3200], [12_400, 2400]];
+    const positions = Array.from({ length: 10 }, (_, i) =>
+      Array.from({ length: 29 }, (_, m): [number, number] => {
+        if (m === 0) return i < 5 ? [600 + i * 120, 700] : [14_200 - (i % 5) * 120, 14_100];
+        // Minute 20 : tout le monde au même endroit, le cas le plus serré.
+        if (m === 20) return [8200, 8300];
+        const [x, y] = lane[i % 5]!;
+        const push = (i < 5 ? 1 : -1) * 350;
+        return [Math.round(x + push + Math.sin(m / 2 + i) * 900), Math.round(y + push + Math.cos(m / 3 + i) * 900)];
+      }),
+    );
     const events = {
       kills: [
         { atMs: 370_000, killer: jungle, victim: me, assists: [foe], x: 5200, y: 10_100 },
         { atMs: 700_000, killer: me, victim: foe, assists: [], x: 7200, y: 7600 },
+        { atMs: 790_000, killer: foe, victim: me, assists: [], x: 7000, y: 7900 },
         { atMs: 1_260_000, killer: me, victim: foe, assists: [ally], x: 8200, y: 8300 },
         { atMs: 1_265_000, killer: ally, victim: jungle, assists: [me], x: 8300, y: 8200 },
         { atMs: 1_272_000, killer: me, victim: (foe + 1) % 10, assists: [], x: 8400, y: 8100 },
+        { atMs: 1_500_000, killer: null, victim: me, assists: [], x: 400, y: 14_600 },
       ],
-      objectives: [{ atMs: 1_025_000, kind: "dragon" as const, teamId: me < 5 ? 200 : 100, players: [jungle], x: 9800, y: 4400 }],
+      objectives: [
+        { atMs: 540_000, kind: "grubs" as const, teamId: 100, players: [jungle], x: 5000, y: 10_400 },
+        { atMs: 1_025_000, kind: "dragon" as const, teamId: me < 5 ? 200 : 100, players: [jungle], x: 9800, y: 4400 },
+        { atMs: 1_330_000, kind: "dragon" as const, teamId: me < 5 ? 100 : 200, players: [ally], x: 9800, y: 4400 },
+        { atMs: 1_480_000, kind: "baron" as const, teamId: me < 5 ? 100 : 200, players: [me], x: 5000, y: 10_400 },
+      ],
       wards: Array.from({ length: 10 }, () => [100_000]),
-      positions: Array.from({ length: 10 }, (_, i) => Array.from({ length: 29 }, (_, m): [number, number] => (i === me ? [2600, 11_200] : i === foe ? [4200 + m, 12_600] : [7400, 7400]))),
+      positions,
     };
+    const items = Array.from({ length: 10 }, (_, i) =>
+      [3020, 6655, 3089, 3157, 4645].map((itemId, n) => ({ atMs: 15_000 + n * 190_000 + i * 1000, itemId, sold: false })),
+    );
     const curve = (base: number, swing: number) => Array.from({ length: 29 }, (_, m) => Math.round(m * base + Math.sin(m / 5 + swing) * m * 22));
-    return wait(400, { ...sampleTimeline(), gold: Array.from({ length: 10 }, (_, i) => curve(390, i < 5 ? 0 : 1.6)), xp: Array.from({ length: 10 }, (_, i) => curve(470, i < 5 ? 1 : 2.4)), cs: Array.from({ length: 10 }, (_, i) => Array.from({ length: 29 }, (_, m) => Math.round(m * (6.4 + (i % 4) * 0.5)))), damage: Array.from({ length: 10 }, (_, i) => Array.from({ length: 29 }, (_, m) => Math.round(m * (520 + (i % 3) * 110)))), events });
+    return wait(400, { ...sampleTimeline(), items, gold: Array.from({ length: 10 }, (_, i) => curve(390, i < 5 ? 0 : 1.6)), xp: Array.from({ length: 10 }, (_, i) => curve(470, i < 5 ? 1 : 2.4)), cs: Array.from({ length: 10 }, (_, i) => Array.from({ length: 29 }, (_, m) => Math.round(m * (6.4 + (i % 4) * 0.5)))), damage: Array.from({ length: 10 }, (_, i) => Array.from({ length: 29 }, (_, m) => Math.round(m * (520 + (i % 3) * 110)))), events });
   },
   getMetPlayers: (_puuid, others) =>
     wait(300, { players: others.slice(0, 2).map((puuid, i) => ({ puuid, games: 4 - i * 2, wins: 2, together: 3 - i * 2, togetherWins: 1, lastAt: Date.now() })), truncated: false }),
