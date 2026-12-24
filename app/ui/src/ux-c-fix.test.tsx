@@ -154,3 +154,16 @@ describe("filtre de voie", () => {
     expect(jungle).not.toHaveAttribute("title");
   });
 });
+
+describe("Duo : signe de la synergie", () => {
+  it("seule une synergie négative est marquée", async () => {
+    const bridge = mk();
+    bridge.getDuo.mockResolvedValue(sampleDuo());
+    await open(bridge, /Tier list/);
+    await userEvent.click(await screen.findByRole("tab", { name: t("tierlist.tab.duo") }));
+    await waitFor(() => expect(document.querySelectorAll("td.duo-syn")).toHaveLength(2));
+    const [plus, minus] = Array.from(document.querySelectorAll("td.duo-syn"));
+    expect(plus).not.toHaveClass("down");
+    expect(minus).toHaveClass("down");
+  });
+});

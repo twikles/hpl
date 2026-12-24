@@ -138,7 +138,7 @@ export default function DuoTab({ tier, max, patch, catalog, onChampion }: Props)
                     {champion(p.first)}
                     {champion(p.second)}
                   </th>
-                  <td className={`c-wr duo-syn${i === 0 ? " top" : ""}`}>{deltaPoints(p.synergy)}</td>
+                  <td className={`c-wr duo-syn${p.synergy < 0 ? " down" : ""}`}>{deltaPoints(p.synergy)}</td>
                   <td className="c-pick">{pct(p.winRate)}</td>
                   <td className="c-games">{count(p.games)}</td>
                 </tr>

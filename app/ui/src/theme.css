@@ -3531,7 +3531,7 @@ button.pg-name:hover { text-decoration: underline; }
 /* La coque retire la marge des palettes ; le choix du champion a un titre et un bouton à tenir. */
 .palette.mu-picker { padding: 12px; }
 /* Fenêtre basse et bandeau affiché : l'accueil défile plutôt que de se chevaucher. */
-.dashboard .dash-view { min-height: 610px; }
+.dashboard .dash-view { min-height: 590px; }
 .duo-syn.down { color: var(--bad); }
 /* L'heure la plus longue passait sous le portrait ; le décalage du KDA mordait sur la note. */
 .dashboard .dmatch { grid-template-columns: 9.1em 3.6em minmax(0, 1fr) 4.6em; }

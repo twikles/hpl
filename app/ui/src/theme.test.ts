@@ -90,8 +90,8 @@ describe("défauts visibles", () => {
   it("le choix du champion garde une marge", () => {
     expect(body(".palette.mu-picker")).toContain("padding: 12px");
   });
-  it("à petite hauteur l'accueil défile au lieu de se chevaucher", () => {
-    expect(body(".dashboard .dash-view")).toContain("min-height: 610px");
+  it("sous la fenêtre minimale l'accueil défile ; à 1100x700 avec le bandeau il tient", () => {
+    expect(body(".dashboard .dash-view")).toContain("min-height: 590px");
   });
   it("les icônes de voie sont centrées sur leur valeur", () => {
     expect(body(".dlanes li")).toContain("align-items: center");
