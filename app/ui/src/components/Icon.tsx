@@ -4,6 +4,10 @@ import type { ReactNode } from "react";
 
 const ICONS = {
   back: <path d="M19 12H5M11 6l-6 6 6 6" />,
+  close: <path d="M6 6l12 12M18 6L6 18" />,
+  chevronDown: <path d="M6 9l6 6 6-6" />,
+  chevronRight: <path d="M9 6l6 6-6 6" />,
+  check: <path d="M5 12.500l4.500 4.500L19 7" />,
   forward: <path d="M5 12h14M13 6l6 6-6 6" />,
   reload: <path d="M19.500 9.500A8 8 0 1 0 20 12M20 4v6h-6" />,
   search: (

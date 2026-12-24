@@ -9,6 +9,7 @@ export const en: Record<keyof typeof fr, string> = {
   ...shell,
   ...player,
   ...meta,
+  "toast.close": "Close notification",
   "common.loading": "Loading",
   "common.retry": "Retry",
   "common.openSettings": "Open Settings",

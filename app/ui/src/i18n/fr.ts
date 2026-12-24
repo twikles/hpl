@@ -9,6 +9,8 @@ export const fr = {
   ...shell,
   ...player,
   ...meta,
+  // Notifications
+  "toast.close": "Fermer la notification",
   // Commun
   "common.loading": "Chargement",
   "common.retry": "Réessayer",
