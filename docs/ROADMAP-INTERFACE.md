@@ -4,9 +4,11 @@ Document destiné à un agent (Claude) qui reprend le travail sur **l'interface*
 transitions, couleurs, lisibilité, confort d'utilisation. Une fonctionnalité viendra ensuite
 (voir la dernière section).
 
-> **En cours (24/12)** : le chantier d'interface (lots I1 à I5) est mené par l'équipe du
-> propriétaire. **Ne pas le commencer** pour éviter de modifier les mêmes fichiers. L'inventaire
-> (I0) reste possible, sans changement de code.
+> **Fait en 0.69.0 à 0.72.0 (24/12)** : états des boutons et des champs, anti double clic,
+> ouvertures et fermetures, fenêtres, info-bulles, notifications, lignes et tris, états vides.
+> Le code commun est dans `app/ui/src/ui/` et `app/ui/src/styles/` : le réutiliser.
+> Restent ouverts : découpage et nettoyage de `theme.css` (I1), textes encore petits (I2), et les
+> essais sous Windows. Les chiffres « état de départ » ci-dessous datent d'avant : remesurer.
 
 ## Avant de commencer
 
