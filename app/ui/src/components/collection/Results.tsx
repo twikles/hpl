@@ -1,3 +1,5 @@
+import ClearSearch from "../tierlist/ClearSearch";
+import { usePresence } from "../../ui/presence";
 import { useEffect, useRef, useState } from "react";
 import { count } from "../../format";
 import { t } from "../../i18n";
@@ -13,7 +15,7 @@ const STEP = 60;
  * Les sections, chargées au fil du défilement. Le bouton reste là pour le clavier
  * et quand `IntersectionObserver` manque. À remonter (`key`) quand les critères changent.
  */
-export default function Results({ groups, skin }: { groups: readonly Group[]; skin: boolean }) {
+export default function Results({ groups, skin, onClear }: { groups: readonly Group[]; skin: boolean; onClear?(): void }) {
   const [limit, setLimit] = useState(STEP);
   /** Skin agrandi, et la carte à qui rendre le focus. */
   const [viewed, setViewed] = useState<number | null>(null);
@@ -22,6 +24,8 @@ export default function Results({ groups, skin }: { groups: readonly Group[]; sk
   /** Le dernier palier a été demandé au bouton : lui rendre un point d'ancrage. */
   const asked = useRef(false);
   const done = useRef<HTMLParagraphElement>(null);
+  const at = groups.flatMap((g) => g.items).findIndex((i) => i.id === viewed);
+  const viewer = usePresence(at >= 0 ? at : null);
   const total = groups.reduce((n, g) => n + g.items.length, 0);
   const more = total > limit;
 
@@ -44,14 +48,13 @@ export default function Results({ groups, skin }: { groups: readonly Group[]; sk
 
   if (total === 0) {
     return (
-      <EmptyBox>
+      <EmptyBox actions={onClear && <ClearSearch onClear={onClear} />}>
         <p>{t("collection.none")}</p>
       </EmptyBox>
     );
   }
   let room = limit;
   const all = groups.flatMap((g) => g.items);
-  const at = all.findIndex((i) => i.id === viewed);
   const open = (id: number, from: HTMLElement) => {
     opener.current = from;
     setViewed(id);
@@ -96,10 +99,11 @@ export default function Results({ groups, skin }: { groups: readonly Group[]; sk
           )}
         </div>
       )}
-      {at >= 0 && (
+      {viewer.shown !== null && (
         <SkinViewer
+          closing={viewer.closing}
           list={all}
-          at={at}
+          at={viewer.shown}
           onAt={(i) => setViewed(all[i]!.id)}
           onClose={() => {
             setViewed(null);

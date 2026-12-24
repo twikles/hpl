@@ -1,3 +1,4 @@
+import { tip } from "../../ui/Tips";
 import { useEffect, useState } from "react";
 import { useBridge } from "../../bridge";
 import { count, pct } from "../../format";
@@ -70,7 +71,7 @@ function Boxes({ data, catalog }: { data: StudioOverview; catalog: Catalog | nul
         ) : (
           <ol className="ovw-hours">
             {hours.map((n, h) => (
-              <li key={h} aria-label={t("studio.ovw.hour", { h, share: pct(played > 0 ? n / played : 0) })} title={t("studio.ovw.hour", { h, share: pct(played > 0 ? n / played : 0) })}>
+              <li key={h} aria-label={t("studio.ovw.hour", { h, share: pct(played > 0 ? n / played : 0) })} {...tip(t("studio.ovw.hour", { h, share: pct(played > 0 ? n / played : 0) }))}>
                 <span style={{ height: `${peak > 0 ? (n / peak) * 100 : 0}%` }} />
                 <small aria-hidden="true">{h % 3 === 0 ? h : ""}</small>
               </li>

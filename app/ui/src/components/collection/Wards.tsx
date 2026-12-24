@@ -1,3 +1,4 @@
+import { tip } from "../../ui/Tips";
 import { useState } from "react";
 import { count, pct } from "../../format";
 import type { Collection } from "../../generated/Collection";
@@ -75,7 +76,7 @@ export default function Wards({ collection, notice }: { collection: Collection; 
         ) : (
           <ul className="col-wards" aria-label={t("collection.wards")}>
             {list.map((w) => (
-              <li key={w.id} title={w.name} className={w.owned ? "col-ward" : "col-ward missing"}>
+              <li key={w.id} {...tip(w.name)} className={w.owned ? "col-ward" : "col-ward missing"}>
                 {w.image ? <img src={w.image} alt="" loading="lazy" decoding="async" /> : <Icon name={w.owned ? "eye" : "lock"} size={28} />}
                 <strong>{w.name}</strong>
                 {!w.owned && <span className="sr-only">{t("collection.wardMissing")}</span>}

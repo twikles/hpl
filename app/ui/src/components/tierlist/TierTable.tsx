@@ -1,3 +1,6 @@
+import { tip } from "../../ui/Tips";
+import { rowClick } from "./rowClick";
+import SortMark from "./SortMark";
 import type { Role } from "../../generated/Role";
 import type { Catalog } from "../../generated/Catalog";
 import { count, pct, ROLE_LABEL, toned } from "../../format";
@@ -27,6 +30,8 @@ interface Props {
   /** Le patch précédent existe : sinon aucun écart n'est affiché. */
   hasPrevious: boolean;
   onChampion(id: number, role: Role): void;
+  /** Les lignes sont celles de l'ancien filtre. */
+  busy?: boolean;
 }
 
 function Delta({ value, games }: { value: number | null | undefined; games: number }) {
@@ -39,9 +44,9 @@ function Delta({ value, games }: { value: number | null | undefined; games: numb
   );
 }
 
-export default function TierTable({ rows, catalog, sort, onSort, hasPrevious, onChampion }: Props) {
+export default function TierTable({ rows, catalog, sort, onSort, hasPrevious, onChampion, busy }: Props) {
   return (
-    <div className="tl-box tl-scroll">
+    <div className="tl-box tl-scroll" aria-busy={busy || undefined}>
       <table className="tl-table">
         <caption className="sr-only">{t("tierlist.table")}</caption>
         <thead>
@@ -60,10 +65,10 @@ export default function TierTable({ rows, catalog, sort, onSort, hasPrevious, on
                 <th key={key} scope="col" className={c.cls} aria-sort={active ? (sort.dir === "asc" ? "ascending" : "descending") : "none"}>
                   <button type="button" className="tl-sort" onClick={() => onSort(key, active ? (sort.dir === "asc" ? "desc" : "asc") : firstDir(key))}>
                     {t(c.label)}
-                    <span aria-hidden="true">{active ? (sort.dir === "asc" ? " \u25b2" : " \u25bc") : ""}</span>
+                    <SortMark dir={active ? sort.dir : firstDir(key)} />
                   </button>
                   {c.help && (
-                    <span className="tl-help" title={t(c.help)} aria-label={t(c.help)} role="img">
+                    <span className="tl-help" {...tip(t(c.help))} aria-label={t(c.help)} role="img" tabIndex={0}>
                       ?
                     </span>
                   )}
@@ -77,21 +82,21 @@ export default function TierTable({ rows, catalog, sort, onSort, hasPrevious, on
             const img = championImage(catalog, e.championId, "");
             return (
               // Toute la ligne ouvre la page ; le bouton du nom sert au clavier.
-              <tr key={`${e.championId}-${e.role}`} className={e.offMeta ? "off" : undefined} onClick={() => onChampion(e.championId, e.role)}>
+              <tr key={`${e.championId}-${e.role}`} className={e.offMeta ? "is-clickable off" : "is-clickable"} onClick={rowClick(() => onChampion(e.championId, e.role))}>
                 <td className="c-rank">{rank}</td>
                 <th scope="row" className="c-champ">
                   {img ? <img src={img} alt="" width="52" height="29" loading="lazy" decoding="async" /> : <span className="tl-noimg" aria-hidden="true" />}
-                  <button type="button" className="tl-open" aria-label={t("tierlist.openChampion", { name })}>
+                  <button type="button" className="tl-open" aria-label={t("tierlist.openChampion", { name })} onClick={() => onChampion(e.championId, e.role)}>
                     {name}
                   </button>
                   {e.offMeta && (
-                    <span className="tl-off" title={t("tierlist.offMetaWhy")}>
+                    <span className="tl-off" {...tip(t("tierlist.offMetaWhy"))}>
                       <span className="sr-only">{t("tierlist.offMeta")}</span>
                     </span>
                   )}
                 </th>
                 <td className="c-lane">
-                  <span className="tl-lane" title={t("tierlist.laneShare")}>
+                  <span className="tl-lane" {...tip(t("tierlist.laneShare"))}>
                     <RoleIcon role={e.role} />
                     <span className="sr-only">{ROLE_LABEL[e.role]}</span>
                     {roleShare !== null && <small>{pct(roleShare)}</small>}

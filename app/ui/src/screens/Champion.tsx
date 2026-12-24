@@ -1,3 +1,8 @@
+import { useRef } from "react";
+import Glider from "../components/Glider";
+import { tip } from "../ui/Tips";
+import { leaving, usePresence } from "../ui/presence";
+import { useDismiss } from "../ui/dismiss";
 import { useFadeOnChange } from "../motion";
 import Select from "../components/Select";
 import { RANK_OPTIONS } from "../components/rank-options";
@@ -38,7 +43,7 @@ import { championImage, championName, profileErrorText } from "../profile-format
 import { isTransient, useRetry } from "../retry";
 import type { TabProps } from "../tabs";
 
-type Load = { status: "loading" } | { status: "failed"; err: unknown } | { status: "ready"; data: TierListResponse };
+type Load = { status: "loading" } | { status: "failed"; err: unknown } | { status: "ready"; data: TierListResponse; key: string };
 
 const num = numberFormat({ maximumFractionDigits: 2 });
 
@@ -76,6 +81,14 @@ export default function Champion({ state, catalog, championId, championRole, fro
   const [bracket, setBracket] = useState<Bracket | null>(null);
   const [hovered, setHovered] = useState<Ability | null>(null);
   const [finder, setFinder] = useState(false);
+  const versusButton = useRef<HTMLButtonElement>(null);
+  const finderBox = useRef<HTMLDivElement>(null);
+  const finderInput = useRef<HTMLInputElement>(null);
+  useDismiss(finder, [versusButton, finderBox], () => setFinder(false));
+  const panel = usePresence(finder);
+  useEffect(() => {
+    if (finder) finderInput.current?.focus();
+  }, [finder]);
   const [importFailed, setImportFailed] = useState<number | null>(null);
   const [proOnly, setProOnly] = useState(false);
   const [query, setQuery] = useState("");
@@ -83,6 +96,7 @@ export default function Champion({ state, catalog, championId, championRole, fro
   const ready = state !== null && championId !== null;
   const tier = bracket ?? state?.bracket ?? null;
   const max = bracket ? null : (state?.bracketMax ?? null);
+  const wanted = `${tier}/${max}`;
   const [tick, retry] = useRetry(
     load.status === "loading" ? "pending" : load.status === "failed" && isTransient(load.err) ? "transient" : "done",
   );
@@ -91,10 +105,12 @@ export default function Champion({ state, catalog, championId, championRole, fro
     if (!ready) return;
     let alive = true;
     const kept = bridge.peek?.("getTierlist", null, tier, max, null, true);
-    setLoad(kept ? { status: "ready", data: kept } : { status: "loading" });
+    // Changement de tranche : les chiffres restent (grisés) ; le squelette ne sert qu'au début.
+    if (kept) setLoad({ status: "ready", data: kept, key: wanted });
+    else setLoad((prev) => (prev.status === "ready" ? prev : { status: "loading" }));
     bridge
       .getTierlist(null, tier, max, null, true)
-      .then((data) => alive && setLoad({ status: "ready", data }))
+      .then((data) => alive && setLoad({ status: "ready", data, key: wanted }))
       .catch((err: unknown) => {
         console.error("get_tierlist", err);
         if (alive && !(kept && isTransient(err))) setLoad({ status: "failed", err });
@@ -149,7 +165,13 @@ export default function Champion({ state, catalog, championId, championRole, fro
     return (
       <main className="page champion" aria-label={t("tab.champion")}>
         <PageHead icon={<Icon name="champion" size={22} />} title={t("page.champion.title")} subtitle={t("page.champion.sub")} />
-        <EmptyBox>
+        <EmptyBox
+          actions={
+            <button type="button" className="seg wide" onClick={() => onNavigate("tierlist")}>
+              {t("uxmeta.openTierlist")}
+            </button>
+          }
+        >
           <p role="status">{t("champpage.none")}</p>
         </EmptyBox>
       </main>
@@ -226,6 +248,7 @@ export default function Champion({ state, catalog, championId, championRole, fro
       </div>
 
       <div className="head-tabs cp-queue" role="group" aria-label={t("modes.queue")}>
+        <Glider />
         <button type="button" aria-pressed={!aram} onClick={() => onAramFor?.(null)}>
           {t("tierlist.tab.ranked")}
         </button>
@@ -257,7 +280,7 @@ export default function Champion({ state, catalog, championId, championRole, fro
                 const share = shares.get(`${championId}:${r}`);
                 const played = mine.some((e) => e.role === r);
                 return (
-                  <button key={r} type="button" aria-pressed={role === r} disabled={!played} title={ROLE_LABEL[r]} onClick={() => setPicked({ champion: championId, role: r })}>
+                  <button key={r} type="button" aria-pressed={role === r} disabled={!played} {...tip(ROLE_LABEL[r])} onClick={() => setPicked({ champion: championId, role: r })}>
                     <RoleIcon role={r} />
                     <span className="sr-only">{ROLE_LABEL[r]}</span>
                     <small>{played && share !== undefined ? pct(share) : "\u2014"}</small>
@@ -269,13 +292,13 @@ export default function Champion({ state, catalog, championId, championRole, fro
               <Select<Bracket | ""> label={t("tierlist.bracket")} value={tier ?? ""} onChange={(v) => v && setBracket(v)} options={RANK_OPTIONS} />
             </div>
             <span className="cp-patch">{t("champpage.patchChip", { patch: load.data.patch })}</span>
-            <button type="button" className="cp-versus" aria-label={t("champpage.pickOpponent")} aria-expanded={finder} onClick={() => setFinder(!finder)}>
+            <button ref={versusButton} type="button" className="cp-versus" aria-label={t("champpage.pickOpponent")} aria-expanded={finder} onClick={() => setFinder(!finder)}>
               {chosen && championImage(catalog, chosen.opponentId, "") && <img src={championImage(catalog, chosen.opponentId, "")!} alt="" />}
               {t("champpage.opponent")}
             </button>
-            {finder && (
-              <div className="cp-finder" role="dialog" aria-label={t("champpage.opponents")} onKeyDown={(e) => e.key === "Escape" && setFinder(false)}>
-                <input type="search" aria-label={t("champpage.findOpponent")} placeholder={t("champpage.findOpponent")} value={query} onChange={(e) => setQuery(e.target.value)} autoFocus />
+            {panel.shown && (
+              <div ref={finderBox} className={panel.closing ? "cp-finder ui-closing" : "cp-finder"} {...leaving(panel.closing)} role="dialog" aria-label={t("champpage.opponents")}>
+                <input ref={finderInput} type="search" aria-label={t("champpage.findOpponent")} placeholder={t("champpage.findOpponent")} value={query} onChange={(e) => setQuery(e.target.value)} />
                 <ul>
                   {opponents
                     .filter((m) => championName(catalog, m.opponentId, "").toLocaleLowerCase(LOCALE).includes(needle))
@@ -286,6 +309,7 @@ export default function Champion({ state, catalog, championId, championRole, fro
                           onClick={() => {
                             setVersus({ champion: championId, id: m.opponentId });
                             setFinder(false);
+                            versusButton.current?.focus();
                           }}
                         >
                           <span>{championName(catalog, m.opponentId, "")}</span> <small>
@@ -310,7 +334,7 @@ export default function Champion({ state, catalog, championId, championRole, fro
             </p>
           )}
 
-          <section className={`cp-band g-${entry?.grade.toLowerCase().replace("+", "plus") ?? "none"}`} aria-label={t("champpage.figures")}>
+          <section aria-busy={(load.status === "ready" && load.key !== wanted) || undefined} className={`cp-band g-${entry?.grade.toLowerCase().replace("+", "plus") ?? "none"}`} aria-label={t("champpage.figures")}>
             <dl>
               <div>
                 <dd>{entry ? <Grade grade={entry.grade} /> : "\u2014"}</dd>
@@ -326,6 +350,7 @@ export default function Champion({ state, catalog, championId, championRole, fro
           </section>
 
           <div className="head-tabs cp-queue" role="group" aria-label={t("pro.filter")}>
+            <Glider />
             <button type="button" aria-pressed={!proOnly} onClick={() => setProOnly(false)}>
               {t("pro.filterAll")}
             </button>
@@ -397,7 +422,9 @@ export default function Champion({ state, catalog, championId, championRole, fro
                   <span>{statLabel(s.stat)}</span>
                   <span className="mono">
                     {num.format(s.before)} {"\u2192"} {num.format(s.after)}{" "}
-                    <span aria-hidden="true">{s.after > s.before ? "\u25b2" : "\u25bc"}</span>
+                    <span className={s.after > s.before ? "trend up" : "trend"} aria-hidden="true">
+                      <Icon name="chevronDown" size={12} />
+                    </span>
                     <span className="sr-only">{s.after > s.before ? t("patchchanges.up") : t("patchchanges.down")}</span>
                   </span>
                 </li>
