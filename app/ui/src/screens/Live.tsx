@@ -1,4 +1,5 @@
 import Icon from "../components/Icon";
+import { ownProfile } from "../player";
 import EmptyBox from "../components/page/EmptyBox";
 import PageHead from "../components/page/PageHead";
 import PlayerNoteBox from "../components/notes/PlayerNoteBox";
@@ -200,7 +201,7 @@ export default function Live({ player, catalog, onSearch, onNavigate, onSettings
         <EmptyBox>
           <p role="status">{t("live.notInGame")}</p>
         </EmptyBox>
-        <RecentChampions champions={player.profile?.topChampions} catalog={catalog} onChampion={onChampion} />
+        <RecentChampions champions={ownProfile(player)?.topChampions} catalog={catalog} onChampion={onChampion} />
       </>
     );
   } else if (load.status === "failed") {
