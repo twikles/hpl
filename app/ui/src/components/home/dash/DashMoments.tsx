@@ -3,6 +3,7 @@ import type { Catalog } from "../../../generated/Catalog";
 import type { MatchSummary } from "../../../generated/MatchSummary";
 import { championImage, championName, duration, queueName, since } from "../../../profile-format";
 import GameIcon from "../../GameIcon";
+import Icon from "../../Icon";
 import type { Moment, MomentKind } from "../../profile/dashboard-format";
 import Art from "./Art";
 import { centeredOf } from "./dash-data";
@@ -71,7 +72,7 @@ export default function DashMoments({ moments, matches, loading, catalog, onAll 
         </ul>
         <button type="button" className="dbox-more" onClick={onAll}>
           {t("dash.seeAll")}
-          <span aria-hidden="true"> ›</span>
+          <Icon name="chevronRight" size={11} />
         </button>
       </div>
     </section>

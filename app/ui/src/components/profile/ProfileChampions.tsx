@@ -8,6 +8,7 @@ import type { SeasonStats } from "../../generated/SeasonStats";
 import { t, type TKey, numberFormat } from "../../i18n";
 import { championImage, championName, thousands } from "../../profile-format";
 import GameIcon from "../GameIcon";
+import Icon from "../Icon";
 import ChampionGames from "./ChampionGames";
 import { championTable, type ChampionLine } from "./profile-data";
 
@@ -75,7 +76,7 @@ export default function ProfileChampions({ puuid, matches, scores, seasonQueue, 
     <th scope="col" className="num" aria-sort={sort === id ? "descending" : undefined}>
       <button type="button" onClick={() => setSort(id)}>
         {t(label)}
-        {sort === id && <span aria-hidden="true"> ▼</span>}
+        {sort === id && <Icon name="chevronDown" size={11} />}
       </button>
     </th>
   );

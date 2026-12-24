@@ -45,3 +45,5 @@ button.pg-name { padding-block: 1.5px; margin-block: -1.5px; }
 .dashboard .dmatch-kda small, .dashboard .droles > span, .dashboard .dpodium small, .dashboard .dsmall { font-size: max(11px, 0.79em); }
 .dashboard .dhero-region, .dashboard .dhero-level { font-size: max(11px, 0.72em); }
 .dashboard .dtile-delta .arrow, .dashboard .dspot-who strong { font-size: max(11px, 1em); }
+
+.dbox-more svg, .profile-table th button svg { margin-left: 3px; vertical-align: -1px; }
