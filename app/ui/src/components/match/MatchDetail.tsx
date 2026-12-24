@@ -1,5 +1,7 @@
 import Glider from "../Glider";
-import { useEffect, useRef, useState, type KeyboardEvent } from "react";
+import { useFadeOnChange } from "../../motion";
+import { useTabKeys } from "../../ui/tabs";
+import { useEffect, useRef, useState } from "react";
 import { pct } from "../../format";
 import type { Catalog } from "../../generated/Catalog";
 import type { MatchTimeline } from "../../generated/MatchTimeline";
@@ -38,7 +40,6 @@ const VS_KEY = "hpl.vsAverage";
 const oneDecimal = numberFormat({ maximumFractionDigits: 2, signDisplay: "exceptZero" });
 const points = numberFormat({ style: "percent", maximumFractionDigits: 0, signDisplay: "exceptZero" });
 const whole = numberFormat({ maximumFractionDigits: 0, signDisplay: "exceptZero" });
-const STEP: Partial<Record<string, number>> = { ArrowRight: 1, ArrowLeft: -1 };
 
 interface Props {
   open: OpenMatch;
@@ -63,7 +64,6 @@ interface Props {
 /** Détail d'une partie : carte d'en-tête, cinq chiffres, puis quatre vues. */
 export default function MatchDetail({ open, catalog, rank, lp, lpApprox = false, tier, onBack, onPlayer, bare = false, initialView = "scoreboard", timeline: given }: Props) {
   const [view, setView] = useState<View>(initialView);
-  const tabs = useRef<(HTMLButtonElement | null)[]>([]);
   const back = useRef<HTMLButtonElement>(null);
   const { match, scores, puuid } = open;
   const bridge = useBridge();
@@ -116,14 +116,8 @@ export default function MatchDetail({ open, catalog, rank, lp, lpApprox = false,
   }
   // Pas de vis-à-vis (ARAM, rôles inconnus) : pas d'onglet Duel.
   const shownTabs = TABS.filter(([id]) => id !== "duel" || duelRoles(match, puuid).length > 0);
-  const onKey = (e: KeyboardEvent, i: number) => {
-    const step = STEP[e.key];
-    if (!step) return;
-    e.preventDefault();
-    const next = (i + step + shownTabs.length) % shownTabs.length;
-    setView(shownTabs[next]![0]);
-    tabs.current[next]?.focus();
-  };
+  const tab = useTabKeys(shownTabs.length, shownTabs.findIndex(([id]) => id === view), (i) => setView(shownTabs[i]![0]));
+  const fade = useFadeOnChange<HTMLDivElement>(view);
 
   return (
     <div className="gd">
@@ -194,23 +188,19 @@ export default function MatchDetail({ open, catalog, rank, lp, lpApprox = false,
         {shownTabs.map(([id, label], i) => (
           <button
             key={id}
-            ref={(el) => {
-              tabs.current[i] = el;
-            }}
             type="button"
             role="tab"
             id={`gd-tab-${id}`}
             aria-selected={view === id}
             aria-controls="gd-panel"
-            tabIndex={view === id ? 0 : -1}
+            {...tab(i)}
             onClick={() => setView(id)}
-            onKeyDown={(e) => onKey(e, i)}
           >
             {t(label)}
           </button>
         ))}
       </div>
-      <div className="gd-panel" role="tabpanel" id="gd-panel" aria-labelledby={`gd-tab-${view}`}>
+      <div ref={fade} className="gd-panel" role="tabpanel" id="gd-panel" aria-labelledby={`gd-tab-${view}`}>
         {view === "scoreboard" ? (
           <>
             <RankNote ranks={ranks} queueId={match.queueId} players={match.participants.length} />

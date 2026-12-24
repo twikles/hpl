@@ -3,6 +3,7 @@ import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { ME_PUUID, sampleCatalog, sampleHistory, sampleTimeline } from "../../fixtures";
 import type { MatchTimeline } from "../../generated/MatchTimeline";
+import { choose } from "../../testing";
 import Thread from "./Thread";
 
 const match = sampleHistory(0, ME_PUUID).matches[0]!;
@@ -73,15 +74,15 @@ describe("relecture sur la carte", () => {
   it("les couches montrent mes morts, le parcours, les combats et les objectifs, avec une phrase", async () => {
     const { container } = show();
     const layer = screen.getByRole("combobox", { name: "Sur la carte" });
-    await userEvent.selectOptions(layer, "Mes morts");
+    choose(layer, "Mes morts");
     expect(screen.getByText("Les lieux de tes morts dans la partie : 1.")).toBeInTheDocument();
     expect(pins()).toHaveLength(0);
     expect(container.querySelectorAll(".pg-spot")).toHaveLength(1);
-    await userEvent.selectOptions(layer, "Le parcours");
+    choose(layer, "Le parcours");
     expect(pins()).toHaveLength(1);
-    await userEvent.selectOptions(layer, "Où ça s'est battu");
+    choose(layer, "Où ça s'est battu");
     expect(container.querySelectorAll(".pg-spot")).toHaveLength(2);
-    await userEvent.selectOptions(layer, "Objectifs");
+    choose(layer, "Objectifs");
     expect(screen.getByText("Les objectifs pris dans la partie : 1.")).toBeInTheDocument();
     expect(container.querySelectorAll(".pg-pit")).toHaveLength(1);
   });
@@ -110,17 +111,28 @@ describe("relecture sur la carte", () => {
     show(game);
     const review = screen.getByRole("list", { name: "À retenir de la partie" });
     expect(within(review).getByText("3 morts sans balise récente : pose-en une avant d'avancer.")).toBeInTheDocument();
-    await userEvent.selectOptions(screen.getByRole("combobox", { name: "Sur la carte" }), "Mes morts");
+    choose(screen.getByRole("combobox", { name: "Sur la carte" }), "Mes morts");
     await userEvent.click(within(review).getByRole("button", { name: /^Voir à 6:10/ }));
     expect(slider()).toHaveAttribute("aria-valuetext", expect.stringContaining("6:10"));
     expect(pins()).toHaveLength(10);
+  });
+
+  it("la liste des couches est celle de l'application, et ses flèches ne déplacent pas le temps", () => {
+    show();
+    toMinute(12);
+    const layer = screen.getByRole("combobox", { name: "Sur la carte" });
+    expect(layer).toHaveClass("sel-button");
+    const at = slider().getAttribute("aria-valuetext");
+    fireEvent.keyDown(layer, { key: "ArrowLeft" });
+    fireEvent.keyDown(layer, { key: "ArrowRight" });
+    expect(slider()).toHaveAttribute("aria-valuetext", at!);
   });
 
   it("la légende suit la couche", async () => {
     show();
     const legend = screen.getByRole("list", { name: "Légende de la carte" });
     expect(within(legend).getByText("qui a tué")).toBeInTheDocument();
-    await userEvent.selectOptions(screen.getByRole("combobox", { name: "Sur la carte" }), "Mes morts");
+    choose(screen.getByRole("combobox", { name: "Sur la carte" }), "Mes morts");
     expect(within(legend).getByText("lieu et nombre")).toBeInTheDocument();
   });
 

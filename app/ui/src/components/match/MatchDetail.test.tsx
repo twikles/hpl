@@ -45,6 +45,26 @@ describe("détail d'une partie", () => {
     }
   });
 
+  it("Origine et Fin vont au premier et au dernier onglet, le panneau revient en fondu", async () => {
+    const faded: string[] = [];
+    Object.assign(HTMLElement.prototype, {
+      animate(this: HTMLElement) {
+        faded.push(this.className);
+      },
+    });
+    show();
+    const tabs = screen.getAllByRole("tab");
+    expect(faded).toEqual([]);
+    tabs[0]!.focus();
+    await userEvent.keyboard("{End}");
+    expect(tabs[4]).toHaveFocus();
+    expect(tabs[4]).toHaveAttribute("aria-selected", "true");
+    await userEvent.keyboard("{Home}");
+    expect(tabs[0]).toHaveFocus();
+    expect(faded).toContain("gd-panel");
+    delete (HTMLElement.prototype as { animate?: unknown }).animate;
+  });
+
   it("onglets au clavier ; le tableau des scores est ouvert d'abord", async () => {
     show();
     const tabs = screen.getAllByRole("tab");
