@@ -1,5 +1,6 @@
 // Barrière d'erreur d'affichage : une page qui lève ne vide plus la fenêtre.
 import { Component, useEffect, useRef, type ReactNode } from "react";
+import { bridge } from "../bridge";
 import Header from "../components/Header";
 import EmptyBox from "../components/page/EmptyBox";
 import { t } from "../i18n";
@@ -7,13 +8,15 @@ import { fr } from "../i18n/ux-shell";
 
 /**
  * `page` : un écran, le menu et les boutons de fenêtre restent autour.
- * `app` : toute la fenêtre principale. `window` : petite fenêtre (chargement, éditeur).
+ * `app` : toute la fenêtre principale. `window` : écran de chargement.
  * `quiet` : overlay en jeu, rien plutôt qu'un message par-dessus la partie.
+ * `edit` : déplacement de l'overlay, fenêtre sans cadre et au premier plan qu'un
+ * message rendrait impossible à fermer : elle se referme.
  */
-export type BoundaryKind = "page" | "app" | "window" | "quiet";
+export type BoundaryKind = "page" | "app" | "window" | "quiet" | "edit";
 
 export function windowKind(win: { __HPL_OVERLAY__?: unknown; __HPL_LOADING__?: unknown }): BoundaryKind {
-  if ("__HPL_OVERLAY__" in win) return win.__HPL_OVERLAY__ === "edit" ? "window" : "quiet";
+  if ("__HPL_OVERLAY__" in win) return win.__HPL_OVERLAY__ === "edit" ? "edit" : "quiet";
   return "__HPL_LOADING__" in win ? "window" : "app";
 }
 
@@ -49,6 +52,7 @@ interface Props {
   /** Quand il change, la page en erreur est retentée. */
   resetKey?: string;
   onReload?(): void;
+  onGiveUp?(): void;
   children: ReactNode;
 }
 
@@ -66,6 +70,9 @@ export default class ErrorBoundary extends Component<Props, State> {
   componentDidCatch(error: unknown) {
     // Même canal que les autres erreurs (`watchUiErrors`), qui ne garde qu'un envoi par message.
     window.dispatchEvent(new ErrorEvent("error", { message: String(error) }));
+    if (this.props.kind !== "edit") return;
+    const giveUp = this.props.onGiveUp ?? (() => void bridge.setOverlayEditing(false).catch((err: unknown) => console.error("set_overlay_editing", err)));
+    giveUp();
   }
 
   componentDidUpdate(before: Props, was: State) {
@@ -76,7 +83,7 @@ export default class ErrorBoundary extends Component<Props, State> {
   render() {
     const { kind, children, onReload = () => window.location.reload() } = this.props;
     if (!this.state.failed) return children;
-    if (kind === "quiet") return null;
+    if (kind === "quiet" || kind === "edit") return null;
     if (kind === "page") {
       return (
         <main className="page">
