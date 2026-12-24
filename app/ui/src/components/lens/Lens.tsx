@@ -1,5 +1,5 @@
 import { tip } from "../../ui/Tips";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useBridge } from "../../bridge";
 import { QUEUE_IDS, QUEUE_KEYS, type QueueKey } from "../../filters";
 import { bracketTag, count, pct, ROLE_LABEL } from "../../format";
@@ -14,18 +14,22 @@ import { championName, profileErrorText } from "../../profile-format";
 import { QUEUE_LABEL } from "../home/dash/Dashboard";
 import Select from "../Select";
 import RoleIcon from "../tierlist/RoleIcon";
-import { lensGames, measure, metric, MIN_SIDE, PERIODS, rankRange, windows, type LensGame, type MetricId, type Unit } from "./metrics";
+import { compare, FILL_MAX, FILL_PAGE, lensGames, measure, metric, MIN_SIDE, PERIODS, rankRange, windows, type Comparison, type LensGame, type MetricId, type Unit } from "./metrics";
 import Radar, { AXES, type AxisValues } from "./Radar";
 
 const SOLO = 420;
 const ROLES: readonly (Role | null)[] = [null, "top", "jungle", "mid", "adc", "support"];
 const SECTIONS: readonly { id: string; title: TKey; metrics: readonly MetricId[] }[] = [
-  { id: "combat", title: "lens.combat", metrics: ["kills", "deaths", "assists", "kda", "kp", "dmgMin", "dmgShare"] },
+  { id: "combat", title: "lens.combat", metrics: ["kills", "assists", "dmgMin", "dmgShare"] },
   { id: "farm", title: "lens.lane", metrics: ["csMin", "goldMin"] },
   { id: "objectives", title: "lens.objectives", metrics: ["objMin", "turretMin", "turrets", "dragons", "barons"] },
   { id: "vision", title: "lens.vision", metrics: ["visionMin", "placed", "control", "destroyed"] },
   { id: "survival", title: "lens.survival", metrics: ["deaths", "timeDead", "takenMin", "mitigatedMin"] },
 ];
+const OVERVIEW: readonly MetricId[] = ["winRate", "score", "kda", "kp"];
+const ALL_METRICS: readonly MetricId[] = [...OVERVIEW, ...SECTIONS.flatMap((s) => s.metrics)];
+// L'ARAM n'a pas de poste : Lens ne le propose pas.
+const QUEUES = QUEUE_KEYS.filter((q) => q !== "aram");
 
 const format = (digits: number) => numberFormat({ minimumFractionDigits: digits, maximumFractionDigits: digits });
 const one = format(1);
@@ -39,18 +43,29 @@ function show(unit: Unit, value: number): string {
   return count(Math.round(value));
 }
 
+/** Un écart qui s'écrit zéro n'est ni mieux ni moins bien. */
+const isNone = (id: MetricId, gap: number) => show(metric(id).unit, Math.abs(gap)) === show(metric(id).unit, 0);
+
 /** Écart écrit avec son sens : « −4,0 · mieux ». */
-function Gap({ id, value, from }: { id: MetricId; value: number; from: number }) {
+function Gap({ id, gap, clear }: { id: MetricId; gap: number; clear: boolean }) {
   const { unit, lower } = metric(id);
-  const gap = value - from;
   const size = unit === "pct" ? t("lens.points", { n: one.format(Math.abs(gap) * 100) }) : show(unit, Math.abs(gap));
-  // Un écart qui s'écrit zéro n'est ni mieux ni moins bien.
-  const none = show(unit, Math.abs(gap)) === show(unit, 0);
-  if (none) return <span className="lens-gap">{t("lens.same")}</span>;
+  if (isNone(id, gap)) return <span className="lens-gap">{t("lens.same")}</span>;
   const signed = `${gap > 0 ? "+" : "\u2212"}${size}`;
   if (lower === null) return <span className="lens-gap">{signed}</span>;
+  if (!clear) return <span className="lens-gap usual">{t("lens.usual")}</span>;
   const good = lower ? gap < 0 : gap > 0;
   return <span className={good ? "lens-gap good" : "lens-gap bad"}>{t(good ? "lens.better" : "lens.worse", { gap: signed })}</span>;
+}
+
+/** Le plus net progrès et le plus net recul parmi les écarts qui sortent de la variation. */
+function extremes(list: readonly { id: MetricId; c: Comparison }[]) {
+  const relative = ({ gap, base }: Comparison) => (base === 0 ? Infinity : Math.abs(gap / base));
+  const clear = list
+    .filter(({ id, c }) => c.clear && metric(id).lower !== null && !isNone(id, c.gap))
+    .sort((a, b) => (b.c.strength === a.c.strength ? relative(b.c) - relative(a.c) : b.c.strength - a.c.strength));
+  const good = ({ id, c }: { id: MetricId; c: Comparison }) => (metric(id).lower ? c.gap < 0 : c.gap > 0);
+  return { best: clear.find(good), worst: clear.find((x) => !good(x)) };
 }
 
 type Averages = { key: string; data: RankAverages | null; err?: unknown };
@@ -64,6 +79,9 @@ interface Props {
   loading: boolean;
   error: string;
   onRetry(): void;
+  hasMore: boolean;
+  /** Demande la page suivante, de `count` parties. */
+  onMore(count: number): void;
   catalog: Catalog | null;
   queue: QueueKey;
   onQueue(queue: QueueKey): void;
@@ -72,7 +90,7 @@ interface Props {
 }
 
 /** Ses parties comparées à ses parties d'avant, ou aux moyennes de sa tranche. */
-export default function Lens({ puuid, own, solo, matches, scores, loading, error, onRetry, catalog, queue, onQueue, role, onRole }: Props) {
+export default function Lens({ puuid, own, solo, matches, scores, loading, error, onRetry, hasMore, onMore, catalog, queue: wantedQueue, onQueue, role, onRole }: Props) {
   const bridge = useBridge();
   const [wanted, setMode] = useState<"evolution" | "rank">("evolution");
   const [period, setPeriod] = useState<number>(10);
@@ -80,6 +98,7 @@ export default function Lens({ puuid, own, solo, matches, scores, loading, error
   const [averages, setAverages] = useState<Averages | null>(null);
   const [attempt, setAttempt] = useState(0);
 
+  const queue = wantedQueue === "aram" ? "all" : wantedQueue;
   const ids = QUEUE_IDS[queue];
   // Solo contre solo : la comparaison au rang n'a pas de sens sur une autre file.
   const rankAllowed = ids === null || ids.includes(SOLO);
@@ -98,7 +117,9 @@ export default function Lens({ puuid, own, solo, matches, scores, loading, error
     }
     return [...by].sort((a, b) => b[1].games - a[1].games);
   }, [filtered]);
-  const combo = mode === "rank" ? (combos.find(([key]) => key === picked) ?? combos[0])?.[1] : undefined;
+  // D'office, le plus joué seulement s'il a de quoi comparer ; sinon c'est au joueur de choisir.
+  const usual = combos[0] && combos[0][1].games >= MIN_SIDE ? combos[0] : undefined;
+  const combo = mode === "rank" ? (combos.find(([key]) => key === picked) ?? usual)?.[1] : undefined;
   const comboGames = combo ? filtered.filter((g) => g.queueId === SOLO && g.championId === combo.championId && g.role === combo.role) : [];
 
   const range = solo ? rankRange(solo.tier) : null;
@@ -123,6 +144,16 @@ export default function Lens({ puuid, own, solo, matches, scores, loading, error
   const reference = answer?.data && !answer.data.lowData ? answer.data : null;
 
   const { current, previous } = windows(mode === "rank" ? comboGames : filtered, period);
+  // Les deux fenêtres à remplir ; face au rang, une seule.
+  const need = mode === "rank" ? range !== null && comboGames.length < period : filtered.length < 2 * period;
+  const loaded = matches.length;
+  // Chaque départ n'est demandé qu'une fois : une page qui n'apporte rien ne boucle pas.
+  const askedFrom = useRef(-1);
+  useEffect(() => {
+    if (!need || loading || error || !hasMore || loaded >= FILL_MAX || loaded <= askedFrom.current) return;
+    askedFrom.current = loaded;
+    onMore(Math.min(FILL_PAGE, FILL_MAX - loaded));
+  }, [need, loading, error, hasMore, loaded, onMore]);
   const wins = current.filter((g) => g.win).length;
   const enough = (n: number) => n >= MIN_SIDE;
 
@@ -135,12 +166,13 @@ export default function Lens({ puuid, own, solo, matches, scores, loading, error
         const average = mode === "rank" && rank && reference ? reference[rank] : null;
         const base = mode === "rank" ? average : before.value;
         const compared = base !== null && enough(now.games) && (mode === "rank" || enough(before.games));
+        const c = compared ? compare(id, current, mode === "rank" ? base : previous) : null;
         return (
           <div key={id}>
             <dt>{t(`lens.metric.${id}` as TKey)}</dt>
             <dd>
               <strong>{now.value === null ? "\u2014" : show(unit, now.value)}</strong>
-              {compared && now.value !== null && <Gap id={id} value={now.value} from={base} />}
+              {c && <Gap id={id} gap={c.gap} clear={c.clear} />}
               <small>
                 {t("lens.over", { n: now.games })}
                 {average !== null && ` · ${t("lens.average", { value: show(unit, average) })}`}
@@ -167,6 +199,24 @@ export default function Lens({ puuid, own, solo, matches, scores, loading, error
   const axesBefore = mode === "evolution" && enough(previous.length) ? axisOf(previous) : null;
 
   const first = loading && matches.length === 0;
+  const noPick = mode === "rank" && combos.length > 0 && !combo;
+
+  const compared = ALL_METRICS.flatMap((id) => {
+    const { rank } = metric(id);
+    const base = mode === "evolution" ? previous : rank && reference ? reference[rank] : null;
+    if (base === null || !enough(measure(id, current).games) || (typeof base !== "number" && !enough(measure(id, base).games))) return [];
+    const c = compare(id, current, base);
+    return c ? [{ id, c }] : [];
+  });
+  const { best, worst } = extremes(compared);
+  const named = ({ id, c }: { id: MetricId; c: Comparison }) =>
+    t("lens.item", { label: t(`lens.metric.${id}` as TKey), now: show(metric(id).unit, c.now), base: show(metric(id).unit, c.base) });
+  const verdict = [
+    best && t(mode === "rank" ? "lens.strongest" : "lens.best", { metric: named(best) }),
+    worst && t(mode === "rank" ? "lens.weakest" : "lens.worst", { metric: named(worst) }),
+  ]
+    .filter(Boolean)
+    .join(" ");
 
   return (
     <div className="lens">
@@ -187,7 +237,7 @@ export default function Lens({ puuid, own, solo, matches, scores, loading, error
           ))}
         </div>
         <div className="dpills" role="group" aria-label={t("history.filter.queue")}>
-          {QUEUE_KEYS.map((q) => (
+          {QUEUES.map((q) => (
             <button key={q} type="button" aria-pressed={queue === q} onClick={() => onQueue(q)}>
               {t(QUEUE_LABEL[q])}
             </button>
@@ -203,14 +253,18 @@ export default function Lens({ puuid, own, solo, matches, scores, loading, error
             );
           })}
         </div>
-        {combo && range && (
+        {mode === "rank" && combos.length > 0 && range && (
           <Select
             label={t("lens.combo")}
-            value={`${combo.championId}:${combo.role}`}
+            value={combo ? `${combo.championId}:${combo.role}` : ""}
             onChange={setPicked}
-            options={combos.map(([value, c]) => ({ value, label: t("lens.comboOption", { name: championName(catalog, c.championId, c.name), role: ROLE_LABEL[c.role], n: c.games }) }))}
+            options={[
+              ...(combo ? [] : [{ value: "", label: t("lens.pick"), disabled: true }]),
+              ...combos.map(([value, c]) => ({ value, label: t("lens.comboOption", { name: championName(catalog, c.championId, c.name), role: ROLE_LABEL[c.role], n: c.games }) })),
+            ]}
           />
         )}
+        {queue === "all" && <p className="lens-note">{t("lens.riftOnly")}</p>}
         {!rankAllowed && <p className="lens-note">{t("lens.soloOnly")}</p>}
       </section>
 
@@ -231,6 +285,10 @@ export default function Lens({ puuid, own, solo, matches, scores, loading, error
         <p className="lens-note" role="status">
           {t("lens.unranked")}
         </p>
+      ) : noPick ? (
+        <p className="lens-note" role="status">
+          {t("lens.noFive", { min: MIN_SIDE })}
+        </p>
       ) : current.length === 0 ? (
         !error && (
           <p className="lens-note" role="status">
@@ -244,6 +302,11 @@ export default function Lens({ puuid, own, solo, matches, scores, loading, error
             {mode === "evolution" &&
               (enough(current.length) && enough(previous.length) ? t("lens.compared", { n: previous.length }) : t("lens.tooFew", { min: MIN_SIDE, now: current.length, before: previous.length }))}
           </p>
+          {compared.length > 0 && (
+            <p className="lens-summary" role="status" data-testid="lens-verdict">
+              {verdict || t("lens.nothing", { n: current.length })}
+            </p>
+          )}
           {mode === "rank" && (
             <p className="lens-note" role="status">
               {!answer ? (
@@ -302,9 +365,20 @@ export default function Lens({ puuid, own, solo, matches, scores, loading, error
               </section>
             ))}
           </div>
-          {mode === "evolution" && loading && <p className="lens-note">{t("history.loading")}</p>}
-          {mode === "evolution" && previous.length < period && <p className="lens-hint">{t("lens.more")}</p>}
         </>
+      )}
+      {/* Le bouton reste en place pendant le chargement : le focus clavier n'est pas perdu. */}
+      {!first && !error && need && hasMore ? (
+        <button type="button" className="seg lens-load" aria-disabled={loading} onClick={() => onMore(FILL_PAGE)}>
+          {t(loading ? "history.loading" : "lens.loadMore")}
+        </button>
+      ) : (
+        !first &&
+        loading && (
+          <p className="lens-note" role="status">
+            {t("history.loading")}
+          </p>
+        )
       )}
     </div>
   );
