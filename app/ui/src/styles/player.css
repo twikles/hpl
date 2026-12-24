@@ -47,3 +47,15 @@ button.pg-name { padding-block: 1.5px; margin-block: -1.5px; }
 .dashboard .dtile-delta .arrow, .dashboard .dspot-who strong { font-size: max(11px, 1em); }
 
 .dbox-more svg, .profile-table th button svg { margin-left: 3px; vertical-align: -1px; }
+
+/* La mission : bilan dans la bande de résultat, rappel avant la partie suivante. */
+.pg-hero .pg-kept { margin-top: 8px; font-size: 14px; font-weight: 700; }
+.pg-kept.held { color: var(--acc); }
+.pg-kept.missed { color: var(--bad); }
+.page-empty .sx-mission { color: var(--text); font-weight: 700; }
+
+/* Tableau des scores : les deux colonnes de chiffres ont leur nom. */
+.pg-row.pg-cols { padding-block: 0 2px; border: 0; font-size: 11px; font-weight: 700; text-transform: uppercase; }
+.pg-cols .pg-cs, .pg-cols .pg-gold { color: var(--muted); }
+/* Même seuil que les lignes repliées de theme.css : les chiffres ne sont plus en colonnes. */
+@container postgame (max-width: 760px) { .pg-row.pg-cols { display: none; } }
