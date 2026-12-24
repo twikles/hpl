@@ -1,0 +1,83 @@
+import { render, screen } from "@testing-library/react";
+import { describe, expect, it } from "vitest";
+import { sampleStats } from "../../fixtures";
+import type { AppState } from "../../generated/AppState";
+import Builds from "../selection/Builds";
+import BuildSection, { buildTone } from "./BuildSection";
+
+describe("couleur d'un build", () => {
+  it("se lit par rapport à la moyenne des parties à trois objets, pas à 50 %", () => {
+    expect(buildTone(0.54, 400, 0.556)).toBe("down");
+    expect(buildTone(0.47, 400, 0.45)).toBe("up");
+  });
+
+  it("reste neutre sans moyenne, à égalité ou sur un petit échantillon", () => {
+    expect(buildTone(0.6, 400, undefined)).toBeNull();
+    expect(buildTone(0.55, 400, 0.55)).toBeNull();
+    expect(buildTone(0.7, 49, 0.55)).toBeNull();
+    // Même chiffre écrit (55,6 %) : pas de couleur pour un écart qu'on ne lit pas.
+    expect(buildTone(0.5563, 400, 0.556)).toBeNull();
+    expect(buildTone(0.5557, 400, 0.556)).toBeNull();
+  });
+});
+
+const stats = (winRate: number, games: number, coreBaseline?: number) => {
+  const s = sampleStats();
+  s.coreItems = { ...s.coreItems, winRate, games };
+  s.builds = [{ runes: s.runes.value, core: s.coreItems.value, games, winRate }];
+  s.coreBaseline = coreBaseline;
+  return s;
+};
+
+const column = (s: ReturnType<typeof stats>) =>
+  render(
+    <Builds
+      state={{ stats: s, labels: null, buildChoice: { runes: 0, core: 0 }, role: "mid", loading: false } as unknown as AppState}
+      selection={null}
+      catalog={null}
+      onRole={() => {}}
+      onChoose={() => {}}
+    />,
+  );
+
+describe("colonne des builds", () => {
+  it("un build sous sa moyenne n'est pas vert, et le dit sans la couleur", () => {
+    const { container } = column(stats(0.54, 400, 0.556));
+    const pill = container.querySelector(".sx-pill")!;
+    expect(pill).toHaveClass("down");
+    expect(pill).not.toHaveClass("up");
+    expect(pill).toHaveTextContent("▼");
+    expect(screen.getByRole("button", { name: /Sous la moyenne · parmi les parties à trois objets, moyenne 55,6\s%/ })).toBeInTheDocument();
+  });
+
+  it("au-dessus : vert et repère montant", () => {
+    const { container } = column(stats(0.58, 400, 0.556));
+    expect(container.querySelector(".sx-pill")).toHaveClass("up");
+    expect(container.querySelector(".sx-pill")).toHaveTextContent("▲");
+  });
+
+  it("sans moyenne : neutre, sans repère", () => {
+    const { container } = column(stats(0.61, 400));
+    expect(container.querySelector(".sx-pill")!.className).toBe("sx-pill");
+    expect(container).not.toHaveTextContent(/[▲▼]|trois objets/);
+  });
+
+  it("petit échantillon : neutre et annoncé indicatif", () => {
+    const { container } = column(stats(0.7, 38, 0.556));
+    expect(container.querySelector(".sx-pill")!.className).toBe("sx-pill");
+    expect(container).toHaveTextContent(/38 parties · indicatif/);
+  });
+});
+
+describe("page champion", () => {
+  const page = (s: ReturnType<typeof stats>) => render(<BuildSection stats={s} catalog={null} />).container.querySelector(".cp-pill")!;
+
+  it.each([
+    [0.58, 400, 0.556, "cp-pill"],
+    [0.54, 400, 0.556, "cp-pill down"],
+    [0.61, 400, undefined, "cp-pill plain"],
+    [0.7, 38, 0.556, "cp-pill plain"],
+  ])("%s sur %s parties, moyenne %s : %s", (rate, games, base, classes) => {
+    expect(page(stats(rate, games, base)).className).toBe(classes);
+  });
+});
