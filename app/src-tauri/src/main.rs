@@ -321,6 +321,8 @@ fn init_logging(log_dir: Option<PathBuf>) {
 
 fn setup(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>> {
     init_logging(app.path().app_log_dir().ok());
+    // Aussitôt : une panique pendant le démarrage doit rester au journal.
+    commands::report::log_panics();
     // Version de tauri.conf.json : celle que compare l'updater.
     tracing::info!("HPL {} démarre", app.package_info().version);
     let config_dir = app.path().app_config_dir()?;
@@ -370,7 +372,6 @@ fn setup(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>> {
     app.manage(recording::Session::default());
     recording::spawn(app.handle().clone());
     commands::recap::spawn(app.handle().clone());
-    commands::report::log_panics();
     commands::report::spawn(app.handle().clone());
     let show = updater::show_on_startup(std::env::args(), AUTOSTART_ARG, after_update);
     // Une version déjà téléchargée s'installe avant d'ouvrir la fenêtre.
