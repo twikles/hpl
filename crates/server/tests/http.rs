@@ -3384,6 +3384,9 @@ async fn a_thin_new_patch_is_served_from_the_one_before_on_tierlist_and_home() {
             let (st, v) = get(&app, uri, None).await;
             assert_eq!(st, StatusCode::OK, "{uri}: {v}");
             assert_eq!(v["patch"], served, "{uri} {old}/{new}");
+            if uri == "/v1/tierlist" {
+                assert_eq!(v["latestPatch"], "26.10", "{old}/{new}");
+            }
             let previous = match served {
                 "26.10" if old > 0 => json!("26.9"),
                 _ => Value::Null,
@@ -3409,6 +3412,10 @@ async fn the_figures_served_for_a_thin_patch_are_all_of_that_patch() {
         assert_eq!(v["entries"][0]["games"], 8, "{role}");
     }
     // Asked for: served as it is.
+    let (_, v) = get(&app, "/v1/tierlist?patch=26.9", None).await;
+    assert_eq!(v["latestPatch"], "26.10");
+    let (_, v) = get(&app, "/v1/tierlist?days=7", None).await;
+    assert!(v["latestPatch"].is_null());
     let (_, v) = get(&app, "/v1/tierlist?patch=26.10", None).await;
     assert_eq!(v["patch"], "26.10");
     assert_eq!(v["previousPatch"], "26.9");

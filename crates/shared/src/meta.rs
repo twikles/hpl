@@ -54,6 +54,11 @@ pub struct TierListResponse {
     pub patch: String,
     #[serde(default)]
     pub previous_patch: Option<String>,
+    /// Le patch le plus récent : `patch` peut être celui d'avant tant que le
+    /// nouveau est trop maigre. `null` sur une période ou d'un ancien serveur.
+    #[serde(default)]
+    #[ts(optional = nullable)]
+    pub latest_patch: Option<String>,
     /// `null` : tous les rôles.
     #[serde(default)]
     pub role: Option<Role>,
