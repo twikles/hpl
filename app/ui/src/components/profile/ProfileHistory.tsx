@@ -43,7 +43,8 @@ export default function ProfileHistory(props: Props) {
             {matches.map((m) => {
               const p = m.participants.find((x) => x.puuid === puuid);
               if (!p) return null;
-              const score = scoreOf(scores, m.matchId, puuid);
+              // Partie annulée : quelques minutes de jeu ne disent rien.
+              const score = m.remake ? undefined : scoreOf(scores, m.matchId, puuid);
               const lp = points ? matchLp(m, puuid, points, lpGames) : null;
               const outcome = m.remake ? "remake" : p.win ? "win" : "loss";
               return (
@@ -76,7 +77,7 @@ export default function ProfileHistory(props: Props) {
                     </span>
                     <span className="pmatch-cs mono">
                       {p.cs} CS
-                      <small>{csPerMin(p.cs, m.durationS)}/min</small>
+                      {!m.remake && <small>{csPerMin(p.cs, m.durationS)}/min</small>}
                     </span>
                     <SpellsRunes p={p} catalog={catalog} />
                     <Items items={p.items} catalog={catalog} />
