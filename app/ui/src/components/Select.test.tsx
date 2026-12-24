@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from "@testing-library/react";
+import { act, fireEvent, render, screen } from "@testing-library/react";
 import { useState } from "react";
 import { describe, expect, it, vi } from "vitest";
 import Select from "./Select";
@@ -81,6 +81,47 @@ describe("drawn drop-down list", () => {
     fireEvent.click(box());
     key("Tab");
     expect(screen.queryByRole("listbox")).toBeNull();
+  });
+
+  it("ouvre vers le haut quand la place manque en dessous", () => {
+    render(<Harness />);
+    const at = (top: number) => () => ({ top, bottom: top + 34, left: 0, right: 150, width: 150, height: 34, x: 0, y: top, toJSON() {} }) as DOMRect;
+    box().getBoundingClientRect = at(window.innerHeight - 74);
+    fireEvent.click(box());
+    expect(screen.getByRole("listbox")).toHaveAttribute("data-side", "top");
+    fireEvent.click(box());
+    box().getBoundingClientRect = at(100);
+    fireEvent.click(box());
+    expect(screen.getByRole("listbox")).toHaveAttribute("data-side", "bottom");
+  });
+
+  it("limite sa hauteur à la place offerte par la zone qui défile", () => {
+    render(
+      <div style={{ overflowY: "auto" }} data-testid="zone">
+        <Harness />
+      </div>,
+    );
+    const rect = (top: number, height: number) => () => ({ top, bottom: top + height, left: 0, right: 150, width: 150, height, x: 0, y: top, toJSON() {} }) as DOMRect;
+    screen.getByTestId("zone").getBoundingClientRect = rect(0, 200);
+    box().getBoundingClientRect = rect(80, 34);
+    fireEvent.click(box());
+    expect(screen.getByRole("listbox").style.maxHeight).toBe("78px");
+  });
+
+  it("s'efface en fondu quand les animations sont actives, sans rester cliquable", () => {
+    vi.useFakeTimers();
+    document.documentElement.dataset.motion = "full";
+    render(<Harness />);
+    fireEvent.click(box());
+    key("Escape");
+    expect(box()).toHaveAttribute("aria-expanded", "false");
+    const list = document.querySelector(".sel-list")!;
+    expect(list).toHaveClass("ui-closing");
+    expect(list).toHaveAttribute("inert");
+    act(() => void vi.advanceTimersByTime(150));
+    expect(document.querySelector(".sel-list")).toBeNull();
+    delete document.documentElement.dataset.motion;
+    vi.useRealTimers();
   });
 
   it("does not open when disabled", () => {
