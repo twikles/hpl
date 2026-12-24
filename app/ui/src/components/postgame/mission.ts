@@ -96,19 +96,35 @@ export function missionVerdict(history: readonly MatchSummary[], puuid: string, 
 /** Au-delà, la mission gardée ne dit plus rien de ton jeu. */
 export const MISSION_DAYS = 14;
 const IDS: readonly string[] = [...RULES.map((r) => r.id), "early"];
-const key = (puuid: string) => `hpl.mission.${puuid}`;
+/** Par Riot ID, pas par puuid : celui d'un compte lié par le client n'est pas celui de l'API. */
+type Owner = { gameName: string; tagLine: string };
+const key = (who: Owner) => `hpl.mission.${who.gameName}#${who.tagLine}`.toLowerCase();
 
-/** Gardée sur ce PC seulement ; `at` : la partie la plus récente qui l'a donnée. */
-export const saveMission = (puuid: string, id: MissionId, at: number) => localStorage.setItem(key(puuid), JSON.stringify({ id, at }));
-
-export const forgetMission = (puuid: string) => localStorage.removeItem(key(puuid));
-
-export function storedMission(puuid: string, now = Date.now()): MissionId | null {
+function read(who: Owner): { id?: unknown; at?: unknown } | null {
   try {
-    const v = JSON.parse(localStorage.getItem(key(puuid)) ?? "null") as { id?: unknown; at?: unknown } | null;
-    const fresh = typeof v?.at === "number" && now - v.at <= MISSION_DAYS * 86_400_000;
-    return fresh && typeof v.id === "string" && IDS.includes(v.id) ? (v.id as MissionId) : null;
+    return JSON.parse(localStorage.getItem(key(who)) ?? "null") as { id?: unknown; at?: unknown } | null;
   } catch {
     return null;
   }
+}
+
+/** Une liste plus vieille que celle qui a donné la mission gardée ne la change pas. */
+const outdated = (who: Owner, at: number) => {
+  const kept = read(who)?.at;
+  return typeof kept === "number" && kept > at;
+};
+
+/** Gardée sur ce PC seulement ; `at` : la partie la plus récente qui l'a donnée. */
+export function saveMission(who: Owner, id: MissionId, at: number) {
+  if (!outdated(who, at)) localStorage.setItem(key(who), JSON.stringify({ id, at }));
+}
+
+export function forgetMission(who: Owner, at = Infinity) {
+  if (!outdated(who, at)) localStorage.removeItem(key(who));
+}
+
+export function storedMission(who: Owner, now = Date.now()): MissionId | null {
+  const v = read(who);
+  const fresh = typeof v?.at === "number" && now - v.at <= MISSION_DAYS * 86_400_000;
+  return fresh && typeof v?.id === "string" && IDS.includes(v.id) ? (v.id as MissionId) : null;
 }
