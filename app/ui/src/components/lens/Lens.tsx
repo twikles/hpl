@@ -14,7 +14,7 @@ import { championName, profileErrorText } from "../../profile-format";
 import { QUEUE_LABEL } from "../home/dash/Dashboard";
 import Select from "../Select";
 import RoleIcon from "../tierlist/RoleIcon";
-import { compare, FILL_MAX, FILL_PAGE, lensGames, measure, metric, MIN_SIDE, PERIODS, rankRange, windows, type Comparison, type LensGame, type MetricId, type Unit } from "./metrics";
+import { compare, FILL_MAX, FILL_PAGE, lensGames, measure, metric, MIN_SIDE, PERIODS, rankRange, windows, type Comparison, type LensGame, type MetricId, type Unit, headline } from "./metrics";
 import Radar, { AXES, type AxisValues } from "./Radar";
 
 const SOLO = 420;
@@ -62,7 +62,7 @@ function Gap({ id, gap, clear }: { id: MetricId; gap: number; clear: boolean }) 
 function extremes(list: readonly { id: MetricId; c: Comparison }[]) {
   const relative = ({ gap, base }: Comparison) => (base === 0 ? Infinity : Math.abs(gap / base));
   const clear = list
-    .filter(({ id, c }) => c.clear && metric(id).lower !== null && !isNone(id, c.gap))
+    .filter(({ id, c }) => headline(c) && metric(id).lower !== null && !isNone(id, c.gap))
     .sort((a, b) => (b.c.strength === a.c.strength ? relative(b.c) - relative(a.c) : b.c.strength - a.c.strength));
   const good = ({ id, c }: { id: MetricId; c: Comparison }) => (metric(id).lower ? c.gap < 0 : c.gap > 0);
   return { best: clear.find(good), worst: clear.find((x) => !good(x)) };

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { ME_PUUID } from "../../fixtures";
-import { compare, lensGames, measure, rankRange, windows } from "./metrics";
+import { compare, lensGames, measure, rankRange, windows , headline } from "./metrics";
 import { lensMatch } from "./test-matches";
 
 const games = (n: number) => Array.from({ length: n }, (_, i) => lensMatch(i));
@@ -114,4 +114,11 @@ describe("Lens : un écart dépasse-t-il la variation habituelle ?", () => {
   it("une seule partie : rien à dire", () => {
     expect(compare("deaths", deaths([2]), 9)?.clear).toBe(false);
   });
+});
+
+it("la phrase de tête demande trois erreurs types, pas deux", () => {
+  const at = (strength: number) => ({ now: 1, base: 0, gap: 1, clear: strength > 0, strength });
+  expect(headline(at(1.4))).toBe(false); // 2,8 erreurs types : marqué sur sa ligne, pas mis en avant
+  expect(headline(at(1.6))).toBe(true);
+  expect(headline(at(0))).toBe(false);
 });

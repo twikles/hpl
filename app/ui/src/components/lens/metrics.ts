@@ -192,6 +192,12 @@ export function compare(id: MetricId, games: readonly LensGame[], base: readonly
   return { now, base: before, gap, clear, strength: clear ? Math.abs(gap) / limit : 0 };
 }
 
+/**
+ * La phrase de tête choisit parmi une vingtaine de mesures : à deux erreurs types, l'une d'elles
+ * ressort souvent par hasard. Elle en demande trois ; les lignes gardent leur seuil.
+ */
+export const headline = (c: Comparison) => c.clear && c.strength > 1.5;
+
 /** Même table que `TierRange::for_own_tier` côté Rust : le palier du joueur et celui juste au-dessus. */
 const RANGES: Record<string, { min: Bracket; max: Tier | null }> = {
   IRON: { min: "ALL", max: "SILVER" },
