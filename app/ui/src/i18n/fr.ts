@@ -1502,7 +1502,6 @@ export const fr = {
   "pro.old": "Serveur trop ancien : Pro builds indisponibles.",
   "pro.probable": "probable",
   "pro.probableWhy": "Compte supposé : peut-être un homonyme.",
-  "pro.probableLegend": "« probable » : compte supposé, peut-être un homonyme.",
   "pro.win": "Victoire",
   "pro.loss": "Défaite",
   "pro.build": "Rune : {rune}. Objets : {items}.",
