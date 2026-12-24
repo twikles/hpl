@@ -72,3 +72,50 @@ describe("fond neutre et illustration du champion", () => {
     expect(lines(".sx-builds, .sx-loadout")).toContain("background: var(--page)");
   });
 });
+
+/** Corps de la dernière règle écrite pour exactement ce sélecteur. */
+function body(selector: string): string {
+  const escaped = selector.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  const all = [...css.replace(/\/\*[\s\S]*?\*\//g, "").matchAll(new RegExp(`(?:^|[}{])\\s*${escaped}\\s*\\{([^{}]*)\\}`, "g"))];
+  return all.at(-1)?.[1] ?? "";
+}
+
+describe("défauts visibles", () => {
+  it("l'icône du poste choisi reste claire sur un fond seulement teinté", () => {
+    expect(body(':is(.cp-roles, .sx-roles) [aria-pressed="true"] img.role-pos')).toContain("brightness(1.5)");
+  });
+  it("la note ouverte d'« En cours » n'est plus coupée par la carte", () => {
+    expect(body(".hc:has(.hc-extra form)")).toContain("overflow: visible");
+  });
+  it("le choix du champion garde une marge", () => {
+    expect(body(".palette.mu-picker")).toContain("padding: 12px");
+  });
+  it("sous la fenêtre minimale l'accueil défile ; à 1100x700 avec le bandeau il tient", () => {
+    expect(body(".dashboard .dash-view")).toContain("min-height: 590px");
+  });
+  it("les icônes de voie sont centrées sur leur valeur", () => {
+    expect(body(".dlanes li")).toContain("align-items: center");
+  });
+  it("la flèche d'écart reste ronde et centrée quelle que soit sa taille de texte", () => {
+    expect(body(".arrow")).toContain("width: 1.34em");
+    expect(body(".arrow")).toContain("height: 1.34em");
+  });
+  it("une synergie négative est rouge, même en tête de liste", () => {
+    expect(body(".duo-syn.down")).toContain("color: var(--bad)");
+    expect(css).not.toContain(".duo-syn.top");
+  });
+  it("la colonne de l'heure tient « ≈ +21 LP il y a 11 h » à toutes les tailles", () => {
+    expect(body(".dashboard .dmatch")).toContain("grid-template-columns: 9.1em 3.6em minmax(0, 1fr) 4.6em");
+    expect(body(".dashboard .dmatch-kda")).toContain("left: 0");
+  });
+  it("les filtres de la Collection tiennent leurs libellés les plus longs", () => {
+    expect(body(".col-status")).toContain("grid-template-columns: repeat(3, auto)");
+    expect(body(".col-status button")).toContain("padding: 0");
+    expect(body(".col-roles .seg-group button")).toContain("white-space: nowrap");
+    expect(body(".col-roles .seg-group button:first-of-type")).toContain("grid-column: 1 / -1");
+  });
+  it("le nom et le rang d'« En cours » ont un voile presque opaque derrière eux", () => {
+    expect(body(".hc-shade")).toContain("color-mix(in srgb, var(--panel) 86%, transparent) 48px");
+    expect(body(".hc-art .hc-rank")).toContain("color: var(--text2)");
+  });
+});
