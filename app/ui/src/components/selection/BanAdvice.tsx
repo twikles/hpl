@@ -20,7 +20,9 @@ const CARDS = 8;
 /** À partir de ce gain, le chiffre est mis en avant. */
 const HOT = 0.01;
 
-const signed = new Intl.NumberFormat(LOCALE, { style: "percent", minimumFractionDigits: 2, maximumFractionDigits: 2, signDisplay: "exceptZero" });
+const signed = new Intl.NumberFormat(LOCALE, { minimumFractionDigits: 2, maximumFractionDigits: 2, signDisplay: "exceptZero" });
+/** Un écart de taux (ratio) s'écrit en points. */
+const points = (gain: number) => `${signed.format(gain * 100).replace("-", "\u2212")}\u00a0pt`;
 const fold = (text: string) => text.normalize("NFD").replace(/[^\p{L}\p{N}]/gu, "").toLocaleLowerCase(LOCALE);
 
 interface Card {
@@ -123,7 +125,7 @@ export default function BanAdvice({ draft, catalog, lane, tier, max, banList, qu
         {shown.map((c, i) => (
           <li key={c.id} data-rank={Math.min(i + 1, 5)}>
             <button type="button" onClick={() => onOpen(c.id, lane ?? undefined)}>
-              <span className={c.stats && c.stats.gain >= HOT ? "sx-adv-gain hot" : "sx-adv-gain"}>{c.stats ? signed.format(c.stats.gain) : "—"}</span>
+              <span className={c.stats && c.stats.gain >= HOT ? "sx-adv-gain hot" : "sx-adv-gain"}>{c.stats ? points(c.stats.gain) : "—"}</span>
               <span className="sx-adv-art">
                 <span aria-hidden="true">
                   <Art src={portraitOf(catalog, c.id, "")} />

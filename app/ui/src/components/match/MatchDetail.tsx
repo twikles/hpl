@@ -96,7 +96,7 @@ export default function MatchDetail({ open, catalog, rank, lp, lpApprox = false,
   const band: [TKey, string, string?][] = [
     ["game.band.kda", `${p.kills} / ${p.deaths} / ${p.assists}`, `${kdaRatio(p.kills, p.deaths, p.assists)} KDA`],
     ["game.band.kp", kp === null ? UNKNOWN : pct(kp)],
-    ["game.band.cs", String(p.cs), t("recap.perMin", { n: csPerMin(p.cs, match.durationS) })],
+    ["game.band.cs", String(p.cs), match.remake ? undefined : t("recap.perMin", { n: csPerMin(p.cs, match.durationS) })],
     ["game.band.damage", thousands(p.damage), teamDamage > 0 ? t("game.band.share", { pct: pct(p.damage / teamDamage) }) : undefined],
     ["game.band.vision", hasExtended(p) ? String(p.visionScore) : UNKNOWN],
   ];
@@ -156,7 +156,7 @@ export default function MatchDetail({ open, catalog, rank, lp, lpApprox = false,
           </p>
         </div>
         <div className="gd-verdict">
-          {score && <ScoreRing score={score} size={54} />}
+          {score && !match.remake && <ScoreRing score={score} size={54} />}
           <strong>{result}</strong>
         </div>
       </section>

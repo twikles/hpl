@@ -1,9 +1,12 @@
+import { useLayoutEffect, useState } from "react";
 import type { LpPoint } from "../../generated/LpPoint";
 import { t, dateFormat } from "../../i18n";
 import { ladder, ladderLabel, rankLabel } from "../../profile-format";
 
-const W = 760;
-const H = 230;
+/** Repère de base, gardé tant que la largeur n'est pas mesurée. */
+const BASE_W = 760;
+const MIN_H = 150;
+const MAX_H = 230;
 const PAD = { l: 92, r: 18, t: 16, b: 28 };
 const dateFmt = dateFormat({
   day: "numeric",
@@ -16,6 +19,18 @@ interface Props {
 
 /** Courbe de LP solo/duo : un point par relevé, graduée par division. */
 export default function LpChart({ points }: Props) {
+  // Dessinée à la largeur réelle : un SVG réduit rapetisserait le texte.
+  const [figure, ref] = useState<HTMLElement | null>(null);
+  const [width, setWidth] = useState(0);
+  useLayoutEffect(() => {
+    if (!figure) return;
+    const read = () => setWidth(figure.clientWidth);
+    read();
+    if (typeof ResizeObserver === "undefined") return;
+    const observer = new ResizeObserver(read);
+    observer.observe(figure);
+    return () => observer.disconnect();
+  }, [figure]);
   if (points.length < 2) {
     return (
       <p className="lp-empty">
@@ -25,6 +40,8 @@ export default function LpChart({ points }: Props) {
       </p>
     );
   }
+  const W = width || BASE_W;
+  const H = Math.min(MAX_H, Math.max(MIN_H, Math.round((W * MAX_H) / BASE_W)));
   const values = points.map(ladder);
   const lo = Math.floor(Math.min(...values) / 100) * 100;
   const hi = Math.max(lo + 100, Math.ceil((Math.max(...values) + 1) / 100) * 100);
@@ -46,7 +63,7 @@ export default function LpChart({ points }: Props) {
     count: points.length,
   });
   return (
-    <figure className="lp-chart">
+    <figure ref={ref} className="lp-chart">
       <div className="lp-head">
         <span className={`lp-delta mono${delta < 0 ? " down" : ""}`}>
           {delta > 0 ? "+" : delta < 0 ? "−" : "±"}

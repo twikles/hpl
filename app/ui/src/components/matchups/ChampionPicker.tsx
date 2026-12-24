@@ -5,7 +5,6 @@ import { t, LANG } from "../../i18n";
 import { championImage } from "../../profile-format";
 import GameIcon from "../GameIcon";
 import Modal from "../../ui/Modal";
-import { tip } from "../../ui/Tips";
 import { fold } from "../tierlist/format";
 import { PICKER_KEY } from "./keys";
 
@@ -59,7 +58,7 @@ export default function ChampionPicker({ title, catalog, exclude, onPick, onClos
           <ul className="mu-picker-list">
             {list.map((c) => (
               <li key={c.id}>
-                <button type="button" {...tip(c.name)} onClick={() => onPick(c.id)}>
+                <button type="button" onClick={() => onPick(c.id)}>
                   <span aria-hidden="true">
                     <GameIcon lazy src={championImage(catalog, c.id, "")} fallback={initials(c.name)} />
                   </span>
