@@ -19,6 +19,36 @@ const EVENT: &str = "hpl://recording";
 const POLL: Duration = Duration::from_secs(2);
 const FOLDER: &str = "HPL";
 
+/// Pourquoi la capture ne démarre pas : la dernière cause, dite au journal une
+/// fois par partie (les essais sont nombreux).
+#[derive(Default)]
+struct Cause {
+    last: Option<String>,
+    told: bool,
+}
+
+impl Cause {
+    fn keep(&mut self, cause: String) {
+        self.last = Some(cause);
+    }
+
+    /// À chaque tour : la cause à écrire quand on renonce ou que la partie
+    /// finit sans enregistrement.
+    fn step(&mut self, state: RecordingState, in_game: bool) -> Option<String> {
+        if state == RecordingState::Recording {
+            self.last = None;
+        }
+        let over = !in_game || state == RecordingState::Failed;
+        let tell = if over && !self.told {
+            self.last.take()
+        } else {
+            None
+        };
+        self.told = in_game && (self.told || tell.is_some());
+        tell
+    }
+}
+
 /// La capture en cours et le dernier état publié.
 #[derive(Default)]
 pub struct Session {
@@ -153,6 +183,7 @@ pub fn shutdown(app: &AppHandle) {
 pub fn spawn(app: AppHandle) {
     tauri::async_runtime::spawn(async move {
         let mut gate = Gate::default();
+        let mut cause = Cause::default();
         // Créé à la première partie enregistrable seulement.
         let mut client: Option<LiveGameClient> = None;
         loop {
@@ -218,12 +249,15 @@ pub fn spawn(app: AppHandle) {
                             gate.started();
                             state = RecordingState::Recording;
                         }
-                        Ok(Err(e)) => tracing::debug!("enregistrement pas encore possible : {e}"),
-                        Err(e) => tracing::warn!("enregistrement : {e}"),
+                        Ok(Err(e)) => cause.keep(e),
+                        Err(e) => cause.keep(e.to_string()),
                     }
                 }
                 Action::Stop => stop(&app).await,
                 Action::Nothing => {}
+            }
+            if let Some(why) = cause.step(state, in_game) {
+                tracing::warn!("enregistrement impossible : {why}");
             }
             publish(&app, state);
         }
@@ -248,4 +282,38 @@ pub async fn open_recordings_folder(app: AppHandle) -> Result<(), CommandError> 
     std::fs::create_dir_all(&dir)?;
     std::process::Command::new("explorer").arg(&dir).spawn()?;
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use RecordingState::{Failed, Recording, Waiting};
+
+    #[test]
+    fn the_last_cause_is_told_once_when_recording_is_given_up() {
+        let mut cause = Cause::default();
+        cause.keep("fenêtre introuvable".into());
+        assert_eq!(cause.step(Waiting, true), None, "still trying");
+        cause.keep("encodeur refusé".into());
+        assert_eq!(cause.step(Failed, true).as_deref(), Some("encodeur refusé"));
+        cause.keep("encore".into());
+        assert_eq!(cause.step(Failed, true), None);
+        assert_eq!(cause.step(Waiting, false), None, "once per game");
+        // La partie suivante a la sienne.
+        cause.keep("disque".into());
+        assert_eq!(cause.step(Failed, true).as_deref(), Some("disque"));
+    }
+
+    #[test]
+    fn a_game_left_before_giving_up_tells_its_cause_and_a_success_forgets_it() {
+        let mut cause = Cause::default();
+        cause.keep("fenêtre introuvable".into());
+        assert_eq!(
+            cause.step(Waiting, false).as_deref(),
+            Some("fenêtre introuvable")
+        );
+        cause.keep("pas encore prête".into());
+        assert_eq!(cause.step(Recording, true), None);
+        assert_eq!(cause.step(Waiting, false), None);
+    }
 }

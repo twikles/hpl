@@ -9,8 +9,8 @@ use crate::stats_cache::StatsCache;
 use crate::stats_client::{StatsError, StatsSource};
 use hpl_shared::{
     AppState, AramBuild, BuildChoice, ChampionStats, FlashKey, GameflowPhase, ImportParts,
-    ImportResult, LastImport, LcuState, OffRift, OffRiftMode, Rated, Region, Role, Selection,
-    Settings, StatsErrorKind, Tier, TierRange,
+    ImportResult, LastImport, LcuState, OffRift, OffRiftMode, PartResult, Rated, Region, Role,
+    Selection, Settings, StatsErrorKind, Tier, TierRange,
 };
 use serde_json::Value;
 use std::future::Future;
@@ -26,6 +26,10 @@ const DEBOUNCE: Duration = Duration::from_millis(300);
 /// first fetch waits for it up to this long (after the debounce): fetching
 /// with « every rank » and refetching a moment later would auto-import twice.
 const RANK_WAIT: Duration = Duration::from_millis(1_500);
+
+/// A failed automatic import is tried once more after this long: the client
+/// is often just busy for a moment.
+const IMPORT_RETRY: Duration = Duration::from_secs(2);
 
 /// Delays before refetching after an `Unreachable` / `Server` error, while the
 /// target is unchanged; the last one repeats.
@@ -217,6 +221,8 @@ where
         importing_for: 0,
         import_now_queued: false,
         imported: None,
+        attempt: None,
+        retry: None,
         session: None,
         assigned: None,
         assigned_deadline: None,
@@ -275,6 +281,25 @@ enum Importable<'a> {
     Rift(&'a ChampionStats),
     Aram(&'a AramBuild),
 }
+/// Why an import starts.
+enum Trigger {
+    Auto,
+    /// Asked by the player: never retried.
+    Manual,
+    /// Second and last automatic try, for the parts that failed.
+    Retry(ImportParts),
+}
+
+/// What a first automatic import wrote, to try its failed parts again.
+struct Attempt {
+    /// [`import_key`] of the build.
+    key: String,
+    /// The parts to write, and what the settings asked for then.
+    parts: ImportParts,
+    asked: ImportParts,
+    choice: BuildChoice,
+}
+
 /// The answer about a matchup, with `(generation, enemies)` as asked.
 type Versus = ((u64, Vec<u32>), Result<ChampionStats, StatsError>);
 
@@ -320,6 +345,10 @@ struct Orchestrator<S, I, R> {
     /// [`import_key`] of what was last written into the client: an earlier
     /// champion or role taken back is written again.
     imported: Option<String>,
+    /// The first automatic import in flight.
+    attempt: Option<Attempt>,
+    /// Its failed parts, and when to write them again.
+    retry: Option<(Instant, Attempt)>,
     /// Latest champ-select session (re-read when the assignment becomes stable).
     session: Option<Value>,
     /// Champion assigned without a pick turn (ARAM...) and since when.
@@ -388,6 +417,7 @@ where
                 Some(fetched) = fetch_rx.recv() => self.on_fetched(fetched),
                 Some(versus) = versus_rx.recv() => self.on_versus(versus),
                 Some(result) = import_rx.recv() => self.on_imported(result),
+                _ = sleep_until(self.retry.as_ref().map(|r| r.0)) => self.retry_import(),
                 Some(tier) = rank_rx.recv() => self.on_own_tier(tier),
             }
             // The settings may have changed since the last event.
@@ -497,6 +527,9 @@ where
     }
 
     fn clear_session(&mut self) {
+        // Nothing is written once champ select is over.
+        self.attempt = None;
+        self.retry = None;
         self.session = None;
         self.assigned = None;
         self.assigned_deadline = None;
@@ -897,16 +930,16 @@ where
         if self.imported.as_ref() == Some(&key) {
             return;
         }
-        self.start_import();
+        self.start_import(Trigger::Auto);
     }
 
     fn import_now(&mut self) {
         if self.importable().is_some() {
-            self.start_import();
+            self.start_import(Trigger::Manual);
         }
     }
 
-    fn start_import(&mut self) {
+    fn start_import(&mut self, trigger: Trigger) {
         let Some((sel, build)) = self.importable() else {
             return;
         };
@@ -921,40 +954,110 @@ where
         let Some(client) = self.client.clone() else {
             return;
         };
-        self.imported = Some(key);
+        self.imported = Some(key.clone());
         self.app.imported_build = stats.clone();
         let name = self.data.known_champion_name(champion);
         let settings = self.settings();
-        let (flash, parts) = (settings.flash_key, settings.import_parts());
+        let (flash, asked) = (settings.flash_key, settings.import_parts());
+        // Any new import replaces a waiting retry.
+        self.retry = None;
+        self.attempt = None;
+        let second = matches!(trigger, Trigger::Retry(_));
+        let parts = match trigger {
+            Trigger::Retry(failed) => failed,
+            Trigger::Auto | Trigger::Manual => asked,
+        };
+        if matches!(trigger, Trigger::Auto) {
+            self.attempt = Some(Attempt {
+                key,
+                parts,
+                asked,
+                choice: self.app.build_choice,
+            });
+        }
         let importer = (self.importer_for)(client);
         let tx = self.import_tx.clone();
         self.importing = true;
         self.importing_for = champion;
         tokio::spawn(async move {
+            let started = Instant::now();
             let result = match (stats, aram) {
                 (Some(stats), _) => importer.import_all(&stats, &name, flash, parts).await,
                 (None, Some(aram)) => importer.import_aram(&aram, &name, flash, parts).await,
                 (None, None) => return,
             };
+            tracing::info!(
+                champion,
+                second,
+                ms = started.elapsed().as_millis() as u64,
+                runes = ?result.runes,
+                spells = ?result.spells,
+                items = ?result.items,
+                "import"
+            );
             let _ = tx.send(result);
         });
     }
 
+    /// Keeps the failed parts of a first automatic import for a second try,
+    /// if its build is still the one to write.
+    fn plan_retry(&mut self, mut attempt: Attempt, result: &ImportResult) {
+        let failed = |part: PartResult, sent: bool| sent && part == PartResult::Error;
+        attempt.parts = ImportParts {
+            runes: failed(result.runes, attempt.parts.runes),
+            spells: failed(result.spells, attempt.parts.spells),
+            items: failed(result.items, attempt.parts.items),
+            ..attempt.parts
+        };
+        let any = attempt.parts.runes || attempt.parts.spells || attempt.parts.items;
+        if any && self.still_wanted(&attempt) {
+            self.retry = Some((Instant::now() + IMPORT_RETRY, attempt));
+        }
+    }
+
+    /// Same game, champion, role and variant, still locked in champ select,
+    /// and the settings unchanged.
+    fn still_wanted(&self, attempt: &Attempt) -> bool {
+        let settings = self.settings();
+        self.app.lcu == LcuState::ChampSelect
+            && settings.auto_import
+            && settings.import_parts() == attempt.asked
+            && self.app.build_choice == attempt.choice
+            && self.imported.as_ref() == Some(&attempt.key)
+            && self
+                .importable()
+                .is_some_and(|(sel, build)| sel.locked && import_key(sel, &build) == attempt.key)
+    }
+
+    fn retry_import(&mut self) {
+        let Some((_, attempt)) = self.retry.take() else {
+            return;
+        };
+        if !self.importing && self.still_wanted(&attempt) {
+            self.start_import(Trigger::Retry(attempt.parts));
+        }
+    }
+
     fn on_imported(&mut self, result: ImportResult) {
         self.importing = false;
+        let attempt = self.attempt.take();
         // A slow import may end after the champion changed: its result says
         // nothing about the one now shown.
         let shown = self.app.selection.as_ref().map(|s| s.champion_id);
         if shown.is_none_or(|c| c == self.importing_for) {
             self.app.last_import = Some(LastImport {
                 at_ms: now_ms(),
-                result,
+                result: result.clone(),
             });
         }
         if std::mem::take(&mut self.import_now_queued) {
             self.import_now();
         } else {
             self.maybe_auto_import();
+        }
+        // Not if another import just started.
+        if let Some(attempt) = attempt.filter(|_| !self.importing) {
+            self.plan_retry(attempt, &result);
         }
     }
 }
@@ -1149,6 +1252,9 @@ mod tests {
         /// `ImportParts` received by each import.
         parts: Mutex<Vec<ImportParts>>,
         aram: Mutex<Vec<AramBuild>>,
+        /// What the next imports fail on, `(runes, spells, items)`; all
+        /// succeeds once empty.
+        failures: Mutex<std::collections::VecDeque<(bool, bool, bool)>>,
     }
 
     impl Recorder {
@@ -1201,10 +1307,19 @@ mod tests {
             let delay = r.delay_ms.load(Ordering::SeqCst) as u64;
             tokio::time::sleep(Duration::from_millis(delay.max(10))).await;
             r.in_flight.fetch_sub(1, Ordering::SeqCst);
+            // As the real importer: a part not asked reports `Ok`.
+            let (runes, spells, items) = r.failures.lock().unwrap().pop_front().unwrap_or_default();
+            let part = |failed: bool, asked: bool| {
+                if failed && asked {
+                    PartResult::Error
+                } else {
+                    PartResult::Ok
+                }
+            };
             ImportResult {
-                runes: PartResult::Ok,
-                spells: PartResult::Ok,
-                items: PartResult::Error,
+                runes: part(runes, parts.runes),
+                spells: part(spells, parts.spells),
+                items: part(items, parts.items),
                 runes_error: None,
                 spells_error: None,
                 items_error: None,
@@ -1668,7 +1783,7 @@ mod tests {
         assert_eq!(h.stats.calls().len(), 1);
         let last = h.now().last_import.unwrap();
         assert_eq!(last.result.runes, PartResult::Ok);
-        assert_eq!(last.result.items, PartResult::Error);
+        assert_eq!(last.result.items, PartResult::Ok);
         assert!(last.at_ms > 0);
     }
 
@@ -1861,6 +1976,121 @@ mod tests {
         h.session(103, true).await;
         tokio::time::sleep(Duration::from_millis(1_000)).await;
         assert_eq!(h.rec.imports()[0].2, "");
+    }
+
+    fn fail(h: &H, outcomes: &[(bool, bool, bool)]) {
+        h.rec.failures.lock().unwrap().extend(outcomes);
+    }
+
+    const ITEMS: (bool, bool, bool) = (false, false, true);
+    const ALL_PARTS: (bool, bool, bool) = (true, true, true);
+
+    fn asked(h: &H) -> Vec<(bool, bool, bool)> {
+        let parts = h.rec.parts.lock().unwrap();
+        parts.iter().map(|p| (p.runes, p.spells, p.items)).collect()
+    }
+
+    /// Locked champion whose first import fails on `outcome`, 100 ms after it.
+    async fn after_a_failure(h: &H, outcome: (bool, bool, bool)) {
+        fail(h, &[outcome]);
+        h.connect().await;
+        h.session(103, true).await;
+        sleep_ms(500).await;
+        assert_eq!(h.rec.imports().len(), 1);
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn a_failed_import_is_retried_once_two_seconds_later_for_the_failed_part_only() {
+        let h = H::new(true);
+        after_a_failure(&h, ITEMS).await;
+        sleep_ms(1_700).await;
+        assert_eq!(h.rec.imports().len(), 1, "not before two seconds");
+        settle().await;
+        assert_eq!(asked(&h), vec![(true, true, true), (false, false, true)]);
+        let last = h.now().last_import.unwrap().result;
+        assert_eq!(
+            (last.runes, last.spells, last.items),
+            (PartResult::Ok, PartResult::Ok, PartResult::Ok)
+        );
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn there_are_never_more_than_two_automatic_attempts() {
+        let h = H::new(true);
+        fail(&h, &[ALL_PARTS; 5]);
+        h.connect().await;
+        h.session(103, true).await;
+        sleep_ms(20_000).await;
+        h.session(103, true).await;
+        sleep_ms(20_000).await;
+        assert_eq!(h.rec.imports().len(), 2);
+        assert_eq!(h.now().last_import.unwrap().result.items, PartResult::Error);
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn a_champion_changed_in_between_is_not_retried() {
+        let h = H::new(true);
+        after_a_failure(&h, ITEMS).await;
+        h.session(61, true).await;
+        sleep_ms(20_000).await;
+        let champions: Vec<u32> = h.rec.imports().iter().map(|i| i.0).collect();
+        assert_eq!(champions, vec![103, 61]);
+        assert_eq!(asked(&h)[1], (true, true, true));
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn nothing_is_written_once_champ_select_is_over() {
+        for end in [LcuEvent::Session(None), LcuEvent::Disconnected] {
+            let h = H::new(true);
+            after_a_failure(&h, ITEMS).await;
+            h.send(end).await;
+            sleep_ms(20_000).await;
+            assert_eq!(h.rec.imports().len(), 1);
+        }
+        // Ended while the failing import was still running.
+        let h = H::new(true);
+        h.rec.delay_ms.store(2_000, Ordering::SeqCst);
+        after_a_failure(&h, ITEMS).await;
+        h.send(LcuEvent::Session(None)).await;
+        sleep_ms(20_000).await;
+        assert_eq!(h.rec.imports().len(), 1);
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn a_queued_manual_import_goes_first_and_no_retry_follows() {
+        let h = H::new(true);
+        h.rec.delay_ms.store(2_000, Ordering::SeqCst);
+        after_a_failure(&h, ITEMS).await;
+        h.command(Command::ImportNow).await;
+        sleep_ms(20_000).await;
+        assert_eq!(asked(&h), vec![(true, true, true); 2]);
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn a_manual_import_during_the_wait_replaces_the_retry() {
+        let h = H::new(true);
+        after_a_failure(&h, ITEMS).await;
+        fail(&h, &[ITEMS]);
+        h.command(Command::ImportNow).await;
+        sleep_ms(20_000).await;
+        assert_eq!(asked(&h), vec![(true, true, true); 2], "nor is it retried");
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn another_variant_or_auto_import_off_cancels_the_retry() {
+        let h = H::new(true);
+        *h.stats.variants.lock().unwrap() = true;
+        after_a_failure(&h, ITEMS).await;
+        h.command(Command::ChooseBuild(BuildChoice { runes: 1, core: 1 }))
+            .await;
+        sleep_ms(20_000).await;
+        assert_eq!(h.rec.imports().len(), 1);
+
+        let h = H::new(true);
+        after_a_failure(&h, ITEMS).await;
+        h.settings.write().unwrap().auto_import = false;
+        sleep_ms(20_000).await;
+        assert_eq!(h.rec.imports().len(), 1);
     }
 
     #[tokio::test(start_paused = true)]
