@@ -1,4 +1,5 @@
 // Le fil de la partie : la partie relue sur la carte, minute par minute.
+import Select from "../Select";
 import { useEffect, useRef, useState, type KeyboardEvent } from "react";
 import type { Catalog } from "../../generated/Catalog";
 import type { MatchSummary } from "../../generated/MatchSummary";
@@ -84,7 +85,7 @@ function Replay({ match, puuid, data, catalog, gold }: Props & { gold: number[] 
   };
   const onKey = (e: KeyboardEvent<HTMLDivElement>) => {
     const tag = (e.target as HTMLElement).tagName;
-    if (e.altKey || e.ctrlKey || e.metaKey || tag === "SELECT") return;
+    if (e.altKey || e.ctrlKey || e.metaKey || (e.target as HTMLElement).closest(".sel")) return;
     const chosen = found?.[Number(e.key) - 1];
     if (e.key === " " && (e.target as HTMLElement).closest(".pg-pane")) return;
     if (e.key === " " && tag !== "BUTTON") play();
@@ -114,16 +115,15 @@ function Replay({ match, puuid, data, catalog, gold }: Props & { gold: number[] 
       <div className="pg-stage">
         <figure className="pg-map" ref={figure}>
           <div className="pg-map-tools">
-            <label>
-              {t("postgame.layer")}
-              <select value={layer} onChange={(e) => setLayer(e.target.value as Layer)}>
-                {LAYERS.map((id) => (
-                  <option key={id} value={id}>
-                    {id === "deaths" && followed !== me ? t("postgame.layers.theirDeaths") : t(`postgame.layers.${id}` as TKey)}
-                  </option>
-                ))}
-              </select>
-            </label>
+            <div className="pg-layer">
+              <span aria-hidden="true">{t("postgame.layer")}</span>
+              <Select<Layer>
+                label={t("postgame.layer")}
+                value={layer}
+                onChange={setLayer}
+                options={LAYERS.map((id) => ({ value: id, label: id === "deaths" && followed !== me ? t("postgame.layers.theirDeaths") : t(`postgame.layers.${id}` as TKey) }))}
+              />
+            </div>
             <button type="button" className="seg" aria-pressed={big} onClick={() => setBig(!big)}>
               {t(big ? "postgame.shrink" : "postgame.grow")}
             </button>

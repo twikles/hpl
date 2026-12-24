@@ -21,3 +21,12 @@
 /* Cibles de 24 px sans grossir le dessin. */
 .dminis button, .dovl-text button { position: relative; }
 .dspot-watch::after, .dspot-arrow::after, .dminis button::after, .dovl-text button::after { content: ""; position: absolute; left: 50%; top: 50%; width: max(100%, 24px); height: max(100%, 24px); translate: -50% -50%; }
+
+/* Après-partie : noms à 24 px sans déplacer les lignes, poignée de la barre de temps,
+   et la liste des couches aux dimensions de l'ancien menu natif. */
+button.pg-name { padding-block: 1.5px; margin-block: -1.5px; }
+.pg-track:hover .pg-cursor, .pg-track:has(input:focus-visible) .pg-cursor { stroke-width: 3; }
+.pg-layer { display: flex; align-items: center; gap: 8px; min-width: 0; font-size: 12px; color: var(--muted); }
+.pg-layer .sel-button { min-height: 28px; padding: 0 8px; background: var(--panel2); font-weight: 400; }
+.droles button { position: relative; }
+.droles button::after { content: ""; position: absolute; left: 50%; top: 50%; width: max(100%, 24px); height: max(100%, 24px); translate: -50% -50%; }

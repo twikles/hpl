@@ -24,3 +24,17 @@ describe("finitions du joueur et des parties", () => {
     expect(plain).not.toMatch(/transition:[^;}]*\b(width|height|top|left|margin|all)\b/);
   });
 });
+
+describe("détail et après-partie", () => {
+  it("les noms de joueurs font 24 px sans déplacer les lignes", () => {
+    expect(bodies("button.pg-name")).toContain("padding-block: 1.5px");
+    expect(bodies("button.pg-name")).toContain("margin-block: -1.5px");
+  });
+  it("la barre de temps montre sa poignée au survol et au clavier", () => {
+    expect(bodies(".pg-track:hover .pg-cursor")).toContain("stroke-width: 3");
+    expect(bodies(".pg-track:has(input:focus-visible) .pg-cursor")).toContain("stroke-width: 3");
+  });
+  it("la liste des couches garde la taille de l'ancienne", () => {
+    expect(bodies(".pg-layer .sel-button")).toContain("min-height: 28px");
+  });
+});
