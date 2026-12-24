@@ -16,7 +16,7 @@ import { champOf } from "../match/parts";
 import TimelineGate from "../match/Timeline";
 import { useOnDemand } from "../match/useOnDemand";
 import { championAverages, phrase, type AverageId } from "./figures";
-import { mission, missionGames } from "./mission";
+import { forgetMission, MIN_GAMES, mission, missionGames, missionVerdict, saveMission } from "./mission";
 import ScoreRows from "./ScoreRows";
 import Thread from "./Thread";
 
@@ -74,6 +74,15 @@ function useEarlyDeaths(puuid: string, ids: string[]) {
 function Mission({ history, puuid, ids, current, past }: { history: readonly MatchSummary[]; puuid: string; ids: string[]; current: string; past: boolean }) {
   const next = mission(history, puuid, useEarlyDeaths(puuid, ids), current);
   const top = Math.max(1, ...(next?.games.map((g) => g.value) ?? []));
+  // La prochaine mission est rappelée avant la partie suivante ; une partie rouverte ne la change pas.
+  const id = next?.id;
+  const at = Math.max(0, ...history.filter((m) => ids.includes(m.matchId)).map((m) => m.gameCreation));
+  const enough = ids.length >= MIN_GAMES;
+  useEffect(() => {
+    if (past) return;
+    if (id) saveMission(puuid, id, at);
+    else if (enough) forgetMission(puuid);
+  }, [past, puuid, id, at, enough]);
   return (
     <section>
       <Head title="postgame.mission" aside={past ? t("postgame.asOf") : undefined} />
@@ -132,6 +141,7 @@ export default function PostGame({ open, history, catalog, tier, lp, onPlayer, f
   const gap = me.role ? duelGaps(match, timeline.data, puuid, me.role)?.rows[0] : undefined;
   const said = phrase(match, puuid, gap?.at15 ?? gap?.at10 ?? null);
   const ids = missionGames(history);
+  const kept = coaching ? missionVerdict(history, puuid, match) : null;
   const result = match.remake ? "recap.remake" : me.win ? "match.win" : "match.loss";
   return (
     <>
@@ -147,6 +157,12 @@ export default function PostGame({ open, history, catalog, tier, lp, onPlayer, f
             {t("postgame.line", { champion, kda: `${me.kills} / ${me.deaths} / ${me.assists}` })}
             {said && ` ${t(`postgame.phrase.${said}` as TKey)}`}
           </p>
+          {kept && (
+            <p className={`pg-kept ${kept.held ? "held" : "missed"}`}>
+              <span aria-hidden="true">{kept.held ? "\u2713 " : "\u2715 "}</span>
+              {t(kept.held ? "postgame.held" : "postgame.notHeld", { goal: t(`postgame.mission.${kept.id}` as TKey) })}
+            </p>
+          )}
         </div>
       </header>
       <div className="pg-body">

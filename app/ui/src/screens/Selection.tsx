@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { useActiveAccount } from "../account";
 import { useBridge } from "../bridge";
 import Icon from "../components/Icon";
 import EmptyBox from "../components/page/EmptyBox";
@@ -13,6 +14,8 @@ import Backdrop from "../components/Backdrop";
 import ImportBar from "../components/selection/ImportBar";
 import Loadout from "../components/selection/Loadout";
 import OffRift from "../components/selection/OffRift";
+import { storedMission } from "../components/postgame/mission";
+import { inGame } from "../components/postgame/moments";
 import Runes from "../components/selection/Runes";
 import Teams from "../components/selection/Teams";
 import { useDraftData } from "../components/selection/useDraftData";
@@ -25,7 +28,7 @@ import type { ChampionStats } from "../generated/ChampionStats";
 import type { ChampionSummary } from "../generated/ChampionSummary";
 import type { Settings } from "../generated/Settings";
 import { ROLE_LABEL, splashUrl } from "../format";
-import { t } from "../i18n";
+import { t, type TKey } from "../i18n";
 import { useFadeOnChange } from "../motion";
 import { championImage, championName } from "../profile-format";
 import { isTransient, useRetry } from "../retry";
@@ -57,6 +60,8 @@ function readLast(): { id: number; name: string; role?: Role } | null {
 
 export default function Selection({ state, player, catalog, onNavigate, onChampion }: TabProps) {
   const bridge = useBridge();
+  // Mon compte, même quand le profil chargé est celui d'un ami.
+  const myPuuid = useActiveAccount().account?.puuid ?? (player.friend === null ? player.profile?.puuid : undefined);
   const [settings, setSettings] = useState<Settings | null>(null);
   const [refused, setRefused] = useState(false);
   const [importing, setImporting] = useState(false);
@@ -140,11 +145,13 @@ export default function Selection({ state, player, catalog, onNavigate, onChampi
   const head = <PageHead icon={<Icon name="swords" size={22} />} title={t("tab.selection")} subtitle={t("page.selection.sub")} />;
   const idle = (text: string, outOfGame = true) => {
     const last = readLast();
+    const goal = outOfGame && !inGame(state?.phase) && myPuuid ? storedMission(myPuuid) : null;
     return (
       <main className="page selection waiting">
         {head}
         <EmptyBox pulse>
           <p>{text}</p>
+          {goal && <p className="sx-mission">{t("selection.mission", { goal: t(`postgame.mission.${goal}` as TKey) })}</p>}
           <div className="sx-shortcuts">
             {last && (
               <button type="button" className="seg" onClick={() => onChampion(last.id, last.role)}>

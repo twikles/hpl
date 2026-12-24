@@ -98,6 +98,18 @@ export default function ScoreRows(props: Props) {
                 {totals.kills} / {totals.deaths} / {totals.assists} · {t("postgame.teamGold", { n: count(totals.gold) })}
               </span>
             </div>
+            {/* Une fois pour les deux équipes ; chaque cellule dit déjà sa colonne aux lecteurs d'écran. */}
+            {id === team && (
+              <div className="pg-row pg-cols" aria-hidden="true">
+                <span />
+                <span />
+                <span />
+                <span />
+                <span />
+                <span className="pg-cs">{t("postgame.col.cs")}</span>
+                <span className="pg-gold">{t("postgame.col.gold")}</span>
+              </div>
+            )}
             <ul aria-label={title}>
               {match.participants
                 .filter((p) => p.teamId === id)

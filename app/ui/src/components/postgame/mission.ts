@@ -6,7 +6,7 @@ import { hasExtended } from "../match/match-data";
 import { onRift } from "./moments";
 
 const LAST = 10;
-const MIN_GAMES = 5;
+export const MIN_GAMES = 5;
 const MIN_MISSED = 3;
 const MIN_SHARE = 0.4;
 
@@ -36,10 +36,12 @@ const RULES: readonly Rule[] = [
   { id: "vision", value: (p, m) => (hasExtended(p) && (support(p) || p.role === "jungle") ? perMin(p.visionScore, m) : null), missed: (v) => 1 > v },
 ];
 
+const counts = (m: MatchSummary) => !m.remake && onRift(m.queueId) && m.durationS >= 600;
+
 /** Les dix dernières parties regardées, la plus ancienne d'abord. */
 const lastGames = (history: readonly MatchSummary[]) =>
   history
-    .filter((m) => !m.remake && onRift(m.queueId) && m.durationS >= 600)
+    .filter(counts)
     .sort((a, b) => b.gameCreation - a.gameCreation)
     .slice(0, LAST)
     .reverse();
@@ -78,4 +80,35 @@ export function mission(history: readonly MatchSummary[], puuid: string, early: 
     return games.length >= MIN_GAMES && missed >= MIN_MISSED && share >= MIN_SHARE && (rule.id !== "early" || earlyHolds(games, current)) ? [{ id: rule.id, missed, of: games.length, games, share }] : [];
   });
   return found.sort((a, b) => b.share - a.share)[0] ?? null;
+}
+
+/** La mission qu'avaient laissée les parties d'avant, tenue ou manquée dans celle-ci.
+ * Sans les morts avant 10 minutes : elles demandent le serveur. */
+export function missionVerdict(history: readonly MatchSummary[], puuid: string, match: MatchSummary): { id: MissionId; held: boolean } | null {
+  const me = match.participants.find((p) => p.puuid === puuid);
+  if (!me || !counts(match)) return null;
+  const before = mission(history.filter((m) => m.gameCreation < match.gameCreation), puuid);
+  const rule = RULES.find((r) => r.id === before?.id);
+  const value = rule?.value(me, match) ?? null;
+  return rule && value !== null ? { id: rule.id, held: !rule.missed(value) } : null;
+}
+
+/** Au-delà, la mission gardée ne dit plus rien de ton jeu. */
+export const MISSION_DAYS = 14;
+const IDS: readonly string[] = [...RULES.map((r) => r.id), "early"];
+const key = (puuid: string) => `hpl.mission.${puuid}`;
+
+/** Gardée sur ce PC seulement ; `at` : la partie la plus récente qui l'a donnée. */
+export const saveMission = (puuid: string, id: MissionId, at: number) => localStorage.setItem(key(puuid), JSON.stringify({ id, at }));
+
+export const forgetMission = (puuid: string) => localStorage.removeItem(key(puuid));
+
+export function storedMission(puuid: string, now = Date.now()): MissionId | null {
+  try {
+    const v = JSON.parse(localStorage.getItem(key(puuid)) ?? "null") as { id?: unknown; at?: unknown } | null;
+    const fresh = typeof v?.at === "number" && now - v.at <= MISSION_DAYS * 86_400_000;
+    return fresh && typeof v.id === "string" && IDS.includes(v.id) ? (v.id as MissionId) : null;
+  } catch {
+    return null;
+  }
 }
