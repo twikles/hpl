@@ -58,3 +58,6 @@ tr.is-clickable { cursor: pointer; }
 
 /* Build sous la moyenne de ses parties. */
 .cp-pill.down { background: var(--loss-bg); color: #eca4ac; }
+
+/* « Ton choix » : mon bilan récent sur le champion. */
+.sx-adv-note { color: var(--muted); font-size: 11px; font-variant-numeric: tabular-nums; white-space: nowrap; }

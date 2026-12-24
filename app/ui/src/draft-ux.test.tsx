@@ -1,11 +1,11 @@
 // Sélection des champions : bans, liste sans doublon, lisibilité, sans build.
 import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import App from "./App";
 import Settings from "./screens/Settings";
 import { BridgeContext } from "./bridge";
-import { sampleBans, sampleCatalog, sampleDraft, sampleSettings, sampleState, sampleTierlist, tierEntry } from "./fixtures";
+import { sampleBans, sampleCatalog, sampleDraft, sampleProfile, sampleSettings, sampleState, sampleTierlist, tierEntry } from "./fixtures";
 import type { AppState } from "./generated/AppState";
 import { fakeBridge, type FakeBridge } from "./testing";
 import css from "./theme-source";
@@ -14,7 +14,7 @@ const mid = (id: number, winRate: number, pickRate: number, games = 900) => tier
 // 238 : fort et très joué ; 99 : plus fort, rare ; 1 : très joué mais perdant ; 2 : trop peu de parties.
 const entries = [mid(238, 0.52, 0.2), mid(99, 0.55, 0.02), mid(1, 0.48, 0.3), mid(2, 0.6, 0.1, 10), mid(4, 0.51, 0.05)];
 
-function show(state: AppState, prepare: (b: FakeBridge) => void = () => {}) {
+function show(state: AppState, prepare: (b: FakeBridge) => void = () => {}, tab: "selection" | "home" = "selection") {
   const bridge = fakeBridge(state, sampleSettings());
   const catalog = sampleCatalog();
   bridge.getCatalog.mockResolvedValue({ ...catalog, championNames: { ...catalog.championNames, 238: "Zed", 99: "Lux", 4: "Twisted Fate" } });
@@ -22,7 +22,7 @@ function show(state: AppState, prepare: (b: FakeBridge) => void = () => {}) {
   prepare(bridge);
   render(
     <BridgeContext.Provider value={bridge}>
-      <App initialTab="selection" />
+      <App initialTab={tab} />
     </BridgeContext.Provider>,
   );
   return bridge;
@@ -112,6 +112,36 @@ describe("pendant les bans", () => {
     await screen.findByRole("list", { name: "Champions à choisir" });
     expect(screen.queryByRole("button", { name: "Ton ban" })).toBeNull();
     expect(bridge.getBanSuggestions).not.toHaveBeenCalled();
+  });
+});
+
+describe("« Ton choix » : ton bilan récent", () => {
+  const champ = (championId: number, games: number, wins: number) => ({ championId, championName: "", games, wins, kills: 0, deaths: 0, assists: 0 });
+  const profile = (over = {}) =>
+    sampleProfile({ recent: { games: 9, wins: 5 }, topChampions: [champ(238, 3, 2)], ...over });
+  const mine = async (who: Parameters<typeof profile>[0] = {}) => {
+    // Le profil est lu par l'accueil, l'écran d'ouverture : la Sélection ne le demande pas.
+    const bridge = show(picking(), (b) => b.getProfile.mockResolvedValue(profile(who)), "home");
+    await vi.waitFor(() => expect(bridge.getProfile).toHaveBeenCalled());
+    const nav = await screen.findByRole("navigation", { name: "Navigation" });
+    await userEvent.click(within(nav).getByRole("button", { name: /Sélection/ }));
+    const cards = await screen.findByRole("list", { name: "Champions à choisir" });
+    return cards;
+  };
+
+  it("écrit victoires et défaites sur la période lue, sans pourcentage", async () => {
+    const cards = await mine();
+    const line = await within(cards).findByText("9 dern. : 2V 1D");
+    const card = line.closest("button")!;
+    expect(card).toHaveTextContent("Zed");
+    expect(card.getAttribute("data-tip")).toContain("Tes 9 dernières parties : 2V 1D avec ce champion");
+    expect(within(cards).getAllByText(/dern\. :/)).toHaveLength(1);
+  });
+
+  it("rien d'un autre joueur que moi", async () => {
+    const cards = await mine({ gameName: "Autre", tagLine: "EUW" });
+    await new Promise((done) => setTimeout(done, 50));
+    expect(within(cards).queryByText(/dern\. :/)).toBeNull();
   });
 });
 

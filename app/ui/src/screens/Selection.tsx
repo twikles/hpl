@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { sameId } from "../components/search/recent";
 import { useActiveAccount } from "../account";
 import { useBridge } from "../bridge";
 import Icon from "../components/Icon";
@@ -211,6 +212,7 @@ export default function Selection({ state, player, catalog, onNavigate, onChampi
   const noBuild = !choosing && selection !== null && !state.stats && state.statsError === "no_data";
   const opponents = draft && !laneless ? revealed(draft) : [];
   const opponent = draft ? opponentOf(draft, entries, lane, picked) : null;
+  const mine = player.profile && player.me && sameId(player.me.riotId, player.profile) ? player.profile : undefined;
   const face = (id: number) => <GameIcon src={championImage(catalog, id, "")} fallback={null} />;
   const versus = selection?.locked && opponents.length > 0 && (
     <span className="sx-vs">
@@ -266,6 +268,8 @@ export default function Selection({ state, player, catalog, onNavigate, onChampi
             max={max}
             hovered={selection?.championId || null}
             counters={counters}
+            // Le profil chargé peut être celui d'un ami : seul le mien est « toi ».
+            own={mine && { champions: mine.topChampions, games: mine.recent.games }}
             banList={settings?.banList ?? []}
             onOpen={onChampion}
           />

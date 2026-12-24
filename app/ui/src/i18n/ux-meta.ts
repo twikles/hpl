@@ -8,6 +8,8 @@ export const fr = {
   "uxmeta.below": "Sous la moyenne",
   "uxmeta.indicative": "indicatif",
   "uxmeta.points": "{n} pt",
+  "uxmeta.mine": "{of} dern. : {w}V {l}D",
+  "uxmeta.mineFull": "Tes {of} dernières parties : {w}V {l}D avec ce champion",
 } as const;
 export const en: Record<keyof typeof fr, string> = {
   "uxmeta.openTierlist": "Open the tier list",
@@ -18,4 +20,6 @@ export const en: Record<keyof typeof fr, string> = {
   "uxmeta.below": "Below average",
   "uxmeta.indicative": "indicative",
   "uxmeta.points": "{n} pt",
+  "uxmeta.mine": "Last {of}: {w}W {l}L",
+  "uxmeta.mineFull": "Your last {of} games: {w}W {l}L on this champion",
 };

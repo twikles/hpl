@@ -3,6 +3,7 @@ import { useBridge } from "../../bridge";
 import { count, pct, toned } from "../../format";
 import type { Bracket } from "../../generated/Bracket";
 import type { Catalog } from "../../generated/Catalog";
+import type { ChampionSummary } from "../../generated/ChampionSummary";
 import type { Draft } from "../../generated/Draft";
 import type { Role } from "../../generated/Role";
 import type { Tier } from "../../generated/Tier";
@@ -60,12 +61,14 @@ interface Props {
   counters: ReactNode;
   /** Liste de bans des réglages. */
   banList: number[];
+  /** Mes champions des dernières parties lues par le profil, et leur nombre. */
+  own?: { champions: ChampionSummary[]; games: number };
   /** Affiche le build : rien n'est survolé ni verrouillé dans le client. */
   onOpen(championId: number, role?: Role): void;
 }
 
 /** « Ton choix » : les champions de mon rôle, plusieurs, triés par tier. */
-export default function Choice({ draft, catalog, entries, loading, error, onRetry, lane, tier, max, hovered, counters, banList, onOpen }: Props) {
+export default function Choice({ draft, catalog, entries, loading, error, onRetry, lane, tier, max, hovered, counters, banList, own, onOpen }: Props) {
   const bridge = useBridge();
   const [offMeta, setOffMeta] = useState(false);
   const [query, setQuery] = useState("");
@@ -190,8 +193,12 @@ export default function Choice({ draft, catalog, entries, loading, error, onRetr
               </p>
             ) : (
               <ul className="sx-cards" aria-label={t("choice.list")}>
-                {list.map((e) => (
-                  <li key={e.championId}>
+                {list.map((e) => {
+                  const mine = own?.champions.find((c) => c.championId === e.championId);
+                  const record = own && mine && { of: own.games, w: mine.wins, l: mine.games - mine.wins };
+                  const games = t("champpage.games", { n: count(e.games) });
+                  return (
+                    <li key={e.championId}>
                     <ChampionCard
                       championId={e.championId}
                       name={name(e.championId)}
@@ -202,11 +209,13 @@ export default function Choice({ draft, catalog, entries, loading, error, onRetr
                           <span className={toned(e.games) ? "sx-pick-rate" : "sx-pick-rate thin"}>{pct(e.winRate)}</span>
                         </>
                       }
-                      detail={t("champpage.games", { n: count(e.games) })}
+                      detail={record ? `${games} · ${t("uxmeta.mineFull", record)}` : games}
+                      note={record ? t("uxmeta.mine", record) : undefined}
                       onClick={() => onOpen(e.championId, lane ?? e.role)}
                     />
-                  </li>
-                ))}
+                    </li>
+                  );
+                })}
               </ul>
             )}
           </>
