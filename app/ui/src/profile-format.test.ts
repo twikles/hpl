@@ -75,7 +75,8 @@ describe("profil : mise en forme", () => {
   it("error text and champion fallbacks", () => {
     expect(profileErrorText("not_found")).toBe("Aucun joueur avec ce Riot ID sur EUW.");
     expect(profileErrorText(new Error("x"))).toMatch(/serveur/);
-    expect(championName(null, 62, "MonkeyKing")).toBe("MonkeyKing");
+    expect(championName(null, 62, "MonkeyKing")).toBe("Wukong");
+    expect(championName(null, 103, "Ahri")).toBe("Ahri");
   });
 });
 

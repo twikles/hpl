@@ -193,3 +193,11 @@ export function moments(match: MatchSummary, data: MatchTimeline, puuid: string)
   all.forEach(keep);
   return kept.sort((a, b) => a.atMs - b.atMs);
 }
+
+/** Le vis-à-vis : même rôle, en face. */
+export function facing(match: MatchSummary, player: number): number | null {
+  const mine = match.participants[player]!;
+  if (!mine.role) return null;
+  const i = match.participants.findIndex((p) => p.teamId !== mine.teamId && p.role === mine.role);
+  return i >= 0 ? i : null;
+}

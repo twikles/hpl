@@ -82,8 +82,8 @@ describe("écran d'après-partie", () => {
     const list = await screen.findByRole("group", { name: "Moments de la partie" });
     const [first, second] = within(list).getAllByRole("button");
     expect(first).toHaveAttribute("aria-pressed", "true");
-    expect(screen.getByText("Pose une balise avant d'avancer.")).toBeInTheDocument();
-    expect(screen.getByRole("img", { name: /Carte/ })).toBeInTheDocument();
+    expect(screen.getByText("Vers 6 min, pose une balise avant d'avancer dans la rivière.")).toBeInTheDocument();
+    expect(screen.getByRole("group", { name: /Carte/ })).toBeInTheDocument();
     second!.focus();
     await userEvent.keyboard("{Enter}");
     expect(second).toHaveAttribute("aria-pressed", "true");
