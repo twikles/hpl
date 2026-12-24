@@ -23,48 +23,74 @@ function show(prepare?: (b: FakeBridge) => void, compact = false) {
 const rows = () => within(screen.getByRole("list", { name: "Parties de pros" })).getAllByRole("listitem");
 
 describe("Pro builds", () => {
-  it("liste les parties : joueur, ancienneté, résultat écrit et compte probable signalé", async () => {
+  it("liste les parties : joueur, résultat en lettre et en toutes lettres, compte probable signalé", async () => {
     const { bridge } = show();
     await screen.findByText("Exemple Un");
     expect(bridge.getProBuilds).toHaveBeenCalledWith(103, "mid", null);
     const [first, second] = rows();
-    expect(first!.textContent).toContain("Victoire");
+    expect(first!.querySelector(".pb-res")!.textContent).toBe("VVictoire");
+    expect(second!.querySelector(".pb-res")!.textContent).toBe("DDéfaite");
     expect(first!.textContent).not.toContain("probable");
-    expect(second!.textContent).toContain("Défaite");
-    expect(second!.textContent).toContain("probable");
-    expect(second!.textContent).toContain("homonyme");
-    expect(first!.textContent).toMatch(/il y a|\d/);
+    const flag = second!.querySelector(".pro-flag")!;
+    expect(flag.textContent).toContain("probable");
+    expect(flag.getAttribute("data-tip")).toContain("homonyme");
   });
 
-  it("en compact, la marque « ? » laisse toute la ligne au nom", async () => {
-    show(undefined, true);
-    await screen.findAllByRole("listitem");
-    expect(document.querySelector(".pro-flag")).not.toBeNull();
-    expect(document.querySelector(".pro-name .pro-flag")).toBeNull();
+  it.each([false, true])("compact %s : KDA, adversaire, runes, sorts et tous les objets dans l'ordre", async (compact) => {
+    show(undefined, compact);
+    await screen.findByText("Exemple Un");
+    const row = rows()[0]!;
+    expect(row.querySelector(".pb-kda")!.textContent).toBe("KDA 9/2/7");
+    expect(row.querySelector(".pb-vs .pro-icon")).not.toBeNull();
+    expect(row.querySelectorAll(".pb-runes .pro-icon")).toHaveLength(2);
+    expect(row.querySelectorAll(".pb-spells .pro-icon")).toHaveLength(2);
+    expect(row.querySelectorAll(".pb-items .pro-icon")).toHaveLength(3);
   });
 
-  it("en compact, la source garde nom, licence et adresses, sans protocole", async () => {
-    show(undefined, true);
-    const source = sampleProBuilds().source;
-    const note = await screen.findByText(/Leaguepedia/);
-    const text = note.closest("footer")!.textContent;
-    for (const part of [source.name, source.license, "lol.fandom.com", "creativecommons.org/licenses/by-sa/3.0"]) expect(text).toContain(part);
-    expect(text).not.toContain("https://");
-  });
-
-  it("explique « probable » à l'écran et nomme le KDA", async () => {
+  it("l'ancienneté est courte à l'écran et entière pour les lecteurs d'écran", async () => {
     show();
     await screen.findByText("Exemple Un");
-    expect(screen.getByText("« probable » : compte supposé, peut-être un homonyme.")).toBeTruthy();
-    expect(rows()[0]!.textContent).toContain("KDA 9 / 2 / 7");
+    const age = rows()[0]!.querySelector("time")!;
+    expect(age.getAttribute("dateTime")).toBe(new Date(sampleProBuilds().games[0]!.playedAtMs).toISOString());
+    expect(age.querySelector("[aria-hidden]")!.textContent!.length).toBeLessThan(8);
+    expect(age.querySelector(".sr-only")!.textContent!.length).toBeGreaterThan(0);
   });
 
-  it("cite la source et sa licence avec les deux adresses", async () => {
-    show();
+  it("rien sous la liste : ni source ni légende", async () => {
+    const { view } = show();
     await screen.findByText("Exemple Un");
+    expect(screen.queryByText(/Leaguepedia/)).toBeNull();
+    expect(screen.queryByText(/peut-être un homonyme\.$/, { selector: "p" })).toBeNull();
+    expect(view.container.querySelector(".pro-list")!.nextElementSibling).toBeNull();
+  });
+
+  it.each([false, true])("compact %s : le bouton « i » donne la source, la licence et les deux adresses", async (compact) => {
+    show(undefined, compact);
+    await screen.findByText("Exemple Un");
+    const button = screen.getByRole("button", { name: "Source de la liste" });
+    expect(button.getAttribute("aria-expanded")).toBe("false");
+    await userEvent.click(button);
+    expect(button.getAttribute("aria-expanded")).toBe("true");
     const source = sampleProBuilds().source;
     const note = screen.getByRole("contentinfo");
     for (const part of [source.name, source.license, source.url, source.licenseUrl]) expect(note.textContent).toContain(part);
+    await userEvent.keyboard("{Escape}");
+    await userEvent.unhover(button);
+    expect(screen.queryByRole("contentinfo")).toBeNull();
+    expect(document.activeElement).toBe(button);
+  });
+
+  it("la source se lit aussi au survol, et au clavier", async () => {
+    show();
+    await screen.findByText("Exemple Un");
+    const button = screen.getByRole("button", { name: "Source de la liste" });
+    await userEvent.hover(button);
+    expect(screen.getByRole("contentinfo")).toBeTruthy();
+    await userEvent.unhover(button);
+    expect(screen.queryByRole("contentinfo")).toBeNull();
+    button.focus();
+    await userEvent.keyboard("{Enter}");
+    expect(screen.getByRole("contentinfo")).toBeTruthy();
   });
 
   it("filtre par région", async () => {
@@ -77,10 +103,10 @@ describe("Pro builds", () => {
     expect(bridge.getProBuilds).toHaveBeenLastCalledWith(103, "mid", null);
   });
 
-  it("vide : aucun pro sur ce champion, sans mention de licence", async () => {
+  it("vide : aucun pro sur ce champion, sans bouton de source", async () => {
     show((b) => b.getProBuilds.mockResolvedValue(sampleProBuilds({ games: [] })));
     await screen.findByText("Aucun pro sur ce champion pour l'instant.");
-    expect(screen.queryByRole("contentinfo")).toBeNull();
+    expect(screen.queryByRole("button", { name: "Source de la liste" })).toBeNull();
     expect(screen.queryByRole("list", { name: "Parties de pros" })).toBeNull();
   });
 

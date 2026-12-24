@@ -305,7 +305,6 @@ describe("small screen details", () => {
     [".sidebar .nav-toggle", "min-height: 24px"],
     [".dashboard .dpills button", "min-height: max(24px, 2.25em)"],
     ["button.gd-name", "padding-block: 4px"],
-    [".sx-builds .pro-source p", "display: inline"],
   ])("%s keeps %s", (selector, declaration) => {
     expect(rules(selector)).toContain(declaration);
   });
