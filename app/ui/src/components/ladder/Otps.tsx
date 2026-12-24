@@ -1,3 +1,6 @@
+import { useRef } from "react";
+import { useKept } from "../tierlist/useKept";
+import ClearSearch from "../tierlist/ClearSearch";
 import { useBridge } from "../../bridge";
 import type { Catalog } from "../../generated/Catalog";
 import type { ChampionPlayers } from "../../generated/ChampionPlayers";
@@ -33,7 +36,9 @@ export default function Otps({ catalog, only, query, onQuery, onOpen }: Props) {
     () => (only !== null ? bridge.peek?.("getChampionPlayers", only, LIMIT) : bridge.peek?.("getOtps", LIMIT)),
   );
 
-  const data = load.status === "ready" ? load.data : null;
+  const data = useKept(load.status === "ready" ? load.data : undefined, load.status === "loading") ?? null;
+  const busy = load.status === "loading" && data !== null;
+  const search = useRef<HTMLInputElement>(null);
   const needle = fold(query);
   const shown = (data?.players ?? []).filter((p) => (only !== null || !needle || fold(championName(catalog, p.championId, "")).includes(needle)));
 
@@ -64,16 +69,29 @@ export default function Otps({ catalog, only, query, onQuery, onOpen }: Props) {
         <>
           <label className="tl-search apex-search">
             <span className="sr-only">{t("tierlist.searchPlaceholder")}</span>
-            <input type="search" value={only !== null ? championName(catalog, only, "") : query} placeholder={t("tierlist.searchPlaceholder")} onChange={(e) => onQuery(e.target.value)} />
+            <input ref={search} type="search" value={only !== null ? championName(catalog, only, "") : query} placeholder={t("tierlist.searchPlaceholder")} onChange={(e) => onQuery(e.target.value)} />
             <Icon name="search" size={15} />
           </label>
           {data.total > data.players.length && <p className="apex-note">{t("otp.cut", { n: count(data.players.length), total: count(data.total) })}</p>}
           {shown.length === 0 ? (
-            <EmptyBox>
+            <EmptyBox
+              actions={
+                data.players.length > 0 && (
+                  <ClearSearch
+                    onClear={() => {
+                      onQuery("");
+                      search.current?.focus();
+                    }}
+                  />
+                )
+              }
+            >
               <p role="status">{data.players.length === 0 ? t("otp.pendingChampion", { n: data.minGames }) : t("otp.none")}</p>
             </EmptyBox>
           ) : (
-            <ApexTable players={shown} catalog={catalog} label={t("otp.tab")} champions onOpen={onOpen} />
+            <div aria-busy={busy || undefined}>
+              <ApexTable players={shown} catalog={catalog} label={t("otp.tab")} champions onOpen={onOpen} />
+            </div>
           )}
         </>
       )}

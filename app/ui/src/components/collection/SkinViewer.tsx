@@ -1,30 +1,24 @@
-import { useEffect, useRef, type KeyboardEvent } from "react";
-import { createPortal } from "react-dom";
+import { useRef, type KeyboardEvent } from "react";
 import { t } from "../../i18n";
+import Modal from "../../ui/Modal";
+import { tip } from "../../ui/Tips";
 import GameIcon from "../GameIcon";
 import Icon from "../Icon";
 import { rarityLabel, rp, type Item } from "./format";
 
 /** Grande illustration d'un skin, avec précédent et suivant dans la liste affichée. */
-export default function SkinViewer({ list, at, onAt, onClose }: { list: readonly Item[]; at: number; onAt(at: number): void; onClose(): void }) {
+export default function SkinViewer({ list, at, onAt, onClose, closing }: { list: readonly Item[]; at: number; onAt(at: number): void; onClose(): void; closing?: boolean }) {
   const item = list[at]!;
   const close = useRef<HTMLButtonElement>(null);
-  useEffect(() => close.current?.focus(), []);
   const go = (step: number) => {
     const next = at + step;
     if (next >= 0 && next < list.length) onAt(next);
   };
-  const onKey = (e: KeyboardEvent<HTMLDivElement>) => {
+  const onKey = (e: KeyboardEvent) => {
     const key = e.key.toLowerCase();
-    if (key === "escape") onClose();
-    else if (key === "arrowleft") go(-1);
+    if (key === "arrowleft") go(-1);
     else if (key === "arrowright") go(1);
-    else if (key === "tab") {
-      // Le focus fait le tour du dialogue sans en sortir.
-      const stops = [...e.currentTarget.querySelectorAll<HTMLElement>("button")];
-      const from = stops.indexOf(document.activeElement as HTMLElement);
-      stops[(from + (e.shiftKey ? -1 : 1) + stops.length) % stops.length]?.focus();
-    } else return;
+    else return;
     e.preventDefault();
   };
   const initials = <span className="col-noimg" aria-hidden="true">{item.name.slice(0, 1)}</span>;
@@ -38,14 +32,13 @@ export default function SkinViewer({ list, at, onAt, onClose }: { list: readonly
   const arrow = (step: number, label: string, icon: "back" | "forward") => {
     const off = at + step < 0 || at + step >= list.length;
     return (
-      <button type="button" className={`sv-arrow ${icon}`} aria-label={label} title={label} aria-disabled={off} onClick={() => go(step)}>
+      <button type="button" className={`sv-arrow ${icon}`} aria-label={label} {...tip(label)} aria-disabled={off} onClick={() => go(step)}>
         <Icon name={icon} size={20} />
       </button>
     );
   };
-  return createPortal(
-    <div className="sv-veil" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
-      <div className="sv" role="dialog" aria-modal="true" aria-label={item.name} onKeyDown={onKey}>
+  return (
+    <Modal label={item.name} closing={closing} onClose={onClose} initialFocus={close} veilClassName="sv-veil" className="sv" onKeyDown={onKey}>
         <div className="sv-art" key={item.id}>
           <GameIcon src={item.splash} fallback={<GameIcon src={item.image} fallback={<GameIcon src={item.portrait} fallback={initials} />} />} />
         </div>
@@ -61,8 +54,6 @@ export default function SkinViewer({ list, at, onAt, onClose }: { list: readonly
             {t("collection.viewer.close")}
           </button>
         </div>
-      </div>
-    </div>,
-    document.body,
+    </Modal>
   );
 }

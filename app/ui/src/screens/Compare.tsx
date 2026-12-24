@@ -1,3 +1,4 @@
+import Glider from "../components/Glider";
 import { useState } from "react";
 import Champions, { type Picks } from "../components/compare/Champions";
 import Players, { type Pair } from "../components/compare/Players";
@@ -38,6 +39,7 @@ export default function Compare({ state, catalog, player }: TabProps) {
     <main className="page compare" aria-label={t("tab.compare")}>
       <PageHead icon={<Icon name="compare" size={22} />} title={t("compare.title")} subtitle={t("compare.sub")}>
         <div className="head-tabs" role="group" aria-label={t("compare.what")}>
+          <Glider />
           <button type="button" aria-pressed={kept.mode === "champions"} onClick={() => keep({ mode: "champions" })}>
             {t("compare.champions")}
           </button>

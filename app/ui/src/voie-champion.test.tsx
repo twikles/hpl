@@ -7,7 +7,7 @@ import { sampleState } from "./fixtures";
 import { fakeBridge } from "./testing";
 
 const wait = () => act(() => new Promise<void>((r) => setTimeout(r, 100)));
-const pressed = () => [...document.querySelectorAll<HTMLButtonElement>(".cp-roles button[aria-pressed='true']")].map((b) => b.title);
+const pressed = () => [...document.querySelectorAll<HTMLButtonElement>(".cp-roles button[aria-pressed='true']")].map((b) => b.dataset.tip);
 const name = () => document.querySelector("main.champion h2 em")?.textContent;
 const side = async (label: RegExp) => {
   await userEvent.click([...document.querySelectorAll<HTMLButtonElement>(".sidebar button.nav-item")].find((b) => label.test(b.getAttribute("aria-label") ?? ""))!);

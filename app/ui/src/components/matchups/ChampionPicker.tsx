@@ -1,10 +1,11 @@
-import { useEffect, useRef, useState, type KeyboardEvent } from "react";
-import { createPortal } from "react-dom";
+import { useRef, useState } from "react";
 import { initials } from "../../format";
 import type { Catalog } from "../../generated/Catalog";
 import { t, LANG } from "../../i18n";
 import { championImage } from "../../profile-format";
 import GameIcon from "../GameIcon";
+import Modal from "../../ui/Modal";
+import { tip } from "../../ui/Tips";
 import { fold } from "../tierlist/format";
 import { PICKER_KEY } from "./keys";
 
@@ -15,13 +16,14 @@ interface Props {
   exclude: number | null;
   onPick(championId: number): void;
   onClose(): void;
+  /** Pendant la sortie. */
+  closing?: boolean;
 }
 
 /** Liste cherchable de tous les champions, dans une fenêtre. */
-export default function ChampionPicker({ title, catalog, exclude, onPick, onClose }: Props) {
+export default function ChampionPicker({ title, catalog, exclude, onPick, onClose, closing }: Props) {
   const [query, setQuery] = useState("");
   const input = useRef<HTMLInputElement>(null);
-  useEffect(() => input.current?.focus(), []);
   const needle = fold(query.trim());
   const loaded = Object.keys(catalog?.championNames ?? {}).length > 0;
   const list = Object.entries(catalog?.championNames ?? {})
@@ -29,23 +31,8 @@ export default function ChampionPicker({ title, catalog, exclude, onPick, onClos
     .filter((c) => c.id !== exclude && fold(c.name).includes(needle))
     .sort((a, b) => a.name.localeCompare(b.name, LANG));
 
-  const onKeyDown = (e: KeyboardEvent<HTMLDivElement>) => {
-    const key = e.key.toLowerCase();
-    if (key === PICKER_KEY.close) {
-      e.preventDefault();
-      onClose();
-    } else if (key === PICKER_KEY.trap) {
-      // Le focus fait le tour de la fenêtre sans en sortir.
-      e.preventDefault();
-      const stops = [...e.currentTarget.querySelectorAll<HTMLElement>("input, button")];
-      const from = stops.indexOf(document.activeElement as HTMLElement);
-      stops[(from + (e.shiftKey ? -1 : 1) + stops.length) % stops.length]?.focus();
-    }
-  };
-
-  return createPortal(
-    <div className="palette-veil" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
-      <div className="palette mu-picker" role="dialog" aria-modal="true" aria-label={title} onKeyDown={onKeyDown}>
+  return (
+    <Modal label={title} closing={closing} onClose={onClose} initialFocus={input} veilClassName="palette-veil" className="palette mu-picker">
         <div className="mu-picker-head">
           <strong>{title}</strong>
           <button type="button" className="seg wide" onClick={onClose}>
@@ -72,7 +59,7 @@ export default function ChampionPicker({ title, catalog, exclude, onPick, onClos
           <ul className="mu-picker-list">
             {list.map((c) => (
               <li key={c.id}>
-                <button type="button" title={c.name} onClick={() => onPick(c.id)}>
+                <button type="button" {...tip(c.name)} onClick={() => onPick(c.id)}>
                   <span aria-hidden="true">
                     <GameIcon lazy src={championImage(catalog, c.id, "")} fallback={initials(c.name)} />
                   </span>
@@ -82,8 +69,6 @@ export default function ChampionPicker({ title, catalog, exclude, onPick, onClos
             ))}
           </ul>
         )}
-      </div>
-    </div>,
-    document.body,
+    </Modal>
   );
 }

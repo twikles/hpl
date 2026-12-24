@@ -66,7 +66,8 @@ describe("Matchups", () => {
     await userEvent.type(within(dialog).getByRole("searchbox"), "aat");
     expect(within(dialog).getAllByRole("listitem")).toHaveLength(1);
     await userEvent.keyboard("{Escape}");
-    expect(screen.queryByRole("dialog")).toBeNull();
+    // La fenêtre sort en fondu avant de partir.
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
     expect(screen.getByRole("button", { name: "Champion : à choisir" })).toHaveFocus();
   });
 

@@ -106,7 +106,7 @@ describe("Collection : cartes et sections", () => {
     expect(card("Jinx givrée")).toHaveTextContent("Obtenu");
     expect(card("Ahri des prés")).toHaveTextContent(/Possédé.*1\s350\sRP/);
     expect(card("Ahri d'argent")).toHaveTextContent(/Manquant.*1\s820\sRP/);
-    expect(within(card("Ahri d'argent")).getByTitle("Légendaire")).toHaveTextContent("Légendaire");
+    expect(card("Ahri d'argent").querySelector("[data-tip='Légendaire']")).toHaveTextContent("Légendaire");
   });
 
   it("sans date du client : pas de sections ni d'option d'année, tri par nom", async () => {
