@@ -39,11 +39,11 @@ interface Props {
 /** En deçà, les parties d'avant sont trop peu pour la mission et la moyenne. */
 const BEFORE_WANTED = 10;
 
-type DetailProps = { open: OpenMatch; history: readonly MatchSummary[] } & Pick<Props, "player" | "catalog" | "state" | "onSearch" | "onNavigate" | "onMatch">;
+type DetailProps = { open: OpenMatch; history: readonly MatchSummary[] } & { keep: boolean } & Pick<Props, "player" | "catalog" | "state" | "onSearch" | "onNavigate" | "onMatch">;
 
 /** Détail d'une partie : rang actuel et LP ne concernent que le joueur dont le profil est chargé.
  * Sur la Faille, c'est l'écran d'après-partie ; les autres files gardent le détail ordinaire. */
-function Detail({ open, history, player, catalog, state, onSearch, onNavigate, onMatch }: DetailProps) {
+function Detail({ open, history, keep, player, catalog, state, onSearch, onNavigate, onMatch }: DetailProps) {
   const lp = useLp(open.puuid);
   const profile = player.profile?.puuid === open.puuid ? player.profile : null;
   const queueId = open.match.queueId;
@@ -73,6 +73,7 @@ function Detail({ open, history, player, catalog, state, onSearch, onNavigate, o
         // La partie ouverte et ce qui la précède : les suivantes n'existaient pas encore.
         history={[open.match, ...history.filter((m) => m.matchId !== open.match.matchId && open.match.gameCreation >= m.gameCreation)]}
         past={history.some((m) => m.gameCreation > open.match.gameCreation)}
+        keep={keep}
         catalog={catalog}
         rank={rank}
         tier={profile?.solo?.tier ?? null}
@@ -281,7 +282,7 @@ export default function History({ player, catalog, onSearch, onBack, onSettings,
 
   // La liste chargée reste en mémoire pendant qu'une partie est ouverte.
   if (match) {
-    return <Detail open={match} history={match.puuid === puuid ? history.matches : []} player={player} catalog={catalog} state={state} onSearch={onSearch} onNavigate={onNavigate} onMatch={onMatch} />;
+    return <Detail keep={queue === null} open={match} history={match.puuid === puuid ? history.matches : []} player={player} catalog={catalog} state={state} onSearch={onSearch} onNavigate={onNavigate} onMatch={onMatch} />;
   }
 
   return (
