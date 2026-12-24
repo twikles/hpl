@@ -9,7 +9,14 @@ import type { Skill } from "./Skill";
 import type { Tier } from "./Tier";
 import type { Versus } from "./Versus";
 
-export type ChampionStats = { championId: number, role: Role, patch: string, fromPreviousPatch: boolean, lowData: boolean, games: number, winRate: number, pickRate: number, banRate: number, runes: Rated<RunePage>, spells: Rated<[number, number]>, startItems: Rated<Array<number>>, coreItems: Rated<Array<number>>, coreTimingsMin: Array<number>, boots: Rated<number> | null, 
+export type ChampionStats = { championId: number, role: Role, patch: string, fromPreviousPatch: boolean, lowData: boolean, games: number, winRate: number, pickRate: number, banRate: number, runes: Rated<RunePage>, spells: Rated<[number, number]>, startItems: Rated<Array<number>>, coreItems: Rated<Array<number>>, 
+/**
+ * Taux de victoire du champion sur les parties à trois objets, celles
+ * dont viennent les cœurs et les builds : leur point de comparaison,
+ * plus haut que `win_rate` (elles durent plus et tournent mieux).
+ * Absent sans telle partie, ou chez un serveur d'avant.
+ */
+coreBaseline?: number, coreTimingsMin: Array<number>, boots: Rated<number> | null, 
 /**
  * 11 premiers niveaux.
  */
