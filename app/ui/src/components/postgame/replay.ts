@@ -125,3 +125,9 @@ export function group<T>(items: readonly T[], position: (item: T) => number, gap
   }
   return out;
 }
+
+/** En % de la carte : au-delà, le pion du tueur n'est pas là où il a tué (position à la minute). */
+const SHOT_MAX = 18;
+
+/** Faut-il relier le tueur à la mort ? */
+export const shotShown = (from: Point | undefined, to: Point): boolean => from !== undefined && SHOT_MAX >= Math.hypot(from.x - to.x, from.y - to.y);

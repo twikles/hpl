@@ -9,7 +9,7 @@ import { championImage, duration } from "../../profile-format";
 import GameIcon from "../GameIcon";
 import { champOf } from "../match/parts";
 import { zone, type Moment } from "./moments";
-import { cluster, lastMinute, layout, minuteAt, onMap, type Point } from "./replay";
+import { cluster, lastMinute, layout, minuteAt, onMap, type Point, shotShown } from "./replay";
 
 export const LAYERS = ["all", "deaths", "path", "fights", "objectives"] as const;
 export type Layer = (typeof LAYERS)[number];
@@ -115,7 +115,7 @@ export default function ReplayMap({ match, catalog, events, minutes, end, atMs, 
         {(layer === "all" || layer === "path") && route.length > 1 && <polyline className="pg-trail" points={path(route)} />}
         {dead.map((c) => {
           const from = c.kill.killer === null ? undefined : where(c.kill.killer);
-          return from && <line key={`${c.kill.atMs}-${c.kill.victim}`} className={match.participants[c.kill.killer!]!.teamId === team ? "pg-shot" : "pg-shot enemy"} x1={from.x} y1={from.y} x2={c.x} y2={c.y} />;
+          return from && shotShown(from, c) && <line key={`${c.kill.atMs}-${c.kill.victim}`} className={match.participants[c.kill.killer!]!.teamId === team ? "pg-shot" : "pg-shot enemy"} x1={from.x} y1={from.y} x2={c.x} y2={c.y} />;
         })}
       </svg>
       {dead.map((c) => (
