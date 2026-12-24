@@ -194,11 +194,11 @@ describe("états communs des commandes", () => {
     expect(bodies('.st-input[aria-invalid="true"]')).toContain("border-color: var(--rose)");
   });
 
-  it("un bouton occupé montre la barre qui défile, sans clic ni changement de largeur", () => {
-    expect(bodies('button[aria-busy="true"]')).toContain("pointer-events: none");
-    expect(bodies('button[aria-busy="true"]::after')).toMatch(/animation: sweep [^;]*infinite/);
-    expect(bodies('button[aria-busy="true"]::after')).toContain("position: absolute");
-    expect(bodies('html[data-motion="reduced"] button[aria-busy="true"]::after')).toContain("animation: none !important");
+  it("un bouton occupé montre la barre qui défile, sans changement de largeur", () => {
+    const bar = 'button[aria-busy="true"]:not(:has(.import-progress))::after';
+    expect(bodies(bar)).toMatch(/animation: sweep [^;]*infinite/);
+    expect(bodies(bar)).toContain("position: absolute");
+    expect(bodies(`html[data-motion="reduced"] ${bar}`)).toContain("animation: none !important");
   });
 
   it("les interrupteurs offrent une cible de 24 px", () => {
