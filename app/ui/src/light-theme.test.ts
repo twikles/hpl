@@ -41,9 +41,28 @@ describe("thème clair : feuille complète", () => {
     expect(sheet).toMatch(/:is\(\.dhero,[^)]*\) \{[^}]*--text: #e8e6ef;/);
   });
 
-  it.each(["--text", "--text2", "--muted", "--acc"])("%s reste lisible sur les surfaces claires", (token) => {
+  it.each(["--text", "--text2", "--muted", "--acc", "--bad"])("%s reste lisible sur les surfaces claires", (token) => {
     for (const surface of ["--bg", "--panel", "--panel2", "--page", "--win-bg", "--loss-bg"]) {
       expect(contrast(LIGHT_TOKENS[token]!, LIGHT_TOKENS[surface]!), `${token} sur ${surface}`).toBeGreaterThanOrEqual(4.5);
     }
+  });
+});
+
+describe("thème clair : icônes de poste et illustrations", () => {
+  const sheet = lightSheet(css);
+
+  it("les icônes sont sombres sur le clair, claires sur un bouton à l'accent plein", () => {
+    expect(sheet).toContain("\nimg.role-pos { filter: grayscale(1) brightness(0.3); }");
+    expect(sheet).toContain('[aria-pressed="true"] img.role-pos { filter: grayscale(1) brightness(1.7); }');
+    expect(sheet).toContain(':is(.cp-roles, .sx-roles) [aria-pressed="true"] img.role-pos { filter: grayscale(1) brightness(0.3); }');
+  });
+
+  it("sur une illustration elles gardent le réglage du thème sombre", () => {
+    expect(sheet).toMatch(/:is\(\.dhero,[^)]*\) img\.role-pos \{ filter: grayscale\(1\) brightness\(1\.5\); \}/);
+    expect(sheet).toMatch(/:is\(\.dhero,[^)]*\) \[aria-pressed="true"\] img\.role-pos \{ filter: grayscale\(1\) brightness\(0\.3\); \}/);
+  });
+
+  it("les cartes d'« En cours » comptent comme des illustrations", () => {
+    expect(sheet).toMatch(/:is\([^)]*\.hc-art[^)]*\) \{[^}]*--text: #e8e6ef;/);
   });
 });

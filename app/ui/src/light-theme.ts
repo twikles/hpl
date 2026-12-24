@@ -41,7 +41,7 @@ export const LIGHT_TOKENS: Readonly<Record<string, string>> = {
 };
 
 /** Zones posées sur une illustration : elles restent sombres, texte clair. */
-const ART_BOXES = [".dhero", ".dspot", ".dmoment-big", ".recap-head", ".sx-card", ".pg-hero", ".pg-map-box"];
+const ART_BOXES = [".dhero", ".dspot", ".dmoment-big", ".recap-head", ".sx-card", ".pg-hero", ".pg-map-box", ".hc-art"];
 /** Règles de ce qui vit dans ces zones sous un autre nom : laissées telles quelles aussi. */
 const ON_ART = [...ART_BOXES, ".dtile", ".droles", ".dmoment-res", ".dmoment-time", ".dmoment-text", ".dmoment-line", ".sx-name", ".sx-tier"];
 const onArt = (selector: string) => ON_ART.some((name) => selector.includes(name));
@@ -152,6 +152,9 @@ export function lightSheet(css: string): string {
   return `${lighten(css)}
 :root { ${declare(Object.entries(LIGHT_TOKENS))} color-scheme: light; }
 :is(${art}) {${dark} color: var(--text); color-scheme: dark; }
-.role-pos { filter: brightness(0.3); }
-:is(${art}, .seg-group [aria-pressed="true"]) .role-pos { filter: none; }`;
+img.role-pos { filter: grayscale(1) brightness(0.3); }
+[aria-pressed="true"] img.role-pos { filter: grayscale(1) brightness(1.7); }
+:is(.cp-roles, .sx-roles) [aria-pressed="true"] img.role-pos { filter: grayscale(1) brightness(0.3); }
+:is(${art}) img.role-pos { filter: grayscale(1) brightness(1.5); }
+:is(${art}) [aria-pressed="true"] img.role-pos { filter: grayscale(1) brightness(0.3); }`;
 }
