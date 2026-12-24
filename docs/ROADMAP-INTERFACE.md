@@ -1,7 +1,7 @@
 # Roadmap interface de HPL
 
 Document destiné à un agent (Claude) qui reprend le travail sur **l'interface** : apparence,
-transitions, couleurs, lisibilité, confort d'utilisation. Les fonctionnalités viendront après
+transitions, couleurs, lisibilité, confort d'utilisation. Une fonctionnalité viendra ensuite
 (voir la dernière section).
 
 ## Avant de commencer
@@ -120,7 +120,20 @@ densité, textes tronqués, noms longs, fenêtre à la taille minimale, langues 
 
 Les durées du tableau sont un choix pour HPL, inspiré de ces sources.
 
-## Ensuite : fonctionnalités
+## Ensuite : « Meilleurs moments »
 
-À ne pas commencer sans discussion. Après l'interface, on fera ensemble la liste des
-fonctionnalités, à partir de [`ROADMAP.md`](ROADMAP.md) et de [`BACKLOG.md`](BACKLOG.md).
+Seule fonctionnalité retenue pour l'instant, à commencer après l'interface.
+
+**Aujourd'hui** : Ctrl+F10 garde un clip et Ctrl+F9 note l'instant (`crates/record`,
+`app/src-tauri/src/recording.rs`) ; l'application ne fait que lister les fichiers dans les
+réglages et ouvrir le dossier. L'enregistrement est expérimental et sans son.
+
+**À obtenir**
+- Un écran qui range les clips et les instants notés avec leur partie : champion, résultat, date.
+- Lecture dans l'application.
+- Depuis l'écran d'après-partie, un repère sur la barre de temps ouvre le moment correspondant.
+- Supprimer un clip, toujours sur action et confirmation du joueur ; HPL n'efface rien seul.
+
+**Limites** : uniquement après la partie ; rien n'est envoyé au serveur ; les fichiers restent sur
+le PC. Maquette à faire valider avant de construire. Les autres idées de fonctionnalités ont été
+écartées : ne pas les commencer.
