@@ -55,6 +55,7 @@ const demoStats = () => {
     { runes: { ...page, primaryStyleId: 8100, perkIds: [8128, 8139, 8138, 8135, 8226, 8237] }, core: [3089, 6655, 4645], games: 912, winRate: 0.487 },
     { runes: page, core: [3089, 4645, 6655], games: 38, winRate: 0.612 },
   ];
+  s.coreBaseline = 0.53;
   return s;
 };
 // Les libellés des fixtures portent une version d'images inexistante sur le CDN.
@@ -428,7 +429,7 @@ const demo: Bridge = {
   getLivePlayers: () => wait(300, sampleLiveDetails()),
   getLiveTags: () => wait(300, sampleLiveTags()),
   getLeaderboard: () => wait(300, demoLadder()),
-  getChampionStats: () => wait(200, sampleStats()),
+  getChampionStats: () => wait(200, { ...sampleStats(), coreBaseline: 0.53 }),
   getChampionDetails: () => {
     const d = demoDetails();
     const byDuration = [

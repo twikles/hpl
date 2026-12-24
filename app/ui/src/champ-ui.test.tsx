@@ -43,7 +43,7 @@ describe("winrates neutres sous 50 parties", () => {
   it("celle de la page champion non plus", () => {
     const { rerender } = render(<BuildSection stats={few()} catalog={catalog} />);
     expect(document.querySelector(".cp-pill")).toHaveClass("plain");
-    rerender(<BuildSection stats={sampleStats()} catalog={catalog} />);
+    rerender(<BuildSection stats={{ ...sampleStats(), coreBaseline: 0.4 }} catalog={catalog} />);
     expect(document.querySelector(".cp-pill")).not.toHaveClass("plain");
   });
 });

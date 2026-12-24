@@ -28,6 +28,32 @@ interface Props {
   slots?: ChampionDetails["itemSlots"];
 }
 
+export type BuildTone = "up" | "down" | null;
+
+/**
+ * Couleur d'un taux de build : son écart à la moyenne du champion sur les mêmes
+ * parties à trois objets (les builds finis gagnent plus que 50 %). Neutre sans
+ * cette moyenne, à égalité ou sur un petit échantillon.
+ */
+export function buildTone(winRate: number, games: number, baseline: number | undefined): BuildTone {
+  if (baseline === undefined || !toned(games) || winRate === baseline) return null;
+  return winRate > baseline ? "up" : "down";
+}
+
+/** La même chose en toutes lettres ; `null` sans moyenne. */
+export function baselineNote(tone: BuildTone, baseline: number | undefined): string | null {
+  if (baseline === undefined) return null;
+  const average = t("uxmeta.baseline", { rate: pct(baseline) });
+  return tone ? `${t(tone === "up" ? "uxmeta.above" : "uxmeta.below")} · ${average}` : average;
+}
+
+/** Repère lisible sans la couleur. */
+export const ToneMark = ({ tone }: { tone: BuildTone }) => tone && <span aria-hidden="true">{tone === "up" ? "▲ " : "▼ "}</span>;
+
+/** « 38 parties », suivi de « indicatif » quand l'échantillon est petit. */
+export const gamesNote = (games: number): string =>
+  `${t("champpage.games", { n: count(games) })}${toned(games) ? "" : ` · ${t("uxmeta.indicative")}`}`;
+
 /** Options montrées pour chacun des 4e et 5e objets. */
 const OPTIONS = 3;
 
@@ -54,6 +80,7 @@ export default function BuildSection({ stats, catalog, onImport, kit = [], slots
   const secondary = tree(page.subStyleId)?.slots.slice(1) ?? page.perkIds.slice(4).map((id) => [id]);
   const head = stats.coreItems.value.slice(0, 2);
   const path = completeSkillPath(stats.skillPath.value, stats.skillMaxOrder);
+  const tone = buildTone(stats.coreItems.winRate, stats.coreItems.games, stats.coreBaseline);
 
   return (
     <section className="cp-build" aria-label={t("champpage.build")}>
@@ -61,9 +88,13 @@ export default function BuildSection({ stats, catalog, onImport, kit = [], slots
         <Items ids={head} catalog={catalog} />
         <span className="cp-build-name">
           <strong>{head[0] === undefined ? t("champpage.build") : `${nameOr(catalog?.runeNames, page.perkIds[0]!)} · ${nameOr(catalog?.itemNames, head[0])}`}</strong>
-          <small>{t("champpage.games", { n: count(stats.coreItems.games) })}</small>
+          <small>{gamesNote(stats.coreItems.games)}</small>
         </span>
-        <span className={toned(stats.coreItems.games) ? "cp-pill" : "cp-pill plain"}>{pct(stats.coreItems.winRate)}</span>
+        <span className={tone === "up" ? "cp-pill" : tone === "down" ? "cp-pill down" : "cp-pill plain"} {...tip(baselineNote(tone, stats.coreBaseline))}>
+          <ToneMark tone={tone} />
+          {pct(stats.coreItems.winRate)}
+          {stats.coreBaseline !== undefined && <span className="sr-only">{baselineNote(tone, stats.coreBaseline)}</span>}
+        </span>
         <CopyImage
           card={() => ({
             title: `${championName(catalog, stats.championId, "")} \u00b7 ${ROLE_LABEL[stats.role]}`,
