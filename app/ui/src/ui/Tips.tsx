@@ -1,5 +1,6 @@
 import { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
+import { DIALOG_KEYS } from "./keys";
 
 const DELAY_MS = 300;
 const GAP = 8;
@@ -59,7 +60,7 @@ export default function Tips() {
     };
     const key = (e: KeyboardEvent) => {
       keyboard = true;
-      if (e.key === "Escape") hide();
+      if (DIALOG_KEYS[e.key] === "close") hide();
     };
     const listeners = [
       ["pointerover", over],

@@ -133,7 +133,16 @@ export default function Select<T extends string>({ value, options, onChange, lab
         <span className="sel-chevron" aria-hidden="true" />
       </button>
       {shown && (
-        <ul className={closing ? "sel-list ui-closing" : "sel-list"} role="listbox" id={listId} aria-label={label} ref={list} {...leaving(closing)}>
+        <ul
+          className={closing ? "sel-list ui-closing" : "sel-list"}
+          // En sortie, elle n'est plus qu'un dessin : ni rôle ni nom à côté de son bouton.
+          role={closing ? undefined : "listbox"}
+          aria-label={closing ? undefined : label}
+          aria-hidden={closing || undefined}
+          id={listId}
+          ref={list}
+          {...leaving(closing)}
+        >
           {options.map((o, i) => (
             <li
               key={o.value}
