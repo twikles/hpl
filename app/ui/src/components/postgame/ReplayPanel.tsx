@@ -11,7 +11,7 @@ import { signed } from "../match/GoldCurves";
 import { champOf, Pic } from "../match/parts";
 import { duelTip, nextTime, whyItMattered } from "./coach";
 import { facing, type Moment } from "./moments";
-import { inventory, lastMinute, minuteAt } from "./replay";
+import { endOf, inventory, lastMinute, minuteAt } from "./replay";
 import { words } from "./words";
 
 const TABS = ["moments", "feed", "players"] as const;
@@ -33,7 +33,7 @@ interface Props {
 export default function ReplayPanel({ match, data, catalog, gold, found, atMs, me, followed, onFollow, onSeek }: Props) {
   const [tab, setTab] = useState<(typeof TABS)[number]>("moments");
   const team = match.participants[me]!.teamId;
-  const minute = minuteAt(atMs, gold.length);
+  const minute = minuteAt(atMs, gold.length, endOf(gold.length, match.durationS));
   const name = (i: number) => champOf(match.participants[i]!, catalog);
   const face = (i: number) => {
     const p = match.participants[i]!;

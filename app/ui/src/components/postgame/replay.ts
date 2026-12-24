@@ -14,9 +14,18 @@ export interface Point {
 /** Position match-v5 en % de la carte (le haut de l'écran est le haut de la Faille). */
 export const onMap = (x: number, y: number): Point => ({ x: (x / MAP_X) * 100, y: (1 - y / MAP_Y) * 100 });
 
-export const minuteAt = (atMs: number, count: number) => Math.max(0, Math.min(count - 1, Math.round(atMs / MINUTE)));
+/** La dernière image de la chronologie est celle de la fin, pas d'une minute pleine. */
+export const endOf = (count: number, durationS: number) => Math.min(Math.max(0, count - 1) * MINUTE, durationS * 1000);
+
+/** Image de la chronologie la plus proche d'un instant. */
+export const minuteAt = (atMs: number, count: number, endMs = Infinity) => (atMs >= endMs ? count - 1 : Math.max(0, Math.min(count - 1, Math.round(atMs / MINUTE))));
 
 export const lastMinute = <T extends { atMs: number }>(events: readonly T[], atMs: number): T[] => events.filter((e) => e.atMs > atMs - MINUTE && atMs >= e.atMs);
+
+/** Consommables (Data Dragon) : bus ou posés sans que la chronologie le dise. */
+const CONSUMABLES = new Set([2003, 2010, 2031, 2033, 2052, 2055, 2138, 2139, 2140, 2150, 2151, 2152]);
+/** Bijoux : un seul à la fois, l'échange ne passe pas par une vente. */
+const TRINKETS = new Set([3330, 3340, 3363, 3364]);
 
 /** Objets à un instant, d'après les achats et ventes ; un achat consomme ses composants. */
 export function inventory(events: readonly ItemEvent[], atMs: number, from: Readonly<Record<number, number[]>>): number[] {
@@ -30,11 +39,14 @@ export function inventory(events: readonly ItemEvent[], atMs: number, from: Read
   };
   for (const e of events) {
     if (e.atMs > atMs) break;
+    if (CONSUMABLES.has(e.itemId)) continue;
     if (e.sold) {
       const i = held.lastIndexOf(e.itemId);
       if (i >= 0) held.splice(i, 1);
     } else {
       consume(e.itemId, 0);
+      const worn = TRINKETS.has(e.itemId) ? held.findIndex((id) => TRINKETS.has(id)) : -1;
+      if (worn >= 0) held.splice(worn, 1);
       held.push(e.itemId);
     }
   }

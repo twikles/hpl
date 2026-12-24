@@ -209,3 +209,11 @@ describe("phrase de résumé", () => {
     expect(phrase(game({ win: true, deaths: 5, kills: 1, assists: 1 }), ME_PUUID, null)).toBeNull();
   });
 });
+
+describe("or d'avance d'un duel gagné", () => {
+  it("est lu avant l'élimination, pas sur l'image qui la compte déjà", () => {
+    const data = timeline({ kills: [kill(700, 2, 7)] });
+    data.gold = Array.from({ length: 10 }, (_, i) => Array.from({ length: 31 }, (_, m) => m * 400 + (i === 2 && m >= 12 ? 300 : 0)));
+    expect(found(data)[0]).toMatchObject({ kind: "duelWon", goldAhead: 0 });
+  });
+});

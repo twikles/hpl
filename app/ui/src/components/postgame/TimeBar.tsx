@@ -5,7 +5,7 @@ import { t, type TKey } from "../../i18n";
 import { duration } from "../../profile-format";
 import { signed } from "../match/GoldCurves";
 import type { Moment } from "./moments";
-import { group, MINUTE, spread } from "./replay";
+import { group, MINUTE, minuteAt, spread } from "./replay";
 
 const W = 1000;
 const H = 100;
@@ -17,6 +17,8 @@ export const SPEEDS = [1, 2, 4] as const;
 
 interface Props {
   gold: number[];
+  /** Durée réelle couverte par la courbe. */
+  end: number;
   moments: { moment: Moment; title: string }[];
   events: TimelineEvents | undefined;
   me: number;
@@ -30,20 +32,20 @@ interface Props {
 }
 
 /** La courbe d'écart d'or ; le curseur est posé dessus pour cliquer et glisser. */
-export function GoldTrack({ gold, atMs, onSeek }: Pick<Props, "gold" | "atMs"> & { onSeek?: Props["onSeek"] }) {
+export function GoldTrack({ gold, end, atMs, onSeek }: Pick<Props, "gold" | "end" | "atMs"> & { onSeek?: Props["onSeek"] }) {
   const last = gold.length - 1;
   const hi = Math.max(0, ...gold);
   const lo = Math.min(0, ...gold);
   // Une courbe d'un seul côté garde quand même l'axe loin du bord.
   const floor = Math.min(lo, -0.2 * hi);
   const ceil = Math.max(hi, -0.2 * lo, 1);
-  const x = (m: number) => (m / last) * W;
+  const x = (m: number) => (Math.min(m * MINUTE, end) / end) * W;
   const y = (v: number) => 4 + ((ceil - v) / (ceil - floor)) * (H - 8);
   const zero = y(0);
   const points = gold.map((v, m) => `${x(m).toFixed(1)},${y(v).toFixed(1)}`).join(" ");
   const area = `M0,${zero} L${points.replaceAll(" ", " L")} L${W},${zero} Z`;
-  const minute = Math.max(0, Math.min(last, Math.round(atMs / MINUTE)));
-  const cursor = x(Math.min(last, atMs / MINUTE));
+  const minute = minuteAt(atMs, gold.length, end);
+  const cursor = x(atMs / MINUTE);
 
   return (
     <div className="pg-track">
@@ -69,16 +71,15 @@ export function GoldTrack({ gold, atMs, onSeek }: Pick<Props, "gold" | "atMs"> &
           value={minute}
           aria-label={t("postgame.time")}
           aria-valuetext={t("postgame.timeValue", { time: duration(atMs / 1000), gold: signed(gold[minute]!) })}
-          onChange={(e) => onSeek(Number(e.target.value) * MINUTE)}
+          onChange={(e) => onSeek(Math.min(end, Number(e.target.value) * MINUTE))}
         />
       )}
     </div>
   );
 }
 
-export default function TimeBar({ gold, moments, events, me, atMs, playing, speed, narrow, onSeek, onPlay, onSpeed }: Props) {
-  const last = gold.length - 1;
-  const percent = (ms: number) => Math.min(100, (ms / MINUTE / last) * 100);
+export default function TimeBar({ gold, end, moments, events, me, atMs, playing, speed, narrow, onSeek, onPlay, onSpeed }: Props) {
+  const percent = (ms: number) => Math.min(100, (ms / end) * 100);
   const size = narrow ? "narrow" : "wide";
   const places = spread(moments.map((m) => percent(m.moment.atMs)), DIAMOND_GAP[size]);
   const marks = group(
@@ -105,7 +106,7 @@ export default function TimeBar({ gold, moments, events, me, atMs, playing, spee
         <button type="button" className="seg" disabled={!next} onClick={() => next && onSeek(next.moment.atMs)}>
           {t("postgame.next")}
         </button>
-        <span className="pg-clock">{t("postgame.clock", { time: duration(atMs / 1000), end: duration(last * 60) })}</span>
+        <span className="pg-clock">{t("postgame.clock", { time: duration(atMs / 1000), end: duration(end / 1000) })}</span>
         <span className="pg-speeds" role="group" aria-label={t("postgame.speed")}>
           {SPEEDS.map((s) => (
             <button key={s} type="button" className="seg" aria-pressed={speed === s} onClick={() => onSpeed(s)} onKeyDown={(e) => e.key === " " && step(e)}>
@@ -135,7 +136,7 @@ export default function TimeBar({ gold, moments, events, me, atMs, playing, spee
           </button>
         ))}
       </div>
-      <GoldTrack gold={gold} atMs={atMs} onSeek={onSeek} />
+      <GoldTrack gold={gold} end={end} atMs={atMs} onSeek={onSeek} />
       {/* Repères à la souris ; au clavier, le curseur et le fil des événements disent la même chose. */}
       <div className="pg-ticks" aria-hidden="true">
         {marks.map((m) => (

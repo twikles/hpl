@@ -11,7 +11,7 @@ import { takeaways } from "./coach";
 import { moments, zone } from "./moments";
 import ReplayMap, { LAYERS, Legend, type Layer } from "./ReplayMap";
 import ReplayPanel from "./ReplayPanel";
-import { lastMinute, MINUTE } from "./replay";
+import { endOf, lastMinute, MINUTE } from "./replay";
 import Takeaways from "./Takeaways";
 import TimeBar, { GoldTrack } from "./TimeBar";
 import { words } from "./words";
@@ -35,7 +35,7 @@ export default function Thread(props: Props) {
   if (!data.events) {
     return (
       <>
-        <GoldTrack gold={gold} atMs={0} />
+        <GoldTrack gold={gold} end={endOf(gold.length, match.durationS)} atMs={0} />
         <p className="muted pg-none">{t("postgame.noEvents")}</p>
       </>
     );
@@ -47,7 +47,7 @@ function Replay({ match, puuid, data, catalog, gold }: Props & { gold: number[] 
   const events = data.events!;
   const me = Math.max(0, match.participants.findIndex((p) => p.puuid === puuid));
   const found = moments(match, data, puuid);
-  const end = (gold.length - 1) * MINUTE;
+  const end = endOf(gold.length, match.durationS);
   const [atMs, setAt] = useState(() => found?.[0]?.atMs ?? 0);
   const [playing, setPlaying] = useState(false);
   const [speed, setSpeed] = useState(1);
@@ -86,6 +86,7 @@ function Replay({ match, puuid, data, catalog, gold }: Props & { gold: number[] 
     const tag = (e.target as HTMLElement).tagName;
     if (e.altKey || e.ctrlKey || e.metaKey || tag === "SELECT") return;
     const chosen = found?.[Number(e.key) - 1];
+    if (e.key === " " && (e.target as HTMLElement).closest(".pg-pane")) return;
     if (e.key === " " && tag !== "BUTTON") play();
     else if (e.key === "ArrowLeft" && tag !== "INPUT") seek((Math.ceil(atMs / MINUTE) - 1) * MINUTE);
     else if (e.key === "ArrowRight" && tag !== "INPUT") seek((Math.floor(atMs / MINUTE) + 1) * MINUTE);
@@ -127,7 +128,7 @@ function Replay({ match, puuid, data, catalog, gold }: Props & { gold: number[] 
               {t(big ? "postgame.shrink" : "postgame.grow")}
             </button>
           </div>
-          <ReplayMap match={match} catalog={catalog} events={events} minutes={gold.length} atMs={atMs} moment={moment} layer={layer} me={me} followed={followed} onFollow={setFollowed} />
+          <ReplayMap match={match} catalog={catalog} events={events} minutes={gold.length} end={end} atMs={atMs} moment={moment} layer={layer} me={me} followed={followed} onFollow={setFollowed} />
           <figcaption aria-live={playing ? "off" : "polite"}>{said}</figcaption>
           <Legend layer={layer} />
         </figure>
@@ -135,6 +136,7 @@ function Replay({ match, puuid, data, catalog, gold }: Props & { gold: number[] 
       </div>
       <TimeBar
         gold={gold}
+        end={end}
         moments={(found ?? []).map((m) => ({ moment: m, title: words(m, match, catalog).title }))}
         events={events}
         me={me}

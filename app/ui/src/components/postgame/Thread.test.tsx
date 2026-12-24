@@ -106,10 +106,10 @@ describe("relecture sur la carte", () => {
 
   it("« À retenir » mène à l'instant sur la carte, avec la couche de tout le monde", async () => {
     const game = data();
-    game.events!.kills.push({ atMs: 800_000, killer: foe, victim: me, assists: [], x: 7400, y: 7400 });
+    game.events!.kills.push({ atMs: 1_100_000, killer: foe, victim: me, assists: [], x: 7400, y: 7400 }, { atMs: 800_000, killer: foe, victim: me, assists: [], x: 7400, y: 7400 });
     show(game);
     const review = screen.getByRole("list", { name: "À retenir de la partie" });
-    expect(within(review).getByText("2 morts sans balise récente : pose-en une avant d'avancer.")).toBeInTheDocument();
+    expect(within(review).getByText("3 morts sans balise récente : pose-en une avant d'avancer.")).toBeInTheDocument();
     await userEvent.selectOptions(screen.getByRole("combobox", { name: "Sur la carte" }), "Mes morts");
     await userEvent.click(within(review).getByRole("button", { name: /^Voir à 6:10/ }));
     expect(slider()).toHaveAttribute("aria-valuetext", expect.stringContaining("6:10"));
@@ -122,6 +122,20 @@ describe("relecture sur la carte", () => {
     expect(within(legend).getByText("qui a tué")).toBeInTheDocument();
     await userEvent.selectOptions(screen.getByRole("combobox", { name: "Sur la carte" }), "Mes morts");
     expect(within(legend).getByText("lieu et nombre")).toBeInTheDocument();
+  });
+
+  it("espace dans la liste qui défile ne lance pas la lecture", () => {
+    show();
+    const pane = screen.getByRole("region", { name: "Moments" });
+    expect(fireEvent.keyDown(pane, { key: " " })).toBe(true);
+    expect(screen.getByRole("button", { name: "Lecture" })).toHaveAttribute("aria-pressed", "false");
+  });
+
+  it("la barre de temps s'arrête à la durée réelle de la partie", () => {
+    render(<Thread match={{ ...match, durationS: 1170 }} puuid={ME_PUUID} data={data()} catalog={sampleCatalog()} />);
+    toMinute(20);
+    expect(slider()).toHaveAttribute("aria-valuetext", expect.stringContaining("19:30"));
+    expect(screen.getByText("19:30 / 19:30")).toBeInTheDocument();
   });
 
   it("la carte s'agrandit à la demande", async () => {
