@@ -11,8 +11,9 @@ pub const MIN_PAIR_GAMES: u64 = 50;
 pub const TOP: usize = 5;
 
 /// `(matchups, best, worst)`: duels with at least [`MIN_PAIR_GAMES`] games
-/// sorted by win rate (best first, ties by games then opponent id); `best`
-/// holds the first [`TOP`] above 50 %, `worst` the last [`TOP`] below 50 %.
+/// sorted by win rate (best first, ties by games then opponent id). `best`
+/// holds [`TOP`] duels above 50 %, ranked by the lower bound of their win rate,
+/// `worst` [`TOP`] below 50 %, ranked by the lower bound of their loss rate.
 pub fn build(duels: &[DuelCount]) -> (Vec<Matchup>, Vec<Matchup>, Vec<Matchup>) {
     ranked(
         duels
