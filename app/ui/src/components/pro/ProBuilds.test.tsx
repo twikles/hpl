@@ -93,6 +93,12 @@ describe("Pro builds", () => {
     expect(screen.getByRole("contentinfo")).toBeTruthy();
   });
 
+  it.each([false, true])("compact %s : équipe, région et patch restent lisibles sans souris", async (compact) => {
+    show(undefined, compact);
+    await screen.findByText("Exemple Un");
+    expect([...rows()[0]!.querySelectorAll(".sr-only")].map((e) => e.textContent)).toContain("Équipe Lavande · KR · Patch 26.14");
+  });
+
   it("filtre par région", async () => {
     const { bridge } = show();
     await screen.findByText("Exemple Un");

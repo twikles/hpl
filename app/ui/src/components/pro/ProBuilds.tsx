@@ -47,6 +47,7 @@ function Row({ game, catalog }: { game: ProBuild; catalog: Catalog | null }) {
   const rune = (id: number) => catalog?.runeNames[id] ?? t("common.unknown");
   const opponent = game.opponentChampionId;
   const versus = opponent === null ? null : `${t("draft.vs")} ${championName(catalog, opponent, "")}`;
+  const about = `${game.team} · ${game.region.toUpperCase()} · ${t("champpage.patchChip", { patch: game.patch })}`;
   const result = game.win ? t("pro.win") : t("pro.loss");
   return (
     <li className={game.win ? "pb-row win" : "pb-row loss"}>
@@ -59,7 +60,8 @@ function Row({ game, catalog }: { game: ProBuild; catalog: Catalog | null }) {
         <span className="sr-only">{result}</span>
       </span>
       <span className="pb-who">
-        <strong {...tip(`${game.player} · ${game.team} · ${game.region.toUpperCase()} · ${t("champpage.patchChip", { patch: game.patch })}`)}>{game.player}</strong>
+        <strong {...tip(`${game.player} · ${about}`)}>{game.player}</strong>
+        <span className="sr-only">{about}</span>
         {game.probable && (
           <span className="pro-flag" {...tip(t("pro.probableWhy"))}>
             <span aria-hidden="true">?</span>
