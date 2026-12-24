@@ -36,6 +36,8 @@ interface Props {
   /** La partie n'est pas la dernière : la mission est dite « de cette partie ». */
   past?: boolean;
   onPlayer(id: RiotId): void;
+  /** Faux quand `history` ne montre qu'une file : la mission gardée n'est pas touchée. */
+  keep?: boolean;
   /** Faux pendant la sélection ou la partie suivante : aucun conseil à l'écran. */
   coaching?: boolean;
   /** Actions et précisions écrites en pied d'écran. */
@@ -71,18 +73,21 @@ function useEarlyDeaths(puuid: string, ids: string[]) {
   return early.data;
 }
 
-function Mission({ history, puuid, ids, current, past }: { history: readonly MatchSummary[]; puuid: string; ids: string[]; current: string; past: boolean }) {
+function Mission({ history, puuid, ids, current, past, keep }: { history: readonly MatchSummary[]; puuid: string; ids: string[]; current: string; past: boolean; keep: boolean }) {
   const next = mission(history, puuid, useEarlyDeaths(puuid, ids), current);
   const top = Math.max(1, ...(next?.games.map((g) => g.value) ?? []));
   // La prochaine mission est rappelée avant la partie suivante ; une partie rouverte ne la change pas.
   const id = next?.id;
   const at = Math.max(0, ...history.filter((m) => ids.includes(m.matchId)).map((m) => m.gameCreation));
   const enough = ids.length >= MIN_GAMES;
+  const mine = history.flatMap((m) => m.participants).find((p) => p.puuid === puuid);
+  const gameName = mine?.gameName ?? "";
+  const tagLine = mine?.tagLine ?? "";
   useEffect(() => {
-    if (past) return;
-    if (id) saveMission(puuid, id, at);
-    else if (enough) forgetMission(puuid);
-  }, [past, puuid, id, at, enough]);
+    if (past || !keep || !gameName) return;
+    if (id) saveMission({ gameName, tagLine }, id, at);
+    else if (enough) forgetMission({ gameName, tagLine }, at);
+  }, [past, keep, gameName, tagLine, id, at, enough]);
   return (
     <section>
       <Head title="postgame.mission" aside={past ? t("postgame.asOf") : undefined} />
@@ -130,7 +135,7 @@ function Averages({ open, history, catalog }: Pick<Props, "open" | "history" | "
   );
 }
 
-export default function PostGame({ open, history, catalog, tier, lp, onPlayer, footer, coaching = true, lpApprox = false, rank = null, past = false }: Props) {
+export default function PostGame({ open, history, catalog, tier, lp, onPlayer, footer, coaching = true, lpApprox = false, rank = null, past = false, keep = true }: Props) {
   const bridge = useBridge();
   const { match, puuid } = open;
   const timeline = useOnDemand(true, () => bridge.getMatchTimeline(match.matchId));
@@ -179,7 +184,7 @@ export default function PostGame({ open, history, catalog, tier, lp, onPlayer, f
               </TimelineGate>
             </section>
             <div className="pg-pair">
-              <Mission key={`${puuid}:${ids.join()}`} history={history} puuid={puuid} ids={ids} current={match.matchId} past={past} />
+              <Mission key={`${puuid}:${ids.join()}`} history={history} puuid={puuid} ids={ids} current={match.matchId} past={past} keep={keep} />
               <Averages open={open} history={history} catalog={catalog} />
             </div>
           </>

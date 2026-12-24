@@ -61,7 +61,7 @@ function readLast(): { id: number; name: string; role?: Role } | null {
 export default function Selection({ state, player, catalog, onNavigate, onChampion }: TabProps) {
   const bridge = useBridge();
   // Mon compte, même quand le profil chargé est celui d'un ami.
-  const myPuuid = useActiveAccount().account?.puuid ?? (player.friend === null ? player.profile?.puuid : undefined);
+  const myId = useActiveAccount().riotId ?? player.me?.riotId;
   const [settings, setSettings] = useState<Settings | null>(null);
   const [refused, setRefused] = useState(false);
   const [importing, setImporting] = useState(false);
@@ -145,7 +145,7 @@ export default function Selection({ state, player, catalog, onNavigate, onChampi
   const head = <PageHead icon={<Icon name="swords" size={22} />} title={t("tab.selection")} subtitle={t("page.selection.sub")} />;
   const idle = (text: string, outOfGame = true) => {
     const last = readLast();
-    const goal = outOfGame && !inGame(state?.phase) && myPuuid ? storedMission(myPuuid) : null;
+    const goal = outOfGame && !inGame(state?.phase) && myId ? storedMission(myId) : null;
     return (
       <main className="page selection waiting">
         {head}

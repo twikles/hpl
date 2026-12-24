@@ -1,5 +1,5 @@
 // La mission suit le joueur : bilan de la partie montrée, puis rappel avant la suivante.
-import { render, screen } from "@testing-library/react";
+import { cleanup, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import App from "../../App";
 import { BridgeContext } from "../../bridge";
@@ -7,12 +7,15 @@ import { ME_PUUID, sampleCatalog, sampleSettings, sampleState } from "../../fixt
 import type { AppState } from "../../generated/AppState";
 import type { MatchParticipant } from "../../generated/MatchParticipant";
 import type { MatchSummary } from "../../generated/MatchSummary";
-import { fakeBridge } from "../../testing";
+import { fakeBridge, sampleAccount } from "../../testing";
 import { lensMatch } from "../lens/test-matches";
 import { forgetMission, missionVerdict, saveMission, storedMission } from "./mission";
 import PostGame from "./PostGame";
 
 const DAY = 86_400_000;
+/** Mon Riot ID, et celui d'un autre compte. */
+const MINE = { gameName: "Lavande", tagLine: "EUW" };
+const OTHER = { gameName: "Autre", tagLine: "EUW" };
 /** Une partie sans autre défaut que, selon `deaths`, les morts. */
 const game = (n: number, deaths: number, over: Partial<MatchSummary> = {}) => {
   const me: Partial<MatchParticipant> = { deaths, controlWardsPlaced: 2, cs: 260, kills: 12, assists: 12, visionScore: 60 };
@@ -63,21 +66,21 @@ describe("mission : tenue ou manquée dans la partie montrée", () => {
 
 describe("mission gardée sur ce PC", () => {
   it("par joueur, 14 jours à compter de sa partie", () => {
-    saveMission(ME_PUUID, "deaths", 1000);
-    expect(storedMission(ME_PUUID, 1000 + 14 * DAY)).toBe("deaths");
-    expect(storedMission(ME_PUUID, 1001 + 14 * DAY)).toBeNull();
-    expect(storedMission("puuid-autre", 1000)).toBeNull();
-    forgetMission(ME_PUUID);
-    expect(storedMission(ME_PUUID, 1000)).toBeNull();
+    saveMission(MINE, "deaths", 1000);
+    expect(storedMission(MINE, 1000 + 14 * DAY)).toBe("deaths");
+    expect(storedMission(MINE, 1001 + 14 * DAY)).toBeNull();
+    expect(storedMission(OTHER, 1000)).toBeNull();
+    forgetMission(MINE);
+    expect(storedMission(MINE, 1000)).toBeNull();
   });
 
   it.each(["{", "null", '"deaths"', '{"id":"inconnue","at":1000}', '{"id":"deaths","at":"hier"}'])("donnée illisible %s : rien", (raw) => {
-    localStorage.setItem(`hpl.mission.${ME_PUUID}`, raw);
-    expect(storedMission(ME_PUUID, 1000)).toBeNull();
+    localStorage.setItem("hpl.mission.lavande#euw", raw);
+    expect(storedMission(MINE, 1000)).toBeNull();
   });
 });
 
-function recap(list: MatchSummary[], props: { coaching?: boolean; past?: boolean } = {}) {
+function recap(list: MatchSummary[], props: { coaching?: boolean; past?: boolean; keep?: boolean } = {}) {
   const bridge = fakeBridge(null);
   render(
     <BridgeContext.Provider value={bridge}>
@@ -108,19 +111,36 @@ describe("après-partie", () => {
   it("garde la prochaine mission, datée de la dernière partie", () => {
     const list = history(9);
     recap(list);
-    expect(storedMission(ME_PUUID, list[0]!.gameCreation + 14 * DAY)).toBe("deaths");
-    expect(storedMission(ME_PUUID, list[0]!.gameCreation + 14 * DAY + 1)).toBeNull();
+    expect(storedMission(MINE, list[0]!.gameCreation + 14 * DAY)).toBe("deaths");
+    expect(storedMission(MINE, list[0]!.gameCreation + 14 * DAY + 1)).toBeNull();
   });
 
   it("une ancienne partie rouverte ne remplace pas la mission", () => {
     recap(history(9), { past: true });
-    expect(storedMission(ME_PUUID, history(9)[0]!.gameCreation)).toBeNull();
+    expect(storedMission(MINE, history(9)[0]!.gameCreation)).toBeNull();
+  });
+
+  it("une liste filtrée ne garde ni n'efface rien", () => {
+    recap(history(9), { keep: false });
+    expect(storedMission(MINE, history(9)[0]!.gameCreation)).toBeNull();
+    saveMission(MINE, "deaths", Date.now() - DAY);
+    recap(history(2, 2), { keep: false });
+    expect(storedMission(MINE)).toBe("deaths");
+  });
+
+  it("des parties plus vieilles ne remplacent ni n'effacent la mission gardée", () => {
+    const later = Date.now() + 30 * DAY;
+    saveMission(MINE, "cs", later);
+    recap(history(9));
+    recap(history(2, 2));
+    expect(storedMission(MINE, later)).toBe("cs");
   });
 
   it("plus rien à travailler : la mission gardée s'efface", () => {
-    saveMission(ME_PUUID, "deaths", Date.now());
-    recap(history(2, 2));
-    expect(storedMission(ME_PUUID)).toBeNull();
+    const list = history(2, 2);
+    saveMission(MINE, "deaths", list[1]!.gameCreation);
+    recap(list);
+    expect(storedMission(MINE, list[0]!.gameCreation)).toBeNull();
   });
 
   it("les scores ont leurs en-têtes CS et or", () => {
@@ -132,8 +152,10 @@ describe("après-partie", () => {
   });
 });
 
-function selection(over: Partial<AppState>) {
-  const bridge = fakeBridge(sampleState({ lcu: "connected", phase: "idle", selection: null, stats: null, labels: null, ...over }), sampleSettings());
+function selection(over: Partial<AppState>, account = sampleAccount()) {
+  const bridge = fakeBridge(sampleState({ lcu: "connected", phase: "idle", selection: null, stats: null, labels: null, ...over }), sampleSettings(), {
+    accounts: { accounts: [account], active: account.riotId },
+  });
   render(
     <BridgeContext.Provider value={bridge}>
       <App initialTab="selection" />
@@ -146,27 +168,35 @@ describe("rappel à l'attente de sélection", () => {
   const line = "Ta mission : Reste sous 7 morts";
 
   it("la mission du compte actif est rappelée", async () => {
-    saveMission(ME_PUUID, "deaths", Date.now() - DAY);
+    saveMission(MINE, "deaths", Date.now() - DAY);
     selection({});
     expect(await screen.findByText(line)).toBeInTheDocument();
   });
 
+  it("compte lié par le client : son puuid n'est pas celui de l'API, la mission est là quand même", async () => {
+    recap(history(9));
+    cleanup();
+    saveMission(MINE, "deaths", Date.now() + DAY);
+    selection({}, sampleAccount("Lavande", { puuid: "uuid-du-client" }));
+    expect(await screen.findByText(line)).toBeInTheDocument();
+  });
+
   it("périmée : rien", async () => {
-    saveMission(ME_PUUID, "deaths", Date.now() - 15 * DAY);
+    saveMission(MINE, "deaths", Date.now() - 15 * DAY);
     selection({});
     await screen.findByText("En attente d'une sélection de champion…");
     expect(screen.queryByText(line)).not.toBeInTheDocument();
   });
 
   it("un autre compte ne la voit pas", async () => {
-    saveMission("puuid-autre", "deaths", Date.now());
+    saveMission(OTHER, "deaths", Date.now());
     selection({});
     await screen.findByText("En attente d'une sélection de champion…");
     expect(screen.queryByText(line)).not.toBeInTheDocument();
   });
 
   it("rien pendant la partie", async () => {
-    saveMission(ME_PUUID, "deaths", Date.now());
+    saveMission(MINE, "deaths", Date.now());
     selection({ phase: "inProgress" });
     await screen.findByText("En attente d'une sélection de champion…");
     await new Promise((resolve) => setTimeout(resolve, 50));
