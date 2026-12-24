@@ -77,7 +77,17 @@ export default function Profile({ player, catalog, onSearch, onBack, onNavigate,
     return page(
       null,
       <>
-        <EmptyBox pulse>
+        <EmptyBox
+          pulse
+          // Sans Riot ID connu, il y a quelque chose à régler avant de chercher.
+          actions={
+            !me && (
+              <button type="button" className="seg wide" onClick={() => onNavigate("settings")}>
+                {t("common.openSettings")}
+              </button>
+            )
+          }
+        >
           <p>{t("profile.searchPrompt")}</p>
         </EmptyBox>
         <MyAccounts />

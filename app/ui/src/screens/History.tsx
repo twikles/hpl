@@ -176,6 +176,14 @@ export default function History({ player, catalog, onSearch, onBack, onSettings,
       })
     : [];
 
+  // Champion et résultat d'abord ; s'il ne reste que la file « Normale », c'est elle qu'on retire.
+  const clearFilters = () => {
+    if (champion || result !== "all") {
+      filters.setChampion("");
+      filters.setResult("all");
+    } else filters.setQueue("all");
+  };
+
   let body;
   if (player.status === "no_id") {
     body = (
@@ -222,7 +230,15 @@ export default function History({ player, catalog, onSearch, onBack, onSettings,
   } else {
     const rows =
       shown.length === 0 ? (
-        <p className="page-empty">{ids && ids.length > 1 && current.hasMore ? t("history.filter.noneMore") : t("history.filter.none")}</p>
+        <EmptyBox
+          actions={
+            <button type="button" className="seg wide" onClick={clearFilters}>
+              {t("history.filter.clear")}
+            </button>
+          }
+        >
+          <p>{ids && ids.length > 1 && current.hasMore ? t("history.filter.noneMore") : t("history.filter.none")}</p>
+        </EmptyBox>
       ) : (
         <ul className="matches">
           {shown.map((m, i) => (
@@ -253,7 +269,7 @@ export default function History({ player, catalog, onSearch, onBack, onSettings,
             </>
           ) : (
             current.hasMore && (
-              <button type="button" className="seg wide" aria-disabled={current.loading} onClick={current.loadMore}>
+              <button type="button" className="seg wide" aria-disabled={current.loading} aria-busy={current.loading || undefined} onClick={current.loadMore}>
                 {current.loading ? t("history.loadingMore") : t("history.more")}
               </button>
             )

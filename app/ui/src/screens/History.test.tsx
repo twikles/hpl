@@ -368,9 +368,28 @@ describe("Historique : clavier", () => {
     const calls = bridge.getHistory.mock.calls.length;
     expect(button).toHaveAccessibleName("Chargement…");
     expect(button).toHaveAttribute("aria-disabled", "true");
+    expect(button).toHaveAttribute("aria-busy", "true");
     expect(button).toBeEnabled();
     expect(button).toHaveFocus();
     await userEvent.click(button);
     expect(bridge.getHistory.mock.calls.length).toBe(calls);
+  });
+});
+
+describe("Historique filtré vide", () => {
+  it("« Effacer les filtres » remet la liste", async () => {
+    const bridge = fakeBridge(sampleState());
+    bridge.getHistory.mockImplementation((puuid, start) => {
+      const page = sampleHistory(start, puuid);
+      const matches = page.matches.map((m) => ({ ...m, remake: false, participants: m.participants.map((p) => (p.puuid === puuid ? { ...p, win: true } : p)) }));
+      return Promise.resolve({ ...page, matches, hasMore: false });
+    });
+    await openHistory(bridge);
+    await screen.findAllByText("Victoire");
+    expect(screen.queryByRole("button", { name: "Effacer les filtres" })).toBeNull();
+    choose(screen.getByRole("combobox", { name: "Résultat" }), "Défaites");
+    expect(screen.getByText("Aucune partie chargée ne correspond à ces filtres.")).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "Effacer les filtres" }));
+    expect(rows()).toHaveLength(20);
   });
 });

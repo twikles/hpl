@@ -260,3 +260,20 @@ describe("Profil : libellé des écarts", () => {
     expect(await screen.findByText("vs sa moyenne")).toBeInTheDocument();
   });
 });
+
+describe("profil sans joueur cherché", () => {
+  it("sans Riot ID, propose les Réglages", async () => {
+    const bridge = fakeBridge(sampleState({ phase: "idle", lcu: "waiting" }));
+    bridge.getMyRiotId.mockResolvedValue(null);
+    bridge.listAccounts.mockResolvedValue({ accounts: [], active: null });
+    renderApp(bridge, "profile");
+    await userEvent.click(await screen.findByRole("button", { name: "Ouvrir les Réglages" }));
+    expect(await screen.findByRole("main", { name: "Réglages" })).toBeInTheDocument();
+  });
+
+  it("avec mon compte, ne propose rien de plus", async () => {
+    renderApp(undefined, "profile");
+    await screen.findByText(/Cherche un joueur avec la recherche du haut/);
+    expect(screen.queryByRole("button", { name: "Ouvrir les Réglages" })).toBeNull();
+  });
+});
