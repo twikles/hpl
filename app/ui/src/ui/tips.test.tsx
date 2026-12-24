@@ -1,6 +1,7 @@
 import { act, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import Tips, { tip } from "./Tips";
+import controls from "../styles/controls.css?raw";
 
 beforeEach(() => {
   vi.useFakeTimers();
@@ -90,14 +91,24 @@ describe("info-bulles", () => {
     rects.mockRestore();
   });
 
-  it("rien pendant une partie", async () => {
-    fireEvent.pointerOver(text());
+  it("restent disponibles pendant une partie, comme les anciens title", async () => {
     await act(async () => void (document.documentElement.dataset.motion = "paused"));
-    wait(1000);
-    expect(bubble()).not.toBeInTheDocument();
-    fireEvent.pointerOver(screen.getByText("ailleurs"));
     fireEvent.pointerOver(text());
-    wait(1000);
+    wait(300);
+    expect(bubble()).toHaveTextContent("Relit le rang");
+    fireEvent.pointerOver(screen.getByText("ailleurs"));
+    fireEvent.keyDown(document.body, { key: "Tab" });
+    fireEvent.focusIn(icon());
+    expect(bubble()).toHaveTextContent("Recharger");
+  });
+
+  it("se ferment au début d'une partie ; en partie, seules les notifications sont masquées", async () => {
+    fireEvent.pointerOver(text());
+    wait(300);
+    await act(async () => void (document.documentElement.dataset.motion = "paused"));
     expect(bubble()).not.toBeInTheDocument();
+    const hidden = controls.split("}").filter((r) => /display: none/.test(r) && r.includes('data-motion="paused"')).join();
+    expect(hidden).toContain(".ui-toasts");
+    expect(hidden).not.toContain(".ui-tip");
   });
 });

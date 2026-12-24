@@ -12,7 +12,8 @@ export const tip = (text: string | null | undefined): { "data-tip"?: string } =>
 const paused = () => document.documentElement.dataset.motion === "paused";
 const anchorOf = (node: EventTarget | null) => (node instanceof Element ? node.closest<HTMLElement>("[data-tip]") : null);
 
-/** L'unique couche d'info-bulles : un seul jeu d'écouteurs pour tout ce qui porte `data-tip`. */
+/** L'unique couche d'info-bulles : un seul jeu d'écouteurs pour tout ce qui porte `data-tip`.
+ *  Elle reste en partie, comme les `title` natifs qu'elle remplace (sans animation). */
 export default function Tips() {
   const [anchor, setAnchor] = useState<HTMLElement | null>(null);
   const bubble = useRef<HTMLDivElement>(null);
@@ -29,13 +30,13 @@ export default function Tips() {
       setAnchor(null);
     };
     const show = (el: HTMLElement) => {
-      if (!paused() && el.isConnected) setAnchor(el);
+      if (el.isConnected) setAnchor(el);
     };
     const over = (e: Event) => {
       const el = anchorOf(e.target);
       if (el === aimed.current) return;
       hide();
-      if (!el || paused()) return;
+      if (!el) return;
       aimed.current = el;
       timer = setTimeout(() => show(el), DELAY_MS);
     };

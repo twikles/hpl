@@ -175,6 +175,43 @@ describe("Amis", () => {
     expect(await screen.findByRole("button", { name: "Voir le profil de Ami1#EUW" })).toBeInTheDocument();
   });
 
+  it("retirer un second ami pendant la première écriture : les deux sont écrits", async () => {
+    const bridge = mk(2);
+    bridge.getProfile.mockRejectedValue("not_found");
+    bridge.removeFriend.mockImplementation(() => new Promise(() => {}));
+    show(bridge);
+    const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
+    const first = await screen.findByRole("button", { name: "Retirer Ami1#EUW" });
+    await wait(11 * 60_000);
+    await user.click(first);
+    await user.click(first);
+    await user.click(await screen.findByRole("button", { name: "Retirer Ami2#EUW" }));
+    expect(bridge.removeFriend.mock.calls).toEqual([["puuid-Ami1"], ["puuid-Ami2"]]);
+  });
+
+  it("« Annuler » remet l'ami dans la liste affichée, même rouverte entre-temps", async () => {
+    const bridge = mk(1);
+    bridge.getProfile.mockRejectedValue("not_found");
+    bridge.removeFriend.mockResolvedValue([]);
+    bridge.addFriend.mockResolvedValue([friend(1)]);
+    const tree = (screenKey: string) => (
+      <BridgeContext.Provider value={bridge}>
+        <ToastProvider>
+          <Friends key={screenKey} catalog={sampleCatalog()} onSearch={vi.fn()} onNavigate={vi.fn()} />
+        </ToastProvider>
+      </BridgeContext.Provider>
+    );
+    const view = render(tree("a"));
+    const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
+    await user.click(await screen.findByRole("button", { name: "Retirer Ami1#EUW" }));
+    await screen.findByText("Ami1 retiré de tes amis");
+    bridge.listFriends.mockResolvedValue([]);
+    view.rerender(tree("b"));
+    await screen.findByText(/depuis son profil/);
+    await user.click(screen.getByRole("button", { name: "Annuler" }));
+    expect(await screen.findByRole("button", { name: "Voir le profil de Ami1#EUW" })).toBeInTheDocument();
+  });
+
   it("liste illisible : message, aucun appel", async () => {
     const bridge = mk(0);
     bridge.listFriends.mockRejectedValue("corrupt");

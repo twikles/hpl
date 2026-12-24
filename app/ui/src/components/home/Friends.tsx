@@ -3,7 +3,7 @@ import type { Catalog } from "../../generated/Catalog";
 import type { Friend } from "../../generated/Friend";
 import type { LiveGame } from "../../generated/LiveGame";
 import { t } from "../../i18n";
-import { useAction } from "../../ui/action";
+import { useKeyedAction } from "../../ui/action";
 import { useUnfriend } from "../profile/useUnfriend";
 import { championName, duration, profileIconUrl, rankLabel, since } from "../../profile-format";
 import type { TabProps } from "../../tabs";
@@ -51,7 +51,9 @@ export default function Friends({ catalog, onSearch, onNavigate }: FriendsProps)
     onNavigate(screen);
   };
   const unfriend = useUnfriend(setFriends);
-  const remove = useAction(async (f: Friend) => {
+  // Verrou par ami : en retirer un second pendant l'écriture du premier n'est pas un double clic.
+  const removing = useKeyedAction();
+  const remove = (f: Friend) => removing.run(f.puuid, async () => {
     setRemoveFailed(false);
     try {
       await unfriend(f);
@@ -125,7 +127,7 @@ export default function Friends({ catalog, onSearch, onNavigate }: FriendsProps)
                 {missing && (
                   <span className="muted">
                     {t("friends.missing")}{" "}
-                    <button type="button" className="seg" aria-label={t("friends.removeFor", { name: idText(f) })} aria-busy={remove.busy || undefined} onClick={() => remove.run(f)}>
+                    <button type="button" className="seg" aria-label={t("friends.removeFor", { name: idText(f) })} aria-busy={removing.busy(f.puuid) || undefined} onClick={() => remove(f)}>
                       {t("friends.remove")}
                     </button>
                   </span>
