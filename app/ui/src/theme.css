@@ -1294,10 +1294,14 @@ html[data-motion="paused"] *, html[data-motion="paused"] *::before, html[data-mo
 .tl-champ .tl-noimg { width: 44px; height: 30px; }
 .tl-noimg { display: inline-block; width: 28px; height: 28px; border-radius: var(--r-s); background: var(--panel2); flex: none; }
 .tl-lane { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
-.tl-grade { display: inline-grid; place-items: center; width: 26px; height: 28px; clip-path: polygon(0 0, 100% 0, 100% 64%, 50% 100%, 0 64%); padding-bottom: 3px; background: #2c2e3d; color: var(--text); font-size: 12px; font-weight: 800; }
-.tl-grade.g-s { background: var(--acc); color: var(--on-acc); }
-.tl-grade.g-a { background: #8fd3ff; color: var(--on-acc); }
-.tl-grade.g-b { background: #b9e58a; color: #152107; }
+.tl-grade { display: inline-grid; place-items: center; width: 26px; height: 28px; color: var(--text2); font-size: 16px; font-weight: 800; }
+/* Le tier est une lettre seule, sans écusson : sa couleur suit le grade. */
+:is(.tl-grade, .sx-grade).g-splus { color: var(--warn); }
+:is(.tl-grade, .sx-grade).g-s { color: #c4a6ff; }
+:is(.tl-grade, .sx-grade).g-a { color: #7fdcea; }
+:is(.tl-grade, .sx-grade).g-b { color: #b6e48c; }
+:is(.tl-grade, .sx-grade):is(.g-c, .g-d) { color: var(--text2); }
+.cp-band .tl-grade { width: auto; height: auto; font-size: 24px; }
 .tl-wr { display: block; font-weight: 700; }
 .tl-wr.low { color: var(--muted); }
 .tl-delta { display: block; font-size: 10px; }
@@ -1887,9 +1891,6 @@ button.gd-name:hover { color: var(--acc); }
 .tl-delta { margin-left: 6px; font-size: 10px; }
 .tl-delta.up, .cp-edge.up { color: #b6f698; }
 .tl-delta.down, .cp-edge.down { color: var(--bad); }
-.tl-grade.g-splus { background: #4a3d20; color: var(--warn); }
-.tl-grade.g-s { background: #33294d; color: #c4a6ff; }
-.tl-grade.g-a { background: #1d3a44; color: #7fdcea; }
 .tl-off { display: inline-block; width: 6px; height: 6px; margin-left: 6px; border-radius: 50%; background: #fcce81; vertical-align: middle; }
 .tl-foot { color: var(--muted); font-size: 11px; }
 .tl-state { padding: 40px; text-align: center; color: var(--text2); }
@@ -2546,7 +2547,7 @@ button.gd-name:hover { color: var(--acc); }
 .tl-wr { display: block; font-size: 15px; line-height: 1.15; }
 .tl-wr + .tl-delta { display: block; margin: 0; line-height: 1.2; }
 .tl-lane img.role-pos { width: 18px; height: 18px; }
-.tl-table .tl-grade { width: 29px; height: 32px; clip-path: polygon(0 0, 100% 0, 100% 64%, 50% 100%, 0 64%); padding-bottom: 3px; font-size: 13px; }
+.tl-table .tl-grade { width: 29px; height: 32px; font-size: 18px; }
 /* La carte Duo n'a que quelques lignes : elle s'arrête à son contenu. */
 
 /* ---- Classements : podium 353×244, lignes de 38 px au pas de 44 ---- */
