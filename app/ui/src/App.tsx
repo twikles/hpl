@@ -18,6 +18,7 @@ import StatusButton from "./components/status/StatusButton";
 import { addRecent, sameId } from "./components/search/recent";
 import TopBar from "./components/search/TopBar";
 import TopProgress from "./components/TopProgress";
+import { inGame } from "./components/postgame/moments";
 import { useMotionLevel } from "./motion";
 import * as navHistory from "./nav-history";
 import type { AppState } from "./generated/AppState";
@@ -230,7 +231,8 @@ function Shell({ initialTab, activity }: { initialTab: Tab; activity: Activity }
     player.refresh?.();
     accounts.refresh();
   });
-  useMotionLevel(bridge, state?.phase === "inProgress");
+  // Du lancement à la reconnexion, rien ne bouge ; la sélection reste animée.
+  useMotionLevel(bridge, state?.phase !== "champSelect" && inGame(state?.phase));
   const [theme, setTheme] = useTheme();
   // Les apparitions en cascade ne jouent qu'à l'ouverture d'un écran : ensuite
   // (tri, filtre, rafraîchissement) les lignes arrivent sans bouger.

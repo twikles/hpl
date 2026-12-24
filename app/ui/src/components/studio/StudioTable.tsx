@@ -1,3 +1,6 @@
+import { rowClick } from "../tierlist/rowClick";
+import SortMark from "../tierlist/SortMark";
+import ClearSearch from "../tierlist/ClearSearch";
 import { Fragment, useState } from "react";
 import { count, pct } from "../../format";
 import type { Catalog } from "../../generated/Catalog";
@@ -43,11 +46,13 @@ interface Props {
   query: string;
   catalog: Catalog | null;
   onChampion(id: number): void;
+  onClear(): void;
+  busy?: boolean;
 }
 
 const fold = (s: string) => s.normalize("NFD").replace(/\p{Diacritic}/gu, "").toLocaleLowerCase(LOCALE);
 
-export default function StudioTable({ entry, by, data, query, catalog, onChampion }: Props) {
+export default function StudioTable({ entry, by, data, query, catalog, onChampion, onClear, busy }: Props) {
   const [sort, setSort] = useState<Sort>(by === "tier" ? { column: "name", dir: "asc" } : { column: 0, dir: entry.better === "down" ? "asc" : "desc" });
   const { minGames, unit } = data[0]!;
   const pair = entry.sides !== undefined;
@@ -109,7 +114,7 @@ export default function StudioTable({ entry, by, data, query, catalog, onChampio
         onClick={() => setSort({ column, dir: sort.column === column ? (sort.dir === "asc" ? "desc" : "asc") : column === "name" ? "asc" : "desc" })}
       >
         {label}
-        <span aria-hidden="true">{sort.column === column ? (sort.dir === "asc" ? " \u25b2" : " \u25bc") : ""}</span>
+        <SortMark dir={sort.column === column ? sort.dir : column === "name" ? "asc" : "desc"} />
       </button>
     </th>
   );
@@ -133,11 +138,11 @@ export default function StudioTable({ entry, by, data, query, catalog, onChampio
     <>
       {note}
       {shown.length === 0 ? (
-        <EmptyBox>
+        <EmptyBox actions={<ClearSearch onClear={onClear} />}>
           <p role="status">{t("tierlist.noMatch")}</p>
         </EmptyBox>
       ) : (
-        <div className="studio-box">
+        <div className="studio-box" aria-busy={busy || undefined}>
           <table>
             <caption className="sr-only">{t(entry.label)}</caption>
             <thead>
@@ -165,7 +170,11 @@ export default function StudioTable({ entry, by, data, query, catalog, onChampio
               {shown.map(({ line, place }) => {
                 const img = line.championId !== null ? championImage(catalog, line.championId, "") : undefined;
                 return (
-                  <tr key={line.id}>
+                  <tr
+                    key={line.id}
+                    className={line.championId !== null ? "is-clickable" : undefined}
+                    onClick={line.championId !== null ? rowClick(() => onChampion(line.championId!)) : undefined}
+                  >
                     {by === "champion" && <td className="num">{place}</td>}
                     <th scope="row">
                       {line.championId !== null ? (

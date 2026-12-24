@@ -1,3 +1,4 @@
+import { tip } from "../../ui/Tips";
 import CopyImage from "../CopyImage";
 import { championImage, championName } from "../../profile-format";
 import { completeSkillPath, count, nameOr, pct, toned, ROLE_LABEL } from "../../format";
@@ -101,9 +102,10 @@ export default function BuildSection({ stats, catalog, onImport, kit = [], slots
             {stats.skillMaxOrder.map((key) => {
               const ability = kit.find((a) => a.key === key);
               return (
-                <li key={key} title={ability?.name}>
+                <li key={key} {...tip(ability?.name)}>
                   {ability && <img src={ability.image} alt="" width="28" height="28" />}
                   <strong>{key}</strong>
+                  {ability && <span className="sr-only">{ability.name}</span>}
                 </li>
               );
             })}

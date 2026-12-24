@@ -1,3 +1,4 @@
+import { tip } from "../../ui/Tips";
 import { initials } from "../../format";
 import type { Catalog } from "../../generated/Catalog";
 import { championImage, championName } from "../../profile-format";
@@ -11,7 +12,7 @@ export default function ChampRow({ ids, catalog }: { ids: readonly number[]; cat
       {ids.slice(0, 4).map((id) => {
         const name = championName(catalog, id, "");
         return (
-          <span key={id} title={name}>
+          <span key={id} {...tip(name)}>
             <GameIcon src={championImage(catalog, id, "")} fallback={<span aria-hidden="true">{initials(name)}</span>} />
             <span className="sr-only">{name}</span>
           </span>
