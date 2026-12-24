@@ -38,6 +38,7 @@ fn stats(spells: [u32; 2]) -> ChampionStats {
         spells: rated(spells),
         start_items: rated(vec![1056, 2003, 2003]),
         core_items: rated(vec![6655, 3020, 3089]),
+        core_baseline: None,
         core_timings_min: vec![10, 15, 20],
         boots: Some(rated(3020)),
         skill_path: rated(vec![Skill::Q, Skill::W, Skill::E]),

@@ -4,6 +4,7 @@ use std::collections::BTreeMap;
 
 use hpl_shared::{ChampionDetails, DurationPoint, Rated};
 
+use crate::aggregate::without_trinkets;
 use crate::types::BuildRow;
 
 /// Longest list returned.
@@ -85,10 +86,10 @@ pub fn tables(rows: &[BuildRow]) -> ChampionDetails {
             })
             .collect(),
         boots: top(rows.iter().filter_map(|r| Some((r.boots?, r.win)))),
-        start_items: top(rows
-            .iter()
-            .filter(|r| !r.start_items.is_empty())
-            .map(|r| (r.start_items.clone(), r.win))),
+        start_items: top(rows.iter().filter_map(|r| {
+            let items = without_trinkets(&r.start_items);
+            (!items.is_empty()).then_some((items, r.win))
+        })),
         item_pairs: core(2),
         item_triples: core(3),
         item_slots: (0..5)
@@ -181,6 +182,24 @@ mod tests {
         assert_eq!((t.spells[0].value, t.spells[0].games), ([4, 14], 3));
         assert_eq!(t.skill_orders[0].value, [Q, E, W]);
         assert_eq!(t.start_items[0].value, vec![1056, 2003]);
+    }
+
+    #[test]
+    fn starting_purchases_are_counted_without_the_trinket() {
+        let start = |items: &[u32]| {
+            let mut r = row(true, &[], 3020, 30);
+            r.start_items = items.to_vec();
+            r
+        };
+        let t = tables(&[
+            start(&[1056, 2003]),
+            start(&[1056, 2003, 3340]),
+            start(&[1056, 2003, 3363]),
+            start(&[3364]),
+        ]);
+        assert_eq!(t.start_items.len(), 1);
+        assert_eq!(t.start_items[0].value, vec![1056, 2003]);
+        assert_eq!(t.start_items[0].games, 3);
     }
 
     #[test]
