@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 
 /** Durée de sortie : la valeur de --d-close (theme.css). */
 const CLOSE_MS = 150;
@@ -41,3 +41,14 @@ export function usePresence<T>(value: T | null | false): { shown: T | null; clos
 
 /** À étaler sur l'élément qui sort : ni clic, ni clavier, ni lecteur d'écran. */
 export const leaving = (closing: boolean) => (closing ? { inert: "" } : {});
+
+const subscribe = (change: () => void) => {
+  const observer = new MutationObserver(change);
+  observer.observe(document.documentElement, { attributeFilter: ["data-motion"] });
+  return () => observer.disconnect();
+};
+
+/** Vrai en partie (ou fenêtre cachée) : ni mouvement ni minuteur d'affichage. */
+export const useMotionPaused = () => useSyncExternalStore(subscribe, () => document.documentElement.dataset.motion === "paused");
+
+export { CLOSE_MS, animated };

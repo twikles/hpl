@@ -43,3 +43,21 @@ html[data-motion="reduced"] button[aria-busy="true"]::after { width: 100%; opaci
 /* Sortie d'un panneau, d'une liste, d'une fenêtre (ui/presence.ts). `translate` et non
    `transform` : la mise en place propre de l'élément n'est pas touchée. */
 .ui-closing.ui-closing { animation: none; opacity: 0; translate: 0 4px; pointer-events: none; transition: opacity var(--d-close) ease-out, translate var(--d-close) ease-out; }
+
+/* Fenêtre modale (ui/Modal.tsx). :where : le voile propre d'une fenêtre l'emporte. */
+:where(.ui-veil) { position: fixed; inset: 0; z-index: 90; display: grid; place-items: center; padding: 24px; background: var(--bg-72); animation: fade-in var(--d-open) ease-out backwards; }
+:where(.ui-veil > [role="dialog"]) { max-height: 100%; animation: rise var(--d-open) var(--ease) backwards; }
+
+/* Notifications (ui/Toasts.tsx) : en bas à droite, au-dessus du contenu, jamais en jeu. */
+.ui-toasts { position: fixed; right: 16px; bottom: 16px; z-index: 150; display: flex; flex-direction: column; gap: 8px; width: min(340px, calc(100vw - 32px)); pointer-events: none; }
+.ui-toast { display: flex; align-items: center; gap: 10px; padding: 10px 8px 10px 12px; border: 1px solid var(--line2); border-radius: var(--r-m); background: var(--panel); box-shadow: var(--shadow); font-size: 12.5px; font-weight: 600; line-height: 1.4; pointer-events: auto; animation: rise var(--d-open) var(--ease) backwards; }
+.ui-toast-mark { flex: none; width: 8px; height: 8px; border-radius: 50%; background: var(--acc); }
+.ui-toast[data-kind="success"] .ui-toast-mark { background: var(--ok); }
+.ui-toast[data-kind="error"] .ui-toast-mark { background: var(--rose); }
+.ui-toast-text { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.ui-toast-close { flex: none; display: grid; place-items: center; width: 24px; height: 24px; padding: 0; border: 0; border-radius: var(--r-s); background: transparent; color: var(--muted); }
+.ui-toast-close:hover { background: var(--acc-12); color: var(--text); }
+html[data-motion="paused"] .ui-toasts, html[data-motion="paused"] .ui-tip { display: none; }
+
+/* Info-bulles (ui/Tips.tsx). */
+.ui-tip { position: fixed; top: 0; left: 0; z-index: 200; width: max-content; max-width: min(280px, calc(100vw - 8px)); padding: 6px 9px; border: 1px solid var(--line2); border-radius: var(--r-s); background: var(--panel); color: var(--text); box-shadow: var(--shadow); font-size: 12px; font-weight: 600; line-height: 1.4; white-space: pre-line; overflow-wrap: anywhere; pointer-events: none; animation: fade-in var(--d-close) ease-out backwards; }
