@@ -33,10 +33,12 @@ describe("Réglages : disposition", () => {
   it("navigation à gauche avec ses sous-parties, titre et cartes à droite", async () => {
     renderSettings();
     const menu = await nav();
-    for (const name of ["Général", "Application", "Serveur", "Comptes", "Aide et diagnostic", "Sélection des champions"])
+    for (const name of ["Général", "Serveur", "Comptes", "Aide et diagnostic", "Sélection des champions"])
       expect(within(menu).getAllByRole("button", { name }).length).toBeGreaterThan(0);
     expect(screen.getByRole("heading", { level: 2, name: "Général" })).toBeInTheDocument();
     expect(screen.getByRole("region", { name: "Application" })).toBeInTheDocument();
+    // Une seule carte : ni sommaire ni intertitre en double.
+    expect(within(menu).queryByRole("button", { name: "Application" })).not.toBeInTheDocument();
     expect(screen.queryByRole("region", { name: "Import automatique" })).not.toBeInTheDocument();
     await draft();
     expect(screen.getByRole("heading", { level: 2, name: "Sélection des champions" })).toBeInTheDocument();

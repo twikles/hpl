@@ -1,3 +1,4 @@
+import Info from "../page/Info";
 import type { ReactNode } from "react";
 import { useBridge } from "../../bridge";
 import { count, pct } from "../../format";
@@ -42,7 +43,6 @@ export default function ModeStats({ championId, catalog }: Props) {
 
   return (
     <section className="cp-mode" aria-label={label}>
-      <p className="apex-note">{t("modes.sample")}</p>
       {load.status === "failed" ? (
         <ModeFailure err={load.err} onRetry={retry} />
       ) : !data ? (
@@ -56,7 +56,7 @@ export default function ModeStats({ championId, catalog }: Props) {
       ) : (
         <>
           <p className="apex-note">
-            {collected(data.matches, data.sinceMs)} {"\u00b7"} {t("modes.patch", { patch: data.patch })}
+            {collected(data.matches, data.sinceMs)} {"\u00b7"} {t("modes.patch", { patch: data.patch })} <Info text={t("modes.sample")} />
           </p>
           {data.lowData && (
             <p className="page-warn" role="status">
@@ -78,7 +78,9 @@ export default function ModeStats({ championId, catalog }: Props) {
                   </div>
                 ))}
               </dl>
-              <p className="apex-note">{t("modes.itemsNote")}</p>
+              <p className="apex-note">
+                <Info text={t("modes.itemsNote")} />
+              </p>
               <div className="cp-mode-cols">
                 {choices(t("modes.items"), data.finalItems, (ids) => ids.map((id) => <ItemIcon key={id} id={id} catalog={catalog} />))}
                 {choices(t("modes.keystone"), data.keystones, (ids) => ids.map((id) => <Rune key={id} id={id} catalog={catalog} on />))}

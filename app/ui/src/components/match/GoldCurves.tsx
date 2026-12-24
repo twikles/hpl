@@ -1,3 +1,4 @@
+import Info from "../page/Info";
 import type { MatchTimeline } from "../../generated/MatchTimeline";
 import { numberFormat, t, type TKey } from "../../i18n";
 import type { OpenMatch } from "./match-data";
@@ -84,12 +85,13 @@ export default function GoldCurves({ open, data }: { open: OpenMatch; data: Matc
   });
   return (
     <section className="gd-card gd-curves" aria-label={t("curves.title")}>
-      <h2>{t("curves.title")}</h2>
+      <h2 aria-label={t("curves.title")}>
+        {t("curves.title")} {curves.length > 0 && <Info text={t("curves.how")} />}
+      </h2>
       {curves.length === 0 ? (
         <p className="muted">{t("curves.none")}</p>
       ) : (
         <>
-          <p className="muted">{t("curves.how")}</p>
           {curves.map((c) => (
             <Curve key={c.title} {...c} recap />
           ))}

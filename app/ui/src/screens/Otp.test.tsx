@@ -43,7 +43,7 @@ describe("Classements : onglet OTP", () => {
     await otpTab(bridge);
     const table = await screen.findByRole("table", { name: "OTP" });
     expect(bridge.getOtps).toHaveBeenCalledWith(100);
-    expect(screen.getByText(SAID)).toBeInTheDocument();
+    expect(screen.getByLabelText(SAID)).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "OTP" })).toHaveAttribute("aria-pressed", "true");
     expect(screen.getByRole("button", { name: "Solo/duo" })).toHaveAttribute("aria-pressed", "false");
     const [first, second] = lines(table);
@@ -102,7 +102,7 @@ describe("Classements : onglet OTP", () => {
     await userEvent.click(screen.getByRole("button", { name: "Solo/duo" }));
     expect(await screen.findByRole("list", { name: "Podium" })).toBeInTheDocument();
     expect(screen.queryByRole("table", { name: "OTP" })).not.toBeInTheDocument();
-    expect(screen.queryByText(SAID)).not.toBeInTheDocument();
+    expect(screen.queryByLabelText(SAID)).not.toBeInTheDocument();
   });
 
   it("ouvrir un profil puis revenir rend l'onglet OTP", async () => {
@@ -121,7 +121,7 @@ describe("Page champion : meilleurs joueurs", () => {
     const box = await championPage(bridge);
     expect(await within(box).findByRole("table")).toBeInTheDocument();
     expect(bridge.getChampionPlayers).toHaveBeenCalledWith(103, 5);
-    expect(within(box).getByText(SAID)).toBeInTheDocument();
+    expect(within(box).getByLabelText(SAID)).toBeInTheDocument();
     expect(lines(within(box).getByRole("table"))[0]).toHaveTextContent(/^4.*Exemple.*31 parties/);
   });
 
@@ -148,12 +148,12 @@ describe("Page champion : meilleurs joueurs", () => {
     const table = await screen.findByRole("table", { name: "OTP" });
     expect(lines(table)).toHaveLength(2);
     expect(bridge.getChampionPlayers).toHaveBeenLastCalledWith(103, 100);
-    expect(screen.getByText(/Tous les joueurs à 10 parties ou plus sur ce champion/)).toBeInTheDocument();
+    expect(screen.getByLabelText(/Tous les joueurs à 10 parties ou plus sur ce champion/)).toBeInTheDocument();
     const search = screen.getByRole("searchbox", { name: "Rechercher un champion" });
     expect(search).toHaveValue(names[103]!);
     await userEvent.clear(search);
     expect(lines(screen.getByRole("table", { name: "OTP" }))).toHaveLength(1);
-    expect(screen.queryByText(/Tous les joueurs à 10 parties/)).not.toBeInTheDocument();
+    expect(screen.queryByLabelText(/Tous les joueurs à 10 parties/)).not.toBeInTheDocument();
   });
 
   it("champion filtré sans joueur au retour : la recherche reste pour en sortir", async () => {

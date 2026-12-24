@@ -1,10 +1,14 @@
 import type { ReactNode } from "react";
+import { tip } from "../../ui/Tips";
 
 /** Une ligne « libellé + explication », contrôle à droite. */
 export interface RowDef {
   key: string;
   label: string;
+  /** Explication : en info-bulle, lue par les lecteurs d’écran. */
   help?: string;
+  /** Aide affichée en clair : vie privée, action destructive, chiffre utile. */
+  keep?: boolean;
   /** Élément que le libellé désigne (`<label for>`). */
   htmlFor?: string;
   control: ReactNode;
@@ -18,10 +22,12 @@ export interface RowDef {
   advanced?: boolean;
 }
 
-export function Row({ label, help, htmlFor, control, below, sub }: RowDef) {
+export function Row({ label, help, keep, htmlFor, control, below, sub }: RowDef) {
+  const id = htmlFor ? `${htmlFor}-help` : undefined;
+  const hidden = tip(keep ? null : help);
   return (
     <div className={sub ? "st-row st-sub" : "st-row"}>
-      <div className="st-text">
+      <div className="st-text" {...hidden}>
         {htmlFor ? (
           <label className="st-label" htmlFor={htmlFor}>
             {label}
@@ -29,9 +35,11 @@ export function Row({ label, help, htmlFor, control, below, sub }: RowDef) {
         ) : (
           <span className="st-label">{label}</span>
         )}
-        {help && <p id={htmlFor ? `${htmlFor}-help` : undefined}>{help}</p>}
+        {help && (keep ? <p id={id}>{help}</p> : <span id={id} className="sr-only">{help}</span>)}
       </div>
-      <div className="st-control">{control}</div>
+      <div className="st-control" {...hidden}>
+        {control}
+      </div>
       {below && <div className="st-below">{below}</div>}
     </div>
   );

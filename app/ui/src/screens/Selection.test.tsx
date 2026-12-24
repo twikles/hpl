@@ -209,7 +209,7 @@ describe("Sélection : équipes et estimation", () => {
     const est = await screen.findByRole("region", { name: "Estimation" });
     expect(est).toHaveTextContent(/53,0\s%/);
     expect(est).toHaveTextContent(/49,0\s%/);
-    expect(est).toHaveTextContent("winrate moyen (5 alliés, 5 adverses)");
+    expect(within(est).getByRole("img", { name: /winrate moyen \(5 alliés, 5 adverses\)/ })).toBeInTheDocument();
     cleanup();
     renderDraft(inDraft(), (b) => b.getTierlist.mockResolvedValue(sampleTierlist({ entries: [] })));
     await screen.findByRole("list", { name: "Ton équipe" });

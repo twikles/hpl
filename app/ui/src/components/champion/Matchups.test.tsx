@@ -35,7 +35,7 @@ describe("verdict d'un duel", () => {
     expect(good).toHaveLength(1);
     const bad = screen.getByRole("list", { name: "Mauvais contre" });
     expect(bad).not.toHaveTextContent(/favorable|équilibré/i);
-    expect(screen.getByText("Verdict d'après le taux de victoire : favorable à partir de 52 %, défavorable à 48 % ou moins, à partir de 50 parties.")).toBeInTheDocument();
+    expect(screen.getByLabelText("Verdict d'après le taux de victoire : favorable à partir de 52 %, défavorable à 48 % ou moins, à partir de 50 parties.")).toBeInTheDocument();
     expect(document.body).not.toHaveTextContent("voie gagnée");
   });
 });

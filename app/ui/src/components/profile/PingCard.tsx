@@ -1,3 +1,4 @@
+import { tip } from "../../ui/Tips";
 import { useId } from "react";
 import type { MatchSummary } from "../../generated/MatchSummary";
 import { t, type TKey, numberFormat, plural } from "../../i18n";
@@ -18,8 +19,10 @@ export default function PingCard({ matches, puuid }: { matches: readonly MatchSu
   const top = Math.max(...averages);
   return (
     <section className="dbox ppings" aria-labelledby={title}>
-      <h2 id={title}>{t("profile.pings.title")}</h2>
-      <p className="ppings-n">{t(plural(games.length) ? "profile.pings.games" : "profile.pings.game", { n: games.length })}</p>
+      <h2 id={title} {...tip(t(plural(games.length) ? "profile.pings.games" : "profile.pings.game", { n: games.length }))}>
+        {t("profile.pings.title")}
+      </h2>
+      <p className="ppings-n sr-only">{t(plural(games.length) ? "profile.pings.games" : "profile.pings.game", { n: games.length })}</p>
       <ul>
         {PINGS.map((label, i) => (
           <li key={label}>

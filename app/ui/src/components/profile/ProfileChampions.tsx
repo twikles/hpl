@@ -157,7 +157,7 @@ export default function ProfileChampions({ puuid, matches, scores, seasonQueue, 
   return (
     <section className="dbox pchamps">
       <div className="pchamps-head">
-        <h2>{season ? t("profile.champs.season") : t("profile.champs.recent", { n: table.all?.games ?? 0 })}</h2>
+        <h2 className="sr-only">{season ? t("profile.champs.season") : t("profile.champs.recent", { n: table.all?.games ?? 0 })}</h2>
         {hasSeason && (
           <div className="dpills" role="group" aria-label={t("profile.champs.source")}>
             <button type="button" aria-pressed={!season} onClick={() => setSeason(false)}>

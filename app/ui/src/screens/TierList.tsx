@@ -154,7 +154,7 @@ export default function TierList({ state, catalog, onSettings, onChampion, tierT
 
   return (
     <main ref={fade} className="page tierlist" aria-label={t("tierlist.title")} style={barHeight ? ({ "--tl-bar-h": `${barHeight}px` } as CSSProperties) : undefined}>
-      <PageHead icon={<Icon name="tierlist" size={22} />} title={t("tab.tierlist")} subtitle={t("page.tierlist.sub")}>
+      <PageHead icon={<Icon name="tierlist" size={22} />} title={t("tab.tierlist")}>
         <div className="tl-tabs" role="tablist" aria-label={t("tierlist.title")}>
             <Glider />
           <button type="button" role="tab" {...tabKeys(0)} aria-selected={tab === "ranked"} onClick={() => switchTab("ranked")}>
@@ -283,13 +283,13 @@ export default function TierList({ state, catalog, onSettings, onChampion, tierT
             <TierTable busy={stale} rows={rows} catalog={catalog} sort={sort} onSort={(key, dir) => setSort({ key, dir })} hasPrevious={period === null && data.previousPatch !== null} onChampion={openChampion} />
           )}
           {period === null ? (
-            <p className="tl-foot">
+            <p className="sr-only">
               {t("tierlist.sub", { patch: data.patch, n: count(data.matches), bracket: bracketTag(data.bracket, data.bracketMax) })}
               {data.previousPatch === null && <> {t("tierlist.noPrevious")}</>}
             </p>
           ) : (
             since !== null && (
-              <p className="tl-foot">{t("tierlist.subPeriod", { date: sinceFmt.format(since), n: count(data.matches), bracket: bracketTag(data.bracket, data.bracketMax) })}</p>
+              <p className="sr-only">{t("tierlist.subPeriod", { date: sinceFmt.format(since), n: count(data.matches), bracket: bracketTag(data.bracket, data.bracketMax) })}</p>
             )
           )}
         </>

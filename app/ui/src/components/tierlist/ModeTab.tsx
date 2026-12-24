@@ -1,3 +1,4 @@
+import Info from "../page/Info";
 import { useKept } from "./useKept";
 import { rowClick } from "./rowClick";
 import SortMark from "./SortMark";
@@ -68,10 +69,9 @@ export default function ModeTab({ mode, role, query, catalog, onChampion, onClea
     <>
       {data.matches > 0 && (
         <p className="apex-note" role="status">
-          {shownRole ? t("modes.wholeQueue", { text: collected(data.matches, data.sinceMs) }) : collected(data.matches, data.sinceMs)} {"\u00b7"} {t("modes.patch", { patch: data.patch })}
+          {shownRole ? t("modes.wholeQueue", { text: collected(data.matches, data.sinceMs) }) : collected(data.matches, data.sinceMs)} {"\u00b7"} {t("modes.patch", { patch: data.patch })} <Info text={t("modes.sample")} />
         </p>
       )}
-      <p className="apex-note">{t("modes.sample")}</p>
       {data.matches === 0 ? (
         <EmptyBox>
           <p role="status">{t("modes.pending", { mode: label })}</p>

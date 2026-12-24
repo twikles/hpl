@@ -241,7 +241,7 @@ export default function Live({ player, catalog, onSearch, onNavigate, onSettings
       {load.status === "ready" && puuid ? (
         <h1 className="sr-only">{t("live.title")}</h1>
       ) : (
-        <PageHead icon={<Icon name="live" size={22} />} title={t("live.title")} subtitle={t("page.live.sub")} />
+        <PageHead icon={<Icon name="live" size={22} />} title={t("live.title")} />
       )}
       {body}
     </main>

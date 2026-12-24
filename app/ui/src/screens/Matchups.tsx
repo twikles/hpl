@@ -111,7 +111,7 @@ export default function Matchups({ state, catalog, championId, onMatchups, oppon
 
   const found = typeof duels === "object" && duels !== null ? duels.matchups.find((m) => m.opponentId === theirs) : undefined;
   const duel = () => {
-    if (championId === null) return <p className="muted mu-note">{t("matchups.chooseBoth")}</p>;
+    if (championId === null) return null;
     if (duels === undefined)
       return (
         <div className="mu-duel mu-loading">
@@ -200,7 +200,7 @@ export default function Matchups({ state, catalog, championId, onMatchups, oppon
 
   return (
     <main className="page matchups" aria-label={t("tab.matchups")}>
-      <PageHead icon={<Icon name="versus" size={22} />} title={t("matchups.title")} subtitle={t("matchups.sub")} />
+      <PageHead icon={<Icon name="versus" size={22} />} title={t("matchups.title")} />
       <div className="mu-body">
         <h2 className="mu-hero">
           {t("matchups.hero")} <span>{t("matchups.heroAccent")}</span>

@@ -372,12 +372,12 @@ describe("saison sur le tableau de bord", () => {
     expect(within(toggle).getByRole("button", { name: "Saison" })).toHaveAttribute("aria-pressed", "true");
     expect(count()).toHaveTextContent("Saison (Faille) · 480 parties");
     // Les tuiles ne sont pas détaillées par saison : c'est écrit à côté.
-    expect(screen.getByText("Tuiles : dernières parties")).toBeInTheDocument();
+    expect(screen.getByLabelText(/Tuiles : dernières parties/)).toBeInTheDocument();
     await userEvent.click(within(toggle).getByRole("button", { name: "Dernières parties" }));
     expect(count()).toHaveTextContent("27 dernières parties");
     expect(within(await perf()).getByText("27 dernières parties")).toBeInTheDocument();
     expect(within(await lanes()).getByText("27 dernières parties")).toBeInTheDocument();
-    expect(screen.queryByText("Tuiles : dernières parties")).toBeNull();
+    expect(screen.queryByLabelText(/Tuiles : dernières parties/)).toBeNull();
     await userEvent.click(within(toggle).getByRole("button", { name: "Saison" }));
     expect(count()).toHaveTextContent("Saison (Faille) · 480 parties");
   });

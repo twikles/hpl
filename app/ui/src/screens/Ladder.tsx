@@ -127,7 +127,7 @@ export default function Ladder({ catalog, onSearch, onNavigate, onSettings, ladd
 
   return (
     <main className="page ladder" aria-label={t("ladder.title")}>
-      <PageHead icon={<Icon name="trophy" size={22} />} title={t("tab.ladder")} subtitle={t("page.ladder.sub")}>
+      <PageHead icon={<Icon name="trophy" size={22} />} title={t("tab.ladder")}>
         <div className="head-tabs" role="group" aria-label={t("ladder.queues")}>
             <Glider />
           {QUEUES.map((q) => (
