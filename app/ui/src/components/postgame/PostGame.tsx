@@ -16,7 +16,7 @@ import { champOf } from "../match/parts";
 import TimelineGate from "../match/Timeline";
 import { useOnDemand } from "../match/useOnDemand";
 import { championAverages, phrase, type AverageId } from "./figures";
-import { mission, missionGames } from "./mission";
+import { forgetMission, MIN_GAMES, mission, missionGames, missionVerdict, saveMission } from "./mission";
 import ScoreRows from "./ScoreRows";
 import Thread from "./Thread";
 
@@ -36,6 +36,8 @@ interface Props {
   /** La partie n'est pas la dernière : la mission est dite « de cette partie ». */
   past?: boolean;
   onPlayer(id: RiotId): void;
+  /** Faux quand `history` ne montre qu'une file : la mission gardée n'est pas touchée. */
+  keep?: boolean;
   /** Faux pendant la sélection ou la partie suivante : aucun conseil à l'écran. */
   coaching?: boolean;
   /** Actions et précisions écrites en pied d'écran. */
@@ -71,9 +73,21 @@ function useEarlyDeaths(puuid: string, ids: string[]) {
   return early.data;
 }
 
-function Mission({ history, puuid, ids, current, past }: { history: readonly MatchSummary[]; puuid: string; ids: string[]; current: string; past: boolean }) {
+function Mission({ history, puuid, ids, current, past, keep }: { history: readonly MatchSummary[]; puuid: string; ids: string[]; current: string; past: boolean; keep: boolean }) {
   const next = mission(history, puuid, useEarlyDeaths(puuid, ids), current);
   const top = Math.max(1, ...(next?.games.map((g) => g.value) ?? []));
+  // La prochaine mission est rappelée avant la partie suivante ; une partie rouverte ne la change pas.
+  const id = next?.id;
+  const at = Math.max(0, ...history.filter((m) => ids.includes(m.matchId)).map((m) => m.gameCreation));
+  const enough = ids.length >= MIN_GAMES;
+  const mine = history.flatMap((m) => m.participants).find((p) => p.puuid === puuid);
+  const gameName = mine?.gameName ?? "";
+  const tagLine = mine?.tagLine ?? "";
+  useEffect(() => {
+    if (past || !keep || !gameName) return;
+    if (id) saveMission({ gameName, tagLine }, id, at);
+    else if (enough) forgetMission({ gameName, tagLine }, at);
+  }, [past, keep, gameName, tagLine, id, at, enough]);
   return (
     <section>
       <Head title="postgame.mission" aside={past ? t("postgame.asOf") : undefined} />
@@ -121,7 +135,7 @@ function Averages({ open, history, catalog }: Pick<Props, "open" | "history" | "
   );
 }
 
-export default function PostGame({ open, history, catalog, tier, lp, onPlayer, footer, coaching = true, lpApprox = false, rank = null, past = false }: Props) {
+export default function PostGame({ open, history, catalog, tier, lp, onPlayer, footer, coaching = true, lpApprox = false, rank = null, past = false, keep = true }: Props) {
   const bridge = useBridge();
   const { match, puuid } = open;
   const timeline = useOnDemand(true, () => bridge.getMatchTimeline(match.matchId));
@@ -132,6 +146,7 @@ export default function PostGame({ open, history, catalog, tier, lp, onPlayer, f
   const gap = me.role ? duelGaps(match, timeline.data, puuid, me.role)?.rows[0] : undefined;
   const said = phrase(match, puuid, gap?.at15 ?? gap?.at10 ?? null);
   const ids = missionGames(history);
+  const kept = coaching ? missionVerdict(history, puuid, match) : null;
   const result = match.remake ? "recap.remake" : me.win ? "match.win" : "match.loss";
   return (
     <>
@@ -147,6 +162,12 @@ export default function PostGame({ open, history, catalog, tier, lp, onPlayer, f
             {t("postgame.line", { champion, kda: `${me.kills} / ${me.deaths} / ${me.assists}` })}
             {said && ` ${t(`postgame.phrase.${said}` as TKey)}`}
           </p>
+          {kept && (
+            <p className={`pg-kept ${kept.held ? "held" : "missed"}`}>
+              <span aria-hidden="true">{kept.held ? "\u2713 " : "\u2715 "}</span>
+              {t(kept.held ? "postgame.held" : "postgame.notHeld", { goal: t(`postgame.mission.${kept.id}` as TKey) })}
+            </p>
+          )}
         </div>
       </header>
       <div className="pg-body">
@@ -163,7 +184,7 @@ export default function PostGame({ open, history, catalog, tier, lp, onPlayer, f
               </TimelineGate>
             </section>
             <div className="pg-pair">
-              <Mission key={`${puuid}:${ids.join()}`} history={history} puuid={puuid} ids={ids} current={match.matchId} past={past} />
+              <Mission key={`${puuid}:${ids.join()}`} history={history} puuid={puuid} ids={ids} current={match.matchId} past={past} keep={keep} />
               <Averages open={open} history={history} catalog={catalog} />
             </div>
           </>
