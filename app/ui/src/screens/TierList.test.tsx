@@ -93,6 +93,15 @@ describe("Tier list", () => {
     expect(bridge.getTierlist).toHaveBeenLastCalledWith(null, "GOLD", null, "26.9");
   });
 
+  it("pendant le repli sur le patch précédent, le nouveau patch reste choisissable", async () => {
+    const bridge = mk();
+    bridge.getTierlist.mockResolvedValue(sampleTierlist({ patch: "26.9", previousPatch: null, latestPatch: "26.10" }));
+    await open(bridge);
+    expect(screen.getByLabelText("Patch")).toHaveTextContent("26.9");
+    choose(screen.getByLabelText("Patch"), "26.10");
+    expect(bridge.getTierlist).toHaveBeenLastCalledWith(null, "DIAMOND", null, "26.10");
+  });
+
   it("Hors-méta : relance la requête et marque les champions peu joués", async () => {
     const bridge = mk();
     await open(bridge);
