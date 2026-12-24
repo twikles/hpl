@@ -79,7 +79,7 @@ describe("règles d'animation des styles", () => {
 
   it("ne boucle que pendant un chargement", () => {
     const looping = plain.split("}").filter((r) => /animation:[^;]*infinite/.test(r)).map((r) => r.split("{")[0]!.trim());
-    for (const selector of looping) expect(selector).toMatch(/skel|top-progress|import-progress/);
+    for (const selector of looping) expect(selector).toMatch(/skel|top-progress|import-progress|aria-busy/);
   });
 
   it("n'anime ni largeur, ni hauteur, ni position", () => {
@@ -89,7 +89,7 @@ describe("règles d'animation des styles", () => {
 
   it("ne dépasse jamais 400 ms hors chargement", () => {
     for (const rule of plain.split("}")) {
-      if (/skel|top-progress|import-progress/.test(rule)) continue;
+      if (/skel|top-progress|import-progress|aria-busy/.test(rule)) continue;
       for (const decl of rule.match(/(?:animation|transition)(?:-duration)?:[^;{]*/g) ?? []) {
         for (const part of decl.split(/,(?![^(]*\))/)) {
           const first = /(\d*\.?\d+)(ms|s)\b/.exec(part);
@@ -192,6 +192,13 @@ describe("états communs des commandes", () => {
     }
     expect(bodies('.text-input[aria-invalid="true"]')).toContain("border-color: var(--rose)");
     expect(bodies('.st-input[aria-invalid="true"]')).toContain("border-color: var(--rose)");
+  });
+
+  it("un bouton occupé montre la barre qui défile, sans clic ni changement de largeur", () => {
+    expect(bodies('button[aria-busy="true"]')).toContain("pointer-events: none");
+    expect(bodies('button[aria-busy="true"]::after')).toMatch(/animation: sweep [^;]*infinite/);
+    expect(bodies('button[aria-busy="true"]::after')).toContain("position: absolute");
+    expect(bodies('html[data-motion="reduced"] button[aria-busy="true"]::after')).toContain("animation: none !important");
   });
 
   it("les interrupteurs offrent une cible de 24 px", () => {

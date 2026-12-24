@@ -1,4 +1,4 @@
-import { render, screen, within } from "@testing-library/react";
+import { fireEvent, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import App from "./App";
@@ -44,6 +44,18 @@ describe("copier en image", () => {
     await press();
     expect(await screen.findByRole("button", { name: "Image copiée" })).toBeInTheDocument();
     expect(written).toEqual(expect.arrayContaining(["Ahri", "Victoire · 31:00", "KDA", "9 / 3 / 8", "HPL"]));
+  });
+
+  it("montre qu'elle travaille, et un double clic ne copie qu'une fois", async () => {
+    let finish!: () => void;
+    write.mockImplementationOnce(() => new Promise<void>((ok) => (finish = ok)));
+    await press();
+    const button = screen.getByRole("button", { name: "Copier en image" });
+    expect(button).toHaveAttribute("aria-busy", "true");
+    fireEvent.click(button);
+    expect(write).toHaveBeenCalledTimes(1);
+    finish();
+    expect(await screen.findByRole("button", { name: "Image copiée" })).not.toHaveAttribute("aria-busy");
   });
 
   it("le dit quand le presse-papiers refuse", async () => {
