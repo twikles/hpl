@@ -2832,7 +2832,8 @@ fn seed_matchups(r: &Repo) {
         let against = if i < 30 { 238 } else { 99 };
         let mut mine = build("26.10", 103, Role::Mid, i);
         mine.match_id = format!("vs-{i}");
-        mine.win = i % 2 == 0;
+        // Every game against 99 is won: the two pools differ.
+        mine.win = against == 99 || i % 2 == 0;
         if against == 238 {
             mine.start_items = vec![1054];
         }
@@ -2863,6 +2864,9 @@ async fn stats_give_the_build_against_the_lane_opponent() {
     assert_eq!(v["versus"]["championId"], 238);
     assert_eq!(v["versus"]["games"], 30);
     assert_eq!(v["startItems"]["value"], json!([1054]));
+    // The baseline is that of the games the build comes from.
+    assert_eq!(all["coreBaseline"], json!(0.625));
+    assert_eq!(v["coreBaseline"], json!(0.5));
     // The champion's own figures stay those of all its games.
     for field in ["games", "winRate", "pickRate", "banRate"] {
         assert_eq!(v[field], all[field], "{field}");

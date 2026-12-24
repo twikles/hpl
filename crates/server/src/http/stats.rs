@@ -186,6 +186,7 @@ fn versus(
         stats.spells = duel.spells;
         stats.start_items = duel.start_items;
         stats.core_items = duel.core_items;
+        stats.core_baseline = duel.core_baseline;
         stats.core_timings_min = duel.core_timings_min;
         stats.boots = duel.boots;
         stats.skill_path = duel.skill_path;

@@ -77,10 +77,12 @@ pub struct MatchupsResponse {
     /// Adversaires avec assez de parties, du plus favorable au moins favorable.
     #[serde(default)]
     pub matchups: Vec<Matchup>,
-    /// Les 5 duels les plus favorables (winrate > 50 %).
+    /// Les 5 duels les plus nettement favorables (winrate > 50 %, parties
+    /// pesées).
     #[serde(default)]
     pub best: Vec<Matchup>,
-    /// Les 5 duels les moins favorables (winrate < 50 %), du pire au moins pire.
+    /// Les 5 duels les plus nettement défavorables (winrate < 50 %, parties
+    /// pesées), du plus net au moins net.
     #[serde(default)]
     pub worst: Vec<Matchup>,
 }

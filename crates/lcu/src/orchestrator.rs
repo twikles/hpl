@@ -1016,6 +1016,7 @@ mod tests {
             spells: rated([4, 14]),
             start_items: rated(vec![1056]),
             core_items: rated(vec![6655]),
+            core_baseline: None,
             core_timings_min: vec![11],
             boots: None,
             skill_path: rated(vec![Skill::Q]),
