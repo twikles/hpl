@@ -1,7 +1,7 @@
 import { fireEvent, render, screen, within } from "@testing-library/react";
 import { settingsPage } from "../../../testing";
 import userEvent from "@testing-library/user-event";
-import { beforeEach, describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import App from "../../../App";
 import { BridgeContext } from "../../../bridge";
 import { ME_PUUID, sampleHistory, sampleLiveGame, sampleState } from "../../../fixtures";
@@ -63,6 +63,22 @@ describe("tableau de bord", () => {
     expect(within(screen.getByRole("region", { name: "Résultats par rôle" })).getAllByRole("listitem")).toHaveLength(5);
     expect(screen.getByRole("region", { name: "Point fort" })).toHaveTextContent("Vision");
     expect(screen.getByRole("region", { name: "Point fort" })).toHaveTextContent("88");
+  });
+
+  it("les chiffres qui changent reviennent en fondu : tuiles et colonne de droite, pas tout l'écran", async () => {
+    const faded: string[] = [];
+    const animate = vi.fn(function (this: HTMLElement) {
+      faded.push(this.className);
+    });
+    Object.assign(HTMLElement.prototype, { animate });
+    show();
+    await tiles();
+    await games();
+    expect(faded).toEqual([]);
+    await userEvent.click(screen.getByRole("button", { name: "Flex" }));
+    expect(faded).toEqual(expect.arrayContaining(["dtiles", "dash-right"]));
+    expect(faded).not.toContain("dash-grid");
+    delete (HTMLElement.prototype as { animate?: unknown }).animate;
   });
 
   it("changer de file filtre sur place, sans nouvel appel ; la Flex montre le rang flex", async () => {
