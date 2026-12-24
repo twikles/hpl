@@ -1,3 +1,5 @@
+import { tip } from "../ui/Tips";
+import { useTabKeys } from "../ui/tabs";
 import { useEffect, useRef, useState } from "react";
 import { useBridge } from "../bridge";
 import Glider from "../components/Glider";
@@ -73,7 +75,18 @@ export default function Studio({ state, catalog, onChampion }: TabProps) {
     // `key` résume la mesure et les filtres.
   }, [bridge, ready, key, overview]);
 
-  const answer = load?.key === key ? load : null;
+  const current = load?.key === key ? load : null;
+  // Autre filtre, même mesure : l'ancien tableau reste (grisé) jusqu'à la réponse.
+  const usable = load?.data?.some((d) => d.rows.some((r) => r.games >= d.minGames)) && load.key.startsWith(`${id}:${by}:`);
+  const answer = current ?? (usable ? load : null);
+  const busy = !current && answer !== null;
+  const search = useRef<HTMLInputElement>(null);
+  const pickTab = (i: number) => {
+    if (i === 2) return setOverview(true);
+    setBy(i === 0 ? "champion" : "tier");
+    setOverview(false);
+  };
+  const tabKeys = useTabKeys(3, overview ? 2 : by === "champion" ? 0 : 1, pickTab);
   const data = answer?.data ?? null;
   const head = data?.[0];
   // Chaque mesure a son début : sur une paire, le plus ancien des deux.
@@ -84,12 +97,12 @@ export default function Studio({ state, catalog, onChampion }: TabProps) {
       <PageHead icon={<Icon name="studio" size={22} />} title={t("tab.studio")} subtitle={t("page.studio.sub")}>
         <div className="tl-tabs" role="tablist" aria-label={t("studio.by")}>
           <Glider />
-          {(["champion", "tier"] as const).map((v) => (
-            <button key={v} type="button" role="tab" aria-selected={!overview && by === v} onClick={() => (setBy(v), setOverview(false))}>
+          {(["champion", "tier"] as const).map((v, i) => (
+            <button key={v} type="button" role="tab" {...tabKeys(i)} aria-selected={!overview && by === v} onClick={() => (setBy(v), setOverview(false))}>
               {t(v === "champion" ? "studio.byChampion" : "studio.byTier")}
             </button>
           ))}
-          <button type="button" role="tab" aria-selected={overview} onClick={() => setOverview(true)}>
+          <button type="button" role="tab" {...tabKeys(2)} aria-selected={overview} onClick={() => setOverview(true)}>
             {t("studio.overview")}
           </button>
         </div>
@@ -122,7 +135,7 @@ export default function Studio({ state, catalog, onChampion }: TabProps) {
               {[null, ...ROLE_BUTTONS.map((b) => b.role)].map((r) => {
                 const label = r ? ROLE_LABEL[r] : t("tierlist.allRoles");
                 return (
-                  <button key={r ?? "all"} type="button" aria-pressed={role === r} aria-label={label} title={label} onClick={() => setRole(r)}>
+                  <button key={r ?? "all"} type="button" aria-pressed={role === r} aria-label={label} {...tip(label)} onClick={() => setRole(r)}>
                     <RoleIcon role={r} />
                   </button>
                 );
@@ -139,7 +152,7 @@ export default function Studio({ state, catalog, onChampion }: TabProps) {
             {by === "champion" && (
               <label className="tl-search">
                 <span className="sr-only">{t("tierlist.searchPlaceholder")}</span>
-                <input type="search" value={query} placeholder={t("tierlist.searchPlaceholder")} onChange={(e) => setQuery(e.target.value)} />
+                <input ref={search} type="search" value={query} placeholder={t("tierlist.searchPlaceholder")} onChange={(e) => setQuery(e.target.value)} />
                 <Icon name="search" size={15} />
               </label>
             )}
@@ -167,7 +180,13 @@ export default function Studio({ state, catalog, onChampion }: TabProps) {
                   t("studio.min", { n: count(head.minGames) }),
                 ].join(" · ")}
               </p>
-              <StudioTable key={`${id}:${by}`} entry={entry} by={by} data={data} query={query} catalog={catalog} onChampion={(champion) => onChampion(champion, role ?? undefined)} />
+              <StudioTable
+                key={`${id}:${by}`}
+                busy={busy}
+                onClear={() => {
+                  setQuery("");
+                  search.current?.focus();
+                }} entry={entry} by={by} data={data} query={query} catalog={catalog} onChampion={(champion) => onChampion(champion, role ?? undefined)} />
             </>
           )}
         </div>

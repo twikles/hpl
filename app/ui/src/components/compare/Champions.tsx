@@ -1,4 +1,5 @@
-import { useState } from "react";
+import { usePresence } from "../../ui/presence";
+import { useRef, useState } from "react";
 import { useBridge } from "../../bridge";
 import { count, initials, pct, ROLE_LABEL } from "../../format";
 import type { Bracket } from "../../generated/Bracket";
@@ -56,6 +57,8 @@ export default function Champions({ catalog, bracket, bracketMax, picks, onPicks
   const [chosen, setChosen] = useState<Bracket | null>(null);
   const [picking, setPicking] = useState<0 | 1 | null>(null);
   const [attempt, setAttempt] = useState(0);
+  const picker = usePresence(picking);
+  const faces = useRef<(HTMLButtonElement | null)[]>([]);
   const tier = chosen ?? bracket;
   const max = chosen ? null : bracketMax;
   const [a, b] = picks;
@@ -142,7 +145,7 @@ export default function Champions({ catalog, bracket, bracketMax, picks, onPicks
           const role = roleOf(pick);
           return (
             <div key={i} className="card cmp-pick">
-              <button type="button" className="cmp-face" aria-label={t("compare.champion.button", { slot: SLOTS[i]!, name: pick ? names[i]! : t("compare.champion.none") })} onClick={() => setPicking(i as 0 | 1)}>
+              <button ref={(el) => (faces.current[i] = el)} type="button" className="cmp-face" aria-label={t("compare.champion.button", { slot: SLOTS[i]!, name: pick ? names[i]! : t("compare.champion.none") })} onClick={() => setPicking(i as 0 | 1)}>
                 <span aria-hidden="true">{pick ? <GameIcon src={championImage(catalog, pick.id, "")} fallback={initials(names[i]!)} /> : "+"}</span>
                 <strong>{names[i]}</strong>
               </button>
@@ -166,7 +169,15 @@ export default function Champions({ catalog, bracket, bracketMax, picks, onPicks
       </div>
 
       {!both ? (
-        <EmptyBox>
+        <EmptyBox
+          actions={
+            !any && (
+              <button type="button" className="seg wide" onClick={() => setPicking(0)}>
+                {t("uxmeta.pickChampion")}
+              </button>
+            )
+          }
+        >
           <p role="status">{t("compare.champion.empty")}</p>
         </EmptyBox>
       ) : list.failed ? (
@@ -201,14 +212,17 @@ export default function Champions({ catalog, bracket, bracketMax, picks, onPicks
         </>
       )}
 
-      {picking !== null && (
+      {picker.shown !== null && (
         <ChampionPicker
-          title={t("compare.champion.pick", { slot: SLOTS[picking] })}
+          closing={picker.closing}
+          title={t("compare.champion.pick", { slot: SLOTS[picker.shown] })}
           catalog={catalog}
           exclude={null}
           onClose={() => setPicking(null)}
           onPick={(id) => {
-            onPicks(picks.map((p, k) => (k === picking ? { id, role: null } : p)) as Picks);
+            onPicks(picks.map((p, k) => (k === picker.shown ? { id, role: null } : p)) as Picks);
+            // Le bouton du bloc vide disparaît : le focus va à la case remplie.
+            faces.current[picker.shown!]?.focus();
             setPicking(null);
           }}
         />

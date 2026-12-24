@@ -1,3 +1,4 @@
+import { rowClick } from "../tierlist/rowClick";
 import type { Catalog } from "../../generated/Catalog";
 import type { ChampionPlayer } from "../../generated/ChampionPlayer";
 import { count, pct } from "../../format";
@@ -37,8 +38,9 @@ export default function ApexTable({ players, catalog, label, champions = false, 
         <tbody>
           {players.map((p) => {
             const img = champions ? championImage(catalog, p.championId, "") : undefined;
+            const open = p.gameName && p.tagLine ? () => onOpen(p.gameName!, p.tagLine!) : null;
             return (
-              <tr key={`${p.rank}-${p.championId}`}>
+              <tr key={`${p.rank}-${p.championId}`} className={open ? "is-clickable" : undefined} onClick={open ? rowClick(open) : undefined}>
                 <td className="num mono">{p.rank}</td>
                 <th scope="row">
                   {p.gameName && p.tagLine ? (

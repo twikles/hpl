@@ -1,3 +1,4 @@
+import { useKept } from "./useKept";
 import Select from "../Select";
 import { useEffect, useState } from "react";
 import { useBridge } from "../../bridge";
@@ -49,6 +50,11 @@ export default function DuoTab({ tier, max, patch, catalog, onChampion }: Props)
     };
   }, [bridge, first, second, tier, max, patch, tick]);
 
+  // Seul un tableau rempli reste pendant la demande suivante : un « vide » ou une panne ne vaut que pour la sienne.
+  const kept = useKept(data?.pairs.length ? data : undefined, data === undefined);
+  const shown = data === undefined ? kept : data;
+  const busy = data === undefined && shown !== undefined;
+
   const select = (label: string, value: Role, other: Role, onChange: (r: Role) => void) => (
     <div className="tl-select">
       <Select<Role>
@@ -77,7 +83,7 @@ export default function DuoTab({ tier, max, patch, catalog, onChampion }: Props)
         <span className="muted">{t("duo.with")}</span>
         {select(t("duo.second"), second, first, setSecond)}
       </div>
-      {data === undefined ? (
+      {shown === undefined ? (
         <p className="tl-state" role="status">
           {t("duo.loading")}
         </p>
@@ -88,12 +94,12 @@ export default function DuoTab({ tier, max, patch, catalog, onChampion }: Props)
             {t("common.retry")}
           </button>
         </div>
-      ) : !data || data.pairs.length === 0 ? (
+      ) : !shown || shown.pairs.length === 0 ? (
         <p className="tl-state" role="status">
           {t("duo.empty")}
         </p>
       ) : (
-        <div className="tl-box tl-scroll">
+        <div className="tl-box tl-scroll" aria-busy={busy || undefined}>
           <table className="tl-table duo">
             <caption className="sr-only">{t("duo.table")}</caption>
             <thead>
@@ -119,13 +125,13 @@ export default function DuoTab({ tier, max, patch, catalog, onChampion }: Props)
               </tr>
             </thead>
             <tbody>
-              {data.pairs.map((p, i) => (
+              {shown.pairs.map((p, i) => (
                 <tr key={`${p.first}-${p.second}`}>
                   <td className="c-rank">{i + 1}</td>
                   <td className="c-lane">
                     <span className="duo-roles">
-                      <RoleIcon role={data.first} />
-                      <RoleIcon role={data.second} />
+                      <RoleIcon role={shown.first} />
+                      <RoleIcon role={shown.second} />
                     </span>
                   </td>
                   <th scope="row" className="c-champ">

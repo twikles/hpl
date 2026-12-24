@@ -75,14 +75,16 @@ describe("Tier list ARAM et Flex", () => {
     expect(bridge.getModeTierList).toHaveBeenLastCalledWith("flex", "mid");
   });
 
-  it("changement de voie : l'ancienne réponse disparaît, et l'ARAM n'a jamais de voie", async () => {
+  it("changement de voie : l'ancienne réponse reste grisée, et l'ARAM n'a jamais de voie", async () => {
     const bridge = mk();
     await tierlist(bridge, "Flex");
     await screen.findByRole("table", { name: "Tier list Flex" });
     bridge.getModeTierList.mockImplementation(() => new Promise(() => undefined));
     await userEvent.click(within(screen.getByRole("group", { name: "Voie" })).getByRole("button", { name: "Mid" }));
-    expect(screen.queryByRole("table")).not.toBeInTheDocument();
+    // Toujours nommée d'après la réponse affichée, et marquée occupée.
+    expect(screen.getByRole("table", { name: "Tier list Flex" }).closest("[aria-busy]")).toHaveAttribute("aria-busy", "true");
     await userEvent.click(screen.getByRole("tab", { name: "ARAM" }));
+    expect(screen.queryByRole("table")).not.toBeInTheDocument();
     expect(bridge.getModeTierList).toHaveBeenLastCalledWith("aram", null);
   });
 

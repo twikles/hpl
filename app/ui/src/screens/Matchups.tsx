@@ -1,3 +1,5 @@
+import { tip } from "../ui/Tips";
+import { usePresence } from "../ui/presence";
 import { useEffect, useRef, useState } from "react";
 import { useBridge } from "../bridge";
 import { isTransient, useRetry } from "../retry";
@@ -71,6 +73,7 @@ export default function Matchups({ state, catalog, championId, onMatchups, oppon
   };
   const [role, setRole] = useState<Role | null>(null);
   const [picking, setPicking] = useState<Slot | null>(null);
+  const picker = usePresence(picking);
   const slots = { mine: useRef<HTMLButtonElement>(null), theirs: useRef<HTMLButtonElement>(null) };
   const theirs = other === championId ? null : other;
   const { duels, retry } = useDuels(championId, role, state?.bracket ?? null, state?.bracketMax ?? null);
@@ -98,7 +101,7 @@ export default function Matchups({ state, catalog, championId, onMatchups, oppon
       className={id === null ? "mu-slot empty" : "mu-slot"}
       aria-label={t("matchups.slot", { slot: t(`matchups.${which}`), name: id === null ? t("matchups.empty") : nameOf(id) })}
       aria-haspopup="dialog"
-      title={id === null ? undefined : nameOf(id)}
+      {...tip(id === null ? null : nameOf(id))}
       onClick={() => setPicking(which)}
     >
       {id === null ? <span className="mu-mark">{"?"}</span> : face(id, "mu-face")}
@@ -177,7 +180,7 @@ export default function Matchups({ state, catalog, championId, onMatchups, oppon
           <ul className="mu-chips" aria-label={t("matchups.known")}>
             {chips.map((m) => (
               <li key={m.opponentId}>
-                <button type="button" title={nameOf(m.opponentId)} aria-pressed={m.opponentId === theirs} onClick={() => choose(m.opponentId)}>
+                <button type="button" {...tip(nameOf(m.opponentId))} aria-pressed={m.opponentId === theirs} onClick={() => choose(m.opponentId)}>
                   {face(m.opponentId, "mu-chip-face")}
                   <span className="mu-chip-name">{nameOf(m.opponentId)}</span>
                   <small>
@@ -224,11 +227,12 @@ export default function Matchups({ state, catalog, championId, onMatchups, oppon
           />
         )}
       </div>
-      {picking && (
+      {picker.shown && (
         <ChampionPicker
-          title={t(`matchups.pick.${picking}`)}
+          closing={picker.closing}
+          title={t(`matchups.pick.${picker.shown}`)}
           catalog={catalog}
-          exclude={picking === "mine" ? theirs : championId}
+          exclude={picker.shown === "mine" ? theirs : championId}
           onPick={pick}
           onClose={close}
         />

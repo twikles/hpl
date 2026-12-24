@@ -1,5 +1,6 @@
+import { tip } from "../../ui/Tips";
 import Select from "../Select";
-import { useEffect, useMemo, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useBridge } from "../../bridge";
 import { count } from "../../format";
 import type { Catalog } from "../../generated/Catalog";
@@ -60,6 +61,7 @@ export default function Browser({ collection, catalog, view, notice }: Props) {
   const [sortChoice, setSort] = useState<{ by: SortBy; dir: SortDir } | null>(null);
   const [size, setSize] = useState<Size>("medium");
   const roles = useChampionRoles();
+  const search = useRef<HTMLInputElement>(null);
 
   const all = useMemo(() => items(collection, view, catalog), [collection, view, catalog]);
   const dated = all.some((i) => i.acquiredAt !== null);
@@ -95,7 +97,7 @@ export default function Browser({ collection, catalog, view, notice }: Props) {
 
   return (
     <div className="col-layout">
-      <FilterColumn view={view} all={all} filters={applied} onChange={setFilters} roles={roles === null ? null : roles === "off" ? "off" : "on"} />
+      <FilterColumn searchRef={search} view={view} all={all} filters={applied} onChange={setFilters} roles={roles === null ? null : roles === "off" ? "off" : "on"} />
       <div className={`col-results ${size}`}>
         {notice}
         <Summary collection={collection} view={view} />
@@ -110,13 +112,25 @@ export default function Browser({ collection, catalog, view, notice }: Props) {
             type="button"
             className="col-dir"
             aria-label={direction}
-            title={direction}
+            {...tip(direction)}
             onClick={() => setSort({ by: sort.by, dir: sort.dir === "asc" ? "desc" : "asc" })}
           >
             <Icon name={sort.dir === "asc" ? "sortAsc" : "sortDesc"} size={16} />
           </button>
         </div>
-        <Results key={key} groups={groupItems(list, group, sort.by === "acquired" ? sort.dir : "desc")} skin={skin} />
+        <Results
+          key={key}
+          groups={groupItems(list, group, sort.by === "acquired" ? sort.dir : "desc")}
+          skin={skin}
+          onClear={
+            applied.query
+              ? () => {
+                  setFilters({ ...filters, query: "" });
+                  search.current?.focus();
+                }
+              : undefined
+          }
+        />
       </div>
     </div>
   );

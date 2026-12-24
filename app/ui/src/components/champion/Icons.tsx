@@ -1,3 +1,5 @@
+import Icon from "../Icon";
+import { tip } from "../../ui/Tips";
 import { useId, useState } from "react";
 import { count, initials, nameOr } from "../../format";
 import type { Catalog } from "../../generated/Catalog";
@@ -38,7 +40,7 @@ export function Items({ ids, catalog, arrows = false }: { ids: readonly number[]
         <span key={`${id}-${i}`} className="cp-step">
           {arrows && i > 0 && (
             <span className="cp-chev" aria-hidden="true">
-              {"\u203a"}
+              <Icon name="chevronRight" size={11} />
             </span>
           )}
           <ItemIcon id={id} catalog={catalog} />
@@ -52,7 +54,7 @@ export function Spells({ ids, catalog }: { ids: readonly number[]; catalog: Cata
   return (
     <span className="cp-items">
       {ids.map((id, i) => (
-        <span key={`${id}-${i}`} className="cp-spell" title={nameOr(catalog?.spellNames, id)}>
+        <span key={`${id}-${i}`} className="cp-spell" {...tip(nameOr(catalog?.spellNames, id))}>
           <GameIcon src={catalog?.spellIcons?.[id]} fallback={initials(nameOr(catalog?.spellNames, id))} />
           <span className="sr-only">{nameOr(catalog?.spellNames, id)}</span>
         </span>
@@ -64,7 +66,7 @@ export function Spells({ ids, catalog }: { ids: readonly number[]; catalog: Cata
 export function Rune({ id, catalog, on }: { id: number; catalog: Catalog | null; on: boolean }) {
   const name = nameOr(catalog?.runeNames, id);
   return (
-    <span className={on ? "cp-rune on" : "cp-rune"} title={runeTitle(catalog, id, name)} role="img" aria-label={on ? t("champpage.runeTaken", { name }) : name}>
+    <span className={on ? "cp-rune on" : "cp-rune"} {...tip(runeTitle(catalog, id, name))} role="img" aria-label={on ? t("champpage.runeTaken", { name }) : name}>
       <GameIcon src={catalog?.runeIcons?.[id]} fallback={initials(name)} />
     </span>
   );
