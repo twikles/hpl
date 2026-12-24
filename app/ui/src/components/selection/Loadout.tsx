@@ -1,3 +1,4 @@
+import { tip } from "../../ui/Tips";
 import { forwardRef, Fragment } from "react";
 import { initials, nameOr, pct0 as pct } from "../../format";
 import type { AppState } from "../../generated/AppState";
@@ -81,13 +82,13 @@ const Loadout = forwardRef<HTMLElement, Props>(function Loadout({ state, stats, 
       </header>
       <div className="sx-spells">
         {spells.map((id, i) => (
-          <span key={id} title={nameOr(labels?.spellNames, id)}>
+          <span key={id} {...tip(nameOr(labels?.spellNames, id))}>
             <GameIcon src={labels?.spellIcons?.[id]} fallback={<span className="sx-noimg">{initials(nameOr(labels?.spellNames, id))}</span>} />
             <span className="sr-only">{nameOr(labels?.spellNames, id)}</span>
             <kbd className="sr-only">{i === 0 ? "D" : "F"}</kbd>
           </span>
         ))}
-        <button type="button" aria-label={t("draft.swap")} title={t("draft.swap")} disabled={flashKey === null} onClick={onSwap}>
+        <button type="button" aria-label={t("draft.swap")} {...tip(t("draft.swap"))} disabled={flashKey === null} onClick={onSwap}>
           ⇄
         </button>
       </div>

@@ -11,6 +11,8 @@ type Props = {
   /** Pendant la sortie (usePresence) : plus de clic ni de clavier, focus déjà rendu. */
   closing?: boolean;
   onClose(): void;
+  /** `false` : un clic sur le voile ne ferme pas (saisie ou guide à ne pas perdre). */
+  dismissOnVeil?: boolean;
   initialFocus?: RefObject<HTMLElement>;
   className?: string;
   veilClassName?: string;
@@ -21,7 +23,7 @@ type Props = {
 const STOPS = 'button:not(:disabled), [href], input:not(:disabled), select:not(:disabled), textarea:not(:disabled), [tabindex]:not([tabindex="-1"])';
 
 /** Fenêtre modale : voile, focus gardé dedans puis rendu, Échap et clic sur le voile. */
-export default function Modal({ label, labelledBy, closing = false, onClose, initialFocus, className, veilClassName, onKeyDown, children }: Props) {
+export default function Modal({ label, labelledBy, closing = false, onClose, dismissOnVeil = true, initialFocus, className, veilClassName, onKeyDown, children }: Props) {
   const box = useRef<HTMLDivElement>(null);
   const layer = useRef<Layer>({
     modal: true,
@@ -86,7 +88,7 @@ export default function Modal({ label, labelledBy, closing = false, onClose, ini
       onKeyDown={keys}
       onPointerDown={(e) => (onVeil.current = e.target === e.currentTarget)}
       onClick={(e) => {
-        if (onVeil.current && e.target === e.currentTarget) close.current();
+        if (dismissOnVeil && onVeil.current && e.target === e.currentTarget) close.current();
         onVeil.current = false;
       }}
     >

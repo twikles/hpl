@@ -44,7 +44,7 @@ describe("« Ton choix » en cartes", () => {
     expect(parts).toEqual(["sx-pick-head", "sx-adv-art", "sr-only"]);
     expect(card.querySelector(".sx-pick-head .sx-grade")).not.toBeNull();
     expect(card.querySelector(".sx-pick-rate")).toHaveTextContent(/52,0\s%/);
-    expect(card).toHaveAttribute("title", expect.stringContaining("900"));
+    expect(card).toHaveAttribute("data-tip", expect.stringContaining("900"));
     expect(items[1]!.querySelector(".sx-pick-rate")).toHaveClass("thin");
   });
 });

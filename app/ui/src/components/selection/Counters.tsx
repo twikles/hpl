@@ -1,3 +1,4 @@
+import { tip } from "../../ui/Tips";
 import { useEffect, useState } from "react";
 import { useBridge } from "../../bridge";
 import { count, initials, pct, ROLE_LABEL, toned } from "../../format";
@@ -191,7 +192,7 @@ export default function Counters({ draft, catalog, entries, loading, failed: lis
         <div className="sx-who-vs" role="group" aria-label={t("counters.opponent")}>
           <span aria-hidden="true">{t("counters.opponent")}</span>
           {enemies.map((p) => (
-            <button key={p.championId} type="button" aria-pressed={opponent === p.championId} aria-label={name(p.championId)} title={name(p.championId)} onClick={() => onPick(p.championId)}>
+            <button key={p.championId} type="button" aria-pressed={opponent === p.championId} aria-label={name(p.championId)} {...tip(name(p.championId))} onClick={() => onPick(p.championId)}>
               {face(p.championId)}
             </button>
           ))}

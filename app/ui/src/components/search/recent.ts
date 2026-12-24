@@ -28,10 +28,32 @@ export function addRecent({ gameName, tagLine }: RiotId): void {
   }
 }
 
+/** La dernière liste effacée, tant qu'elle n'a pas été remise. */
+let forgotten: RiotId[] | null = null;
+/** Émis quand la liste est remise : la recherche ouverte la relit. */
+export const RECENT_EVENT = "hpl:recent";
+
 export function clearRecent(): void {
   try {
+    forgotten = readRecent();
     localStorage.removeItem(KEY);
   } catch {
     // Stockage indisponible : il n'y a alors rien à effacer.
   }
+}
+
+export const canUndoClear = () => forgotten !== null;
+
+/** « Annuler » après un effacement : ce qui a été cherché depuis reste en tête. */
+export function undoClear(): void {
+  if (!forgotten) return;
+  const since = readRecent();
+  const list = [...since, ...forgotten.filter((old) => !since.some((id) => sameId(id, old)))];
+  forgotten = null;
+  try {
+    localStorage.setItem(KEY, JSON.stringify(list.slice(0, RECENT_MAX)));
+  } catch {
+    // Stockage indisponible : il n'y avait rien à remettre.
+  }
+  window.dispatchEvent(new Event(RECENT_EVENT));
 }

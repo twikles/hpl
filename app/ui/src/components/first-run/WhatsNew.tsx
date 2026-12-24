@@ -1,10 +1,12 @@
 import { t } from "../../i18n";
-import Dialog from "./Dialog";
+import Dialog, { useLeave } from "./Dialog";
 import type { Note } from "./news";
 
 export default function WhatsNew({ notes, onClose }: { notes: Note[]; onClose(): void }) {
+  const { closing, leave } = useLeave();
+  const close = () => leave(onClose);
   return (
-    <Dialog title={t("news.title")} onDismiss={onClose}>
+    <Dialog title={t("news.title")} closing={closing} onDismiss={close}>
       <div className="fr-body">
         {notes.map((n) => (
           <section key={n.version}>
@@ -18,7 +20,7 @@ export default function WhatsNew({ notes, onClose }: { notes: Note[]; onClose():
         ))}
       </div>
       <div className="fr-foot">
-        <button type="button" className="st-btn primary" onClick={onClose}>
+        <button type="button" className="st-btn primary" onClick={close}>
           {t("news.close")}
         </button>
       </div>

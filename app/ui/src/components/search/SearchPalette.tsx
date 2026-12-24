@@ -1,5 +1,4 @@
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from "react";
-import { createPortal } from "react-dom";
 import { useBridge } from "../../bridge";
 import type { Catalog } from "../../generated/Catalog";
 import type { LadderEntry } from "../../generated/LadderEntry";
@@ -9,7 +8,10 @@ import { count, initials } from "../../format";
 import { championImage, profileIconUrl, tierFr } from "../../profile-format";
 import { MOVE_STEP, PALETTE_KEY } from "./keys";
 import { CATEGORIES, categoryOf, searchResults, type Category, type PlayerSource, type SearchResult } from "./rank";
-import { clearRecent, readRecent } from "./recent";
+import { canUndoClear, clearRecent, readRecent, RECENT_EVENT, undoClear } from "./recent";
+import Modal from "../../ui/Modal";
+import { useToast } from "../../ui/Toasts";
+import { tip } from "../../ui/Tips";
 import GameIcon from "../GameIcon";
 import Icon from "../Icon";
 
@@ -21,6 +23,8 @@ export interface PaletteProps {
   onChampion(championId: number): void;
   onMatchups(championId: number, opponentId?: number): void;
   onClose(): void;
+  /** Sortie en cours (usePresence). */
+  closing?: boolean;
   /** Texte saisi, gardé d'une ouverture à l'autre. */
   query: string;
   onQuery(q: string): void;
@@ -55,8 +59,9 @@ const keyOf = (r: SearchResult) =>
       : `p${r.id.gameName}#${r.id.tagLine}`.toLowerCase();
 
 /** Fenêtre de recherche : une liste au clavier ; aucun appel Riot avant la validation. */
-export default function SearchPalette({ catalog, friends, onPlayer, onChampion, onMatchups, onClose, query, onQuery, ladder, onLadder }: PaletteProps) {
+export default function SearchPalette({ catalog, friends, onPlayer, onChampion, onMatchups, onClose, closing, query, onQuery, ladder, onLadder }: PaletteProps) {
   const bridge = useBridge();
+  const toast = useToast();
   const [at, setAt] = useState(0);
   const [category, setCategory] = useState<Category>("all");
   const [recent, setRecent] = useState(readRecent);
@@ -86,14 +91,17 @@ export default function SearchPalette({ catalog, friends, onPlayer, onChampion, 
     };
   }, [bridge, wanted, onLadder]);
 
-  // Le focus revient où il était à la fermeture (l'écran peut avoir changé entre-temps).
+  // Le texte gardé d'une ouverture à l'autre est sélectionné : taper le remplace.
+  useEffect(() => input.current?.select(), []);
+
   useEffect(() => {
-    const before = document.activeElement as HTMLElement | null;
-    input.current?.focus();
-    input.current?.select();
-    return () => {
-      if (before?.isConnected) before.focus();
+    const restored = () => {
+      setRecent(readRecent());
+      setAt(0);
+      input.current?.focus();
     };
+    window.addEventListener(RECENT_EVENT, restored);
+    return () => window.removeEventListener(RECENT_EVENT, restored);
   }, []);
 
   useEffect(() => {
@@ -115,7 +123,7 @@ export default function SearchPalette({ catalog, friends, onPlayer, onChampion, 
     setAt(0);
   };
 
-  const onKeyDown = (e: KeyboardEvent<HTMLDivElement>) => {
+  const onKeyDown = (e: KeyboardEvent) => {
     const key = e.key.toLowerCase();
     const inField = e.target === input.current;
     const step = MOVE_STEP[key];
@@ -125,13 +133,16 @@ export default function SearchPalette({ catalog, friends, onPlayer, onChampion, 
     } else if (key === PALETTE_KEY.choose && inField) {
       e.preventDefault();
       choose(results[selected], e.shiftKey);
+    } else if (key === PALETTE_KEY.undo && (e.ctrlKey || e.metaKey) && !query && canUndoClear()) {
+      e.preventDefault();
+      undoClear();
     } else if (key === PALETTE_KEY.close) {
       e.preventDefault();
       onClose();
     } else if (key === PALETTE_KEY.trap) {
       // Le focus fait le tour du dialogue sans en sortir.
       e.preventDefault();
-      const stops = [...e.currentTarget.querySelectorAll<HTMLElement>("input, button")];
+      const stops = [...input.current!.closest<HTMLElement>('[role="dialog"]')!.querySelectorAll<HTMLElement>("input, button")];
       const from = stops.indexOf(document.activeElement as HTMLElement);
       stops[(from + (e.shiftKey ? -1 : 1) + stops.length) % stops.length]?.focus();
     }
@@ -192,7 +203,7 @@ export default function SearchPalette({ catalog, friends, onPlayer, onChampion, 
             {/* Une option ne contient pas de bouton : au clavier, Maj+Entrée. */}
             <span
               className="palette-build palette-matchups"
-              title={t("palette.matchupsHint")}
+              {...tip(t("palette.matchupsHint"))}
               onClick={(e) => {
                 e.stopPropagation();
                 choose(r, true);
@@ -208,17 +219,10 @@ export default function SearchPalette({ catalog, friends, onPlayer, onChampion, 
     );
   };
 
-  return createPortal(
-    <div className="palette-veil" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
-      <div
-        className="palette"
-        role="dialog"
-        aria-modal="true"
-        aria-label={t("palette.title")}
-        onKeyDown={onKeyDown}
-        // Cliquer ailleurs dans la fenêtre ne doit pas retirer le focus du champ.
-        onMouseDown={(e) => e.target !== input.current && e.preventDefault()}
-      >
+  return (
+    <Modal label={t("palette.title")} closing={closing} onClose={onClose} initialFocus={input} className="palette" veilClassName="palette-veil" onKeyDown={onKeyDown}>
+      {/* Cliquer ailleurs dans la fenêtre ne doit pas retirer le focus du champ. */}
+      <div className="palette-body" onMouseDown={(e) => e.target !== input.current && e.preventDefault()}>
         <div className="palette-field">
           <Icon name="search" size={15} />
           <input
@@ -247,7 +251,7 @@ export default function SearchPalette({ catalog, friends, onPlayer, onChampion, 
                 input.current?.focus();
               }}
             >
-              {"\u00d7"}
+              <Icon name="close" size={14} />
             </button>
           )}
         </div>
@@ -279,6 +283,14 @@ export default function SearchPalette({ catalog, friends, onPlayer, onChampion, 
             onClick={() => {
               clearRecent();
               setRecent([]);
+              toast({
+                kind: "info",
+                text: t("ux.recent.cleared"),
+                action: {
+                  label: t("ux.undo"),
+                  run: undoClear,
+                },
+              });
               setAt(0);
               input.current?.focus();
             }}
@@ -304,7 +316,6 @@ export default function SearchPalette({ catalog, friends, onPlayer, onChampion, 
           {status}
         </p>
       </div>
-    </div>,
-    document.body,
+    </Modal>
   );
 }
