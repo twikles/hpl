@@ -1,6 +1,7 @@
 // Textes des finitions de la méta.
 export const fr = {
   "uxmeta.proSource": "Source de la liste",
+  "uxmeta.proInventory": "Inventaire de fin de partie",
   "uxmeta.winShort": "V",
   "uxmeta.lossShort": "D",
   "uxmeta.openTierlist": "Ouvrir la tier list",
@@ -14,6 +15,7 @@ export const fr = {
 } as const;
 export const en: Record<keyof typeof fr, string> = {
   "uxmeta.proSource": "List source",
+  "uxmeta.proInventory": "End of game inventory",
   "uxmeta.winShort": "W",
   "uxmeta.lossShort": "L",
   "uxmeta.openTierlist": "Open the tier list",

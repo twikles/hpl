@@ -59,38 +59,77 @@ tr.is-clickable { cursor: pointer; }
 /* Build sous la moyenne de ses parties. */
 .cp-pill.down { background: var(--loss-bg); color: #eca4ac; }
 
-/* Pro builds : une ligne par partie, en colonnes ; le liseré et la lettre disent le résultat. */
+/* Pro builds : une ligne par partie, qui se déplie ; teinte, liseré et lettre disent le résultat. */
 .pro:not(.compact) { max-width: 820px; }
-.pb-row { display: grid; align-items: center; gap: 0 16px; min-height: 52px; padding: 4px 8px; border-left: 3px solid var(--acc); grid-template-columns: 20px 36px minmax(90px, 1fr) 72px auto auto 178px 40px; grid-template-areas: "res vs who kda runes spells items age"; }
-.pb-row.loss { border-left-color: var(--bad); }
-.pb-row + .pb-row { border-top: 1px solid var(--line); }
-.pb-res { grid-area: res; display: grid; place-items: center; width: 20px; height: 20px; border-radius: 5px; background: var(--acc-12); color: var(--acc); font-size: 11px; font-weight: 800; }
-.pb-row.loss .pb-res { background: var(--loss-bg); color: #eca4ac; }
-.pb-vs { grid-area: vs; }
-.pb-vs .pro-icon { width: 36px; height: 36px; border-radius: 50%; }
-.pb-who { grid-area: who; display: flex; align-items: center; gap: 5px; min-width: 0; font-size: 12.5px; }
-.pb-who strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.pb-kda { grid-area: kda; font-size: 13px; font-weight: 700; font-variant-numeric: tabular-nums; white-space: nowrap; }
-.pb-kda i { padding: 0 2px; color: var(--muted); font-style: normal; font-weight: 400; }
-.pb-build { display: contents; }
-.pb-runes, .pb-spells, .pb-items { display: flex; align-items: center; gap: 2px; }
-.pb-runes { grid-area: runes; }
-.pb-spells { grid-area: spells; }
-.pb-items { grid-area: items; }
-.pb-row .pb-build .pro-icon { width: 28px; height: 28px; }
-.pb-row .pb-runes .pro-icon { border-radius: 50%; }
-.pb-row .pb-runes .pro-icon + .pro-icon { width: 20px; height: 20px; }
-.pb-age { grid-area: age; justify-self: end; color: var(--muted); font-size: 11px; white-space: nowrap; }
+.pb-row { border-left: 3px solid var(--acc); background: var(--acc-06); }
+.pb-row.loss { border-left-color: var(--bad); background: color-mix(in srgb, var(--loss-bg) 45%, transparent); }
+.pb-row + .pb-row { margin-top: 3px; }
+.pb-line { display: grid; align-items: center; gap: 0 10px; box-sizing: border-box; width: 100%; min-height: 56px; padding: 5px 8px; border: 0; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; grid-template-columns: 58px 40px minmax(110px, 1fr) 22px 30px 200px 50px 66px 14px; }
+.pb-line:hover { background: var(--acc-06); }
+.pb-line:focus-visible { outline-offset: -2px; }
+.pb-row.open .pb-name strong { color: var(--acc); }
+.pb-when, .pb-where, .pb-kda { display: flex; flex-direction: column; gap: 2px; font-size: 11px; white-space: nowrap; }
+.pb-when > span { display: flex; align-items: center; gap: 4px; font-variant-numeric: tabular-nums; }
+.pb-where, .pb-age { color: var(--muted); }
+.pb-age { font-size: 11px; white-space: nowrap; }
+.pb-res { display: grid; place-items: center; width: 16px; height: 16px; border-radius: 4px; background: var(--acc-20); color: var(--text); font-size: 10px; font-weight: 800; }
+.pb-row.loss .pb-res { background: var(--loss-bg); color: #eca4ac; box-shadow: 0 0 0 1px #eca4ac; }
+.pb-player { display: grid; min-width: 0; grid-template-columns: auto minmax(0, 1fr); grid-template-areas: "face name" "face under"; column-gap: 8px; align-items: center; }
+.pb-avatar { grid-area: face; display: grid; place-items: center; width: 32px; height: 32px; border-radius: 50%; background: var(--panel2); box-shadow: inset 0 0 0 1px var(--line2); color: var(--text2); font-size: 11px; font-weight: 700; }
+.pb-name { grid-area: name; align-self: end; display: flex; align-items: center; gap: 5px; min-width: 0; font-size: 12.5px; }
+.pb-name strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pb-player > small, .pb-player > .pb-age { grid-area: under; align-self: start; overflow: hidden; color: var(--muted); font-size: 11px; text-overflow: ellipsis; white-space: nowrap; }
+.pb-spells, .pb-runes { display: flex; flex-direction: column; align-items: center; gap: 2px; }
+.pb-line .pb-spells .pro-icon { width: 20px; height: 20px; }
+.pb-line .pb-runes .pro-icon { width: 26px; height: 26px; border-radius: 50%; }
+.pb-line .pb-runes .pro-icon + .pro-icon { width: 16px; height: 16px; }
+.pb-items { display: flex; align-items: center; gap: 2px; }
+.pb-line .pb-items .pro-icon { width: 26px; height: 26px; }
+.pb-line .pb-items .pro-icon:last-child { margin-left: 4px; border-radius: 50%; }
+.pb-vs { display: flex; align-items: center; gap: 4px; color: var(--muted); font-size: 10px; }
+.pb-vs .pro-icon { width: 30px; height: 30px; border-radius: 50%; }
+/* Adversaire inconnu : la place reste visible. */
+.pb-vs span.pro-icon { background: var(--panel2); box-shadow: inset 0 0 0 1px var(--line2); }
+.pb-kda { align-items: flex-end; }
+.pb-kda strong { font-size: 13px; font-variant-numeric: tabular-nums; }
+.pb-kda small { color: var(--muted); }
+.pb-chev { width: 7px; height: 7px; border: solid var(--muted); border-width: 0 2px 2px 0; transform: rotate(45deg); transition: transform var(--d-fast) var(--ease); }
+.pb-row.open .pb-chev { transform: rotate(225deg); }
 
-/* Colonne de la sélection : deux étages, les icônes suivent l'échelle de l'écran (--d). */
-.pro.compact .pb-row { gap: 4px 7px; padding: 6px 6px 6px 5px; grid-template-columns: 30px minmax(0, 1fr) auto auto; grid-template-areas: "vs who kda age" "build build build build"; }
-.pro.compact .pb-vs .pro-icon { width: 30px; height: 30px; }
-.pro.compact .pb-res { grid-area: vs; align-self: end; justify-self: end; z-index: 1; width: 14px; height: 14px; margin: 0 -4px -2px 0; border-radius: 4px; background: var(--acc); color: var(--on-acc); font-size: 10px; }
-.pro.compact .pb-row.loss .pb-res { background: var(--loss-bg); color: #eca4ac; box-shadow: 0 0 0 1px #eca4ac; }
-.pro.compact .pb-build { grid-area: build; display: flex; align-items: center; gap: calc(8 * var(--d)); }
-.pro.compact .pb-runes, .pro.compact .pb-spells, .pro.compact .pb-items { gap: 1px; }
-.pro.compact .pb-build .pro-icon { width: max(16px, calc(25 * var(--d))); height: max(16px, calc(25 * var(--d))); border-radius: 4px; }
-.pro.compact .pb-runes .pro-icon { border-radius: 50%; }
+/* Détail déplié : page de runes, puis inventaire. */
+.pb-detail { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 22px; padding: 8px 10px 10px; border-top: 1px solid var(--line); animation: rise var(--d-open) var(--ease) backwards; }
+.pb-page, .pb-set, .pb-loot { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; }
+.pb-page { gap: 14px; }
+.pb-detail .cp-rune img, .pb-detail .cp-rune > span { width: 26px; height: 26px; border-radius: 50%; }
+.pb-detail .cp-item button { display: grid; width: 28px; height: 28px; padding: 0; border: 0; background: none; }
+.pb-detail .cp-item img { width: 28px; height: 28px; border-radius: 5px; }
+.pb-detail .cp-item { position: relative; }
+.pb-facts { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; width: 100%; margin: 0; color: var(--muted); font-size: 11px; }
+.pb-facts strong { color: var(--text); font-size: 12px; }
+
+/* Colonne de la sélection : joueur, runes, deux objets ; échelle de l'écran (--d). */
+.pro.compact .pb-line { min-height: max(44px, calc(56 * var(--d))); padding: 4px 6px 4px 5px; gap: 0 calc(10 * var(--d)); grid-template-columns: minmax(0, 1fr) auto auto; }
+.pro.compact .pb-player { column-gap: 7px; }
+.pb-face { grid-area: face; display: grid; }
+.pb-face > * { grid-area: 1 / 1; }
+.pb-face .pb-res { align-self: end; justify-self: end; width: 13px; height: 13px; margin: 0 -3px -2px 0; font-size: 9px; background: var(--acc); color: var(--on-acc); }
+.pro.compact .pb-row.loss .pb-res { background: var(--loss-bg); color: #eca4ac; }
+.pro.compact .pb-avatar { width: max(26px, calc(34 * var(--d))); height: max(26px, calc(34 * var(--d))); }
+.pro.compact .pb-name { font-size: max(11.5px, calc(15 * var(--d))); }
+/* Runes : la clé, l'arbre secondaire en pastille dessus. */
+.pro.compact .pb-line .pb-runes { display: grid; }
+.pro.compact .pb-line .pb-runes .pro-icon { grid-area: 1 / 1; width: max(22px, calc(30 * var(--d))); height: max(22px, calc(30 * var(--d))); }
+.pro.compact .pb-line .pb-runes .pro-icon + .pro-icon { align-self: end; justify-self: end; width: max(12px, calc(16 * var(--d))); height: max(12px, calc(16 * var(--d))); margin: 0 -4px -3px 0; }
+.pro.compact .pb-line .pb-items .pro-icon { width: max(20px, calc(30 * var(--d))); height: max(20px, calc(30 * var(--d))); }
+.pro.compact .pb-line .pb-items .pro-icon:last-child { margin-left: 0; border-radius: 5px; }
+.pro.compact .pb-detail { gap: 7px; padding: 6px; }
+.pro.compact .pb-page { gap: 6px; }
+.pro.compact .pb-set { gap: 2px; }
+.pro.compact .pb-detail .cp-rune img, .pro.compact .pb-detail .cp-rune > span { width: 18px; height: 18px; }
+.pro.compact .pb-detail .pb-spells { flex-direction: row; }
+.pro.compact .pb-detail .pro-icon { width: 20px; height: 20px; }
+.pro.compact .pb-detail .pb-vs .pro-icon { width: 22px; height: 22px; }
+.pro.compact .pb-detail .cp-item button, .pro.compact .pb-detail .cp-item img { width: 22px; height: 22px; }
 
 /* Source et licence, derrière le « i ». */
 .pb-title { position: relative; display: flex; align-items: center; gap: 2px; }
@@ -104,9 +143,3 @@ tr.is-clickable { cursor: pointer; }
 .pro-url { overflow-wrap: anywhere; user-select: text; }
 .sx-builds .pro.compact .pro-head { margin-inline: 0; }
 .sx-builds .pro.compact .pro-source { margin-inline: 6px; }
-
-/* Adversaire inconnu : la place reste visible. */
-.pb-vs span.pro-icon { background: var(--panel2); box-shadow: inset 0 0 0 1px var(--line2); }
-/* Nom et KDA à l'échelle de la colonne, pour laisser le plus de nom possible. */
-.pro.compact .pb-who, .pro.compact .pb-kda { font-size: max(11px, calc(15 * var(--d))); }
-.pro.compact .pb-kda i { padding: 0 1px; }
