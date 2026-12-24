@@ -9,7 +9,7 @@ import { SlotItems, Tables } from "./components/champion/Tables";
 import Loadout from "./components/selection/Loadout";
 import { sampleCatalog, sampleDetails, sampleDraft, sampleKit, sampleSettings, sampleState, sampleStats } from "./fixtures";
 import { fakeBridge } from "./testing";
-import css from "./theme.css?raw";
+import css from "./theme-source";
 
 const catalog = sampleCatalog();
 const rule = (selector: string) => css.split("\n").filter((l) => l.startsWith(`${selector} {`)).join("\n");

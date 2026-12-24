@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import css from "./theme.css?raw";
+import css from "./theme-source";
 
 /** Value of a custom property declared in `:root`. */
 function token(name: string): string {

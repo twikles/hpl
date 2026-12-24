@@ -8,7 +8,7 @@ import { BridgeContext } from "./bridge";
 import { sampleBans, sampleCatalog, sampleDraft, sampleSettings, sampleState, sampleTierlist, tierEntry } from "./fixtures";
 import type { AppState } from "./generated/AppState";
 import { fakeBridge, type FakeBridge } from "./testing";
-import css from "./theme.css?raw";
+import css from "./theme-source";
 
 const mid = (id: number, winRate: number, pickRate: number, games = 900) => tierEntry(id, "mid", { winRate, pickRate, games, score: winRate });
 // 238 : fort et très joué ; 99 : plus fort, rare ; 1 : très joué mais perdant ; 2 : trop peu de parties.

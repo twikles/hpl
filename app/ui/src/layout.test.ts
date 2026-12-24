@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import css from "./theme.css?raw";
+import css from "./theme-source";
 import tauriConf from "../../src-tauri/tauri.conf.json?raw";
 
 /** Declarations of every rule whose selector list contains `selector` exactly. */

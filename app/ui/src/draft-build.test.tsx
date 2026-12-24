@@ -8,7 +8,7 @@ import { sampleCatalog, sampleDetails, sampleDraft, sampleProBuilds, sampleSetti
 import type { AppState } from "./generated/AppState";
 import Settings from "./screens/Settings";
 import { fakeBridge, type FakeBridge } from "./testing";
-import css from "./theme.css?raw";
+import css from "./theme-source";
 
 const catalog = sampleCatalog();
 const named = { ...catalog, championNames: { ...catalog.championNames, 238: "Zed", 99: "Lux" } };

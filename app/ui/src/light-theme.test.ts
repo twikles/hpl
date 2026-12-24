@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import css from "./theme.css?raw";
+import css from "./theme-source";
 import { LIGHT_TOKENS, lighten, lightSheet } from "./light-theme";
 
 const lum = (hex: string) => {
