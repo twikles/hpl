@@ -116,6 +116,8 @@ pub struct DuoResponse {
     pub bracket_max: Option<Tier>,
     pub first: Role,
     pub second: Role,
-    /// Les paires avec assez de parties, de la meilleure synergie à la moins bonne.
+    /// Les paires avec assez de parties, de la meilleure synergie à la moins
+    /// bonne ; pour l'ordre seulement, une synergie vue sur peu de parties
+    /// compte moins.
     pub pairs: Vec<DuoPair>,
 }

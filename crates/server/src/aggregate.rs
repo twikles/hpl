@@ -254,6 +254,19 @@ fn most_common_max_order(rows: &[BuildRow]) -> [Skill; 3] {
         .unwrap_or([Skill::Q, Skill::W, Skill::E])
 }
 
+/// Balises (dorée, bleue, rouge) : achetées avec le départ ou non, elles ne le
+/// changent pas.
+const TRINKETS: [u32; 3] = [3340, 3363, 3364];
+
+/// L'achat de départ sans la balise.
+pub(crate) fn without_trinkets(items: &[u32]) -> Vec<u32> {
+    items
+        .iter()
+        .copied()
+        .filter(|item| !TRINKETS.contains(item))
+        .collect()
+}
+
 /// Les trois premiers objets légendaires, seulement quand la partie en a trois.
 fn core_of(r: &BuildRow) -> Option<&[u32]> {
     r.core_items.get(..3)
@@ -272,8 +285,12 @@ pub fn aggregate(rows: &[BuildRow], ctx: &AggContext) -> Option<ChampionStats> {
     )?;
     let start_items = pick_most(
         &refs,
-        |r| Some(join(&r.start_items)),
-        |r| r.start_items.clone(),
+        |r| {
+            Some(without_trinkets(&r.start_items))
+                .filter(|items| !items.is_empty())
+                .map(|items| join(&items))
+        },
+        |r| without_trinkets(&r.start_items),
     )
     .unwrap_or_else(empty_rated);
     // Le défaut (écran, page champion, import) est le plus joué, pas le meilleur
@@ -342,6 +359,11 @@ pub fn aggregate(rows: &[BuildRow], ctx: &AggContext) -> Option<ChampionStats> {
 
     let games = rows.len() as u32;
     let wins = rows.iter().filter(|r| r.win).count() as u32;
+    let (full, full_wins) = rows
+        .iter()
+        .filter(|r| core_of(r).is_some())
+        .fold((0u32, 0u32), |(n, w), r| (n + 1, w + u32::from(r.win)));
+    let core_baseline = (full > 0).then(|| rate(full_wins, full));
     let per_match = |n: u64| {
         if ctx.match_count == 0 {
             0.0
@@ -364,6 +386,7 @@ pub fn aggregate(rows: &[BuildRow], ctx: &AggContext) -> Option<ChampionStats> {
         spells,
         start_items,
         core_items,
+        core_baseline,
         core_timings_min,
         boots,
         skill_path,
@@ -434,6 +457,46 @@ mod tests {
                 r
             })
             .collect()
+    }
+
+    /// Dix lignes : six à trois objets (4 gagnées), quatre plus courtes (0).
+    #[test]
+    fn the_core_baseline_is_the_win_rate_of_the_three_item_games() {
+        let mut rows = with_core([1, 2, 3], 4, 3);
+        rows.extend(with_core([4, 5, 6], 2, 1));
+        for _ in 0..4 {
+            let mut short = row(false);
+            short.core_items = vec![1, 2];
+            rows.push(short);
+        }
+        let s = aggregate(&rows, &ctx(100, 0)).unwrap();
+        assert!((s.win_rate - 0.4).abs() < 1e-9);
+        assert!((s.core_baseline.unwrap() - 4.0 / 6.0).abs() < 1e-9);
+    }
+
+    #[test]
+    fn without_a_three_item_game_there_is_no_core_baseline() {
+        let mut rows = vec![row(true), row(false)];
+        rows.iter_mut().for_each(|r| r.core_items = vec![1]);
+        assert_eq!(aggregate(&rows, &ctx(100, 0)).unwrap().core_baseline, None);
+    }
+
+    #[test]
+    fn a_trinket_does_not_split_the_starting_purchase() {
+        let start = |items: &[u32], n: usize| {
+            let mut rows = with_core([1, 2, 3], n, n);
+            rows.iter_mut().for_each(|r| r.start_items = items.to_vec());
+            rows
+        };
+        let mut rows = start(&[1054, 2003], 7);
+        rows.extend(start(&[1055, 2003], 5));
+        rows.extend(start(&[1055, 2003, 3340], 4));
+        rows.extend(start(&[1055, 2003, 3364], 1));
+        rows.extend(start(&[3340], 30));
+        rows.extend(start(&[3363], 1));
+        let s = aggregate(&rows, &ctx(100, 0)).unwrap();
+        assert_eq!(s.start_items.value, vec![1055, 2003]);
+        assert_eq!(s.start_items.games, 10);
     }
 
     #[test]

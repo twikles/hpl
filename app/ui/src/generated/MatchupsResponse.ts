@@ -21,10 +21,12 @@ games: number,
  */
 matchups: Array<Matchup>, 
 /**
- * Les 5 duels les plus favorables (winrate > 50 %).
+ * Les 5 duels les plus nettement favorables (winrate > 50 %, parties
+ * pesées).
  */
 best: Array<Matchup>, 
 /**
- * Les 5 duels les moins favorables (winrate < 50 %), du pire au moins pire.
+ * Les 5 duels les plus nettement défavorables (winrate < 50 %, parties
+ * pesées), du plus net au moins net.
  */
 worst: Array<Matchup>, };

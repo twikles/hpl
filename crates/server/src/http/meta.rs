@@ -152,12 +152,7 @@ async fn duo(
                 })
             })
             .collect();
-        pairs.sort_by(|x, y| {
-            y.synergy
-                .total_cmp(&x.synergy)
-                .then(y.games.cmp(&x.games))
-                .then((x.first, x.second).cmp(&(y.first, y.second)))
-        });
+        sort_duos(&mut pairs);
         pairs.truncate(DUO_MAX);
         Ok::<_, ApiError>(Some(DuoResponse {
             patch,
@@ -177,6 +172,26 @@ async fn duo(
         .map_err(IntoResponse::into_response)?;
     let out = out.ok_or_else(bad)?;
     Ok(Json((*out).clone()))
+}
+
+/// Games at which a pair's measured synergy weighs half in the ranking: the
+/// sampling variance of one game (0.25) over the variance of real synergies.
+/// On 89 000 stored games (December 2026) the spread seen between pairs of 50
+/// games or more is almost all noise, which puts it at 1 000 or more.
+const DUO_PRIOR_GAMES: f64 = 1000.0;
+
+/// Best first, the synergy drawn towards 0 by `n / (n + k)` for the order only.
+fn sort_duos(pairs: &mut [DuoPair]) {
+    let weighted = |p: &DuoPair| {
+        let games = f64::from(p.games);
+        p.synergy * games / (games + DUO_PRIOR_GAMES)
+    };
+    pairs.sort_by(|x, y| {
+        weighted(y)
+            .total_cmp(&weighted(x))
+            .then(y.games.cmp(&x.games))
+            .then((x.first, x.second).cmp(&(y.first, y.second)))
+    });
 }
 
 /// Under this many games a win rate says nothing, whatever `MIN_GAMES` is.
@@ -475,6 +490,28 @@ mod period_tests {
             .iter()
             .map(|(k, v)| (k.to_string(), v.to_string()))
             .collect()
+    }
+
+    #[test]
+    fn duos_are_ordered_by_synergy_weighted_by_their_games() {
+        let pair = |first, games, synergy| DuoPair {
+            first,
+            second: 1,
+            games,
+            win_rate: 0.5,
+            synergy,
+        };
+        let mut pairs = vec![
+            pair(1, 50, 0.08),
+            pair(2, 3000, 0.03),
+            pair(3, 3000, -0.03),
+            pair(4, 50, -0.08),
+        ];
+        sort_duos(&mut pairs);
+        let ids: Vec<u32> = pairs.iter().map(|p| p.first).collect();
+        assert_eq!(ids, [2, 1, 4, 3]);
+        // Le tri seul est pondéré : la synergie servie reste la mesure.
+        assert!((pairs[1].synergy - 0.08).abs() < 1e-12);
     }
 
     #[test]

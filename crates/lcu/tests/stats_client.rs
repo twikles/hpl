@@ -37,6 +37,7 @@ fn stats(champion_id: u32, role: Role) -> ChampionStats {
         spells: rated([4, 14]),
         start_items: rated(vec![1056, 2003]),
         core_items: rated(vec![6655, 4645, 3089]),
+        core_baseline: None,
         core_timings_min: vec![11, 19, 26],
         boots: Some(rated(3020)),
         skill_path: rated(vec![Skill::Q, Skill::W, Skill::E]),

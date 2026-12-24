@@ -65,6 +65,13 @@ pub struct ChampionStats {
     pub spells: Rated<[u32; 2]>,
     pub start_items: Rated<Vec<u32>>,
     pub core_items: Rated<Vec<u32>>,
+    /// Taux de victoire du champion sur les parties à trois objets, celles
+    /// dont viennent les cœurs et les builds : leur point de comparaison,
+    /// plus haut que `win_rate` (elles durent plus et tournent mieux).
+    /// Absent sans telle partie, ou chez un serveur d'avant.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub core_baseline: Option<f64>,
     pub core_timings_min: Vec<u32>,
     pub boots: Option<Rated<u32>>,
     /// 11 premiers niveaux.
@@ -309,6 +316,7 @@ mod tests {
             spells: rated([4, 14]),
             start_items: rated(vec![1056]),
             core_items: rated(vec![6655]),
+            core_baseline: None,
             core_timings_min: vec![10],
             boots: None,
             skill_path: rated(vec![Skill::Q]),
@@ -343,6 +351,19 @@ mod tests {
         assert!(j.contains("\"skillMaxOrder\":[\"Q\",\"E\",\"W\"]"));
         let back: ChampionStats = serde_json::from_str(&j).unwrap();
         assert_eq!(back, s);
+    }
+
+    #[test]
+    fn core_baseline_is_absent_when_unknown_and_reads_from_both_ages() {
+        let mut s = sample_stats();
+        let j = serde_json::to_value(&s).unwrap();
+        assert!(j.get("coreBaseline").is_none(), "{j}");
+        let back: ChampionStats = serde_json::from_value(j).unwrap();
+        assert_eq!(back.core_baseline, None);
+        s.core_baseline = Some(0.556);
+        let j = serde_json::to_string(&s).unwrap();
+        assert!(j.contains("\"coreBaseline\":0.556"), "{j}");
+        assert_eq!(serde_json::from_str::<ChampionStats>(&j).unwrap(), s);
     }
 
     #[test]

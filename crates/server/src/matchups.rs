@@ -3,6 +3,7 @@
 use hpl_shared::{CounterDuel, CounterStep, Matchup, COUNTER_MIN_GAMES};
 
 use crate::db::{CounterCount, DuelCount};
+use crate::tierlist::wilson_lower;
 
 /// Fewest games against an opponent for the duel to be shown.
 pub const MIN_PAIR_GAMES: u64 = 50;
@@ -10,8 +11,9 @@ pub const MIN_PAIR_GAMES: u64 = 50;
 pub const TOP: usize = 5;
 
 /// `(matchups, best, worst)`: duels with at least [`MIN_PAIR_GAMES`] games
-/// sorted by win rate (best first, ties by games then opponent id); `best`
-/// holds the first [`TOP`] above 50 %, `worst` the last [`TOP`] below 50 %.
+/// sorted by win rate (best first, ties by games then opponent id). `best`
+/// holds [`TOP`] duels above 50 %, ranked by the lower bound of their win rate,
+/// `worst` [`TOP`] below 50 %, ranked by the lower bound of their loss rate.
 pub fn build(duels: &[DuelCount]) -> (Vec<Matchup>, Vec<Matchup>, Vec<Matchup>) {
     ranked(
         duels
@@ -38,19 +40,28 @@ fn ranked(mut all: Vec<Matchup>) -> (Vec<Matchup>, Vec<Matchup>, Vec<Matchup>) {
             .then(b.games.cmp(&a.games))
             .then(a.opponent_id.cmp(&b.opponent_id))
     });
-    let best = all
-        .iter()
-        .filter(|m| m.win_rate > 0.5)
-        .take(TOP)
-        .copied()
-        .collect();
-    let worst = all
-        .iter()
-        .rev()
-        .filter(|m| m.win_rate < 0.5)
-        .take(TOP)
-        .copied()
-        .collect();
+    // Les deux listes pèsent le nombre de parties : un duel est d'autant plus
+    // net que la borne prudente de son taux reste loin de 50 %.
+    let wins = |m: &Matchup| (m.win_rate * f64::from(m.games)).round() as u64;
+    let shortlist = |keep: fn(f64) -> bool, bound: &dyn Fn(&Matchup) -> f64| {
+        let mut list: Vec<Matchup> = all.iter().filter(|m| keep(m.win_rate)).copied().collect();
+        list.sort_by(|a, b| {
+            bound(b)
+                .total_cmp(&bound(a))
+                .then(b.games.cmp(&a.games))
+                .then(a.opponent_id.cmp(&b.opponent_id))
+        });
+        list.truncate(TOP);
+        list
+    };
+    let best = shortlist(|rate| rate > 0.5, &|m| {
+        wilson_lower(wins(m), u64::from(m.games))
+    });
+    // Borne basse des défaites : la plus haute est la pire borne haute du taux.
+    let worst = shortlist(|rate| rate < 0.5, &|m| {
+        let games = u64::from(m.games);
+        wilson_lower(games - wins(m), games)
+    });
     (all, best, worst)
 }
 
@@ -144,6 +155,22 @@ mod tests {
         );
         // 50 % exactly is neither best nor worst.
         assert_eq!(worst.iter().map(|m| m.opponent_id).collect::<Vec<_>>(), [3]);
+    }
+
+    #[test]
+    fn best_and_worst_weigh_the_number_of_games() {
+        let (all, best, worst) = build(&[
+            d(1, 50, 28),     // 56 % sur 50
+            d(2, 2000, 1040), // 52 % sur 2 000
+            d(3, 50, 22),     // 44 % sur 50
+            d(4, 2000, 960),  // 48 % sur 2 000
+        ]);
+        let ids = |l: &[Matchup]| l.iter().map(|m| m.opponent_id).collect::<Vec<_>>();
+        assert_eq!(ids(&best), [2, 1]);
+        assert_eq!(ids(&worst), [4, 3]);
+        // La liste complète garde l'ordre du taux affiché.
+        assert_eq!(ids(&all), [1, 2, 4, 3]);
+        assert!((best[1].win_rate - 0.56).abs() < 1e-9);
     }
 
     #[test]
