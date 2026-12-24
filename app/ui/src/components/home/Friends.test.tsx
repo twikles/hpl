@@ -5,6 +5,7 @@ import { BridgeContext } from "../../bridge";
 import { sampleCatalog, sampleLiveGame, sampleProfile } from "../../fixtures";
 import type { Friend } from "../../generated/Friend";
 import { fakeBridge, type FakeBridge } from "../../testing";
+import { ToastProvider } from "../../ui/Toasts";
 import Friends from "./Friends";
 
 const friend = (n: number): Friend => ({
@@ -32,7 +33,9 @@ function show(bridge: FakeBridge) {
   const onNavigate = vi.fn();
   const view = render(
     <BridgeContext.Provider value={bridge}>
-      <Friends catalog={sampleCatalog()} onSearch={onSearch} onNavigate={onNavigate} />
+      <ToastProvider>
+        <Friends catalog={sampleCatalog()} onSearch={onSearch} onNavigate={onNavigate} />
+      </ToastProvider>
     </BridgeContext.Provider>,
   );
   return { ...view, onSearch, onNavigate };
@@ -156,6 +159,20 @@ describe("Amis", () => {
     expect(await screen.findByText(/depuis son profil/)).toBeInTheDocument();
     // Le bouton retiré du DOM ne fait pas perdre le clavier.
     expect(screen.getByRole("region", { name: "Amis" })).toHaveFocus();
+  });
+
+  it("« Retirer » se rattrape : même identifiant, même nom, même icône", async () => {
+    const bridge = mk(1);
+    bridge.getProfile.mockRejectedValue("not_found");
+    bridge.removeFriend.mockResolvedValue([]);
+    bridge.addFriend.mockResolvedValue([friend(1)]);
+    show(bridge);
+    const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
+    await user.click(await screen.findByRole("button", { name: "Retirer Ami1#EUW" }));
+    expect(await screen.findByText("Ami1 retiré de tes amis")).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Annuler" }));
+    expect(bridge.addFriend).toHaveBeenCalledWith("puuid-Ami1", { gameName: "Ami1", tagLine: "EUW" }, 1);
+    expect(await screen.findByRole("button", { name: "Voir le profil de Ami1#EUW" })).toBeInTheDocument();
   });
 
   it("liste illisible : message, aucun appel", async () => {

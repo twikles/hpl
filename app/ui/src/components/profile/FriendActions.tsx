@@ -1,10 +1,12 @@
 import { useEffect, useState } from "react";
 import { useAccounts } from "../../account";
 import { useBridge } from "../../bridge";
+import { useAction } from "../../ui/action";
+import { useUnfriend } from "./useUnfriend";
 import type { Friend } from "../../generated/Friend";
 import type { PlayerProfile } from "../../generated/PlayerProfile";
 import { t } from "../../i18n";
-import { forgetSnapshot, rankOf, readSnapshot, writeSnapshot } from "../home/friends-data";
+import { rankOf, readSnapshot, writeSnapshot } from "../home/friends-data";
 
 interface Props {
   profile: PlayerProfile;
@@ -30,7 +32,6 @@ function Actions({ profile, onNavigate }: Props) {
   const bridge = useBridge();
   const [friends, setFriends] = useState<Friend[] | null>(null);
   const [error, setError] = useState("");
-  const [busy, setBusy] = useState(false);
   const { puuid, gameName, tagLine } = profile;
 
   useEffect(() => {
@@ -49,24 +50,19 @@ function Actions({ profile, onNavigate }: Props) {
   }, [bridge]);
 
   const followed = friends?.some((f) => f.puuid === puuid) ?? false;
-  const toggle = () => {
-    if (busy) return;
-    setBusy(true);
+  const unfriend = useUnfriend(setFriends);
+  const toggle = useAction(async () => {
     setError("");
-    const action = followed ? bridge.removeFriend(puuid) : bridge.addFriend(puuid, { gameName, tagLine }, profile.profileIconId);
-    action
-      .then((list) => {
-        setFriends(list);
-        if (followed) forgetSnapshot(puuid);
-        // Le rang est déjà là ; la dernière partie viendra au prochain passage.
-        else writeSnapshot(puuid, { rank: rankOf(profile), lastGame: readSnapshot(puuid)?.lastGame ?? null, checkedAtMs: 0 });
-      })
-      .catch((err: unknown) => {
-        console.error("friend", err);
-        setError(err === "full" ? t("friends.full") : t("friends.saveFailed"));
-      })
-      .finally(() => setBusy(false));
-  };
+    try {
+      if (followed) return await unfriend({ puuid, riotId: { gameName, tagLine }, profileIconId: profile.profileIconId });
+      setFriends(await bridge.addFriend(puuid, { gameName, tagLine }, profile.profileIconId));
+      // Le rang est déjà là ; la dernière partie viendra au prochain passage.
+      writeSnapshot(puuid, { rank: rankOf(profile), lastGame: readSnapshot(puuid)?.lastGame ?? null, checkedAtMs: 0 });
+    } catch (err) {
+      console.error("friend", err);
+      setError(err === "full" ? t("friends.full") : t("friends.saveFailed"));
+    }
+  });
 
   return (
     <div className="friend-actions">
@@ -75,9 +71,10 @@ function Actions({ profile, onNavigate }: Props) {
         <button
           type="button"
           className="seg"
-          aria-disabled={busy}
+          aria-disabled={toggle.busy}
+          aria-busy={toggle.busy || undefined}
           aria-label={t(followed ? "friends.unfollowFor" : "friends.followFor", { name: `${gameName}#${tagLine}` })}
-          onClick={toggle}
+          onClick={() => toggle.run()}
         >
           {t(followed ? "friends.unfollow" : "friends.follow")}
         </button>
