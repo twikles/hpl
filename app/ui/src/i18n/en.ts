@@ -1210,7 +1210,6 @@ export const en: Record<keyof typeof fr, string> = {
   "lens.compared": "Compared with the {n} before.",
   "lens.tooFew": "No difference shown: at least {min} games are needed on each side ({now} recent, {before} before).",
   "lens.tooFewMine": "No difference shown: at least {min} of your games are needed.",
-  "lens.more": "To compare over more games, load older games in the profile overview.",
   "lens.reference": "{bracket} average, patch {patch}: {games} games. You: {n} Solo/Duo games.",
   "lens.lowData": "Too few games in this bracket ({n}): no difference shown.",
   "lens.noAverages": "No averages for this champion in this lane in your bracket.",

@@ -12,6 +12,11 @@ import { scoreOf } from "../profile/score-format";
 /** En dessous de ce nombre de parties d'un côté, aucun écart n'est donné. */
 export const MIN_SIDE = 5;
 export const PERIODS = [10, 20, 30] as const;
+/** Lens ouvert, l'historique se charge tout seul jusqu'à ce total, pas au-delà (quota Riot). */
+export const FILL_MAX = 60;
+export const FILL_PAGE = 20;
+/** Files de la Faille de l'invocateur ; les autres modes fausseraient les moyennes d'un poste. */
+const RIFT: readonly number[] = [400, 420, 430, 440, 480, 490, 700];
 
 export interface LensGame {
   matchId: string;
@@ -44,9 +49,9 @@ export interface LensGame {
   axes: PerformanceAxes | null;
 }
 
-/** Les parties du joueur, de la plus récente à la plus ancienne ; remakes écartés. */
+/** Les parties du joueur sur la Faille, de la plus récente à la plus ancienne ; remakes écartés. */
 export function lensGames(matches: readonly MatchSummary[], scores: readonly MatchScores[], puuid: string): LensGame[] {
-  return recentMatches(matches, puuid, Infinity).map((m) => {
+  return recentMatches(matches.filter((m) => RIFT.includes(m.queueId)), puuid, Infinity).map((m) => {
     const p = m.participants.find((x) => x.puuid === puuid)!;
     const team = m.participants.filter((x) => x.teamId === p.teamId);
     // Sur un ancien corps de partie, les dix valent 0 : ce n'est pas « aucune vision ».
@@ -151,6 +156,40 @@ export function measure(id: MetricId, games: readonly LensGame[]): { value: numb
   // Sans mort, le KDA se rapporte à une mort.
   const by = id === "kda" ? Math.max(1, bottom) : bottom;
   return { value: parts.length > 0 && by > 0 ? top / by : null, games: parts.length };
+}
+
+/** Erreur type d'un rapport de totaux : `r = num − R·dén`, `√(Σr²·n/(n−1)) / Σdén`. */
+function standardError(id: MetricId, games: readonly LensGame[], value: number): number | null {
+  const parts = games.map(METRICS[id].part).filter((p): p is readonly [number, number] => p !== null);
+  const bottom = parts.reduce((s, p) => s + p[1], 0);
+  const by = id === "kda" ? Math.max(1, bottom) : bottom;
+  if (parts.length < 2 || by <= 0) return null;
+  const squares = parts.reduce((s, [top, den]) => s + (top - value * den) ** 2, 0);
+  return Math.sqrt((squares * parts.length) / (parts.length - 1)) / by;
+}
+
+export interface Comparison {
+  now: number;
+  base: number;
+  gap: number;
+  /** L'écart dépasse deux erreurs types : autre chose que la variation d'une partie à l'autre. */
+  clear: boolean;
+  /** Écart en nombre de fois ce seuil. */
+  strength: number;
+}
+
+/** `base` : les parties d'avant, ou une moyenne de rang tenue pour fixe ; `null` sans donnée. */
+export function compare(id: MetricId, games: readonly LensGame[], base: readonly LensGame[] | number): Comparison | null {
+  const now = measure(id, games).value;
+  const before = typeof base === "number" ? base : measure(id, base).value;
+  if (now === null || before === null) return null;
+  const own = standardError(id, games, now);
+  const other = typeof base === "number" ? 0 : standardError(id, base, before);
+  const gap = now - before;
+  const limit = own === null || other === null ? Infinity : 2 * Math.hypot(own, other);
+  // La marge absorbe les restes d'arrondi quand rien ne varie.
+  const clear = Math.abs(gap) > limit + 1e-9;
+  return { now, base: before, gap, clear, strength: clear ? Math.abs(gap) / limit : 0 };
 }
 
 /** Même table que `TierRange::for_own_tier` côté Rust : le palier du joueur et celui juste au-dessus. */
