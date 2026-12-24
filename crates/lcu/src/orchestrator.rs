@@ -40,6 +40,10 @@ const RETRY_BACKOFF: [Duration; 4] = [
     Duration::from_secs(60),
 ];
 
+/// After this long without an answer, the last known build is shown — never
+/// imported before the answer (see `provisional`).
+const STALE_AFTER: Duration = Duration::from_secs(2);
+
 /// Writes a build into the League client (the real LCU, or a fake in tests).
 pub trait Importer: Send + Sync {
     fn import_all(
@@ -206,6 +210,7 @@ where
         own_tier_known: false,
         rank_reads: 0,
         rank_wait_until: None,
+        stale_at: None,
         fetched_bracket: None,
         fetched_region: Region::default(),
         rank,
@@ -317,6 +322,8 @@ struct Orchestrator<S, I, R> {
     /// Deadline of the wait for the own tier before the first fetch (see
     /// [`RANK_WAIT`]).
     rank_wait_until: Option<Instant>,
+    /// When the running fetch has lasted [`STALE_AFTER`] with nothing shown.
+    stale_at: Option<Instant>,
     /// Bracket of the last fetch started for `target` (`None` before it).
     fetched_bracket: Option<TierRange>,
     /// Region of the last fetch, for the builds kept.
@@ -410,6 +417,7 @@ where
                     Err(_) => data_open = false,
                 },
                 _ = sleep_until(self.next_fetch) => self.start_fetch(),
+                _ = sleep_until(self.stale_at) => self.on_stale(),
                 _ = sleep_until(self.assigned_deadline) => {
                     self.assigned_deadline = None;
                     self.apply_session();
@@ -714,6 +722,7 @@ where
         self.import_now_queued = false;
         self.fetched_bracket = None;
         self.rank_wait_until = None;
+        self.stale_at = None;
         self.generation += 1;
         self.retries = 0;
         self.app.stats = None;
@@ -776,6 +785,7 @@ where
         self.retries = 0;
         self.app.stats_error = None;
         self.app.loading = true;
+        self.stale_at = None;
         self.next_fetch = Some(Instant::now());
     }
 
@@ -812,12 +822,32 @@ where
         let bracket = self.bracket();
         self.fetched_bracket = Some(bracket);
         self.fetched_region = self.settings().region;
+        // Not while retrying after an error already said.
+        self.stale_at = (self.app.stats.is_none() && self.app.stats_error.is_none())
+            .then(|| Instant::now() + STALE_AFTER);
         let source = self.stats.clone();
         let tx = self.fetch_tx.clone();
         tokio::spawn(async move {
             let result = source.stats(champion, role, bracket).await;
             let _ = tx.send((generation, Answer::Rift(Box::new(result))));
         });
+    }
+
+    /// The server is slow: the last known build is better than an empty page.
+    fn on_stale(&mut self) {
+        self.stale_at = None;
+        let (Some((champion, role)), Some(bracket)) = (self.target, self.fetched_bracket) else {
+            return;
+        };
+        if let Some(stats) = self.cache.get(self.fetched_region, champion, role, bracket) {
+            self.show(stats, true);
+        }
+    }
+
+    /// The build shown is a kept one and the server has not answered yet:
+    /// nothing is written from it.
+    fn provisional(&self) -> bool {
+        self.app.stats_cached && self.app.loading
     }
 
     /// Waits longer after each failure in a row of an absent server.
@@ -854,6 +884,7 @@ where
             return; // stale: the selection moved on since this fetch started
         }
         self.app.loading = false;
+        self.stale_at = None;
         let result = match answer {
             Answer::Rift(result) => *result,
             Answer::Aram(result) => return self.on_aram(result),
@@ -904,6 +935,9 @@ where
 
     /// Current build if it belongs to the selected champion.
     fn importable(&self) -> Option<(&Selection, Importable<'_>)> {
+        if self.provisional() {
+            return None;
+        }
         let sel = self.app.selection.as_ref()?;
         let build = match &self.app.off_rift {
             Some(off) => Importable::Aram(off.build.as_ref()?),
@@ -1881,6 +1915,102 @@ mod tests {
         h.stats.errors.lock().unwrap().clear();
         sleep_ms(20_000).await;
         assert!(!h.now().stats_cached);
+    }
+
+    /// Le build de 103 est mis de côté, puis une nouvelle sélection attend le
+    /// serveur, qui répondra après `delay`.
+    async fn known_then_slow(delay: Duration) -> H {
+        let h = H::new(false);
+        h.connect().await;
+        h.session(103, true).await;
+        settle().await;
+        h.send(LcuEvent::Session(None)).await;
+        h.settings.write().unwrap().auto_import = true;
+        h.stats.delays.lock().unwrap().insert(103, delay);
+        h
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn an_answer_within_two_seconds_never_shows_the_kept_build() {
+        let h = known_then_slow(Duration::from_millis(1_500)).await;
+        h.session(103, true).await;
+        sleep_ms(1_700).await;
+        assert!(h.now().stats.is_none(), "still waiting");
+        sleep_ms(2_000).await;
+        assert!(h.now().stats.is_some());
+        assert!(!h.now().stats_cached);
+        assert_eq!(h.rec.imports().len(), 1);
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn a_slow_server_shows_the_kept_build_without_importing_it() {
+        let h = known_then_slow(Duration::from_secs(8)).await;
+        h.session(103, true).await;
+        sleep_ms(3_000).await;
+        let s = h.now();
+        assert_eq!(s.stats.as_ref().unwrap().champion_id, 103);
+        assert!(s.stats_cached && s.loading, "shown as kept, still waiting");
+        h.command(Command::ImportNow).await;
+        sleep_ms(1_000).await;
+        assert!(h.rec.imports().is_empty(), "nothing before the server");
+        sleep_ms(8_000).await;
+        let s = h.now();
+        assert!(!s.stats_cached && !s.loading);
+        assert_eq!(h.rec.imports().len(), 1);
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn the_kept_build_is_imported_once_the_server_has_failed() {
+        let h = known_then_slow(Duration::from_secs(8)).await;
+        h.stats
+            .errors
+            .lock()
+            .unwrap()
+            .insert(103, StatsErrorKind::Unreachable);
+        h.session(103, true).await;
+        sleep_ms(5_000).await;
+        assert!(h.now().stats_cached && h.now().loading);
+        assert!(h.rec.imports().is_empty());
+        sleep_ms(4_000).await;
+        assert!(h.now().stats_cached && !h.now().loading);
+        assert_eq!(h.rec.imports().len(), 1);
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn a_late_refusal_takes_the_kept_build_away() {
+        let h = known_then_slow(Duration::from_secs(8)).await;
+        h.stats
+            .errors
+            .lock()
+            .unwrap()
+            .insert(103, StatsErrorKind::Unauthorized);
+        h.session(103, true).await;
+        sleep_ms(12_000).await;
+        assert!(h.now().stats.is_none());
+        assert!(!h.now().stats_cached);
+        assert!(h.rec.imports().is_empty());
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn another_champion_never_gets_the_kept_build() {
+        // Changed before the two seconds, then after.
+        for before in [1_000, 3_000] {
+            let h = known_then_slow(Duration::from_secs(20)).await;
+            h.stats
+                .delays
+                .lock()
+                .unwrap()
+                .insert(61, Duration::from_secs(20));
+            h.session(103, true).await;
+            sleep_ms(before).await;
+            h.session(61, true).await;
+            sleep_ms(50).await;
+            assert!(h.now().stats.is_none());
+            sleep_ms(5_000).await;
+            assert!(h.now().stats.is_none(), "nothing kept for 61");
+            assert!(!h.now().stats_cached);
+            assert!(h.rec.imports().is_empty());
+        }
     }
 
     #[tokio::test(start_paused = true)]
