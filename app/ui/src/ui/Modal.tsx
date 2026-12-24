@@ -1,5 +1,6 @@
 import { useEffect, useRef, type KeyboardEvent, type ReactNode, type RefObject } from "react";
 import { createPortal } from "react-dom";
+import { DIALOG_KEYS } from "./keys";
 import { leaving } from "./presence";
 
 type Props = {
@@ -38,7 +39,7 @@ export default function Modal({ label, labelledBy, closing = false, onClose, ini
     const id = {};
     stack.push(id);
     const escape = (e: globalThis.KeyboardEvent) => {
-      if (e.key === "Escape" && e.target === document.body && stack[stack.length - 1] === id) close.current();
+      if (DIALOG_KEYS[e.key] === "close" && e.target === document.body && stack[stack.length - 1] === id) close.current();
     };
     window.addEventListener("keydown", escape);
     return () => {
@@ -54,10 +55,11 @@ export default function Modal({ label, labelledBy, closing = false, onClose, ini
   const keys = (e: KeyboardEvent) => {
     onKeyDown?.(e);
     // Une fenêtre au-dessus d'une autre (portail) ne laisse rien remonter.
-    if (e.key === "Escape" || e.key === "Tab") e.stopPropagation();
+    const role = DIALOG_KEYS[e.key];
+    if (role) e.stopPropagation();
     if (e.defaultPrevented) return;
-    if (e.key === "Escape") return close.current();
-    if (e.key !== "Tab") return;
+    if (role === "close") return close.current();
+    if (role !== "move") return;
     const stops = Array.from(box.current!.querySelectorAll<HTMLElement>(STOPS));
     const edge = e.shiftKey ? stops[0] : stops[stops.length - 1];
     if (stops.length && document.activeElement !== edge && document.activeElement !== box.current) return;

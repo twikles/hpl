@@ -48,7 +48,7 @@ describe("copier en image", () => {
 
   it("montre qu'elle travaille, et un double clic ne copie qu'une fois", async () => {
     let finish!: () => void;
-    write.mockImplementationOnce(() => new Promise<void>((ok) => (finish = ok)));
+    write.mockImplementationOnce(() => new Promise<undefined>((ok) => (finish = () => ok(undefined))));
     await press();
     const button = screen.getByRole("button", { name: "Copier en image" });
     expect(button).toHaveAttribute("aria-busy", "true");
