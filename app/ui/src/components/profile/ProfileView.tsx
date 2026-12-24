@@ -1,3 +1,4 @@
+import Info from "../page/Info";
 import { tip } from "../../ui/Tips";
 import CopyImage from "../CopyImage";
 import { useEffect, useMemo, useState, type ReactNode } from "react";
@@ -193,7 +194,7 @@ export default function ProfileView({ profile, catalog, source, note, own, tab, 
               })}
             </div>
             {/* Sans écart sur aucune tuile, le libellé n'annoncerait rien. */}
-            {data.tiles.some((x) => x.delta !== null) && <span aria-hidden="true">{t(own ? "dash.vsAverage" : "profile.vsAverage")}</span>}
+            {data.tiles.some((x) => x.delta !== null) && <Info text={t(own ? "dash.vsAverage" : "profile.vsAverage")} />}
           </div>
           {first ? (
             <p className="dhero-note">{t("tiles.loading")}</p>

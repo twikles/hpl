@@ -66,7 +66,7 @@ export default function Wards({ collection, notice }: { collection: Collection; 
               <strong>{count(owned)}</strong> <span className="muted">/ {count(wards.length)}</span>
             </p>
             <progress value={owned} max={wards.length} aria-label={t("collection.ownedWards")} />
-            <small>{t("collection.completed", { label: t("collection.ownedWards"), pct: pct(owned / Math.max(1, wards.length)) })}</small>
+            <small className="sr-only">{t("collection.completed", { label: t("collection.ownedWards"), pct: pct(owned / Math.max(1, wards.length)) })}</small>
           </div>
         </section>
         {list.length === 0 ? (

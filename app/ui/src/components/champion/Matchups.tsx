@@ -1,3 +1,4 @@
+import Info from "../page/Info";
 import { useState } from "react";
 import { count, ROLE_LABEL, toned } from "../../format";
 import type { Catalog } from "../../generated/Catalog";
@@ -130,16 +131,12 @@ export default function Matchups({ name, duels, synergies, catalog, onChampion }
             {t("champpage.synergies")}
           </button>
         </div>
+        {!allies && !empty && <Info text={t("champpage.verdict.why", { good: Math.round(FAVORABLE_FROM * 100), bad: Math.round(UNFAVORABLE_TO * 100), n: VERDICT_MIN_GAMES })} />}
         <label className="cp-find">
           <span className="sr-only">{t("tierlist.searchPlaceholder")}</span>
           <input type="search" value={query} placeholder={t("tierlist.searchPlaceholder")} onChange={(e) => setQuery(e.target.value)} />
         </label>
       </header>
-      {!allies && !empty && (
-        <p className="cp-verdict-why muted">
-          {t("champpage.verdict.why", { good: Math.round(FAVORABLE_FROM * 100), bad: Math.round(UNFAVORABLE_TO * 100), n: VERDICT_MIN_GAMES })}
-        </p>
-      )}
       {(allies ? synergies : duels) === undefined ? (
         <p className="muted" role="status">
           {t("champpage.loading")}

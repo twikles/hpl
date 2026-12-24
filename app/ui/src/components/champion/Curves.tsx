@@ -51,7 +51,7 @@ export function Daily({ details }: { details: ChampionDetails }) {
         {curve("champpage.pickRate", (d) => d.pickRate)}
         {curve("champpage.banRate", (d) => d.banRate)}
       </div>
-      {marks.length > 0 && <p className="muted">{t("champpage.patchMark", { patch: days[marks[marks.length - 1]!]!.patch })}</p>}
+      {marks.length > 0 && <p className="sr-only">{t("champpage.patchMark", { patch: days[marks[marks.length - 1]!]!.patch })}</p>}
     </section>
   );
 }

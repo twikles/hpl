@@ -43,7 +43,7 @@ export default function Collection({ state, catalog }: TabProps) {
 
   return (
     <main className="page collection" aria-label={t("tab.collection")}>
-      <PageHead icon={<Icon name="collection" size={22} />} title={t("tab.collection")} subtitle={t("page.collection.sub")}>
+      <PageHead icon={<Icon name="collection" size={22} />} title={t("tab.collection")}>
         {collection && (
           <div className="head-tabs" role="group" aria-label={t("collection.tabs")}>
             <Glider />

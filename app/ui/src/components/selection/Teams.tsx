@@ -1,3 +1,4 @@
+import Info from "../page/Info";
 import { tip } from "../../ui/Tips";
 import { useEffect, useState } from "react";
 import { initials, ROLE_LABEL, pct } from "../../format";
@@ -65,12 +66,14 @@ function Estimate({ draft, entries }: { draft: Draft; entries: TierEntry[] }) {
   // sont pas une. La place est gardée même sans chiffres.
   return (
     <section className="sx-estimate" aria-label={t("draft.estimate")}>
-      <h2>{t("draft.estimateTitle")}</h2>
+      <h2 aria-label={t("draft.estimateTitle")}>
+        {t("draft.estimateTitle")} {mine && theirs && <Info text={t("draft.estimateNote", { mine: mine.champions, theirs: theirs.champions })} />}
+      </h2>
       <div className="sx-versus">
         <strong className="mine">{mine ? pct(mine.winRate) : "\u2014"}</strong>
         <strong className="theirs">{theirs ? pct(theirs.winRate) : "\u2014"}</strong>
       </div>
-      <small>{mine && theirs ? t("draft.estimateNote", { mine: mine.champions, theirs: theirs.champions }) : t("draft.estimateNone")}</small>
+      {!(mine && theirs) && <small>{t("draft.estimateNone")}</small>}
     </section>
   );
 }

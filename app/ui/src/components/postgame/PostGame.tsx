@@ -172,13 +172,13 @@ export default function PostGame({ open, history, catalog, tier, lp, onPlayer, f
       </header>
       <div className="pg-body">
         <section className="pg-scores">
-          <Head title="game.tab.scoreboard" aside={t("postgame.scoreAside")} />
+          <Head title="game.tab.scoreboard" />
           <ScoreRows match={match} puuid={puuid} catalog={catalog} onPlayer={onPlayer} />
         </section>
         {!match.remake && coaching && (
           <>
             <section className="pg-thread">
-              <Head title="postgame.thread" aside={t("postgame.threadAside")} />
+              <Head title="postgame.thread" />
               <TimelineGate timeline={timeline} players={match.participants.length}>
                 {(data) => <Thread match={match} puuid={puuid} data={data} catalog={catalog} />}
               </TimelineGate>

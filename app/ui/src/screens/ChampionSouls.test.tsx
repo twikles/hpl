@@ -25,7 +25,7 @@ describe("Page champion : âmes de dragon", () => {
     const bridge = idle();
     bridge.getChampionSouls.mockResolvedValue(sampleSouls());
     const box = await open(bridge);
-    expect(await within(box).findByText(/412 parties dont l'âme est connue, depuis le/)).toHaveTextContent("251 sans âme");
+    expect(await within(box).findByLabelText(/412 parties dont l'âme est connue, depuis le/)).toHaveAccessibleName(/251 sans âme/);
     const fire = within(box).getByRole("row", { name: /Infernale/ });
     expect(fire).toHaveTextContent(/84,8\s% · 46 parties/);
     expect(fire).toHaveTextContent(/22,0\s% · 41 parties/);

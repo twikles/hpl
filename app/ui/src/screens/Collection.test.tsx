@@ -80,8 +80,7 @@ describe("Collection : en-tête et bandeau", () => {
     expect(banner).toHaveTextContent("2 / 4");
     expect(banner).toHaveTextContent(/50,0\s%\scomplété/);
     expect(banner).toHaveTextContent(/1\s350\sRP/);
-    expect(banner).toHaveTextContent("Valeur au prix boutique");
-    expect(banner).toHaveTextContent("1 sans prix");
+    expect(within(banner).getByRole("img")).toHaveAccessibleName("Valeur au prix boutique · 1 sans prix");
     await press("Champions");
     expect(within(banner).getByRole("progressbar", { name: "Champions possédés" })).toHaveAttribute("max", "4");
     expect(banner).not.toHaveTextContent("RP");

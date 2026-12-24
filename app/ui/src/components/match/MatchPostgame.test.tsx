@@ -205,7 +205,7 @@ describe("tableau des scores : rang actuel des joueurs", () => {
     expect(slots()).toHaveLength(10);
     expect(slots().every((s) => s.textContent === "")).toBe(true);
     await loaded();
-    expect(screen.getByText(/Rang actuel en solo\/duo, pas celui du jour de la partie/)).toBeInTheDocument();
+    expect(screen.getByLabelText(/Rang actuel en solo\/duo, pas celui du jour de la partie/)).toBeInTheDocument();
     const [first] = slots();
     expect(first).toHaveTextContent("Or II");
     expect(first!.getAttribute("data-tip")).toBe("Rang actuel : Or II, 10 LP");
@@ -217,7 +217,7 @@ describe("tableau des scores : rang actuel des joueurs", () => {
   it("classée en flex : le rang flex", async () => {
     show({ ...sample(), queueId: 440 });
     await loaded();
-    expect(screen.getByText(/Rang actuel en flex/)).toBeInTheDocument();
+    expect(screen.getByLabelText(/Rang actuel en flex/)).toBeInTheDocument();
     expect(slots()[0]).toHaveTextContent("Non classé");
   });
 

@@ -1,3 +1,4 @@
+import Info from "../page/Info";
 import { count, pct } from "../../format";
 import type { Collection } from "../../generated/Collection";
 import { t } from "../../i18n";
@@ -16,15 +17,14 @@ export default function Summary({ collection, view }: { collection: Collection; 
           <strong>{count(owned)}</strong> <span className="muted">/ {count(list.length)}</span>
         </p>
         <progress value={owned} max={list.length} aria-label={label} />
-        <small>{t("collection.completed", { label, pct: pct(list.length ? owned / list.length : 0) })}</small>
+        <small className="sr-only">{t("collection.completed", { label, pct: pct(list.length ? owned / list.length : 0) })}</small>
       </div>
       {value && (
         <div className="col-value">
           <p>
             <strong>{rp(value.rp)}</strong>
+            <Info text={[t("collection.value"), value.unpriced > 0 && t("collection.unpriced", { n: count(value.unpriced) })].filter(Boolean).join(" · ")} />
           </p>
-          <small>{t("collection.value")}</small>
-          {value.unpriced > 0 && <small>{t("collection.unpriced", { n: count(value.unpriced) })}</small>}
         </div>
       )}
     </section>

@@ -1,3 +1,4 @@
+import Info from "../page/Info";
 import { useEffect, useState } from "react";
 import { useBridge } from "../../bridge";
 import type { BanSuggestion } from "../../generated/BanSuggestion";
@@ -120,7 +121,9 @@ export default function BanAdvice({ draft, catalog, lane, tier, max, banList, qu
   return (
     <>
       {note}
-      <p className="sx-adv-why">{t("bans.why")}</p>
+      <p className="sx-adv-why">
+        <Info text={t("bans.why")} />
+      </p>
       <ul className="sx-advice" aria-label={t("bans.list")}>
         {shown.map((c, i) => (
           <li key={c.id} data-rank={Math.min(i + 1, 5)}>

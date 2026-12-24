@@ -1,3 +1,4 @@
+import Info from "../page/Info";
 import { useRef } from "react";
 import { useKept } from "../tierlist/useKept";
 import ClearSearch from "../tierlist/ClearSearch";
@@ -45,8 +46,7 @@ export default function Otps({ catalog, only, query, onQuery, onOpen }: Props) {
   return (
     <>
       <p className="apex-note">
-        {t("otp.source")}
-        {only !== null && data ? ` ${t("otp.allOf", { n: data.minGames })}` : ""}
+        <Info text={`${t("otp.source")}${only !== null && data ? ` ${t("otp.allOf", { n: data.minGames })}` : ""}`} />
       </p>
       {load.status === "failed" ? (
         <EmptyBox>

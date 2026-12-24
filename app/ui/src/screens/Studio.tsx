@@ -1,3 +1,4 @@
+import Info from "../components/page/Info";
 import { tip } from "../ui/Tips";
 import { useTabKeys } from "../ui/tabs";
 import { useEffect, useRef, useState } from "react";
@@ -94,7 +95,7 @@ export default function Studio({ state, catalog, onChampion }: TabProps) {
 
   return (
     <main className="page studio" aria-label={t("tab.studio")}>
-      <PageHead icon={<Icon name="studio" size={22} />} title={t("tab.studio")} subtitle={t("page.studio.sub")}>
+      <PageHead icon={<Icon name="studio" size={22} />} title={t("tab.studio")}>
         <div className="tl-tabs" role="tablist" aria-label={t("studio.by")}>
           <Glider />
           {(["champion", "tier"] as const).map((v, i) => (
@@ -125,10 +126,9 @@ export default function Studio({ state, catalog, onChampion }: TabProps) {
         </nav>
         <div className="studio-content">
           <header ref={top}>
-            <h2>{t(entry.label)}</h2>
-            <p>
-              {t(entry.why)} {entry.better !== "none" && t(entry.better === "up" ? "studio.up" : "studio.down")}
-            </p>
+            <h2 aria-label={t(entry.label)}>
+              {t(entry.label)} <Info text={`${t(entry.why)}${entry.better !== "none" ? ` ${t(entry.better === "up" ? "studio.up" : "studio.down")}` : ""}`} />
+            </h2>
           </header>
           <section className="studio-bar-filters" aria-label={t("studio.filters")}>
             <div className="tl-roles" role="group" aria-label={t("tierlist.roles")}>
@@ -172,7 +172,7 @@ export default function Studio({ state, catalog, onChampion }: TabProps) {
             </EmptyBox>
           ) : (
             <>
-              <p className="studio-note">
+              <p className="sr-only">
                 {[
                   t("champpage.patchChip", { patch: head.patch }),
                   bracketTag(head.bracket, head.bracketMax),

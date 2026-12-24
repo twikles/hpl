@@ -142,7 +142,7 @@ export default function Selection({ state, player, catalog, onNavigate, onChampi
     if (champion !== null && lastName) localStorage.setItem(LAST_KEY, JSON.stringify({ id: champion, name: lastName, role: lastRole }));
   }, [champion, lastName, lastRole]);
 
-  const head = <PageHead icon={<Icon name="swords" size={22} />} title={t("tab.selection")} subtitle={t("page.selection.sub")} />;
+  const head = <PageHead icon={<Icon name="swords" size={22} />} title={t("tab.selection")} />;
   const idle = (text: string, outOfGame = true) => {
     const last = readLast();
     const goal = outOfGame && !inGame(state?.phase) && myId ? storedMission(myId) : null;

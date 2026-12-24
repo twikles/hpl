@@ -1,3 +1,4 @@
+import Info from "../components/page/Info";
 import { tip } from "../ui/Tips";
 import CopyImage from "../components/CopyImage";
 import Icon from "../components/Icon";
@@ -216,7 +217,7 @@ export default function Recap({ state, catalog, onSearch, onNavigate }: TabProps
   const key = skip ? null : `${wanted ? idText(wanted).toLowerCase() : ""}|${gameId ?? "last"}`;
   const { open: last, recent, id, score, retry } = useGame(bridge, wanted, gameId, key);
   const account = wanted ?? id;
-  const head = <PageHead icon={<Icon name="recap" size={22} />} title={t("recap.title")} subtitle={t("page.recap.sub")} />;
+  const head = <PageHead icon={<Icon name="recap" size={22} />} title={t("recap.title")} />;
 
   const linked = elsewhere && accounts?.state?.accounts.some((a) => sameId(a.riotId, elsewhere));
   const other = elsewhere && (
@@ -229,7 +230,7 @@ export default function Recap({ state, catalog, onSearch, onNavigate }: TabProps
       )}
     </div>
   );
-  const which = (text: string) => <p className="muted recap-which">{text}</p>;
+  const which = (text: string) => <p className="sr-only">{text}</p>;
 
   // L'écran d'après-partie dès que la partie est dans l'historique ; en attendant, les chiffres du client.
   if (last) {
@@ -250,14 +251,14 @@ export default function Recap({ state, catalog, onSearch, onNavigate }: TabProps
                   when: since(last.match.gameCreation, Date.now()),
                 }),
           )}
-        {!recap && which(t("recap.customAbsent"))}
+        {!recap && <Info text={t("recap.customAbsent")} />}
       </>
     );
     // ARAM, URF, Arena… : pas d'écran d'après-partie, le détail ordinaire reste.
     if (!onRift(last.match.queueId))
       return (
         <main className="page recap detail" aria-label={t("recap.title")}>
-          <PageHead icon={<Icon name="recap" size={22} />} title={t("recap.title")} subtitle={t("page.recap.sub")}>
+          <PageHead icon={<Icon name="recap" size={22} />} title={t("recap.title")}>
             {copy}
           </PageHead>
           {other}
@@ -317,7 +318,7 @@ export default function Recap({ state, catalog, onSearch, onNavigate }: TabProps
 
   return (
     <main className="page recap" aria-label={t("recap.title")}>
-      <PageHead icon={<Icon name="recap" size={22} />} title={t("recap.title")} subtitle={t("page.recap.sub")}>
+      <PageHead icon={<Icon name="recap" size={22} />} title={t("recap.title")}>
         {catalog && recap.championId !== null && (
           <CopyImage
             card={() => ({
