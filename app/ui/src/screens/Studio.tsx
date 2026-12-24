@@ -77,7 +77,8 @@ export default function Studio({ state, catalog, onChampion }: TabProps) {
 
   const current = load?.key === key ? load : null;
   // Autre filtre, même mesure : l'ancien tableau reste (grisé) jusqu'à la réponse.
-  const answer = current ?? (load?.data && load.key.startsWith(`${id}:${by}:`) ? load : null);
+  const usable = load?.data?.some((d) => d.rows.some((r) => r.games >= d.minGames)) && load.key.startsWith(`${id}:${by}:`);
+  const answer = current ?? (usable ? load : null);
   const busy = !current && answer !== null;
   const search = useRef<HTMLInputElement>(null);
   const pickTab = (i: number) => {

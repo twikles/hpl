@@ -251,7 +251,7 @@ export default function TierList({ state, catalog, onSettings, onChampion, tierT
             </button>
           </div>
         </EmptyBox>
-      ) : !data ? (
+      ) : !data || (stale && data.entries.length === 0) ? (
         <TierSkeleton label={t("tierlist.loading")} />
       ) : (
         <>

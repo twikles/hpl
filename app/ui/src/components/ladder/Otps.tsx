@@ -57,7 +57,7 @@ export default function Otps({ catalog, only, query, onQuery, onOpen }: Props) {
             </button>
           )}
         </EmptyBox>
-      ) : !data ? (
+      ) : !data || (busy && data.players.length === 0) ? (
         <p className="apex-note" role="status">
           {t("common.loading")}
         </p>
@@ -73,7 +73,11 @@ export default function Otps({ catalog, only, query, onQuery, onOpen }: Props) {
             <Icon name="search" size={15} />
           </label>
           {data.total > data.players.length && <p className="apex-note">{t("otp.cut", { n: count(data.players.length), total: count(data.total) })}</p>}
-          {shown.length === 0 ? (
+          {shown.length === 0 && busy ? (
+            <p className="apex-note" role="status">
+              {t("common.loading")}
+            </p>
+          ) : shown.length === 0 ? (
             <EmptyBox
               actions={
                 data.players.length > 0 && (
@@ -89,7 +93,7 @@ export default function Otps({ catalog, only, query, onQuery, onOpen }: Props) {
               <p role="status">{data.players.length === 0 ? t("otp.pendingChampion", { n: data.minGames }) : t("otp.none")}</p>
             </EmptyBox>
           ) : (
-            <div aria-busy={busy || undefined}>
+            <div className="kept" aria-busy={busy || undefined}>
               <ApexTable players={shown} catalog={catalog} label={t("otp.tab")} champions onOpen={onOpen} />
             </div>
           )}

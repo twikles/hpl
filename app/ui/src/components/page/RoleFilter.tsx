@@ -1,4 +1,5 @@
 import Glider from "../Glider";
+import { tip } from "../../ui/Tips";
 import { ROLE_BUTTONS, ROLE_LABEL } from "../../format";
 import type { Role } from "../../generated/Role";
 import RoleIcon from "../tierlist/RoleIcon";
@@ -23,7 +24,7 @@ export default function RoleFilter({ label, allLabel, value, onChange }: Props) 
         const full = ROLE_LABEL[role];
         const name = full.toLowerCase().startsWith(short.toLowerCase()) ? full : `${short} (${full})`;
         return (
-        <button key={role} type="button" aria-pressed={value === role} aria-label={name} title={full} onClick={() => onChange(role)}>
+        <button key={role} type="button" aria-pressed={value === role} aria-label={name} {...tip(full)} onClick={() => onChange(role)}>
           <RoleIcon role={role} /> {short}
         </button>
         );
