@@ -1,7 +1,14 @@
 // Dictionnaire français : seul fichier de l'UI qui contient du texte affiché.
 // `{nom}` est remplacé par le paramètre du même nom (voir `t` dans index.ts).
 // Chaque tâche ajoute ses clés dans un bloc préfixé, en fin de fichier.
+import { fr as shell } from "./ux-shell";
+import { fr as player } from "./ux-player";
+import { fr as meta } from "./ux-meta";
+
 export const fr = {
+  ...shell,
+  ...player,
+  ...meta,
   // Commun
   "common.loading": "Chargement",
   "common.retry": "Réessayer",

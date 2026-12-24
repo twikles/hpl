@@ -24,7 +24,7 @@ import type { AppState } from "./generated/AppState";
 import type { TierListResponse } from "./generated/TierListResponse";
 import type { Tab } from "./tabs";
 import { fakeBridge, type FakeBridge } from "./testing";
-import css from "./theme.css?raw";
+import css from "./theme-source";
 
 const ids = [266, 64, 103, 222, 412, 122, 245, 238, 51, 99];
 const roleOf = ["top", "jungle", "mid", "adc", "support", "top", "jungle", "mid", "adc", "support"] as const;

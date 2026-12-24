@@ -1,0 +1,2 @@
+/* Socle : états communs des commandes. */
+.text-input[aria-invalid="true"], .st-input[aria-invalid="true"] { border-color: var(--rose); }

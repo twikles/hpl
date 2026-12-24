@@ -16,7 +16,7 @@ export function useTheme(): [Theme, (theme: Theme) => void] {
     let alive = true;
     if (theme === "dark") document.getElementById(SHEET_ID)?.remove();
     else
-      Promise.all([import("./light-theme"), import("./theme.css?raw")])
+      Promise.all([import("./light-theme"), import("./theme-source")])
         .then(([{ lightSheet }, css]) => {
           if (!alive || document.getElementById(SHEET_ID)) return;
           const style = document.createElement("style");

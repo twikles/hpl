@@ -7,7 +7,7 @@ import { centeredOf, portraitOf } from "./components/home/dash/dash-data";
 import ChampionCard from "./components/selection/ChampionCard";
 import { sampleCatalog, sampleDraft, sampleSettings, sampleState } from "./fixtures";
 import { fakeBridge } from "./testing";
-import css from "./theme.css?raw";
+import css from "./theme-source";
 
 const art = "https://ddragon.leagueoflegends.com/cdn/img/champion";
 const card = (wide?: boolean) => {

@@ -1,8 +1,14 @@
 // English dictionary: same keys and same {placeholders} as fr.ts (checked by
 // language.test.ts). HPL's own wording.
 import type { fr } from "./fr";
+import { en as shell } from "./ux-shell";
+import { en as player } from "./ux-player";
+import { en as meta } from "./ux-meta";
 
 export const en: Record<keyof typeof fr, string> = {
+  ...shell,
+  ...player,
+  ...meta,
   "common.loading": "Loading",
   "common.retry": "Retry",
   "common.openSettings": "Open Settings",

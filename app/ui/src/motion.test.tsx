@@ -9,7 +9,7 @@ import TopProgress from "./components/TopProgress";
 import { sampleDraft, sampleSettings, sampleState } from "./fixtures";
 import type { AppState } from "./generated/AppState";
 import { fakeBridge, settingsPage } from "./testing";
-import css from "./theme.css?raw";
+import css from "./theme-source";
 
 const level = () => document.documentElement.dataset.motion;
 

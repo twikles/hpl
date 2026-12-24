@@ -6,13 +6,14 @@ import react from "@vitejs/plugin-react";
 export default defineConfig({
   plugins: [react()],
   clearScreen: false,
-  server: { port: 1420, strictPort: true },
+  server: { port: 1420, strictPort: true,
+    fs: { allow: [".."] } },
   // Jamais d'image intégrée en data: : la CSP de l'application (img-src) la bloquerait.
   build: { outDir: "dist", target: "es2022", assetsInlineLimit: 0 },
   test: {
     environment: "jsdom",
     setupFiles: ["./src/test-setup.ts"],
     // La feuille de style est lue par les tests du thème ; les autres restent vides.
-    css: { include: [/theme\.css/] },
+    css: { include: [/theme\.css/, /styles\//] },
   },
 });
