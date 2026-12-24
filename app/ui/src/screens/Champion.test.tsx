@@ -187,7 +187,7 @@ describe("Page champion : matchups, courbes et tableaux", () => {
     await openChampion(served(), "Ahri");
     const sec = await screen.findByRole("region", { name: "Matchups" });
     expect(await within(sec).findByRole("list", { name: "Bon contre" })).toHaveTextContent(/\+6,0\spt/);
-    expect(within(sec).getByRole("list", { name: "Mauvais contre" })).toHaveTextContent(/-5,0\spt/);
+    expect(within(sec).getByRole("list", { name: "Mauvais contre" })).toHaveTextContent(/\u22125,0\spt/);
     await userEvent.click(within(sec).getByRole("button", { name: "Liste complète" }));
     expect(within(within(sec).getByRole("list", { name: "Tous les matchups" })).getAllByRole("listitem")).toHaveLength(2);
   });

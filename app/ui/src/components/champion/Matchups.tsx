@@ -11,7 +11,7 @@ import { portraitOf } from "../home/dash/dash-data";
 
 const signed = numberFormat({ minimumFractionDigits: 1, maximumFractionDigits: 1, signDisplay: "exceptZero" });
 /** Écart à l'équilibre, en points : 0,56 → « +6,0 pt ». */
-export const edge = (winRate: number): string => t("uxmeta.points", { n: signed.format((winRate - 0.5) * 100) });
+export const edge = (winRate: number): string => t("uxmeta.points", { n: signed.format((winRate - 0.5) * 100).replace("-", "\u2212") });
 
 /** Aucun duel assez joué pour être montré. Sans partie dans la tranche (réponse élargie), pas de « 0 parties ». */
 export const tooFew = (games: number): string =>
@@ -82,8 +82,11 @@ export default function Matchups({ name, duels, synergies, catalog, onChampion }
     : (duels?.matchups ?? []).map((m) => toCard(m.opponentId, m.games, m.winRate, m.step));
   const needle = query.trim().toLocaleLowerCase(LOCALE);
   const match = (c: Card) => championName(catalog, c.id, "").toLocaleLowerCase(LOCALE).includes(needle);
-  const good = (allies ? all.filter((c) => c.winRate > 0.5) : (duels?.best ?? []).map((m) => toCard(m.opponentId, m.games, m.winRate, m.step))).filter(match).slice(0, 5);
-  const bad = (allies ? all.filter((c) => c.winRate < 0.5).reverse() : (duels?.worst ?? []).map((m) => toCard(m.opponentId, m.games, m.winRate, m.step)).filter((c) => verdict(c.winRate, c.games) !== "even")).filter(match).slice(0, 5);
+  // Un duel équilibré n'est ni « bon contre » ni « mauvais contre » : il reste dans la liste complète.
+  const side = (rows: readonly MatchupsResponse["best"][number][] = []) =>
+    rows.map((m) => toCard(m.opponentId, m.games, m.winRate, m.step)).filter((c) => verdict(c.winRate, c.games) !== "even");
+  const good = (allies ? all.filter((c) => c.winRate > 0.5) : side(duels?.best)).filter(match).slice(0, 5);
+  const bad = (allies ? all.filter((c) => c.winRate < 0.5).reverse() : side(duels?.worst)).filter(match).slice(0, 5);
   const empty = all.length === 0 && good.length === 0 && bad.length === 0;
 
   const cards = (label: TKey, rows: Card[], cls: string, none?: TKey) =>
