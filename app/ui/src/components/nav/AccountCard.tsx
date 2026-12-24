@@ -94,7 +94,9 @@ function Row({ account, current, catalog, busy, onPick, onRemove }: {
           setAsking(false);
         }}
       >
-        <span>{t("ux.account.ask")}</span>
+        <span>
+          {t("ux.account.ask")} <strong>{name}</strong>
+        </span>
         <button
           type="button"
           className="st-btn danger"
