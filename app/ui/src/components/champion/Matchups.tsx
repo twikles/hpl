@@ -9,9 +9,9 @@ import { championImage, championName } from "../../profile-format";
 import Art from "../home/dash/Art";
 import { portraitOf } from "../home/dash/dash-data";
 
-const signed = numberFormat({ style: "percent", minimumFractionDigits: 1, maximumFractionDigits: 1, signDisplay: "exceptZero" });
-/** Écart à l'équilibre : 0,56 → « +6,0 % ». */
-export const edge = (winRate: number): string => signed.format(winRate - 0.5);
+const signed = numberFormat({ minimumFractionDigits: 1, maximumFractionDigits: 1, signDisplay: "exceptZero" });
+/** Écart à l'équilibre, en points : 0,56 → « +6,0 pt ». */
+export const edge = (winRate: number): string => t("uxmeta.points", { n: signed.format((winRate - 0.5) * 100) });
 
 /** Aucun duel assez joué pour être montré. Sans partie dans la tranche (réponse élargie), pas de « 0 parties ». */
 export const tooFew = (games: number): string =>
@@ -83,7 +83,7 @@ export default function Matchups({ name, duels, synergies, catalog, onChampion }
   const needle = query.trim().toLocaleLowerCase(LOCALE);
   const match = (c: Card) => championName(catalog, c.id, "").toLocaleLowerCase(LOCALE).includes(needle);
   const good = (allies ? all.filter((c) => c.winRate > 0.5) : (duels?.best ?? []).map((m) => toCard(m.opponentId, m.games, m.winRate, m.step))).filter(match).slice(0, 5);
-  const bad = (allies ? all.filter((c) => c.winRate < 0.5).reverse() : (duels?.worst ?? []).map((m) => toCard(m.opponentId, m.games, m.winRate, m.step))).filter(match).slice(0, 5);
+  const bad = (allies ? all.filter((c) => c.winRate < 0.5).reverse() : (duels?.worst ?? []).map((m) => toCard(m.opponentId, m.games, m.winRate, m.step)).filter((c) => verdict(c.winRate, c.games) !== "even")).filter(match).slice(0, 5);
   const empty = all.length === 0 && good.length === 0 && bad.length === 0;
 
   const cards = (label: TKey, rows: Card[], cls: string, none?: TKey) =>
