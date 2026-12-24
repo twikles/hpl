@@ -9,6 +9,7 @@ const ICONS = {
   chevronRight: <path d="M9 6l6 6-6 6" />,
   check: <path d="M5 12.500l4.500 4.500L19 7" />,
   forward: <path d="M5 12h14M13 6l6 6-6 6" />,
+  history: <path d="M4 12a8 8 0 1 0 2.500-5.800M4 4v4h4M12 8v4.500l3 2" />,
   reload: <path d="M19.500 9.500A8 8 0 1 0 20 12M20 4v6h-6" />,
   search: (
     <>

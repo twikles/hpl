@@ -293,7 +293,7 @@ export const fr = {
   "champpage.lastDay": "dernier jour",
   "selection.choose": "Choisis un champion pour voir les runes et le build.",
   "draft.actionFailed": "La demande a échoué, réessaie.",
-  "draft.cached": "Serveur de stats injoignable : dernier build connu, nouvel essai automatique.",
+  "draft.cached": "Dernier build connu",
   "draft.estimateNone": "Pas encore assez de champions pour comparer",
   "nav.selecting": "Sélection en cours",
   "selection.last": "Revoir la dernière sélection : {name}",
