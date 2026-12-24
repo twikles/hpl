@@ -120,7 +120,7 @@ export default function StudioTable({ entry, by, data, query, catalog, onChampio
   );
 
   const note = hidden > 0 && (
-    <p className="studio-note">{t(plural(hidden) ? "studio.hidden" : "studio.hiddenOne", { n: count(hidden), min: count(minGames) })}</p>
+    <p className="sr-only">{t(plural(hidden) ? "studio.hidden" : "studio.hiddenOne", { n: count(hidden), min: count(minGames) })}</p>
   );
 
   if (kept.length === 0) {

@@ -254,14 +254,14 @@ describe("Profil : libellé des écarts", () => {
     await openPlayer(few(6));
     await searchPlayer("Mira#EUW");
     await screen.findByRole("list", { name: "Statistiques récentes" });
-    expect(screen.queryByText("vs sa moyenne")).toBeNull();
+    expect(screen.queryByLabelText("vs sa moyenne")).toBeNull();
   });
 
   it("le montre dès qu'un écart est affiché", async () => {
     await openPlayer(few(27));
     await searchPlayer("Mira#EUW");
     await screen.findByRole("list", { name: "Statistiques récentes" });
-    expect(await screen.findByText("vs sa moyenne")).toBeInTheDocument();
+    expect(await screen.findByLabelText("vs sa moyenne")).toBeInTheDocument();
   });
 });
 

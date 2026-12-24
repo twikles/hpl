@@ -287,7 +287,7 @@ export default function History({ player, catalog, onSearch, onBack, onSettings,
 
   return (
     <main className="page history">
-      <PageHead icon={<Icon name="history" size={22} />} title={t("tab.history")} subtitle={t("page.history.sub")}>
+      <PageHead icon={<Icon name="history" size={22} />} title={t("tab.history")}>
         {profile && player.status === "ready" && (
           <span className="history-who">
             <span className="mono">

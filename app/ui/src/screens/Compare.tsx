@@ -37,7 +37,7 @@ export default function Compare({ state, catalog, player }: TabProps) {
   };
   return (
     <main className="page compare" aria-label={t("tab.compare")}>
-      <PageHead icon={<Icon name="compare" size={22} />} title={t("compare.title")} subtitle={t("compare.sub")}>
+      <PageHead icon={<Icon name="compare" size={22} />} title={t("compare.title")}>
         <div className="head-tabs" role="group" aria-label={t("compare.what")}>
           <Glider />
           <button type="button" aria-pressed={kept.mode === "champions"} onClick={() => keep({ mode: "champions" })}>

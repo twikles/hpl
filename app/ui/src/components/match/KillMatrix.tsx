@@ -1,3 +1,4 @@
+import Info from "../page/Info";
 import { tip } from "../../ui/Tips";
 import { useRef, useState, type KeyboardEvent } from "react";
 import type { Catalog } from "../../generated/Catalog";
@@ -61,7 +62,7 @@ export default function KillMatrix({ open, catalog, data }: { open: OpenMatch; c
     <section className="gd-card gd-kills">
       <div className="gd-matrix-head">
         <h2>{t("game.kills.title")}</h2>
-        <span className="muted">{t("game.kills.help")}</span>
+        <Info text={t("game.kills.help")} />
       </div>
       <div className="gd-kills-scroll">
         <table role="grid" aria-label={t("game.kills.title")} onKeyDown={onKey} onMouseLeave={() => setHover(null)}>

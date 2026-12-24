@@ -287,7 +287,7 @@ describe("Récap : compte actif", () => {
     expect(await screen.findByText(/Dernière partie de l'historique de Principal#EUW/)).toBeInTheDocument();
     expect(bridge.getProfile).toHaveBeenCalledWith("Principal", "EUW");
     expect(bridge.getProfile).not.toHaveBeenCalledWith("Lavande", "EUW");
-    expect(screen.getByText(/parties personnalisées et d'entraînement n'entrent pas dans l'historique/)).toBeInTheDocument();
+    expect(screen.getByLabelText(/parties personnalisées et d'entraînement n'entrent pas dans l'historique/)).toBeInTheDocument();
   });
 
   it("attend de connaître le compte actif avant de lire quoi que ce soit", async () => {

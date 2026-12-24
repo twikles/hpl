@@ -249,14 +249,14 @@ describe("Data Studio : vue d'ensemble", () => {
     await open(bridge);
     await userEvent.click(screen.getByRole("tab", { name: "Ensemble" }));
     const ranks = await screen.findByRole("region", { name: "Parties analysées par rang" });
-    expect(ranks).toHaveTextContent("pas la répartition des joueurs");
+    expect(within(ranks).getByRole("img", { name: /pas la répartition des joueurs/ })).toBeInTheDocument();
     expect(ranks).toHaveTextContent(/Or.*25.*%.*Diamant.*75.*%/i);
     const bans = screen.getByRole("region", { name: "Champions les plus bannis" });
     expect(bans).toHaveTextContent(new RegExp(`${names[64]}.*50`));
     const clock = screen.getByRole("region", { name: "Heure de début des parties" });
     const local = (14 - Math.round(new Date().getTimezoneOffset() / 60) + 24) % 24;
     expect(within(clock).getByRole("listitem", { name: new RegExp(`^${local} h : 75`) })).toBeInTheDocument();
-    expect(screen.getByRole("region", { name: "Icônes de profil" })).toHaveTextContent("48");
+    expect(within(screen.getByRole("region", { name: "Icônes de profil" })).getByRole("img", { name: /48/ })).toBeInTheDocument();
     expect(screen.queryByRole("navigation", { name: "Mesures" })).toBeNull();
   });
 

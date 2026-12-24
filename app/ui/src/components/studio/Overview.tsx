@@ -1,3 +1,4 @@
+import Info from "../page/Info";
 import { tip } from "../../ui/Tips";
 import { useEffect, useState } from "react";
 import { useBridge } from "../../bridge";
@@ -31,8 +32,9 @@ function Bar({ label, icon, value, max, detail }: { label: string; icon?: React.
 function Box({ title, note, children }: { title: string; note: string; children: React.ReactNode }) {
   return (
     <section className="studio-box ovw-box" aria-label={title}>
-      <h3>{title}</h3>
-      <p>{note}</p>
+      <h3 aria-label={title}>
+        {title} <Info text={note} />
+      </h3>
       {children}
     </section>
   );
