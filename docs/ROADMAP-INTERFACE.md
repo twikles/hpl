@@ -134,6 +134,14 @@ réglages et ouvrir le dossier. L'enregistrement est expérimental et sans son.
 - Depuis l'écran d'après-partie, un repère sur la barre de temps ouvre le moment correspondant.
 - Supprimer un clip, toujours sur action et confirmation du joueur ; HPL n'efface rien seul.
 
+**Montage automatique** (retenu aussi, après les points ci-dessus)
+- Après la partie, l'application découpe dans l'enregistrement les moments forts du joueur
+  (éliminations en série, pentakill, objectif volé) à partir des événements de la chronologie, et
+  les assemble en une vidéo gardée sur le PC.
+- À vérifier d'abord : la fiabilité de l'enregistrement sur un vrai PC, et le calage entre l'heure
+  de la vidéo et l'heure de la partie (l'enregistrement ne commence pas forcément à 0:00).
+- Impossible avec « Ne garder que des clips », qui ne conserve pas la partie : le dire à l'écran.
+
 **Limites** : uniquement après la partie ; rien n'est envoyé au serveur ; les fichiers restent sur
 le PC. Maquette à faire valider avant de construire. Les autres idées de fonctionnalités ont été
 écartées : ne pas les commencer.
