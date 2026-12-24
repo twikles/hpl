@@ -8,7 +8,7 @@ import { count, initials } from "../../format";
 import { championImage, profileIconUrl, tierFr } from "../../profile-format";
 import { MOVE_STEP, PALETTE_KEY } from "./keys";
 import { CATEGORIES, categoryOf, searchResults, type Category, type PlayerSource, type SearchResult } from "./rank";
-import { clearRecent, readRecent, restoreRecent } from "./recent";
+import { canUndoClear, clearRecent, readRecent, RECENT_EVENT, undoClear } from "./recent";
 import Modal from "../../ui/Modal";
 import { useToast } from "../../ui/Toasts";
 import { tip } from "../../ui/Tips";
@@ -95,6 +95,16 @@ export default function SearchPalette({ catalog, friends, onPlayer, onChampion, 
   useEffect(() => input.current?.select(), []);
 
   useEffect(() => {
+    const restored = () => {
+      setRecent(readRecent());
+      setAt(0);
+      input.current?.focus();
+    };
+    window.addEventListener(RECENT_EVENT, restored);
+    return () => window.removeEventListener(RECENT_EVENT, restored);
+  }, []);
+
+  useEffect(() => {
     list.current?.querySelector('[aria-selected="true"]')?.scrollIntoView?.({ block: "nearest" });
   }, [selected]);
 
@@ -123,6 +133,9 @@ export default function SearchPalette({ catalog, friends, onPlayer, onChampion, 
     } else if (key === PALETTE_KEY.choose && inField) {
       e.preventDefault();
       choose(results[selected], e.shiftKey);
+    } else if (key === PALETTE_KEY.undo && (e.ctrlKey || e.metaKey) && !query && canUndoClear()) {
+      e.preventDefault();
+      undoClear();
     } else if (key === PALETTE_KEY.close) {
       e.preventDefault();
       onClose();
@@ -268,7 +281,6 @@ export default function SearchPalette({ catalog, friends, onPlayer, onChampion, 
             type="button"
             className="palette-forget"
             onClick={() => {
-              const before = recent;
               clearRecent();
               setRecent([]);
               toast({
@@ -276,10 +288,7 @@ export default function SearchPalette({ catalog, friends, onPlayer, onChampion, 
                 text: t("ux.recent.cleared"),
                 action: {
                   label: t("ux.undo"),
-                  run: () => {
-                    restoreRecent(before);
-                    setRecent(before);
-                  },
+                  run: undoClear,
                 },
               });
               setAt(0);

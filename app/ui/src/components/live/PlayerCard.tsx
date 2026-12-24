@@ -1,6 +1,5 @@
 // Carte d'un joueur d'une partie et mise en page « deux rangées de cinq »,
 // communes à l'écran de chargement et à « En cours » (styles : `.hc` dans theme.css).
-import { tip } from "../../ui/Tips";
 import { useId, type ReactNode } from "react";
 import type { LivePlayerTags } from "../../generated/LivePlayerTags";
 import { plural, t } from "../../i18n";
@@ -65,7 +64,8 @@ export default function PlayerCard({ name, onOpen, openLabel, champion, art, ran
   const said = read ? phrase(read.tags, champion, self, other) : null;
   return (
     <li className={`hc${me ? " me" : ""}`}>
-      <div className="hc-art" {...tip(hint)}>
+      {/* Info-bulle native : la fenêtre de chargement n'a pas la couche commune, et elle est coupée en partie. */}
+      <div className="hc-art" title={hint}>
         <GameIcon src={art ?? undefined} fallback={<span className="hc-noart" />} />
         <span className="sr-only">{champion}</span>
         <div className="hc-shade" />
@@ -107,7 +107,7 @@ export function Versus({ sides }: { sides: Side[] }) {
         <div key={side.label}>
           {i > 0 && <p className="hc-vs">{t("live.versus")}</p>}
           <section className={`hc-side${side.foe ? " foe" : ""}`} aria-label={side.label}>
-            <h2 {...tip(side.hint)}>{side.label}</h2>
+            <h2 title={side.hint}>{side.label}</h2>
             <ul>{side.cards}</ul>
             {side.details}
           </section>

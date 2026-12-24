@@ -76,7 +76,7 @@ describe("recherches récentes effacées", () => {
     app();
     await userEvent.keyboard("{Control>}k{/Control}");
     await userEvent.click(screen.getByRole("button", { name: "Effacer les recherches récentes" }));
-    expect(screen.getByText("Recherches récentes effacées")).toBeInTheDocument();
+    expect(screen.getByText(/Recherches récentes effacées/)).toBeInTheDocument();
     await userEvent.click(screen.getByRole("button", { name: "Annuler" }));
     expect(JSON.parse(localStorage.getItem("hpl.recentPlayers")!)).toEqual(recent);
     const options = within(screen.getByRole("listbox")).getAllByRole("option");
@@ -176,6 +176,8 @@ describe("info-bulles et icônes", () => {
       "./components/{nav,search,status,first-run,settings,selection,live,notes}/*.tsx",
       "./screens/{Settings,Selection,Live}.tsx",
       "!**/*.test.tsx",
+      // Cartes de la partie et du chargement : info-bulle native (voir ux-a-fix.test.tsx).
+      "!./components/live/PlayerCard.tsx",
     ],
     { query: "?raw", import: "default", eager: true },
   ) as Record<string, string>;
