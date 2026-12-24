@@ -29,12 +29,11 @@ export function usePlayerHistory(puuid: string, queue: number | null = null) {
   const run = useRef({ id: 0, busy: false });
 
   const fetchPage = useCallback(
-    (start: number) => {
+    (start: number, count?: number) => {
       const id = run.current.id;
       run.current.busy = true;
       setState((s) => ({ ...s, loading: true, error: "" }));
-      bridge
-        .getHistory(puuid, start, queue)
+      (count === undefined ? bridge.getHistory(puuid, start, queue) : bridge.getHistory(puuid, start, queue, undefined, count))
         .then((page: HistoryPage) => {
           if (run.current.id !== id) return;
           run.current.busy = false;
@@ -69,8 +68,9 @@ export function usePlayerHistory(puuid: string, queue: number | null = null) {
   }, [puuid, key, fetchPage]);
 
   const current = state.key === key ? state : empty(key);
-  const loadMore = () => {
-    if (!run.current.busy && current.hasMore) fetchPage(current.matches.length);
+  /** Page suivante, de `count` parties (celle du serveur sinon). */
+  const fill = (count?: number) => {
+    if (!run.current.busy && current.hasMore) fetchPage(current.matches.length, count);
   };
-  return { ...current, loadMore, retry: () => !run.current.busy && fetchPage(current.matches.length) };
+  return { ...current, fill, loadMore: () => fill(), retry: () => !run.current.busy && fetchPage(current.matches.length) };
 }

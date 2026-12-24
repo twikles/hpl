@@ -1,7 +1,7 @@
 import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { useState } from "react";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, type Mock } from "vitest";
 import { BridgeContext } from "../../bridge";
 import { sampleCatalog, sampleProfile, sampleState } from "../../fixtures";
 import type { MatchScores } from "../../generated/MatchScores";
@@ -26,6 +26,19 @@ function bridgeWith(matches: MatchSummary[], scores: MatchScores[] = []) {
   bridge.getHistory.mockImplementation((puuid: string) => Promise.resolve({ puuid, start: 0, matches, hasMore: true, scores, average: null }));
   return bridge;
 }
+
+/** Un historique servi par pages, comme le serveur : 10 parties par défaut, `count` sinon. */
+function paged(all: MatchSummary[]) {
+  const bridge = bridgeWith([]);
+  // `testing.ts` type encore la commande sans `count`.
+  (bridge.getHistory as Mock).mockImplementation((puuid: string, start: number, _queue: number | null, _expect?: number, count = 10) =>
+    Promise.resolve({ puuid, start, matches: all.slice(start, start + count), hasMore: start + count < all.length, scores: [], average: null }),
+  );
+  return bridge;
+}
+/** Début et taille de chaque page demandée. */
+const pages = (bridge: FakeBridge) => (bridge.getHistory.mock.calls as unknown[][]).map((c) => [c[1], c[4] ?? 10]);
+const settle = () => new Promise((resolve) => setTimeout(resolve, 50));
 
 function Host({ profile }: { profile: PlayerProfile }) {
   const [tab, setTab] = useState<ProfileTab>("lens");
@@ -91,7 +104,9 @@ describe("Lens : mon évolution", () => {
   });
 
   it("changer de période ou de mode ne recharge pas l'historique", async () => {
-    const bridge = show(bridgeWith(range(0, 40)));
+    const bridge = bridgeWith(range(0, 40));
+    bridge.getHistory.mockImplementation((puuid: string) => Promise.resolve({ puuid, start: 0, matches: range(0, 40), hasMore: false, scores: [], average: null }));
+    show(bridge);
     for (const name of ["10 parties", "30 parties", "20 parties", "Mon rang", "Mon évolution"]) await userEvent.click(await screen.findByRole("button", { name }));
     expect(bridge.getHistory).toHaveBeenCalledTimes(1);
   });
@@ -133,7 +148,7 @@ describe("Lens : mon rang", () => {
     const deaths = await line("Survie", "Morts");
     expect(deaths).toHaveTextContent("Moyenne du rang : 6,0");
     expect(deaths).toHaveTextContent("−2,0 · mieux");
-    expect(await line("Combat", "Participation")).not.toHaveTextContent("Moyenne du rang");
+    expect(await line("Vue d'ensemble", "Participation")).not.toHaveTextContent("Moyenne du rang");
     await userEvent.click(screen.getByRole("button", { name: "30 parties" }));
     expect(bridge.getChampionAverages).toHaveBeenCalledTimes(1);
     expect(bridge.getChampionAverages).toHaveBeenCalledWith(103, "mid", "EMERALD", "DIAMOND");
@@ -166,6 +181,7 @@ describe("Lens : mon rang", () => {
     bridge.getChampionAverages.mockResolvedValue(averages());
     show(bridge);
     await toRank();
+    choose(await screen.findByRole("combobox", { name: "Champion et voie" }), "103:mid");
     expect(await screen.findByText(/Pas d'écart : il faut au moins 5 de tes parties/)).toBeInTheDocument();
     expect(await line("Survie", "Morts")).not.toHaveTextContent(/mieux|moins bien|stable/);
   });
@@ -209,5 +225,159 @@ describe("Lens : mon rang", () => {
     button.focus();
     await userEvent.keyboard("{Enter}");
     expect(button).toHaveAttribute("aria-pressed", "true");
+  });
+});
+
+describe("Lens : charge ce qu'il compare", () => {
+  it("40 parties au serveur : 10 contre 10 sans clic, une seule page de 20 en plus", async () => {
+    const bridge = show(paged(range(0, 40)));
+    expect(await screen.findByText(/Comparées aux 10 précédentes/)).toBeInTheDocument();
+    await settle();
+    expect(pages(bridge)).toEqual([[0, 10], [10, 20]]);
+  });
+
+  it("jamais plus de 60 parties en tout", async () => {
+    const bridge = show(paged(range(0, 200, (i) => lensMatch(i, { queueId: i < 2 ? 420 : 440 }))));
+    await userEvent.click(await screen.findByRole("button", { name: "Solo" }));
+    await waitFor(() => expect(pages(bridge)).toEqual([[0, 10], [10, 20], [30, 20], [50, 10]]));
+    for (const name of ["Flex", "Tout", "30 parties", "Solo"]) await userEvent.click(screen.getByRole("button", { name }));
+    await settle();
+    expect(bridge.getHistory).toHaveBeenCalledTimes(4);
+  });
+
+  it("une page qui n'apporte rien n'est pas redemandée en boucle", async () => {
+    const bridge = show(bridgeWith(range(0, 8)));
+    await screen.findByTestId("lens-summary");
+    await settle();
+    expect(bridge.getHistory).toHaveBeenCalledTimes(2);
+  });
+
+  it("s'arrête à la première erreur ; Réessayer reprend", async () => {
+    const bridge = paged(range(0, 40));
+    const serve = bridge.getHistory.getMockImplementation()!;
+    let fail = true;
+    bridge.getHistory.mockImplementation((...args) => (args[1] === 10 && fail ? Promise.reject("unreachable") : serve(...args)));
+    show(bridge);
+    const retry = await screen.findByRole("button", { name: "Réessayer" });
+    await settle();
+    expect(bridge.getHistory).toHaveBeenCalledTimes(2);
+    fail = false;
+    await userEvent.click(retry);
+    expect(await screen.findByText(/Comparées aux 10 précédentes/)).toBeInTheDocument();
+  });
+
+  it("quitter Lens arrête le chargement", async () => {
+    const bridge = paged(range(0, 200));
+    const serve = bridge.getHistory.getMockImplementation()!;
+    let release = () => {};
+    bridge.getHistory.mockImplementation((...args) => (args[1] === 10 ? new Promise((resolve) => (release = () => resolve(serve(...args)))) : serve(...args)));
+    function Leaving() {
+      const [tab, setTab] = useState<ProfileTab>("lens");
+      return (
+        <>
+          <button type="button" onClick={() => setTab("overview")}>sortir</button>
+          <ProfileView profile={sampleProfile()} catalog={sampleCatalog()} source="" own tab={tab} onTab={setTab} onSearch={() => {}} onMatch={() => {}} />
+        </>
+      );
+    }
+    render(
+      <BridgeContext.Provider value={bridge}>
+        <Leaving />
+      </BridgeContext.Provider>,
+    );
+    await userEvent.click(await screen.findByRole("button", { name: "30 parties" }));
+    await waitFor(() => expect(bridge.getHistory).toHaveBeenCalledTimes(2));
+    await userEvent.click(screen.getByRole("button", { name: "sortir" }));
+    release();
+    await settle();
+    expect(pages(bridge)).toEqual([[0, 10], [10, 20]]);
+  });
+
+  it("parties plus anciennes : un bouton, à la place du renvoi vers la vue d'ensemble", async () => {
+    // Que de l'ARAM au-delà : Lens s'arrête à 60, le reste se demande.
+    const bridge = show(paged([...range(0, 4), ...range(4, 100, (i) => lensMatch(i, { queueId: 450 }))]));
+    await waitFor(() => expect(bridge.getHistory).toHaveBeenCalledTimes(4));
+    await userEvent.click(await screen.findByRole("button", { name: "Charger plus de parties" }));
+    await waitFor(() => expect(pages(bridge).at(-1)).toEqual([60, 20]));
+    await waitFor(() => expect(screen.getByRole("button", { name: "Charger plus de parties" })).toHaveAttribute("aria-disabled", "false"));
+    expect(document.body).not.toHaveTextContent("dans la vue d'ensemble du profil");
+  });
+
+  it("plus rien à charger : pas de bouton", async () => {
+    show(paged(range(0, 8)));
+    await screen.findByTestId("lens-summary");
+    await settle();
+    expect(screen.queryByRole("button", { name: "Charger plus de parties" })).not.toBeInTheDocument();
+  });
+});
+
+describe("Lens : ce qui est montré", () => {
+  it("chaque chiffre une seule fois", async () => {
+    show(bridgeWith(range(0, 20)));
+    await card("Survie");
+    for (const label of ["Morts", "KDA", "Participation"]) expect(screen.getAllByText(label, { selector: "dt" })).toHaveLength(1);
+  });
+
+  it("« Tout » : la Faille seulement, et c'est écrit ; pas de choix ARAM", async () => {
+    show(bridgeWith([...range(0, 10), ...range(10, 14, (i) => lensMatch(i, { queueId: 450 }))]));
+    expect(await screen.findByTestId("lens-summary")).toHaveTextContent("10 dernières parties");
+    expect(screen.getByText(/parties de la Faille seulement/)).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "ARAM" })).not.toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "Solo" }));
+    expect(screen.queryByText(/parties de la Faille seulement/)).not.toBeInTheDocument();
+  });
+
+  it("mon rang : pas de champion choisi d'office sous 5 parties", async () => {
+    const bridge = bridgeWith([...range(0, 4), ...range(4, 8, (i) => lensMatch(i, { me: { championId: 61, championName: "Orianna" } }))]);
+    bridge.getHistory.mockImplementation((puuid: string) =>
+      Promise.resolve({ puuid, start: 0, matches: [...range(0, 4), ...range(4, 8, (i) => lensMatch(i, { me: { championId: 61, championName: "Orianna" } }))], hasMore: false, scores: [], average: null }),
+    );
+    bridge.getChampionAverages.mockResolvedValue(averages());
+    show(bridge);
+    await toRank();
+    expect(await screen.findByText(/Aucun champion n'a 5 parties solo\/duo ici/)).toBeInTheDocument();
+    expect(screen.queryByRole("region", { name: "Survie" })).not.toBeInTheDocument();
+    expect(bridge.getChampionAverages).not.toHaveBeenCalled();
+    choose(screen.getByRole("combobox", { name: "Champion et voie" }), "61:mid");
+    await waitFor(() => expect(bridge.getChampionAverages).toHaveBeenCalledWith(61, "mid", "EMERALD", "DIAMOND"));
+  });
+
+  it("un écart noyé dans le bruit reste neutre : ni mieux ni moins bien", async () => {
+    // Morts : 5 de moyenne contre 6, d'une partie à l'autre de 2 à 9.
+    show(bridgeWith(range(0, 20, (i) => lensMatch(i, { me: { deaths: (i < 10 ? 2 : 3) + (i % 2) * 6 } }))));
+    const deaths = await line("Survie", "Morts");
+    expect(deaths).toHaveTextContent("variation habituelle");
+    expect(deaths).not.toHaveTextContent("−1,0");
+    expect(deaths.querySelector(".good, .bad")).toBeNull();
+  });
+
+  it("une phrase en tête : le plus net progrès et le plus net recul", async () => {
+    show(bridgeWith(range(0, 20, (i) => lensMatch(i, { me: i < 10 ? { cs: 300, gold: 9000 } : { cs: 150, gold: 12000 } }))));
+    const verdict = await screen.findByTestId("lens-verdict");
+    expect(verdict).toHaveTextContent("Plus net progrès : Sbires par minute (10,0 contre 5,0).");
+    expect(verdict).toHaveTextContent("Plus net recul : Or par minute (300 contre 400).");
+  });
+
+  it("rien de net : la phrase le dit", async () => {
+    show(bridgeWith(range(0, 20)));
+    expect(await screen.findByTestId("lens-verdict")).toHaveTextContent("Rien ne sort du lot sur 10 parties.");
+  });
+
+  it("face au rang : point le plus fort et le plus faible", async () => {
+    // Au niveau de la moyenne partout, sauf les morts (mieux) et les éliminations (moins).
+    const level = { cs: 210, gold: 12_000, damage: 21_000, damageTaken: 18_000, visionScore: 24 };
+    const bridge = bridgeWith(range(0, 10, (i) => lensMatch(i, { me: level })));
+    bridge.getChampionAverages.mockResolvedValue(averages({ deaths: 6, kills: 9, assists: 6 }));
+    show(bridge);
+    await toRank();
+    const verdict = await screen.findByTestId("lens-verdict");
+    expect(verdict).toHaveTextContent(/Point le plus fort face au rang : .+\(.+ contre .+\)\./);
+    expect(verdict).toHaveTextContent("Point le plus faible : Éliminations (6,0 contre 9,0).");
+  });
+
+  it("trop peu de parties : pas de phrase", async () => {
+    show(bridgeWith(range(0, 9)));
+    await screen.findByTestId("lens-summary");
+    expect(screen.queryByTestId("lens-verdict")).not.toBeInTheDocument();
   });
 });

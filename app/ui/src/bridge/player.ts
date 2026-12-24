@@ -24,7 +24,8 @@ export interface PlayerBridge {
   getPlayerMastery(puuid: string): Promise<ChampionMastery[]>;
   /** `queue` : file match-v5 (420 solo/duo…), `null` = toutes ; filtrée côté Riot, même coût. */
   /** `expectGame` : partie qui vient de finir, à ne pas manquer à cause d'un cache du serveur. */
-  getHistory(puuid: string, start: number, queue: number | null, expectGame?: number): Promise<HistoryPage>;
+  /** `count` : parties demandées (20 au plus) ; 10 sinon. */
+  getHistory(puuid: string, start: number, queue: number | null, expectGame?: number, count?: number): Promise<HistoryPage>;
   getLp(puuid: string): Promise<LpHistory>;
   /** Qui a tué qui et les achats d'une partie terminée ; rejette `not_found` si indisponible. Un appel
    * Riot à la première ouverture : à demander quand l'onglet qui les montre est ouvert. */
@@ -43,8 +44,8 @@ export const playerBridge: PlayerBridge = {
   getProfile: (gameName, tagLine) => invoke<PlayerProfile>("get_profile", { gameName, tagLine }),
   refreshProfile: (gameName, tagLine) => invoke<PlayerProfile>("refresh_profile", { gameName, tagLine }),
   getPlayerMastery: (puuid) => invoke<ChampionMastery[]>("get_player_mastery", { puuid }),
-  getHistory: (puuid, start, queue, expectGame) =>
-    invoke<HistoryPage>("get_history", { puuid, start, queue, expectGame }),
+  getHistory: (puuid, start, queue, expectGame, count) =>
+    invoke<HistoryPage>("get_history", { puuid, start, queue, expectGame, count }),
   getLp: (puuid) => invoke<LpHistory>("get_lp", { puuid }),
   getMatchTimeline: (matchId) => invoke<MatchTimeline>("get_match_timeline", { matchId }),
   getMetPlayers: (puuid, others) => invoke<MetPlayers>("get_met_players", { puuid, others }),
