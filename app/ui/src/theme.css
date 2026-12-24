@@ -2496,8 +2496,8 @@ button.gd-name:hover { color: var(--acc); }
 .sel-button:hover:not(:disabled), .sel-button[aria-expanded="true"] { border-color: var(--field-line); }
 .sel-button:disabled { color: var(--muted); }
 .sel-button .sel-text { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
-.sel-chevron { flex: none; width: 7px; height: 7px; margin: 0 0 0 4px; border-right: 1.5px solid var(--muted); border-bottom: 1.5px solid var(--muted); transform: translateY(-1.5px) rotate(45deg); transition: transform var(--d-fast) ease-out; }
-.sel-button[aria-expanded="true"] .sel-chevron { transform: translateY(1.5px) rotate(225deg); }
+.sel-chevron { flex: none; width: 7px; height: 7px; margin: -3px 0 0 4px; border-right: 1.5px solid var(--muted); border-bottom: 1.5px solid var(--muted); transform: rotate(45deg); transition: transform var(--d-fast) ease-out; }
+.sel-button[aria-expanded="true"] .sel-chevron { transform: translateY(3px) rotate(225deg); }
 .sel-list { position: absolute; top: calc(100% + 4px); left: 0; z-index: 40; min-width: 100%; max-height: 320px; margin: 0; padding: 4px; overflow-y: auto; overscroll-behavior: contain; border: 1px solid var(--line2); border-radius: 10px; background: var(--panel); box-shadow: var(--card); list-style: none; font-size: 13px; animation: fade-in var(--d-close) ease-out backwards; }
 .sel-list li { display: flex; align-items: center; gap: 8px; min-height: 32px; padding: 0 10px; border-radius: var(--r-s); color: var(--text2); white-space: nowrap; cursor: pointer; }
 .sel-list li .sel-text { flex: 1; }
