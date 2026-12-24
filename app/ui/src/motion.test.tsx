@@ -142,3 +142,60 @@ describe("repères qui glissent et mise en évidence", () => {
     expect(mine.querySelector("li.turn")).toHaveTextContent("À toi de choisir");
   });
 });
+
+describe("états communs des commandes", () => {
+  const plain = css.replace(/\/\*[\s\S]*?\*\//g, "");
+  const rules = [...plain.matchAll(/([^{}]+)\{([^{}]*)\}/g)].map(([, selector, body]) => ({
+    selectors: selector!.split(/,(?![^()]*\))/).map((s) => s.trim()),
+    body: body!,
+  }));
+  const bodies = (selector: string) => rules.filter((r) => r.selectors.includes(selector)).map((r) => r.body).join(";");
+
+  it("un bouton sans liste propre adoucit fond, bordure, couleur, ombre, opacité et appui", () => {
+    for (const p of ["background-color", "border-color", "color", "box-shadow", "opacity", "scale"]) {
+      expect(bodies("button")).toMatch(new RegExp(`transition:[^;]*(^|[ ,:])${p} var\\(--d-fast\\)`));
+    }
+  });
+
+  it("une liste propre de transitions garde l'appui", () => {
+    const own = rules.filter((r) => /transition:/.test(r.body) && r.selectors.some((s) => /^(\.nav-item|\.seg|\.import|\.save|\.cp-cards button|\.sx-roles button|\.st-btn)$/.test(s)));
+    expect(own.length).toBeGreaterThanOrEqual(7);
+    for (const r of own) expect(r.body, r.selectors.join()).toMatch(/transition:[^;]*scale var\(--d-fast\)/);
+  });
+
+  it("l'appui n'est déclaré qu'une fois", () => {
+    for (const r of rules.filter((r) => r.selectors.some((s) => s.includes(":active")))) expect(r.body, r.selectors.join()).not.toContain("transform: scale");
+  });
+
+  it("un bouton inactif ne réagit ni au survol ni à l'appui", () => {
+    expect(bodies('button[aria-disabled="true"]')).toContain("cursor: not-allowed");
+    expect(bodies('button[aria-disabled="true"]:active')).toContain("scale: none");
+    expect(bodies('.seg[aria-disabled="true"]:hover:not(:disabled)')).toContain("border-color: var(--line)");
+  });
+
+  it("les onglets et boutons sans survol en ont un", () => {
+    for (const s of [
+      '.head-tabs button:hover:not([aria-pressed="true"])',
+      '.tl-tabs button:hover:not([aria-selected="true"], [aria-pressed="true"])',
+      '.st-segment button:hover:not([aria-pressed="true"])',
+      '.dpills button:hover:not([aria-pressed="true"])',
+      ".st-btn.primary:hover:not(:disabled)",
+      ".st-btn.danger:hover:not(:disabled)",
+    ]) expect(bodies(s), s).not.toBe("");
+  });
+
+  it("les champs ont le même survol, le même focus et un état d'erreur", () => {
+    for (const s of [".text-input", ".st-input", ".col-search", ".tl-search", ".sx-search"]) {
+      const focus = s.endsWith("search") ? `${s}:focus-within` : `${s}:focus`;
+      expect(bodies(focus), focus).toContain("0 0 0 3px var(--acc-20)");
+      expect(rules.some((r) => r.selectors.some((x) => x.startsWith(`${s}:hover`))), s).toBe(true);
+    }
+    expect(bodies('.text-input[aria-invalid="true"]')).toContain("border-color: var(--rose)");
+    expect(bodies('.st-input[aria-invalid="true"]')).toContain("border-color: var(--rose)");
+  });
+
+  it("les interrupteurs offrent une cible de 24 px", () => {
+    expect(bodies(".st-switch::before")).toContain("inset: -2px 0");
+    expect(bodies(".tl-switch input::before")).toContain("inset: -3px 0");
+  });
+});
