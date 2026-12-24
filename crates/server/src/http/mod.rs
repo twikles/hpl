@@ -20,9 +20,9 @@ mod studio;
 mod wire;
 
 use std::sync::{Arc, RwLock};
-use std::time::Instant;
+use std::time::{Duration, Instant};
 
-use axum::extract::{Request, State};
+use axum::extract::{MatchedPath, Request, State};
 use axum::http::StatusCode;
 use axum::middleware::{self, Next};
 use axum::response::{IntoResponse, Response};
@@ -134,11 +134,31 @@ pub fn router_with(deps: AppDeps, korea: Option<AppDeps>) -> Router {
         // Outside the key check, which therefore runs on every request; a
         // refusal is not a 200 and gets no tag.
         .route_layer(middleware::from_fn(wire::etag))
-        .route_layer(wire::compression());
+        .route_layer(wire::compression())
+        // Outermost: the whole time the caller waited.
+        .route_layer(middleware::from_fn_with_state(SLOW, slow));
     Router::new()
         .route("/health", get(|| async { Json(json!({ "ok": true })) }))
         .nest("/v1", v1)
         .with_state(deps)
+}
+
+/// Past this, a request is worth a line in the log.
+const SLOW: Duration = Duration::from_secs(1);
+
+/// Names a slow request by its route, never by its address: that one holds
+/// player names, and may hold a key.
+async fn slow(State(limit): State<Duration>, req: Request, next: Next) -> Response {
+    let route = req.extensions().get::<MatchedPath>().cloned();
+    let started = Instant::now();
+    let response = next.run(req).await;
+    let took = started.elapsed();
+    if took > limit {
+        let route = route.as_ref().map_or("?", MatchedPath::as_str);
+        let ms = u64::try_from(took.as_millis()).unwrap_or(u64::MAX);
+        tracing::warn!(route, ms, "slow request");
+    }
+    response
 }
 
 /// Every `/v1` route, one region's worth.
@@ -244,7 +264,57 @@ fn bad_request(message: &str) -> Response {
 
 #[cfg(test)]
 mod tests {
-    use super::constant_time_eq;
+    use super::*;
+
+    /// What the log received.
+    #[derive(Clone, Default)]
+    struct Log(Arc<std::sync::Mutex<Vec<u8>>>);
+
+    impl std::io::Write for Log {
+        fn write(&mut self, buf: &[u8]) -> std::io::Result<usize> {
+            self.0.lock().unwrap().extend_from_slice(buf);
+            Ok(buf.len())
+        }
+        fn flush(&mut self) -> std::io::Result<()> {
+            Ok(())
+        }
+    }
+
+    async fn log_of(limit: Duration, uri: &str) -> String {
+        use tower::ServiceExt;
+        let log = Log::default();
+        let writer = log.clone();
+        let _guard = tracing::subscriber::set_default(
+            tracing_subscriber::fmt()
+                .with_writer(move || writer.clone())
+                .with_ansi(false)
+                .finish(),
+        );
+        let app = Router::new().nest(
+            "/v1",
+            Router::new()
+                .route("/player/{name}/{tag}", get(|| async { "ok" }))
+                .route_layer(middleware::from_fn_with_state(limit, slow)),
+        );
+        let req = Request::builder()
+            .uri(uri)
+            .header(API_KEY_HEADER, "secret-key")
+            .body(axum::body::Body::empty())
+            .unwrap();
+        assert_eq!(app.oneshot(req).await.unwrap().status(), StatusCode::OK);
+        let out = log.0.lock().unwrap().clone();
+        String::from_utf8(out).unwrap()
+    }
+
+    #[tokio::test]
+    async fn a_slow_request_is_told_by_its_route_and_nothing_else() {
+        let uri = "/v1/player/Someone/EUW?key=secret-key";
+        let log = log_of(Duration::ZERO, uri).await;
+        assert!(log.contains("WARN"), "{log}");
+        assert!(log.contains("/v1/player/{name}/{tag}"), "{log}");
+        assert!(!log.contains("Someone") && !log.contains("secret"), "{log}");
+        assert_eq!(log_of(Duration::from_secs(60), uri).await, "");
+    }
 
     #[test]
     fn constant_time_eq_matches_plain_equality() {

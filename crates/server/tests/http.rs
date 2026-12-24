@@ -3345,3 +3345,114 @@ async fn reports_are_never_served_back() {
     let (status, _) = get(&app, "/v1/reports", Some("sesame-ouvre")).await;
     assert_eq!(status, StatusCode::METHOD_NOT_ALLOWED);
 }
+
+/// Champions that each make one tier list entry.
+const LINEUP: [(u32, Role); 4] = [
+    (103, Role::Mid),
+    (266, Role::Top),
+    (51, Role::Adc),
+    (64, Role::Jungle),
+];
+
+/// `old` entries on 26.9 and `new` on 26.10, out of [`LINEUP`]. 26.10 always
+/// holds a game, so that it is a known patch.
+async fn patch_day(old: usize, new: usize) -> Router {
+    app_with("26.10.1", &[], 4, move |r| {
+        for (champ, role) in &LINEUP[..old] {
+            seed(r, "26.9", *champ, *role, 8);
+        }
+        seed(r, "26.10", 99, Role::Support, 1);
+        for (champ, role) in &LINEUP[..new] {
+            seed(r, "26.10", *champ, *role, 8);
+        }
+    })
+    .await
+}
+
+#[tokio::test]
+async fn a_thin_new_patch_is_served_from_the_one_before_on_tierlist_and_home() {
+    // (entries before, entries now, patch served)
+    for (old, new, served) in [
+        (4, 0, "26.9"),
+        (4, 1, "26.9"),
+        (4, 2, "26.10"),
+        (4, 4, "26.10"),
+        (0, 1, "26.10"),
+    ] {
+        let app = patch_day(old, new).await;
+        for uri in ["/v1/tierlist", "/v1/home"] {
+            let (st, v) = get(&app, uri, None).await;
+            assert_eq!(st, StatusCode::OK, "{uri}: {v}");
+            assert_eq!(v["patch"], served, "{uri} {old}/{new}");
+            let previous = match served {
+                "26.10" if old > 0 => json!("26.9"),
+                _ => Value::Null,
+            };
+            assert_eq!(v["previousPatch"], previous, "{uri} {old}/{new}");
+        }
+    }
+}
+
+#[tokio::test]
+async fn the_figures_served_for_a_thin_patch_are_all_of_that_patch() {
+    let app = patch_day(4, 1).await;
+    let (_, list) = get(&app, "/v1/tierlist", None).await;
+    assert_eq!(list["matches"], 32);
+    assert_eq!(list["entries"].as_array().unwrap().len(), 4);
+    let (_, home) = get(&app, "/v1/home", None).await;
+    assert_eq!(home["matches"], 32);
+    assert_eq!(home["totalMatches"], 32);
+    // One role alone follows the whole list: 26.10 has mid, yet 26.9 is served.
+    for role in ["mid", "top"] {
+        let (_, v) = get(&app, &format!("/v1/tierlist?role={role}"), None).await;
+        assert_eq!(v["patch"], "26.9", "{role}");
+        assert_eq!(v["entries"][0]["games"], 8, "{role}");
+    }
+    // Asked for: served as it is.
+    let (_, v) = get(&app, "/v1/tierlist?patch=26.10", None).await;
+    assert_eq!(v["patch"], "26.10");
+    assert_eq!(v["previousPatch"], "26.9");
+    assert_eq!(v["entries"].as_array().unwrap().len(), 1);
+}
+
+/// `n` mid and jungle pairs, each seen often enough to be listed.
+fn seed_pairs(r: &Repo, patch: &str, n: u32) {
+    for pair in 0..n {
+        for i in 0..50 {
+            let mid = build(patch, 100 + pair, Role::Mid, i);
+            let mut jungle = build(patch, 200 + pair, Role::Jungle, i);
+            jungle.match_id = mid.match_id.clone();
+            r.insert_match(
+                &mid.match_id,
+                patch,
+                Tier::Diamond,
+                1_700_000_000_000,
+                &[mid.clone(), jungle],
+                &[],
+            )
+            .unwrap();
+        }
+    }
+}
+
+#[tokio::test]
+async fn duos_of_a_thin_new_patch_come_from_the_one_before() {
+    for (new, served) in [(1, "26.9"), (2, "26.10"), (4, "26.10")] {
+        let app = app_with("26.10.1", &[], 4, move |r| {
+            seed_pairs(r, "26.9", 4);
+            seed_pairs(r, "26.10", new);
+        })
+        .await;
+        let uri = "/v1/duo?first=mid&second=jungle";
+        let (st, v) = get(&app, uri, None).await;
+        assert_eq!(st, StatusCode::OK, "{v}");
+        assert_eq!(v["patch"], served, "{new} pairs");
+        let (_, asked) = get(&app, &format!("{uri}&patch=26.10"), None).await;
+        assert_eq!(asked["patch"], "26.10");
+        assert_eq!(asked["pairs"].as_array().unwrap().len(), new as usize);
+        // One pair asked: the patch is still chosen on the whole list.
+        let (_, only) = get(&app, &format!("{uri}&only=100-200"), None).await;
+        assert_eq!(only["patch"], served, "{new} pairs, only");
+        assert_eq!(only["pairs"].as_array().unwrap().len(), 1);
+    }
+}
