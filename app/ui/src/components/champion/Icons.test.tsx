@@ -26,6 +26,6 @@ describe("fiches d'objets et de runes", () => {
 
   it("une rune dit ce qu'elle fait au survol, son nom accessible reste court", () => {
     render(<Rune id={8112} catalog={catalog} on={false} />);
-    expect(screen.getByRole("img", { name: "Électrocution" })).toHaveAttribute("title", "Électrocution\nDes dégâts en plus.");
+    expect(screen.getByRole("img", { name: "Électrocution" })).toHaveAttribute("data-tip", "Électrocution\nDes dégâts en plus.");
   });
 });

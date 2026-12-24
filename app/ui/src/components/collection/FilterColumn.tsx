@@ -1,5 +1,5 @@
 import Select from "../Select";
-import type { ReactNode } from "react";
+import type { ReactNode, Ref } from "react";
 import { count } from "../../format";
 import { t, LANG } from "../../i18n";
 import Icon from "../Icon";
@@ -55,10 +55,11 @@ interface Props {
   onChange(filters: Filters): void;
   /** `"off"` : le serveur ne donne pas les postes ; `null` : pas encore répondu. */
   roles: "on" | "off" | null;
+  searchRef?: Ref<HTMLInputElement>;
 }
 
 /** Colonne de filtres à gauche. Un filtre sans aucune valeur connue n'est pas montré. */
-export default function FilterColumn({ view, all, filters, onChange, roles }: Props) {
+export default function FilterColumn({ view, all, filters, onChange, roles, searchRef }: Props) {
   const set = (part: Partial<Filters>) => onChange({ ...filters, ...part });
   const active = activeCount(filters);
   const skins = view === "skins" ? all : [];
@@ -84,6 +85,7 @@ export default function FilterColumn({ view, all, filters, onChange, roles }: Pr
       <label className="col-search">
         <Icon name="search" size={16} />
         <input
+          ref={searchRef}
           type="search"
           aria-label={t("collection.search")}
           value={filters.query}

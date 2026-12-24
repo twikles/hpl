@@ -1,3 +1,4 @@
+import { tip } from "../../ui/Tips";
 import { useEffect, useState } from "react";
 import { useBridge } from "../../bridge";
 import { initials, ROLE_LABEL } from "../../format";
@@ -42,7 +43,7 @@ function Row({ game, catalog, compact }: { game: ProBuild; catalog: Catalog | nu
   const items = compact ? game.items.slice(0, COMPACT_ITEMS) : game.items;
   const opponent = game.opponentChampionId;
   const flag = game.probable && (
-    <span className="pro-flag" title={t("pro.probableWhy")}>
+    <span className="pro-flag" {...tip(t("pro.probableWhy"))}>
       {compact ? <span aria-hidden="true">?</span> : t("pro.probable")}
       {compact && <span className="sr-only">{t("pro.probable")}</span>}
       <span className="sr-only"> : {t("pro.probableWhy")}</span>
@@ -55,7 +56,7 @@ function Row({ game, catalog, compact }: { game: ProBuild; catalog: Catalog | nu
       </span>
       <span className="pro-who">
         <span className="pro-name">
-          <strong title={`${game.player} · ${game.team}`}>{game.player}</strong>
+          <strong {...tip(`${game.player} · ${game.team}`)}>{game.player}</strong>
           {!compact && flag}
         </span>
         <small>

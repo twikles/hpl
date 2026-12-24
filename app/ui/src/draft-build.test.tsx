@@ -93,7 +93,7 @@ describe("écran Build", () => {
     const flags = list.querySelectorAll(".pro-flag");
     expect(flags).toHaveLength(1);
     expect(flags[0]).not.toHaveClass("sr-only");
-    expect(flags[0]).toHaveAttribute("title", expect.stringMatching(/.+/));
+    expect(flags[0]).toHaveAttribute("data-tip", expect.stringMatching(/.+/));
   });
 
   it("parts entières, et ni bottes ni minutes", async () => {

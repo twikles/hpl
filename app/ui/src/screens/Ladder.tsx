@@ -1,3 +1,5 @@
+import { tip } from "../ui/Tips";
+import { rowClick } from "../components/tierlist/rowClick";
 import Glider from "../components/Glider";
 import Icon from "../components/Icon";
 import GameIcon from "../components/GameIcon";
@@ -40,7 +42,7 @@ function pageNumbers(page: number, pages: number): (number | null)[] {
   return keep.flatMap((i, at) => (at > 0 && i - keep[at - 1]! > 1 ? [null, i] : [i]));
 }
 
-type Load = { status: "loading" } | { status: "failed"; err: unknown } | { status: "ready"; data: LadderResponse };
+type Load = { status: "loading" } | { status: "failed"; err: unknown } | { status: "ready"; data: LadderResponse; key: string };
 
 const QUEUES: readonly { id: LadderQueue; label: "ladder.queue.solo" | "ladder.queue.flex" }[] = [
   { id: "solo", label: "ladder.queue.solo" },
@@ -59,16 +61,19 @@ export default function Ladder({ catalog, onSearch, onNavigate, onSettings, ladd
   const [nonce, setNonce] = useState(0);
   const [load, setLoad] = useState<Load>({ status: "loading" });
   const otp = ladder.otp;
+  const wanted = JSON.stringify([queue, role, picked, pro]);
   useEffect(() => {
     if (otp) return;
     let alive = true;
     const args: Parameters<typeof bridge.getLeaderboard> = pro ? [queue, role, picked, true] : [queue, role, picked];
     const kept = bridge.peek?.("getLeaderboard", ...args);
-    setLoad(kept ? { status: "ready", data: kept } : { status: "loading" });
+    // Les lignes restent (grisées) ; le squelette ne sert qu'au premier chargement.
+    if (kept) setLoad({ status: "ready", data: kept, key: wanted });
+    else setLoad((prev) => (prev.status === "ready" ? prev : { status: "loading" }));
     setPage(0);
     bridge
       .getLeaderboard(...args)
-      .then((data) => alive && setLoad({ status: "ready", data }))
+      .then((data) => alive && setLoad({ status: "ready", data, key: wanted }))
       .catch((err: unknown) => {
         console.error("get_leaderboard", err);
         if (alive && !(kept && isTransient(err))) setLoad({ status: "failed", err });
@@ -95,9 +100,12 @@ export default function Ladder({ catalog, onSearch, onNavigate, onSettings, ladd
     onNavigate("profile");
   };
   const open = (e: LadderEntry) => {
+    // Une ligne de l'ancien filtre peut venir d'une autre région.
+    if (busy) return;
     if (e.gameName && e.tagLine) openPlayer(e.gameName, e.tagLine);
   };
   const data = load.status === "ready" ? load.data : null;
+  const busy = load.status === "ready" && load.key !== wanted;
   // Le serveur ne connaît pas (encore) la voie : un filtre resté actif renverrait un classement vide.
   useEffect(() => {
     if (data && !data.roleFilterAvailable && role !== null) setRole(null);
@@ -146,14 +154,15 @@ export default function Ladder({ catalog, onSearch, onNavigate, onSettings, ladd
         <>
           <section className="filterbar">
             {roles && <RoleFilter label={t("ladder.roles")} allLabel={t("ladder.allRoles")} value={role} onChange={setRole} />}
-            <span className="lad-region" role="group" aria-label={t("ladder.region")}>
+            <div className="seg-group lad-region" role="group" aria-label={t("ladder.region")}>
+              <Glider />
               <span className="muted">{t("ladder.region")}</span>
               {(["euw", "kr"] as const).map((r) => (
-                <button key={r} type="button" className="seg" aria-pressed={shownRegion === r} onClick={() => setPicked(r)}>
+                <button key={r} type="button" aria-pressed={shownRegion === r} onClick={() => setPicked(r)}>
                   {t(r === "kr" ? "settings.regionKr" : "settings.regionEuw")}
                 </button>
               ))}
-            </span>
+            </div>
             {(pro || data?.proAvailable) && (
               <label className="lad-pro">
                 <input type="checkbox" role="switch" checked={pro} onChange={(e) => setPro(e.target.checked)} />
@@ -194,7 +203,7 @@ export default function Ladder({ catalog, onSearch, onNavigate, onSettings, ladd
             <>
               {data.podium.length > 0 && <Podium entries={data.podium} region={region} catalog={catalog} onOpen={elsewhere ? undefined : open} />}
               {data.entries.length > 0 && (
-                <div className="lad-list">
+                <div className="lad-list" aria-busy={busy || undefined}>
                   <table className="lad-table">
                     <caption className="sr-only">{t("ladder.table")}</caption>
                     <thead>
@@ -212,7 +221,7 @@ export default function Ladder({ catalog, onSearch, onNavigate, onSettings, ladd
                       {shown.map((e) => {
                         const name = nameOf(e);
                         return (
-                          <tr key={e.puuid}>
+                          <tr key={e.puuid} className={name && !elsewhere ? "is-clickable" : undefined} onClick={name && !elsewhere ? rowClick(() => open(e)) : undefined}>
                             <td className="num mono muted">{e.rank}</td>
                             <th scope="row">
                               <span className="lad-zone">{region}</span>
@@ -232,7 +241,7 @@ export default function Ladder({ catalog, onSearch, onNavigate, onSettings, ladd
                             {lanes && (
                               <td>
                                 {e.mainRole ? (
-                                  <span className="lad-lane" title={ROLE_LABEL[e.mainRole]}>
+                                  <span className="lad-lane" {...tip(ROLE_LABEL[e.mainRole])}>
                                     <RoleIcon role={e.mainRole} />
                                     <span className="sr-only">{ROLE_LABEL[e.mainRole]}</span>
                                   </span>

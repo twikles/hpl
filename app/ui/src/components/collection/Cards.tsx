@@ -1,3 +1,4 @@
+import { tip } from "../../ui/Tips";
 import { t } from "../../i18n";
 import GameIcon from "../GameIcon";
 import { rarityLabel, rp, type Item } from "./format";
@@ -25,7 +26,7 @@ function Card({ item, skin, onOpen }: { item: Item; skin: boolean; onOpen?: Open
         <GameIcon lazy src={item.image} fallback={<GameIcon lazy src={item.portrait} fallback={initials} />} />
       </span>
       {item.rarity && (
-        <span className="col-badge" title={rarityLabel(item.rarity)}>
+        <span className="col-badge" {...tip(rarityLabel(item.rarity))}>
           <span className={`col-gem r-${item.rarity}`} aria-hidden="true" />
           <span className="sr-only">{rarityLabel(item.rarity)}</span>
         </span>

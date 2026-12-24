@@ -1,1 +1,57 @@
 /* Finitions de la méta. */
+
+/* Sens du tri : place réservée ; visible au survol et au focus, fixe sur la colonne triée. */
+.sort-mark { display: inline-flex; margin-left: 3px; vertical-align: -2px; opacity: 0; transition: opacity var(--d-fast) ease-out; }
+:is(.tl-sort, .mode-sort):hover .sort-mark, :is(.tl-sort, .mode-sort):focus-visible .sort-mark { opacity: 0.6; }
+th[aria-sort="ascending"] .sort-mark.sort-mark, th[aria-sort="descending"] .sort-mark.sort-mark { opacity: 1; }
+
+/* Ligne entière cliquable. */
+tr.is-clickable { cursor: pointer; }
+
+/* Changement de filtre : l'ancien résultat reste, grisé. Le délai évite un clignotement
+   quand la réponse arrive tout de suite. */
+:is(.tl-box, .apex-box, .studio-box, .lad-list, .cp-band, .lad-podium, div)[aria-busy] { transition: opacity var(--d-fast) ease-out var(--d-fast); }
+:is(.tl-box, .apex-box, .studio-box, .lad-list, .cp-band, div)[aria-busy="true"], .ladder:has(.lad-list[aria-busy="true"]) .lad-podium { opacity: 0.55; }
+
+/* Recherche d'adversaire : même entrée que les autres panneaux. */
+.cp-finder { animation: rise var(--d-open) var(--ease) backwards; }
+
+/* Skin suivant : l'image arrive en fondu. */
+.sv-art img { animation: fade-in var(--d-open) ease-out backwards; }
+
+/* Cartes agrandissables : la bordure répond au survol. */
+.col-card { transition: border-color var(--d-fast) ease-out; }
+.col-card:has(.col-open:hover) { border-color: var(--tone, var(--acc)); }
+.col-reset:not([aria-disabled="true"]):hover { text-decoration: underline; }
+.col-reset[aria-disabled="true"]:active { scale: 1; }
+.col-search input { min-height: 24px; }
+
+/* Flèche d'un changement de patch. */
+.trend { display: inline-flex; vertical-align: -2px; }
+.trend.up { rotate: 180deg; }
+
+/* Région des classements : le même bloc segmenté que la voie. */
+.seg-group.lad-region { align-items: center; gap: 2px; margin-left: auto; padding: 3px; }
+.lad-region > .muted { padding: 0 6px; }
+
+/* Lisibilité : plus rien sous 10 px, et 11 px là où la place le permet. */
+.tl-delta, .tl-lane small, .c-games, .lad-zone, .cp-band dt, .cp-build-name small, .cp-panel h3, .cp-slots h3, .cp-slots li small, .cp-table th, .studio-nav p, .pro-flag, .pro-legend, .pro-source, .lad-probadge, .lad-table .lad-player small, .cp-late-item small, .cp-curves small { font-size: 11px; }
+.tl-help, .cp-panel .skills, .cp-cards small, .cp-cards small.cp-step, .cp-verdict, .cp-axis, .cp-lane-tag, .cp-pct small, .cp-roles small, .cp-kit span { font-size: 10px; }
+
+/* Collection : une seule taille de case, listes d'au moins 24 px. */
+.col-check input { width: 16px; height: 16px; }
+.col-menu .sel-button, .col-field .sel-button { min-height: 24px; }
+
+.tl-search input { min-height: 24px; }
+.col-open { cursor: pointer; }
+
+/* Textes de la Collection et des onglets : au moins 11 px, sans toucher à l'échelle. */
+.collection .head-tabs button { font-size: max(11px, 0.93em); }
+.collection .col-filters .label { font-size: max(11px, 0.82em); }
+.collection .col-active { font-size: max(11px, 0.86em); }
+.collection .col-reset, .collection .col-status button { font-size: max(11px, 0.93em); }
+.collection .col-filters-head, .collection .col-check, .collection .col-toolbar, .collection .col-menu { font-size: max(11px, 1em); }
+.collection .col-tally { font-size: max(11px, 0.93em); }
+.collection .col-own { font-size: max(11px, 0.86em); }
+.tl-tabs button, .mu-chips small { font-size: 11px; }
+.tl-sort + .tl-help { margin-left: 0; }
