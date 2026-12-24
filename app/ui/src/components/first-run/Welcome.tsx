@@ -208,7 +208,6 @@ export default function Welcome({ initial, catalog, onDone }: { initial: Setting
             {t("settings.saveFailed")}
           </p>
         )}
-        {last && <p className="st-note">{t("welcome.later")}</p>}
       </div>
       <div className="fr-foot">
         <button type="button" className="st-btn fr-skip" onClick={finish}>

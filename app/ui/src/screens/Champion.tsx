@@ -164,7 +164,7 @@ export default function Champion({ state, catalog, championId, championRole, fro
   if (championId === null) {
     return (
       <main className="page champion" aria-label={t("tab.champion")}>
-        <PageHead icon={<Icon name="champion" size={22} />} title={t("page.champion.title")} subtitle={t("page.champion.sub")} />
+        <PageHead icon={<Icon name="champion" size={22} />} title={t("page.champion.title")} />
         <EmptyBox
           actions={
             <button type="button" className="seg wide" onClick={() => onNavigate("tierlist")}>
@@ -220,7 +220,7 @@ export default function Champion({ state, catalog, championId, championRole, fro
 
   return (
     <main ref={fade} className="page champion" aria-label={name}>
-      <PageHead icon={<Icon name="champion" size={22} />} title={name} subtitle={t(aram ? "modes.champion.sub" : "page.champion.sub")}>
+      <PageHead icon={<Icon name="champion" size={22} />} title={name}>
         <span className="tl-tabs">
           <button type="button" aria-pressed="true">
             {t("champpage.tabBuild")}
@@ -244,7 +244,7 @@ export default function Champion({ state, catalog, championId, championRole, fro
             </button>
           ))}
         </div>
-        <p className="cp-desc">{hovered && kit?.some((a) => a.key === hovered.key) ? hovered.description : t(aram ? "modes.champion.intro" : "champpage.intro", { name })}</p>
+        {hovered && kit?.some((a) => a.key === hovered.key) && <p className="cp-desc">{hovered.description}</p>}
       </div>
 
       <div className="head-tabs cp-queue" role="group" aria-label={t("modes.queue")}>

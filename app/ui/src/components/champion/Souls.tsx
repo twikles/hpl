@@ -1,3 +1,4 @@
+import Info from "../page/Info";
 import type { ChampionSouls } from "../../generated/ChampionSouls";
 import type { SoulGames } from "../../generated/SoulGames";
 import { count, pct, toned } from "../../format";
@@ -14,22 +15,31 @@ export default function Souls({ data }: { data: ChampionSouls | "none" | null | 
   const known = data && data !== "none" && data.games > 0 ? data : null;
   return (
     <section className="card cp-souls" aria-label={t("souls.title")}>
-      <h2 className="label">{t("souls.title")}</h2>
+      <h2 className="label" aria-label={t("souls.title")}>
+        {t("souls.title")}
+        {known && (
+          <Info
+            text={[
+              t(known.sinceMs === null ? "souls.subNoDate" : "souls.sub", {
+                patch: known.patch,
+                n: count(known.games),
+                date: known.sinceMs === null ? "" : sinceFmt.format(known.sinceMs),
+                none: count(known.noSoul),
+              }),
+              known.fromPreviousPatch && t("souls.previousPatch"),
+              known.souls.length > 0 && t("souls.why"),
+            ]
+              .filter(Boolean)
+              .join(" ")}
+          />
+        )}
+      </h2>
       {!known ? (
         <p className="muted" role="status">
           {data === undefined ? t("common.loading") : data === null ? t("souls.unavailable") : t("souls.pending")}
         </p>
       ) : (
         <>
-          <p className="muted">
-            {t(known.sinceMs === null ? "souls.subNoDate" : "souls.sub", {
-              patch: known.patch,
-              n: count(known.games),
-              date: known.sinceMs === null ? "" : sinceFmt.format(known.sinceMs),
-              none: count(known.noSoul),
-            })}
-            {known.fromPreviousPatch && <> {t("souls.previousPatch")}</>}
-          </p>
           {known.souls.length === 0 ? (
             <p className="muted">{t("souls.none", { n: known.minGames })}</p>
           ) : (
@@ -52,7 +62,6 @@ export default function Souls({ data }: { data: ChampionSouls | "none" | null | 
                   ))}
                 </tbody>
               </table>
-              <p className="muted">{t("souls.why")}</p>
             </>
           )}
         </>

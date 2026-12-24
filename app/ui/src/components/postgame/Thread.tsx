@@ -129,7 +129,7 @@ function Replay({ match, puuid, data, catalog, gold }: Props & { gold: number[] 
             </button>
           </div>
           <ReplayMap match={match} catalog={catalog} events={events} minutes={gold.length} end={end} atMs={atMs} moment={moment} layer={layer} me={me} followed={followed} onFollow={setFollowed} />
-          <figcaption aria-live={playing ? "off" : "polite"}>{said}</figcaption>
+          <figcaption className="sr-only" aria-live={playing ? "off" : "polite"}>{said}</figcaption>
           <Legend layer={layer} />
         </figure>
         <ReplayPanel match={match} data={data} catalog={catalog} gold={gold} found={found} atMs={atMs} me={me} followed={followed} onFollow={setFollowed} onSeek={seek} />

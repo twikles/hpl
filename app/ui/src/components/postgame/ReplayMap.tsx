@@ -52,7 +52,7 @@ const LEGEND: Record<Layer, readonly string[]> = {
 
 export function Legend({ layer }: { layer: Layer }) {
   return (
-    <ul className="pg-legend" aria-label={t("postgame.legend")}>
+    <ul className="sr-only" aria-label={t("postgame.legend")}>
       {LEGEND[layer].map((id) => (
         <li key={id}>
           <i className={`pg-key ${id}`} aria-hidden="true" />

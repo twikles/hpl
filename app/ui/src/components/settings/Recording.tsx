@@ -133,6 +133,7 @@ export function useRecordingRows(bridge: Bridge, maxGb: number, onMax: (gb: numb
       key: "recordingFiles",
       label: t("record.files"),
       // La limite vient des réglages : elle suit le menu sans attendre un évènement.
+      keep: true,
       help: status ? t("record.used", { used: size(status.usedBytes), max: size(gb * GB) }) : undefined,
       control: (
         <button type="button" className="st-btn" onClick={open}>

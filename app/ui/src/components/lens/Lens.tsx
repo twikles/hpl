@@ -1,3 +1,4 @@
+import Info from "../page/Info";
 import { tip } from "../../ui/Tips";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useBridge } from "../../bridge";
@@ -53,7 +54,7 @@ function Gap({ id, gap, clear }: { id: MetricId; gap: number; clear: boolean }) 
   if (isNone(id, gap)) return <span className="lens-gap">{t("lens.same")}</span>;
   const signed = `${gap > 0 ? "+" : "\u2212"}${size}`;
   if (lower === null) return <span className="lens-gap">{signed}</span>;
-  if (!clear) return <span className="lens-gap usual">{t("lens.usual")}</span>;
+  if (!clear) return <span className="sr-only">{t("lens.usual")}</span>;
   const good = lower ? gap < 0 : gap > 0;
   return <span className={good ? "lens-gap good" : "lens-gap bad"}>{t(good ? "lens.better" : "lens.worse", { gap: signed })}</span>;
 }
@@ -90,6 +91,18 @@ interface Props {
 }
 
 /** Ses parties comparées à ses parties d'avant, ou aux moyennes de sa tranche. */
+/** Sous un chiffre : la seule valeur de comparaison ; les effectifs sont en info-bulle. */
+function Basis({ n, average = null, before }: { n: number; average?: string | null; before: { value: string; n: number } | null }) {
+  const compared = [average !== null && t("lens.average", { value: average }), before && t("lens.beforeShort", { value: before.value })].filter(Boolean);
+  const full = [t("lens.over", { n }), average !== null && t("lens.average", { value: average }), before && t("lens.before", { value: before.value, n: before.n })].filter(Boolean).join(" · ");
+  return (
+    <small {...tip(full)}>
+      <span className="sr-only">{full}</span>
+      <span aria-hidden="true">{compared.length > 0 ? compared.join(" · ") : t("lens.over", { n })}</span>
+    </small>
+  );
+}
+
 export default function Lens({ puuid, own, solo, matches, scores, loading, error, onRetry, hasMore, onMore, catalog, queue: wantedQueue, onQueue, role, onRole }: Props) {
   const bridge = useBridge();
   const [wanted, setMode] = useState<"evolution" | "rank">("evolution");
@@ -173,11 +186,11 @@ export default function Lens({ puuid, own, solo, matches, scores, loading, error
             <dd>
               <strong>{now.value === null ? "\u2014" : show(unit, now.value)}</strong>
               {c && <Gap id={id} gap={c.gap} clear={c.clear} />}
-              <small>
-                {t("lens.over", { n: now.games })}
-                {average !== null && ` · ${t("lens.average", { value: show(unit, average) })}`}
-                {mode === "evolution" && before.games > 0 && before.value !== null && ` · ${t("lens.before", { value: show(unit, before.value), n: before.games })}`}
-              </small>
+              <Basis
+                n={now.games}
+                average={average === null ? null : show(unit, average)}
+                before={mode === "evolution" && before.games > 0 && before.value !== null ? { value: show(unit, before.value), n: before.games } : null}
+              />
             </dd>
           </div>
         );
@@ -264,7 +277,7 @@ export default function Lens({ puuid, own, solo, matches, scores, loading, error
             ]}
           />
         )}
-        {queue === "all" && <p className="lens-note">{t("lens.riftOnly")}</p>}
+        {queue === "all" && <p className="sr-only">{t("lens.riftOnly")}</p>}
         {!rankAllowed && <p className="lens-note">{t("lens.soloOnly")}</p>}
       </section>
 
@@ -297,7 +310,7 @@ export default function Lens({ puuid, own, solo, matches, scores, loading, error
         )
       ) : (
         <>
-          <p className="lens-summary" role="status" data-testid="lens-summary">
+          <p className="sr-only" role="status" data-testid="lens-summary">
             {t("lens.summary", { n: current.length, from: dateFmt.format(current.at(-1)!.at), to: dateFmt.format(current[0]!.at), w: wins, l: current.length - wins })}{" "}
             {mode === "evolution" &&
               (enough(current.length) && enough(previous.length) ? t("lens.compared", { n: previous.length }) : t("lens.tooFew", { min: MIN_SIDE, now: current.length, before: previous.length }))}
@@ -332,7 +345,9 @@ export default function Lens({ puuid, own, solo, matches, scores, loading, error
             </p>
           )}
           <section className="dbox lens-card lens-overview" aria-label={t("lens.overview")}>
-            <h2>{t("lens.overview")}</h2>
+            <h2 aria-label={t("lens.overview")}>
+              {t("lens.overview")} <Info text={t("lens.axesWhy")} />
+            </h2>
             <div>
               <Radar now={axesNow.values} before={axesBefore?.values ?? null} />
               <dl className="lens-axes">
@@ -344,10 +359,7 @@ export default function Lens({ puuid, own, solo, matches, scores, loading, error
                       <dt>{t(a.label)}</dt>
                       <dd>
                         <strong>{now === null ? "\u2014" : Math.round(now)}</strong>
-                        <small>
-                          {t("lens.over", { n: axesNow.counts[a.key] })}
-                          {before !== null && ` · ${t("lens.before", { value: Math.round(before), n: axesBefore!.counts[a.key] })}`}
-                        </small>
+                        <Basis n={axesNow.counts[a.key]} before={before === null ? null : { value: String(Math.round(before)), n: axesBefore!.counts[a.key] }} />
                       </dd>
                     </div>
                   );
@@ -355,7 +367,6 @@ export default function Lens({ puuid, own, solo, matches, scores, loading, error
               </dl>
               {rows(["winRate", "score", "kda", "kp"])}
             </div>
-            <p className="lens-hint">{t("lens.axesWhy")}</p>
           </section>
           <div className="lens-grid">
             {SECTIONS.map((s) => (

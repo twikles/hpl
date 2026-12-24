@@ -1,3 +1,4 @@
+import Info from "../../page/Info";
 import { tip } from "../../../ui/Tips";
 import type { CSSProperties } from "react";
 import { useMemo, useState, type ReactNode } from "react";
@@ -174,9 +175,10 @@ export default function Dashboard({ profile, catalog, source, meta, onNavigate, 
                   );
                 })}
               </div>
-              {fullChampions && <span>{t("dash.tilesRecent")}</span>}
-              {/* Sans écart sur aucune tuile, le libellé n'annoncerait rien. */}
-              {data.tiles.some((x) => x.delta !== null) && <span aria-hidden="true">{t("dash.vsAverage")}</span>}
+              {/* Sans écart sur aucune tuile, la comparaison à la moyenne n'annoncerait rien. */}
+              {(fullChampions || data.tiles.some((x) => x.delta !== null)) && (
+                <Info text={[fullChampions && t("dash.tilesRecent"), data.tiles.some((x) => x.delta !== null) && t("dash.vsAverage")].filter(Boolean).join(" · ")} />
+              )}
             </div>
             {history.status === "failed" ? (
               <div className="dhero-note">

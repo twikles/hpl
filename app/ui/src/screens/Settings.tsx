@@ -69,13 +69,13 @@ type CardId = "app" | "server" | "accounts" | "help" | "danger" | "import" | "st
 type Draft = Pick<SettingsT, "serverUrl" | "accessKey" | "myRiotId">;
 
 const PAGES = [
-  { id: "general", icon: "sliders", group: "settings.group.hpl", title: "settings.page.general", sub: "settings.page.generalSub", cards: ["app"] },
-  { id: "server", icon: "live", group: "settings.group.hpl", title: "settings.page.server", sub: "settings.page.serverSub", cards: ["server"] },
-  { id: "accounts", icon: "player", group: "settings.group.hpl", title: "settings.page.accounts", sub: "settings.page.accountsSub", cards: ["accounts"] },
-  { id: "help", icon: "search", group: "settings.group.hpl", title: "settings.page.help", sub: "settings.page.helpSub", cards: ["help", "danger"] },
-  { id: "draft", icon: "swords", group: "settings.group.league", title: "settings.page.draft", sub: "settings.page.draftSub", cards: ["import", "stats", "pool", "bans"] },
-  { id: "overlay", icon: "eye", group: "settings.group.league", title: "settings.page.overlay", sub: "settings.page.overlaySub", cards: ["overlay"] },
-  { id: "record", icon: "collection", group: "settings.group.league", title: "settings.page.record", sub: "settings.page.recordSub", cards: ["record"] },
+  { id: "general", icon: "sliders", group: "settings.group.hpl", title: "settings.page.general", cards: ["app"] },
+  { id: "server", icon: "live", group: "settings.group.hpl", title: "settings.page.server", cards: ["server"] },
+  { id: "accounts", icon: "player", group: "settings.group.hpl", title: "settings.page.accounts", cards: ["accounts"] },
+  { id: "help", icon: "search", group: "settings.group.hpl", title: "settings.page.help", cards: ["help", "danger"] },
+  { id: "draft", icon: "swords", group: "settings.group.league", title: "settings.page.draft", cards: ["import", "stats", "pool", "bans"] },
+  { id: "overlay", icon: "eye", group: "settings.group.league", title: "settings.page.overlay", cards: ["overlay"] },
+  { id: "record", icon: "collection", group: "settings.group.league", title: "settings.page.record", cards: ["record"] },
 ] as const;
 
 /** Titre de la carte et nom de la sous-partie dans la navigation. */
@@ -314,7 +314,7 @@ export default function Settings({ state, catalog = null, settingsTarget = null,
   if (!saved) {
     return (
       <main className="page settings" aria-label={t("settings.title")}>
-        <PageHead icon={<Icon name="settings" size={22} />} title={t("settings.title")} subtitle={t("page.settings.sub")} />
+        <PageHead icon={<Icon name="settings" size={22} />} title={t("settings.title")} />
         <EmptyBox pulse={!loadFailed}>
           <p>{loadFailed ? t("settings.loadFailed") : t("settings.loading")}</p>
           {loadFailed && (
@@ -496,7 +496,6 @@ export default function Settings({ state, catalog = null, settingsTarget = null,
       {
         key: "version",
         label: t("settings.version", { version: version || "…" }),
-        help: t("settings.versionHelp"),
         control: (
           <button type="button" className="st-btn" disabled={check === "checking"} aria-busy={check === "checking" || undefined} onClick={onCheck}>
             {t("settings.checkUpdate")}
@@ -596,7 +595,7 @@ export default function Settings({ state, catalog = null, settingsTarget = null,
         ),
         below: report.shown ? <ReportDialog closing={report.closing} onClose={() => setReporting(false)} /> : undefined,
       },
-      toggle("sendErrors", "send-errors", t("settings.sendErrors"), t("settings.sendErrorsHelp")),
+      { ...toggle("sendErrors", "send-errors", t("settings.sendErrors"), t("settings.sendErrorsHelp")), keep: true },
       {
         key: "diagnostic",
         label: t("settings.diagnostic"),
@@ -772,6 +771,7 @@ export default function Settings({ state, catalog = null, settingsTarget = null,
         key: "reset",
         label: t("settings.reset"),
         help: t("settings.resetHelp"),
+        keep: true,
         control: (
           <button ref={resetButton} type="button" className="st-btn danger" onClick={() => setReset("confirm")}>
             {t("settings.resetButton")}
@@ -948,9 +948,14 @@ export default function Settings({ state, catalog = null, settingsTarget = null,
   }));
   const main = cards.map((c) => ({ ...c, rows: needle ? c.rows : c.rows.filter((r) => !r.advanced) })).filter((c) => c.rows.length > 0);
   const advanced = needle ? [] : cards.flatMap((c) => c.rows.filter((r) => r.advanced));
+  /** La carte « Enregistrement » garde son titre : il dit que la fonction est expérimentale. */
+  const lone = (id: CardId) => shownPage.cards.length === 1 && id !== "record";
+
   const card = (c: (typeof main)[number]) => (
     <section key={c.id} id={`st-${c.id}`} className={c.id === "danger" ? "st-card danger" : "st-card"} aria-labelledby={`st-${c.id}-title`}>
-      <h2 id={`st-${c.id}-title`}>{t(CARDS[c.id].title)}</h2>
+      <h2 id={`st-${c.id}-title`} className={!needle && lone(c.id) ? "sr-only" : undefined}>
+        {t(CARDS[c.id].title)}
+      </h2>
       {c.rows.map((row) => (
         <Row {...row} key={row.key} />
       ))}
@@ -969,7 +974,7 @@ export default function Settings({ state, catalog = null, settingsTarget = null,
 
   return (
     <main className="page settings" aria-label={t("settings.title")}>
-      <PageHead icon={<Icon name="settings" size={22} />} title={t("settings.title")} subtitle={t("page.settings.sub")} />
+      <PageHead icon={<Icon name="settings" size={22} />} title={t("settings.title")} />
       <div className="st-layout">
         <nav className="st-nav" aria-label={t("settings.sections")}>
           <input type="search" className="st-input" aria-label={t("settings.search")} placeholder={t("settings.search")} value={query} onChange={(e) => setQuery(e.target.value)} />
@@ -980,7 +985,7 @@ export default function Settings({ state, catalog = null, settingsTarget = null,
                 <Icon name={p.icon} size={16} />
                 {t(p.title)}
               </button>
-              {!needle && page === p.id && (
+              {!needle && page === p.id && p.cards.length > 1 && (
                 <ul>
                   {p.cards.map((c) => (
                     <li key={c}>
@@ -997,7 +1002,6 @@ export default function Settings({ state, catalog = null, settingsTarget = null,
         <div className="st-content">
           <header>
             <h2>{needle ? t("settings.results") : t(shownPage.title)}</h2>
-            <p>{needle ? t("settings.resultsSub", { query: query.trim() }) : t(shownPage.sub)}</p>
             <span className="st-status" role="status">
               {status === "saved" && t("settings.saved")}
               {status === "error" && t("settings.saveFailed")}

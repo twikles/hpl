@@ -1,3 +1,4 @@
+import Info from "../page/Info";
 import type { Catalog } from "../../generated/Catalog";
 import type { ChampionPlayers } from "../../generated/ChampionPlayers";
 import { t } from "../../i18n";
@@ -15,8 +16,9 @@ export default function TopPlayers({ data, catalog, onOpen, onAll }: Props) {
   const found = data && data !== "old" ? data : null;
   return (
     <section className="card cp-players" aria-label={t("otp.top")}>
-      <h2 className="label">{t("otp.top")}</h2>
-      <p className="muted">{t("otp.source")}</p>
+      <h2 className="label" aria-label={t("otp.top")}>
+        {t("otp.top")} <Info text={t("otp.source")} />
+      </h2>
       {!found ? (
         <p className="muted" role="status">
           {data === undefined ? t("common.loading") : data === "old" ? t("otp.oldServer") : t("otp.unavailable")}

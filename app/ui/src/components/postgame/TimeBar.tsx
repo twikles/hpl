@@ -1,4 +1,5 @@
 // La barre de temps : commandes de lecture, moments, courbe d'or et repères.
+import Info from "../page/Info";
 import { tip } from "../../ui/Tips";
 import type { KeyboardEvent } from "react";
 import type { TimelineEvents } from "../../generated/TimelineEvents";
@@ -115,8 +116,8 @@ export default function TimeBar({ gold, end, moments, events, me, atMs, playing,
             </button>
           ))}
         </span>
-        <span className="muted pg-keys" {...tip(t("postgame.keys"))}>
-          {t("postgame.howTo")}
+        <span className="pg-keys">
+          <Info text={`${t("postgame.howTo")} ${t("postgame.keys")}`} />
         </span>
       </div>
       <div className="pg-lane">

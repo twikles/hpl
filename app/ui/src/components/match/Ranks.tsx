@@ -1,4 +1,5 @@
 // Rang ACTUEL des joueurs : Riot ne donne pas celui du jour de la partie.
+import Info from "../page/Info";
 import { tip } from "../../ui/Tips";
 import type { MatchRanks } from "../../generated/MatchRanks";
 import type { RankedEntry } from "../../generated/RankedEntry";
@@ -52,7 +53,7 @@ export function RankNote({ ranks, queueId, players }: { ranks: OnDemand<MatchRan
           : null;
   return (
     <p className="gd-ranknote muted">
-      <span>{t("game.ranks.note", { queue })}</span>
+      <Info text={t("game.ranks.note", { queue })} />
       <span role="status">{problem}</span>
       {!loading && (Boolean(error) || (partial && missing)) && (
         <button type="button" className="chip" onClick={retry}>

@@ -1,5 +1,6 @@
 // Carte d'un joueur d'une partie et mise en page « deux rangées de cinq »,
 // communes à l'écran de chargement et à « En cours » (styles : `.hc` dans theme.css).
+import { tip } from "../../ui/Tips";
 import { useId, type ReactNode } from "react";
 import type { LivePlayerTags } from "../../generated/LivePlayerTags";
 import { plural, t } from "../../i18n";
@@ -50,7 +51,7 @@ function Form({ form }: { form: boolean[] }) {
   const wins = form.filter(Boolean).length;
   return (
     // La plus ancienne à gauche.
-    <div className="hc-form" role="img" aria-label={t(plural(wins) ? "read.form" : "read.formOne", { n: form.length, wins })}>
+    <div className="hc-form" {...tip(t("live.legend"))} role="img" aria-label={t(plural(wins) ? "read.form" : "read.formOne", { n: form.length, wins })}>
       {[...form].reverse().map((win, i) => (
         <span key={i} className={win ? "win" : "loss"} />
       ))}
@@ -113,7 +114,7 @@ export function Versus({ sides }: { sides: Side[] }) {
           </section>
         </div>
       ))}
-      <p className="hc-legend">{t("live.legend")}</p>
+      <p className="sr-only">{t("live.legend")}</p>
     </div>
   );
 }

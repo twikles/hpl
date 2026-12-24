@@ -42,7 +42,7 @@ describe("Tier list ARAM et Flex", () => {
     const table = await aramTable();
     expect(bridge.getModeTierList).toHaveBeenLastCalledWith("aram", null);
     expect(screen.getByText(/4\s200 parties collectées depuis le 14 mai/)).toBeInTheDocument();
-    expect(screen.getByText(SAMPLE)).toBeInTheDocument();
+    expect(screen.getByLabelText(SAMPLE)).toBeInTheDocument();
     expect(screen.queryByRole("group", { name: "Voie" })).not.toBeInTheDocument();
     expect(screen.queryByRole("combobox", { name: /Rang/ })).not.toBeInTheDocument();
     expect(lines(table)).toHaveLength(3);
@@ -133,8 +133,8 @@ describe("Page champion : ARAM", () => {
     const bridge = mk();
     const box = await open(bridge);
     expect(bridge.getModeChampion).toHaveBeenCalledWith("aram", A, null);
-    expect(await within(box).findByText(SAMPLE)).toBeInTheDocument();
-    expect(within(box).getByText(ITEMS)).toBeInTheDocument();
+    expect(await within(box).findByLabelText(SAMPLE)).toBeInTheDocument();
+    expect(within(box).getByLabelText(ITEMS)).toBeInTheDocument();
     expect(box).toHaveTextContent(/4\s200 parties collectées depuis le 14 mai/);
     for (const title of ["Objets finaux", "Rune clé", "Sorts d'invocateur"]) expect(within(box).getByRole("heading", { name: title })).toBeInTheDocument();
     expect(box).toHaveTextContent(/56,5\s%.*260 parties/);
