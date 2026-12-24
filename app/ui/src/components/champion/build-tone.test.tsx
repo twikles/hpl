@@ -15,6 +15,9 @@ describe("couleur d'un build", () => {
     expect(buildTone(0.6, 400, undefined)).toBeNull();
     expect(buildTone(0.55, 400, 0.55)).toBeNull();
     expect(buildTone(0.7, 49, 0.55)).toBeNull();
+    // Même chiffre écrit (55,6 %) : pas de couleur pour un écart qu'on ne lit pas.
+    expect(buildTone(0.5563, 400, 0.556)).toBeNull();
+    expect(buildTone(0.5557, 400, 0.556)).toBeNull();
   });
 });
 

@@ -36,7 +36,9 @@ export type BuildTone = "up" | "down" | null;
  * cette moyenne, à égalité ou sur un petit échantillon.
  */
 export function buildTone(winRate: number, games: number, baseline: number | undefined): BuildTone {
-  if (baseline === undefined || !toned(games) || winRate === baseline) return null;
+  // Comparés tels qu'ils s'écrivent, au dixième de point.
+  const written = (rate: number) => Math.round(rate * 1000);
+  if (baseline === undefined || !toned(games) || written(winRate) === written(baseline)) return null;
   return winRate > baseline ? "up" : "down";
 }
 
