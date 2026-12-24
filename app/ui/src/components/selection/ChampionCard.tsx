@@ -16,11 +16,13 @@ interface Props {
   wide?: boolean;
   /** Détail en infobulle, et lu par les lecteurs d'écran : rien n'est écrit sous le champion. */
   detail: string;
+  /** Une ligne courte sous l'illustration ; son sens complet est dans `detail`. */
+  note?: string;
   onClick(): void;
 }
 
 /** Carte illustrée d'un champion proposé, dans le langage de l'écran des bans. */
-export default function ChampionCard({ championId, name, catalog, head, badge, wide, detail, onClick }: Props) {
+export default function ChampionCard({ championId, name, catalog, head, badge, wide, detail, note, onClick }: Props) {
   return (
     <button type="button" {...tip(detail)} onClick={onClick}>
       <span className="sx-pick-head">{head}</span>
@@ -31,6 +33,11 @@ export default function ChampionCard({ championId, name, catalog, head, badge, w
         {badge && <span className="sx-adv-mine">{badge}</span>}
         <span className="sx-adv-name">{name}</span>
       </span>
+      {note && (
+        <span className="sx-adv-note" aria-hidden="true">
+          {note}
+        </span>
+      )}
       <span className="sr-only">{detail}</span>
     </button>
   );
