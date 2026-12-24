@@ -18,8 +18,9 @@ button[aria-disabled="true"]:active { scale: none; }
 /* Champs : même survol, même focus, même erreur. Le contour transparent reste visible
    en contraste élevé de Windows, où les ombres disparaissent. */
 .text-input, .st-input, .col-search, .tl-search, .sx-search { transition: border-color var(--d-fast) ease-out, box-shadow var(--d-fast) ease-out; }
-.text-input:hover:not(:disabled), .st-input:hover:not(:disabled), .col-search:hover, .sx-search:hover { border-color: var(--muted); }
-.tl-search:hover { border-color: var(--field-line); }
+/* :where : le survol reste plus faible que le focus et l'erreur. */
+.text-input:where(:hover:not(:disabled)), .st-input:where(:hover:not(:disabled)), .col-search:where(:hover), .sx-search:where(:hover) { border-color: var(--muted); }
+.tl-search:where(:hover) { border-color: var(--field-line); }
 .text-input:focus, .st-input:focus, .col-search:focus-within, .tl-search:focus-within, .sx-search:focus-within { border-color: var(--acc); outline: 2px solid transparent; box-shadow: 0 0 0 3px var(--acc-20); }
 .tl-search input:focus-visible { outline: 2px solid transparent; }
 .text-input[aria-invalid="true"], .st-input[aria-invalid="true"] { border-color: var(--rose); }

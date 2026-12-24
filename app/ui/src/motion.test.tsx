@@ -188,7 +188,7 @@ describe("états communs des commandes", () => {
     for (const s of [".text-input", ".st-input", ".col-search", ".tl-search", ".sx-search"]) {
       const focus = s.endsWith("search") ? `${s}:focus-within` : `${s}:focus`;
       expect(bodies(focus), focus).toContain("0 0 0 3px var(--acc-20)");
-      expect(rules.some((r) => r.selectors.some((x) => x.startsWith(`${s}:hover`))), s).toBe(true);
+      expect(rules.some((r) => r.selectors.some((x) => x.startsWith(`${s}:where(:hover`))), `${s} : le survol ne doit pas l'emporter sur le focus ni sur l'erreur`).toBe(true);
     }
     expect(bodies('.text-input[aria-invalid="true"]')).toContain("border-color: var(--rose)");
     expect(bodies('.st-input[aria-invalid="true"]')).toContain("border-color: var(--rose)");
