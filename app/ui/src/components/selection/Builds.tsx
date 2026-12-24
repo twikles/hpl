@@ -1,12 +1,13 @@
 import { tip } from "../../ui/Tips";
 import type { ReactNode } from "react";
-import { count, nameOr, pct, pct0, ROLE_BUTTONS, ROLE_LABEL, toned } from "../../format";
+import { count, nameOr, pct, pct0, ROLE_BUTTONS, ROLE_LABEL } from "../../format";
 import type { AppState } from "../../generated/AppState";
 import type { Catalog } from "../../generated/Catalog";
 import type { Role } from "../../generated/Role";
 import type { Selection } from "../../generated/Selection";
 import { championImage, championName } from "../../profile-format";
 import { t } from "../../i18n";
+import { baselineNote, buildTone, gamesNote, ToneMark } from "../champion/BuildSection";
 import GameIcon from "../GameIcon";
 import RoleIcon from "../tierlist/RoleIcon";
 
@@ -88,17 +89,21 @@ export default function Builds({ state, selection, catalog, counters, versus, pr
         )
       ) : (
         <ul className="sx-list" aria-label={t("draft.builds")}>
-          {builds.map((b, i) => (
+          {builds.map((b, i) => {
+            const tone = buildTone(b.winRate, b.games, stats!.coreBaseline);
+            const note = baselineNote(tone, stats!.coreBaseline);
+            const label = t("draft.buildRow", { title: titleOf(b), items: b.core.map(item).join(", "), winRate: pct(b.winRate), games: count(b.games) });
+            return (
             <li key={titleOf(b)}>
               <button
                 type="button"
                 aria-pressed={picked === i}
-                aria-label={t("draft.buildRow", { title: titleOf(b), items: b.core.map(item).join(", "), winRate: pct(b.winRate), games: count(b.games) })}
+                aria-label={note ? `${label} ${note}` : label}
                 onClick={() => onChoose(i, i)}
               >
                 <span className="sx-row-title">
                   <strong {...tip(titleOf(b))}>{titleOf(b)}</strong>
-                  <small>{t("champpage.games", { n: count(b.games) })}</small>
+                  <small>{gamesNote(b.games)}</small>
                 </span>
                 <span className="sx-row-icons" aria-hidden="true">
                   <span className="sx-keys">
@@ -110,10 +115,14 @@ export default function Builds({ state, selection, catalog, counters, versus, pr
                     <GameIcon key={id} src={labels?.itemIcons?.[id] ?? catalog?.itemIcons?.[id]} fallback={null} />
                   ))}
                 </span>
-                <span className={!toned(b.games) ? "sx-pill" : b.winRate >= 0.5 ? "sx-pill up" : "sx-pill down"}>{pct0(b.winRate)}</span>
+                <span className={tone ? `sx-pill ${tone}` : "sx-pill"} {...tip(note)}>
+                  <ToneMark tone={tone} />
+                  {pct0(b.winRate)}
+                </span>
               </button>
             </li>
-          ))}
+            );
+          })}
         </ul>
       )}
       {pros}

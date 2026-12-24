@@ -55,3 +55,6 @@ tr.is-clickable { cursor: pointer; }
 .collection .col-own { font-size: max(11px, 0.86em); }
 .tl-tabs button, .mu-chips small { font-size: 11px; }
 .tl-sort + .tl-help { margin-left: 0; }
+
+/* Build sous la moyenne de ses parties. */
+.cp-pill.down { background: var(--loss-bg); color: #eca4ac; }
