@@ -64,3 +64,7 @@ html[data-motion="paused"] .ui-toasts, html[data-motion="paused"] .ui-tip { disp
 
 /* Liste déroulante : ouverte vers le haut faute de place (components/Select.tsx). */
 .sel-list[data-side="top"] { top: auto; bottom: calc(100% + 4px); }
+
+/* Entrée des écrans qui n'en avaient pas ; ce qui arrive ensuite ne bouge plus. */
+.page.recap > *, .page.live > *, .page.history.postgame > * { animation: rise var(--d-open) var(--ease) backwards; }
+.body[data-settled] :is(.page.recap, .page.live, .page.history.postgame) > * { animation: none; }

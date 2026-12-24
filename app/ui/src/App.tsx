@@ -24,6 +24,8 @@ import type { AppState } from "./generated/AppState";
 import type { MyRiotId } from "./generated/MyRiotId";
 import type { RiotId } from "./generated/RiotId";
 import { useCatalog, usePlayer } from "./player";
+import Tips from "./ui/Tips";
+import { ToastProvider } from "./ui/Toasts";
 import { startTab } from "./start-tabs";
 import { LADDER_VIEW, TABS, usesCatalog, usesPlayer, type Tab, type TierTab } from "./tabs";
 
@@ -59,7 +61,11 @@ export default function App({ initialTab = "home" }: { initialTab?: Tab }) {
   const activity = useMemo(() => trackBridge(base), [base]);
   return (
     <BridgeContext.Provider value={activity.bridge}>
-      <Shell initialTab={initialTab} activity={activity} />
+      {/* Notifications et info-bulles : fenêtre principale seulement, jamais les fenêtres en jeu. */}
+      <ToastProvider>
+        <Shell initialTab={initialTab} activity={activity} />
+      </ToastProvider>
+      <Tips />
     </BridgeContext.Provider>
   );
 }
