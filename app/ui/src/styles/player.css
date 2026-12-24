@@ -41,7 +41,7 @@ button.pg-name { padding-block: 1.5px; margin-block: -1.5px; }
 .dashboard .dpodium span:not(.dnoimg), .dashboard .dpodium strong, .dashboard .dmoment-res, .dashboard .dmoment-time,
 .dashboard .dmoment-text small, .dashboard .dbox-more, .dashboard .dovl-text button, .dashboard .dspot-watch,
 .dashboard .dminis button { font-size: max(11px, 0.86em); }
-.dashboard .dmatch-kda strong, .dashboard .dscore strong, .dashboard .dlanes strong, .dashboard .dbox h2 { font-size: max(11px, 0.93em); }
+.dashboard .dmatch-kda strong, .dashboard .dscore strong, .dashboard .dlanes strong, .dashboard .dbox:not(.dhero, .drank) h2 { font-size: max(11px, 0.93em); }
 .dashboard .dmatch-kda small, .dashboard .droles > span, .dashboard .dpodium small, .dashboard .dsmall { font-size: max(11px, 0.79em); }
 .dashboard .dhero-region, .dashboard .dhero-level { font-size: max(11px, 0.72em); }
 .dashboard .dtile-delta .arrow, .dashboard .dspot-who strong { font-size: max(11px, 1em); }
