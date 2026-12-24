@@ -30,6 +30,7 @@ fn tierlist() -> TierListResponse {
     TierListResponse {
         patch: "26.10".into(),
         previous_patch: Some("26.9".into()),
+        latest_patch: Some("26.11".into()),
         role: None,
         bracket: Bracket::Gold,
         bracket_max: None,
@@ -832,4 +833,13 @@ async fn the_tier_list_asks_for_the_s_plus_grade() {
         .tierlist(None, None, None, None, false, None)
         .await
         .unwrap();
+}
+
+/// A server from before `latestPatch` is still understood.
+#[test]
+fn a_tier_list_without_the_latest_patch_is_read() {
+    let mut old = serde_json::to_value(tierlist()).unwrap();
+    old.as_object_mut().unwrap().remove("latestPatch");
+    let read: TierListResponse = serde_json::from_value(old).unwrap();
+    assert_eq!(read.latest_patch, None);
 }

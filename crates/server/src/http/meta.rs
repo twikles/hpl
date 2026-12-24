@@ -415,6 +415,7 @@ async fn tierlist(
                 matches: figures.matches,
                 patch: String::new(),
                 previous_patch: None,
+                latest_patch: None,
                 role,
                 bracket: range.min,
                 bracket_max: range.max,
@@ -423,6 +424,7 @@ async fn tierlist(
             }));
         }
         let known = known_patches(&repo)?;
+        let latest = Some(latest_of(current.clone(), &known)).filter(|p| !p.is_empty());
         let Served {
             patch,
             cur,
@@ -438,6 +440,7 @@ async fn tierlist(
             matches: cur.matches,
             patch,
             previous_patch: previous,
+            latest_patch: latest,
             role,
             bracket: range.min,
             bracket_max: range.max,

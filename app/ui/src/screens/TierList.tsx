@@ -69,7 +69,7 @@ export default function TierList({ state, catalog, onSettings, onChampion, tierT
     const show = (data: TierListResponse) => {
       setKnown((k) => {
         // Sur une période, `patch` est vide.
-        const all = new Set([...k, data.patch, data.previousPatch ?? ""].filter(Boolean));
+        const all = new Set([...k, data.patch, data.previousPatch ?? "", data.latestPatch ?? ""].filter(Boolean));
         return [...all].sort((a, b) => cmpPatch(b, a));
       });
       setLoad({ status: "ready", data, asked: days, key: wanted });
