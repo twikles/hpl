@@ -61,6 +61,68 @@ pub(super) fn previous_of(patch: &str, known: &[String]) -> Option<String> {
         .cloned()
 }
 
+/// `current` when stored, else the newest stored patch.
+fn latest_of(current: Option<String>, known: &[String]) -> String {
+    match current {
+        Some(c) if known.contains(&c) => c,
+        _ => known.first().cloned().unwrap_or_default(),
+    }
+}
+
+/// A new patch is thin while it gives fewer than half the entries of the one
+/// before.
+fn is_thin(now: usize, before: usize) -> bool {
+    now * 2 < before
+}
+
+/// The figures of a patch and of the one before it: what an answer describes.
+struct Served {
+    patch: String,
+    cur: PatchFigures,
+    previous: Option<String>,
+    prev: Option<PatchFigures>,
+}
+
+fn figures_at(
+    repo: &Repo,
+    patch: String,
+    known: &[String],
+    range: TierRange,
+) -> Result<Served, ApiError> {
+    let previous = previous_of(&patch, known);
+    let cur = repo.patch_figures(&patch, range, None)?;
+    let prev = match &previous {
+        Some(p) => Some(repo.patch_figures(p, range, None)?),
+        None => None,
+    };
+    Ok(Served {
+        patch,
+        cur,
+        previous,
+        prev,
+    })
+}
+
+/// When no patch is asked: the latest one, or the one before while it is thin.
+/// Counted on the whole ranked list, so that every role, the tier list and the
+/// home screen answer from the same patch.
+fn latest_figures(
+    repo: &Repo,
+    current: Option<String>,
+    known: &[String],
+    range: TierRange,
+    min_games: u32,
+) -> Result<Served, ApiError> {
+    let served = figures_at(repo, latest_of(current, known), known, range)?;
+    let entries = |f: &PatchFigures| compute(f, None, min_games).len();
+    match (&served.previous, &served.prev) {
+        (Some(patch), Some(prev)) if is_thin(entries(&served.cur), entries(prev)) => {
+            figures_at(repo, patch.clone(), known, range)
+        }
+        _ => Ok(served),
+    }
+}
+
 /// `tier=` (default DIAMOND, like `/v1/stats`) and `max=` (default unbounded).
 pub(super) fn parse_range(q: &HashMap<String, String>) -> Result<TierRange, Response> {
     let bad = || ApiError::BadRequest.into_response();
@@ -120,39 +182,50 @@ async fn duo(
     let min_games = u64::from(deps.cfg.min_games);
     let compute = move || {
         let known = known_patches(&repo)?;
-        let patch = match wanted.or(current) {
-            Some(p) if known.contains(&p) => p,
-            _ => known.first().cloned().unwrap_or_default(),
-        };
-        // Win rate of each champion in its role, to measure what the pair adds.
-        let alone = |role| -> Result<HashMap<u32, f64>, ApiError> {
-            Ok(repo
-                .patch_figures(&patch, range, Some(role))?
-                .picks
-                .iter()
-                .filter(|c| c.games >= min_games.min(c.games.max(1)))
-                .map(|c| (c.champion_id, c.wins as f64 / c.games.max(1) as f64))
-                .collect())
-        };
-        let (a, b) = (alone(first)?, alone(second)?);
-        let mut pairs: Vec<DuoPair> = repo
-            .duo_counts(&patch, first, second, range)?
-            .into_iter()
-            .filter(|p| p.games >= crate::matchups::MIN_PAIR_GAMES)
-            .filter(|p| only.is_empty() || only.contains(&(p.first, p.second)))
-            .filter_map(|p| {
-                let win_rate = p.wins as f64 / p.games as f64;
-                let base = (a.get(&p.first)? + b.get(&p.second)?) / 2.0;
-                Some(DuoPair {
-                    first: p.first,
-                    second: p.second,
-                    games: u32::try_from(p.games).unwrap_or(u32::MAX),
-                    win_rate,
-                    synergy: win_rate - base,
+        // Every pair of a patch, the best first.
+        let pairs_of = |patch: &str| -> Result<Vec<DuoPair>, ApiError> {
+            // Win rate of each champion in its role, to measure what the pair adds.
+            let alone = |role| -> Result<HashMap<u32, f64>, ApiError> {
+                Ok(repo
+                    .patch_figures(patch, range, Some(role))?
+                    .picks
+                    .iter()
+                    .filter(|c| c.games >= min_games.min(c.games.max(1)))
+                    .map(|c| (c.champion_id, c.wins as f64 / c.games.max(1) as f64))
+                    .collect())
+            };
+            let (a, b) = (alone(first)?, alone(second)?);
+            let mut pairs: Vec<DuoPair> = repo
+                .duo_counts(patch, first, second, range)?
+                .into_iter()
+                .filter(|p| p.games >= crate::matchups::MIN_PAIR_GAMES)
+                .filter_map(|p| {
+                    let win_rate = p.wins as f64 / p.games as f64;
+                    let base = (a.get(&p.first)? + b.get(&p.second)?) / 2.0;
+                    Some(DuoPair {
+                        first: p.first,
+                        second: p.second,
+                        games: u32::try_from(p.games).unwrap_or(u32::MAX),
+                        win_rate,
+                        synergy: win_rate - base,
+                    })
                 })
-            })
-            .collect();
-        sort_duos(&mut pairs);
+                .collect();
+            sort_duos(&mut pairs);
+            Ok(pairs)
+        };
+        let asked = wanted.filter(|p| known.contains(p));
+        let pinned = asked.is_some();
+        let mut patch = asked.unwrap_or_else(|| latest_of(current, &known));
+        let mut pairs = pairs_of(&patch)?;
+        if let Some(previous) = previous_of(&patch, &known).filter(|_| !pinned) {
+            let older = pairs_of(&previous)?;
+            if is_thin(pairs.len(), older.len()) {
+                (patch, pairs) = (previous, older);
+            }
+        }
+        // After the choice of the patch, which counts them all.
+        pairs.retain(|p| only.is_empty() || only.contains(&(p.first, p.second)));
         pairs.truncate(DUO_MAX);
         Ok::<_, ApiError>(Some(DuoResponse {
             patch,
@@ -350,22 +423,15 @@ async fn tierlist(
             }));
         }
         let known = known_patches(&repo)?;
-        let patch = match wanted {
-            Some(p) if known.contains(&p) => p,
+        let Served {
+            patch,
+            cur,
+            previous,
+            prev,
+        } = match wanted {
+            Some(p) if known.contains(&p) => figures_at(&repo, p, &known, range)?,
             Some(_) => return Ok(None),
-            None => match current {
-                Some(c) if known.contains(&c) => c,
-                _ => match known.first() {
-                    Some(p) => p.clone(),
-                    None => String::new(),
-                },
-            },
-        };
-        let previous = previous_of(&patch, &known);
-        let cur = repo.patch_figures(&patch, range, None)?;
-        let prev = match &previous {
-            Some(p) => Some(repo.patch_figures(p, range, None)?),
-            None => None,
+            None => latest_figures(&repo, current, &known, range, min_games)?,
         };
         Ok::<_, ApiError>(Some(TierListResponse {
             entries: entries(&cur, prev.as_ref()),
@@ -436,16 +502,12 @@ async fn home(
     let min_games = deps.cfg.min_games;
     let compute = move || {
         let known = known_patches(&repo)?;
-        let patch = match current {
-            Some(c) if known.contains(&c) => c,
-            _ => known.first().cloned().unwrap_or_default(),
-        };
-        let previous = previous_of(&patch, &known);
-        let cur = repo.patch_figures(&patch, range, None)?;
-        let prev = match &previous {
-            Some(p) => Some(repo.patch_figures(p, range, None)?),
-            None => None,
-        };
+        let Served {
+            patch,
+            cur,
+            previous,
+            prev,
+        } = latest_figures(&repo, current, &known, range, min_games)?;
         Ok::<_, ApiError>(Some(HomeCached {
             meta: crate::home::build(&cur, prev.as_ref(), min_games),
             matches: cur.matches,
