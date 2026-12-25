@@ -13,7 +13,7 @@ type Props = {
   onClose(): void;
   /** `false` : un clic sur le voile ne ferme pas (saisie ou guide à ne pas perdre). */
   dismissOnVeil?: boolean;
-  initialFocus?: RefObject<HTMLElement>;
+  initialFocus?: RefObject<HTMLElement | null>;
   className?: string;
   veilClassName?: string;
   onKeyDown?(e: KeyboardEvent): void;

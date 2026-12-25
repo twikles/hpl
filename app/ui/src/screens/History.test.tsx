@@ -334,6 +334,8 @@ describe("Historique : la suite arrive en défilant", () => {
     await openHistory(bridge);
     await screen.findAllByText("Victoire");
     for (let loaded = 40; loaded <= 100; loaded += 20) {
+      // L'observateur est reposé après le rendu de la page précédente.
+      await vi.waitFor(() => expect(seen).toHaveLength(1));
       scroll();
       await vi.waitFor(() => expect(rows()).toHaveLength(loaded));
     }

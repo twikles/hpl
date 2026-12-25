@@ -3,7 +3,7 @@ import { isAbove, isTop, pushLayer, type Layer } from "./layers";
 
 /** Ferme un menu ou un panneau au clic dehors et à Échap. Échap rend le focus à
  *  `refs[0]` (le bouton qui l'a ouvert) ; le clic dehors le laisse où l'on a cliqué. */
-export function useDismiss(open: boolean, refs: readonly RefObject<HTMLElement>[], onClose: () => void): void {
+export function useDismiss(open: boolean, refs: readonly RefObject<HTMLElement | null>[], onClose: () => void): void {
   const latest = useRef({ refs, onClose });
   latest.current = { refs, onClose };
   useEffect(() => {

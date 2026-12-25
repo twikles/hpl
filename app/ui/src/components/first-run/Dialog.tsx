@@ -5,7 +5,7 @@ import { animated, CLOSE_MS } from "../../ui/presence";
 /** Ces fenêtres sont retirées par leur parent : la sortie se joue avant de le prévenir. */
 export function useLeave() {
   const [closing, setClosing] = useState(false);
-  const timer = useRef<ReturnType<typeof setTimeout>>();
+  const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
   useEffect(() => () => clearTimeout(timer.current), []);
   const leave = (done: () => void) => {
     if (!animated()) return done();

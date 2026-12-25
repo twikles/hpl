@@ -145,7 +145,7 @@ export default function Champions({ catalog, bracket, bracketMax, picks, onPicks
           const role = roleOf(pick);
           return (
             <div key={i} className="card cmp-pick">
-              <button ref={(el) => (faces.current[i] = el)} type="button" className="cmp-face" aria-label={t("compare.champion.button", { slot: SLOTS[i]!, name: pick ? names[i]! : t("compare.champion.none") })} onClick={() => setPicking(i as 0 | 1)}>
+              <button ref={(el) => { faces.current[i] = el; }} type="button" className="cmp-face" aria-label={t("compare.champion.button", { slot: SLOTS[i]!, name: pick ? names[i]! : t("compare.champion.none") })} onClick={() => setPicking(i as 0 | 1)}>
                 <span aria-hidden="true">{pick ? <GameIcon src={championImage(catalog, pick.id, "")} fallback={initials(names[i]!)} /> : "+"}</span>
                 <strong>{names[i]}</strong>
               </button>

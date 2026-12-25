@@ -1,17 +1,27 @@
+# Une fois par mois, au plus une demande groupée par écosystème (versions
+# majeures comprises), toujours vers `dev`.
 version: 2
 updates:
   - package-ecosystem: cargo
     directory: /
     target-branch: dev
-    schedule: { interval: weekly }
-    groups: { rust: { patterns: ["*"], update-types: [minor, patch] } }
+    schedule: { interval: monthly }
+    open-pull-requests-limit: 2
+    groups:
+      rust: { patterns: ["*"] }
+
   - package-ecosystem: npm
     directory: /app/ui
     target-branch: dev
-    schedule: { interval: weekly }
-    groups: { ui: { patterns: ["*"], update-types: [minor, patch] } }
+    schedule: { interval: monthly }
+    open-pull-requests-limit: 2
+    groups:
+      ui: { patterns: ["*"] }
+
   - package-ecosystem: github-actions
     directory: /
     target-branch: dev
-    schedule: { interval: weekly }
-    groups: { actions: { patterns: ["*"] } }
+    schedule: { interval: monthly }
+    open-pull-requests-limit: 2
+    groups:
+      actions: { patterns: ["*"] }
