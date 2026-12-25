@@ -62,17 +62,17 @@ describe("Tier list", () => {
   it("trie par colonne, puis inverse au second clic", async () => {
     const bridge = mk();
     const table = await open(bridge);
-    await userEvent.click(within(table).getByRole("button", { name: /Victoires/ }));
+    await userEvent.click(within(table).getByRole("button", { name: /Winrate/ }));
     const desc = names(screen.getByRole("table"));
-    expect(screen.getByRole("columnheader", { name: /Victoires/ })).toHaveAttribute("aria-sort", "descending");
-    await userEvent.click(within(screen.getByRole("table")).getByRole("button", { name: /Victoires/ }));
+    expect(screen.getByRole("columnheader", { name: /Winrate/ })).toHaveAttribute("aria-sort", "descending");
+    await userEvent.click(within(screen.getByRole("table")).getByRole("button", { name: /Winrate/ }));
     expect(names(screen.getByRole("table"))).toEqual([...desc].reverse());
   });
 
   it("montre l'écart au patch précédent seulement s'il existe", async () => {
     const bridge = mk();
     await open(bridge);
-    expect(screen.getAllByText(/pt$/).length).toBeGreaterThan(0);
+    expect(document.querySelectorAll(".tl-delta").length).toBeGreaterThan(0);
     bridge.getTierlist.mockResolvedValue(
       sampleTierlist({
         previousPatch: null,
@@ -81,7 +81,7 @@ describe("Tier list", () => {
     );
     choose(screen.getByLabelText("Tranche"), "GOLD");
     await screen.findByText(/Pas de patch précédent/);
-    expect(screen.queryByText(/pt$/)).not.toBeInTheDocument();
+    expect(document.querySelector(".tl-delta")).toBeNull();
   });
 
   it("change de tranche et de patch en relançant la requête", async () => {
@@ -115,7 +115,7 @@ describe("Tier list", () => {
   it("colonnes de la référence : rang, champion, voie, tier, winrate, pickrate, parties", async () => {
     const table = await open(mk());
     const heads = within(table).getAllByRole("columnheader").map((h) => h.textContent!.replace(/[▲▼?]/g, "").trim());
-    expect(heads).toEqual(["Rang", "Champion", "Voie", "Tier", "Victoires", "Jeu", "Parties"]);
+    expect(heads).toEqual(["Rang", "Champion", "Voie", "Tier", "Winrate", "Pickrate", "Parties"]);
   });
 
   it("un clic sur la ligne ouvre la page du champion", async () => {
@@ -152,7 +152,7 @@ describe("Tier list", () => {
       sampleTierlist({ entries: sampleTierlist().entries.map((e) => ({ ...e, winRateDelta: 0 })) }),
     );
     await open(bridge);
-    expect(screen.queryByText(/pt$/)).not.toBeInTheDocument();
+    expect(document.querySelector(".tl-delta")).toBeNull();
   });
 
   it("réponse tardive d'une ancienne tranche ignorée", async () => {
@@ -167,13 +167,6 @@ describe("Tier list", () => {
     late(sampleTierlist({ matches: 2222, bracket: "GOLD" }));
     await new Promise((r) => setTimeout(r, 20));
     expect(screen.queryByText(/2\s?222 parties/)).not.toBeInTheDocument();
-  });
-
-  it("base peu remplie : message explicite", async () => {
-    const bridge = mk();
-    bridge.getTierlist.mockResolvedValue(sampleTierlist({ matches: 400 }));
-    await open(bridge);
-    expect(screen.getByText(/encore 600 parties à analyser/)).toBeInTheDocument();
   });
 
   it("aucune entrée : état vide", async () => {
@@ -211,6 +204,68 @@ describe("tier list ouverte directement", () => {
       </BridgeContext.Provider>,
     );
     expect((await screen.findAllByRole("button", { name: "Ouvrir la page de Ahri" })).length).toBeGreaterThan(0);
+  });
+});
+
+describe("tier list : uniquement ce que montre la référence", () => {
+  it("onglets Classé et Duo seulement", async () => {
+    await open(mk());
+    expect(screen.getAllByRole("tab").map((b) => b.textContent)).toEqual(["Classé", "Duo"]);
+  });
+
+  it("ni période ni bandeau sur la taille de l'échantillon", async () => {
+    const bridge = mk();
+    bridge.getTierlist.mockResolvedValue(sampleTierlist({ matches: 400 }));
+    await open(bridge);
+    expect(screen.queryByRole("group", { name: "Période" })).not.toBeInTheDocument();
+    expect(screen.queryByText(/à analyser/)).not.toBeInTheDocument();
+    expect(document.querySelector(".page-warn")).toBeNull();
+  });
+
+  it("triée par tier à l'ouverture : la flèche est sur la colonne Tier", async () => {
+    const table = await open(mk());
+    expect(within(table).getByRole("columnheader", { name: /Tier/ })).toHaveAttribute("aria-sort", "descending");
+    expect(within(table).getByRole("columnheader", { name: /Rang/ })).toHaveAttribute("aria-sort", "none");
+    expect(within(table).getAllByRole("row")[1]!.querySelector(".c-rank")).toHaveTextContent("1");
+  });
+
+  it("la part de voie donnée par le serveur l'emporte sur celle calculée à l'écran", async () => {
+    const bridge = mk();
+    const entries = sampleTierlist().entries.map((e) => ({ ...e, laneShare: 0.834 }));
+    bridge.getTierlist.mockResolvedValue(sampleTierlist({ entries }));
+    const table = await open(bridge);
+    expect(within(table).getAllByRole("row")[1]!.querySelector(".c-lane")).toHaveTextContent(/83,4\s%/);
+  });
+
+  it("évolution en pourcentage signé, colorée à partir d'un demi-point", async () => {
+    const bridge = mk();
+    const [a, , c, d] = sampleTierlist().entries;
+    bridge.getTierlist.mockResolvedValue(sampleTierlist({ entries: [{ ...a!, winRateDelta: 0.007 }, { ...c!, winRateDelta: -0.001 }, { ...d!, winRateDelta: -0.02 }] }));
+    const table = await open(bridge);
+    const deltas = [...table.querySelectorAll(".tl-delta")];
+    expect(deltas.map((e) => e.textContent!.replace(/\s+/g, " ").trim())).toEqual(["en hausse de +0,7 %", "en baisse de \u22120,1 %", "en baisse de \u22122,0 %"]);
+    expect(deltas.map((e) => e.className)).toEqual(["tl-delta up", "tl-delta", "tl-delta down"]);
+  });
+
+  it("filtres séparés en groupes : voies, rang et patch, hors-méta, recherche", async () => {
+    await open(mk());
+    const bar = screen.getByRole("region", { name: "Filtres de la tier list" });
+    expect([...bar.children].map((e) => e.className)).toEqual(["tl-roles", "tl-sep", "tl-select", "tl-select short", "tl-sep", "tl-switch", "tl-search"]);
+  });
+});
+
+describe("tier list : aucun « ? », l'explication est sur le libellé", () => {
+  it("tier et hors-méta s'expliquent au survol de leur nom", async () => {
+    const table = await open(mk());
+    const main = screen.getByRole("main");
+    expect(main.querySelector(".tl-help")).toBeNull();
+    expect(main.textContent).not.toContain("?");
+    const tier = within(table).getByRole("button", { name: /^Tier/ });
+    expect(tier.getAttribute("data-tip")).toMatch(/note HPL/);
+    expect(tier).toHaveAttribute("aria-description", tier.getAttribute("data-tip")!);
+    const off = screen.getByRole("switch", { name: "Hors-méta" });
+    expect(off.closest("label")!.getAttribute("data-tip")).toMatch(/Hors-méta ajoute/);
+    expect(off).toHaveAttribute("aria-description", off.closest("label")!.getAttribute("data-tip")!);
   });
 });
 

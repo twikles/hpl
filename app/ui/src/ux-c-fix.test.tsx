@@ -7,7 +7,7 @@ import App from "./App";
 import { BridgeContext } from "./bridge";
 import Otps from "./components/ladder/Otps";
 import RoleFilter from "./components/page/RoleFilter";
-import { sampleChampionPlayers, sampleDuo, sampleLadder, sampleModeTierList, sampleState, sampleStudio, sampleTierlist } from "./fixtures";
+import { sampleChampionPlayers, sampleDuo, sampleLadder, sampleState, sampleStudio, sampleTierlist } from "./fixtures";
 import { t } from "./i18n";
 import css from "./styles/meta.css?raw";
 import { fakeBridge, type FakeBridge } from "./testing";
@@ -66,7 +66,7 @@ describe("pendant la nouvelle demande, pas le « vide » de l'ancienne", () => {
     await open(bridge, /Tier list/);
     await screen.findByText(t("tierlist.empty"));
     bridge.getTierlist.mockImplementation(never);
-    await userEvent.click(screen.getByRole("button", { name: "7 j" }));
+    await userEvent.click(screen.getByRole("switch", { name: t("tierlist.offMeta") }));
     expect(screen.queryByText(t("tierlist.empty"))).not.toBeInTheDocument();
   });
 
@@ -95,17 +95,6 @@ describe("pendant la nouvelle demande, pas le « vide » de l'ancienne", () => {
     expect(screen.queryByText(pending)).not.toBeInTheDocument();
     expect(screen.queryByText(/collecte en cours/i)).not.toBeInTheDocument();
     expect(screen.getByText(t("common.loading"))).toBeInTheDocument();
-  });
-
-  it("Flex par voie", async () => {
-    const bridge = mk();
-    bridge.getModeTierList.mockResolvedValueOnce(sampleModeTierList({ mode: "flex", champions: [] })).mockImplementation(never);
-    await open(bridge, /Tier list/);
-    await userEvent.click(await screen.findByRole("tab", { name: "Flex" }));
-    const pending = /collecte en cours/;
-    await screen.findByText(pending);
-    await userEvent.click(within(screen.getByRole("group", { name: t("tierlist.roles") })).getByRole("button", { name: "Jungle" }));
-    expect(screen.queryByText(pending)).not.toBeInTheDocument();
   });
 
   it("Studio : changement de voie", async () => {

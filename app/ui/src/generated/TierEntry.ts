@@ -27,4 +27,9 @@ pickRateDelta: number | null,
 /**
  * Couple champion/rôle trop peu joué pour le classement, ajouté à la demande.
  */
-offMeta: boolean, };
+offMeta: boolean, 
+/**
+ * Parties du champion jouées sur cette voie / ses parties, toutes voies
+ * comprises ; `null` d'un ancien serveur.
+ */
+laneShare?: number | null, };

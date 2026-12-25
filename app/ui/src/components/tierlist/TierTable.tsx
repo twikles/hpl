@@ -8,7 +8,6 @@ import { t, type TKey } from "../../i18n";
 import { championImage } from "../../profile-format";
 import Grade from "../page/Grade";
 import RoleIcon from "./RoleIcon";
-import { deltaPoints } from "../home/format";
 import { firstDir, type Row, type SortDir, type SortKey } from "./format";
 
 /** `key: null` : colonne non triable. */
@@ -34,12 +33,13 @@ interface Props {
   busy?: boolean;
 }
 
+/** Écart avec le patch précédent ; sous un demi-point, il reste gris. */
 function Delta({ value, games }: { value: number | null | undefined; games: number }) {
   if (value == null || value === 0) return null;
   const up = value > 0;
   return (
-    <span className={toned(games) ? `tl-delta ${up ? "up" : "down"}` : "tl-delta"}>
-      <span className="sr-only">{up ? t("tierlist.up") : t("tierlist.down")}</span> {deltaPoints(value)}
+    <span className={toned(games) && Math.abs(value) >= 0.005 ? `tl-delta ${up ? "up" : "down"}` : "tl-delta"}>
+      <span className="sr-only">{up ? t("tierlist.up") : t("tierlist.down")}</span> {(up ? "+" : "\u2212") + pct(Math.abs(value))}
     </span>
   );
 }
@@ -63,15 +63,10 @@ export default function TierTable({ rows, catalog, sort, onSort, hasPrevious, on
               const active = sort.key === key;
               return (
                 <th key={key} scope="col" className={c.cls} aria-sort={active ? (sort.dir === "asc" ? "ascending" : "descending") : "none"}>
-                  <button type="button" className="tl-sort" onClick={() => onSort(key, active ? (sort.dir === "asc" ? "desc" : "asc") : firstDir(key))}>
+                  <button type="button" className="tl-sort" {...tip(c.help && t(c.help))} aria-description={c.help && t(c.help)} onClick={() => onSort(key, active ? (sort.dir === "asc" ? "desc" : "asc") : firstDir(key))}>
                     {t(c.label)}
                     <SortMark dir={active ? sort.dir : firstDir(key)} />
                   </button>
-                  {c.help && (
-                    <span className="tl-help" {...tip(t(c.help))} aria-label={t(c.help)} role="img" tabIndex={0}>
-                      ?
-                    </span>
-                  )}
                 </th>
               );
             })}
