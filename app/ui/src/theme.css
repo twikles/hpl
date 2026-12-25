@@ -3489,3 +3489,43 @@ button.pg-name:hover { text-decoration: underline; }
 /* Radar : les deux noms du bas partent chacun de leur côté. */
 .sx-radar text:nth-of-type(3) { text-anchor: start; }
 .sx-radar text:nth-of-type(4) { text-anchor: end; }
+
+/* ---- Tier list : barre, colonnes et densité de la référence, en em de `--ui-size`
+   (10,5 px à 1280, 14 px à 1920) : en-tête sur 104em, tableau sur 81em. ---- */
+.app .body > main.page.tierlist { font-size: var(--ui-size); }
+.app .page.tierlist > * { max-width: 104em; }
+.app .page.tierlist > .tl-box, .app .page.tierlist > .tl-bar { max-width: 81em; }
+.app .page.tierlist .tl-tabs button { min-width: 6.9em; height: max(24px, 2.3em); }
+.app .page.tierlist > .tl-bar { min-height: 0; gap: 0.6em; padding-inline: 1em; }
+.app .page.tierlist .tl-sep { width: 1px; height: 1.7em; background: var(--line2); }
+.app .page.tierlist .tl-roles button { width: max(24px, 2.4em); height: max(24px, 2.3em); }
+.app .page.tierlist .tl-roles img.role-pos { width: 1.35em; height: 1.35em; }
+.app .page.tierlist .tl-select, .app .page.tierlist .tl-search { height: max(26px, 2.5em); }
+.app .page.tierlist .tl-select .sel-button { min-height: max(24px, 2.3em); font-size: max(10px, 0.95em); font-weight: 700; text-transform: uppercase; }
+.app .page.tierlist .tl-switch { font-size: max(10px, 0.95em); font-weight: 700; text-transform: uppercase; }
+.app .page.tierlist .tl-search { width: 19em; }
+
+.app .page.tierlist > .sr-only { width: 1px; }
+.app .page.tierlist .tl-box .tl-table:not(.duo) { font-size: 1em; }
+.app .page.tierlist .tl-box .tl-table:not(.duo) thead th { height: max(28px, calc(var(--ui-size) * 2.7)); font-size: max(10px, 0.93em); }
+.app .page.tierlist .tl-box .tl-table:not(.duo) tbody :is(th, td) { height: max(36px, calc(var(--ui-size) * 3.5)); font-size: max(11px, 1.1em); }
+.app .page.tierlist .tl-table:not(.duo) .c-rank { width: 12.4%; padding: 0; }
+.app .page.tierlist .tl-table:not(.duo) .c-champ { width: 25.1%; padding: 0; }
+.app .page.tierlist .tl-table:not(.duo) .c-lane { width: 12.5%; }
+.app .page.tierlist .tl-table:not(.duo) :is(.c-grade, .c-wr, .c-pick) { width: 12.4%; }
+.app .page.tierlist .tl-table:not(.duo) .c-games { width: 12.8%; padding: 0; }
+.app .page.tierlist .tl-table:not(.duo) tbody .c-rank { color: var(--muted); }
+.app .page.tierlist .tl-table:not(.duo) tbody td.c-pick { font-weight: 700; }
+.app .page.tierlist .tl-table:not(.duo) .c-champ :is(img, .tl-noimg) { width: calc(var(--ui-size) * 4.6); height: calc(var(--ui-size) * 2.6); margin-right: calc(var(--ui-size) * 0.9); }
+.app .page.tierlist .tl-table:not(.duo) .tl-open { font-size: max(13px, 1.15em); }
+.app .page.tierlist .tl-table:not(.duo) .tl-lane img.role-pos { width: max(14px, 1.3em); height: max(14px, 1.3em); }
+.app .page.tierlist .tl-table:not(.duo) .tl-lane small { font-size: 1em; line-height: 1.1; }
+.app .page.tierlist .tl-table:not(.duo) .tl-grade { width: 1.6em; height: 1.7em; font-size: max(15px, 1.3em); }
+.app .page.tierlist .tl-table:not(.duo) .tl-wr { font-size: max(12px, 1.05em); line-height: 1.15; }
+.app .page.tierlist .tl-table:not(.duo) .tl-delta { font-size: 1em; line-height: 1.15; color: var(--muted); }
+.app .page.tierlist .tl-table:not(.duo) .tl-delta.up { color: #b6f698; }
+.app .page.tierlist .tl-table:not(.duo) .tl-delta.down { color: var(--bad); }
+.app .page.tierlist .tl-table:not(.duo) .c-champ .tl-open { vertical-align: middle; }
+/* Le libellé reste au centre de sa colonne : la flèche du tri sort du flux. */
+.app .page.tierlist .tl-table:not(.duo) thead .tl-sort { position: relative; }
+.app .page.tierlist .tl-table:not(.duo) thead .sort-mark { position: absolute; top: 50%; left: 100%; margin-left: 3px; transform: translateY(-50%); }

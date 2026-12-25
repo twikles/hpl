@@ -5,7 +5,7 @@ import App from "./App";
 import { BridgeContext } from "./bridge";
 import { sampleState, sampleTierlist } from "./fixtures";
 import type { TierListResponse } from "./generated/TierListResponse";
-import { fakeBridge, type FakeBridge } from "./testing";
+import { fakeBridge, type FakeBridge, choose } from "./testing";
 
 beforeEach(() => {
   localStorage.clear();
@@ -24,15 +24,14 @@ async function open(bridge: FakeBridge, tab?: RegExp) {
 }
 
 describe("tableaux", () => {
-  it("un clic sur une cellule ouvre le champion, une fois ; l'aide de l'en-tête n'ouvre rien", async () => {
+  it("un clic sur une cellule ouvre le champion, une fois ; l'en-tête n'ouvre rien", async () => {
     const bridge = mk();
     await open(bridge, /Tier list/);
     const table = await screen.findByRole("table");
-    const row = within(table).getAllByRole("row")[1]!;
-    expect(row).toHaveClass("is-clickable");
-    await userEvent.click(within(table).getAllByRole("img", { name: /.+/ })[0]!);
+    expect(within(table).getAllByRole("row")[1]).toHaveClass("is-clickable");
+    await userEvent.click(within(table).getByRole("button", { name: /^Tier/ }));
     expect(screen.getByRole("table")).toBeInTheDocument();
-    await userEvent.click(row.querySelector(".c-games")!);
+    await userEvent.click(within(table).getAllByRole("row")[1]!.querySelector(".c-games")!);
     await waitFor(() => expect(bridge.getChampionStats).toHaveBeenCalledTimes(1));
   });
 
@@ -79,13 +78,13 @@ describe("changement de filtre", () => {
     await open(bridge, /Tier list/);
     await screen.findByRole("table");
     bridge.getTierlist.mockImplementation(() => new Promise((r) => answers.push(r)));
-    await userEvent.click(screen.getByRole("button", { name: "7 j" }));
+    choose(screen.getByLabelText("Tranche"), "GOLD");
     const box = screen.getByRole("table").closest("[aria-busy]")!;
     expect(box).toHaveAttribute("aria-busy", "true");
     expect(screen.queryByText(/Chargement de la tier list/)).not.toBeInTheDocument();
-    await userEvent.click(screen.getByRole("button", { name: "14 j" }));
-    await act(async () => answers[1]!({ ...sampleTierlist(), matches: 9999, days: 14, sinceMs: Date.now() }));
-    await act(async () => answers[0]!({ ...sampleTierlist(), matches: 1, days: 7, sinceMs: Date.now() }));
+    choose(screen.getByLabelText("Tranche"), "SILVER");
+    await act(async () => answers[1]!({ ...sampleTierlist(), matches: 9999, bracket: "SILVER" }));
+    await act(async () => answers[0]!({ ...sampleTierlist(), matches: 1, bracket: "GOLD" }));
     expect(screen.getByRole("table").closest("[aria-busy]")).toBeNull();
     expect(screen.getAllByText(/9\s999/).length).toBeGreaterThan(0);
   });

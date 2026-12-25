@@ -150,7 +150,7 @@ function Result({ a, b, catalog }: { a: PlayerProfile; b: PlayerProfile; catalog
       const oldest = histories[i].matches.at(-1);
       return { value: null, text: count(games[i]!.length), note: oldest ? t("compare.since", { date: day.format(oldest.gameCreation) }) : undefined };
     }),
-    row("wr", t("champpage.winRate"), (i) => (games[i]!.length ? { value: wins[i]! / games[i]!.length, text: pct(wins[i]! / games[i]!.length) } : DASH), "high"),
+    row("wr", t("tierlist.col.winRate"), (i) => (games[i]!.length ? { value: wins[i]! / games[i]!.length, text: pct(wins[i]! / games[i]!.length) } : DASH), "high"),
     row("kda", t("compare.stat.kda"), metric("kda", (n) => two.format(n)), "high"),
     row("kp", t("compare.stat.kp"), metric("kp", pct), "high"),
     row("cs", t("compare.stat.csMin"), metric("csMin", (n) => one.format(n)), "high"),

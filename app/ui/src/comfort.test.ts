@@ -34,6 +34,15 @@ describe("barre latérale en petite fenêtre", () => {
   });
 });
 
+describe("tier list : alignements", () => {
+  it("la flèche du tri sort du flux : le libellé reste au centre de sa colonne", () => {
+    expect(rule(".app .page.tierlist .tl-table:not(.duo) thead .sort-mark")).toMatch(/position:\s*absolute/);
+  });
+  it("le nom est centré sur le portrait", () => {
+    expect(rule(".app .page.tierlist .tl-table:not(.duo) .c-champ .tl-open")).toMatch(/vertical-align:\s*middle/);
+  });
+});
+
 describe("grande fenêtre", () => {
   it("le tableau des scores garde sa largeur de lecture", () => {
     expect(rule(".app .page .pg-body")).toMatch(/max-width:\s*1200px/);
