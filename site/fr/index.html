@@ -3,61 +3,91 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>HPL</title>
+<meta name="theme-color" content="#0f0f12">
+<title>HPL — Un compagnon gratuit pour League of Legends, sous Windows</title>
 <meta name="description" content="HPL affiche des builds, des statistiques et ton historique, et peut préparer runes, sorts d'invocateur et set d'objets pendant la sélection des champions.">
 <link rel="canonical" href="https://{{DOMAIN}}/fr/index.html">
 <link rel="alternate" hreflang="en" href="https://{{DOMAIN}}/index.html">
 <link rel="alternate" hreflang="fr" href="https://{{DOMAIN}}/fr/index.html">
-<link rel="icon" href="data:,">
+<link rel="icon" href="../assets/icon.svg" type="image/svg+xml">
+<link rel="preload" href="../assets/fonts/manrope-latin-800-normal.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="../style.css">
 </head>
-<body>
+<body class="p-index">
 <a class="skip" href="#content">Aller au contenu</a>
-<header>
-<div class="top"><a class="brand" href="index.html">HPL</a> <a href="../index.html" hreflang="en" lang="en">English</a></div>
-<nav aria-label="Principale"><ul><li><a href="index.html" aria-current="page">Présentation</a></li><li><a href="download.html">Téléchargement</a></li><li><a href="terms.html">Conditions</a></li><li><a href="privacy.html">Confidentialité</a></li><li><a href="contact.html">Contact</a></li></ul></nav>
+<header class="site-header">
+<div class="wrap bar">
+<a class="brand" href="index.html"><img src="../assets/logo.svg" width="53" height="32" alt="HPL"></a>
+<nav class="nav-wide" aria-label="Principale"><ul><li><a href="index.html#features">Fonctions</a></li><li><a href="download.html">Téléchargement</a></li><li><a href="terms.html">Conditions</a></li><li><a href="privacy.html">Confidentialité</a></li><li><a href="contact.html">Contact</a></li></ul></nav>
+<div class="bar-end"><a class="lang" href="../index.html" hreflang="en" lang="en">English</a><a class="button small" href="download.html">Télécharger</a>
+<details class="menu"><summary aria-label="Menu"><svg aria-hidden="true" viewBox="0 0 24 24" width="24" height="24" stroke="currentColor" stroke-width="2" stroke-linecap="round" fill="none"><path d="M4 7h16M4 12h16M4 17h16"/></svg></summary>
+<nav aria-label="Menu"><ul><li><a href="index.html#features">Fonctions</a></li><li><a href="download.html">Téléchargement</a></li><li><a href="terms.html">Conditions</a></li><li><a href="privacy.html">Confidentialité</a></li><li><a href="contact.html">Contact</a></li><li><a class="lang" href="../index.html" hreflang="en" lang="en">English</a></li></ul></nav></details></div>
+</div>
 </header>
 <main id="content">
+<section class="hero">
+<div class="wrap">
 <h1>Un compagnon gratuit pour League of Legends, sous Windows</h1>
 <p class="lead">HPL affiche des builds, des statistiques et ton historique, et peut préparer runes, sorts d'invocateur et set d'objets pendant la sélection des champions.</p>
-<p><a class="button" href="download.html">Télécharger HPL</a></p>
-<h2>En sélection des champions</h2>
-<ul>
-<li>Runes, sorts d'invocateur, objets et ordre des compétences pour ton champion et ton rôle, calculés à partir de parties classées.</li>
-<li>Import des runes, des sorts et d'un set d'objets dans le client League. L'import automatique est <strong>activé par défaut</strong> et se coupe dans les réglages ; chacune des trois parties peut être désactivée.</li>
-<li>Contre-picks, suggestions de bannissements et informations de draft.</li>
-</ul>
-<h2>Statistiques</h2>
-<ul>
-<li>Tier list, pages de champion, affrontements, comparaison de champions et tableau de données.</li>
-<li>Classements classés, dont une liste des joueurs spécialisés sur un champion.</li>
-<li>Builds tirés des parties récentes de joueurs professionnels. La liste des comptes vient de <a href="https://lol.fandom.com">Leaguepedia</a>, sous licence <a href="https://creativecommons.org/licenses/by-sa/3.0/">CC BY-SA 3.0</a>.</li>
-<li>Données des serveurs EUW et Corée.</li>
-</ul>
-<h2>Tes parties</h2>
-<ul>
-<li>Profil, historique, courbe de LP et statistiques de saison d'un joueur, recherché par Riot ID.</li>
-<li>Une vue de ta partie en cours.</li>
-<li>Un bilan d'après-partie avec une note de performance par match, calculée par HPL sur cette seule partie. Ce n'est ni un classement ni une estimation du niveau du joueur.</li>
-<li>Ta collection de champions, skins et balises, lue dans ton propre client League.</li>
-<li>Une liste d'amis suivis et des notes privées sur des joueurs, gardées sur ton PC.</li>
-</ul>
-<h2>En option, désactivé par défaut</h2>
-<ul>
-<li>Une petite fenêtre par-dessus le jeu avec le build conseillé et l'ordre des compétences de ton champion (League en mode Sans bordure ou Fenêtré).</li>
-<li>L'enregistrement de tes parties (expérimental) : vidéo de la fenêtre du jeu, sans son, enregistrée sur ton PC.</li>
-</ul>
-<h2>Ce que HPL ne fait pas</h2>
-<ul>
-<li>Il ne lit pas la mémoire du jeu et n'y injecte rien.</li>
-<li>Il ne joue pas à ta place : aucune action automatisée en partie.</li>
-<li>Pas de publicité, pas de fonction payante, pas de traceur.</li>
-</ul>
-<h2>Comment ça marche</h2>
-<p>L'application Windows parle au client League de ton PC par son interface locale, et au serveur HPL pour les statistiques. Le serveur collecte les données de parties par l'API officielle de Riot Games. La clé d'API reste sur le serveur et n'est jamais livrée avec l'application. L'application existe en français et en anglais.</p>
+<p class="actions"><a class="button" href="download.html"><svg aria-hidden="true" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12m0 0 5-5m-5 5-5-5M4 20h16"/></svg>Télécharger pour Windows</a><a class="button ghost" href="#features">Voir les fonctions</a></p>
+<ul class="facts"><li>Gratuit</li><li>Windows</li><li>Sans publicité</li><li>EUW et Corée</li></ul>
+<picture class="shot hero-shot"><source media="(max-width: 40rem)" srcset="../assets/shots/select-m-fr.webp" width="558" height="840"><img src="../assets/shots/window-fr.webp" width="1920" height="1200" alt="HPL en sélection des champions : les deux équipes, les builds, les runes, l'ordre des compétences et les objets" fetchpriority="high"></picture>
+<p class="caption">Captures de l'application avec des données de démonstration fictives.</p>
+</div>
+</section>
+<section class="section" id="features">
+<div class="wrap">
+<div class="section-head"><h2>En sélection des champions</h2><p>Ta configuration prête avant le début de la partie.</p></div>
+<div class="columns"><div><h3>Builds</h3><p>Runes, sorts d'invocateur, objets et ordre des compétences pour ton champion et ton rôle, calculés à partir de parties classées.</p></div><div><h3>Import</h3><p>Import des runes, des sorts et d'un set d'objets dans le client League. L'import automatique s'active ou se coupe dans les réglages, et chacune des trois parties peut être désactivée.</p></div><div><h3>Draft</h3><p>Contre-picks, suggestions de bannissements et informations de draft.</p></div></div>
+<picture class="shot "><source media="(max-width: 40rem)" srcset="../assets/shots/build-m-fr.webp" width="810" height="348"><img src="../assets/shots/build-fr.webp" width="1650" height="900" alt="Page champion dans HPL : niveau, winrate, runes, sorts, compétences et objets" loading="lazy" decoding="async"></picture>
+</div>
+</section>
+<section class="section alt">
+<div class="wrap split">
+<div><h2>Statistiques</h2><ul class="points"><li>Tier list, pages de champion, affrontements, comparaison de champions et tableau de données.</li><li>Classements classés, dont une liste des joueurs spécialisés sur un champion.</li><li>Builds tirés des parties récentes de joueurs professionnels. La liste des comptes vient de <a href="https://lol.fandom.com">Leaguepedia</a>, sous licence <a href="https://creativecommons.org/licenses/by-sa/3.0/">CC BY-SA 3.0</a>.</li><li>Données des serveurs EUW et Corée.</li></ul></div>
+<picture class="shot "><source media="(max-width: 40rem)" srcset="../assets/shots/tier-m-fr.webp" width="840" height="780"><img src="../assets/shots/tier-fr.webp" width="1635" height="915" alt="Tier list HPL avec rang, voie, niveau, winrate et taux de sélection par champion" loading="lazy" decoding="async"></picture>
+</div>
+</section>
+<section class="section">
+<div class="wrap split flip">
+<div><h2>Tes parties</h2><ul class="points"><li>Profil, historique, courbe de LP et statistiques de saison d'un joueur, recherché par Riot ID.</li><li>Une vue de ta partie en cours.</li><li>Une liste d'amis suivis et des notes privées sur des joueurs, gardées sur ton PC.</li><li>Ta collection de champions, skins et balises, lue dans ton propre client League.</li></ul></div>
+<picture class="shot "><source media="(max-width: 40rem)" srcset="../assets/shots/history-m-fr.webp" width="795" height="750"><img src="../assets/shots/history-fr.webp" width="1575" height="915" alt="Historique HPL avec résultat, champion, KDA et objets de chaque partie" loading="lazy" decoding="async"></picture>
+</div>
+</section>
+<section class="section alt">
+<div class="wrap">
+<div class="section-head"><h2>Après la partie</h2><p>Un bilan d'après-partie avec une note de performance par match, calculée par HPL sur cette seule partie. Ce n'est ni un classement ni une estimation du niveau du joueur.</p></div>
+<picture class="shot narrow"><img src="../assets/shots/recap-fr.webp" width="1658" height="915" alt="Bilan d'après-partie HPL : résultat et tableau des scores" loading="lazy" decoding="async"></picture>
+</div>
+</section>
+<section class="section">
+<div class="wrap duo">
+<div><h2>En option, désactivé par défaut</h2><div class="stack"><div><h3>Par-dessus le jeu</h3><p>Une petite fenêtre par-dessus le jeu avec le build le plus joué et l'ordre des compétences de ton champion (League en mode Sans bordure ou Fenêtré).</p></div><div><h3>Enregistrement</h3><p>L'enregistrement de tes parties (expérimental) : vidéo de la fenêtre du jeu, sans son, enregistrée sur ton PC.</p></div></div></div>
+<div><h2>Ce que HPL ne fait pas</h2><ul class="points never"><li>Il ne lit pas la mémoire du jeu et n'y injecte rien.</li><li>Il ne joue pas à ta place : aucune action automatisée en partie.</li><li>Pas de publicité, pas de fonction payante, pas de traceur.</li></ul></div>
+</div>
+</section>
+<section class="section alt">
+<div class="wrap">
+<div class="section-head"><h2>Comment ça marche</h2><p>La clé d'API Riot reste sur le serveur et n'est jamais livrée avec l'application. L'application existe en français et en anglais.</p></div>
+<ol class="flow"><li><h3>Ton PC</h3><p>L'application Windows parle au client League par son interface locale.</p></li><li><h3>Serveur HPL</h3><p>L'application lui demande les statistiques. C'est lui qui détient la clé d'API Riot.</p></li><li><h3>API Riot Games</h3><p>Le serveur collecte les données de parties par l'API officielle.</p></li></ol>
+</div>
+</section>
+<section class="section cta">
+<div class="wrap">
+<h2>Prêt pour ta prochaine sélection ?</h2>
+<p>HPL est gratuit. Il fonctionne sous Windows avec le client League of Legends.</p>
+<p class="actions"><a class="button" href="download.html"><svg aria-hidden="true" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12m0 0 5-5m-5 5-5-5M4 20h16"/></svg>Télécharger pour Windows</a></p>
+</div>
+</section>
 </main>
-<footer>
-<p lang="en">HPL isn't endorsed by Riot Games and doesn't reflect the views or opinions of Riot Games or anyone officially involved in producing or managing Riot Games properties. Riot Games, and all associated properties are trademarks or registered trademarks of Riot Games, Inc.</p>
+<footer class="site-footer">
+<div class="wrap">
+<div class="foot">
+<div class="about"><img src="../assets/logo.svg" width="66" height="40" alt="HPL"><p>Un compagnon gratuit pour League of Legends, sous Windows.</p></div>
+<div><h2>Produit</h2><ul><li><a href="index.html">Présentation</a></li><li><a href="download.html">Téléchargement</a></li></ul></div><div><h2>Mentions</h2><ul><li><a href="terms.html">Conditions</a></li><li><a href="privacy.html">Confidentialité</a></li></ul></div><div><h2>Aide</h2><ul><li><a href="contact.html">Contact</a></li></ul></div>
+</div>
+<p class="legal" lang="en">HPL isn't endorsed by Riot Games and doesn't reflect the views or opinions of Riot Games or anyone officially involved in producing or managing Riot Games properties. Riot Games, and all associated properties are trademarks or registered trademarks of Riot Games, Inc.</p>
+</div>
 </footer>
 </body>
 </html>
