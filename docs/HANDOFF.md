@@ -1,3 +1,6 @@
+> **Depuis le 25/12 : on travaille sur `dev`, `main` est la production (fusion par demande uniquement).
+> Voir [CONTRIBUTING.md](../CONTRIBUTING.md) ; les consignes plus bas qui disent de pousser sur `main` sont périmées.**
+
 # HPL — notes de passation (à lire en premier)
 
 Projet perso de l'utilisateur (français, répondre en français) : compagnon League of
