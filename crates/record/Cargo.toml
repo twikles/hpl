@@ -10,8 +10,8 @@ tracing.workspace = true
 # Capture de la fenêtre du jeu par les API de Windows (Windows.Graphics.Capture
 # et MediaTranscoder) : ni injection, ni lecture mémoire. Version figée.
 [target.'cfg(windows)'.dependencies]
-windows-capture = "=2.0.0"
-windows = { version = "0.62.2", features = [
+windows-capture = "=2.0.1"
+windows = { version = "0.101.0", features = [
     "Win32_Storage_FileSystem",
     "Media_Editing",
     "Media_Transcoding",

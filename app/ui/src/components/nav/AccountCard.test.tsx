@@ -150,6 +150,7 @@ describe("Réglages après un retrait", () => {
     await userEvent.click(await card());
     await userEvent.click(screen.getByRole("button", { name: "Retirer Lavande#EUW" }));
     await userEvent.click(screen.getByRole("button", { name: "Retirer" }));
+    await waitFor(() => expect(screen.getByLabelText("Mon Riot ID")).toHaveValue(""));
     await userEvent.click(await screen.findByRole("button", { name: "Enregistrer le Riot ID" }));
     expect(bridge.setSettings).toHaveBeenCalledWith(expect.objectContaining({ myRiotId: "" }));
   });

@@ -110,7 +110,6 @@ Pour faire tourner le serveur sur ton PC Windows (par exemple le même que celui
 ```powershell
 git clone https://github.com/twikles/hpl.git
 cd hpl
-git checkout hpl-phase1
 cd crates\server
 copy ..\..\.env.example .env
 notepad .env                     # renseigner RIOT_API_KEY=RGAPI-..., enregistrer, fermer

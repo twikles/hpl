@@ -111,7 +111,7 @@ impl FakeLcu {
             .expect("self-signed cert");
         let tls = RustlsConfig::from_pem(
             cert.cert.pem().into_bytes(),
-            cert.key_pair.serialize_pem().into_bytes(),
+            cert.signing_key.serialize_pem().into_bytes(),
         )
         .await
         .expect("tls config");

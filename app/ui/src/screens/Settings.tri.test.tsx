@@ -1,4 +1,4 @@
-import { render, screen, within } from "@testing-library/react";
+import { render, screen, within, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 import App from "../App";
@@ -122,6 +122,8 @@ describe("Réglages : classement", () => {
       </BridgeContext.Provider>,
     );
     await screen.findAllByText(/Niveau 312/);
+    // La tuile change de place quand le profil arrive : cliquer une fois chargé.
+    await waitFor(() => expect(document.querySelector(".dash-r3 .dovl")).not.toBeNull());
     await userEvent.click(screen.getByRole("button", { name: "Ouvrir le réglage" }));
     expect(within(await nav()).getByRole("button", { name: "Overlay en jeu" })).toHaveAttribute("aria-current", "page");
   });

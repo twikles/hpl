@@ -4,6 +4,7 @@
 //! from the 4th on, so `offset=0` starts at place 4.
 
 use std::collections::HashMap;
+use std::time::Duration;
 
 use axum::extract::{Query, State};
 use axum::response::{IntoResponse, Response};
@@ -21,9 +22,20 @@ pub fn routes() -> Router<AppDeps> {
         .route("/leaderboard", get(leaderboard))
         .route("/otps", get(otps))
         .layer(Extension(Otps::default()))
+        .layer(Extension(Ladders::with_ttl_and_cap(
+            LADDER_TTL,
+            LADDERS_KEPT,
+        )))
 }
 
 type Otps = TtlCache<ChampionPlayers>;
+
+/// Building a ladder reads every ranked player: once per answer and minute. A
+/// minute at most before an erased player leaves it.
+type Ladders = TtlCache<LadderResponse>;
+const LADDER_TTL: Duration = Duration::from_secs(60);
+/// An answer weighs about 100 kB.
+const LADDERS_KEPT: usize = 64;
 
 /// `GET /v1/otps?limit=`: apex players mostly on one champion, by official
 /// rank (stored games only, no Riot call).
@@ -47,6 +59,7 @@ async fn otps(
 
 async fn leaderboard(
     State(deps): State<AppDeps>,
+    Extension(cache): Extension<Ladders>,
     Query(q): Query<HashMap<String, String>>,
 ) -> Result<Json<LadderResponse>, Response> {
     let bad = || ApiError::BadRequest.into_response();
@@ -91,11 +104,15 @@ async fn leaderboard(
         Some(_) => return Err(bad()),
     };
     let repo = deps.repo.clone();
-    let out = tokio::task::spawn_blocking(move || {
-        build_response(&repo, queue, &region, role, pro, limit, offset)
-    })
-    .await
-    .map_err(|e| ApiError::from(e).into_response())?
-    .map_err(|e| ApiError::from(e).into_response())?;
-    Ok(Json(out))
+    let key = format!("{queue:?}|{role:?}|{pro}|{limit}|{offset}");
+    let out = cache
+        .get_or_compute(key, move || {
+            build_response(&repo, queue, &region, role, pro, limit, offset)
+                .map(Some)
+                .map_err(ApiError::from)
+        })
+        .await
+        .map_err(IntoResponse::into_response)?
+        .ok_or_else(|| ApiError::Unavailable.into_response())?;
+    Ok(Json((*out).clone()))
 }

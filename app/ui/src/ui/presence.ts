@@ -40,7 +40,7 @@ export function usePresence<T>(value: T | null | false): { shown: T | null; clos
 }
 
 /** À étaler sur l'élément qui sort : ni clic, ni clavier, ni lecteur d'écran. */
-export const leaving = (closing: boolean) => (closing ? { inert: "" } : {});
+export const leaving = (closing: boolean) => (closing ? { inert: true } : {});
 
 const subscribe = (change: () => void) => {
   const observer = new MutationObserver(change);

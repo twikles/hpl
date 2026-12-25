@@ -164,24 +164,24 @@ export default function LiveBuild({ championId, role, opponentId, catalog, tier,
         <div className="lv-panel" role="tabpanel" id="lv-panel" aria-labelledby={`lv-tab-${active}`}>
           <div className="lv-items">
             <div role="group" aria-label={t("fiche.start")}>
-              <h3>{t("fiche.start")}</h3>
+              <h2>{t("fiche.start")}</h2>
               <Items ids={own.startItems.value} catalog={catalog} />
             </div>
             {own.boots && (
               <div role="group" aria-label={t("champpage.boots")}>
-                <h3>{t("champpage.boots")}</h3>
+                <h2>{t("champpage.boots")}</h2>
                 <Items ids={[own.boots.value]} catalog={catalog} />
               </div>
             )}
             <div role="group" aria-label={t("livebuild.core")} className="lv-core">
-              <h3>{t("livebuild.core")}</h3>
+              <h2>{t("livebuild.core")}</h2>
               <Items ids={core} catalog={catalog} arrows />
             </div>
             {late.map(
               ({ label, rows }) =>
                 rows.length > 0 && (
                   <div key={label} role="group" aria-label={t(label)} className="lv-late">
-                    <h3>{t(label)}</h3>
+                    <h2>{t(label)}</h2>
                     <Items ids={rows.map((r) => r.value)} catalog={catalog} />
                   </div>
                 ),

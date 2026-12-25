@@ -3,6 +3,7 @@
 import { act, fireEvent, render, screen, within, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it } from "vitest";
+import type { ReactElement } from "react";
 import App from "./App";
 import { BridgeContext } from "./bridge";
 import UpdateBanner from "./components/UpdateBanner";
@@ -16,7 +17,7 @@ const two: AccountsState = {
   active: { gameName: "Lavande", tagLine: "EUW" },
 };
 const idle = () => sampleState({ lcu: "connected", phase: "idle", selection: null, stats: null });
-const wrap = (bridge: FakeBridge, ui: JSX.Element) => render(<BridgeContext.Provider value={bridge}>{ui}</BridgeContext.Provider>);
+const wrap = (bridge: FakeBridge, ui: ReactElement) => render(<BridgeContext.Provider value={bridge}>{ui}</BridgeContext.Provider>);
 const app = (bridge = fakeBridge(idle(), undefined, { accounts: two })) => {
   wrap(bridge, <App />);
   return bridge;

@@ -27,7 +27,10 @@ function useSoloRank(
   const [rank, setRank] = useState<CachedRank | null>(null);
   const [load, setLoad] = useState<Load>("loading");
   const key = riotId ? `${riotId.gameName}#${riotId.tagLine}` : "";
+  // Compte que `rank` et `load` décrivent : le rendu précède l'effet d'une image.
+  const [shownKey, setShownKey] = useState(key);
   useEffect(() => {
+    setShownKey(key);
     if (!riotId) {
       setRank(null);
       setLoad("ready");
@@ -54,7 +57,7 @@ function useSoloRank(
     };
     // `key` décrit le Riot ID.
   }, [bridge, key, revision]);
-  return { rank, load };
+  return shownKey === key ? { rank, load } : { rank: null, load: "loading" };
 }
 
 function rankText(rank: CachedRank | null, load: Load): string {

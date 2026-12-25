@@ -2,6 +2,7 @@ import { useState, type FormEvent } from "react";
 import type { Catalog } from "../../generated/Catalog";
 import { t, LANG, LOCALE } from "../../i18n";
 import { championImage, championName } from "../../profile-format";
+import Pic from "../Pic";
 
 /** Même limite que côté Rust (`settings::POOL_MAX`). */
 export const POOL_MAX = 10;
@@ -54,7 +55,7 @@ export default function ChampionListEditor({ title, groupLabel, addLabel, ids, c
           const img = championImage(catalog, id, "");
           return (
             <li key={id}>
-              {img && <img src={img} alt="" width="18" height="18" />}
+              <Pic src={img} width="18" height="18" />
               <span>{name}</span>
               <button type="button" aria-label={t("settings.poolRemove", { name })} onClick={() => onChange(ids.filter((x) => x !== id))}>
                 <span aria-hidden="true">{"\u00d7"}</span>
