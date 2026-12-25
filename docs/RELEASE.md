@@ -1,6 +1,6 @@
 # Publier une mise à jour de HPL
 
-HPL se met à jour tout seul : les amis installent l'appli une fois depuis la
+HPL se met à jour tout seul : les joueurs installent l'appli une fois depuis la
 Release GitHub, puis l'appli propose les nouvelles versions (vérification au
 démarrage et toutes les 6 heures, bouton « Installer et redémarrer »).
 
