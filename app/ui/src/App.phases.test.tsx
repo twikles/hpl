@@ -41,7 +41,7 @@ describe("bascule automatique", () => {
     go(bridge, { phase: "champSelect", lcu: "champ_select" });
     expect(current()).toBe("Sélection");
     go(bridge, { phase: "inProgress" });
-    expect(current()).toBe("Tableau de bord");
+    expect(current()).toBe("En cours");
     // Fin de partie : le Récap s'ouvre, et reste au retour au salon.
     go(bridge, { phase: "endOfGame" });
     expect(current()).toBe("Récap");
@@ -49,6 +49,20 @@ describe("bascule automatique", () => {
     expect(current()).toBe("Récap");
     go(bridge, { phase: "champSelect", lcu: "champ_select" });
     expect(current()).toBe("Sélection");
+  });
+
+  it("au lancement de la partie, passe à En cours, aussi après l'écran de chargement du client", async () => {
+    const bridge = setup();
+    await screen.findByRole("main", { name: "Tableau de bord" });
+    go(bridge, { phase: "champSelect", lcu: "champ_select" });
+    go(bridge, { phase: { other: "GameStart" } });
+    go(bridge, { phase: "inProgress" });
+    expect(current()).toBe("En cours");
+  });
+
+  it("une application ouverte en pleine partie arrive sur En cours", async () => {
+    setup(idle({ phase: "inProgress" }));
+    await screen.findByRole("button", { name: "En cours", current: "page" });
   });
 
   it("un état déjà en sélection au lancement ouvre la Sélection", async () => {
