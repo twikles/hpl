@@ -3,15 +3,18 @@
 //! default), the item gold difference per lane, shown as an estimate. Nothing
 //! else is drawn from the running game.
 
-use std::collections::HashMap;
-
 use crate::live_game::{LiveGame, LivePlayer};
 use crate::static_data::StaticData;
 use crate::stats_client::StatsError;
 use hpl_shared::{
-    ChampionStats, OverlayItem, OverlayMatchup, OverlayState, Role, StatsErrorKind, TierRange,
-    ROLES,
+    Ability, ChampionDetails, ChampionStats, OverlayItem, OverlayMatchup, OverlaySkill,
+    OverlayState, Role, StatsErrorKind, TierRange, ROLES,
 };
+
+/// Under these games or this share a choice says nothing (same thresholds as
+/// the champion page, `enough.ts`).
+const THIN_GAMES: u32 = 10;
+const RARE_SHARE: f64 = 0.02;
 
 /// What the overlay must show, each part with its own setting.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -68,12 +71,11 @@ pub fn imported_for(imported: Option<&ChampionStats>, champion: u32) -> Option<&
     imported.filter(|s| s.champion_id == champion)
 }
 
-/// The build of the champion being played, asked once: an answer, even « no
+/// What is known of the champion being played, asked once: an answer, even « no
 /// data », is kept; only a failure is asked again.
-#[derive(Default)]
-pub struct BuildMemo {
+pub struct BuildMemo<T = ChampionStats> {
     key: Option<(u32, Option<Role>, TierRange)>,
-    stats: Option<ChampionStats>,
+    value: Option<T>,
     /// Question en échec, nombre d'échecs de suite et tours encore à passer.
     failed: Option<(u32, Option<Role>, TierRange)>,
     failures: u32,
@@ -83,7 +85,19 @@ pub struct BuildMemo {
 /// Tours passés au plus entre deux essais (une minute à 5 s par tour).
 const MAX_SKIP: u32 = 11;
 
-impl BuildMemo {
+impl<T> Default for BuildMemo<T> {
+    fn default() -> Self {
+        Self {
+            key: None,
+            value: None,
+            failed: None,
+            failures: 0,
+            skip: 0,
+        }
+    }
+}
+
+impl<T> BuildMemo<T> {
     /// À appeler une fois par tour : un échec est redemandé de moins en moins
     /// souvent.
     pub fn needs(&mut self, champion: u32, role: Option<Role>, tier: TierRange) -> bool {
@@ -98,14 +112,15 @@ impl BuildMemo {
         true
     }
 
-    pub fn answer(
+    /// Keeps an answer; `settled` is false for a failure worth asking again.
+    pub fn keep(
         &mut self,
         champion: u32,
         role: Option<Role>,
         tier: TierRange,
-        answer: Result<ChampionStats, StatsError>,
+        value: Option<T>,
+        settled: bool,
     ) {
-        let settled = !matches!(&answer, Err(e) if e.0 != StatsErrorKind::NoData);
         let asked = Some((champion, role, tier));
         self.key = asked.filter(|_| settled);
         self.failures = match (settled, self.failed == asked) {
@@ -116,17 +131,44 @@ impl BuildMemo {
         self.failed = asked.filter(|_| !settled);
         let doublings = self.failures.saturating_sub(1).min(8);
         self.skip = ((1 << doublings) - 1).min(MAX_SKIP);
-        self.stats = answer.ok();
+        self.value = value;
     }
 
-    /// The build of the last answer.
-    pub fn stats(&self) -> Option<&ChampionStats> {
-        self.stats.as_ref()
+    /// What the last answer gave.
+    pub fn value(&self) -> Option<&T> {
+        self.value.as_ref()
     }
 
     pub fn clear(&mut self) {
         *self = Self::default();
     }
+}
+
+impl BuildMemo {
+    pub fn answer(
+        &mut self,
+        champion: u32,
+        role: Option<Role>,
+        tier: TierRange,
+        answer: Result<ChampionStats, StatsError>,
+    ) {
+        let settled = !matches!(&answer, Err(e) if e.0 != StatsErrorKind::NoData);
+        self.keep(champion, role, tier, answer.ok(), settled);
+    }
+
+    /// The build of the last answer.
+    pub fn stats(&self) -> Option<&ChampionStats> {
+        self.value()
+    }
+}
+
+/// `true` when `view` differs from what was last sent, which it then replaces.
+pub fn remember(latest: &mut Option<OverlayState>, view: &OverlayState) -> bool {
+    if latest.as_ref() == Some(view) {
+        return false;
+    }
+    *latest = Some(view.clone());
+    true
 }
 
 /// Missed reads of the game in a row before the overlay closes.
@@ -149,86 +191,91 @@ impl Misses {
 }
 
 /// Items Data Dragon does not know are left out.
+fn item(data: &StaticData, id: u32) -> Option<OverlayItem> {
+    let (name, icon) = data.item(id)?;
+    Some(OverlayItem {
+        id,
+        name,
+        icon,
+        gold: data.item_price(id),
+    })
+}
+
+fn items(data: &StaticData, ids: &[u32]) -> Vec<OverlayItem> {
+    ids.iter().filter_map(|&id| item(data, id)).collect()
+}
+
+/// The panel of the pre-game build. Of the running game only the champion being
+/// played is read: nothing here depends on level, gold, items or opponents.
 pub fn overlay_state(
     game: &LiveGame,
     data: &StaticData,
     stats: Option<&ChampionStats>,
 ) -> OverlayState {
-    let item = |id: u32| {
-        let (name, icon) = data.item(id)?;
-        Some(OverlayItem {
-            id,
-            name,
-            icon,
-            gold: data.item_price(id),
-        })
-    };
-    let build: Vec<OverlayItem> = stats
-        .map(|s| {
-            s.boots
-                .iter()
-                .map(|b| b.value)
-                .chain(s.core_items.value.iter().copied())
-                .filter_map(item)
-                .collect()
-        })
-        .unwrap_or_default();
-    OverlayState {
+    let mut view = OverlayState {
         champion_name: data
             .champion_id_by_key(&game.me.champion_key)
             .map(|id| data.champion_name(id))
             .unwrap_or_else(|| game.me.champion_key.clone()),
-        start: stats
-            .map(|s| {
-                s.start_items
-                    .value
-                    .iter()
-                    .filter_map(|id| item(*id))
-                    .collect()
-            })
-            .unwrap_or_default(),
-        build,
-        matchups: Vec::new(),
-        build_hidden: false,
         ..OverlayState::default()
+    };
+    let Some(stats) = stats else {
+        return view;
+    };
+    view.start = items(data, &stats.start_items.value);
+    view.build = items(data, &stats.core_items.value);
+    view.boots = stats.boots.as_ref().and_then(|b| item(data, b.value));
+    view.skill_order = stats
+        .skill_max_order
+        .iter()
+        .map(|&key| OverlaySkill { key, icon: None })
+        .collect();
+    view.skill_path = stats.skill_path.value.clone();
+    view
+}
+
+/// Adds the fourth and fifth item, the most played of each in the champion's
+/// build tables, all gathered before the game.
+pub fn add_late_items(
+    view: &mut OverlayState,
+    data: &StaticData,
+    stats: &ChampionStats,
+    details: &ChampionDetails,
+) {
+    let games = f64::from(details.games);
+    let mut taken = stats.core_items.value.clone();
+    view.late.clear();
+    for slot in [3, 4] {
+        let choice = details
+            .item_slots
+            .get(slot)
+            .into_iter()
+            .flatten()
+            .filter(|r| r.games >= THIN_GAMES && f64::from(r.games) >= games * RARE_SHARE)
+            .filter(|r| !taken.contains(&r.value))
+            .find_map(|r| item(data, r.value));
+        // The fifth item only makes sense after a fourth.
+        let Some(choice) = choice else {
+            break;
+        };
+        taken.push(choice.id);
+        view.late.push(choice);
     }
 }
 
-/// Adds what the detailed panel shows: the build's runes, spells and skill
-/// order. All of it is known before the game; nothing follows the game.
-pub fn add_details(view: &mut OverlayState, data: &StaticData, stats: &ChampionStats) {
-    let mut labels = data.labels_for(stats.champion_id, Some(stats));
-    labels.rune_icons.extend(data.shard_icons());
-    let tile = |id: u32, names: &HashMap<u32, String>, icons: &HashMap<u32, String>| {
-        Some(OverlayItem {
-            id,
-            name: names.get(&id)?.clone(),
-            icon: icons.get(&id)?.clone(),
-            gold: 0,
-        })
-    };
-    let runes = &stats.runes.value;
-    view.runes = runes
-        .perk_ids
-        .iter()
-        .chain(&runes.shard_ids)
-        .filter_map(|&id| tile(id, &labels.rune_names, &labels.rune_icons))
-        .collect();
-    view.spells = stats
-        .spells
-        .value
-        .iter()
-        .filter_map(|&id| tile(id, &labels.spell_names, &labels.spell_icons))
-        .collect();
-    view.skill_order = stats.skill_max_order.to_vec();
-    view.skill_path = stats.skill_path.value.clone();
+/// Puts the champion's spell icons on the skill order; without them the
+/// letters stand alone.
+pub fn add_icons(view: &mut OverlayState, kit: &[Ability]) {
+    for skill in &mut view.skill_order {
+        let key = format!("{:?}", skill.key);
+        skill.icon = kit.iter().find(|a| a.key == key).map(|a| a.image.clone());
+    }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
     use crate::live_game::LivePlayer;
-    use hpl_shared::Skill;
     use serde_json::{json, Value};
 
     fn data() -> StaticData {
@@ -303,42 +350,6 @@ mod tests {
             }}),
             &json!({"data": {}}),
         )
-    }
-
-    /// The static panel: the runes, spells and skill order of the pre-game build.
-    #[test]
-    fn the_detailed_panel_adds_runes_spells_and_skill_order() {
-        let data = StaticData::from_json(
-            "16.1.1".into(),
-            &json!({"data": {}}),
-            &json!([{"id": 8100, "key": "Domination", "name": "Domination", "icon": "d.png",
-                "slots": [{"runes": [{"id": 8112, "name": "Électrocution", "icon": "e.png"}]}]}]),
-            &json!({"data": {}}),
-            &json!({"data": {"SummonerFlash": {"key": "4", "name": "Saut éclair",
-                "image": {"full": "SummonerFlash.png"}}}}),
-        );
-        let stats: ChampionStats = serde_json::from_value(json!({
-            "championId": 238, "role": "mid", "patch": "16.1", "fromPreviousPatch": false,
-            "lowData": false, "games": 100, "winRate": 0.5, "pickRate": 0.1, "banRate": 0.0,
-            "runes": {"value": {"primaryStyleId": 8100, "subStyleId": 8200,
-                "perkIds": [8112, 9999], "shardIds": [5008]}, "games": 80, "winRate": 0.5},
-            "spells": {"value": [4, 77], "games": 90, "winRate": 0.5},
-            "startItems": {"value": [], "games": 0, "winRate": 0.0},
-            "coreItems": {"value": [], "games": 0, "winRate": 0.0},
-            "coreTimingsMin": [], "boots": null,
-            "skillPath": {"value": ["Q", "W", "E"], "games": 50, "winRate": 0.5},
-            "skillMaxOrder": ["Q", "E", "W"]
-        }))
-        .unwrap();
-        let mut view = OverlayState::default();
-        add_details(&mut view, &data, &stats);
-        let names = |l: &[OverlayItem]| l.iter().map(|i| i.name.clone()).collect::<Vec<_>>();
-        // What Data Dragon does not know is left out; shards have their own art.
-        assert_eq!(names(&view.runes), ["Électrocution", "Force adaptative"]);
-        assert_eq!(names(&view.spells), ["Saut éclair"]);
-        assert!(view.runes[0].icon.ends_with("e.png"));
-        assert_eq!(view.skill_order, [Skill::Q, Skill::E, Skill::W]);
-        assert_eq!(view.skill_path, [Skill::Q, Skill::W, Skill::E]);
     }
 
     fn pictured() -> StaticData {
@@ -449,5 +460,177 @@ mod retry_tests {
         assert!(!reads.missed());
         assert!(!reads.missed());
         assert!(reads.missed());
+    }
+}
+
+#[cfg(test)]
+mod panel_tests {
+    use super::*;
+    use crate::live_game::LivePlayer;
+    use hpl_shared::{Ability, ChampionDetails, Skill};
+    use serde_json::{json, Value};
+
+    fn data() -> StaticData {
+        let items: serde_json::Map<String, Value> = (1..=20)
+            .map(|id| (id.to_string(), json!({"name": format!("Objet {id}")})))
+            .collect();
+        StaticData::from_json(
+            "16.1.1".into(),
+            &json!({"data": {
+                "Ahri": {"key": "103", "id": "Ahri", "name": "Ahri"},
+                "Zed": {"key": "238", "id": "Zed", "name": "Zed"},
+                "Jinx": {"key": "222", "id": "Jinx", "name": "Jinx"},
+            }}),
+            &json!([]),
+            &json!({ "data": items }),
+            &json!({"data": {}}),
+        )
+    }
+
+    fn stats() -> ChampionStats {
+        let rated = |v: Value| json!({"value": v, "games": 80, "winRate": 0.5});
+        let page =
+            json!({"primaryStyleId": 8100, "subStyleId": 8200, "perkIds": [], "shardIds": []});
+        let option =
+            |core: [u32; 3]| json!({"runes": page, "core": core, "games": 40, "winRate": 0.5});
+        serde_json::from_value(json!({
+            "championId": 103, "role": "mid", "patch": "16.1", "fromPreviousPatch": false,
+            "lowData": false, "games": 200, "winRate": 0.5, "pickRate": 0.1, "banRate": 0.0,
+            "runes": rated(page.clone()),
+            "spells": rated(json!([4, 14])),
+            "startItems": rated(json!([1, 2])),
+            "coreItems": rated(json!([3, 4, 5])),
+            "coreTimingsMin": [],
+            "boots": rated(json!(6)),
+            "skillPath": rated(json!(["Q", "W", "E", "Q", "Q", "R", "Q", "E", "Q", "E", "R"])),
+            "skillMaxOrder": ["Q", "E", "W"],
+            "builds": [option([3, 4, 5]), option([7, 8, 9]), option([5, 4, 3]), option([10, 11, 12]), option([13, 14, 15])],
+        }))
+        .unwrap()
+    }
+
+    fn details() -> ChampionDetails {
+        let row = |id: u32, games: u32| json!({"value": id, "games": games, "winRate": 0.5});
+        serde_json::from_value(json!({
+            "championId": 103, "role": "mid", "patch": "16.1", "bracket": "GOLD", "games": 1000,
+            "perks": [], "shards": [], "spells": [], "skillOrders": [], "startItems": [],
+            "itemPairs": [], "itemTriples": [], "byDuration": [], "daily": [],
+            "boots": [row(6, 600), row(16, 200), row(17, 100), row(18, 90), row(19, 3)],
+            "itemSlots": [
+                [], [], [],
+                // A core item, a thin sample and a rare one are not offered.
+                [row(3, 500), row(7, 300), row(8, 9), row(9, 15), row(10, 100), row(11, 50), row(12, 40)],
+                [row(13, 60), row(99, 50)],
+            ],
+        }))
+        .unwrap()
+    }
+
+    fn game() -> LiveGame {
+        let player = |key: &str, items: &[u32]| LivePlayer {
+            champion_key: key.into(),
+            position: "MIDDLE".into(),
+            items: items.to_vec(),
+        };
+        let me = player("Ahri", &[]);
+        LiveGame {
+            allies: vec![me.clone()],
+            me,
+            enemies: vec![player("Zed", &[])],
+            my_gold: 0,
+            my_level: 1,
+            my_ranks: [0; 4],
+        }
+    }
+
+    fn panel(game: &LiveGame) -> OverlayState {
+        let (data, stats) = (data(), stats());
+        let mut view = overlay_state(game, &data, Some(&stats));
+        add_late_items(&mut view, &data, &stats, &details());
+        view
+    }
+
+    fn ids(items: &[OverlayItem]) -> Vec<u32> {
+        items.iter().map(|i| i.id).collect()
+    }
+
+    /// The Riot guard: level, gold, ranks, items and opponents change nothing.
+    #[test]
+    fn the_panel_never_follows_the_game() {
+        let before = panel(&game());
+        let mut later = game();
+        later.my_level = 16;
+        later.my_gold = 9000;
+        later.my_ranks = [5, 3, 1, 2];
+        later.me.items = vec![3, 4, 6, 13];
+        later.allies = vec![later.me.clone()];
+        later.enemies = vec![LivePlayer {
+            champion_key: "Jinx".into(),
+            position: "BOTTOM".into(),
+            items: vec![7, 8, 9],
+        }];
+        assert_eq!(panel(&later), before);
+    }
+
+    #[test]
+    fn one_choice_per_slot_the_most_played() {
+        let view = panel(&game());
+        assert_eq!(ids(&view.start), [1, 2]);
+        assert_eq!(view.boots.map(|b| b.id), Some(6));
+        assert_eq!(ids(&view.build), [3, 4, 5]);
+        // Core items, thin samples, rare ones and unknown items are left out.
+        assert_eq!(ids(&view.late), [7, 13]);
+        let without = overlay_state(&game(), &data(), Some(&stats()));
+        assert!(without.late.is_empty());
+    }
+
+    #[test]
+    fn the_fifth_item_is_never_the_fourth() {
+        let (data, stats) = (data(), stats());
+        let mut tables = details();
+        tables.item_slots[4] = tables.item_slots[3].clone();
+        let mut view = overlay_state(&game(), &data, Some(&stats));
+        add_late_items(&mut view, &data, &stats, &tables);
+        assert_eq!(ids(&view.late), [7, 10]);
+    }
+
+    #[test]
+    fn the_skill_order_gets_its_icons_and_the_path_stays() {
+        let mut view = panel(&game());
+        assert_eq!(view.skill_path.len(), 11);
+        let ability = |key: &str| Ability {
+            key: key.into(),
+            name: String::new(),
+            description: String::new(),
+            image: format!("{key}.png"),
+        };
+        add_icons(&mut view, &[ability("P"), ability("Q"), ability("W")]);
+        let order: Vec<(Skill, Option<&str>)> = view
+            .skill_order
+            .iter()
+            .map(|s| (s.key, s.icon.as_deref()))
+            .collect();
+        assert_eq!(
+            order,
+            [
+                (Skill::Q, Some("Q.png")),
+                (Skill::E, None),
+                (Skill::W, Some("W.png"))
+            ]
+        );
+    }
+
+    #[test]
+    fn the_same_content_is_not_sent_again() {
+        let mut latest = None;
+        let view = panel(&game());
+        assert!(remember(&mut latest, &view));
+        assert!(!remember(&mut latest, &view));
+        let other = OverlayState {
+            solid: true,
+            ..view.clone()
+        };
+        assert!(remember(&mut latest, &other));
+        assert_eq!(latest, Some(other));
     }
 }

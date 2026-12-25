@@ -15,10 +15,10 @@ html.ov-root #root {
   font-size: 11px;
   line-height: 1.2;
 }
-.ov ul { list-style: none; margin: 0; padding: 0; }
+.ov ul, .ov ol { list-style: none; margin: 0; padding: 0; }
 .ov > * { padding: 5px 6px; }
 .ov > * + * { border-top: 1px solid var(--line2); }
-.ov-items { display: flex; flex-wrap: wrap; gap: 3px; max-width: 176px; }
+.ov-items { display: flex; align-items: center; gap: 2px; }
 .ov-tile { width: 27px; height: 27px; }
 .ov-icon {
   display: block;
@@ -58,8 +58,23 @@ html.ov-root #root {
 .ov-edit button { cursor: pointer; }
 .ov-solid { background: var(--panel); }
 .ov-unlocked { border: 2px dashed var(--acc); cursor: move; user-select: none; }
-.ov-order { margin: 0; font-weight: 700; text-align: center; }
-.ov-path { list-style: none; margin: 3px 0 0; padding: 0; display: grid; grid-template-columns: repeat(11, 1fr); gap: 1px; max-width: 176px; font-size: 9px; text-align: center; }
+.ov-buy { display: flex; align-items: center; }
+.ov-buy > section + section { margin-left: 6px; padding-left: 6px; border-left: 1px solid var(--line2); }
+/* L'ordre d'achat : des chevrons, sans texte. */
+.ov-next li { display: flex; align-items: center; }
+.ov-next li + li::before { content: "›"; margin-right: 2px; color: var(--text2); font-size: 14px; font-weight: 700; }
+.ov-next .ov-tile { width: auto; }
+.ov-next .ov-icon { width: 27px; height: 27px; }
+.ov-skills { display: flex; flex-direction: column; align-items: center; gap: 4px; }
+.ov-order { display: flex; align-items: center; gap: 4px; }
+.ov-order li { position: relative; display: flex; align-items: center; justify-content: center; min-width: 24px; height: 24px; font-weight: 800; }
+.ov-order li + li::before { content: "›"; margin-right: 5px; color: var(--text2); font-size: 14px; }
+.ov-order .ov-icon { width: 24px; height: 24px; }
+/* La lettre reste lisible sur l'icône, ou seule sans elle. */
+.ov-order .ov-icon + b { position: absolute; right: -2px; bottom: -2px; padding: 0 2px; border-radius: 3px; background: var(--bg); font-size: 9px; line-height: 11px; }
+.ov-path { display: flex; gap: 2px; }
+.ov-path li { display: grid; place-items: center; width: 19px; height: 18px; border-radius: 3px; background: var(--cell); font-size: 11px; font-weight: 800; }
+.ov-path li.ov-ult { background: var(--acc); color: var(--on-acc); }
 .ov-preview { display: inline-block; margin: 0; padding: 10px; border-radius: 10px; background: linear-gradient(135deg, #24384a, #3b2f4a 55%, #1f3d2e); }
 .ov-preview .ov { margin: 0; }
 .fs-warning { margin: 0; padding: 6px 14px; background: rgba(240, 165, 90, 0.16); border-bottom: 1px solid rgba(240, 165, 90, 0.45); font-size: 12px; text-align: center; }

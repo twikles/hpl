@@ -84,7 +84,7 @@ describe("Réglages : classement", () => {
     expect(labels()).toEqual(["Overlay en jeu", "Écart d'or en jeu", "Écran de chargement"]);
     expect(screen.queryByRole("button", { name: "Avancé" })).not.toBeInTheDocument();
     await userEvent.click(screen.getByRole("switch", { name: "Overlay en jeu" }));
-    expect(labels()).toEqual(["Overlay en jeu", "Runes, sorts et compétences dans l'overlay", "Écart d'or en jeu", "Position de l'overlay", "Écran de chargement"]);
+    expect(labels()).toEqual(["Overlay en jeu", "Écart d'or en jeu", "Position de l'overlay", "Écran de chargement"]);
     await userEvent.click(advanced());
     expect(labels()).toEqual(expect.arrayContaining(["Taille de l'overlay", "Fond opaque de l'overlay", "Opacité du fond", "Aperçu de l'overlay"]));
     await userEvent.click(screen.getByRole("switch", { name: "Fond opaque de l'overlay" }));
