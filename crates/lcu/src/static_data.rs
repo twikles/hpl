@@ -598,14 +598,22 @@ impl StaticData {
                 let mut rune_ids = [r.primary_style_id, r.sub_style_id]
                     .into_iter()
                     .chain(r.perk_ids.iter().copied())
-                    .chain(r.shard_ids.iter().copied());
+                    .chain(r.shard_ids.iter().copied())
+                    // Les builds alternatifs sont listés par leur nom eux aussi.
+                    .chain(s.builds.iter().flat_map(|b| {
+                        [b.runes.primary_style_id, b.runes.sub_style_id]
+                            .into_iter()
+                            .chain(b.runes.perk_ids.iter().copied())
+                            .chain(b.runes.shard_ids.iter().copied())
+                    }));
                 let mut item_ids = s
                     .start_items
                     .value
                     .iter()
                     .chain(s.core_items.value.iter())
                     .copied()
-                    .chain(s.boots.as_ref().map(|b| b.value));
+                    .chain(s.boots.as_ref().map(|b| b.value))
+                    .chain(s.builds.iter().flat_map(|b| b.core.iter().copied()));
                 let mut runes = pick(&self.runes, &mut rune_ids);
                 for id in &r.shard_ids {
                     if !runes.contains_key(id) {

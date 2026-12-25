@@ -169,7 +169,7 @@ export default function Teams({ draft, catalog, entries, loading, axesOf }: Prop
         const name = p.championId ? championName(catalog, p.championId, "") : t("draft.empty");
         return (
           <li key={i} className={!p.me ? undefined : draft.myTurn ? "me turn" : "me"}>
-            <div className={p.championId === 0 ? "sx-card blank" : p.hovering ? "sx-card hovering" : "sx-card"} {...tip(name)}>
+            <div className={p.championId === 0 ? "sx-card blank" : p.hovering ? "sx-card hovering" : "sx-card"} {...tip(p.championId ? name : "")}>
               {p.championId !== 0 && <Art key={p.championId} src={portraitOf(catalog, p.championId, "")} />}
               {p.championId === 0 && <RoleIcon role={p.role} />}
               {entry && (

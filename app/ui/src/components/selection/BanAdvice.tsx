@@ -122,7 +122,7 @@ export default function BanAdvice({ draft, catalog, lane, tier, max, banList, qu
     <>
       {note}
       <p className="sx-adv-why">
-        <Info text={t("bans.why")} />
+        {t("bans.gain")} <Info text={t("bans.why")} />
       </p>
       <ul className="sx-advice" aria-label={t("bans.list")}>
         {shown.map((c, i) => (

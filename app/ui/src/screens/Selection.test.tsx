@@ -213,7 +213,7 @@ describe("Sélection : équipes et estimation", () => {
     cleanup();
     renderDraft(inDraft(), (b) => b.getTierlist.mockResolvedValue(sampleTierlist({ entries: [] })));
     await screen.findByRole("list", { name: "Ton équipe" });
-    expect(screen.getByRole("region", { name: "Estimation" })).toHaveTextContent("Pas encore assez de champions pour comparer");
+    expect(screen.getByRole("region", { name: "Estimation" })).toHaveTextContent("Il faut 3 champions choisis par équipe pour comparer");
   });
 
   it("radar affiché avec des données suffisantes, absent sinon", async () => {
@@ -317,7 +317,7 @@ describe("Sélection : builds, sorts et objets", () => {
 describe("Sélection : places réservées et serveur absent", () => {
   it("l'estimation et la colonne de droite gardent leur place sans données", async () => {
     renderDraft(inDraft({ stats: null, statsError: "unreachable" }), (b) => b.getTierlist.mockResolvedValue(sampleTierlist({ entries: [] })));
-    expect(await screen.findByRole("region", { name: "Estimation" })).toHaveTextContent("Pas encore assez de champions pour comparer");
+    expect(await screen.findByRole("region", { name: "Estimation" })).toHaveTextContent("Il faut 3 champions choisis par équipe pour comparer");
     const right = screen.getByRole("region", { name: "Sorts et objets" });
     expect(right).toHaveTextContent("Sorts");
     expect(right).toHaveTextContent("Objets");

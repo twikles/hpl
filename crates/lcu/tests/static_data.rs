@@ -245,3 +245,21 @@ async fn catalog_lists_the_whole_game_with_image_urls() {
         hpl_shared::Catalog::default()
     );
 }
+
+#[tokio::test]
+async fn labels_name_the_alternative_builds_too() {
+    let server = ddragon().await;
+    let data = StaticData::load(Some(server.uri())).await.unwrap();
+    let mut s = stats();
+    let mut runes = s.runes.value.clone();
+    runes.perk_ids = vec![8214];
+    s.builds = vec![hpl_shared::BuildOption {
+        runes,
+        core: vec![1001],
+        games: 10,
+        win_rate: 0.5,
+    }];
+    let l = data.labels_for(103, Some(&s));
+    assert!(l.item_names.contains_key(&1001), "alternative item");
+    assert!(l.rune_names.contains_key(&8214), "alternative rune");
+}
