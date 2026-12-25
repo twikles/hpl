@@ -205,9 +205,20 @@ impl Collector {
             let Some(puuid) = account.puuid.clone() else {
                 return Ok(Step::Idle);
             };
-            let ids = riot
-                .match_ids(&puuid, (now_ms - LOOKBACK_MS) / 1000)
-                .await?;
+            let listed = riot.match_ids(&puuid, (now_ms - LOOKBACK_MS) / 1000).await;
+            let ids = match listed {
+                Ok(ids) => ids,
+                Err(e) => {
+                    // Its turn is taken, or it would be asked first for ever.
+                    if own_failure(&e) {
+                        repo.save_pro_account(&ProAccount {
+                            polled_at_ms: now_ms,
+                            ..account.clone()
+                        })?;
+                    }
+                    return Err(e.into());
+                }
+            };
             let mut new = 0;
             for id in ids {
                 if new < PER_POLL && !repo.has_pro_game(&id, &puuid)? {
@@ -243,6 +254,12 @@ enum Failure {
     Db(#[from] DbError),
 }
 
+/// Whether Riot refused this account, rather than the key, the quota or the
+/// network, which every account would meet.
+fn own_failure(e: &RiotError) -> bool {
+    matches!(e, RiotError::Http { status, .. } if !matches!(status, 401 | 403 | 429))
+}
+
 async fn resolve<R: PlayerApi>(
     riot: &R,
     repo: &Repo,
@@ -257,7 +274,26 @@ async fn resolve<R: PlayerApi>(
         Err(RiotError::Http {
             status: 400 | 404, ..
         }) => None,
-        Err(e) => return Err(e.into()),
+        Err(e) => {
+            // Set aside until the next round of polls, not asked first again.
+            if own_failure(&e) {
+                let retry = if account.probable {
+                    RETRY_GUESS_MS
+                } else {
+                    RETRY_MS
+                };
+                let (name, tag) = account.key();
+                repo.save_pro_account(&ProAccount {
+                    name,
+                    tag,
+                    puuid: None,
+                    state: ProState::NotFound,
+                    checked_at_ms: now_ms - retry + POLL_EVERY_MS,
+                    polled_at_ms: 0,
+                })?;
+            }
+            return Err(e.into());
+        }
     };
     let (state, puuid) = match found {
         Some(p) if repo.any_forgotten(&[&p])? => (ProState::Excluded, None),
@@ -789,5 +825,35 @@ mod tests {
         assert!(shown(&repo, &roster).is_empty());
         prune(&repo, &Roster::default(), Region::Euw, NOW);
         assert_eq!(drain(&mut c, &riot, &repo, &roster, NOW).await, 3);
+    }
+
+    #[tokio::test]
+    async fn an_account_in_error_does_not_hold_the_others_back() {
+        let server = MockServer::start().await;
+        for name in ["One", "Two"] {
+            let account = json!({"puuid": format!("puuid-{name}"), "gameName": name});
+            mock(&server, &format!("by-riot-id/{name}/EU$"), 200, account).await;
+        }
+        mock(&server, "by-riot-id/Broken/EU$", 500, json!({})).await;
+        mock(&server, "puuid-One/ids$", 400, json!({})).await;
+        mock(&server, "puuid-Two/ids$", 200, json!([])).await;
+        let listed: Vec<Value> = ["Broken", "One", "Two"]
+            .iter()
+            .map(|n| json!({"player": n, "region": "euw", "gameName": n, "tagLine": "EU"}))
+            .collect();
+        let roster = Roster::parse(&file(json!(listed))).unwrap();
+        let (riot, repo) = (riot(&server).await, Repo::open(":memory:").unwrap());
+        let mut c = Collector::default();
+        for i in 0..8 {
+            c.step(&riot, &repo, &roster, Region::Euw, NOW + i * 1000)
+                .await;
+        }
+        let two = repo
+            .pro_accounts()
+            .unwrap()
+            .into_iter()
+            .find(|a| a.name == "two")
+            .expect("resolved");
+        assert!(two.polled_at_ms > 0);
     }
 }

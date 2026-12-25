@@ -150,8 +150,11 @@ impl Repo {
     /// Gives at most `pages` free pages back to the file (no-op on a database
     /// that is not in incremental mode).
     pub fn incremental_vacuum(&self, pages: u32) -> Result<()> {
-        self.lock()
-            .execute_batch(&format!("PRAGMA incremental_vacuum({pages})"))?;
+        // One page per step: every row must be read.
+        let conn = self.lock();
+        let mut st = conn.prepare(&format!("PRAGMA incremental_vacuum({pages})"))?;
+        let mut rows = st.query([])?;
+        while rows.next()?.is_some() {}
         Ok(())
     }
 
@@ -269,7 +272,7 @@ mod tests {
             core_times_min: vec![9, 15, 21],
             boots: Some(3020),
             skill_path: vec![Skill::Q, Skill::W, Skill::E, Skill::Q],
-            skill_max_order: [Skill::Q, Skill::W, Skill::E],
+            skill_max_order: Some([Skill::Q, Skill::W, Skill::E]),
             extra: Default::default(),
         }
     }
@@ -833,5 +836,29 @@ mod tests {
         let err = Repo::from_connection(conn).err().expect("must refuse");
         assert!(matches!(err, DbError::SchemaTooNew { found: 99, .. }));
         assert!(err.to_string().contains("99"));
+    }
+
+    #[test]
+    fn incremental_vacuum_gives_back_the_pages_asked_for() {
+        let r = Repo::open(":memory:").unwrap();
+        r.lock()
+            .execute_batch(
+                "CREATE TABLE bulk(x BLOB);
+                 WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n WHERE i < 200)
+                 INSERT INTO bulk SELECT zeroblob(4000) FROM n;
+                 DROP TABLE bulk;",
+            )
+            .unwrap();
+        let free = || -> i64 {
+            r.lock()
+                .query_row("PRAGMA freelist_count", [], |x| x.get(0))
+                .unwrap()
+        };
+        let before = free();
+        assert!(before > 100, "{before}");
+        r.incremental_vacuum(50).unwrap();
+        assert_eq!(free(), before - 50);
+        r.incremental_vacuum(10_000).unwrap();
+        assert_eq!(free(), 0);
     }
 }

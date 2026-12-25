@@ -21,6 +21,11 @@ const BAN_COUNT_SQL: &str =
     "SELECT COUNT(*) FROM bans b CROSS JOIN matches m ON m.match_id = b.match_id
      WHERE m.patch = ?1 AND b.champion_id = ?2 AND m.tier_rank BETWEEN ?3 AND ?4";
 
+/// Least recently crawled player of a tier, never crawled (NULL) first.
+const NEXT_PLAYER_SQL: &str = "SELECT puuid FROM players WHERE tier = ?1
+     ORDER BY last_crawled_at ASC, puuid ASC
+     LIMIT 1";
+
 impl Repo {
     pub fn upsert_players(&self, p: &[(String, String)]) -> Result<()> {
         let mut conn = self.lock();
@@ -28,16 +33,34 @@ impl Repo {
         {
             let mut st = tx.prepare(
                 // Players erased with `forget` are not queued again.
-                "INSERT INTO players(puuid, tier)
-                 SELECT ?1, ?2 WHERE NOT EXISTS (SELECT 1 FROM forgotten_puuids WHERE puuid = ?1)
-                 ON CONFLICT(puuid) DO UPDATE SET tier = excluded.tier",
+                "INSERT INTO players(puuid, tier, seen_at)
+                 SELECT ?1, ?2, ?3 WHERE NOT EXISTS (SELECT 1 FROM forgotten_puuids WHERE puuid = ?1)
+                 ON CONFLICT(puuid) DO UPDATE SET tier = excluded.tier, seen_at = excluded.seen_at",
             )?;
+            let seen_at = now_ms() / 1000;
             for (puuid, tier) in p {
-                st.execute(params![puuid, tier])?;
+                st.execute(params![puuid, tier, seen_at])?;
             }
         }
         tx.commit()?;
         Ok(())
+    }
+
+    /// Forgets the players no seed round has listed for `ttl_s` seconds, so
+    /// that a tier they left stops being credited with their games. Counted
+    /// from the newest listing, not from now: after an outage nothing expires
+    /// before a round has run again. Rows without a date (written by an older
+    /// binary) get one and their full delay.
+    pub fn expire_players(&self, ttl_s: i64) -> Result<usize> {
+        let conn = self.lock();
+        conn.execute(
+            "UPDATE players SET seen_at = ?1 WHERE seen_at IS NULL",
+            [now_ms() / 1000],
+        )?;
+        Ok(conn.execute(
+            "DELETE FROM players WHERE seen_at < (SELECT MAX(seen_at) FROM players) - ?1",
+            [ttl_s],
+        )?)
     }
 
     /// What the crawler keeps from one process to the next.
@@ -78,13 +101,7 @@ impl Repo {
     pub fn next_player_in(&self, tier: Tier) -> Result<Option<String>> {
         let conn = self.lock();
         Ok(conn
-            .query_row(
-                "SELECT puuid FROM players WHERE tier = ?1
-                 ORDER BY last_crawled_at IS NOT NULL, last_crawled_at ASC, puuid ASC
-                 LIMIT 1",
-                [tier.as_riot()],
-                |r| r.get(0),
-            )
+            .query_row(NEXT_PLAYER_SQL, [tier.as_riot()], |r| r.get(0))
             .optional()?)
     }
 
@@ -217,9 +234,9 @@ impl Repo {
                    primary_style_id, sub_style_id, perk_ids, shard_ids, spells, start_items,
                    core_items, core_times_min, boots, skill_path, skill_max_order, tier_rank,
                    team_id, duration_s, queue_id, platform, kills, deaths, assists, cs, gold,
-                   damage, vision_score, damage_taken)
+                   damage, vision_score, damage_taken, skill_order_known)
                  VALUES(?1,?2,?3,?4,?5,?6,?7,?8,?9,?10,?11,?12,?13,?14,?15,?16,?17,
-                   ?18,?19,?20,?21,?22,?23,?24,?25,?26,?27,?28,?29)",
+                   ?18,?19,?20,?21,?22,?23,?24,?25,?26,?27,?28,?29,?30)",
             )?;
             for b in builds {
                 st.execute(params![
@@ -238,7 +255,7 @@ impl Repo {
                     json(&b.core_times_min)?,
                     b.boots,
                     json(&b.skill_path)?,
-                    json(&b.skill_max_order)?,
+                    json(&b.skill_max_order.unwrap_or([Skill::Q, Skill::W, Skill::E]))?,
                     tier.rank(),
                     b.extra.team_id,
                     b.extra.duration_s,
@@ -252,6 +269,7 @@ impl Repo {
                     b.extra.damage,
                     b.extra.vision_score,
                     b.extra.damage_taken,
+                    b.skill_max_order.is_some(),
                 ])?;
             }
         }
@@ -310,7 +328,7 @@ impl Repo {
                perk_ids, shard_ids, spells, start_items, core_items, core_times_min, boots,
                skill_path, skill_max_order,
                team_id, duration_s, queue_id, platform, kills, deaths, assists, cs, gold,
-               damage, vision_score, damage_taken
+               damage, vision_score, damage_taken, skill_order_known
              FROM builds WHERE patch = ?1 AND champion_id = ?2 AND tier_rank BETWEEN ?3 AND ?4",
         );
         let mut args: Vec<Box<dyn rusqlite::ToSql>> = vec![
@@ -508,6 +526,8 @@ struct Raw {
     json: [String; 7],
     boots: Option<u32>,
     skill_max_order: String,
+    /// `NULL` on rows stored before the flag: their order is not trusted.
+    skill_order_known: Option<bool>,
     extra: BuildExtra,
 }
 
@@ -531,6 +551,7 @@ fn read_raw(r: &Row) -> rusqlite::Result<Raw> {
         ],
         boots: r.get(13)?,
         skill_max_order: r.get(15)?,
+        skill_order_known: r.get(28)?,
         extra: BuildExtra {
             team_id: r.get(16)?,
             duration_s: r.get(17)?,
@@ -550,6 +571,12 @@ fn read_raw(r: &Row) -> rusqlite::Result<Raw> {
 
 fn decode(r: Raw) -> Result<BuildRow> {
     let [perk, shard, spells, start, core, times, path] = &r.json;
+    let skill_path = from_json::<Vec<Skill>>(path)?;
+    // A row stored before the flag may carry a default order: not read.
+    let skill_max_order = match r.skill_order_known {
+        Some(true) => Some(from_json(&r.skill_max_order)?),
+        _ => None,
+    };
     Ok(BuildRow {
         role: parse_role(&r.role)?,
         perk_ids: from_json(perk)?,
@@ -558,8 +585,8 @@ fn decode(r: Raw) -> Result<BuildRow> {
         start_items: from_json(start)?,
         core_items: from_json(core)?,
         core_times_min: from_json(times)?,
-        skill_path: from_json::<Vec<Skill>>(path)?,
-        skill_max_order: from_json(&r.skill_max_order)?,
+        skill_path,
+        skill_max_order,
         match_id: r.match_id,
         patch: r.patch,
         champion_id: r.champion_id,
@@ -606,7 +633,7 @@ mod tests {
             core_times_min: vec![],
             boots: None,
             skill_path: vec![],
-            skill_max_order: [Skill::Q, Skill::W, Skill::E],
+            skill_max_order: Some([Skill::Q, Skill::W, Skill::E]),
             extra: BuildExtra {
                 team_id: Some(100),
                 duration_s: Some(1800),
@@ -706,5 +733,64 @@ mod tests {
             .unwrap();
         assert_eq!(r.purge_seen_matches(1000, 3).unwrap(), 0);
         assert!(r.has_match("x").unwrap());
+    }
+
+    #[test]
+    fn the_order_of_a_row_stored_before_the_flag_is_not_read() {
+        let r = Repo::open(":memory:").unwrap();
+        r.lock()
+            .execute_batch(
+                "INSERT INTO builds(match_id, patch, champion_id, role, win, primary_style_id,
+                   sub_style_id, perk_ids, shard_ids, spells, start_items, core_items,
+                   core_times_min, skill_path, skill_max_order, tier_rank)
+                 VALUES('m', '26.9', 1, 'mid', 1, 1, 2, '[]', '[]', '[4,14]', '[]', '[]', '[]',
+                   '[]', '[\"Q\",\"W\",\"E\"]', 6)",
+            )
+            .unwrap();
+        let rows = r
+            .builds_for("26.9", 1, None, hpl_shared::Bracket::Diamond)
+            .unwrap();
+        assert_eq!(rows[0].skill_max_order, None);
+    }
+
+    #[test]
+    fn players_no_longer_listed_expire_after_the_delay() {
+        let r = Repo::open(":memory:").unwrap();
+        r.upsert_players(&[
+            ("gone".into(), "GOLD".into()),
+            ("kept".into(), "GOLD".into()),
+            ("old".into(), "GOLD".into()),
+        ])
+        .unwrap();
+        r.lock()
+            .execute_batch(
+                "UPDATE players SET seen_at = seen_at - 2000 WHERE puuid = 'gone';
+                 UPDATE players SET seen_at = NULL WHERE puuid = 'old';",
+            )
+            .unwrap();
+        assert_eq!(r.expire_players(1000).unwrap(), 1);
+        let left: i64 = r
+            .lock()
+            .query_row(
+                "SELECT COUNT(*) FROM players WHERE puuid IN ('kept', 'old')
+                 AND seen_at IS NOT NULL",
+                [],
+                |x| x.get(0),
+            )
+            .unwrap();
+        assert_eq!(left, 2);
+        // An outage ages every listing alike: nobody goes.
+        r.lock()
+            .execute("UPDATE players SET seen_at = 10", [])
+            .unwrap();
+        assert_eq!(r.expire_players(1000).unwrap(), 0);
+    }
+
+    #[test]
+    fn the_next_player_of_a_tier_is_read_from_the_index() {
+        let r = Repo::open(":memory:").unwrap();
+        let next = plan(&r, NEXT_PLAYER_SQL);
+        assert!(next.contains("idx_players_tier"), "{next}");
+        assert!(!next.contains("TEMP B-TREE"), "{next}");
     }
 }

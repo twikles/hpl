@@ -29,7 +29,7 @@ fn game(id: &str, patch: &str, seed: u32) -> (Vec<BuildRow>, Vec<u32>) {
             core_times_min: vec![],
             boots: None,
             skill_path: vec![],
-            skill_max_order: [Skill::Q, Skill::W, Skill::E],
+            skill_max_order: Some([Skill::Q, Skill::W, Skill::E]),
             extra: BuildExtra::default(),
         })
         .collect();

@@ -215,11 +215,11 @@ mod period_tests {
             core_times_min: vec![],
             boots: None,
             skill_path: vec![],
-            skill_max_order: [
+            skill_max_order: Some([
                 hpl_shared::Skill::Q,
                 hpl_shared::Skill::W,
                 hpl_shared::Skill::E,
-            ],
+            ]),
             extra: Default::default(),
         }
     }
