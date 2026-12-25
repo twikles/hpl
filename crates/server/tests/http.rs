@@ -3453,3 +3453,66 @@ async fn a_new_patch_does_not_pick_the_role_from_a_few_games() {
     assert_eq!(st, StatusCode::OK);
     assert_eq!((&v["role"], &v["patch"]), (&json!("mid"), &json!("26.9")));
 }
+
+#[tokio::test]
+async fn the_leaderboard_is_computed_once_per_minute_not_per_request() {
+    use hpl_server::db::LadderRow;
+    let server = MockServer::start().await;
+    let (app, repo) = app_env(&server, "26.10.1", &[], 1, &[], |r| {
+        let rows: Vec<LadderRow> = (0..6u32)
+            .map(|i| LadderRow {
+                puuid: format!("p{i}"),
+                tier: Tier::Challenger,
+                lp: 1000 - i * 10,
+                wins: 20,
+                losses: 10,
+            })
+            .collect();
+        let solo = hpl_shared::LadderQueue::Solo;
+        r.replace_ladder_tier(solo, Tier::Challenger, &rows, 5_000, 0)
+            .unwrap();
+        r.save_ladder_name("p0", "Premier", "EUW", 1).unwrap();
+    })
+    .await;
+    let (st, first) = get(&app, "/v1/leaderboard", None).await;
+    assert_eq!(st, StatusCode::OK);
+    repo.save_ladder_name("p0", "Autre", "EUW", 2).unwrap();
+    assert_eq!(get(&app, "/v1/leaderboard", None).await.1, first);
+    // Other parameters are another answer, computed from the base.
+    let other = get(&app, "/v1/leaderboard?limit=1", None).await.1;
+    assert!(other.to_string().contains("Autre"), "{other}");
+}
+
+#[derive(Clone, Default)]
+struct Log(Arc<std::sync::Mutex<Vec<u8>>>);
+
+impl std::io::Write for Log {
+    fn write(&mut self, buf: &[u8]) -> std::io::Result<usize> {
+        self.0.lock().unwrap().extend_from_slice(buf);
+        Ok(buf.len())
+    }
+    fn flush(&mut self) -> std::io::Result<()> {
+        Ok(())
+    }
+}
+
+/// A Riot outage must not write one warning per request.
+#[tokio::test]
+async fn a_failing_rotation_is_logged_once_not_at_every_request() {
+    let app = app_with("26.10.1", &[], 1, |_| {}).await;
+    let log = Log::default();
+    let writer = log.clone();
+    let _guard = tracing::subscriber::set_default(
+        tracing_subscriber::fmt()
+            .with_writer(move || writer.clone())
+            .with_ansi(false)
+            .with_max_level(tracing::Level::WARN)
+            .finish(),
+    );
+    for _ in 0..5 {
+        let (st, _) = get(&app, "/v1/rotation", None).await;
+        assert_eq!(st, StatusCode::SERVICE_UNAVAILABLE);
+    }
+    let out = String::from_utf8(log.0.lock().unwrap().clone()).unwrap();
+    assert_eq!(out.matches("rotation gratuite").count(), 1, "{out}");
+}

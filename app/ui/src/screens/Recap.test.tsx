@@ -100,7 +100,7 @@ describe("Récap", () => {
     withScore(bridge, "EUW1_7000000001");
     bridge.getRecap.mockResolvedValue(sampleRecap());
     setup(bridge);
-    expect(await screen.findByText("3e de la partie")).toBeInTheDocument();
+    expect(await screen.findByText("Note 78 sur 100")).toBeInTheDocument();
     expect(screen.getByText("78")).toBeInTheDocument();
     expect(bridge.getProfile).toHaveBeenCalledWith("Lavande", "EUW");
     expect(bridge.getHistory).toHaveBeenCalledTimes(1);
@@ -130,14 +130,15 @@ describe("Récap", () => {
     expect(screen.getByText("Victoire")).toBeInTheDocument();
   });
 
-  it("premier de la partie : « 1er », pas « 1e »", async () => {
+  it("la note sans place parmi les dix joueurs, même pour la meilleure", async () => {
     const bridge = fakeBridge(null);
     bridge.getHistory.mockImplementation((puuid, start) =>
       Promise.resolve({ ...sampleHistory(start, puuid), scores: [{ matchId: "EUW1_7000000001", players: [{ ...score, rank: 1 }] }] }),
     );
     bridge.getRecap.mockResolvedValue(sampleRecap());
     setup(bridge);
-    expect(await screen.findByText("1er de la partie")).toBeInTheDocument();
+    expect(await screen.findByText(/^Note \d+ sur 100$/)).toBeInTheDocument();
+    expect(screen.queryByText(/(1er|\de) de la partie/)).not.toBeInTheDocument();
   });
 
   it("partie personnalisée ou d'entraînement : message adapté, aucune demande de note", async () => {
@@ -163,7 +164,7 @@ describe("Récap", () => {
     withScore(bridge, "EUW1_7000000001");
     button.focus();
     await userEvent.keyboard("{Enter}");
-    const note = await screen.findByText("3e de la partie");
+    const note = await screen.findByText("Note 78 sur 100");
     expect(note.closest('[role="status"]')).not.toBeNull();
     expect(screen.getByRole("region", { name: "Note de la partie" })).toContainElement(document.activeElement as HTMLElement);
     expect(document.activeElement).not.toBe(document.body);
@@ -222,13 +223,13 @@ describe("Récap : chargement et note gardée", () => {
     withScore(bridge, "EUW1_4242");
     setup(bridge);
     act(() => bridge.emitRecap(recap));
-    expect(await screen.findByText("3e de la partie")).toBeInTheDocument();
+    expect(await screen.findByText("Note 78 sur 100")).toBeInTheDocument();
     cleanup();
     const later = fakeBridge(null);
     later.getHistory.mockRejectedValue("unreachable");
     setup(later);
     act(() => later.emitRecap(recap));
-    expect(await screen.findByText("3e de la partie")).toBeInTheDocument();
+    expect(await screen.findByText("Note 78 sur 100")).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Réessayer" })).not.toBeInTheDocument();
   });
 });

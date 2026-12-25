@@ -14,6 +14,7 @@ use hpl_server::pros::Roster;
 use hpl_server::riot::client::RiotClient;
 use hpl_server::riot::rate_limiter::{Priority, RateLimiter};
 use hpl_server::season::{run_importer, Season, SeasonSettings};
+use hpl_server::serve::{serve as serve_http, HEADER_TIMEOUT};
 use hpl_server::shutdown::run_bounded;
 use hpl_shared::{CrawlerStatus, Region};
 use tokio::task::JoinHandle;
@@ -159,6 +160,7 @@ async fn run_admin(cmd: Result<admin::Command, String>, cfg: Config) -> i32 {
 const EXIT_GRACE: std::time::Duration = std::time::Duration::from_secs(1);
 
 fn main() {
+    hpl_server::mem::limit_arenas();
     let rt = match tokio::runtime::Runtime::new() {
         Ok(rt) => rt,
         Err(e) => {
@@ -381,7 +383,7 @@ async fn serve() {
     tracing::info!("HPL serveur à l'écoute sur 0.0.0.0:{port}");
 
     let token = cancel.clone();
-    let server = axum::serve(listener, app).with_graceful_shutdown(async move {
+    let server = serve_http(listener, app, HEADER_TIMEOUT, async move {
         shutdown_signal().await;
         tracing::info!("arrêt demandé");
         token.cancel();
@@ -389,9 +391,7 @@ async fn serve() {
     // Arrêt borné : une requête ou une tâche qui attend Riot ne doit pas
     // retenir le redémarrage jusqu'à ce que systemd tue le service.
     let drain = async {
-        if let Err(e) = server.await {
-            tracing::error!("erreur serveur HTTP : {e}");
-        }
+        server.await;
         cancel.cancel();
         for task in tasks {
             let _ = task.await;

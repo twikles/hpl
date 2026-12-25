@@ -152,7 +152,7 @@ for ($i = 0; $i -lt 30; $i++) {
 }
 if (-not $ok) {
     Push-Location $Serveur; docker compose logs --tail 30; Pop-Location
-    Stop-Avec "Le serveur ne répond pas. Copie les lignes ci-dessus à Claude (elles ne contiennent pas ta clé)."
+    Stop-Avec "Le serveur ne répond pas. Copie les lignes ci-dessus dans ta demande d'aide (elles ne contiennent pas ta clé)."
     return
 }
 Write-Host "`nLe serveur HPL tourne sur http://localhost:8787" -ForegroundColor Green

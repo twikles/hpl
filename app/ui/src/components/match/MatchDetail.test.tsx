@@ -36,6 +36,14 @@ describe("détail d'une partie", () => {
     expect(within(head).getByText("Note 60 sur 100")).toBeInTheDocument();
   });
 
+  it("tableau des scores : une note par joueur, aucune place de 1 à 10", async () => {
+    const { container } = show();
+    await userEvent.click(screen.getByRole("tab", { name: "Tableau des scores" }));
+    expect(screen.queryByRole("columnheader", { name: "Place" })).not.toBeInTheDocument();
+    expect(screen.queryByText(/^(1er|\d+e)$/)).not.toBeInTheDocument();
+    expect(container.querySelectorAll(".gd-score")).toHaveLength(10);
+  });
+
   it("ouvert sur le duel d'un remake sans rôles : le tableau des scores", () => {
     const h = page();
     const match = h.matches[0]!;

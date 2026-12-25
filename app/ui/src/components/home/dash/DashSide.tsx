@@ -15,7 +15,7 @@ import { championImage, championName, duration, entryGames, kdaRatio, queueName,
 import GameIcon from "../../GameIcon";
 import type { ChampionResult, RoleResult } from "../../profile/dashboard-format";
 import { TierGem } from "../../profile/RankCard";
-import { ordinal, scoreOf, scoreTone } from "../../profile/score-format";
+import { scoreOf, scoreTone } from "../../profile/score-format";
 import { matchLp } from "./dash-data";
 import { lastSlide } from "./live-slot";
 
@@ -125,7 +125,7 @@ export function DashMatches({ matches, scores, puuid, lp, lpGames, catalog, onOp
                   <span className="dscore">
                     <span aria-hidden="true">
                       <strong>{score.points}</strong>
-                      <small>{score.badge ? t(score.badge === "mvp" ? "score.mvp" : "score.ace") : ordinal(score.rank)}</small>
+                      {score.badge && <small>{t(score.badge === "mvp" ? "score.mvp" : "score.ace")}</small>}
                     </span>
                     <span className="sr-only">{t("score.label", { n: score.points })}</span>
                     <svg className={`donut ${scoreTone(score.points)}`} viewBox="0 0 24 24" aria-hidden="true">

@@ -17,6 +17,8 @@ tracing-subscriber = { workspace = true }
 axum = { workspace = true }
 tower-http = { workspace = true }
 tower = { workspace = true }
+hyper = { version = "1", features = ["http1", "server"] }
+hyper-util = { version = "0.1", features = ["server-graceful", "service", "tokio"] }
 sha2 = "0.11"
 futures-util = { workspace = true }
 

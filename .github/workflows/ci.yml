@@ -307,7 +307,7 @@ jobs:
               --target "$GITHUB_SHA" \
               --repo "$GITHUB_REPOSITORY" \
               --title "HPL $RELEASE_TAG" \
-              --notes "Installateur Windows de HPL. Windows peut afficher « Windows a protégé votre ordinateur » (appli non signée) : Informations complémentaires → Exécuter quand même. Dans Réglages, renseigne l'adresse du serveur et la clé d'accès."
+              --notes "Installateur Windows de HPL. Windows peut afficher « Windows a protégé votre ordinateur » (appli non signée) : Informations complémentaires → Exécuter quand même. Accès sur invitation en attendant l'accord de Riot Games : dans Réglages, colle le lien d'invitation que tu as reçu."
           fi
           # Copie à nom fixe : le bouton « Télécharger » du site pointe sur
           # releases/latest/download/HPL-setup.exe.
