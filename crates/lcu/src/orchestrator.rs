@@ -8,9 +8,9 @@ use crate::static_data::StaticData;
 use crate::stats_cache::StatsCache;
 use crate::stats_client::{StatsError, StatsSource};
 use hpl_shared::{
-    AppState, AramBuild, BuildChoice, ChampionStats, FlashKey, GameflowPhase, ImportParts,
-    ImportResult, LastImport, LcuState, OffRift, OffRiftMode, PartResult, Rated, Region, Role,
-    Selection, Settings, StatsErrorKind, Tier, TierRange,
+    AppState, BuildChoice, ChampionStats, FlashKey, GameflowPhase, ImportParts, ImportResult,
+    LastImport, LcuState, OffRift, OffRiftMode, PartResult, Rated, Region, Role, Selection,
+    Settings, StatsErrorKind, Tier, TierRange,
 };
 use serde_json::Value;
 use std::future::Future;
@@ -53,14 +53,6 @@ pub trait Importer: Send + Sync {
         flash: FlashKey,
         parts: ImportParts,
     ) -> impl Future<Output = ImportResult> + Send;
-
-    fn import_aram(
-        &self,
-        build: &AramBuild,
-        champion_name: &str,
-        flash: FlashKey,
-        parts: ImportParts,
-    ) -> impl Future<Output = ImportResult> + Send;
 }
 
 /// The production importer: delegates to [`crate::importer::import_all`].
@@ -75,16 +67,6 @@ impl Importer for LcuImporter {
         parts: ImportParts,
     ) -> ImportResult {
         crate::importer::import_all(&self.0, stats, champion_name, flash, parts).await
-    }
-
-    async fn import_aram(
-        &self,
-        build: &AramBuild,
-        champion_name: &str,
-        flash: FlashKey,
-        parts: ImportParts,
-    ) -> ImportResult {
-        crate::importer::import_aram(&self.0, build, champion_name, flash, parts).await
     }
 }
 
@@ -274,18 +256,8 @@ fn initial_state(bracket: TierRange) -> AppState {
 type Target = (u32, Option<Role>);
 
 /// A finished fetch, tagged with the generation it was started for.
-type Fetched = (u64, Answer);
+type Fetched = (u64, Result<ChampionStats, StatsError>);
 
-enum Answer {
-    Rift(Box<Result<ChampionStats, StatsError>>),
-    Aram(Result<AramBuild, StatsError>),
-}
-
-/// What an import writes.
-enum Importable<'a> {
-    Rift(&'a ChampionStats),
-    Aram(&'a AramBuild),
-}
 /// Why an import starts.
 enum Trigger {
     Auto,
@@ -717,7 +689,7 @@ where
         }
         self.target = target;
         self.mode = mode;
-        self.app.off_rift = mode.map(|mode| OffRift { mode, build: None });
+        self.app.off_rift = mode.map(|mode| OffRift { mode });
         // « Importer » en attente visait ce qui était affiché.
         self.import_now_queued = false;
         self.fetched_bracket = None;
@@ -737,8 +709,8 @@ where
                 self.app.patch = None;
             }
             Some((champion, _)) => {
-                // Arena: nothing to ask.
-                let asks = mode != Some(OffRiftMode::Arena);
+                // ARAM and Arena: the server has no figure, nothing to ask.
+                let asks = mode.is_none();
                 self.next_fetch = asks.then(|| Instant::now() + DEBOUNCE);
                 self.app.loading = asks;
                 self.app.labels = Some(self.data.labels_for(champion, None));
@@ -778,7 +750,7 @@ where
     /// Fetches the current target again right away (settings changed, or the
     /// user asked). Results of a fetch already in flight are dropped.
     fn refetch(&mut self) {
-        if self.target.is_none() || self.mode == Some(OffRiftMode::Arena) {
+        if self.target.is_none() || self.mode.is_some() {
             return;
         }
         self.generation += 1;
@@ -799,16 +771,6 @@ where
         let Some((champion, role)) = self.target else {
             return;
         };
-        if self.mode == Some(OffRiftMode::Aram) {
-            let generation = self.generation;
-            let source = self.stats.clone();
-            let tx = self.fetch_tx.clone();
-            tokio::spawn(async move {
-                let result = source.aram(champion).await;
-                let _ = tx.send((generation, Answer::Aram(result)));
-            });
-            return;
-        }
         if self.waits_for_rank() {
             let now = Instant::now();
             let until = *self.rank_wait_until.get_or_insert(now + RANK_WAIT);
@@ -829,7 +791,7 @@ where
         let tx = self.fetch_tx.clone();
         tokio::spawn(async move {
             let result = source.stats(champion, role, bracket).await;
-            let _ = tx.send((generation, Answer::Rift(Box::new(result))));
+            let _ = tx.send((generation, result));
         });
     }
 
@@ -857,38 +819,12 @@ where
         self.next_fetch = Some(Instant::now() + delay);
     }
 
-    fn on_aram(&mut self, result: Result<AramBuild, StatsError>) {
-        let Some(off_rift) = self.app.off_rift.as_mut() else {
-            return;
-        };
-        match result {
-            Ok(build) => {
-                self.retries = 0;
-                self.app.patch = Some(build.patch.clone());
-                off_rift.build = Some(build);
-                self.app.stats_error = None;
-                self.maybe_auto_import();
-            }
-            Err(StatsError(kind)) => {
-                off_rift.build = None;
-                self.app.stats_error = Some(kind);
-                if matches!(kind, StatsErrorKind::Unreachable | StatsErrorKind::Server) {
-                    self.retry_later();
-                }
-            }
-        }
-    }
-
-    fn on_fetched(&mut self, (generation, answer): Fetched) {
+    fn on_fetched(&mut self, (generation, result): Fetched) {
         if generation != self.generation {
             return; // stale: the selection moved on since this fetch started
         }
         self.app.loading = false;
         self.stale_at = None;
-        let result = match answer {
-            Answer::Rift(result) => *result,
-            Answer::Aram(result) => return self.on_aram(result),
-        };
         let Some((champion, role)) = self.target else {
             return;
         };
@@ -933,21 +869,15 @@ where
         self.maybe_auto_import();
     }
 
-    /// Current build if it belongs to the selected champion.
-    fn importable(&self) -> Option<(&Selection, Importable<'_>)> {
-        if self.provisional() {
+    /// Current build if it belongs to the selected champion; never away from
+    /// Summoner's Rift.
+    fn importable(&self) -> Option<(&Selection, &ChampionStats)> {
+        if self.provisional() || self.app.off_rift.is_some() {
             return None;
         }
         let sel = self.app.selection.as_ref()?;
-        let build = match &self.app.off_rift {
-            Some(off) => Importable::Aram(off.build.as_ref()?),
-            None => Importable::Rift(self.app.stats.as_ref()?),
-        };
-        let champion = match build {
-            Importable::Rift(stats) => stats.champion_id,
-            Importable::Aram(aram) => aram.champion_id,
-        };
-        (champion == sel.champion_id && self.client.is_some()).then_some((sel, build))
+        let stats = self.app.stats.as_ref()?;
+        (stats.champion_id == sel.champion_id && self.client.is_some()).then_some((sel, stats))
     }
 
     fn maybe_auto_import(&mut self) {
@@ -960,7 +890,7 @@ where
         if !sel.locked {
             return;
         }
-        let key = import_key(sel, &build);
+        let key = import_key(sel, build);
         if self.imported.as_ref() == Some(&key) {
             return;
         }
@@ -977,19 +907,14 @@ where
         let Some((sel, build)) = self.importable() else {
             return;
         };
-        let key = import_key(sel, &build);
-        let (champion, stats, aram) = match build {
-            Importable::Rift(stats) => {
-                let stats = chosen(stats, self.app.build_choice);
-                (stats.champion_id, Some(stats), None)
-            }
-            Importable::Aram(aram) => (aram.champion_id, None, Some(aram.clone())),
-        };
+        let key = import_key(sel, build);
+        let stats = chosen(build, self.app.build_choice);
+        let champion = stats.champion_id;
         let Some(client) = self.client.clone() else {
             return;
         };
         self.imported = Some(key.clone());
-        self.app.imported_build = stats.clone();
+        self.app.imported_build = Some(stats.clone());
         let name = self.data.known_champion_name(champion);
         let settings = self.settings();
         let (flash, asked) = (settings.flash_key, settings.import_parts());
@@ -1015,11 +940,7 @@ where
         self.importing_for = champion;
         tokio::spawn(async move {
             let started = Instant::now();
-            let result = match (stats, aram) {
-                (Some(stats), _) => importer.import_all(&stats, &name, flash, parts).await,
-                (None, Some(aram)) => importer.import_aram(&aram, &name, flash, parts).await,
-                (None, None) => return,
-            };
+            let result = importer.import_all(&stats, &name, flash, parts).await;
             tracing::info!(
                 champion,
                 second,
@@ -1060,7 +981,7 @@ where
             && self.imported.as_ref() == Some(&attempt.key)
             && self
                 .importable()
-                .is_some_and(|(sel, build)| sel.locked && import_key(sel, &build) == attempt.key)
+                .is_some_and(|(sel, build)| sel.locked && import_key(sel, build) == attempt.key)
     }
 
     fn retry_import(&mut self) {
@@ -1098,14 +1019,11 @@ where
 
 /// Includes the bracket: stats refetched for another bracket (own tier read
 /// late, setting changed) are imported again, once.
-fn import_key(sel: &Selection, build: &Importable<'_>) -> String {
-    match build {
-        Importable::Rift(stats) => format!(
-            "{}:{}:{:?}:{:?}:{:?}",
-            sel.game_id, stats.champion_id, stats.role, stats.bracket, stats.bracket_max
-        ),
-        Importable::Aram(aram) => format!("{}:{}:aram", sel.game_id, aram.champion_id),
-    }
+fn import_key(sel: &Selection, stats: &ChampionStats) -> String {
+    format!(
+        "{}:{}:{:?}:{:?}:{:?}",
+        sel.game_id, stats.champion_id, stats.role, stats.bracket, stats.bracket_max
+    )
 }
 
 fn now_ms() -> u64 {
@@ -1176,7 +1094,6 @@ mod tests {
         errors: Mutex<HashMap<u32, StatsErrorKind>>,
         variants: Mutex<bool>,
         versus: Mutex<Vec<Vec<u32>>>,
-        aram: Mutex<Option<AramBuild>>,
     }
 
     impl FakeStats {
@@ -1223,12 +1140,6 @@ mod tests {
     }
 
     impl StatsSource for FakeStats {
-        async fn aram(&self, _champion_id: u32) -> Result<AramBuild, StatsError> {
-            tokio::time::sleep(Duration::from_millis(50)).await;
-            let build = self.aram.lock().unwrap().clone();
-            build.ok_or(StatsError(StatsErrorKind::NoData))
-        }
-
         async fn versus(
             &self,
             champion_id: u32,
@@ -1285,7 +1196,6 @@ mod tests {
         builds: Mutex<Vec<(u32, Vec<u32>)>>,
         /// `ImportParts` received by each import.
         parts: Mutex<Vec<ImportParts>>,
-        aram: Mutex<Vec<AramBuild>>,
         /// What the next imports fail on, `(runes, spells, items)`; all
         /// succeeds once empty.
         failures: Mutex<std::collections::VecDeque<(bool, bool, bool)>>,
@@ -1300,24 +1210,6 @@ mod tests {
     struct FakeImporter(Arc<Recorder>);
 
     impl Importer for FakeImporter {
-        async fn import_aram(
-            &self,
-            build: &AramBuild,
-            _champion_name: &str,
-            _flash: FlashKey,
-            _parts: ImportParts,
-        ) -> ImportResult {
-            self.0.aram.lock().unwrap().push(build.clone());
-            ImportResult {
-                runes: PartResult::Ok,
-                spells: PartResult::Ok,
-                items: PartResult::Ok,
-                runes_error: None,
-                spells_error: None,
-                items_error: None,
-            }
-        }
-
         async fn import_all(
             &self,
             stats: &ChampionStats,
@@ -2894,41 +2786,24 @@ mod tests {
         sleep_ms(5000).await;
     }
 
-    /// The Rift build is never written in ARAM, whatever the server has.
+    /// The server collects nothing in ARAM nor Arena: nothing is asked, shown
+    /// nor written, automatically or on demand.
     #[tokio::test(start_paused = true)]
-    async fn aram_imports_its_own_build_or_nothing() {
-        let build = AramBuild {
-            champion_id: 103,
-            patch: "26.10".into(),
-            games: 80,
-            low_data: false,
-            spells: Some([4, 32]),
-            items: vec![6655, 3020],
-        };
-        for queue_id in [Some(450), None] {
+    async fn aram_and_arena_neither_ask_nor_import() {
+        for (queue_id, mode) in [
+            (Some(450), OffRiftMode::Aram),
+            (None, OffRiftMode::Aram),
+            (Some(1700), OffRiftMode::Arena),
+        ] {
             let h = H::new(true);
-            *h.stats.aram.lock().unwrap() = Some(build.clone());
             pick_in(&h, queue_id).await;
-            assert_eq!(h.rec.aram.lock().unwrap().clone(), vec![build.clone()]);
+            h.command(Command::ImportNow).await;
+            sleep_ms(1000).await;
             assert!(h.rec.imports().is_empty() && h.stats.calls().is_empty());
             let state = h.now();
-            assert_eq!(state.stats, None);
-            assert_eq!(state.off_rift.and_then(|o| o.build), Some(build.clone()));
+            assert!(!state.loading && state.stats.is_none() && state.stats_error.is_none());
+            assert_eq!(state.off_rift.map(|o| o.mode), Some(mode));
         }
-        // No figures: nothing is written and the screen is told.
-        let h = H::new(true);
-        pick_in(&h, Some(450)).await;
-        h.command(Command::ImportNow).await;
-        sleep_ms(1000).await;
-        assert!(h.rec.imports().is_empty() && h.rec.aram.lock().unwrap().is_empty());
-        assert_eq!(h.now().stats_error, Some(StatsErrorKind::NoData));
-        // Arena: nothing is even asked.
-        let h = H::new(true);
-        pick_in(&h, Some(1700)).await;
-        assert!(h.rec.imports().is_empty() && h.stats.calls().is_empty());
-        let state = h.now();
-        assert!(!state.loading);
-        assert_eq!(state.off_rift.map(|o| o.mode), Some(OffRiftMode::Arena));
     }
 
     /// The overlay reads it in game, once the champion select is gone.

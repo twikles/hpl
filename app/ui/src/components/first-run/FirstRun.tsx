@@ -33,6 +33,26 @@ function calm(state: AppState | null): boolean {
 
 type Pending = { kind: "welcome"; settings: Settings } | { kind: "news"; notes: Note[]; version: string } | null;
 
+/** Le guide revient après une sélection ou une partie : avec les réglages du moment, pas ceux du lancement. */
+function FreshWelcome({ initial, catalog, onDone }: { initial: Settings; catalog: Catalog | null; onDone(): void }) {
+  const bridge = useBridge();
+  const [settings, setSettings] = useState<Settings | null>(null);
+  useEffect(() => {
+    let alive = true;
+    bridge
+      .getSettings()
+      .then((s) => alive && setSettings(s))
+      .catch((err: unknown) => {
+        console.error("get_settings", err);
+        if (alive) setSettings(initial);
+      });
+    return () => {
+      alive = false;
+    };
+  }, [bridge, initial]);
+  return settings && <Welcome initial={settings} catalog={catalog} onDone={onDone} />;
+}
+
 /** Le guide d'une installation neuve, sinon les nouveautés après une mise à jour. */
 export default function FirstRun({ state, catalog }: { state: AppState | null; catalog: Catalog | null }) {
   const bridge = useBridge();
@@ -60,7 +80,7 @@ export default function FirstRun({ state, catalog }: { state: AppState | null; c
   }, [bridge]);
 
   if (!pending || !calm(state)) return null;
-  if (pending.kind === "welcome") return <Welcome initial={pending.settings} catalog={catalog} onDone={() => setPending(null)} />;
+  if (pending.kind === "welcome") return <FreshWelcome initial={pending.settings} catalog={catalog} onDone={() => setPending(null)} />;
   return (
     <WhatsNew
       notes={pending.notes}

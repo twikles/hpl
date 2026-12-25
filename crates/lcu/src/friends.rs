@@ -2,7 +2,7 @@
 //! (never sent to the server). Capped at [`MAX_FRIENDS`]; every write goes
 //! through a temporary file then a rename.
 
-use hpl_shared::{Friend, RiotId, MAX_FRIENDS};
+use hpl_shared::{Friend, Region, RiotId, MAX_FRIENDS};
 use std::io::{ErrorKind, Read, Write};
 use std::path::PathBuf;
 use std::sync::{Mutex, PoisonError};
@@ -58,12 +58,14 @@ impl FriendStore {
         self.read()?.ok_or(FriendError::Corrupt)
     }
 
-    /// Follows a player; adding a known puuid only refreshes its name and icon.
+    /// Follows a player; adding a known puuid only refreshes its name, icon and
+    /// region (a `None` region keeps the known one).
     pub fn add(
         &self,
         puuid: &str,
         riot_id: RiotId,
         profile_icon_id: u32,
+        region: Option<Region>,
     ) -> Result<Vec<Friend>, FriendError> {
         check_puuid(puuid)?;
         let _guard = self.lock.lock().unwrap_or_else(PoisonError::into_inner);
@@ -78,6 +80,7 @@ impl FriendStore {
         if let Some(f) = friends.iter_mut().find(|f| f.puuid == puuid) {
             f.riot_id = riot_id;
             f.profile_icon_id = profile_icon_id;
+            f.region = region.or(f.region);
         } else if friends.len() >= MAX_FRIENDS {
             return Err(FriendError::Full);
         } else {
@@ -86,6 +89,7 @@ impl FriendStore {
                 riot_id,
                 profile_icon_id,
                 added_at_ms: now_ms(),
+                region,
             });
         }
         self.write(&friends)?;
@@ -221,8 +225,8 @@ mod tests {
     fn friends_survive_a_restart_and_can_be_removed() {
         let dir = Dir::new();
         assert!(dir.store().list().unwrap().is_empty());
-        dir.store().add("p-1", id("Ahri Fan"), 7).unwrap();
-        dir.store().add("p-2", id("Zed Main"), 8).unwrap();
+        dir.store().add("p-1", id("Ahri Fan"), 7, None).unwrap();
+        dir.store().add("p-2", id("Zed Main"), 8, None).unwrap();
         let list = dir.store().list().unwrap();
         assert_eq!(names(&list), ["Ahri Fan", "Zed Main"]);
         assert_eq!(
@@ -238,31 +242,51 @@ mod tests {
     #[test]
     fn adding_twice_refreshes_the_entry_instead_of_duplicating() {
         let dir = Dir::new();
-        dir.store().add("p-1", id("Ancien"), 1).unwrap();
+        dir.store().add("p-1", id("Ancien"), 1, None).unwrap();
         let first = dir.store().list().unwrap()[0].added_at_ms;
-        let list = dir.store().add("p-1", id("Nouveau"), 2).unwrap();
+        let list = dir.store().add("p-1", id("Nouveau"), 2, None).unwrap();
         assert_eq!(names(&list), ["Nouveau"]);
         assert_eq!((list[0].profile_icon_id, list[0].added_at_ms), (2, first));
+    }
+
+    #[test]
+    fn the_region_is_kept_and_an_older_list_has_none() {
+        let dir = Dir::new();
+        dir.file(
+            "friends.json",
+            r#"[{"puuid":"p-old","riotId":{"gameName":"Ancien","tagLine":"EUW"}}]"#,
+        );
+        assert_eq!(dir.store().list().unwrap()[0].region, None);
+        dir.store()
+            .add("p-1", id("Faker"), 1, Some(Region::Kr))
+            .unwrap();
+        let list = dir.store().add("p-1", id("Faker"), 2, None).unwrap();
+        assert_eq!(list[1].region, Some(Region::Kr));
     }
 
     #[test]
     fn the_list_is_capped_at_twenty() {
         let dir = Dir::new();
         for i in 0..MAX_FRIENDS {
-            dir.store().add(&format!("p-{i}"), id("Joueur"), 0).unwrap();
+            dir.store()
+                .add(&format!("p-{i}"), id("Joueur"), 0, None)
+                .unwrap();
         }
-        let err = dir.store().add("p-more", id("Joueur"), 0).unwrap_err();
+        let err = dir
+            .store()
+            .add("p-more", id("Joueur"), 0, None)
+            .unwrap_err();
         assert_eq!(err.code(), "full");
         assert_eq!(dir.store().list().unwrap().len(), MAX_FRIENDS);
         // An existing friend can still be refreshed when the list is full.
-        dir.store().add("p-0", id("Joueur"), 9).unwrap();
+        dir.store().add("p-0", id("Joueur"), 9, None).unwrap();
     }
 
     #[test]
     fn a_bad_puuid_is_refused() {
         let dir = Dir::new();
         for bad in ["", "a/b", "..", &"a".repeat(101)] {
-            let err = dir.store().add(bad, id("Joueur"), 0).unwrap_err();
+            let err = dir.store().add(bad, id("Joueur"), 0, None).unwrap_err();
             assert_eq!(err.code(), "invalid_player", "{bad:?}");
         }
         assert!(!dir.0.join("friends.json").exists());
@@ -274,7 +298,7 @@ mod tests {
         dir.file("friends.json", "pas du json");
         assert_eq!(dir.store().list().unwrap_err().code(), "corrupt");
         assert_eq!(dir.store().remove("p-1").unwrap_err().code(), "corrupt");
-        let list = dir.store().add("p-1", id("Joueur"), 0).unwrap();
+        let list = dir.store().add("p-1", id("Joueur"), 0, None).unwrap();
         assert_eq!(list.len(), 1);
         let kept = std::fs::read_to_string(dir.0.join("friends.corrupt-1.json")).unwrap();
         assert_eq!(kept, "pas du json");
@@ -285,7 +309,7 @@ mod tests {
         let dir = Dir::new();
         for n in 0..7 {
             dir.file("friends.json", &format!("pas du json {n}"));
-            let list = dir.store().add("p-1", id("Joueur"), 0).unwrap();
+            let list = dir.store().add("p-1", id("Joueur"), 0, None).unwrap();
             assert_eq!(list.len(), 1, "tour {n}");
         }
         let backups: Vec<String> = (1..=5)

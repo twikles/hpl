@@ -54,7 +54,7 @@ function Actions({ profile, onNavigate }: Props) {
   const toggle = useAction(async () => {
     setError("");
     try {
-      if (followed) return await unfriend({ puuid, riotId: { gameName, tagLine }, profileIconId: profile.profileIconId });
+      if (followed) return await unfriend({ puuid, riotId: { gameName, tagLine }, profileIconId: profile.profileIconId, region: friends?.find((f) => f.puuid === puuid)?.region });
       setFriends(await bridge.addFriend(puuid, { gameName, tagLine }, profile.profileIconId));
       // Le rang est déjà là ; la dernière partie viendra au prochain passage.
       writeSnapshot(puuid, { rank: rankOf(profile), lastGame: readSnapshot(puuid)?.lastGame ?? null, checkedAtMs: 0 });

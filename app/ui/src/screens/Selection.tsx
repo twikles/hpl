@@ -274,7 +274,7 @@ export default function Selection({ state, player, catalog, onNavigate, onChampi
             onOpen={onChampion}
           />
         ) : state.offRift ? (
-          <OffRift state={state} off={state.offRift} catalog={catalog} importing={importing} failed={importFailed} onImport={onImport} />
+          <OffRift mode={state.offRift.mode} />
         ) : (
           <div className={noBuild ? "sx-grid no-build" : "sx-grid"}>
             <Builds

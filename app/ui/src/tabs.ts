@@ -35,7 +35,7 @@ export interface LadderView {
 
 export const LADDER_VIEW: LadderView = { otp: false, only: null, query: "" };
 
-export type TierTab = "ranked" | "aram" | "flex" | "duo";
+export type TierTab = "ranked" | "duo";
 
 /** Props communes passées à l'écran de chaque onglet (il ignore celles qu'il n'utilise pas). */
 export interface TabProps {
@@ -55,9 +55,6 @@ export interface TabProps {
   /** Onglet de la tier list, gardé d'un écran à l'autre. */
   tierTab?: TierTab;
   onTierTab?(tab: TierTab): void;
-  /** Champion dont la page montre l'ARAM (les autres montrent le classé). */
-  aramFor?: number | null;
-  onAramFor?(championId: number | null): void;
   /** Affichage sombre ou clair (Réglages). */
   theme?: Theme;
   onTheme?(theme: Theme): void;

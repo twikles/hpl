@@ -6,9 +6,7 @@ mod spells;
 
 use crate::LcuClient;
 use crate::LcuError;
-use hpl_shared::{
-    AramBuild, ChampionStats, FlashKey, ImportParts, ImportResult, Language, PartResult, Role,
-};
+use hpl_shared::{ChampionStats, FlashKey, ImportParts, ImportResult, Language, PartResult, Role};
 
 pub use item_sets::import_item_set;
 pub use runes::import_runes;
@@ -107,46 +105,6 @@ pub async fn import_all(
         spells,
         items,
         runes_error,
-        spells_error,
-        items_error,
-    }
-}
-
-/// ARAM: the spells and the item set. Never a rune page (there is none to
-/// write): `runes` reports `Ok` as for a part that is not asked.
-pub async fn import_aram(
-    lcu: &LcuClient,
-    build: &AramBuild,
-    champion_name: &str,
-    flash: FlashKey,
-    parts: ImportParts,
-) -> ImportResult {
-    let title = format!("{champion_name} ARAM");
-    let title = format!("{HPL_PREFIX}{}", title.trim_start());
-    let language = parts.language;
-    let refused = |fr: &'static str, en: &'static str| match language {
-        Language::Fr => fr,
-        Language::En => en,
-    };
-    let skipped = (PartResult::Ok, None);
-    let (spells, spells_error) = match build.spells.filter(|_| parts.spells) {
-        Some(ids) => {
-            let done = import_spells(lcu, ids, flash).await;
-            part("spells", refused("les sorts", "the spells"), language, done)
-        }
-        None => skipped.clone(),
-    };
-    let (items, items_error) = if parts.items && !build.items.is_empty() {
-        let done = item_sets::import_aram_set(lcu, &title, build, language).await;
-        part("items", refused("les objets", "the items"), language, done)
-    } else {
-        skipped
-    };
-    ImportResult {
-        runes: PartResult::Ok,
-        spells,
-        items,
-        runes_error: None,
         spells_error,
         items_error,
     }

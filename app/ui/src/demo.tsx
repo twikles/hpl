@@ -12,7 +12,6 @@ import Loading from "./loading/Loading";
 import OverlayEdit from "./overlay/OverlayEdit";
 import demoCollection from "./demo-collection.json";
 import { BridgeContext, type Bridge } from "./bridge";
-import type { ModeTierList } from "./generated/ModeTierList";
 import type { Collection } from "./generated/Collection";
 import type { SeasonStats } from "./generated/SeasonStats";
 import type { Tab } from "./tabs";
@@ -21,7 +20,7 @@ import {
   sampleDetails,
   sampleDuo,
   sampleKit,
-  sampleSouls, sampleStudio, sampleStudioOverview, sampleChampionPlayers, sampleProBuilds, sampleBans, sampleProList, sampleModeTierList, sampleModeChampion, sampleSynergies,
+  sampleSouls, sampleStudio, sampleStudioOverview, sampleChampionPlayers, sampleProBuilds, sampleBans, sampleProList, sampleSynergies,
   sampleHistory,
   sampleHome,
   sampleLadder,
@@ -507,8 +506,6 @@ const demo: Bridge = {
   resetOverlayPosition: () => wait(100, undefined),
   getChampionSynergies: () => wait(200, sampleSynergies()),
   getChampionSouls: () => wait(200, { ...sampleSouls(), souls: ["AIR", "HEXTECH", "EARTH", "FIRE", "CHEMTECH", "WATER"].map((element, i) => ({ element, taken: { games: 46 - i * 3, wins: 39 - i * 3 }, conceded: null })) }),
-  getModeTierList: (mode, role) => wait(200, sampleModeTierList({ mode, role: mode === "flex" ? (role as ModeTierList["role"]) : null })),
-  getModeChampion: (mode, championId) => wait(200, sampleModeChampion({ mode, championId })),
   getStudio: (metric, by) => wait(200, sampleStudio({ metric, by })),
   getStudioOverview: () => wait(200, sampleStudioOverview()),
   getChampionPlayers: (championId) => {

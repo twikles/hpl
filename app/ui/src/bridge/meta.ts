@@ -14,9 +14,6 @@ import { invoke } from "@tauri-apps/api/core";
 import type { Ability } from "../generated/Ability";
 import type { ChampionDetails } from "../generated/ChampionDetails";
 import type { ChampionSouls } from "../generated/ChampionSouls";
-import type { GameMode } from "../generated/GameMode";
-import type { ModeChampionStats } from "../generated/ModeChampionStats";
-import type { ModeTierList } from "../generated/ModeTierList";
 import type { ChampionSynergies } from "../generated/ChampionSynergies";
 import type { DuoResponse } from "../generated/DuoResponse";
 import type { PatchChanges } from "../generated/PatchChanges";
@@ -55,9 +52,6 @@ export interface MetaBridge {
   /** Tier list ARAM ou Flex (`GET /v1/modes/{mode}/tierlist`) ; `role` ne compte qu'en Flex, `matches` à 0 =
    * collecte en cours. Échantillon : les parties des joueurs suivis par le serveur (la moitié Diamant
    * et plus), sans filtre de rang. « not_found » sur un serveur antérieur. */
-  getModeTierList(mode: GameMode, role: string | null): Promise<ModeTierList>;
-  /** Un champion en ARAM ou en Flex ; objets finaux sans ordre d'achat. « not_found » sur un serveur antérieur. */
-  getModeChampion(mode: GameMode, championId: number, role: string | null): Promise<ModeChampionStats>;
   /** Joueurs d'apex d'un champion, par rang officiel ; « not_found » sur un serveur antérieur. */
   getChampionPlayers(championId: number, limit: number | null): Promise<ChampionPlayers>;
   /** Joueurs d'apex qui jouent surtout un champion. */
@@ -120,8 +114,6 @@ export const metaBridge: MetaBridge = {
   getChampionDetails: (championId, role, tier, max) => invoke<ChampionDetails>("get_champion_details", { championId, role, tier, max }),
   getChampionSouls: (championId, role, tier, max) => invoke<ChampionSouls>("get_champion_souls", { championId, role, tier, max }),
   getChampionPlayers: (championId, limit) => invoke<ChampionPlayers>("get_champion_players", { championId, limit }),
-  getModeTierList: (mode, role) => invoke<ModeTierList>("get_mode_tier_list", { mode, role }),
-  getModeChampion: (mode, championId, role) => invoke<ModeChampionStats>("get_mode_champion", { mode, championId, role }),
   getOtps: (limit) => invoke<ChampionPlayers>("get_otps", { limit }),
   getPros: () => invoke<ProList>("get_pros"),
   getProBuilds: (championId, role, from) => invoke<ProBuilds>("get_pro_builds", { championId, role, from }),

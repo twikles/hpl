@@ -8,6 +8,8 @@ use std::time::Duration;
 
 use hpl_shared::{Recording, RecordingState};
 
+mod pending;
+pub use pending::{Pending, Writing};
 #[cfg(windows)]
 mod capture;
 #[cfg(windows)]
