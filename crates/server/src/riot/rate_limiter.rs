@@ -60,9 +60,9 @@ fn drop_older(calls: &mut VecDeque<Instant>, now: Instant) {
     }
 }
 
-/// Share of every window that background requests may use (70 %). The other
-/// 30 % (6/1 s, 30/120 s with the personal key) stays free for the player.
-const BACKGROUND_SHARE_PERCENT: u32 = 70;
+/// Share of every window that background requests may use (85 %). The other
+/// 15 % (3/1 s, 15/120 s with the personal key) stays free for the player.
+const BACKGROUND_SHARE_PERCENT: u32 = 85;
 
 /// Share of every window beyond which keyless requests get nothing (90 %):
 /// what is left is for key holders. Above the background share, so a busy
@@ -89,7 +89,7 @@ fn drop_older_than(times: &mut VecDeque<Instant>, now: Instant, window: Duration
 /// Sliding-window limiter: one window per configured limit, plus a manual
 /// pause. Interactive requests take priority over background ones: a
 /// background request waits while any interactive one is queued, never uses
-/// the last 30 % of a window (counting everything in it), and is paced evenly:
+/// the last 15 % of a window (counting everything in it), and is paced evenly:
 /// at least `window / cap` apart, so its slots leave the window steadily
 /// instead of in a burst that would stall a player's request for a minute.
 pub struct RateLimiter {
@@ -459,9 +459,9 @@ mod tests {
             rl.acquire().await;
             at.push(t0.elapsed());
         }
-        // 70 slots over 120 s: one every ~1.7 s.
+        // 85 slots over 120 s: one every ~1.4 s.
         for w in at.windows(2) {
-            assert!(w[1] - w[0] >= Duration::from_millis(1700), "{at:?}");
+            assert!(w[1] - w[0] >= Duration::from_millis(1400), "{at:?}");
         }
     }
 
@@ -488,14 +488,14 @@ mod tests {
                 .iter()
                 .take_while(|t| **t < *start + Duration::from_secs(120))
                 .count();
-            assert!(in_window <= 70, "{in_window} calls from {start:?}");
+            assert!(in_window <= 85, "{in_window} calls from {start:?}");
         }
         for (i, start) in at.iter().enumerate() {
             let in_second = at[i..]
                 .iter()
                 .take_while(|t| **t < *start + Duration::from_secs(1))
                 .count();
-            assert!(in_second <= 14, "{in_second} calls in 1 s from {start:?}");
+            assert!(in_second <= 17, "{in_second} calls in 1 s from {start:?}");
         }
     }
 
@@ -521,7 +521,7 @@ mod tests {
             let took = t.elapsed();
             crawler.abort();
             assert!(
-                took < Duration::from_secs(10),
+                took < Duration::from_secs(15),
                 "24 calls took {took:?} at offset {offset_s} s"
             );
         }
@@ -547,13 +547,13 @@ mod tests {
     }
 
     #[tokio::test(start_paused = true)]
-    async fn background_leaves_the_last_30_percent_of_a_window_to_the_player() {
+    async fn background_leaves_the_last_15_percent_of_a_window_to_the_player() {
         let rl = RateLimiter::new(vec![Limit {
             count: 10,
             seconds: 10,
         }]);
-        // The player used 5 slots; the crawler may only fill up to 7 in all.
-        for _ in 0..5 {
+        // The player used 6 slots; the crawler may only fill up to 8 in all.
+        for _ in 0..6 {
             rl.acquire_as(Priority::Interactive).await;
         }
         let t0 = Instant::now();
@@ -562,7 +562,7 @@ mod tests {
         assert!(t0.elapsed() < Duration::from_secs(5));
         rl.acquire().await;
         assert!(t0.elapsed() >= Duration::from_secs(10) - Duration::from_secs(5));
-        // The player still has the other 3.
+        // The player still has the other 2.
         let t1 = Instant::now();
         rl.acquire_as(Priority::Interactive).await;
         assert!(t1.elapsed() < Duration::from_secs(5));
@@ -607,9 +607,9 @@ mod tests {
 
     #[tokio::test(start_paused = true)]
     async fn bulk_alone_uses_the_whole_background_share() {
-        // 70 per 120 s.
+        // 85 per 120 s.
         let n = hour(&[Priority::Bulk]).await;
-        assert!((2000..=2101).contains(&n[0]), "{n:?}");
+        assert!((2450..=2551).contains(&n[0]), "{n:?}");
     }
 
     #[tokio::test(start_paused = true)]

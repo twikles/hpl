@@ -16,7 +16,7 @@ use crate::riot::client::{RiotApi, RiotError};
 use crate::riot::rate_limiter::Limit;
 
 /// Part of each window the background work may use (the rate limiter's).
-const BACKGROUND_PERCENT: u64 = 70;
+const BACKGROUND_PERCENT: u64 = 85;
 
 /// The crawler's calls of the last window, and how many may still go to
 /// ARAM and Flex: at most `share` percent of them, and never more than that

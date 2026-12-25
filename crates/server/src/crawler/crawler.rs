@@ -1750,10 +1750,10 @@ mod tests {
         let ids: Vec<String> = (0..20).map(|i| format!("EUW1_{i}")).collect();
         let e = mode_env(&ids.iter().map(String::as_str).collect::<Vec<_>>(), 450).await;
         e.crawler.crawl_one_player().await.unwrap();
-        // One list and six games: the seven calls of a two-minute window.
-        assert_eq!(counted(&e, "modeids") + counted(&e, "match "), 7);
+        // One list and seven games: the eight calls of a two-minute window.
+        assert_eq!(counted(&e, "modeids") + counted(&e, "match "), 8);
         let (aram, flex) = e.crawler.counters.mode_calls();
-        assert_eq!((aram, flex), (7, 0));
+        assert_eq!((aram, flex), (8, 0));
     }
 
     /// The steady state: a mode call only every nine solo calls or so, never

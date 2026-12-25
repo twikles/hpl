@@ -25,7 +25,7 @@ Docs utiles : `docs/ROADMAP.md`, `docs/BACKLOG.md`, `docs/RELEASE.md`, `crates/s
 
 ## Clés et secrets (ne JAMAIS les écrire ailleurs que dans le `.env` du serveur)
 - `RIOT_API_KEY` : clé Riot personnelle (n'expire pas, limites 20/s et 100/2 min, partagées
-  entre crawler et requêtes utilisateur — le limiteur réserve 30 % aux joueurs).
+  entre crawler et requêtes utilisateur — le limiteur réserve 15 % aux joueurs).
   Uniquement dans `crates/server/.env` (ignoré par git). Ne jamais l'afficher ni la
   demander dans un chat.
 - `ACCESS_KEYS` : mot de passe du serveur (appli + amis), même fichier.
