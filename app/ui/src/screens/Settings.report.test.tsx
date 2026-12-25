@@ -22,7 +22,7 @@ describe("Réglages : signalements", () => {
     const box = screen.getByRole("switch", { name: "Envoyer automatiquement les erreurs" });
     expect(box).toBeChecked();
     await userEvent.click(box);
-    expect(bridge.setSettings).toHaveBeenLastCalledWith(expect.objectContaining({ sendErrors: false }));
+    expect(bridge.setSettings).toHaveBeenLastCalledWith(expect.objectContaining({ sendErrorsOptIn: false }));
   });
 
   it("opens the report form", async () => {

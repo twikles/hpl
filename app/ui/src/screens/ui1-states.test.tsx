@@ -4,7 +4,7 @@ import { beforeEach, describe, expect, it } from "vitest";
 import App from "../App";
 import { BridgeContext } from "../bridge";
 import MatchRow from "../components/profile/MatchRow";
-import { ME_PUUID, sampleHistory, sampleLiveDetails, sampleLiveGame, sampleState } from "../fixtures";
+import { ME_PUUID, sampleHistory, sampleLiveGame, sampleState } from "../fixtures";
 import { fakeBridge, type FakeBridge } from "../testing";
 
 const mk = () => fakeBridge(sampleState({ lcu: "connected", phase: "idle", selection: null, stats: null }));
@@ -56,7 +56,6 @@ describe("En cours", () => {
     const button = await screen.findByRole("button", { name: "Réessayer" });
     const calls = bridge.getLiveGame.mock.calls.length;
     bridge.getLiveGame.mockResolvedValue(sampleLiveGame());
-    bridge.getLivePlayers.mockResolvedValue(sampleLiveDetails());
     await userEvent.click(button);
     expect(bridge.getLiveGame.mock.calls.length).toBe(calls + 1);
     expect(await screen.findByRole("region", { name: "Ton équipe" })).toBeInTheDocument();
@@ -67,7 +66,6 @@ describe("En cours", () => {
     const game = sampleLiveGame();
     game.participants = game.participants.map((p) => ({ ...p, championId: 9999, spell1Id: 777 }));
     bridge.getLiveGame.mockResolvedValue(game);
-    bridge.getLivePlayers.mockResolvedValue(sampleLiveDetails());
     show(bridge);
     await nav("En cours");
     const blue = await screen.findByRole("region", { name: "Ton équipe" });

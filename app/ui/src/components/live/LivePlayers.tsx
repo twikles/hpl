@@ -1,41 +1,33 @@
-// Les dix joueurs de la partie en une bande : portrait, nom, rang, note.
+// Les dix joueurs de la partie en une bande : portrait, nom, note.
 import type { Catalog } from "../../generated/Catalog";
-import type { LiveDetails } from "../../generated/LiveDetails";
 import type { LiveGame } from "../../generated/LiveGame";
 import type { LiveParticipant } from "../../generated/LiveParticipant";
-import { count, ROLE_BUTTONS, ROLE_LABEL } from "../../format";
+import { ROLE_BUTTONS, ROLE_LABEL } from "../../format";
 import { t } from "../../i18n";
-import { championImage, championName, rankLabel } from "../../profile-format";
+import { championImage, championName } from "../../profile-format";
 import { tip } from "../../ui/Tips";
 import GameIcon from "../GameIcon";
 import PlayerNoteBox from "../notes/PlayerNoteBox";
-import { BLUE, RED, bansOf, rankText, team } from "./live-format";
+import { BLUE, RED, bansOf, team } from "./live-format";
 
 interface Props {
   game: LiveGame;
   me: string;
   /** Nom du joueur consulté quand ce n'est pas soi (on ne tutoie pas). */
   other: string | null;
-  details: LiveDetails | null;
   catalog: Catalog | null;
   onOpen(p: LiveParticipant): void;
 }
 
-function Player({ p, me, other, details, catalog, onOpen }: Omit<Props, "game"> & { p: LiveParticipant }) {
+function Player({ p, me, other, catalog, onOpen }: Omit<Props, "game"> & { p: LiveParticipant }) {
   const name = p.riotId ? `${p.riotId.gameName}#${p.riotId.tagLine}` : null;
   // Rien sur un joueur masqué ni un bot, quoi que dise le serveur.
   const seen = !p.bot && !!p.riotId && !!p.puuid;
-  const d = details?.players.find((x) => x.puuid === p.puuid);
-  // « Non classé » seulement si le serveur a bien répondu, sans partiel, avec ce joueur et sans rang.
-  const unranked = !!d && !d.solo && !details?.partial;
-  const rank = !seen ? "" : d?.solo ? rankLabel(d.solo.tier, d.solo.division) : unranked ? t("account.unranked") : "";
   const spells = [p.spell1Id, p.spell2Id].map((id) => catalog?.spellNames[id] ?? t("live.unknownSpell")).join(" / ");
   // Ce qui ne tient pas dans la bande : lu par les lecteurs d'écran et au survol.
   const lines = [
     p.role ? ["live-role", t("live.role", { role: ROLE_LABEL[p.role] })] : null,
     ["live-spells", spells],
-    seen && d?.solo ? ["live-rank", rankText(d.solo)] : null,
-    seen && d?.mastery ? ["live-mastery", t("live.mastery", { level: d.mastery.level, points: count(d.mastery.points) })] : null,
   ].filter((line): line is string[] => !!line);
   const champion = championName(catalog, p.championId, "");
   const shown = p.bot ? t("live.bot") : p.puuid === me && !other ? t("loading.you") : (p.riotId?.gameName ?? t("live.hidden"));
@@ -51,7 +43,6 @@ function Player({ p, me, other, details, catalog, onOpen }: Omit<Props, "game"> 
         ) : (
           <span className="lv-name">{shown}</span>
         )}
-        <span className="lv-rank">{rank}</span>
       </span>
       {lines.map(([kind, text]) => (
         <p key={kind} className={`sr-only ${kind}`}>

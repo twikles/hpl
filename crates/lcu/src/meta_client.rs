@@ -9,10 +9,9 @@ use crate::region;
 use hpl_shared::{
     BanSuggestions, Bracket, ChampionDetails, ChampionPlayers, ChampionRotation, ChampionSouls,
     ChampionStats, ChampionSynergies, ChampionTrend, CountersResponse, DeviceList, DeviceState,
-    DuoResponse, HomeResponse, LadderResponse, LiveDetails, LiveGame, MatchupsResponse,
-    PatchChanges, ProBuilds, ProList, ProfileErrorKind, RankAverages, Region, Role, SeasonImport,
-    SeasonStats, Settings, StudioMetric, StudioOverview, StudioResponse, Tier, TierListResponse,
-    API_KEY_HEADER,
+    DuoResponse, HomeResponse, LadderResponse, LiveGame, MatchupsResponse, PatchChanges, ProBuilds,
+    ProList, ProfileErrorKind, RankAverages, Region, Role, SeasonImport, SeasonStats, Settings,
+    StudioMetric, StudioOverview, StudioResponse, Tier, TierListResponse, API_KEY_HEADER,
 };
 use serde::de::DeserializeOwned;
 use std::sync::{Arc, RwLock};
@@ -414,15 +413,6 @@ impl MetaClient {
         }
         self.get(&["v1", "live", puuid], &[("presence", Some("true"))])
             .await
-    }
-
-    /// Rank and mastery of the ten players of that game (the server caps its
-    /// Riot calls; `partial` tells when some are missing).
-    pub async fn live_players(&self, puuid: &str) -> Result<LiveDetails, ProfileErrorKind> {
-        if !valid_puuid(puuid) {
-            return Err(ProfileErrorKind::InvalidRiotId);
-        }
-        self.get(&["v1", "live", puuid, "players"], &[]).await
     }
 
     /// The tier list; every filter is optional (server defaults apply).

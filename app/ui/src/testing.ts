@@ -18,7 +18,6 @@ import type { AppState } from "./generated/AppState";
 import type { Catalog } from "./generated/Catalog";
 import type { HomeResponse } from "./generated/HomeResponse";
 import type { ChampionRotation } from "./generated/ChampionRotation";
-import type { LiveDetails } from "./generated/LiveDetails";
 import type { LiveGame } from "./generated/LiveGame";
 import type { PatchChanges } from "./generated/PatchChanges";
 import type { LadderResponse } from "./generated/LadderResponse";
@@ -63,6 +62,7 @@ export type FakeBridge = Bridge & {
   listRecordings: ReturnType<typeof vi.fn<Bridge["listRecordings"]>>;
   openRecordingsFolder: ReturnType<typeof vi.fn<Bridge["openRecordingsFolder"]>>;
   openLegal: ReturnType<typeof vi.fn<Bridge["openLegal"]>>;
+  hasLegalPages: ReturnType<typeof vi.fn<Bridge["hasLegalPages"]>>;
   getOverlayEditing: ReturnType<typeof vi.fn<Bridge["getOverlayEditing"]>>;
   setOverlayEditing: ReturnType<typeof vi.fn<Bridge["setOverlayEditing"]>>;
   onOverlayEditing: ReturnType<typeof vi.fn<Bridge["onOverlayEditing"]>>;
@@ -92,7 +92,6 @@ export type FakeBridge = Bridge & {
   getSeasonStats: ReturnType<typeof vi.fn<(puuid: string, queue: number | null) => Promise<SeasonStats>>>;
   getPatchChanges: ReturnType<typeof vi.fn<() => Promise<PatchChanges>>>;
   getLiveGame: ReturnType<typeof vi.fn<(puuid: string) => Promise<LiveGame>>>;
-  getLivePlayers: ReturnType<typeof vi.fn<(puuid: string) => Promise<LiveDetails>>>;
   getCurrentPick: ReturnType<typeof vi.fn<Bridge["getCurrentPick"]>>;
   getChampionStats: ReturnType<typeof vi.fn<Bridge["getChampionStats"]>>;
   getChampionDetails: ReturnType<typeof vi.fn<Bridge["getChampionDetails"]>>;
@@ -221,6 +220,7 @@ export function fakeBridge(
     listRecordings: vi.fn(() => Promise.resolve([])),
     openRecordingsFolder: vi.fn(() => Promise.resolve()),
     openLegal: vi.fn(() => Promise.resolve()),
+    hasLegalPages: vi.fn(() => Promise.resolve(false)),
     getOverlayEditing: vi.fn(() => Promise.resolve(false)),
     setOverlayEditing: vi.fn((editing: boolean) => Promise.resolve(editing)),
     onOverlayEditing: vi.fn(() => () => {}),
@@ -254,7 +254,6 @@ export function fakeBridge(
     cancelSeasonImport: vi.fn(() => Promise.reject("not_found")),
     getSeasonStats: vi.fn(() => Promise.reject("not_found")),
     getLiveGame: vi.fn(() => Promise.reject("not_found")),
-    getLivePlayers: vi.fn(() => Promise.reject("not_found")),
     getCurrentPick: vi.fn(() => Promise.resolve(null)),
     getLeaderboard: vi.fn(() => Promise.resolve(sampleLadder())),
     getChampionStats: vi.fn(() => Promise.reject("not_found")),

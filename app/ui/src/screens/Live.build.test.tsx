@@ -3,7 +3,7 @@ import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import App from "../App";
 import { BridgeContext } from "../bridge";
-import { sampleCatalog, sampleDetails, sampleKit, sampleLiveDetails, sampleLiveGame, sampleState, sampleStats } from "../fixtures";
+import { sampleCatalog, sampleDetails, sampleKit, sampleLiveGame, sampleState, sampleStats } from "../fixtures";
 import type { ChampionStats } from "../generated/ChampionStats";
 import type { LiveGame } from "../generated/LiveGame";
 import type { MatchupsResponse } from "../generated/MatchupsResponse";
@@ -62,7 +62,6 @@ const mk = (live: LiveGame = game()) => {
   const b = fakeBridge(sampleState({ lcu: "connected", phase: "idle", selection: null, stats: null }));
   b.getCatalog.mockResolvedValue(catalog);
   b.getLiveGame.mockResolvedValue(live);
-  b.getLivePlayers.mockResolvedValue(sampleLiveDetails());
   b.getChampionStats.mockImplementation((...args: unknown[]) => Promise.resolve(args[4] ? against() : stats()));
   b.getChampionDetails.mockResolvedValue(
     sampleDetails({
@@ -215,17 +214,6 @@ describe("En cours : les builds du champion joué", () => {
     const region = await builds();
     expect(screen.getAllByRole("tab")[0]!.querySelector(".lv-unit")).toHaveTextContent("Winrate");
     expect(region.querySelector(".lv-duel .lv-unit")).toHaveTextContent("Winrate");
-  });
-
-  it("joueur masqué ou bot : ni rang ni maîtrise", async () => {
-    await open(mk());
-    const red = await screen.findByRole("region", { name: "En face" });
-    for (const who of ["Joueur masqué", "Bot"]) {
-      const row = within(red).getByText(who).closest("li")!;
-      expect(row.querySelector(".lv-rank")!.textContent).toBe("");
-      expect(row.querySelector(".live-rank")).toBeNull();
-      expect(row.querySelector(".live-mastery")).toBeNull();
-    }
   });
 
 });

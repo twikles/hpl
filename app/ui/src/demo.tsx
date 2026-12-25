@@ -24,7 +24,6 @@ import {
   sampleHome,
   sampleLadder,
   sampleLiveGame,
-  sampleLiveDetails,
   samplePatchChanges,
   sampleRotation,
   sampleTierlist,
@@ -476,7 +475,6 @@ const demo: Bridge = {
     return wait(200, game);
   },
   getCurrentPick: async () => (params.get("live") === "pick" ? { championId: 103, role: "mid" as const } : null),
-  getLivePlayers: () => wait(300, sampleLiveDetails()),
   getLeaderboard: () => wait(300, demoLadder()),
   getChampionStats: (_id, _role, _tier, _max, vs) => {
     const stats = { ...sampleStats(), coreBaseline: 0.53 };
@@ -496,6 +494,7 @@ const demo: Bridge = {
   listRecordings: () => wait(200, sampleRecordings()),
   openRecordingsFolder: () => wait(0, undefined),
   openLegal: () => wait(0, undefined),
+  hasLegalPages: () => wait(0, true),
   getOverlayEditing: () => wait(0, false),
   setOverlayEditing: (editing) => wait(100, editing),
   onOverlayEditing: () => () => {},

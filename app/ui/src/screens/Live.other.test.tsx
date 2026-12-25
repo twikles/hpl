@@ -1,7 +1,7 @@
 import { render, screen, within } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import { BridgeContext } from "../bridge";
-import { sampleCatalog, sampleLiveDetails, sampleLiveGame, sampleState } from "../fixtures";
+import { sampleCatalog, sampleLiveGame, sampleState } from "../fixtures";
 import type { TabProps } from "../tabs";
 import { fakeBridge } from "../testing";
 import Live from "./Live";
@@ -13,7 +13,6 @@ function show(friend: typeof autre | null) {
   const game = sampleLiveGame();
   const bridge = fakeBridge(null);
   bridge.getLiveGame.mockResolvedValue(game);
-  bridge.getLivePlayers.mockResolvedValue(sampleLiveDetails());
   const props = {
     state: sampleState({ lcu: "connected", phase: "idle", selection: null }),
     player: { me: { riotId: moi, source: "client" }, friend, status: "ready", profile: { puuid: "puuid-me" }, error: "", reload: vi.fn(), refresh: vi.fn() },

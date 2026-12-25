@@ -3,7 +3,7 @@ import userEvent from "@testing-library/user-event";
 import { describe, expect, it } from "vitest";
 import App from "../App";
 import { BridgeContext } from "../bridge";
-import { sampleLiveDetails, sampleLiveGame, sampleState } from "../fixtures";
+import { sampleLiveGame, sampleState } from "../fixtures";
 import type { LiveGame } from "../generated/LiveGame";
 import type { Role } from "../generated/Role";
 import { fakeBridge } from "../testing";
@@ -13,7 +13,6 @@ const ROLES: Role[] = ["support", "mid", "top", "adc", "jungle"];
 async function open(game: LiveGame) {
   const bridge = fakeBridge(sampleState({ lcu: "connected", phase: "idle", selection: null, stats: null }));
   bridge.getLiveGame.mockResolvedValue(game);
-  bridge.getLivePlayers.mockResolvedValue(sampleLiveDetails());
   render(
     <BridgeContext.Provider value={bridge}>
       <App />
