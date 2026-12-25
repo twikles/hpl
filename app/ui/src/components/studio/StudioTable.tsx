@@ -13,6 +13,7 @@ import { t, LANG, LOCALE, numberFormat, plural } from "../../i18n";
 import { championImage, championName, duration, tierFr } from "../../profile-format";
 import EmptyBox from "../page/EmptyBox";
 import type { StudioEntry } from "./metrics";
+import Pic from "../Pic";
 
 const TIERS: readonly Tier[] = ["IRON", "BRONZE", "SILVER", "GOLD", "PLATINUM", "EMERALD", "DIAMOND", "MASTER", "GRANDMASTER", "CHALLENGER"];
 
@@ -179,7 +180,7 @@ export default function StudioTable({ entry, by, data, query, catalog, onChampio
                     <th scope="row">
                       {line.championId !== null ? (
                         <button type="button" className="studio-open" aria-label={t("tierlist.openChampion", { name: line.name })} onClick={() => onChampion(line.championId!)}>
-                          {img && <img src={img} alt="" width="22" height="22" />}
+                          <Pic src={img} width="22" height="22" />
                           {line.name}
                         </button>
                       ) : (

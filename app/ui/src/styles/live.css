@@ -15,7 +15,7 @@
 
 .lv-panel { padding: 14px 18px; border: 1px solid var(--line); border-radius: 0 8px 8px 8px; background: var(--panel); }
 .lv-items { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: 14px 18px; padding-bottom: 14px; border-bottom: 1px solid var(--line); }
-.lv-items h3 { margin: 0 0 8px; color: var(--muted); font-size: 12px; font-weight: 500; }
+.lv-items h2 { margin: 0 0 8px; color: var(--muted); font-size: 12px; font-weight: 500; }
 .page.live .lv-items .cp-item, .page.live .lv-items .cp-item > button { width: 38px; height: 38px; }
 .page.live .lv-items .cp-items { flex-wrap: nowrap; gap: 6px; }
 .page.live .lv-items .cp-step { gap: 6px; }

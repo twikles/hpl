@@ -11,6 +11,7 @@ import { isTransient, useRetry } from "../../retry";
 import { championImage, championName, profileErrorText } from "../../profile-format";
 import { deltaPoints } from "../home/format";
 import RoleIcon from "./RoleIcon";
+import Pic from "../Pic";
 
 interface Props {
   tier: string;
@@ -70,7 +71,7 @@ export default function DuoTab({ tier, max, patch, catalog, onChampion }: Props)
     const img = championImage(catalog, id, "");
     return (
       <button type="button" className="tl-open duo-champ" onClick={() => onChampion(id)}>
-        {img && <img src={img} alt="" width="52" height="29" />}
+        <Pic src={img} width="52" height="29" />
         {name}
       </button>
     );

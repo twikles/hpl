@@ -14,6 +14,7 @@ import { useToast } from "../../ui/Toasts";
 import { tip } from "../../ui/Tips";
 import GameIcon from "../GameIcon";
 import Icon from "../Icon";
+import Pic from "../Pic";
 
 export interface PaletteProps {
   catalog: Catalog | null;
@@ -186,10 +187,8 @@ export default function SearchPalette({ catalog, friends, onPlayer, onChampion, 
         <span className="palette-icon" aria-hidden="true">
           {r.kind === "champion" ? (
             <GameIcon src={championImage(catalog, r.championId, "")} fallback={initials(r.name)} />
-          ) : icon ? (
-            <img src={icon} alt="" />
           ) : (
-            initials(r.id.gameName)
+            <Pic src={icon} fallback={initials(r.id.gameName)} />
           )}
         </span>
         <span className="palette-name">{r.kind === "champion" ? r.name : `${r.id.gameName}#${r.id.tagLine}`}</span>

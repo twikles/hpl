@@ -276,7 +276,7 @@ export default function ProBuilds({ championId, role, catalog, compact = false }
     };
   }, [bridge, championId, role, region, tick]);
 
-  const old = load.status === "failed" && (load.err === "not_found" || load.err === "server");
+  const old = load.status === "failed" && load.err === "not_found";
   return (
     <section className={compact ? "pro compact" : "pro"} aria-label={t("pro.title")}>
       <div className="pro-head">
