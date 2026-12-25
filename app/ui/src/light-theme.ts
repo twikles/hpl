@@ -41,7 +41,7 @@ export const LIGHT_TOKENS: Readonly<Record<string, string>> = {
 };
 
 /** Zones posées sur une illustration : elles restent sombres, texte clair. */
-const ART_BOXES = [".dhero", ".dspot", ".dmoment-big", ".recap-head", ".sx-card", ".pg-hero", ".pg-map-box", ".hc-art"];
+const ART_BOXES = [".dhero", ".dspot", ".dmoment-big", ".recap-head", ".sx-card", ".pg-hero", ".pg-map-box"];
 /** Règles de ce qui vit dans ces zones sous un autre nom : laissées telles quelles aussi. */
 const ON_ART = [...ART_BOXES, ".dtile", ".droles", ".dmoment-res", ".dmoment-time", ".dmoment-text", ".dmoment-line", ".sx-name", ".sx-tier"];
 const onArt = (selector: string) => ON_ART.some((name) => selector.includes(name));

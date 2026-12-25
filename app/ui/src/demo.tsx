@@ -8,7 +8,6 @@ import "./main-styles";
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import App from "./App";
-import Loading from "./loading/Loading";
 import OverlayEdit from "./overlay/OverlayEdit";
 import demoCollection from "./demo-collection.json";
 import { BridgeContext, type Bridge } from "./bridge";
@@ -36,7 +35,7 @@ import {
   sampleSettings,
   sampleState,
   sampleStats,
-  sampleDraft, sampleLiveTags, sampleLoadingScreen, sampleMastery, sampleRecordings,
+  sampleDraft, sampleMastery, sampleRecordings,
 } from "./fixtures";
 import type { AppState } from "./generated/AppState";
 import type { ProBuild } from "./generated/ProBuild";
@@ -478,7 +477,6 @@ const demo: Bridge = {
   },
   getCurrentPick: async () => (params.get("live") === "pick" ? { championId: 103, role: "mid" as const } : null),
   getLivePlayers: () => wait(300, sampleLiveDetails()),
-  getLiveTags: () => wait(300, sampleLiveTags()),
   getLeaderboard: () => wait(300, demoLadder()),
   getChampionStats: (_id, _role, _tier, _max, vs) => {
     const stats = { ...sampleStats(), coreBaseline: 0.53 };
@@ -493,11 +491,11 @@ const demo: Bridge = {
   getChampionDetails: () => wait(200, demoDetails()),
   chooseBuild: async (runes, core) => push({ buildChoice: { runes, core } }),
   getChampionMastery: () => wait(200, sampleMastery()),
-  getLoadingScreen: () => wait(200, sampleLoadingScreen()),
   getRecordingStatus: () => wait(100, { state: "waiting" as const, usedBytes: 532_500_000, maxBytes: 20_000_000_000 }),
   onRecording: () => () => {},
   listRecordings: () => wait(200, sampleRecordings()),
   openRecordingsFolder: () => wait(0, undefined),
+  openLegal: () => wait(0, undefined),
   getOverlayEditing: () => wait(0, false),
   setOverlayEditing: (editing) => wait(100, editing),
   onOverlayEditing: () => () => {},
@@ -601,25 +599,10 @@ addEventListener("keydown", (e) => {
   });
 });
 
-/** `?loading=` : fenêtre de l'écran de chargement (`searching`, `custom`, `error`, sinon une partie). */
-const loadingDemo = (mode: string | null): Bridge => ({
-  ...demo,
-  getLoadingScreen: async () => {
-    if (mode === "searching") return Promise.reject("not_found");
-    if (mode === "error") return Promise.reject("unreachable");
-    if (mode === "custom") return wait(200, sampleLoadingScreen({ custom: true, players: [], partial: false, queueId: 0 }));
-    const screen = sampleLoadingScreen();
-    const me = await demo.getMyRiotId().then((id) => id && demo.getProfile(id.riotId.gameName, id.riotId.tagLine));
-    return wait(200, { ...screen, players: screen.players.map((p, i) => (i === 2 && me ? { ...p, puuid: me.puuid, riotId: me } : p)) });
-  },
-});
-
 createRoot(document.getElementById("root")!).render(
   <StrictMode>
     {params.has("overlayEdit") ? (
       <OverlayEdit bridge={demo} />
-    ) : params.has("loading") ? (
-      <Loading bridge={loadingDemo(params.get("loading"))} />
     ) : (
       <BridgeContext.Provider value={demo}>
         <App initialTab={tab} />

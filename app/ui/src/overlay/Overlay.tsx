@@ -5,9 +5,8 @@ import GameIcon from "../components/GameIcon";
 import type { Skill } from "../generated/Skill";
 import type { OverlaySkill } from "../generated/OverlaySkill";
 import type { OverlayItem } from "../generated/OverlayItem";
-import type { OverlayMatchup } from "../generated/OverlayMatchup";
 import type { OverlayState } from "../generated/OverlayState";
-import { t, numberFormat } from "../i18n";
+import { t } from "../i18n";
 import "./overlay.css";
 
 /** Icône seule ; le nom reste lisible par les lecteurs d'écran. */
@@ -17,31 +16,6 @@ function Tile({ item }: { item: OverlayItem }) {
       <GameIcon src={item.icon} className="ov-icon" fallback={<span className="ov-icon" />} />
       <span className="sr-only">{item.name}</span>
     </li>
-  );
-}
-
-const decimal = numberFormat({ maximumFractionDigits: 1 });
-/** « +1,2k », « -800 », « 0 ». */
-const short = (n: number) => (n > 0 ? "+" : "") + (Math.abs(n) >= 1000 ? `${decimal.format(n / 1000)}k` : decimal.format(n));
-
-/** Écart d'or par voie : une estimation, et c'est écrit. */
-function Gold({ matchups }: { matchups: OverlayMatchup[] }) {
-  return (
-    <section aria-label={`${t("overlay.gold")} (${t("overlay.goldEstimate")})`}>
-      <ul className="ov-matchups">
-        {matchups.map((m) => (
-          <li key={m.role} className={m.mine ? "ov-mine" : undefined}>
-            <GameIcon src={m.allyIcon} className="ov-face" fallback={<span className="ov-face" />} />
-            <span className="sr-only">
-              {m.allyName} / {m.enemyName}
-            </span>
-            <span className={m.diff < 0 ? "ov-diff ov-behind" : "ov-diff"}>{short(m.diff)}</span>
-            <GameIcon src={m.enemyIcon} className="ov-face" fallback={<span className="ov-face" />} />
-          </li>
-        ))}
-      </ul>
-      <p className="ov-note">{t("overlay.goldNote")}</p>
-    </section>
   );
 }
 
@@ -109,9 +83,8 @@ export function OverlayPanel({ state }: { state: OverlayState }) {
   return (
     <main className={["ov", state.solid && "ov-solid", state.unlocked && "ov-unlocked"].filter(Boolean).join(" ")} style={background(state)} onMouseDown={drag}>
       {state.unlocked && <p className="ov-note">{t("overlay.unlocked")}</p>}
-      {state.buildHidden ? null : empty ? <p className="muted">{t("overlay.noBuild")}</p> : <Build state={state} />}
+      {empty ? <p className="muted">{t("overlay.noBuild")}</p> : <Build state={state} />}
       {state.skillOrder && state.skillOrder.length > 0 && <Skills order={state.skillOrder} path={state.skillPath ?? []} />}
-      {state.matchups && state.matchups.length > 0 && <Gold matchups={state.matchups} />}
     </main>
   );
 }

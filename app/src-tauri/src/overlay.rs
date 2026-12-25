@@ -10,8 +10,8 @@ use hpl_lcu::overlay_layout::{
     exclusive_fullscreen, game_running, panel_area, scale_percent, screen_at, Area, Screen,
 };
 use hpl_lcu::{
-    add_icons, add_late_items, gold_matchups, imported_for, overlay_state, remember,
-    wanted as overlay_wanted, BuildMemo, LiveGameClient, Misses, StatsClient, StatsSource,
+    add_icons, add_late_items, imported_for, overlay_state, remember, BuildMemo, LiveGameClient,
+    Misses, StatsClient, StatsSource,
 };
 use hpl_shared::{
     Ability, ChampionDetails, GameflowPhase, OverlayPosition, OverlayState, ProfileErrorKind, Role,
@@ -406,20 +406,21 @@ pub fn spawn(app: AppHandle) {
             tokio::time::sleep(POLL).await;
             let (wanted, bracket) = {
                 let core = app.state::<Core>();
-                let (build_on, gold_on) = {
-                    let s = core.settings.read().unwrap_or_else(|e| e.into_inner());
-                    (s.overlay_enabled, s.overlay_gold_enabled)
-                };
+                let enabled = core
+                    .settings
+                    .read()
+                    .unwrap_or_else(|e| e.into_inner())
+                    .overlay_enabled;
                 let state = core.state.borrow();
                 let bracket = TierRange {
                     min: state.bracket,
                     max: state.bracket_max,
                 };
                 let in_game = state.phase == GameflowPhase::InProgress;
-                (overlay_wanted(build_on, gold_on, in_game), bracket)
+                (enabled && in_game, bracket)
             };
             // Réglages désactivés ou hors partie : rien n'est lu ni copié.
-            let Some(wanted) = wanted else {
+            if !wanted {
                 build.clear();
                 details.clear();
                 kit.clear();
@@ -441,8 +442,8 @@ pub fn spawn(app: AppHandle) {
                 let state = app.state::<Core>().state.borrow().imported_build.clone();
                 imported_for(state.as_ref(), id).cloned()
             });
-            // Build coupé ou déjà connu : le serveur n'est pas interrogé.
-            if !wanted.build || imported.is_some() {
+            // Build déjà connu : le serveur n'est pas interrogé.
+            if imported.is_some() {
                 build.clear();
             } else if let Some(champion) = champion {
                 if build.needs(champion, role, bracket) {
@@ -453,7 +454,7 @@ pub fn spawn(app: AppHandle) {
                     build.answer(champion, role, bracket, answer);
                 }
             }
-            if let Some(champion) = champion.filter(|_| wanted.build) {
+            if let Some(champion) = champion {
                 if details.needs(champion, role, bracket) {
                     let answer = champion_details(&app, champion, role, bracket).await;
                     if let Err(e) = &answer {
@@ -471,29 +472,13 @@ pub fn spawn(app: AppHandle) {
                     kit.keep(champion, None, bracket, answer.ok(), settled);
                 }
             }
-            let shown = imported.as_ref().filter(|_| wanted.build).or(build.stats());
+            let shown = imported.as_ref().or(build.stats());
             let mut view = overlay_state(&game, &data, shown);
-            if let (true, Some(stats), Some(tables)) = (wanted.build, shown, details.value()) {
+            if let (Some(stats), Some(tables)) = (shown, details.value()) {
                 add_late_items(&mut view, &data, stats, tables);
             }
             if let Some(abilities) = kit.value() {
                 add_icons(&mut view, abilities);
-            }
-            if wanted.gold {
-                view.matchups = gold_matchups(&game, &data);
-            }
-            if !wanted.build {
-                view = OverlayState {
-                    champion_name: view.champion_name,
-                    matchups: view.matchups,
-                    build_hidden: true,
-                    ..OverlayState::default()
-                };
-                // Aucune voie à comparer : pas de cadre vide sur le jeu.
-                if view.matchups.is_empty() {
-                    close(&app);
-                    continue;
-                }
             }
             let (solid, opacity) = {
                 let core = app.state::<Core>();

@@ -3376,40 +3376,6 @@ button.pg-name:hover { text-decoration: underline; }
   .pg-items { grid-column: 3 / -1; }
   .pg-cs, .pg-gold { text-align: left; }
 }
-/* Deux rangées de cinq cartes (écran de chargement et « En cours »). */
-.hc-board { box-sizing: content-box; width: auto; max-width: 1200px; margin: 0 auto; padding: 24px; font-size: 14px; line-height: 1.5; font-variant-numeric: tabular-nums; }
-.hc-side h2 { margin: 0 0 10px; font-size: 18px; font-weight: 700; letter-spacing: -0.01em; text-align: center; color: var(--acc); }
-.hc-side.foe h2 { color: #d9929c; }
-.hc-side ul { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 12px; margin: 0; padding: 0; list-style: none; }
-.hc-vs { margin: 16px 0; color: var(--acc); letter-spacing: -0.01em; text-align: center; }
-.hc-legend { margin: 14px 0 0; color: var(--muted); font-size: 12px; text-align: center; }
-.hc { position: relative; display: flex; flex-direction: column; min-width: 0; overflow: hidden; border: 1px solid var(--line2); border-radius: var(--r-l); background: var(--panel); }
-.hc.me { border-color: var(--acc); }
-.hc-art { position: relative; aspect-ratio: 308 / 300; overflow: hidden; }
-.hc-art img, .hc-noart { display: block; width: 100%; height: 100%; object-fit: cover; object-position: 50% 12%; }
-.hc-noart { background: var(--panel2); }
-.hc-shade { position: absolute; inset: 0; background: linear-gradient(0deg, var(--panel) 0%, transparent 42%); }
-.hc-id { position: absolute; right: 0; bottom: 4px; left: 0; text-align: center; }
-.hc-name { overflow: hidden; padding: 0 6px; font-size: 17px; text-overflow: ellipsis; white-space: nowrap; }
-.hc.me .hc-name { color: var(--acc); }
-.hc-name button { max-width: 100%; overflow: hidden; padding: 0; border: 0; background: none; font: inherit; color: inherit; text-overflow: ellipsis; white-space: nowrap; vertical-align: top; cursor: pointer; }
-.hc-rank { color: var(--muted); font-size: 11px; }
-.hc-body { display: flex; flex: 1; flex-direction: column; gap: 8px; padding: 10px 10px 12px; text-align: center; }
-.hc-body p { min-height: 36px; margin: 0; font-size: 12px; line-height: 1.45; }
-.hc-said { cursor: help; }
-.hc-tip { position: absolute; right: 8px; bottom: 76px; left: 8px; z-index: 6; visibility: hidden; padding: 5px 8px; border: 1px solid var(--line2); border-radius: var(--r-s); background: var(--panel2); font-size: 12px; }
-.hc-said:hover + .hc-tip, .hc-said:focus + .hc-tip, .hc-tip:hover { visibility: visible; }
-.hc-form { display: flex; justify-content: center; gap: 6px; min-height: 7px; }
-.hc-form span { width: 7px; height: 7px; transform: rotate(45deg); }
-.hc-form .win { background: var(--acc); }
-.hc-form .loss { background: var(--loss-line); }
-/* La note ne se montre qu'au survol, au clavier, ou quand elle existe. */
-.hc-extra { position: absolute; top: 6px; right: 6px; left: 6px; z-index: 5; opacity: 0; pointer-events: none; }
-.hc:hover .hc-extra, .hc-extra:focus-within, .hc-extra:has(form), .hc-extra:has(.note-text) { opacity: 1; }
-.hc-extra .note { padding: 4px 8px; border-radius: var(--r-m); background: var(--panel2); pointer-events: auto; }
-/* Fenêtre du chargement : plus basse, les cartes rétrécissent. */
-.ld .hc-board { max-width: clamp(640px, calc((100vh - 338px) * 2.6), 1200px); padding-bottom: 20px; }
-.page.live > .hc-board { width: 100%; max-width: 1248px; box-sizing: border-box; }
 .page.live > .sr-only { left: 0; }
 /* Retour à la liste, posé sur la bannière ; il défile avec elle pour ne rien recouvrir. */
 .page.postgame > .pg-back { position: relative; z-index: 3; flex: none; align-self: flex-start; width: auto; max-width: none; margin: 0 0 -46px 16px; top: 12px; min-height: 34px; padding: 0 12px; border: 1px solid var(--line2); border-radius: var(--r-m); background: var(--bg); color: var(--text2); }
@@ -3425,8 +3391,6 @@ button.pg-name:hover { text-decoration: underline; }
 /* Poste choisi sur un fond seulement teinté : l'icône reste claire. */
 :is(.cp-roles, .sx-roles) [aria-pressed="true"] img.role-pos { filter: grayscale(1) brightness(1.5); }
 /* Note en cours d'écriture : la carte la laisse dépasser au lieu de couper ses boutons. */
-.hc:has(.hc-extra form) { overflow: visible; }
-.hc-art { border-radius: var(--r-l) var(--r-l) 0 0; }
 /* La coque retire la marge des palettes ; le choix du champion a un titre et un bouton à tenir. */
 .palette.mu-picker { padding: 12px; }
 /* Fenêtre basse et bandeau affiché : l'accueil défile plutôt que de se chevaucher. */
@@ -3440,8 +3404,6 @@ button.pg-name:hover { text-decoration: underline; }
 .col-status button { min-width: 0; padding: 0; }
 .col-roles .seg-group button { padding: 0; white-space: nowrap; }
 /* Nom et rang posés sur l'illustration : 4,5:1 même sur une image claire. */
-.hc-shade { background: linear-gradient(0deg, var(--panel) 0, color-mix(in srgb, var(--panel) 86%, transparent) 48px, transparent 82px); }
-.hc-art .hc-rank { color: var(--text2); }
 
 /* ---- Confort de lecture ----
    Plancher de 10 px pour les pastilles et les notes, 11 px pour une donnée ;
@@ -3471,9 +3433,8 @@ button.pg-name:hover { text-decoration: underline; }
 
 /* Cibles de 24 px : la zone de clic grandit, le dessin reste. */
 .app .droles button, .app .sx-loadout .cp-item > button { min-width: 24px; min-height: 24px; }
-.app .tl-help, .app .hc-said { position: relative; }
+.app .tl-help { position: relative; }
 .app .tl-help::before { content: ""; position: absolute; inset: -7px; }
-.app .hc-said::before { content: ""; position: absolute; inset: -4px 0; }
 
 /* Barre latérale de la petite fenêtre : les libellés tiennent sur une ligne. */
 .app .sidebar { flex-basis: clamp(164px, 12.77vw, 280px); }

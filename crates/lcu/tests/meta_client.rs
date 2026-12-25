@@ -759,25 +759,6 @@ async fn player_routes_send_the_limit_and_an_old_server_is_not_found() {
 }
 
 #[tokio::test]
-async fn loading_screen_is_read_and_an_older_server_is_not_found() {
-    let server = MockServer::start().await;
-    Mock::given(method("GET"))
-        .and(path("/v1/live/p1/loading"))
-        .respond_with(ResponseTemplate::new(200).set_body_json(json!({
-            "gameId": 7, "queueId": 420, "custom": false, "players": [], "partial": true
-        })))
-        .mount(&server)
-        .await;
-    let c = client(&server.uri(), "k");
-    let screen = c.loading_screen("p1").await.unwrap();
-    assert_eq!((screen.game_id, screen.partial), (7, true));
-    assert_eq!(
-        c.loading_screen("p2").await.unwrap_err(),
-        ProfileErrorKind::NotFound
-    );
-}
-
-#[tokio::test]
 async fn the_tier_list_asks_for_the_s_plus_grade() {
     let server = MockServer::start().await;
     let mut body = tierlist();

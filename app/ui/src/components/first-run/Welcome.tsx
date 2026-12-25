@@ -8,6 +8,7 @@ import type { Settings } from "../../generated/Settings";
 import { applyLanguage, t } from "../../i18n";
 import { parseRiotId } from "../../profile-format";
 import Glider from "../Glider";
+import Legal from "../Legal";
 import Select from "../Select";
 import AccountsList from "../settings/AccountsList";
 import { Row, Switch, type RowDef } from "../settings/Rows";
@@ -203,6 +204,7 @@ export default function Welcome({ initial, catalog, onDone }: { initial: Setting
         {rows[step]!.map((row) => (
           <Row {...row} key={row.key} />
         ))}
+        {step === 0 && <Legal />}
         {failed && (
           <p className="st-note warn" role="alert">
             {t("settings.saveFailed")}

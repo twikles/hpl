@@ -62,7 +62,4 @@ describe("thème clair : icônes de poste et illustrations", () => {
     expect(sheet).toMatch(/:is\(\.dhero,[^)]*\) \[aria-pressed="true"\] img\.role-pos \{ filter: grayscale\(1\) brightness\(0\.3\); \}/);
   });
 
-  it("les cartes d'« En cours » comptent comme des illustrations", () => {
-    expect(sheet).toMatch(/:is\([^)]*\.hc-art[^)]*\) \{[^}]*--text: #e8e6ef;/);
-  });
 });

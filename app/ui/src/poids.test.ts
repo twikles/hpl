@@ -6,7 +6,7 @@ import tier from "./components/tierlist/TierTable.tsx?raw";
 
 describe("poids", () => {
   it("chaque fenêtre ne charge que son écran", () => {
-    for (const module of ["./App", "./overlay/Overlay", "./overlay/OverlayEdit", "./loading/Loading"]) {
+    for (const module of ["./App", "./overlay/Overlay", "./overlay/OverlayEdit"]) {
       expect(main).toContain(`import("${module}")`);
       expect(main).not.toMatch(new RegExp(`from "${module}"`));
     }

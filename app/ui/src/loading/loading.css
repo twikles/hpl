@@ -1,7 +1,0 @@
-/* Fenêtre de l'écran de chargement : les cartes sont dans theme.css. */
-.ld { display: flex; flex-direction: column; height: 100%; overflow: auto; }
-.ld > .hc-board { width: 100%; flex: none; }
-.ld-status { font-size: 13px; }
-.ld-status.ld-empty { margin: auto auto 0; font-size: 15px; text-align: center; }
-.ld-empty + .ld-retry { align-self: center; margin-top: 8px; margin-bottom: auto; }
-.ld-empty:last-child { margin-bottom: auto; }

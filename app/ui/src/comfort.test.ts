@@ -22,7 +22,7 @@ describe("cibles de clic", () => {
   it.each([".app .droles button", ".app .sx-loadout .cp-item > button"])("%s fait 24 px de haut au moins", (s) => {
     expect(rule(s)).toMatch(/min-height:\s*24px/);
   });
-  it.each([".app .tl-help::before", ".app .hc-said::before"])("%s agrandit la zone sans déplacer le texte", (s) => {
+  it.each([".app .tl-help::before"])("%s agrandit la zone sans déplacer le texte", (s) => {
     expect(rule(s)).toMatch(/position:\s*absolute/);
     expect(rule(s)).toMatch(/inset:\s*-[4-9]px/);
   });

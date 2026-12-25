@@ -228,10 +228,4 @@ describe("En cours : les builds du champion joué", () => {
     }
   });
 
-  it("aucune phrase ni étiquette sur les joueurs : elles ne sont plus demandées", async () => {
-    const bridge = mk();
-    await open(bridge);
-    await builds();
-    expect(bridge.getLiveTags).not.toHaveBeenCalled();
-  });
 });

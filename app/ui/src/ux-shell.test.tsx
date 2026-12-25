@@ -176,8 +176,6 @@ describe("info-bulles et icônes", () => {
       "./components/{nav,search,status,first-run,settings,selection,live,notes}/*.tsx",
       "./screens/{Settings,Selection,Live}.tsx",
       "!**/*.test.tsx",
-      // Cartes de la partie et du chargement : info-bulle native (voir ux-a-fix.test.tsx).
-      "!./components/live/PlayerCard.tsx",
     ],
     { query: "?raw", import: "default", eager: true },
   ) as Record<string, string>;

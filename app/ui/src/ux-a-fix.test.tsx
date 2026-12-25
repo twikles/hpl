@@ -5,7 +5,6 @@ import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it } from "vitest";
 import App from "./App";
 import { BridgeContext } from "./bridge";
-import { Versus } from "./components/live/PlayerCard";
 import { sampleSettings, sampleState } from "./fixtures";
 import type { AccountsState } from "./generated/AccountsState";
 import { fakeBridge, sampleAccount, settingsPage, type FakeBridge } from "./testing";
@@ -114,13 +113,5 @@ describe("fenêtres", () => {
     act(() => (document.activeElement as HTMLElement).blur());
     fireEvent.keyDown(document.body, { key: "Escape" });
     await waitFor(() => expect(screen.queryByRole("dialog", { name: /Bienvenue/ })).toBeNull());
-  });
-});
-
-describe("cartes de joueur (chargement et partie en cours)", () => {
-  // Fenêtre de chargement sans couche d'info-bulles, et couche coupée en partie : l'info-bulle reste native.
-  it("gardent leur explication au survol", () => {
-    render(<Versus sides={[{ label: "Alliés", foe: false, hint: "Équipe bleue", cards: null, details: null }]} />);
-    expect(screen.getByRole("heading", { name: "Alliés" })).toHaveAttribute("title", "Équipe bleue");
   });
 });

@@ -81,10 +81,10 @@ describe("Réglages : classement", () => {
   it("Overlay coupé : ni contenu ni apparence ; l'activer les montre", async () => {
     show();
     await goTo("Overlay en jeu");
-    expect(labels()).toEqual(["Overlay en jeu", "Écart d'or en jeu", "Écran de chargement"]);
+    expect(labels()).toEqual(["Overlay en jeu"]);
     expect(screen.queryByRole("button", { name: "Avancé" })).not.toBeInTheDocument();
     await userEvent.click(screen.getByRole("switch", { name: "Overlay en jeu" }));
-    expect(labels()).toEqual(["Overlay en jeu", "Écart d'or en jeu", "Position de l'overlay", "Écran de chargement"]);
+    expect(labels()).toEqual(["Overlay en jeu", "Position de l'overlay"]);
     await userEvent.click(advanced());
     expect(labels()).toEqual(expect.arrayContaining(["Taille de l'overlay", "Fond opaque de l'overlay", "Opacité du fond", "Aperçu de l'overlay"]));
     await userEvent.click(screen.getByRole("switch", { name: "Fond opaque de l'overlay" }));

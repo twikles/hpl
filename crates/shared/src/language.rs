@@ -62,7 +62,6 @@ native_texts! {
     UpdateFailed => "La mise à jour a échoué.", "The update failed.";
     UpdateCurrent => "HPL est déjà à jour.", "HPL is already up to date.";
     UpdateFound => "Une nouvelle version de HPL est disponible.", "A new version of HPL is available.";
-    LoadingTitle => "HPL : chargement", "HPL: loading";
 }
 
 impl Language {

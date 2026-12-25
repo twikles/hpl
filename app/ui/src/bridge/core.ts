@@ -33,6 +33,8 @@ export interface CoreBridge {
   /** Fichiers enregistrés, le plus récent d'abord. */
   listRecordings(): Promise<Recording[]>;
   openRecordingsFolder(): Promise<void>;
+  /** Ouvre les conditions ou la politique de confidentialité dans le navigateur. */
+  openLegal(page: "terms" | "privacy"): Promise<void>;
   /** Mode déplacement de l'overlay actif ? */
   getOverlayEditing(): Promise<boolean>;
   /** Active ou quitte le déplacement ; rend l'état obtenu (faux pendant une partie). */
@@ -112,6 +114,7 @@ export const coreBridge: CoreBridge = {
   onRecording: (cb) => subscribe<RecordingStatus>("hpl://recording", cb),
   listRecordings: () => invoke<Recording[]>("list_recordings"),
   openRecordingsFolder: () => invoke<void>("open_recordings_folder"),
+  openLegal: (page) => invoke<void>("open_legal", { page }),
   getOverlayEditing: () => invoke<boolean>("get_overlay_editing"),
   setOverlayEditing: (editing) => invoke<boolean>("set_overlay_editing", { editing }),
   onOverlayEditing: (cb) => subscribe<boolean>("hpl://overlay-editing", cb),

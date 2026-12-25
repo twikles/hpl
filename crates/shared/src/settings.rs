@@ -94,10 +94,6 @@ pub struct Settings {
     /// Overlay en jeu (objets et contres). Désactivé par défaut.
     #[serde(default)]
     pub overlay_enabled: bool,
-    /// Écart d'or en jeu, estimé sur les objets. Réglage à part, désactivé par
-    /// défaut.
-    #[serde(default)]
-    pub overlay_gold_enabled: bool,
     /// Runes, sorts et ordre des sorts dans le panneau de l'overlay, en plus
     /// des objets. Désactivé par défaut.
     #[serde(default)]
@@ -108,9 +104,6 @@ pub struct Settings {
     /// Opacité du fond translucide, en % (0 = 72).
     #[serde(default)]
     pub overlay_opacity: u32,
-    /// Fenêtre de l'écran de chargement. Désactivée par défaut.
-    #[serde(default)]
-    pub loading_screen_enabled: bool,
     /// Région des données demandées au serveur (EUW par défaut).
     #[serde(default)]
     pub region: crate::Region,
@@ -142,8 +135,8 @@ pub struct Settings {
     #[serde(default = "default_true")]
     pub animations: bool,
     /// Envoi automatique des erreurs au serveur HPL, données sensibles
-    /// masquées. Absent des réglages anciens (= oui).
-    #[serde(default = "default_true")]
+    /// masquées. Sur demande seulement : absent (= non).
+    #[serde(default)]
     pub send_errors: bool,
     /// Champions que le joueur prépare, par rôle. Gardés sur ce PC : ils ne
     /// partent jamais au serveur.
@@ -506,7 +499,7 @@ impl Default for Settings {
         Settings {
             server_url: DEFAULT_SERVER_URL.to_string(),
             access_key: String::new(),
-            auto_import: true,
+            auto_import: false,
             flash_key: FlashKey::F,
             launch_at_startup: true,
             stats_bracket: None,
@@ -527,8 +520,6 @@ impl Default for Settings {
             start_tab: default_start_tab(),
             language: Language::Fr,
             overlay_enabled: false,
-            overlay_gold_enabled: false,
-            loading_screen_enabled: false,
             region: crate::Region::Euw,
             recording_enabled: false,
             recording_max_gb: 0,
@@ -536,7 +527,7 @@ impl Default for Settings {
             overlay_skill_y: 0,
             overlay_skill_scale: 0,
             animations: true,
-            send_errors: true,
+            send_errors: false,
             champion_pool: ChampionPool::default(),
             ban_list: BanList::default(),
             focus_on_select: false,
@@ -691,12 +682,12 @@ mod tests {
     }
 
     #[test]
-    fn the_gold_difference_is_off_until_asked_for_on_its_own() {
-        assert!(!Settings::default().overlay_gold_enabled);
+    fn a_file_with_removed_options_still_loads() {
         let old = r#"{"serverUrl":"u","accessKey":"k","autoImport":true,"flashKey":"F",
-            "launchAtStartup":true,"overlayEnabled":true}"#;
+            "launchAtStartup":true,"overlayEnabled":true,"overlayGoldEnabled":true,
+            "loadingScreenEnabled":true}"#;
         let s: Settings = serde_json::from_str(old).unwrap();
-        assert!(s.overlay_enabled && !s.overlay_gold_enabled);
+        assert!(s.overlay_enabled && s.auto_import);
     }
 
     fn account(name: &str, origin: AccountOrigin, used: u64) -> LinkedAccount {
@@ -842,7 +833,8 @@ mod tests {
         let d = Settings::default();
         assert_eq!(d.server_url, DEFAULT_SERVER_URL);
         assert_eq!(d.access_key, "");
-        assert!(d.auto_import && d.launch_at_startup);
+        assert!(!d.auto_import && !d.send_errors, "sur demande seulement");
+        assert!(d.launch_at_startup);
         assert_eq!(d.flash_key, FlashKey::F);
         assert_eq!(d.stats_bracket, None);
         assert_eq!(API_KEY_HEADER, "x-hpl-key");

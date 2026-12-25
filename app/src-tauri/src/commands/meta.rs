@@ -7,9 +7,8 @@ use hpl_shared::{
     Ability, BanSuggestions, ChampionDetails, ChampionPlayers, ChampionRotation, ChampionSouls,
     ChampionStats, ChampionSummary, ChampionSynergies, ChampionTrend, CounterAdvice, CurrentPick,
     DeviceList, DeviceState, DuoResponse, HomeResponse, LadderResponse, LiveDetails, LiveGame,
-    LiveTags, LoadingScreen, MatchupsResponse, PatchChanges, ProBuilds, ProList, ProfileErrorKind,
-    RankAverages, Role, SeasonImport, SeasonStats, StudioOverview, StudioResponse,
-    TierListResponse,
+    MatchupsResponse, PatchChanges, ProBuilds, ProList, ProfileErrorKind, RankAverages, Role,
+    SeasonImport, SeasonStats, StudioOverview, StudioResponse, TierListResponse,
 };
 use tauri::State;
 
@@ -179,26 +178,6 @@ pub async fn get_live_players(
     puuid: String,
 ) -> Result<LiveDetails, ProfileErrorKind> {
     core.meta.live_players(&puuid).await
-}
-
-/// Étiquettes des joueurs de la partie en cours ; `NotFound` hors partie ou
-/// sur un serveur trop ancien.
-#[tauri::command]
-pub async fn get_live_tags(
-    core: State<'_, Core>,
-    puuid: String,
-) -> Result<LiveTags, ProfileErrorKind> {
-    core.meta.live_tags(&puuid).await
-}
-
-/// Rang et bilan des joueurs pendant le chargement ; `NotFound` s'il n'est
-/// pas en partie (ou pas encore visible chez Riot).
-#[tauri::command]
-pub async fn get_loading_screen(
-    core: State<'_, Core>,
-    puuid: String,
-) -> Result<LoadingScreen, ProfileErrorKind> {
-    core.meta.loading_screen(&puuid).await
 }
 
 /// Stats d'un champion (rôle, tranche et palier max facultatifs) ; `NotFound`

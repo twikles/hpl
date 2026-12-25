@@ -8,16 +8,16 @@ import { fr } from "../i18n/ux-shell";
 
 /**
  * `page` : un écran, le menu et les boutons de fenêtre restent autour.
- * `app` : toute la fenêtre principale. `window` : écran de chargement.
+ * `app` : toute la fenêtre principale.
  * `quiet` : overlay en jeu, rien plutôt qu'un message par-dessus la partie.
  * `edit` : déplacement de l'overlay, fenêtre sans cadre et au premier plan qu'un
  * message rendrait impossible à fermer : elle se referme.
  */
-export type BoundaryKind = "page" | "app" | "window" | "quiet" | "edit";
+export type BoundaryKind = "page" | "app" | "quiet" | "edit";
 
-export function windowKind(win: { __HPL_OVERLAY__?: unknown; __HPL_LOADING__?: unknown }): BoundaryKind {
+export function windowKind(win: { __HPL_OVERLAY__?: unknown }): BoundaryKind {
   if ("__HPL_OVERLAY__" in win) return win.__HPL_OVERLAY__ === "edit" ? "edit" : "quiet";
-  return "__HPL_LOADING__" in win ? "window" : "app";
+  return "app";
 }
 
 /** La racine ne doit pas dépendre de ce qui a peut-être causé la panne. */
@@ -92,7 +92,6 @@ export default class ErrorBoundary extends Component<Props, State> {
       );
     }
     const message = <Message text={say("ux.crash.app")} action={say("ux.crash.reload")} run={onReload} />;
-    if (kind === "window") return <main className="page">{message}</main>;
     return (
       <div className="app">
         {/* La fenêtre est sans cadre : sans ses boutons, on ne pourrait plus la fermer. */}
