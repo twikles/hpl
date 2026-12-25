@@ -27,8 +27,8 @@ fn failure(e: &LcuError, refused: &str, language: Language) -> String {
     let say = |f: &str, en: &str| if fr { f.to_string() } else { en.to_string() };
     match e {
         LcuError::Import(m) if m.starts_with("no free rune page slot") => say(
-            "aucune place libre : tes pages de runes restent telles quelles (libère une place)",
-            "no free slot: your rune pages are left as they are (free one up)",
+            "aucune place libre et aucune page de runes remplaçable dans le client",
+            "no free slot and no replaceable rune page in the client",
         ),
         LcuError::Import(_) => say(
             "réponse inattendue du client : rien n'a été écrasé",

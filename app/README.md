@@ -18,9 +18,8 @@ Settings. HPL checks for new versions; update packages are signed and verified b
 ## Import during champion select
 
 Runes, summoner spells and item set can be imported on request, or automatically if you turn
-automatic import on (off by default). HPL names its rune page and item set `HPL · …` and only
-rewrites those. It never replaces or deletes a rune page of yours: with no free slot, it leaves your
-pages as they are and tells you.
+automatic import on (off by default). HPL names its rune page and item set `HPL · …` and reuses them.
+If all your rune page slots are full and there is no HPL page yet, it replaces your selected page.
 
 ## Your data
 

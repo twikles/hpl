@@ -55,9 +55,8 @@ regions.
 On request, or automatically if the player turns auto-import on (off by default), for the champion
 picked: rune page, summoner spells and item set. Each of the three can be switched off.
 
-- Runes: HPL writes only to its own page (its name starts with `HPL · `). It rewrites that page or,
-  if there is none, creates one in a free slot. With no free slot it writes nothing and says so. It
-  never replaces or deletes a page of the player.
+- Runes: HPL writes to its own page (its name starts with `HPL · `), or creates one in a free slot.
+  With no free slot and no HPL page, it replaces the player's selected page.
 - Item set: HPL adds or replaces its own `HPL · ` set and keeps the player's sets.
 - Summoner spells: the two spells of the champion select are set, Flash on the key the player chose.
 

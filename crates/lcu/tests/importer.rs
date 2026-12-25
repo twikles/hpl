@@ -100,43 +100,41 @@ async fn creates_page_with_exact_payload_and_replaces_old_hpl_page() {
     fake.stop().await;
 }
 
-/// Every slot holds a page of the player: none is replaced, deleted or even
-/// selected, and the import says why.
 #[tokio::test]
-async fn player_pages_are_never_replaced_when_no_slot_is_free() {
+async fn replaces_current_page_when_no_slot_free() {
     let fake = FakeLcu::start().await;
-    let mut preset = page(3, "Préréglage", false);
-    preset["isEditable"] = json!(false);
-    let mut old = page(1, "A", false);
-    old["lastModified"] = json!(100);
-    let before = vec![old, page(2, "B", true), preset];
     {
         let mut st = fake.state.lock().unwrap();
         st.owned_page_count = 2;
-        st.pages = before.clone();
+        st.pages = vec![page(1, "A", false), page(2, "B", true)];
     }
     let lcu = LcuClient::new(&fake.creds);
-    let done = import_all(&lcu, &stats([4, 14]), "Ahri", FlashKey::D, ImportParts::ALL).await;
-    assert_eq!(done.runes, PartResult::Error);
+    import_runes(&lcu, "HPL · Ahri Mid", &rune_page())
+        .await
+        .unwrap();
+    let st = fake.state.lock().unwrap().clone_pages();
+    // A untouched; B overwritten in place (same id, never deleted).
+    assert_eq!(st[0], page(1, "A", false));
+    assert_eq!(st[1]["id"], 2);
+    assert_eq!(st[1]["name"], "HPL · Ahri Mid");
+    assert_eq!(st[1]["primaryStyleId"], 8100);
+    assert_eq!(st[1]["subStyleId"], 8200);
     assert_eq!(
-        done.runes_error.as_deref(),
-        Some("aucune place libre : tes pages de runes restent telles quelles (libère une place)")
+        st[1]["selectedPerkIds"],
+        json!([8112, 8126, 8138, 8135, 8226, 8236, 5008, 5008, 5001])
     );
-    assert_eq!((done.spells, done.items), (PartResult::Ok, PartResult::Ok));
-    {
-        let st = fake.state.lock().unwrap();
-        assert_eq!(st.clone_pages(), before);
-        assert!(st.put_page_bodies.is_empty());
-        assert!(st.deleted_page_ids.is_empty());
-        assert!(st.current_page_puts.is_empty());
-    }
+    assert_eq!(st[1]["current"], true);
+    assert_eq!(
+        fake.state.lock().unwrap().deleted_page_ids,
+        Vec::<u64>::new()
+    );
     fake.stop().await;
 }
 
 #[tokio::test]
-async fn rewriting_our_page_sends_the_full_object_keeping_other_fields() {
+async fn replace_sends_full_page_object_keeping_other_fields() {
     let fake = FakeLcu::start().await;
-    let mut original = page(2, "HPL · Zed Mid", true);
+    let mut original = page(2, "B", true);
     original["isEditable"] = json!(true);
     original["isDeletable"] = json!(true);
     original["order"] = json!(3);
@@ -168,6 +166,23 @@ async fn rewriting_our_page_sends_the_full_object_keeping_other_fields() {
         json!([8112, 8126, 8138, 8135, 8226, 8236, 5008, 5008, 5001])
     );
     assert_eq!(body["current"], true);
+    fake.stop().await;
+}
+
+#[tokio::test]
+async fn failed_replace_leaves_user_page_untouched() {
+    let fake = FakeLcu::start().await;
+    {
+        let mut st = fake.state.lock().unwrap();
+        st.owned_page_count = 2;
+        st.fail_put_pages = true;
+        st.pages = vec![page(1, "A", false), page(2, "B", true)];
+    }
+    let lcu = LcuClient::new(&fake.creds);
+    let err = import_runes(&lcu, "HPL · Ahri Mid", &rune_page()).await;
+    assert!(err.is_err());
+    let st = fake.state.lock().unwrap().clone_pages();
+    assert_eq!(st, vec![page(1, "A", false), page(2, "B", true)]);
     fake.stop().await;
 }
 
@@ -256,6 +271,29 @@ async fn temporary_pages_do_not_count_as_taken_slots() {
         .await
         .unwrap();
     assert!(fake.state.lock().unwrap().put_page_bodies.is_empty());
+    fake.stop().await;
+}
+
+#[tokio::test]
+async fn replaces_the_oldest_page_when_a_preset_is_selected_and_slots_are_full() {
+    let fake = FakeLcu::start().await;
+    {
+        let mut st = fake.state.lock().unwrap();
+        st.owned_page_count = 2;
+        let mut preset = page(2, "Preset", true);
+        preset["isEditable"] = json!(false);
+        let mut recent = page(1, "A", false);
+        recent["lastModified"] = json!(200);
+        let mut old = page(3, "C", false);
+        old["lastModified"] = json!(100);
+        st.pages = vec![recent, old, preset];
+    }
+    let lcu = LcuClient::new(&fake.creds);
+    import_runes(&lcu, "HPL · Ahri Mid", &rune_page())
+        .await
+        .unwrap();
+    assert_eq!(names(&fake), vec!["A", "HPL · Ahri Mid", "Preset"]);
+    assert!(fake.state.lock().unwrap().deleted_page_ids.is_empty());
     fake.stop().await;
 }
 
@@ -504,9 +542,9 @@ async fn current_flag_wins_over_is_active() {
     {
         let mut st = fake.state.lock().unwrap();
         st.owned_page_count = 2;
-        let mut a = page(1, "HPL · A", false);
+        let mut a = page(1, "A", false);
         a["isActive"] = json!(true);
-        let mut b = page(2, "HPL · B", false);
+        let mut b = page(2, "B", false);
         b["current"] = json!(true);
         st.pages = vec![a, b];
     }
@@ -514,7 +552,7 @@ async fn current_flag_wins_over_is_active() {
     import_runes(&lcu, "HPL · Ahri Mid", &rune_page())
         .await
         .unwrap();
-    assert_eq!(names(&fake), vec!["HPL · Ahri Mid"]);
+    assert_eq!(names(&fake), vec!["A", "HPL · Ahri Mid"]);
     fake.stop().await;
 }
 
