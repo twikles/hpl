@@ -1,68 +1,71 @@
 <div align="center">
 
-<img src="site/assets/logo.svg" alt="HPL" width="180">
+<a href="https://twikles.github.io/hpl"><img src="docs/img/banner.png" alt="HPL: ready before zero. A free League of Legends companion for Windows." width="100%"></a>
 
-### A free League of Legends companion for Windows
+# HPL
 
-Ready before champion select ends: runes, summoner spells and items, then your recap after the game.
+[![Latest release](https://img.shields.io/github/v/release/twikles/hpl?style=for-the-badge&label=version&color=8b6ad6)](https://github.com/twikles/hpl/releases/latest)
+[![CI](https://img.shields.io/github/actions/workflow/status/twikles/hpl/ci.yml?branch=main&style=for-the-badge&label=CI)](https://github.com/twikles/hpl/actions/workflows/ci.yml)
+![Platform](https://img.shields.io/badge/Windows-4a3490?style=for-the-badge)
+![Rust](https://img.shields.io/badge/Rust-15111f?style=for-the-badge&logo=rust&logoColor=white)
+![Tauri](https://img.shields.io/badge/Tauri-15111f?style=for-the-badge&logo=tauri&logoColor=white)
+![React](https://img.shields.io/badge/React-15111f?style=for-the-badge&logo=react&logoColor=white)
 
-[![Latest release](https://img.shields.io/github/v/release/twikles/hpl?label=version&color=8b6ad6)](https://github.com/twikles/hpl/releases/latest)
-[![CI](https://github.com/twikles/hpl/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/twikles/hpl/actions/workflows/ci.yml)
-![Platform](https://img.shields.io/badge/platform-Windows-4a3490)
-![Servers](https://img.shields.io/badge/servers-EUW%20%7C%20KR-4a3490)
+### [⬇ Download for Windows](https://twikles.github.io/hpl/HPL-setup.exe)
 
-**[Download for Windows](https://twikles.github.io/hpl/HPL-setup.exe)** · [Website](https://twikles.github.io/hpl) · [Site en français](https://twikles.github.io/hpl/fr/)
+[Website](https://twikles.github.io/hpl) · [Site en français](https://twikles.github.io/hpl/fr/) · [Features](#features) · [Install](#install) · [Architecture](#architecture) · [Contributing](CONTRIBUTING.md)
 
 </div>
 
-> **Access is by invitation only until Riot Games approves the project.**
+> [!NOTE]
+> Access is by invitation only until Riot Games approves the project.
 
-<img src="site/assets/shots/draft-en.webp" alt="Champion select: both teams and the draft estimate">
+## Features
+
+| Champion select | After the game | Statistics |
+|---|---|---|
+| Builds, runes and skill order | Recap and match history | Tier list and champion pages |
+| Counter-picks and ban suggestions | Profile and LP history | Matchups and synergies |
+| One-click import into the client | Per-game performance score | Leaderboards and pro builds |
+
+The performance score is computed from that game alone: it is neither a ranking nor an estimate of a player's skill. HPL does not play for you, does not read game memory, injects nothing into the game and does not reveal hidden players.
 
 <table>
 <tr>
-<td width="50%" valign="top"><img src="site/assets/shots/build-en.webp" alt="Build, runes and skill order"></td>
-<td width="50%" valign="top"><img src="site/assets/shots/champion-en.webp" alt="Champion page"></td>
-</tr>
-<tr>
-<td colspan="2"><img src="site/assets/shots/history-en.webp" alt="Match history"></td>
+<td width="50%" valign="top"><img src="site/assets/shots/build-en.webp" alt="Build, runes and skill order"><p align="center"><sub>Build and runes</sub></p></td>
+<td width="50%" valign="top"><img src="site/assets/shots/champion-en.webp" alt="Champion page"><p align="center"><sub>Champion page</sub></p></td>
 </tr>
 </table>
 
-<sub>Screenshots use demonstration data.</sub>
-
-## What it does
-
-- Before and during champion select: builds, runes, skill order, counter-picks and ban suggestions;
-  import into the League client, on request or automatically if you turn it on.
-- After the game: recap, history, profile, a per-game performance score computed from that game
-  alone. It is neither a ranking nor an estimate of a player's skill.
-- Statistics: tier list, champion pages, matchups, leaderboards, pro builds.
-
-HPL does not play for you, does not read game memory and injects nothing into the game. It does not
-reveal hidden players.
+<p align="center"><sub>Screenshots use demonstration data.</sub></p>
 
 ## Install
 
-1. Download [the installer](https://twikles.github.io/hpl/HPL-setup.exe) and run it. The installer is not signed yet: Windows may ask for confirmation (More info, then Run anyway).
+1. Download [the installer](https://twikles.github.io/hpl/HPL-setup.exe) and run it. It is not signed yet: Windows may ask for confirmation (*More info*, then *Run anyway*).
 2. Paste your invitation link in the settings.
 
 Details: [installation and first launch](app/README.md).
 
-## How it is built
+## Architecture
+
+```mermaid
+flowchart LR
+  app["HPL app<br/>Tauri + React"] <-->|local API| client["League client"]
+  app <-->|HTTPS + access key| server["HPL server<br/>Rust + SQLite"]
+  server <-->|Riot API key| riot["Riot Games API"]
+  app -->|static data| dragon["Data Dragon"]
+```
 
 | Folder | Content |
 |---|---|
 | `app/src-tauri`, `app/ui` | Windows application (Tauri, React, TypeScript) |
 | `crates/lcu` | Link with the League client, import, calls to the server |
-| `crates/server` | Server (Rust, axum, SQLite) that holds the Riot API key, collects matches and computes the statistics |
+| `crates/server` | Server (axum, SQLite): holds the Riot API key, collects matches, computes the statistics |
 | `crates/shared` | Data contract between the two |
 | `site` | Website |
 
 The Riot API key stays on the server and is never shipped with the application.
-
-Running a server: [`crates/server/README.md`](crates/server/README.md). Contributing:
-[`CONTRIBUTING.md`](CONTRIBUTING.md). Security reports: [`SECURITY.md`](SECURITY.md).
+Running a server: [`crates/server/README.md`](crates/server/README.md). Security reports: [`SECURITY.md`](SECURITY.md).
 
 ## Sources
 
