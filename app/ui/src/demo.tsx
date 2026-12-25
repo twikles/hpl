@@ -86,6 +86,20 @@ const states: Record<string, AppState> = {
   recap: sampleState({ lcu: "connected", phase: "idle", selection: null, stats: null, labels: null }),
 };
 
+// Les trois autres arbres, pour la grille des runes.
+const moreTrees: Record<number, number[][]> = {
+  8000: [[8005, 8008, 8021, 8010], [9101, 9111, 8009], [9104, 9105, 9103], [8014, 8017, 8299]],
+  8400: [[8437, 8439, 8465], [8446, 8463, 8401], [8429, 8444, 8473], [8451, 8453, 8242]],
+  8300: [[8351, 8360, 8369], [8306, 8304, 8321], [8313, 8352, 8345], [8347, 8410, 8316]],
+};
+const moreIcons: Record<number, string> = {
+  9101: "Styles/Precision/AbsorbLife/AbsorbLife.png", 9103: "Styles/Precision/LegendBloodline/LegendBloodline.png", 9105: "Styles/Precision/LegendHaste/LegendHaste.png", 8401: "Styles/Resolve/MirrorShell/MirrorShell.png", 8306: "Styles/Inspiration/HextechFlashtraption/HextechFlashtraption.png", 8304: "Styles/Inspiration/MagicalFootwear/MagicalFootwear.png", 8313: "Styles/Inspiration/PerfectTiming/PerfectTiming.png", 8352: "Styles/Inspiration/TimeWarpTonic/TimeWarpTonic.png", 8410: "Styles/Resolve/ApproachVelocity/ApproachVelocity.png",
+  8005: "Styles/Precision/PressTheAttack/PressTheAttack.png", 8008: "Styles/Precision/LethalTempo/LethalTempoTemp.png", 8021: "Styles/Precision/FleetFootwork/FleetFootwork.png", 8010: "Styles/Precision/Conqueror/Conqueror.png",
+  9111: "Styles/Precision/Triumph.png", 8009: "Styles/Precision/PresenceOfMind/PresenceOfMind.png", 9104: "Styles/Precision/LegendAlacrity/LegendAlacrity.png", 8014: "Styles/Precision/CoupDeGrace/CoupDeGrace.png", 8017: "Styles/Precision/CutDown/CutDown.png", 8299: "Styles/Sorcery/LastStand/LastStand.png",
+  8437: "Styles/Resolve/GraspOfTheUndying/GraspOfTheUndying.png", 8439: "Styles/Resolve/VeteranAftershock/VeteranAftershock.png", 8465: "Styles/Resolve/Guardian/Guardian.png", 8446: "Styles/Resolve/Demolish/Demolish.png", 8463: "Styles/Resolve/FontOfLife/FontOfLife.png", 8429: "Styles/Resolve/Conditioning/Conditioning.png", 8444: "Styles/Resolve/SecondWind/SecondWind.png", 8473: "Styles/Resolve/BonePlating/BonePlating.png", 8451: "Styles/Resolve/Overgrowth/Overgrowth.png", 8453: "Styles/Resolve/Revitalize/Revitalize.png", 8242: "Styles/Sorcery/Unflinching/Unflinching.png",
+  8351: "Styles/Inspiration/GlacialAugment/GlacialAugment.png", 8360: "Styles/Inspiration/UnsealedSpellbook/UnsealedSpellbook.png", 8369: "Styles/Inspiration/FirstStrike/FirstStrike.png", 8321: "Styles/Inspiration/CashBack/CashBack2.png", 8345: "Styles/Inspiration/BiscuitDelivery/BiscuitDelivery.png", 8347: "Styles/Inspiration/CosmicInsight/CosmicInsight.png", 8316: "Styles/Inspiration/JackOfAllTrades/JackofAllTrades2.png",
+};
+
 // Plus de champions qu'en fixtures : tableaux et podium remplis pour les captures.
 const DEMO_CHAMPS: [number, string, string][] = [
   [103, "Ahri", "Ahri"], [61, "Orianna", "Orianna"], [266, "Aatrox", "Aatrox"], [157, "Yasuo", "Yasuo"],
@@ -106,10 +120,19 @@ const demoCatalog = () => {
   const others: [number, string][] = [[8000, "7201_Precision"], [8400, "7204_Resolve"], [8300, "7203_Whimsy"]];
   // Statistiques de base d'Ahri, pour la fiche champion.
   c.championStats = { 103: { hp: 590, hpPerLevel: 104, mp: 418, mpPerLevel: 25, armor: 21, armorPerLevel: 4.7, magicResist: 30, magicResistPerLevel: 1.3, attackDamage: 53, attackDamagePerLevel: 3, attackSpeed: 0.668, attackSpeedPerLevel: 2.2, moveSpeed: 330, range: 550, tags: ["Mage", "Assassin"], resource: "Mana" } };
-  c.runeTrees = [...demoTrees, ...others.filter(([id]) => !demoTrees.some((tree) => tree.id === id)).map(([id]) => ({ id, slots: [] }))];
+  c.runeTrees = [...demoTrees, ...others.filter(([id]) => !demoTrees.some((tree) => tree.id === id)).map(([id]) => ({ id, slots: moreTrees[id] ?? [] }))];
+  Object.values(moreTrees).flat(2).forEach((id) => {
+    c.runeNames[id] ??= `Rune ${id}`;
+  });
   for (const [id, file] of others) c.runeIcons[id] = `${PERKS}Styles/${file}.png`;
-  for (const [id, path] of Object.entries(demoRuneIcons)) c.runeIcons[Number(id)] = PERKS + path;
+  for (const [id, path] of Object.entries({ ...moreIcons, ...demoRuneIcons })) c.runeIcons[Number(id)] = PERKS + path;
   for (const id of [1056, 2003, ...Object.keys(c.itemIcons).map(Number)]) c.itemIcons[id] = `${DD}/item/${id}.png`;
+  // Sans nom ni icône, une case montrerait ses initiales : limite de la démo seulement.
+  for (const id of [1054, 1055, 1056, 1058, 2003, 2031, 3006, 3009, 3020, 3047, 3089, 3102, 3111, 3135, 3157, 3158, 3165, 3340, 3364, 3916, 4645, 6655, 6672]) {
+    c.itemIcons[id] = `${DD}/item/${id}.png`;
+    c.itemNames[id] ??= `Objet ${id}`;
+  }
+  for (const [id, key] of [[3, "Exhaust"], [6, "Haste"], [12, "Teleport"], [21, "Barrier"]] as const) c.spellIcons[id] = `${DD}/spell/Summoner${key}.png`;
   c.itemNames[1056] = "Anneau de Doran";
   c.itemNames[2003] = "Potion de soin";
   return c;
@@ -133,20 +156,43 @@ const demoRuneIcons: Record<number, string> = {
   8210: R + "Transcendence/Transcendence.png", 8234: R + "Celerity/CelerityTemp.png", 8233: R + "AbsoluteFocus/AbsoluteFocus.png",
   8237: R + "Scorch/Scorch.png", 8232: R + "Waterwalking/Waterwalking.png", 8236: R + "GatheringStorm/GatheringStorm.png",
 };
-const demoDetails = () =>
-  sampleDetails({
-    daily: Array.from({ length: 24 }, (_, i) => ({
-      day: Date.UTC(2026, 10, 27 + i),
-      patch: i < 14 ? "26.9" : "26.10",
+const rated = <T,>(values: T[], games: number[], rates: number[]) => values.map((value, i) => ({ value, games: games[i] ?? 3, winRate: rates[i % rates.length]! }));
+const demoDetails = () => {
+  const RATES = [0.552, 0.541, 0.566, 0.487, 0.5, 0.627, 0.481, 0.584, 0.533];
+  const GAMES = [720, 410, 290, 180, 90, 60, 34, 12, 6];
+  const items = [6655, 4645, 3089, 3157, 3135, 3165, 3916, 3102, 3020];
+  const sets = (n: number) => rated(items.map((_, i) => Array.from({ length: n }, (__, k) => items[(i + k * (k + 1)) % items.length]!)), GAMES, RATES);
+  const trees = Object.values({ ...Object.fromEntries(demoTrees.map((tree) => [tree.id, tree.slots])), ...moreTrees }) as number[][][];
+  const all = trees.flatMap((slots) => slots.flat());
+  const perks = rated(all, all.map((_, i) => (i % 7 === 2 ? 640 - i * 4 : 4 + (i % 9) * 7)), RATES);
+  const shard = (ids: number[]) => rated(ids, [720, 210, 40], [0.541, 0.558, 0.533]);
+  return sampleDetails({
+    games: 1000,
+    spells: rated([[4, 14], [4, 12], [4, 21], [6, 14], [4, 3], [4, 6]] as [number, number][], [640, 230, 70, 30, 8, 4], RATES),
+    skillOrders: rated([["Q", "W", "E"], ["Q", "E", "W"]] as ("Q" | "W" | "E")[][] as never[], [930, 30], [0.55, 0.529]),
+    boots: rated([3020, 3111, 3158, 3047, 3006, 3009], [409, 271, 265, 12, 8, 2], RATES),
+    startItems: rated([[1056, 2003], [1056, 2031], [1055, 2003], [1054, 2003], [1056]], [426, 253, 80, 74, 68], RATES),
+    itemPairs: sets(2),
+    itemTriples: sets(3),
+    itemQuads: sets(4),
+    itemQuints: sets(5),
+    itemSlots: [0, 1, 2, 3, 4].map((slot) => rated(items.map((_, i) => items[(i + slot * 2) % items.length]!), GAMES.map((g) => g - slot), RATES)),
+    perks,
+    primaryPerks: perks,
+    secondaryPerks: rated(all.filter((_, i) => i % 3 !== 0), all.map((_, i) => (i % 11 === 4 ? 560 : 3 + (i % 8) * 9)), RATES),
+    shards: [shard([5008, 5005, 5007]), shard([5008, 5010, 5001]), shard([5011, 5013, 5001])],
+    figures: { cs15: 112.4, gold15: 5480, xp15: 6920, killParticipation: 0.51, damageShare: 0.24 },
+    daily: Array.from({ length: 30 }, (_, i) => ({
+      day: Date.UTC(2026, 10, 24 + i),
+      patch: i < 17 ? "26.9" : "26.10",
       games: 120 + ((i * 37) % 80),
-      winRate: 0.51 + Math.sin(i / 3) / 60 + (i > 13 ? 0.01 : 0),
-      pickRate: 0.08 + Math.cos(i / 4) / 100,
-      banRate: 0.05 + Math.sin(i / 5) / 120,
+      winRate: 0.53 + Math.sin(i / 2) / 90 + Math.cos(i / 5) / 80,
+      pickRate: 0.02 + 0.05 / (1 + Math.exp((16 - i) / 3)),
+      banRate: 0.008 + 0.075 / (1 + Math.exp((20 - i) / 3)),
     })),
-    byDuration: [15, 20, 25, 30, 35, 40].map((fromMin, i) => ({ fromMin, games: 80 + i * 20, winRate: [0.47, 0.5, 0.53, 0.55, 0.52, 0.49][i]! })),    itemSlots: [[6655], [4645], [3089], [3157, 3135, 3165], [3916, 3102, 3157]].map((ids, slot) =>
-      ids.map((value, i) => ({ value, games: 600 - slot * 100 - i * 40, winRate: 0.55 - i * 0.012 })),
-    ),
+    byDuration: [15, 20, 25, 30, 35, 40].map((fromMin, i) => ({ fromMin, games: 80 + i * 20, winRate: [0.53, 0.574, 0.558, 0.534, 0.512, 0.53][i]! })),
   });
+};
 const demoMatchups = () => {
   const card = (opponentId: number, winRate: number, games: number) => ({ opponentId, winRate, games });
   const best = [card(238, 0.57, 212), card(157, 0.552, 390), card(245, 0.541, 161), card(99, 0.531, 244), card(122, 0.522, 77)];
@@ -431,15 +477,7 @@ const demo: Bridge = {
   getLiveTags: () => wait(300, sampleLiveTags()),
   getLeaderboard: () => wait(300, demoLadder()),
   getChampionStats: () => wait(200, { ...sampleStats(), coreBaseline: 0.53 }),
-  getChampionDetails: () => {
-    const d = demoDetails();
-    const byDuration = [
-      { fromMin: 15, games: 320, winRate: 0.47 + Math.random() * 0.08 },
-      { fromMin: 25, games: 800, winRate: 0.48 + Math.random() * 0.06 },
-      { fromMin: 35, games: 240, winRate: 0.46 + Math.random() * 0.1 },
-    ];
-    return wait(200, { ...d, byDuration });
-  },
+  getChampionDetails: () => wait(200, demoDetails()),
   chooseBuild: async (runes, core) => push({ buildChoice: { runes, core } }),
   getChampionMastery: () => wait(200, sampleMastery()),
   getLoadingScreen: () => wait(200, sampleLoadingScreen()),
@@ -454,12 +492,16 @@ const demo: Bridge = {
   getGameFullscreen: () => Promise.resolve(false),
   resetOverlayPosition: () => wait(100, undefined),
   getChampionSynergies: () => wait(200, sampleSynergies()),
-  getChampionSouls: () => wait(200, sampleSouls()),
+  getChampionSouls: () => wait(200, { ...sampleSouls(), souls: ["AIR", "HEXTECH", "EARTH", "FIRE", "CHEMTECH", "WATER"].map((element, i) => ({ element, taken: { games: 46 - i * 3, wins: 39 - i * 3 }, conceded: null })) }),
   getModeTierList: (mode, role) => wait(200, sampleModeTierList({ mode, role: mode === "flex" ? (role as ModeTierList["role"]) : null })),
   getModeChampion: (mode, championId) => wait(200, sampleModeChampion({ mode, championId })),
   getStudio: (metric, by) => wait(200, sampleStudio({ metric, by })),
   getStudioOverview: () => wait(200, sampleStudioOverview()),
-  getChampionPlayers: (championId) => wait(200, sampleChampionPlayers({ championId })),
+  getChampionPlayers: (championId) => {
+    const one = sampleChampionPlayers().players[0]!;
+    const players = ["Lavande", "Pivoine", "Glycine sauvage", "Iris", "Mimosa"].map((gameName, i) => ({ ...one, rank: i + 1, gameName, games: 405 - i * 31, wins: 235 - i * 21, playerGames: 500 }));
+    return wait(200, sampleChampionPlayers({ championId, players, total: 5 }));
+  },
   getOtps: () => wait(200, sampleChampionPlayers({ championId: null })),
   getPros: () => wait(200, sampleProList()),
   // `?pro=empty|old` : collecte en cours ou serveur trop ancien.

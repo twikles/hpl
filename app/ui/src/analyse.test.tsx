@@ -167,7 +167,6 @@ describe("A7 : fragments de la fiche champion", () => {
     const group = screen.getByRole("group", { name: "Fragments" });
     expect(within(group).getAllByRole("img")).toHaveLength(9);
     expect(group.querySelectorAll(".cp-rune.on")).toHaveLength(stats.runes.value.shardIds.length);
-    expect(rule(".cp-tree.shards")).toContain("grid-column: 1 / -1");
   });
 });
 
@@ -213,11 +212,11 @@ const duels = {
 };
 
 describe("A11 : cartes de matchups égales", () => {
-  it("la ligne de la mention est réservée sur toutes les cartes", () => {
+  it("l'élargissement d'un duel est lu avec la carte, sans ligne en plus sous elle", () => {
     render(<Matchups name="Ahri" duels={duels} synergies={null} catalog={null} onChampion={() => {}} />);
     const cards = within(screen.getByRole("list", { name: "Bon contre" })).getAllByRole("button");
-    for (const card of cards) expect(card.querySelector("small.cp-step")).not.toBeNull();
-    expect(rule(".cp-cards small.cp-step")).toContain("min-height:");
+    expect(cards[1]).toHaveTextContent(/tous rangs/i);
+    for (const card of cards) expect(card.querySelector("small.cp-step")).toBeNull();
   });
 });
 

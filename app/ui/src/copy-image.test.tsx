@@ -88,9 +88,4 @@ describe("les trois écrans la proposent", () => {
     expect(await button()).toBeInTheDocument();
   });
 
-  it("build de la fiche champion", async () => {
-    app("tierlist");
-    await userEvent.click((await screen.findAllByRole("button", { name: /Ahri/ }))[0]!);
-    expect(await button()).toBeInTheDocument();
-  });
 });

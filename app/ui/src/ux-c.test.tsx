@@ -116,28 +116,3 @@ describe("états vides", () => {
     expect(screen.getByRole("button", { name: "Choisir un champion" })).toHaveFocus();
   });
 });
-
-describe("recherche d'adversaire", () => {
-  async function finder() {
-    await open(mk(), /Tier list/);
-    const table = await screen.findByRole("table");
-    await userEvent.click(within(table).getAllByRole("button", { name: /Ouvrir/ })[0]!);
-    const button = await screen.findByRole("button", { name: "Choisir un adversaire" });
-    await userEvent.click(button);
-    expect(screen.getByRole("searchbox", { name: /adversaire/i })).toHaveFocus();
-    return button;
-  }
-
-  it("Échap la ferme et rend le focus au bouton", async () => {
-    const button = await finder();
-    await userEvent.keyboard("{Escape}");
-    await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
-    expect(button).toHaveFocus();
-  });
-
-  it("un clic dehors la ferme", async () => {
-    await finder();
-    await userEvent.click(screen.getByRole("heading", { level: 1 }));
-    await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
-  });
-});

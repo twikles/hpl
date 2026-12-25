@@ -212,20 +212,20 @@ describe("Pro builds à l'écran", () => {
     expect(bridge.getProBuilds).toHaveBeenCalledWith(103, "mid", null);
   });
 
-  it("page champion : filtre Tous / Pro", async () => {
+  it("page champion : onglets Build / Pro Builds", async () => {
     const bridge = fakeBridge(sampleState({ lcu: "connected", phase: "idle", selection: null, stats: null }));
     bridge.getProBuilds.mockResolvedValue(sampleProBuilds());
     app(bridge);
     await userEvent.click(await screen.findByRole("button", { name: /Tier list/ }));
     await screen.findByRole("table");
     await userEvent.click((await screen.findAllByRole("button", { name: "Ouvrir la page de Ahri" }))[0]!);
-    const filter = await screen.findByRole("group", { name: "Builds à afficher" });
+    const filter = await screen.findByRole("group", { name: "Contenu" });
     expect(bridge.getProBuilds).not.toHaveBeenCalled();
-    await userEvent.click(within(filter).getByRole("button", { name: "Pro" }));
+    await userEvent.click(within(filter).getByRole("button", { name: "Pro Builds" }));
     await act(async () => {});
     expect(await screen.findByText("Exemple Un")).toBeTruthy();
     expect(screen.queryByRole("region", { name: "Build du patch" })).toBeNull();
-    await userEvent.click(within(filter).getByRole("button", { name: "Tous" }));
+    await userEvent.click(within(filter).getByRole("button", { name: "Build" }));
     expect(screen.queryByText("Exemple Un")).toBeNull();
   });
 });

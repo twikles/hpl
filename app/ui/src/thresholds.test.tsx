@@ -1,7 +1,6 @@
 import { render, screen, within } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import { AllRunes } from "./components/champion/Tables";
-import Souls from "./components/champion/Souls";
 import Grade from "./components/page/Grade";
 import TierTable from "./components/tierlist/TierTable";
 import { sampleCatalog, sampleDetails, sampleTierlist } from "./fixtures";
@@ -36,21 +35,14 @@ describe("Winrate sous 50 parties : ni vert ni rouge", () => {
     expect([deltas[0]!.classList.contains("down"), deltas[1]!.classList.contains("down")]).toEqual([false, true]);
   });
 
-  it("âmes de dragon", () => {
-    const data = { championId: 1, patch: "26.10", games: 100, minGames: 10, souls: [{ element: "fire", taken: { games: 20, wins: 5 }, conceded: { games: 60, wins: 15 } }] };
-    render(<Souls data={data as never} />);
-    const [few, enough] = screen.getAllByText("25,0 %");
-    expect(few).not.toHaveClass("low");
-    expect(enough).toHaveClass("low");
-  });
 });
 
 describe("Page champion : toutes les runes", () => {
   it("le winrate accompagne le taux de choix, et rien pour une rune jamais prise", () => {
     render(<AllRunes details={sampleDetails()} catalog={sampleCatalog()} />);
-    const grid = document.querySelector<HTMLElement>(".cp-runegrid")!;
-    const cells = within(grid).getAllByText(/victoires/);
-    expect(cells.map((c) => c.textContent!.replace(/\s/g, " "))).toEqual(["53,0 % victoires", "51,0 % victoires"]);
-    expect(within(grid).getByText("70,0 %")).toBeInTheDocument();
+    const grid = document.querySelector<HTMLElement>(".fx-runegrid")!;
+    const rates = [...grid.querySelectorAll(".fx-pct strong")].map((c) => c.textContent!.replace(/\s/g, " "));
+    expect(rates.filter((r) => r !== "\u2014")).toEqual(["53,0", "51,0"]);
+    expect(within(grid).getByText("70,0")).toBeInTheDocument();
   });
 });

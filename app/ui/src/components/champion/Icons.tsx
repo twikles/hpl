@@ -2,6 +2,7 @@ import Icon from "../Icon";
 import { tip } from "../../ui/Tips";
 import { useId, useState } from "react";
 import { count, initials, nameOr } from "../../format";
+import type { Ability } from "../../generated/Ability";
 import type { Catalog } from "../../generated/Catalog";
 import { t } from "../../i18n";
 import { runeTitle } from "../../profile-format";
@@ -69,5 +70,30 @@ export function Rune({ id, catalog, on }: { id: number; catalog: Catalog | null;
     <span className={on ? "cp-rune on" : "cp-rune"} {...tip(runeTitle(catalog, id, name))} role="img" aria-label={on ? t("champpage.runeTaken", { name }) : name}>
       <GameIcon src={catalog?.runeIcons?.[id]} fallback={initials(name)} />
     </span>
+  );
+}
+
+/** Ordre à monter : icône et lettre de chaque compétence, séparées par des chevrons. */
+export function SkillOrder({ order, kit, label }: { order: readonly string[]; kit: readonly Ability[]; label: string }) {
+  return (
+    <ol className="fx-skills" aria-label={label}>
+      {order.map((key, i) => {
+        const ability = kit.find((a) => a.key === key);
+        return (
+          <li key={key}>
+            {i > 0 && (
+              <span className="cp-chev" aria-hidden="true">
+                <Icon name="chevronRight" size={11} />
+              </span>
+            )}
+            <span className="fx-ability" {...tip(ability?.name)}>
+              {ability && <img src={ability.image} alt="" />}
+              <strong>{key}</strong>
+              {ability && <span className="sr-only">{ability.name}</span>}
+            </span>
+          </li>
+        );
+      })}
+    </ol>
   );
 }

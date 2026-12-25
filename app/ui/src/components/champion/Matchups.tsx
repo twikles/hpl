@@ -1,6 +1,8 @@
-import Info from "../page/Info";
 import { useState } from "react";
-import { count, ROLE_LABEL, toned } from "../../format";
+import { count, toned } from "../../format";
+import { tip } from "../../ui/Tips";
+import RoleIcon from "../tierlist/RoleIcon";
+import type { Role } from "../../generated/Role";
 import type { Catalog } from "../../generated/Catalog";
 import type { ChampionSynergies } from "../../generated/ChampionSynergies";
 import type { CounterStep } from "../../generated/CounterStep";
@@ -63,15 +65,17 @@ interface Props {
   synergies: ChampionSynergies | null | undefined;
   catalog: Catalog | null;
   onChampion(id: number): void;
+  /** Voie des duels. */
+  role?: Role | null;
 }
 
 function Pill({ rate, games }: { rate: number; games: number }) {
   const v = verdict(rate, games);
-  return v && <span className={`cp-verdict ${v}`}>{t(VERDICT[v])}</span>;
+  return v ? <span className={`cp-verdict ${v}`}>{t(VERDICT[v])}</span> : <span className="cp-verdict none" aria-hidden="true">{"\u00a0"}</span>;
 }
 
 /** « Bon contre / Mauvais contre » (et les synergies), en cartes illustrées. */
-export default function Matchups({ name, duels, synergies, catalog, onChampion }: Props) {
+export default function Matchups({ name, duels, synergies, catalog, onChampion, role = null }: Props) {
   const [mode, setMode] = useState<"duels" | "allies">("duels");
   const [full, setFull] = useState(false);
   const [query, setQuery] = useState("");
@@ -90,40 +94,50 @@ export default function Matchups({ name, duels, synergies, catalog, onChampion }
   const bad = (allies ? all.filter((c) => c.winRate < 0.5).reverse() : side(duels?.worst)).filter(match).slice(0, 5);
   const empty = all.length === 0 && good.length === 0 && bad.length === 0;
 
+  const card = (c: Card) => {
+    const who = championName(catalog, c.id, "");
+    // Sans nom visible : il est lu, et montré en bulle avec ce qui qualifie le chiffre.
+    return (
+      <li key={c.id}>
+        <button type="button" {...tip([who, note(c)].filter(Boolean).join(" · "))} onClick={() => onChampion(c.id)}>
+          <span className="cp-art">
+            <Art src={portraitOf(catalog, c.id, "")} />
+            {!championImage(catalog, c.id, "") && <span aria-hidden="true" />}
+            <span className={!toned(c.games) ? "cp-edge" : c.winRate >= 0.5 ? "cp-edge up" : "cp-edge down"}>{edge(c.winRate)}</span>
+            <small>{count(c.games)}</small>
+          </span>
+          <span className="sr-only">
+            {who} {t("champpage.games", { n: count(c.games) })} {note(c)}
+          </span>
+          {!allies && <Pill rate={c.winRate} games={c.games} />}
+        </button>
+      </li>
+    );
+  };
   const cards = (label: TKey, rows: Card[], cls: string, none?: TKey) =>
     none && rows.length === 0 ? (
       <p className="muted">{t(none)}</p>
     ) : (
-    <ul className={`cp-cards ${cls}`} aria-label={t(label)}>
-      {rows.map((c) => (
-        <li key={c.id}>
-          <button type="button" onClick={() => onChampion(c.id)}>
-            <span className="cp-art">
-              <Art src={portraitOf(catalog, c.id, "")} />
-              {!championImage(catalog, c.id, "") && <span aria-hidden="true" />}
-            </span>
-            {duels && !allies && <span className="cp-lane-tag">{ROLE_LABEL[duels.role]}</span>}
-            <span className="cp-card-name">{championName(catalog, c.id, "")}</span>
-            <span className={!toned(c.games) ? "cp-edge" : c.winRate >= 0.5 ? "cp-edge up" : "cp-edge down"}>{edge(c.winRate)}</span>
-            <small>{t("champpage.games", { n: count(c.games) })}</small>
-            {/* La ligne est gardée sans mention : les cartes restent égales. */}
-            {!allies && <small className="cp-step">{note(c)}</small>}
-            {!allies && <Pill rate={c.winRate} games={c.games} />}
-          </button>
-        </li>
-      ))}
-    </ul>
+      <ul className={`cp-cards ${cls}`} aria-label={t(label)}>
+        {rows.map(card)}
+        {/* Les places manquantes restent : les cartes gardent leur colonne. */}
+        {cls !== "all" && Array.from({ length: Math.max(0, 5 - rows.length) }, (_, i) => <li key={`empty-${i}`} className="empty" aria-hidden="true" />)}
+      </ul>
     );
   const pick = (next: "duels" | "allies") => {
     setMode(next);
     setFull(false);
   };
+  const why = t("champpage.verdict.why", { good: Math.round(FAVORABLE_FROM * 100), bad: Math.round(UNFAVORABLE_TO * 100), n: VERDICT_MIN_GAMES });
 
   return (
     <section className="cp-matchups" aria-label={t("champpage.duels")}>
       <header>
-        <h2>{t(allies ? "champpage.synergiesWith" : "champpage.matchupsOf", { name })}</h2>
-        <div className="cp-toggle" role="group" aria-label={t("champpage.view")}>
+        <h2 {...(!allies && !empty ? tip(why) : {})}>
+          {role && <RoleIcon role={role} />}
+          {t(allies ? "champpage.synergiesWith" : "champpage.matchupsOf", { name })}
+        </h2>
+        <div className="fx-modes" role="group" aria-label={t("champpage.view")}>
           <button type="button" aria-pressed={!allies} onClick={() => pick("duels")}>
             {t("champpage.duels")}
           </button>
@@ -131,7 +145,6 @@ export default function Matchups({ name, duels, synergies, catalog, onChampion }
             {t("champpage.synergies")}
           </button>
         </div>
-        {!allies && !empty && <Info text={t("champpage.verdict.why", { good: Math.round(FAVORABLE_FROM * 100), bad: Math.round(UNFAVORABLE_TO * 100), n: VERDICT_MIN_GAMES })} />}
         <label className="cp-find">
           <span className="sr-only">{t("tierlist.searchPlaceholder")}</span>
           <input type="search" value={query} placeholder={t("tierlist.searchPlaceholder")} onChange={(e) => setQuery(e.target.value)} />
@@ -146,26 +159,25 @@ export default function Matchups({ name, duels, synergies, catalog, onChampion }
       ) : full ? (
         <>
           <div className="cp-carousel">{cards(allies ? "champpage.allAllies" : "champpage.allDuels", all.filter(match), "all")}</div>
-          <button type="button" className="cp-all" onClick={() => setFull(false)}>
+          <button type="button" className="cp-all wide" onClick={() => setFull(false)}>
             {t("champpage.shortList")}
           </button>
         </>
       ) : (
-        <>
-          <div className="cp-sides">
-            <div>
-              <h3 className="up">{t(allies ? "champpage.goodWith" : "champpage.goodAgainst")}</h3>
-              {cards(allies ? "champpage.goodWith" : "champpage.goodAgainst", good, "good", allies ? "champpage.noGoodAlly" : "champpage.noGood")}
-            </div>
-            <div>
-              <h3 className="down">{t(allies ? "champpage.badWith" : "champpage.badAgainst")}</h3>
-              {cards(allies ? "champpage.badWith" : "champpage.badAgainst", bad, "bad", allies ? "champpage.noBadAlly" : "champpage.noBad")}
-            </div>
+        <div className="cp-sides">
+          <div>
+            <h3 className="up">{t(allies ? "champpage.goodWith" : "champpage.goodAgainst")}</h3>
+            {cards(allies ? "champpage.goodWith" : "champpage.goodAgainst", good, "good", allies ? "champpage.noGoodAlly" : "champpage.noGood")}
           </div>
           <button type="button" className="cp-all" onClick={() => setFull(true)}>
+            <span aria-hidden="true">+</span>
             {t("champpage.fullList")}
           </button>
-        </>
+          <div>
+            <h3 className="down">{t(allies ? "champpage.badWith" : "champpage.badAgainst")}</h3>
+            {cards(allies ? "champpage.badWith" : "champpage.badAgainst", bad, "bad", allies ? "champpage.noBadAlly" : "champpage.noBad")}
+          </div>
+        </div>
       )}
     </section>
   );

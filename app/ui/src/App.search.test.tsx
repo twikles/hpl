@@ -84,7 +84,7 @@ describe("champions", () => {
     expect(await list().findByRole("option", { name: /Ahri/ })).toHaveAttribute("aria-selected", "true");
     await user.keyboard("{Enter}");
     await waitFor(() => expect(palette()).toBeNull());
-    expect(await screen.findByRole("heading", { level: 1, name: "Ahri" })).toBeInTheDocument();
+    expect(await screen.findByRole("main", { name: "Ahri" })).toBeInTheDocument();
     expect(bridge.getProfile).not.toHaveBeenCalled();
   });
 
@@ -183,7 +183,7 @@ describe("précédent, suivant, recharger", () => {
     expect(await screen.findByRole("heading", { name: /Copain/ })).toBeInTheDocument();
 
     await user.click(nav("Écran précédent"));
-    expect(await screen.findByRole("heading", { level: 1, name: "Ahri" })).toBeInTheDocument();
+    expect(await screen.findByRole("main", { name: "Ahri" })).toBeInTheDocument();
     await user.click(nav("Écran précédent"));
     tabShown("Tableau de bord");
     expect(nav("Écran précédent")).toHaveAttribute("aria-disabled", "true");
