@@ -6,5 +6,6 @@ import controls from "./styles/controls.css?raw";
 import shell from "./styles/shell.css?raw";
 import player from "./styles/player.css?raw";
 import meta from "./styles/meta.css?raw";
+import fiche from "./styles/fiche.css?raw";
 
-export default [theme, controls, shell, player, meta].join("\n");
+export default [theme, controls, shell, player, meta, fiche].join("\n");

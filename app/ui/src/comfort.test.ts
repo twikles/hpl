@@ -13,7 +13,7 @@ describe("petits textes", () => {
     expect(rule(s)).toMatch(/font-size:\s*max\(10px,/);
   });
 
-  it.each([".app .sidebar .acc-rank", ".app .pmatch-when small", ".app .pmatch-time", ".app .pmatch-kda small", ".app .pmatch-cs small", ".app .dtile-delta", ".app .dpodium small", ".app .dlanes small", ".app .cp-pct small", ".app .cp-roles small", ".app .sx-pill", ".app .champion li > small", ".app .sx-head > small", ".app .sx-levels span"])("%s (une donnée) reste à 11 px au moins", (s) => {
+  it.each([".app .sidebar .acc-rank", ".app .pmatch-when small", ".app .pmatch-time", ".app .pmatch-kda small", ".app .pmatch-cs small", ".app .dtile-delta", ".app .dpodium small", ".app .dlanes small", ".app .fx-pct small", ".app .cp-roles small", ".app .sx-pill", ".app .champion li > small", ".app .sx-head > small", ".app .sx-levels span"])("%s (une donnée) reste à 11 px au moins", (s) => {
     expect(rule(s)).toMatch(/font-size:\s*(max\(11px,|11px)/);
   });
 });

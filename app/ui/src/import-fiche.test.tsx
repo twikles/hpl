@@ -1,4 +1,4 @@
-import { act, render, screen } from "@testing-library/react";
+import { act, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it } from "vitest";
 import App from "./App";
@@ -27,7 +27,7 @@ describe("« Importer ce build »", () => {
   it("disparaît quand la page montre une autre voie que la sélection", async () => {
     await open();
     expect(importer()).toBeInTheDocument();
-    await userEvent.click(screen.getByRole("button", { name: /^Support/ }));
+    await userEvent.click(within(screen.getByRole("group", { name: "Rôle" })).getByRole("button", { name: /^Support/ }));
     await wait();
     expect(importer()).not.toBeInTheDocument();
   });

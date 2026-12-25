@@ -37,7 +37,7 @@ describe("common content widths", () => {
 });
 
 describe("one scrollbar per screen", () => {
-  it.each([".col-filters", ".phist-scroll", ".gd-matrix-scroll", ".cp-desc"])("%s has no vertical scroll of its own", (selector) => {
+  it.each([".col-filters", ".phist-scroll", ".gd-matrix-scroll"])("%s has no vertical scroll of its own", (selector) => {
     expect(rules(selector)).not.toMatch(/max-height|overflow(-y)?:\s*(auto|scroll)|[^-]height:/);
   });
 

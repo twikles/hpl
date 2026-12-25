@@ -6,8 +6,8 @@ import source from "./theme-source";
 const sheets = import.meta.glob("./{theme,styles/*}.css", { query: "?raw", import: "default", eager: true }) as Record<string, string>;
 
 describe("feuilles de l'application", () => {
-  it("la source du thème réunit les cinq feuilles, dans l'ordre de chargement", () => {
-    const order = ["./theme.css", "./styles/controls.css", "./styles/shell.css", "./styles/player.css", "./styles/meta.css"];
+  it("la source du thème réunit les six feuilles, dans l'ordre de chargement", () => {
+    const order = ["./theme.css", "./styles/controls.css", "./styles/shell.css", "./styles/player.css", "./styles/meta.css", "./styles/fiche.css"];
     expect(source).toBe(order.map((name) => sheets[name]).join("\n"));
   });
 

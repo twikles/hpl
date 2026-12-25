@@ -121,8 +121,8 @@ describe("Page champion : meilleurs joueurs", () => {
     const box = await championPage(bridge);
     expect(await within(box).findByRole("table")).toBeInTheDocument();
     expect(bridge.getChampionPlayers).toHaveBeenCalledWith(103, 5);
-    expect(within(box).getByLabelText(SAID)).toBeInTheDocument();
-    expect(lines(within(box).getByRole("table"))[0]).toHaveTextContent(/^4.*Exemple.*31 parties/);
+    expect(within(box).getByRole("heading")).toHaveAttribute("data-tip", expect.stringMatching(SAID));
+    expect(lines(within(box).getByRole("table"))[0]).toHaveTextContent(/^4.*Exemple.*61,3\s%.*31$/);
   });
 
   it("aucun joueur : collecte en cours ; serveur ancien : message", async () => {
@@ -144,7 +144,7 @@ describe("Page champion : meilleurs joueurs", () => {
     // La liste de l'onglet ne les a pas : ils ne jouent pas surtout ce champion.
     bridge.getOtps.mockResolvedValue({ ...base, players: [{ ...base.players[1]!, championId: 64 }] });
     const box = await championPage(bridge);
-    await userEvent.click(await within(box).findByRole("button", { name: "Voir l'onglet OTP" }));
+    await userEvent.click(await within(box).findByRole("button", { name: "Classement complet" }));
     const table = await screen.findByRole("table", { name: "OTP" });
     expect(lines(table)).toHaveLength(2);
     expect(bridge.getChampionPlayers).toHaveBeenLastCalledWith(103, 100);
@@ -162,7 +162,7 @@ describe("Page champion : meilleurs joueurs", () => {
     bridge.getOtps.mockResolvedValue(sampleChampionPlayers({ championId: null }));
     const box = await championPage(bridge);
     bridge.getChampionPlayers.mockResolvedValue(sampleChampionPlayers({ total: 0, players: [] }));
-    await userEvent.click(await within(box).findByRole("button", { name: "Voir l'onglet OTP" }));
+    await userEvent.click(await within(box).findByRole("button", { name: "Classement complet" }));
     expect(await screen.findByText(/aucun joueur n'a encore 10 parties sur ce champion/)).toBeInTheDocument();
     await userEvent.clear(screen.getByRole("searchbox", { name: "Rechercher un champion" }));
     expect(await screen.findByRole("table", { name: "OTP" })).toBeInTheDocument();

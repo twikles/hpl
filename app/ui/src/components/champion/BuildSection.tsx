@@ -1,15 +1,13 @@
 import { tip } from "../../ui/Tips";
-import CopyImage from "../CopyImage";
-import { championImage, championName } from "../../profile-format";
-import { completeSkillPath, count, nameOr, pct, toned, ROLE_LABEL } from "../../format";
+import Icon from "../Icon";
+import { count, nameOr, pct, toned } from "../../format";
 import type { Ability } from "../../generated/Ability";
 import type { Catalog } from "../../generated/Catalog";
 import type { ChampionDetails } from "../../generated/ChampionDetails";
 import type { ChampionStats } from "../../generated/ChampionStats";
-import { t } from "../../i18n";
-import SkillGrid from "../SkillGrid";
-import TreeRow from "../TreeRow";
-import { Items, Rune, Spells } from "./Icons";
+import { t, type TKey } from "../../i18n";
+import { Items, Rune, SkillOrder, Spells } from "./Icons";
+import { Fragment } from "react";
 
 /** Fragments proposés par le jeu, ligne par ligne (Data Dragon ne les publie pas). */
 export const SHARD_ROWS = [
@@ -56,21 +54,19 @@ export const ToneMark = ({ tone }: { tone: BuildTone }) => tone && <span aria-hi
 export const gamesNote = (games: number): string =>
   `${t("champpage.games", { n: count(games) })}${toned(games) ? "" : ` · ${t("uxmeta.indicative")}`}`;
 
-/** Options montrées pour chacun des 4e et 5e objets. */
-const OPTIONS = 3;
+/** Options montrées pour le 4e puis le 5e objet. */
+const OPTIONS: readonly [TKey, number][] = [["champpage.fourth", 2], ["champpage.fifth", 3]];
 
-/** Onglet du build principal et son panneau : runes, sorts, compétences, objets. */
+/** Onglet du build principal et son panneau : runes, sorts et compétences, bottes et départ, chemin d'objets. */
 export default function BuildSection({ stats, catalog, onImport, kit = [], slots = [] }: Props) {
   const page = stats.runes.value;
   const taken = new Set(page.perkIds);
   const tree = (id: number) => catalog?.runeTrees?.find((s) => s.id === id);
-  const runeRows = (styleId: number, slots: number[][], name: string) => (
-    <div className="cp-tree" role="group" aria-label={name}>
-      {catalog?.runeTrees?.length ? <TreeRow chosen={styleId} catalog={catalog} /> : <Rune id={styleId} catalog={catalog} on />}
-      {/* La rangée ne dit rien aux lecteurs d'écran : le nom du groupe le fait. */}
-      {slots.map((slot, i) => (
+  const runeRows = (styleId: number, rows: number[][], cls: string) => (
+    <div className={`fx-tree ${cls}`} role="group" aria-label={nameOr(catalog?.runeNames, styleId)}>
+      {rows.map((row, i) => (
         <div className="cp-rune-row" key={i}>
-          {slot.map((id) => (
+          {row.map((id) => (
             <Rune key={id} id={id} catalog={catalog} on={taken.has(id)} />
           ))}
         </div>
@@ -81,100 +77,81 @@ export default function BuildSection({ stats, catalog, onImport, kit = [], slots
   const primary = tree(page.primaryStyleId)?.slots ?? page.perkIds.slice(0, 4).map((id) => [id]);
   const secondary = tree(page.subStyleId)?.slots.slice(1) ?? page.perkIds.slice(4).map((id) => [id]);
   const head = stats.coreItems.value.slice(0, 2);
-  const path = completeSkillPath(stats.skillPath.value, stats.skillMaxOrder);
   const tone = buildTone(stats.coreItems.winRate, stats.coreItems.games, stats.coreBaseline);
 
   return (
     <section className="cp-build" aria-label={t("champpage.build")}>
-      <div className="cp-build-tab">
-        <Items ids={head} catalog={catalog} />
-        <span className="cp-build-name">
-          <strong>{head[0] === undefined ? t("champpage.build") : `${nameOr(catalog?.runeNames, page.perkIds[0]!)} · ${nameOr(catalog?.itemNames, head[0])}`}</strong>
-          <small>{gamesNote(stats.coreItems.games)}</small>
-        </span>
-        <span className={tone === "up" ? "cp-pill" : tone === "down" ? "cp-pill down" : "cp-pill plain"} {...tip(baselineNote(tone, stats.coreBaseline))}>
-          <ToneMark tone={tone} />
-          {pct(stats.coreItems.winRate)}
-          {stats.coreBaseline !== undefined && <span className="sr-only">{baselineNote(tone, stats.coreBaseline)}</span>}
-        </span>
-        <CopyImage
-          card={() => ({
-            title: `${championName(catalog, stats.championId, "")} \u00b7 ${ROLE_LABEL[stats.role]}`,
-            subtitle: `${t("champpage.patchChip", { patch: stats.patch })} \u00b7 ${t("champpage.games", { n: count(stats.coreItems.games) })} \u00b7 ${pct(stats.coreItems.winRate)}`,
-            image: championImage(catalog, stats.championId, ""),
-            rows: [
-              [t("runes.title"), page.perkIds.map((id) => nameOr(catalog?.runeNames, id)).slice(0, 4).join(", ")],
-              ["", page.perkIds.map((id) => nameOr(catalog?.runeNames, id)).slice(4).join(", ")],
-              [t("build.spells"), stats.spells.value.map((id) => nameOr(catalog?.spellNames, id)).join(", ")],
-              [t("build.skills"), stats.skillMaxOrder.join(" > ")],
-              [t("build.start"), stats.startItems.value.map((id) => nameOr(catalog?.itemNames, id)).join(", ")],
-              [t("build.core"), stats.coreItems.value.map((id) => nameOr(catalog?.itemNames, id)).join(" > ")],
-            ],
-          })}
-        />
+      <div className="fx-build-head">
+        <div className="fx-build-tab">
+          <Items ids={head} catalog={catalog} />
+          <span className="fx-build-name">
+            <strong>{head[0] === undefined ? t("champpage.build") : `${nameOr(catalog?.runeNames, page.perkIds[0]!)} · ${nameOr(catalog?.itemNames, head[0])}`}</strong>
+            <small>{gamesNote(stats.coreItems.games)}</small>
+          </span>
+          <span className={tone === "up" ? "cp-pill" : tone === "down" ? "cp-pill down" : "cp-pill plain"} {...tip(baselineNote(tone, stats.coreBaseline))}>
+            <ToneMark tone={tone} />
+            {pct(stats.coreItems.winRate)}
+            {stats.coreBaseline !== undefined && <span className="sr-only">{baselineNote(tone, stats.coreBaseline)}</span>}
+          </span>
+        </div>
+        {onImport && (
+          <button type="button" className="cp-import" onClick={onImport}>
+            {t("champpage.import")}
+          </button>
+        )}
       </div>
-      <div className="cp-panel">
-        <div className="cp-runes">
-          {runeRows(page.primaryStyleId, primary, nameOr(catalog?.runeNames, page.primaryStyleId))}
-          {runeRows(page.subStyleId, secondary, nameOr(catalog?.runeNames, page.subStyleId))}
-          <div className="cp-tree shards" role="group" aria-label={t("champpage.shards")}>
-            {SHARD_ROWS.map((row, i) => (
-              <div className="cp-rune-row" key={i}>
-                {row.map((id) => (
-                  <Rune key={id} id={id} catalog={catalog} on={page.shardIds[i] === id} />
-                ))}
-              </div>
-            ))}
+      <div className="fx-panel">
+        <div className="fx-runes">
+          {runeRows(page.primaryStyleId, primary, "primary")}
+          <div>
+            {runeRows(page.subStyleId, secondary, "sub")}
+            <div className="fx-tree shards" role="group" aria-label={t("champpage.shards")}>
+              {SHARD_ROWS.map((row, i) => (
+                <div className="cp-rune-row" key={i}>
+                  {row.map((id) => (
+                    <Rune key={id} id={id} catalog={catalog} on={page.shardIds[i] === id} />
+                  ))}
+                </div>
+              ))}
+            </div>
           </div>
         </div>
-        <div className="cp-mid">
-          <h3>{t("build.spells")}</h3>
+        <div className="fx-mid">
+          <h3>{t("fiche.spells")}</h3>
           <Spells ids={stats.spells.value} catalog={catalog} />
-          <h3>{t("build.skills")}</h3>
-          <ol className="cp-order" aria-label={t("champpage.order")}>
-            {stats.skillMaxOrder.map((key) => {
-              const ability = kit.find((a) => a.key === key);
-              return (
-                <li key={key} {...tip(ability?.name)}>
-                  {ability && <img src={ability.image} alt="" width="28" height="28" />}
-                  <strong>{key}</strong>
-                  {ability && <span className="sr-only">{ability.name}</span>}
-                </li>
-              );
-            })}
-          </ol>
-          <SkillGrid prefix={path} maxOrder={stats.skillMaxOrder} kit={kit} />
+          <h3>{t("champpage.skillOrder")}</h3>
+          <SkillOrder order={stats.skillMaxOrder} kit={kit} label={t("champpage.order")} />
         </div>
-        <div className="cp-mid">
+        <div className="fx-mid narrow">
           <h3>{t("champpage.boots")}</h3>
           {stats.boots ? <Items ids={[stats.boots.value]} catalog={catalog} /> : <span className="muted">{"\u2014"}</span>}
-          <h3>{t("build.start")}</h3>
+          <h3>{t("fiche.start")}</h3>
           <Items ids={stats.startItems.value} catalog={catalog} />
         </div>
-        <div className="cp-core">
-          <h3>{t("build.core")}</h3>
+        <div className="fx-path">
           <Items ids={stats.coreItems.value} catalog={catalog} arrows />
-          {(["champpage.fourth", "champpage.fifth"] as const).map((label, i) => {
-            const rows = (slots[3 + i] ?? []).slice(0, OPTIONS);
+          {OPTIONS.map(([label, most], i) => {
+            const rows = (slots[3 + i] ?? []).slice(0, most);
             if (rows.length === 0) return null;
             return (
-              <div key={label} className="cp-late" role="group" aria-label={t(label)}>
-                <h3>{t(label)}</h3>
-                {rows.map((r) => (
-                  <span key={r.value} className="cp-late-item">
-                    <Items ids={[r.value]} catalog={catalog} />
-                    <small>{pct(r.winRate)}</small>
-                    <small>{t("champpage.games", { n: count(r.games) })}</small>
-                  </span>
-                ))}
-              </div>
+              <Fragment key={label}>
+                <span className="cp-chev" aria-hidden="true">
+                  <Icon name="chevronRight" size={11} />
+                </span>
+                <div className="fx-late" role="group" aria-label={t(label)}>
+                  {rows.map((r) => (
+                    // Un pourcentage ne va pas sans son effectif : les deux dans la bulle.
+                    <span key={r.value} {...tip(`${pct(r.winRate)} · ${t("champpage.games", { n: count(r.games) })}`)}>
+                      <Items ids={[r.value]} catalog={catalog} />
+                      <span className="sr-only">
+                        {pct(r.winRate)} {t("champpage.games", { n: count(r.games) })}
+                      </span>
+                    </span>
+                  ))}
+                </div>
+              </Fragment>
             );
           })}
-          {onImport && (
-            <button type="button" className="cp-import" onClick={onImport}>
-              {t("champpage.import")}
-            </button>
-          )}
         </div>
       </div>
     </section>

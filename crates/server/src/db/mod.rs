@@ -9,6 +9,7 @@ use rusqlite::Connection;
 use serde::de::DeserializeOwned;
 
 mod averages_rows;
+mod champion_figures;
 mod crawl;
 mod crawl_stats;
 mod devices;

@@ -31,6 +31,22 @@ pub struct DayPoint {
     pub ban_rate: f64,
 }
 
+/// Moyennes du champion que [`crate::RankAverages`] ne donne pas, lues dans les
+/// parties collectées. `null` : aucune partie ne porte le chiffre.
+#[derive(Serialize, Deserialize, Clone, Copy, Debug, Default, PartialEq, TS)]
+#[serde(rename_all = "camelCase", default)]
+#[ts(export, export_to = "../../../app/ui/src/generated/")]
+pub struct ChampionFigures {
+    /// CS, or et expérience à 15 minutes.
+    pub cs15: Option<f64>,
+    pub gold15: Option<f64>,
+    pub xp15: Option<f64>,
+    /// (Éliminations + assistances) / éliminations de l'équipe.
+    pub kill_participation: Option<f64>,
+    /// Dégâts aux champions / ceux de l'équipe.
+    pub damage_share: Option<f64>,
+}
+
 /// `GET /v1/champion/{id}/details` : tableaux du build, du plus joué au moins joué.
 #[derive(Serialize, Deserialize, Clone, Debug, Default, PartialEq, TS)]
 #[serde(rename_all = "camelCase")]
@@ -61,6 +77,20 @@ pub struct ChampionDetails {
     /// sur `games`. Vide chez un ancien serveur.
     #[serde(default)]
     pub completed_items: Vec<Rated<u32>>,
+    /// Ensembles de quatre et de cinq objets. Vides chez un ancien serveur,
+    /// comme les deux listes suivantes.
+    #[serde(default)]
+    pub item_quads: Vec<Rated<Vec<u32>>>,
+    #[serde(default)]
+    pub item_quints: Vec<Rated<Vec<u32>>>,
+    /// `perks`, séparées selon l'arbre : principal et secondaire.
+    #[serde(default)]
+    pub primary_perks: Vec<Rated<u32>>,
+    #[serde(default)]
+    pub secondary_perks: Vec<Rated<u32>>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub figures: Option<ChampionFigures>,
     pub by_duration: Vec<DurationPoint>,
     /// Les 30 derniers jours avec des parties, du plus ancien au plus récent.
     pub daily: Vec<DayPoint>,

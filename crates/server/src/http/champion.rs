@@ -614,7 +614,9 @@ async fn details_of(
                     }
                 })
                 .collect();
+            let figures = repo.champion_figures(&pool.patch, champion_id, pool.role, range)?;
             Ok(ChampionDetails {
+                figures: Some(figures),
                 champion_id,
                 role: Some(pool.role),
                 patch: pool.patch,

@@ -1,177 +1,284 @@
 import { useState, type ReactNode } from "react";
 import { count, nameOr, pct } from "../../format";
+import type { Ability } from "../../generated/Ability";
 import type { Catalog } from "../../generated/Catalog";
 import type { ChampionDetails } from "../../generated/ChampionDetails";
 import type { RankAverages } from "../../generated/RankAverages";
 import type { Rated } from "../../generated/Rated";
-import { t, type TKey, numberFormat } from "../../i18n";
-import { Items, Rune, Spells } from "./Icons";
+import { numberFormat, t, type TKey } from "../../i18n";
+import { tip } from "../../ui/Tips";
+import { SHARD_ROWS } from "./BuildSection";
+import { enough } from "./enough";
+import { ItemIcon, Rune, SkillOrder, Spells } from "./Icons";
 
-/** Sous ce nombre de parties, la ligne est grisée. */
-const THIN = 10;
+/** Colonnes d'une ligne d'objets. */
+const COLUMNS = 9;
 
-interface TableProps<T> {
-  title: string;
-  rows: readonly Rated<T>[];
-  games: number;
-  render(value: T): ReactNode;
-}
+const share = (n: number, of: number) => (of > 0 ? pct(n / of) : "\u2014");
+const rateClass = (winRate: number) => (winRate >= 0.5 ? "fx-wr up" : "fx-wr down");
 
-function RatedTable<T>({ title, rows, games, render }: TableProps<T>) {
+/** Une valeur, son taux de victoire et sa part, en colonne. */
+function Choice<T>({ row, games, children }: { row: Rated<T>; games: number; children: ReactNode }) {
   return (
-    <table className="cp-table" aria-label={title}>
-      <thead>
-        <tr>
-          <th scope="col">{title}</th>
-          <th scope="col">{t("champpage.winRate")}</th>
-          <th scope="col">{t("champpage.pickRate")}</th>
-          <th scope="col">{t("champpage.sample")}</th>
-        </tr>
-      </thead>
-      <tbody>
-        {rows.map((r, i) => (
-          <tr key={i} className={r.games < THIN ? "thin" : undefined}>
-            <td>{render(r.value)}</td>
-            <td>{pct(r.winRate)}</td>
-            <td>{games > 0 ? pct(r.games / games) : "\u2014"}</td>
-            <td>{count(r.games)}</td>
-          </tr>
-        ))}
-        {rows.length === 0 && (
-          <tr>
-            <td colSpan={4} className="muted">
-              {t("champpage.noRows")}
-            </td>
-          </tr>
-        )}
-      </tbody>
-    </table>
+    <li>
+      {children}
+      <strong className={rateClass(row.winRate)} {...tip(t("champpage.games", { n: count(row.games) }))}>
+        <span className="sr-only">{t("fiche.colWin")} </span>
+        {pct(row.winRate)}
+      </strong>
+      <small>
+        <span className="sr-only">{t("fiche.colPick")} </span>
+        {share(row.games, games)}
+      </small>
+      <span className="sr-only">{t("champpage.games", { n: count(row.games) })}</span>
+    </li>
   );
 }
 
-const SLOTS: readonly TKey[] = ["champpage.item1", "champpage.item2", "champpage.item3", "champpage.item4", "champpage.item5"];
-
-/** Colonne gauche : sorts, compétences, bottes, départ et ensembles d'objets. */
-export function Tables({ details, catalog }: { details: ChampionDetails; catalog: Catalog | null }) {
-  const [size, setSize] = useState<2 | 3>(2);
-  const games = details.games;
-  const items = (ids: number[]) => <Items ids={ids} catalog={catalog} arrows />;
-  const one = (id: number) => <Items ids={[id]} catalog={catalog} />;
-
+function Box({ title, label = title, cls, children }: { title: string; label?: string; cls?: string; children: ReactNode }) {
   return (
-    <>
-      <div className="cp-small">
-        <RatedTable title={t("build.spells")} rows={details.spells} games={games} render={(v) => <Spells ids={v} catalog={catalog} />} />
-        <RatedTable title={t("champpage.skillOrder")} rows={details.skillOrders} games={games} render={(v) => <span className="cp-order">{v.join(" \u203a ")}</span>} />
-        <RatedTable title={t("champpage.boots")} rows={details.boots} games={games} render={one} />
-        <RatedTable title={t("build.start")} rows={details.startItems} games={games} render={(v) => <Items ids={v} catalog={catalog} />} />
-      </div>
-      <div className="cp-toggle" role="group" aria-label={t("champpage.itemSets")}>
-        {([2, 3] as const).map((n) => (
-          <button key={n} type="button" aria-pressed={size === n} onClick={() => setSize(n)}>
-            {t("champpage.nItems", { n })}
-          </button>
-        ))}
-      </div>
-      <RatedTable title={t("champpage.itemSets")} rows={size === 2 ? details.itemPairs : details.itemTriples} games={games} render={items} />
-    </>
-  );
-}
-
-/** Les objets de chaque emplacement, une colonne par emplacement. */
-export function SlotItems({ details, catalog }: { details: ChampionDetails; catalog: Catalog | null }) {
-  const games = details.games;
-  return (
-    <section className="cp-box" aria-label={t("champpage.slots")}>
-      <h2>{t("champpage.slots")}</h2>
-      <div className="cp-slots">
-        {SLOTS.slice(0, Math.max(3, details.itemSlots.filter((s) => s.length > 0).length)).map((key, i) => (
-          <div key={key} role="group" aria-label={t(key)}>
-            <h3>{t(key)}</h3>
-            <ul>
-              {(details.itemSlots[i] ?? []).map((r) => (
-                <li key={r.value} className={r.games < THIN ? "thin" : undefined}>
-                  <Items ids={[r.value]} catalog={catalog} />
-                  <strong>{t("champpage.runeWins", { rate: pct(r.winRate) })}</strong>
-                  <small>{t("champpage.picked", { rate: games > 0 ? pct(r.games / games) : "\u2014" })}</small>
-                  <small>{t("champpage.games", { n: count(r.games) })}</small>
-                </li>
-              ))}
-            </ul>
-            {(details.itemSlots[i] ?? []).length === 0 && <p className="muted">{t("champpage.noRows")}</p>}
-          </div>
-        ))}
-      </div>
+    <section className={cls ? `fx-box ${cls}` : "fx-box"} aria-label={label}>
+      <h2>{title}</h2>
+      {children}
     </section>
   );
 }
 
-/** Toutes les runes et les fragments, avec leur part des parties et leur winrate. */
-export function AllRunes({ details, catalog }: { details: ChampionDetails; catalog: Catalog | null }) {
+/** Sorts, ordre des compétences, bottes, objets de départ : un bloc sans donnée n'est pas montré. */
+export function Choices({ details, catalog, kit }: { details: ChampionDetails; catalog: Catalog | null; kit: readonly Ability[] }) {
   const games = details.games;
-  const share = new Map(details.perks.map((p) => [p.value, p]));
-  const percent = (r: Rated<number> | undefined) => (r && games > 0 ? pct(r.games / games) : pct(0));
+  const spells = enough(details.spells, games).slice(0, 6);
+  const orders = enough(details.skillOrders, games).slice(0, 2);
+  const boots = enough(details.boots, games).slice(0, 6);
+  const starts = enough(details.startItems, games).slice(0, 5);
+  const icons = (ids: readonly number[]) => ids.map((id, i) => <ItemIcon key={`${id}-${i}`} id={id} catalog={catalog} />);
   return (
-    <section className="cp-box">
-      <h2>{t("champpage.allRunes")}</h2>
-      <div className="cp-runegrid">
-        {(catalog?.runeTrees ?? []).map((tree) => (
-          <div key={tree.id} className="cp-tree" role="group" aria-label={nameOr(catalog?.runeNames, tree.id)}>
-            <Rune id={tree.id} catalog={catalog} on />
-            {tree.slots.map((slot, i) => (
-              <div className="cp-rune-row" key={i}>
-                {slot.map((id) => (
-                  <span key={id} className="cp-pct">
-                    <Rune id={id} catalog={catalog} on={(share.get(id)?.games ?? 0) * 4 > games} />
-                    <small>{percent(share.get(id))}</small>
-                    {(share.get(id)?.games ?? 0) > 0 && <small className="cp-runewr">{t("champpage.runeWins", { rate: pct(share.get(id)!.winRate) })}</small>}
-                  </span>
-                ))}
-              </div>
-            ))}
-          </div>
-        ))}
-      </div>
-      <div className="cp-shards">
-        {details.shards.map((row, i) => (
-          <ul key={i} aria-label={t("champpage.shardRow", { n: i + 1 })}>
-            {row.map((s) => (
-              <li key={s.value}>
-                <span>{nameOr(catalog?.runeNames, s.value)}</span> <small>{percent(s)}</small>
-              </li>
+    <div className="fx-pairs">
+      {spells.length > 0 && (
+        <Box title={t("fiche.spells")}>
+          <ul className="fx-choices">
+            {spells.map((r) => (
+              <Choice key={r.value.join()} row={r} games={games}>
+                <span className="fx-stack">
+                  <Spells ids={r.value} catalog={catalog} />
+                </span>
+              </Choice>
             ))}
           </ul>
-        ))}
+        </Box>
+      )}
+      {orders.length > 0 && (
+        <Box title={t("champpage.skillOrder")}>
+          <ul className="fx-choices orders">
+            {orders.map((r) => (
+              <Choice key={r.value.join()} row={r} games={games}>
+                <SkillOrder order={r.value} kit={kit} label={r.value.join(" \u203a ")} />
+              </Choice>
+            ))}
+          </ul>
+        </Box>
+      )}
+      {boots.length > 0 && (
+        <Box title={t("champpage.boots")}>
+          <ul className="fx-choices">
+            {boots.map((r) => (
+              <Choice key={r.value} row={r} games={games}>
+                <ItemIcon id={r.value} catalog={catalog} />
+              </Choice>
+            ))}
+          </ul>
+        </Box>
+      )}
+      {starts.length > 0 && (
+        <Box title={t("fiche.startItems")}>
+          <ul className="fx-choices">
+            {starts.map((r) => (
+              <Choice key={r.value.join()} row={r} games={games}>
+                <span className="fx-stack">{icons(r.value)}</span>
+              </Choice>
+            ))}
+          </ul>
+        </Box>
+      )}
+    </div>
+  );
+}
+
+const Labels = ({ title, legend = false }: { title: string; legend?: boolean }) => (
+  <div className="fx-labels">
+    <h3>{title}</h3>
+    {legend && (
+      <>
+        <span aria-hidden="true">{t("fiche.colWin")}</span>
+        <span aria-hidden="true">{t("fiche.colPick")}</span>
+      </>
+    )}
+  </div>
+);
+
+/** « Objets » : les ensembles de 2 à 5, puis une ligne par emplacement. */
+export function Objects({ details, catalog }: { details: ChampionDetails; catalog: Catalog | null }) {
+  const [size, setSize] = useState(3);
+  const games = details.games;
+  // Un ancien serveur n'a ni les ensembles de 4 ni ceux de 5.
+  const sets: [number, readonly Rated<number[]>[]][] = [
+    [2, details.itemPairs],
+    [3, details.itemTriples],
+    [4, details.itemQuads ?? []],
+    [5, details.itemQuints ?? []],
+  ];
+  const offered = sets.map(([n, rows]) => [n, enough(rows, games).slice(0, COLUMNS)] as const).filter(([, rows]) => rows.length > 0);
+  const [shown, rows] = offered.find(([n]) => n === size) ?? offered[0] ?? [0, []];
+  const slots = details.itemSlots.slice(0, 5).map((slot) => enough(slot, games).slice(0, COLUMNS));
+  if (offered.length === 0 && slots.every((s) => s.length === 0)) return null;
+  return (
+    <Box title={t("fiche.items")} cls="fx-objects">
+      {offered.length > 0 && (
+        <>
+          <div className="fx-sizes" role="group" aria-label={t("champpage.itemSets")}>
+            {offered.map(([n]) => (
+              <button key={n} type="button" aria-pressed={shown === n} aria-label={t("champpage.nItems", { n })} onClick={() => setSize(n)}>
+                {n}
+              </button>
+            ))}
+          </div>
+          <div className="fx-row">
+            <Labels title={t("fiche.sets")} legend />
+            <ul className="fx-choices items" aria-label={t("champpage.itemSets")}>
+              {rows.map((r) => (
+                <Choice key={r.value.join()} row={r} games={games}>
+                  <span className="fx-stack">
+                    {r.value.map((id, i) => (
+                      <ItemIcon key={`${id}-${i}`} id={id} catalog={catalog} />
+                    ))}
+                  </span>
+                </Choice>
+              ))}
+            </ul>
+          </div>
+        </>
+      )}
+      {slots.map((slot, i) =>
+        slot.length === 0 ? null : (
+          <div key={i} className="fx-row framed">
+            <Labels title={t("fiche.itemSlot", { n: i + 1 })} />
+            <ul className="fx-choices items" aria-label={t("fiche.itemSlot", { n: i + 1 })}>
+              {slot.map((r) => (
+                <Choice key={r.value} row={r} games={games}>
+                  <ItemIcon id={r.value} catalog={catalog} />
+                </Choice>
+              ))}
+            </ul>
+          </div>
+        ),
+      )}
+    </Box>
+  );
+}
+
+/** Tous les arbres côte à côte : principal, secondaire puis fragments. */
+export function AllRunes({ details, catalog }: { details: ChampionDetails; catalog: Catalog | null }) {
+  const games = details.games;
+  const trees = catalog?.runeTrees ?? [];
+  if (trees.length === 0 || details.perks.length === 0) return null;
+  // Un ancien serveur ne sépare pas les deux arbres : un seul bloc, toutes prises confondues.
+  const split = (details.primaryPerks ?? []).length > 0;
+  const by = (rows: readonly Rated<number>[]) => new Map(rows.map((p) => [p.value, p]));
+  const rune = (id: number, r: Rated<number> | undefined) => {
+    const taken = !!r && r.games * 4 > games;
+    return (
+      <span key={id} className={taken ? "fx-pct on" : "fx-pct"}>
+        <Rune id={id} catalog={catalog} on={taken} />
+        <strong className={r ? rateClass(r.winRate) : "fx-wr"} {...tip(r && `${t("fiche.colWin")} ${pct(r.winRate)} \u00b7 ${t("champpage.games", { n: count(r.games) })}`)}>
+          {r ? tight.format(r.winRate * 100) : "\u2014"}
+        </strong>
+        <small>{games > 0 ? tight.format(((r?.games ?? 0) * 100) / games) : "\u2014"}</small>
+      </span>
+    );
+  };
+  const block = (perks: Map<number, Rated<number>>, from: number, label: string) => (
+    <div className="fx-runegrid" role="group" aria-label={label}>
+      {trees.map((tree) => (
+        <div key={tree.id} className="fx-tree" role="group" aria-label={nameOr(catalog?.runeNames, tree.id)}>
+          {tree.slots.slice(from).map((slot, i) => (
+            <div className="cp-rune-row" key={i}>
+              {slot.map((id) => rune(id, perks.get(id)))}
+            </div>
+          ))}
+        </div>
+      ))}
+    </div>
+  );
+  return (
+    <Box title={t("runes.title")} label={t("champpage.allRunes")} cls="fx-allrunes">
+      {split ? (
+        <>
+          {block(by(details.primaryPerks), 0, t("fiche.primaryTree"))}
+          {block(by(details.secondaryPerks), 1, t("fiche.secondaryTree"))}
+        </>
+      ) : (
+        block(by(details.perks), 0, t("champpage.allRunes"))
+      )}
+      <div className="fx-runegrid shards">
+        {details.shards.map((row, i) => {
+          const shards = by(row);
+          return (
+            <div className="cp-rune-row" role="group" key={i} aria-label={t("champpage.shardRow", { n: i + 1 })}>
+              {(SHARD_ROWS[i] ?? []).map((id) => rune(id, shards.get(id)))}
+            </div>
+          );
+        })}
       </div>
-    </section>
+    </Box>
   );
 }
 
 const one = numberFormat({ maximumFractionDigits: 1 });
+/** Dans la grille des runes, des pourcentages sans le signe : la place manque. */
+const tight = numberFormat({ minimumFractionDigits: 1, maximumFractionDigits: 1 });
+const two = numberFormat({ maximumFractionDigits: 2 });
 
-/** Moyennes par partie du champion dans la tranche. */
-export function Averages({ data }: { data: RankAverages }) {
-  const minutes = data.durationS / 60;
-  const rows: [TKey, string][] = [
-    ["champpage.kda", `${one.format(data.kills)} / ${one.format(data.deaths)} / ${one.format(data.assists)}`],
-    ["champpage.cs", one.format(data.csPerMin)],
-    ["champpage.goldMin", count(Math.round(data.goldPerMin))],
-    ["champpage.damage", count(Math.round(data.damagePerMin * minutes))],
-    ["champpage.taken", count(Math.round(data.damageTakenPerMin * minutes))],
-    ["champpage.vision", one.format(data.visionPerMin * minutes)],
+/** « Stats » : un chiffre sans donnée n'a pas de ligne. */
+export function Figures({ details, averages, name }: { details: ChampionDetails | null | undefined; averages: RankAverages | null | undefined; name: string }) {
+  const f = details?.figures;
+  const a = averages && averages.games > 0 ? averages : null;
+  const num = (v: number | null | undefined, write: (v: number) => string) => (v == null ? null : write(v));
+  const whole = (v: number) => count(Math.round(v));
+  // Seulement ce qui se compare à sa propre partie.
+  const groups: [TKey, string | null][][] = [
+    [
+      ["fiche.cs15", num(f?.cs15, one.format)],
+      ["fiche.gold15", num(f?.gold15, whole)],
+      ["fiche.xp15", num(f?.xp15, whole)],
+    ],
+    [
+      ["fiche.kda", a ? [a.kills, a.deaths, a.assists].map((v) => one.format(v)).join(" / ") : null],
+      ["fiche.kp", num(f?.killParticipation, pct)],
+    ],
+    [
+      ["fiche.damageMin", num(a?.damagePerMin, whole)],
+      ["fiche.damageShare", num(f?.damageShare, pct)],
+    ],
+    [
+      ["champpage.cs", num(a?.csPerMin, one.format)],
+      ["champpage.goldMin", num(a?.goldPerMin, whole)],
+      ["fiche.visionMin", num(a?.visionPerMin, two.format)],
+    ],
   ];
+  const known = groups.map((g) => g.filter((row): row is [TKey, string] => row[1] !== null)).filter((g) => g.length > 0);
+  if (known.length === 0) return null;
   return (
-    <section className="cp-box">
-      <h2>{t("champpage.averages")}</h2>
-      <dl className="cp-avg">
-        {rows.map(([key, value]) => (
-          <div key={key}>
-            <dt>{t(key)}</dt>
-            <dd>{value}</dd>
-          </div>
-        ))}
-      </dl>
-      <p className="muted">{t("champpage.games", { n: count(data.games) })}</p>
-    </section>
+    <Box title={t("fiche.stats", { name })} label={t("champpage.averages")}>
+      {known.map((group, i) => (
+        <dl key={i} className="fx-stats">
+          {group.map(([key, value]) => (
+            <div key={key}>
+              <dt>{t(key)}</dt>
+              <dd>{value}</dd>
+            </div>
+          ))}
+        </dl>
+      ))}
+    </Box>
   );
 }

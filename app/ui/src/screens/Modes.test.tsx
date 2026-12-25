@@ -144,23 +144,21 @@ describe("Page champion : ARAM", () => {
     expect(screen.queryByRole("button", { name: /Importer/ })).not.toBeInTheDocument();
   });
 
-  it("Classé puis ARAM, et retour arrière vers l'onglet ARAM", async () => {
+  it("« Classé » en sort, et la fiche classée n'a pas d'onglet ARAM", async () => {
     await open(mk());
     await userEvent.click(screen.getByRole("button", { name: "Classé" }));
     expect(screen.queryByRole("region", { name: "ARAM" })).not.toBeInTheDocument();
-    await userEvent.click(screen.getByRole("button", { name: "ARAM" }));
-    expect(await screen.findByRole("region", { name: "ARAM" })).toBeInTheDocument();
-    await userEvent.click(screen.getByRole("button", { name: "Écran précédent" }));
-    expect(await aramTable()).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "ARAM" })).not.toBeInTheDocument();
   });
 
   it("le même champion ouvert depuis la recherche revient au Classé", async () => {
     await open(mk());
-    await userEvent.click(screen.getByRole("button", { name: "Retour à la tier list" }));
+    await userEvent.click(screen.getByRole("button", { name: "Écran précédent" }));
     await userEvent.keyboard("{Control>}k{/Control}");
     await userEvent.keyboard(`${names[A]}`);
     await userEvent.keyboard("{Enter}");
-    expect(await screen.findByRole("button", { name: "Classé" })).toHaveAttribute("aria-pressed", "true");
+    await screen.findByRole("main", { name: names[A]! });
+    expect(screen.queryByRole("button", { name: "ARAM" })).not.toBeInTheDocument();
     expect(screen.queryByRole("region", { name: "ARAM" })).not.toBeInTheDocument();
   });
 
@@ -168,7 +166,8 @@ describe("Page champion : ARAM", () => {
     const bridge = mk();
     await tierlist(bridge);
     await userEvent.click((await screen.findAllByRole("button", { name: `Ouvrir la page de ${names[103]}` }))[0]!);
-    expect(await screen.findByRole("button", { name: "Classé" })).toHaveAttribute("aria-pressed", "true");
+    await screen.findByRole("main", { name: names[103]! });
+    expect(screen.queryByRole("button", { name: "ARAM" })).not.toBeInTheDocument();
     expect(screen.queryByRole("region", { name: "ARAM" })).not.toBeInTheDocument();
     expect(bridge.getModeChampion).not.toHaveBeenCalled();
   });

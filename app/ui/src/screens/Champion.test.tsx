@@ -1,13 +1,9 @@
-import { act, render, screen, within } from "@testing-library/react";
+import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it } from "vitest";
 import App from "../App";
-import Champion from "./Champion";
-import { sampleState as mkState } from "../fixtures";
-import type { PlayerView } from "../player";
 import { BridgeContext } from "../bridge";
-import { sampleCatalog, sampleDetails, sampleKit, sampleState, sampleStats, sampleSynergies, sampleTierlist, samplePatchChanges } from "../fixtures";
-import type { PatchChanges } from "../generated/PatchChanges";
+import { sampleDetails, sampleKit, sampleState, sampleStats, sampleSynergies, sampleTierlist } from "../fixtures";
 import { fakeBridge, type FakeBridge } from "../testing";
 
 const idle = () => fakeBridge(sampleState({ lcu: "connected", phase: "idle", selection: null, stats: null }));
@@ -32,9 +28,9 @@ describe("Page champion", () => {
   it("bande de stats du rôle le plus joué : tier, rang, taux et parties", async () => {
     await openChampion(idle(), "Ahri");
     const band = await screen.findByRole("region", { name: "Chiffres du champion" });
-    for (const label of ["Tier", "Rang", "Victoires", "Jeu", "Bans", "Parties"]) expect(within(band).getByText(label)).toBeInTheDocument();
-    expect(band).toHaveTextContent("1/2");
-    expect(band).toHaveTextContent(/54,0/);
+    for (const label of ["niveau", "rang", "winrate", "pickrate", "banrate", "parties"]) expect(within(band).getByText(label)).toBeInTheDocument();
+    expect(band).toHaveTextContent("1 / 2");
+    expect(band).toHaveTextContent(/54,0\s%/);
   });
 
   it("rôles avec leur part de jeu ; en choisir un relit ses chiffres", async () => {
@@ -43,44 +39,39 @@ describe("Page champion", () => {
     const roles = await screen.findByRole("group", { name: "Rôle" });
     expect(within(roles).getByRole("button", { name: /Mid/ })).toHaveTextContent(/90,0\s%/);
     expect(within(roles).getByRole("button", { name: /Support/ })).toHaveTextContent(/10,0\s%/);
-    expect(within(roles).getByRole("button", { name: /Top/ })).toBeDisabled();
+    // Une voie sans aucune partie n'a pas de bouton.
+    expect(within(roles).queryByRole("button", { name: /Top/ })).toBeNull();
     await userEvent.click(within(roles).getByRole("button", { name: /Support/ }));
     expect(b.getChampionStats).toHaveBeenLastCalledWith(103, "support", "DIAMOND", null);
     expect(b.getChampionDetails).toHaveBeenLastCalledWith(103, "support", "DIAMOND", null);
   });
 
-  it("les sorts du champion, avec la description de celui qu'on survole", async () => {
+  it("les cinq compétences sous le nom, leur description en bulle", async () => {
     const b = idle();
     b.getChampionKit.mockResolvedValue(sampleKit());
     await openChampion(b, "Ahri");
-    await userEvent.hover(await screen.findByRole("button", { name: "Q : Orbe" }));
-    expect(screen.getByText("Description de Q.")).toBeInTheDocument();
+    expect(await screen.findByRole("button", { name: "Q : Orbe" })).toHaveAttribute("data-tip", expect.stringContaining("Description de Q."));
+    expect(screen.getByRole("heading", { level: 2, name: "Ahri" })).toBeInTheDocument();
   });
 
-  it("le retour ramène à la tier list", async () => {
+  it("seulement les blocs de la fiche : ni retour, ni fiche, ni changements de patch, ni ARAM", async () => {
     await openChampion(idle(), "Ahri");
-    await userEvent.click(await screen.findByRole("button", { name: "Retour à la tier list" }));
-    expect(await screen.findByRole("table")).toBeInTheDocument();
-  });
-
-  it("changements du patch du champion, avec mot en plus de la flèche", async () => {
-    await openChampion(idle(), "Ahri");
-    const sec = await screen.findByRole("region", { name: "Changements du patch 26.10" });
-    expect(within(sec).getByText("Armure")).toBeInTheDocument();
-    expect(within(sec).getAllByText("en baisse").length).toBeGreaterThan(0);
-  });
-
-  it("champion sans changement : message ; ancien serveur : section absente", async () => {
-    await openChampion(idle(), "Orianna");
-    expect(await screen.findByText(/Aucun changement de statistique pour ce champion/)).toBeInTheDocument();
-  });
-
-  it("ancien serveur (not_found) : pas de section changements", async () => {
-    const b = idle();
-    b.getPatchChanges.mockRejectedValue("not_found");
-    await openChampion(b, "Ahri");
     await screen.findByRole("region", { name: "Chiffres du champion" });
-    expect(screen.queryByRole("region", { name: /Changements du patch/ })).not.toBeInTheDocument();
+    for (const gone of [/Retour/, "ARAM"]) expect(within(screen.getByRole("main")).queryByRole("button", { name: gone })).toBeNull();
+    for (const gone of [/Changements du patch/, "Fiche"]) expect(screen.queryByRole("region", { name: gone })).toBeNull();
+  });
+
+  it("onglets Build et Pro Builds : les pro builds sont dans le second", async () => {
+    const b = idle();
+    b.getChampionStats.mockResolvedValue(sampleStats());
+    await openChampion(b, "Ahri");
+    const tabs = await screen.findByRole("group", { name: "Contenu" });
+    expect(within(tabs).getByRole("button", { name: "Build" })).toHaveAttribute("aria-pressed", "true");
+    await screen.findByRole("region", { name: "Build du patch" });
+    await userEvent.click(within(tabs).getByRole("button", { name: "Pro Builds" }));
+    expect(screen.queryByRole("region", { name: "Build du patch" })).toBeNull();
+    expect(screen.queryByRole("region", { name: "Matchups" })).toBeNull();
+    expect(document.querySelector(".pro")).not.toBeNull();
   });
 
   it("build du serveur pour n'importe quel champion ; bulle d'objet avec prix et texte", async () => {
@@ -126,37 +117,6 @@ describe("Page champion", () => {
     expect(screen.getByRole("button", { name: "Tableau de bord" })).not.toHaveAttribute("aria-current");
   });
 
-  it("réponse tardive des changements après un changement de champion : ignorée", async () => {
-    const bridge = idle();
-    let late!: (p: PatchChanges) => void;
-    bridge.getPatchChanges.mockImplementationOnce(() => new Promise<PatchChanges>((r) => (late = r)));
-    const props = (championId: number) => ({
-      state: mkState({ lcu: "connected", phase: "idle", selection: null, stats: null }),
-      player: {} as PlayerView,
-      catalog: sampleCatalog(),
-      onSearch: () => {},
-      onBack: () => {},
-      onSettings: () => {},
-      onNavigate: () => {},
-      championId,
-      onChampion: () => {},
-      onMatchups: () => {},
-      match: null,
-      onMatch: () => {},
-    });
-    const ui = (id: number) => (
-      <BridgeContext.Provider value={bridge}>
-        <Champion {...props(id)} />
-      </BridgeContext.Provider>
-    );
-    const { rerender } = render(ui(103));
-    rerender(ui(266));
-    await screen.findByRole("region", { name: "Changements du patch 26.10" });
-    await act(async () => late(samplePatchChanges()));
-    // Ahri (103) avait des changements d'armure ; la page affiche Aatrox.
-    expect(screen.queryByText("Armure")).not.toBeInTheDocument();
-    expect(screen.getByRole("region", { name: "Changements du patch 26.10" })).toHaveTextContent("mystere");
-  });
 });
 
 describe("Page champion : matchups, courbes et tableaux", () => {
@@ -199,7 +159,8 @@ describe("Page champion : matchups, courbes et tableaux", () => {
     const sec = await screen.findByRole("region", { name: "Matchups" });
     expect(await within(sec).findByText("Aucun duel favorable avec assez de parties.")).toBeInTheDocument();
     const full = within(sec).getByRole("button", { name: "Liste complète" });
-    expect(full.previousElementSibling).toHaveClass("cp-sides");
+    expect(full.parentElement).toHaveClass("cp-sides");
+    expect(full.previousElementSibling).toBeInTheDocument();
   });
 
   it("synergies : bon avec et mauvais avec", async () => {
@@ -210,25 +171,29 @@ describe("Page champion : matchups, courbes et tableaux", () => {
     expect(within(sec).getByRole("list", { name: "Mauvais avec" })).toHaveTextContent("Thresh");
   });
 
-  it("la case « ? » : adversaires cherchables, avec le duel choisi", async () => {
-    await openChampion(served(), "Ahri");
-    await userEvent.click(await screen.findByRole("button", { name: "Choisir un adversaire" }));
-    await userEvent.type(screen.getByRole("searchbox", { name: "Chercher un adversaire" }), "ori");
-    await userEvent.click(within(screen.getByRole("dialog", { name: "Adversaires" })).getByRole("button", { name: /Orianna.*120 parties/ }));
-    expect(screen.getByRole("status", { name: "Duel choisi" })).toHaveTextContent(/45,0\s%/);
-  });
 
-  it("courbes par jour, tableaux de build et winrate par durée", async () => {
-    await openChampion(served(), "Ahri");
+  it("trois courbes, ensembles d'objets sans échantillon trivial, objets par emplacement et stats", async () => {
+    const b = served();
+    const row = (value: number[], games: number) => [{ value, games, winRate: 0.55 }];
+    b.getChampionDetails.mockResolvedValue(
+      sampleDetails({
+        itemQuads: row([6655, 4645, 3089, 3157], 90),
+        figures: { cs15: 115.5, gold15: null, xp15: null, killParticipation: 0.51, damageShare: 0.18 },
+      }),
+    );
+    await openChampion(b, "Ahri");
     const curves = await screen.findByRole("region", { name: "30 derniers jours" });
     expect(within(curves).getAllByRole("img")).toHaveLength(3);
-    // Le chiffre à côté de chaque courbe est celui du dernier jour, et le dit.
-    expect(within(curves).getAllByText("dernier jour")).toHaveLength(3);
-    const sets = await screen.findByRole("table", { name: "Ensembles d'objets" });
-    expect(within(sets).getAllByRole("row")).toHaveLength(2);
-    await userEvent.click(screen.getByRole("button", { name: "3 objets" }));
-    // Quatre parties seulement : ligne grisée.
-    expect(within(screen.getByRole("table", { name: "Ensembles d'objets" })).getAllByRole("row")[1]).toHaveClass("thin");
+    const sizes = await screen.findByRole("group", { name: "Ensembles d'objets" });
+    expect(within(sizes).getAllByRole("button").map((x) => x.textContent)).toEqual(["2", "4"]);
+    // L'ensemble de 3 n'a que quatre parties : ni onglet ni colonne.
+    expect(within(sizes).getByRole("button", { name: "2 objets" })).toHaveAttribute("aria-pressed", "true");
+    expect(screen.getByRole("list", { name: "Objet 1" })).toBeInTheDocument();
+    const stats = screen.getByRole("region", { name: "Moyennes par partie" });
+    expect(stats).toHaveTextContent(/CS à 15 min115,5/);
+    expect(stats).toHaveTextContent(/Participation aux éliminations51,0/);
+    // Sans donnée, pas de ligne.
+    expect(within(stats).queryByText("Or à 15 min")).toBeNull();
     expect(screen.getByRole("img", { name: /Victoires selon la durée/ })).toBeInTheDocument();
   });
 
@@ -273,15 +238,7 @@ describe("Page champion : carte de build et duels", () => {
     expect(order.querySelectorAll("img")).toHaveLength(3);
   });
 
-  it("dit que la valeur des courbes est celle du dernier jour", async () => {
-    const b = idle();
-    b.getChampionDetails.mockResolvedValue(sampleDetails());
-    await openChampion(b, "Ahri");
-    const curves = await screen.findByRole("region", { name: "30 derniers jours" });
-    expect(within(curves).getAllByText(/dernier jour/)).toHaveLength(3);
-  });
-
-  it("indique la voie sur chaque carte de duel", async () => {
+  it("cinq places de chaque côté de la liste complète, le nom lu sans être écrit", async () => {
     const b = idle();
     b.getChampionMatchups.mockResolvedValue({
       championId: 103, role: "mid", patch: "26.10", fromPreviousPatch: false, bracket: "DIAMOND", bracketMax: null, games: 400,
@@ -291,7 +248,14 @@ describe("Page champion : carte de build et duels", () => {
     });
     await openChampion(b, "Ahri");
     const good = await screen.findByRole("list", { name: "Bon contre" });
-    for (const card of within(good).getAllByRole("listitem")) expect(card.querySelector(".cp-lane-tag")).toHaveTextContent("Mid");
+    const card = within(good).getByRole("button");
+    expect(card).toHaveTextContent("80 parties");
+    expect(card.querySelector(".cp-card-name, .cp-lane-tag")).toBeNull();
+    // Les places manquantes restent : rien ne se décale.
+    expect(good.querySelectorAll("li")).toHaveLength(5);
+    expect(screen.queryByRole("group", { name: "Voie des duels" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Choisir un adversaire" })).toBeNull();
+    expect(screen.queryByRole("region", { name: /Âmes de dragon/ })).toBeNull();
   });
 });
 

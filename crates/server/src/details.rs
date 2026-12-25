@@ -9,6 +9,10 @@ use crate::types::BuildRow;
 
 /// Longest list returned.
 pub const TOP: usize = 8;
+/// Items listed for each place of the build.
+const SLOT_TOP: usize = 9;
+/// Runes of the primary tree, first in `perk_ids`.
+const PRIMARY_PERKS: usize = 4;
 
 /// `(games, wins)` per distinct value, most played first (ties: smallest value).
 fn count<T: Ord + Clone>(values: impl Iterator<Item = (T, bool)>) -> Vec<Rated<T>> {
@@ -94,11 +98,28 @@ pub fn tables(rows: &[BuildRow]) -> ChampionDetails {
         item_triples: core(3),
         item_slots: (0..5)
             .map(|i| {
-                top(rows
-                    .iter()
-                    .filter_map(|r| Some((*r.core_items.get(i)?, r.win))))
+                let mut list = count(
+                    rows.iter()
+                        .filter_map(|r| Some((*r.core_items.get(i)?, r.win))),
+                );
+                list.truncate(SLOT_TOP);
+                list
             })
             .collect(),
+        item_quads: core(4),
+        item_quints: core(5),
+        primary_perks: count(rows.iter().flat_map(|r| {
+            r.perk_ids
+                .iter()
+                .take(PRIMARY_PERKS)
+                .map(move |p| (*p, r.win))
+        })),
+        secondary_perks: count(rows.iter().flat_map(|r| {
+            r.perk_ids
+                .iter()
+                .skip(PRIMARY_PERKS)
+                .map(move |p| (*p, r.win))
+        })),
         completed_items: count(
             rows.iter()
                 .flat_map(|r| r.core_items.iter().map(move |i| (*i, r.win))),
@@ -228,5 +249,32 @@ mod tests {
             .collect();
         assert_eq!(got, [(15, 2), (25, 1), (40, 1)]);
         assert!((t.by_duration[0].win_rate - 0.5).abs() < 1e-9);
+    }
+
+    #[test]
+    fn counts_the_sets_of_four_and_five_items() {
+        let t = tables(&[
+            row(true, &[10, 20, 30, 40, 50], 3020, 30),
+            row(false, &[10, 20, 30], 3020, 30),
+        ]);
+        assert_eq!(t.item_quads[0].value, vec![10, 20, 30, 40]);
+        assert_eq!(t.item_quints[0].value, vec![10, 20, 30, 40, 50]);
+        assert_eq!((t.item_quads.len(), t.item_quints.len()), (1, 1));
+    }
+
+    #[test]
+    fn splits_the_runes_of_each_tree() {
+        let t = tables(&[row(true, &[], 3020, 30)]);
+        let values = |v: &[Rated<u32>]| v.iter().map(|p| p.value).collect::<Vec<_>>();
+        assert_eq!(values(&t.primary_perks), [1, 2, 3, 4]);
+        assert_eq!(values(&t.secondary_perks), [5, 6]);
+    }
+
+    #[test]
+    fn lists_nine_items_in_each_slot_and_eight_elsewhere() {
+        let rows: Vec<BuildRow> = (1..=12).map(|i| row(true, &[i], 3000 + i, 30)).collect();
+        let t = tables(&rows);
+        assert_eq!(t.item_slots[0].len(), 9);
+        assert_eq!(t.boots.len(), 8);
     }
 }
