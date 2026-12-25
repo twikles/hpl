@@ -382,7 +382,9 @@ async fn champion_stats_reads_the_stats_route_and_no_data_is_not_found() {
         .await;
     let c = client(&server.uri(), "");
     assert_eq!(
-        c.champion_stats(999, None, None, None).await.unwrap_err(),
+        c.champion_stats(999, None, None, None, None)
+            .await
+            .unwrap_err(),
         ProfileErrorKind::NotFound
     );
     assert_eq!(
@@ -396,7 +398,9 @@ async fn champion_stats_reads_the_stats_route_and_no_data_is_not_found() {
         .mount(&server)
         .await;
     assert_eq!(
-        c.champion_stats(999, None, None, None).await.unwrap_err(),
+        c.champion_stats(999, None, None, None, None)
+            .await
+            .unwrap_err(),
         ProfileErrorKind::Server
     );
 }
@@ -411,7 +415,9 @@ async fn champion_filters_are_checked_before_sending() {
     let c = client(&server.uri(), "");
     let bad = ProfileErrorKind::InvalidRiotId;
     assert_eq!(
-        c.champion_stats(0, None, None, None).await.unwrap_err(),
+        c.champion_stats(0, None, None, None, None)
+            .await
+            .unwrap_err(),
         bad
     );
     assert_eq!(
@@ -431,13 +437,13 @@ async fn champion_filters_are_checked_before_sending() {
         bad
     );
     assert_eq!(
-        c.champion_stats(1, None, Some("NOPE"), None)
+        c.champion_stats(1, None, Some("NOPE"), None, None)
             .await
             .unwrap_err(),
         bad
     );
     assert_eq!(
-        c.champion_stats(1, None, None, Some("a&b=c"))
+        c.champion_stats(1, None, None, Some("a&b=c"), None)
             .await
             .unwrap_err(),
         bad
@@ -842,4 +848,23 @@ fn a_tier_list_without_the_latest_patch_is_read() {
     old.as_object_mut().unwrap().remove("latestPatch");
     let read: TierListResponse = serde_json::from_value(old).unwrap();
     assert_eq!(read.latest_patch, None);
+}
+
+#[tokio::test]
+async fn champion_stats_asks_the_lane_opponent_only_when_given() {
+    let server = MockServer::start().await;
+    Mock::given(method("GET"))
+        .and(path("/v1/stats/103"))
+        .respond_with(ResponseTemplate::new(404).set_body_string(r#"{"error":"no_data"}"#))
+        .mount(&server)
+        .await;
+    let c = client(&server.uri(), "");
+    let _ = c
+        .champion_stats(103, Some("mid"), None, None, Some(238))
+        .await;
+    let _ = c.champion_stats(103, Some("mid"), None, None, None).await;
+    let asked = server.received_requests().await.unwrap();
+    let queries: Vec<_> = asked.iter().map(|r| r.url.query().unwrap_or("")).collect();
+    assert!(queries[0].contains("vs=238"), "{queries:?}");
+    assert!(!queries[1].contains("vs="), "{queries:?}");
 }

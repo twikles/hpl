@@ -468,15 +468,29 @@ const demo: Bridge = {
   closeWindow: () => Promise.resolve(),
   cancelSeasonImport: () => wait(100, demoSeason(null).import),
   getSeasonStats: (_puuid, queue) => wait(200, demoSeason(queue)),
+  // `?live=pick` : partie pas encore vue par le serveur, champion importé seulement.
   getLiveGame: () => {
+    if (params.get("live") === "pick") return Promise.reject("not_found");
     const game = sampleLiveGame();
-    game.participants.forEach((p, i) => (p.role = (["mid", "adc", "support", "jungle", "top"] as const)[i % 5]));
+    // Moi : Ahri au mid, en face Zed.
+    const champions = [266, 64, 103, 222, 412, 122, 61, 238, 51, 99];
+    game.participants.forEach((p, i) => Object.assign(p, { championId: champions[i], role: (["top", "jungle", "mid", "adc", "support"] as const)[i % 5] }));
     return wait(200, game);
   },
+  getCurrentPick: async () => (params.get("live") === "pick" ? { championId: 103, role: "mid" as const } : null),
   getLivePlayers: () => wait(300, sampleLiveDetails()),
   getLiveTags: () => wait(300, sampleLiveTags()),
   getLeaderboard: () => wait(300, demoLadder()),
-  getChampionStats: () => wait(200, { ...sampleStats(), coreBaseline: 0.53 }),
+  getChampionStats: (_id, _role, _tier, _max, vs) => {
+    const stats = { ...sampleStats(), coreBaseline: 0.53 };
+    const { runes, coreItems } = stats;
+    stats.builds = [
+      { runes: runes.value, core: coreItems.value, games: coreItems.games, winRate: coreItems.winRate },
+      { runes: { ...runes.value, perkIds: [8005, ...runes.value.perkIds.slice(1)] }, core: [4645, 3089, 3157], games: 1980, winRate: 0.517 },
+    ];
+    if (!vs) return wait(200, stats);
+    return wait(200, { ...stats, versus: { championId: vs, games: 120 }, coreItems: { value: [3157, 6655, 3089], games: 90, winRate: 0.55 }, startItems: { value: [1055, 2003], games: 90, winRate: 0.5 } });
+  },
   getChampionDetails: () => wait(200, demoDetails()),
   chooseBuild: async (runes, core) => push({ buildChoice: { runes, core } }),
   getChampionMastery: () => wait(200, sampleMastery()),
@@ -531,6 +545,8 @@ const demo: Bridge = {
     if (mode === "none") return Promise.reject("not_found");
     if (mode === "fail") return Promise.reject("unreachable");
     const all = demoMatchups();
+    // L'adversaire de la partie fictive a son duel.
+    if (!all.matchups.some((m) => m.opponentId === 238)) all.matchups.push({ opponentId: 238, games: 390, winRate: 0.528 });
     const other = (m: { opponentId: number }) => m.opponentId !== championId;
     const kept = { ...all, championId, matchups: all.matchups.filter(other), best: all.best.filter(other), worst: all.worst.filter(other) };
     if (!widen) return wait(200, kept);

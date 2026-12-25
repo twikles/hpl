@@ -492,6 +492,7 @@ fn main() {
             commands::meta::get_leaderboard,
             commands::meta::get_rotation,
             commands::meta::get_champion_stats,
+            commands::meta::get_current_pick,
             commands::meta::get_champion_patches,
             commands::meta::get_champion_matchups,
             commands::meta::get_counters,

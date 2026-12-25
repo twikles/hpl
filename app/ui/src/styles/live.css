@@ -1,0 +1,56 @@
+/* « En cours » : les builds d'abord, les dix joueurs en bande dessous. */
+.page.live .lv-build, .page.live .lv-teams { width: 100%; max-width: 1133px; margin-inline: auto; box-sizing: border-box; }
+.lv-duel { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; min-height: 44px; font-size: 15px; }
+.lv-duel img, .lv-duel .tl-noimg { width: 40px; height: 40px; border-radius: var(--r-m); }
+.lv-duel b { margin-inline: 8px; color: var(--muted); font-size: 12px; }
+.lv-rate { margin-left: 6px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.lv-unit { color: var(--muted); font-size: 11px; font-weight: 500; }
+.lv-rate .muted { font-weight: 400; font-size: 12px; }
+
+.lv-tabs { display: flex; align-items: flex-end; gap: 6px; margin-top: 12px; }
+.lv-tabs button { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; min-width: 0; max-width: 34%; min-height: 46px; padding: 6px 14px; border: 1px solid var(--line); border-bottom: 0; border-radius: 8px 8px 0 0; background: none; color: var(--muted); font: inherit; font-size: 12px; text-align: left; cursor: pointer; }
+.lv-tabs button[aria-selected="true"] { background: var(--panel); color: var(--text); box-shadow: inset 0 3px var(--acc); }
+.lv-tabs strong { max-width: 100%; overflow: hidden; font-size: 13px; text-overflow: ellipsis; white-space: nowrap; }
+.lv-tabs span { font-variant-numeric: tabular-nums; }
+
+.lv-panel { padding: 14px 18px; border: 1px solid var(--line); border-radius: 0 8px 8px 8px; background: var(--panel); }
+.lv-items { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: 14px 18px; padding-bottom: 14px; border-bottom: 1px solid var(--line); }
+.lv-items h3 { margin: 0 0 8px; color: var(--muted); font-size: 12px; font-weight: 500; }
+.page.live .lv-items .cp-item, .page.live .lv-items .cp-item > button { width: 38px; height: 38px; }
+.page.live .lv-items .cp-items { flex-wrap: nowrap; gap: 6px; }
+.page.live .lv-items .cp-step { gap: 6px; }
+/* Au choix : un filet les sépare de ce qui s'achète dans l'ordre. */
+.lv-late { padding-left: 16px; border-left: 1px solid var(--line); }
+
+.lv-skills { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 14px 40px; padding-top: 14px; }
+.page.live .lv-skills .fx-ability { width: 34px; height: 34px; }
+.page.live .lv-skills .fx-skills, .page.live .lv-skills .fx-skills li { gap: 8px; }
+.page.live .lv-skills .fx-ability strong { font-size: 11px; }
+.lv-skills table { border-collapse: separate; border-spacing: 3px; font-size: 12px; font-variant-numeric: tabular-nums; }
+.lv-skills th { width: 26px; color: var(--muted); font-weight: 500; }
+.lv-skills tbody th { color: var(--text); font-weight: 700; }
+.lv-skills td { width: 26px; height: 24px; border-radius: 4px; background: var(--panel2); text-align: center; }
+.lv-skills thead td { background: none; }
+.lv-skills td.on { background: var(--acc-35); color: var(--text); font-weight: 700; }
+
+.lv-message { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; min-height: 180px; margin-top: 12px; border: 1px solid var(--line); border-radius: 8px; background: var(--panel); }
+
+.lv-teams { display: flex; flex-direction: column; gap: 8px; margin-top: 14px; }
+.lv-team ul { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 6px; margin: 0; padding: 0; list-style: none; }
+.lv-team { border-left: 3px solid #6b78e0; padding-left: 8px; }
+.lv-team.foe { border-left-color: var(--muted); }
+.lv-player { display: flex; flex-wrap: wrap; align-content: center; align-items: center; gap: 2px 8px; min-width: 0; min-height: 46px; padding: 5px 8px; border-radius: var(--r-m); background: var(--panel); }
+.lv-player.me { background: var(--panel2); }
+.lv-player > img, .lv-player > .tl-noimg { width: 34px; height: 34px; border-radius: var(--r-m); flex: none; }
+.lv-id { display: flex; flex: 1; flex-direction: column; min-width: 0; }
+.lv-id button, .lv-name { min-height: 24px; overflow: hidden; padding: 0; border: 0; background: none; color: var(--text); font: inherit; font-size: 13px; font-weight: 600; line-height: 24px; text-align: left; text-overflow: ellipsis; white-space: nowrap; }
+.lv-id button { cursor: pointer; }
+.lv-rank { color: var(--muted); font-size: 11px; white-space: nowrap; }
+/* La note : un crayon dans la case, le texte complet quand on l'écrit. */
+.lv-player .note { display: contents; }
+.lv-player .note-toggle { min-width: 24px; min-height: 24px; padding: 0; font-size: 0; }
+.lv-player .note-toggle::before { content: ""; display: block; width: 13px; height: 13px; margin: auto; background: currentColor; mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M3 17.25V21h3.75L17.8 9.94l-3.75-3.75zM20.7 7.04a1 1 0 0 0 0-1.41l-2.34-2.34a1 1 0 0 0-1.41 0l-1.83 1.83 3.75 3.75z'/%3E%3C/svg%3E") center / contain no-repeat; }
+.lv-player .note-text { flex-basis: 100%; order: 1; margin: 0; overflow: hidden; color: var(--muted); font-size: 11px; text-overflow: ellipsis; white-space: nowrap; }
+.lv-player .note-text .label { display: none; }
+.lv-player form.note { display: flex; flex-basis: 100%; order: 2; flex-direction: column; gap: 4px; }
+.lv-player form.note textarea { width: 100%; box-sizing: border-box; }
