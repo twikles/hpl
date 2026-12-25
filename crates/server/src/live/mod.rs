@@ -74,7 +74,9 @@ pub trait LiveQueries: Send + Sync {
     fn tags<'a>(&'a self, puuid: &'a str) -> BoxFuture<'a, Result<LiveTags, LiveError>>;
 }
 
-fn to_game(dto: CurrentGameDto) -> LiveGame {
+/// `asked` is the puuid the game was looked up with. Any other player with no
+/// name (streamer mode) is given no puuid: it would tell who they are.
+fn to_game(dto: CurrentGameDto, asked: &str) -> LiveGame {
     LiveGame {
         game_id: dto.game_id,
         queue_id: dto.game_queue_config_id,
@@ -96,13 +98,13 @@ fn to_game(dto: CurrentGameDto) -> LiveGame {
         participants: dto
             .participants
             .into_iter()
-            .map(|p| LiveParticipant {
-                puuid: if p.bot {
-                    String::new()
-                } else {
-                    p.puuid.unwrap_or_default()
-                },
-                riot_id: p.riot_id.as_deref().and_then(RiotId::parse),
+            .map(|p| (p.riot_id.as_deref().and_then(RiotId::parse), p))
+            .map(|(riot_id, p)| LiveParticipant {
+                puuid: p
+                    .puuid
+                    .filter(|id| !p.bot && (riot_id.is_some() || id == asked))
+                    .unwrap_or_default(),
+                riot_id,
                 champion_id: p.champion_id,
                 team_id: p.team_id,
                 spell1_id: p.spell1_id,
@@ -198,7 +200,7 @@ impl<R: LiveApi> LiveService<R> {
     async fn look_up(&self, riot: &R, puuid: &str) -> Result<Arc<LiveGame>, LiveError> {
         match riot.current_game(puuid).await {
             Ok(dto) => {
-                let game = to_game(dto);
+                let game = to_game(dto, puuid);
                 self.remember(puuid, Some(game.clone()));
                 Ok(Arc::new(game))
             }
@@ -246,7 +248,7 @@ mod tests {
             {"championId":-1,"teamId":100,"pickTurn":1},
             {"championId":22,"teamId":200,"pickTurn":6}]}"#;
         let dto: crate::riot::client::CurrentGameDto = serde_json::from_str(body).unwrap();
-        let bans = super::to_game(dto).bans;
+        let bans = super::to_game(dto, "").bans;
         assert_eq!(bans.len(), 1);
         assert_eq!(bans[0].champion_id, 22);
     }
@@ -470,6 +472,6 @@ mod tests {
     fn a_negative_game_length_during_loading_is_read_as_zero() {
         let dto: CurrentGameDto =
             serde_json::from_str(r#"{"gameId":1,"gameLength":-142}"#).unwrap();
-        assert_eq!(to_game(dto).length_s, 0);
+        assert_eq!(to_game(dto, "").length_s, 0);
     }
 }

@@ -258,7 +258,22 @@ fn compute(
     let role = match role {
         Some(r) => r,
         None => {
-            let mut found = repo.most_played_role(&current, champion_id, bracket)?;
+            // A few games (a new patch) do not say where the champion is
+            // played: the previous patch does, when it has the champion.
+            let played: u32 = repo
+                .role_counts(&current, champion_id, bracket)?
+                .iter()
+                .map(|(_, n)| n)
+                .sum();
+            let mut found = match &previous {
+                Some(prev) if played < min_games => {
+                    repo.most_played_role(prev, champion_id, bracket)?
+                }
+                _ => None,
+            };
+            if found.is_none() {
+                found = repo.most_played_role(&current, champion_id, bracket)?;
+            }
             if found.is_none() {
                 if let Some(prev) = &previous {
                     found = repo.most_played_role(prev, champion_id, bracket)?;

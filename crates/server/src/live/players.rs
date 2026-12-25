@@ -12,6 +12,7 @@
 //! - at most [`DETAILS_WINDOW_CAP`] calls per [`DETAILS_WINDOW`] over all games,
 //!   so these calls never take more than a bounded share of the interactive
 //!   budget that profile requests also use;
+//! - keyless requests take at most half of that window;
 //! - everything fetched is cached per player (rank 10 min, mastery 30 min) and
 //!   the whole answer per game (5 min): a retry only pays for what is missing;
 //! - a 429 stops the remaining calls of that request, and the answer is
@@ -24,7 +25,7 @@ use std::time::{Duration, Instant};
 
 use futures_util::stream::{self, StreamExt};
 use hpl_shared::{
-    CurrentRank, LiveDetails, LiveMastery, LiveParticipant, LivePlayerDetail, MatchRanks,
+    CurrentRank, LiveDetails, LiveGame, LiveMastery, LiveParticipant, LivePlayerDetail, MatchRanks,
     RankedEntry, RankedQueue,
 };
 
@@ -104,6 +105,12 @@ impl CallBudget {
         spent.push_back(Instant::now());
         true
     }
+
+    /// Gives back the latest call recorded: it was not made after all.
+    fn refund(&self) {
+        let mut spent = self.spent.lock().unwrap_or_else(|e| e.into_inner());
+        spent.pop_back();
+    }
 }
 
 /// Solo and flex entries of a player (both `None` when unranked).
@@ -117,6 +124,8 @@ pub struct Ranks {
 pub struct DetailsState {
     pub limits: DetailsLimits,
     budget: CallBudget,
+    /// The part of `budget` keyless requests may use, all together: half.
+    guest_budget: CallBudget,
     games: BoundedTtl<LiveDetails>,
     pub(super) ranks: BoundedTtl<Ranks>,
     pub(super) masteries: BoundedTtl<LiveMastery>,
@@ -131,7 +140,14 @@ pub struct DetailsState {
 /// and, finding a result newer than their arrival, return it as is.
 #[derive(Default)]
 struct Flight {
-    result: tokio::sync::Mutex<Option<(Instant, LiveDetails)>>,
+    result: tokio::sync::Mutex<Option<Computed>>,
+}
+
+struct Computed {
+    at: Instant,
+    /// Within the keyless budgets: not good enough for a key holder.
+    by_guest: bool,
+    details: LiveDetails,
 }
 
 impl DetailsState {
@@ -139,6 +155,7 @@ impl DetailsState {
         Self {
             limits,
             budget: CallBudget::new(limits.window, limits.window_cap),
+            guest_budget: CallBudget::new(limits.window, limits.window_cap / 2),
             games: BoundedTtl::new(DETAILS_TTL, MAX_CACHED_GAMES),
             ranks: BoundedTtl::new(RANK_TTL, MAX_CACHED_PLAYERS),
             masteries: BoundedTtl::new(MASTERY_TTL, MAX_CACHED_PLAYERS),
@@ -146,6 +163,16 @@ impl DetailsState {
             rank_turns: Flights::default(),
         }
     }
+}
+
+/// Details are shared by every viewer of a game, puuids are not: each gets
+/// those of its own `game` (same players, same order), where hidden players
+/// have none but the viewer.
+fn as_seen_in(game: &LiveGame, mut details: LiveDetails) -> LiveDetails {
+    for (player, p) in details.players.iter_mut().zip(&game.participants) {
+        player.puuid.clone_from(&p.puuid);
+    }
+    details
 }
 
 pub(super) fn mastery_key(puuid: &str, champion_id: u32) -> String {
@@ -195,12 +222,26 @@ impl Spend<'_> {
         if taken.is_err() {
             return false;
         }
-        // A keyless request out of Riot budget would only waste the window's.
-        let granted = !crate::guest::current().is_some_and(|g| g.riot.full())
-            && self.state.budget.try_spend();
+        let granted = match crate::guest::current() {
+            // A keyless request out of Riot budget would only waste the
+            // window's; it also stays within the keyless half of it.
+            Some(g) => !g.riot.full() && self.spend_guest_share(),
+            None => self.state.budget.try_spend(),
+        };
         if !granted {
             // No call was made: the game keeps it for a later request.
             self.game_calls.fetch_sub(1, Ordering::Relaxed);
+        }
+        granted
+    }
+
+    fn spend_guest_share(&self) -> bool {
+        if !self.state.guest_budget.try_spend() {
+            return false;
+        }
+        let granted = self.state.budget.try_spend();
+        if !granted {
+            self.state.guest_budget.refund();
         }
         granted
     }
@@ -314,7 +355,7 @@ impl<R: LiveApi + PlayerApi> LiveService<R> {
         let game = self.game(puuid).await?;
         let game_key = game.game_id.to_string();
         if let Some(hit) = self.details.games.get(&game_key) {
-            return Ok((*hit).clone());
+            return Ok(as_seen_in(&game, (*hit).clone()));
         }
         let flight = {
             let mut flights = self
@@ -326,22 +367,27 @@ impl<R: LiveApi + PlayerApi> LiveService<R> {
         };
         let arrived = Instant::now();
         let mut slot = flight.result.lock().await;
-        if let Some((at, shared)) = slot.as_ref() {
-            if *at >= arrived {
-                return Ok(shared.clone());
+        let guest = crate::guest::current().is_some();
+        if let Some(shared) = slot.as_ref() {
+            if shared.at >= arrived && (guest || !shared.by_guest) {
+                return Ok(as_seen_in(&game, shared.details.clone()));
             }
         }
         let details = self.compute_details(&game).await;
-        *slot = Some((Instant::now(), details.clone()));
+        *slot = Some(Computed {
+            at: Instant::now(),
+            by_guest: guest,
+            details: details.clone(),
+        });
         self.details
             .flights
             .lock()
             .unwrap_or_else(|e| e.into_inner())
             .remove(&game.game_id);
-        Ok(details)
+        Ok(as_seen_in(&game, details))
     }
 
-    async fn compute_details(&self, game: &hpl_shared::LiveGame) -> LiveDetails {
+    async fn compute_details(&self, game: &LiveGame) -> LiveDetails {
         let game_key = game.game_id.to_string();
         let players: Vec<&LiveParticipant> = game
             .participants
@@ -724,5 +770,59 @@ mod tests {
         assert_eq!(details.players[0].solo, None);
         assert_eq!(details.players[0].mastery, None);
         assert!(!details.partial);
+    }
+    fn guests() -> Arc<crate::guest::Guests> {
+        Arc::new(crate::guest::Guests::new(crate::config::AnonLimits {
+            riot_per_2min: 1000,
+            ..Default::default()
+        }))
+    }
+
+    #[tokio::test]
+    async fn keyless_callers_take_half_of_the_window_at_most() {
+        let (svc, fake) = service(limits());
+        let ids: Vec<String> = (0..10).map(|i| format!("a{i}")).collect();
+        let more: Vec<String> = (0..10).map(|i| format!("b{i}")).collect();
+        let last: Vec<String> = (0..10).map(|i| format!("c{i}")).collect();
+        let anonymous = guests();
+        crate::guest::scope(anonymous.clone(), async {
+            svc.current_ranks("M1", &ids).await;
+            svc.current_ranks("M2", &more).await;
+            svc.current_ranks("M3", &last).await;
+        })
+        .await;
+        assert_eq!(total(&fake), DETAILS_WINDOW_CAP / 2);
+        // The other half is still there for key holders.
+        assert!(!svc.current_ranks("M3", &last).await.partial);
+        assert_eq!(total(&fake), DETAILS_WINDOW_CAP / 2 + 10);
+    }
+
+    #[tokio::test]
+    async fn a_hidden_puuid_is_only_given_back_to_who_asked_with_it() {
+        let (svc, fake) = service(limits());
+        fake.unnamed.store(true, Ordering::Relaxed);
+        // The hidden player asks first: the shared answer must not keep it.
+        let own = svc.details("p0").await.unwrap();
+        assert_eq!(own.players[0].puuid, "p0");
+        let other = svc.details("p1").await.unwrap();
+        assert_eq!(other.players[0].puuid, "");
+        assert_eq!(other.players[1].puuid, "p1");
+        assert_eq!(svc.game("p1").await.unwrap().participants[0].puuid, "");
+        assert_eq!(svc.game("p0").await.unwrap().participants[0].puuid, "p0");
+        assert_eq!(svc.details("p0").await.unwrap().players[0].puuid, "p0");
+    }
+
+    #[tokio::test]
+    async fn a_key_holder_does_not_take_a_keyless_answer_computed_meanwhile() {
+        let (svc, fake) = service(limits());
+        *fake.delay.lock().unwrap() = Duration::from_millis(5);
+        let anonymous = Arc::new(crate::guest::Guests::new(Default::default()));
+        // No Riot budget at all for the keyless request: it gets nothing.
+        let (keyless, keyed) = tokio::join!(
+            crate::guest::scope(anonymous, svc.details("p0")),
+            svc.details("p1")
+        );
+        assert!(keyless.unwrap().partial);
+        assert!(!keyed.unwrap().partial);
     }
 }
