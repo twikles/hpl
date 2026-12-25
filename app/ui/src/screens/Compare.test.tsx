@@ -49,7 +49,7 @@ describe("Comparateur de champions", () => {
     await open();
     await pick("A", "Ahri");
     await pick("B", "Orianna");
-    const wr = await row("Chiffres du patch", "Victoires");
+    const wr = await row("Chiffres du patch", "Winrate");
     expect(wr).toHaveTextContent("54,0 %");
     expect(wr).toHaveTextContent("51,0 %");
     expect(await row("Chiffres du patch", "Parties")).toHaveTextContent("900500");
@@ -64,7 +64,7 @@ describe("Comparateur de champions", () => {
     await open();
     await pick("A", "Ahri");
     await pick("B", "Aatrox");
-    const wr = await row("Chiffres du patch", "Victoires");
+    const wr = await row("Chiffres du patch", "Winrate");
     expect(wr).toHaveTextContent("54,0 %");
     expect(wr).toHaveTextContent("50,0 %");
     expect(within(wr).queryByText("—")).not.toBeInTheDocument();

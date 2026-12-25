@@ -85,8 +85,8 @@ export default function Champions({ catalog, bracket, bracketMax, picks, onPicks
   const share = (value: number): Cell => ({ value, text: pct(value) });
   const figures = [
     row("grade", t("tierlist.col.grade"), fromEntry((e) => ({ value: null, text: e.grade }))),
-    row("wr", t("champpage.winRate"), fromEntry((e) => share(e.winRate)), "high"),
-    row("pick", t("champpage.pickRate"), fromEntry((e) => share(e.pickRate))),
+    row("wr", t("tierlist.col.winRate"), fromEntry((e) => share(e.winRate)), "high"),
+    row("pick", t("tierlist.col.pickRate"), fromEntry((e) => share(e.pickRate))),
     row("ban", t("champpage.banRate"), fromEntry((e) => share(e.banRate))),
     row("games", t("champpage.sample"), fromEntry((e) => ({ value: e.games, text: count(e.games) }))),
   ];
