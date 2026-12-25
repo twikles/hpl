@@ -14,6 +14,7 @@ import type { Friend } from "../../generated/Friend";
 import type { LiveGame } from "../../generated/LiveGame";
 import type { MatchSummary } from "../../generated/MatchSummary";
 import type { PlayerProfile } from "../../generated/PlayerProfile";
+import type { Region } from "../../generated/Region";
 import type { RankedEntry } from "../../generated/RankedEntry";
 
 export const PRESENCE_MS = 120_000;
@@ -140,7 +141,7 @@ async function checkPresence(bridge: Bridge, m: FriendsMemory, friends: Friend[]
   }
 }
 
-async function refreshProfile(bridge: Bridge, m: FriendsMemory, friends: Friend[], stop: () => boolean, changed: () => void) {
+async function refreshProfile(bridge: Bridge, m: FriendsMemory, region: Region | undefined, friends: Friend[], stop: () => boolean, changed: () => void) {
   const now = Date.now();
   if (stop() || now - m.profileAt < PROFILE_EVERY_MS) return;
   const age = (f: Friend) => Math.max(readSnapshot(f.puuid)?.checkedAtMs ?? 0, m.tried.get(f.puuid) ?? 0);
@@ -148,12 +149,18 @@ async function refreshProfile(bridge: Bridge, m: FriendsMemory, friends: Friend[
   if (!next) return;
   m.profileAt = now;
   m.tried.set(next.puuid, now);
+  // Liste d'avant, région inconnue : elle n'était qu'EUW ; ailleurs, un échec ne prouve rien.
+  const miss = () => {
+    if (next.region || region === "euw") m.missing.add(next.puuid);
+  };
   try {
     const profile = await bridge.getProfile(next.riotId.gameName, next.riotId.tagLine);
     // Le même Nom#TAG repris par quelqu'un d'autre n'est pas mon ami.
     if (profile.puuid !== next.puuid) {
-      m.missing.add(next.puuid);
+      miss();
     } else {
+      // Trouvé ici : sa région est retenue.
+      if (!next.region && region) await bridge.addFriend(next.puuid, next.riotId, next.profileIconId, region);
       // Même page que celle que le profil vient de lire : le cache du serveur répond.
       const page = await bridge.getHistory(next.puuid, 0, null);
       m.missing.delete(next.puuid);
@@ -161,7 +168,7 @@ async function refreshProfile(bridge: Bridge, m: FriendsMemory, friends: Friend[
     }
   } catch (err) {
     console.error("friend profile", err);
-    if (err === "not_found") m.missing.add(next.puuid);
+    if (err === "not_found") miss();
     else m.pausedUntil = Date.now() + PRESENCE_MS;
   }
   changed();
@@ -173,8 +180,21 @@ export async function refreshFriends(bridge: Bridge, friends: Friend[], stop: ()
   if (m.running || stop() || Date.now() < m.pausedUntil) return;
   m.running = true;
   try {
-    await checkPresence(bridge, m, friends, stop, changed);
-    if (Date.now() >= m.pausedUntil) await refreshProfile(bridge, m, friends, stop, changed);
+    const region = await bridge.getSettings().then(
+      (s) => s.region,
+      () => undefined,
+    );
+    // Un ami d'une autre région n'est pas interrogé, ni déclaré introuvable.
+    const here = friends.filter((f) => {
+      const elsewhere = !!f.region && !!region && f.region !== region;
+      if (elsewhere) {
+        m.missing.delete(f.puuid);
+        m.presence.delete(f.puuid);
+      }
+      return !elsewhere;
+    });
+    await checkPresence(bridge, m, here, stop, changed);
+    if (Date.now() >= m.pausedUntil) await refreshProfile(bridge, m, region, here, stop, changed);
   } finally {
     m.running = false;
   }

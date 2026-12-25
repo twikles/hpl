@@ -500,8 +500,6 @@ fn main() {
             commands::meta::get_champion_details,
             commands::meta::get_champion_synergies,
             commands::meta::get_champion_souls,
-            commands::meta::get_mode_tier_list,
-            commands::meta::get_mode_champion,
             commands::meta::get_studio,
             commands::meta::get_studio_overview,
             commands::meta::get_champion_players,

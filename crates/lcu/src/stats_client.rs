@@ -2,8 +2,7 @@
 
 use crate::region;
 use hpl_shared::{
-    AramBuild, ChampionStats, ModeChampionStats, Region, Role, Settings, StatsErrorKind, TierRange,
-    API_KEY_HEADER,
+    ChampionStats, Region, Role, Settings, StatsErrorKind, TierRange, API_KEY_HEADER,
 };
 use std::future::Future;
 use std::sync::{Arc, RwLock};
@@ -37,12 +36,6 @@ pub trait StatsSource: Send + Sync {
         enemies: Vec<u32>,
     ) -> impl Future<Output = Result<ChampionStats, StatsError>> + Send {
         let _ = (champion_id, role, bracket, enemies);
-        std::future::ready(Err(StatsError(StatsErrorKind::NoData)))
-    }
-
-    /// The most played ARAM choices; `NoData` when the server has none.
-    fn aram(&self, champion_id: u32) -> impl Future<Output = Result<AramBuild, StatsError>> + Send {
-        let _ = champion_id;
         std::future::ready(Err(StatsError(StatsErrorKind::NoData)))
     }
 }
@@ -141,75 +134,6 @@ impl StatsSource for StatsClient {
     ) -> Result<ChampionStats, StatsError> {
         self.fetch(champion_id, Some(role), bracket, &enemies).await
     }
-
-    async fn aram(&self, champion_id: u32) -> Result<AramBuild, StatsError> {
-        let (base, key, region) = self.snapshot();
-        let mut req = self
-            .http
-            .get(format!("{base}/v1/modes/aram/champion/{champion_id}"));
-        if region != Region::Euw {
-            req = req.query(&[("region", region.param())]);
-        }
-        if !key.is_empty() {
-            req = req.header(API_KEY_HEADER, key);
-        }
-        let resp = req.send().await.map_err(|e| {
-            tracing::debug!("aram request failed: {e}");
-            StatsError(StatsErrorKind::Unreachable)
-        })?;
-        let status = resp.status();
-        if !region::honoured(region, status, resp.headers()) {
-            return Err(StatsError(StatsErrorKind::Server));
-        }
-        // A server from before the ARAM figures has none.
-        if status.as_u16() == 404 {
-            return Err(StatsError(StatsErrorKind::NoData));
-        }
-        if !status.is_success() {
-            let body = resp.text().await.unwrap_or_default();
-            return Err(StatsError(kind_for_status(status.as_u16(), &body)));
-        }
-        let stats = resp.json::<ModeChampionStats>().await.map_err(|e| {
-            tracing::warn!("aram body could not be read: {e}");
-            StatsError(StatsErrorKind::Server)
-        })?;
-        aram_build(&stats).ok_or(StatsError(StatsErrorKind::NoData))
-    }
-}
-
-/// Items written for ARAM, the most held first.
-const ARAM_ITEMS: usize = 6;
-
-/// The most played spells and items; `None` when there is neither.
-pub fn aram_build(stats: &ModeChampionStats) -> Option<AramBuild> {
-    let spells = stats
-        .spells
-        .iter()
-        .filter_map(|c| Some((c.games, <[u32; 2]>::try_from(c.ids.as_slice()).ok()?)))
-        .max_by_key(|(games, _)| *games)
-        .map(|(_, ids)| ids);
-    let mut held: Vec<_> = stats
-        .final_items
-        .iter()
-        .filter_map(|c| Some((c.games, *c.ids.first()?)))
-        .collect();
-    held.sort_by_key(|(games, id)| (std::cmp::Reverse(*games), *id));
-    let items: Vec<u32> = held
-        .into_iter()
-        .take(ARAM_ITEMS)
-        .map(|(_, id)| id)
-        .collect();
-    if spells.is_none() && items.is_empty() {
-        return None;
-    }
-    Some(AramBuild {
-        champion_id: stats.champion_id,
-        patch: stats.patch.clone(),
-        games: u32::try_from(stats.games).unwrap_or(u32::MAX),
-        low_data: stats.low_data,
-        spells,
-        items,
-    })
 }
 
 impl StatsClient {
@@ -264,47 +188,5 @@ impl StatsClient {
                 StatsError(StatsErrorKind::Server)
             }
         })
-    }
-}
-
-#[cfg(test)]
-mod aram_tests {
-    use super::*;
-    use hpl_shared::{GameMode, ModeChoice};
-
-    fn choice(ids: &[u32], games: u64) -> ModeChoice {
-        ModeChoice {
-            ids: ids.to_vec(),
-            games,
-            wins: 0,
-        }
-    }
-
-    #[test]
-    fn the_most_played_spells_and_items_make_the_aram_build() {
-        let mut stats = ModeChampionStats {
-            mode: GameMode::Aram,
-            patch: "26.10".into(),
-            champion_id: 103,
-            role: None,
-            matches: 900,
-            since_ms: None,
-            games: 80,
-            wins: 40,
-            presence: 0.1,
-            pentas: 0,
-            low_data: false,
-            min_games: 30,
-            min_choice_games: 5,
-            final_items: (1..=8).map(|i| choice(&[i], u64::from(i))).collect(),
-            keystones: vec![],
-            spells: vec![choice(&[4, 14], 20), choice(&[4, 32], 50)],
-        };
-        let build = aram_build(&stats).unwrap();
-        assert_eq!(build.spells, Some([4, 32]));
-        assert_eq!(build.items, [8, 7, 6, 5, 4, 3]);
-        stats.final_items.clear();
-        stats.spells.clear();
-        assert_eq!(aram_build(&stats), None);
     }
 }

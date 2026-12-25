@@ -1,5 +1,4 @@
 import type { ReactNode } from "react";
-import Glider from "../components/Glider";
 import { tip } from "../ui/Tips";
 import { useFadeOnChange } from "../motion";
 import Select from "../components/Select";
@@ -11,7 +10,6 @@ import ProBuilds from "../components/pro/ProBuilds";
 import BuildSection from "../components/champion/BuildSection";
 import { ByDuration, Daily } from "../components/champion/Curves";
 import TopPlayers from "../components/champion/TopPlayers";
-import ModeStats from "../components/champion/ModeStats";
 import Matchups from "../components/champion/Matchups";
 import { AllRunes, Choices, Figures, Objects } from "../components/champion/Tables";
 import EmptyBox from "../components/page/EmptyBox";
@@ -64,7 +62,7 @@ function useFetched<T>(run: (() => Promise<T>) | null, deps: readonly unknown[],
 }
 
 /** Page d'un champion : identité, filtres, chiffres, build, duels, courbes et tableaux. */
-export default function Champion({ state, catalog, championId, championRole, onNavigate, onChampion, onSearch, onOtps, fromSelection, aramFor, onAramFor }: TabProps) {
+export default function Champion({ state, catalog, championId, championRole, onNavigate, onChampion, onSearch, onOtps, fromSelection }: TabProps) {
   const bridge = useBridge();
   const [load, setLoad] = useState<Load>({ status: "loading" });
   const [picked, setPicked] = useState<{ champion: number; role: Role } | null>(null);
@@ -191,7 +189,6 @@ export default function Champion({ state, catalog, championId, championRole, onN
     [t("fiche.games"), entry ? count(entry.games) : "\u2014"],
   ];
 
-  const aram = aramFor === championId;
 
   return (
     <main ref={fade} className="page champion fiche" aria-label={name}>
@@ -230,22 +227,7 @@ export default function Champion({ state, catalog, championId, championRole, onN
         </div>
       </div>
 
-      {/* Pas d'onglet ARAM sur la fiche : seulement de quoi en revenir quand on y est entré d'ailleurs. */}
-      {aram && (
-        <div className="head-tabs cp-queue" role="group" aria-label={t("modes.queue")}>
-          <Glider />
-          <button type="button" aria-pressed="false" onClick={() => onAramFor?.(null)}>
-            {t("tierlist.tab.ranked")}
-          </button>
-          <button type="button" aria-pressed="true">
-            {t("tierlist.tab.aram")}
-          </button>
-        </div>
-      )}
-
-      {aram ? (
-        <ModeStats championId={championId} catalog={catalog} />
-      ) : load.status === "loading" ? (
+      {load.status === "loading" ? (
         <ChampionSkeleton label={t("champpage.loading")} />
       ) : load.status === "failed" ? (
         <EmptyBox>

@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
+import { useAccounts } from "../../account";
 import { useBridge } from "../../bridge";
 import type { HistoryPage } from "../../generated/HistoryPage";
 import type { MatchScores } from "../../generated/MatchScores";
@@ -16,6 +17,17 @@ interface State {
   hasMore: boolean;
   loading: boolean;
   error: string;
+}
+
+type Read = Pick<State, "matches" | "scores">;
+
+/** Ajoute une page aux parties gardées ; une partie revue prend les notes de la dernière lecture. */
+function merged(s: Read, page: HistoryPage): Read {
+  const seen = new Set(s.matches.map((m) => m.matchId));
+  return {
+    matches: [...s.matches, ...page.matches.filter((m) => !seen.has(m.matchId))].sort((a, b) => b.gameCreation - a.gameCreation),
+    scores: [...s.scores.filter((x) => !(page.scores ?? []).some((n) => n.matchId === x.matchId)), ...(page.scores ?? [])],
+  };
 }
 
 const empty = (key: string): State => ({ key, matches: [], scores: [], hasMore: false, loading: true, error: "" });
@@ -37,19 +49,7 @@ export function usePlayerHistory(puuid: string, queue: number | null = null) {
         .then((page: HistoryPage) => {
           if (run.current.id !== id) return;
           run.current.busy = false;
-          setState((s) => {
-            const seen = new Set(s.matches.map((m) => m.matchId));
-            const fresh = page.matches.filter((m) => !seen.has(m.matchId));
-            return {
-              key: s.key,
-              matches: [...s.matches, ...fresh].sort((a, b) => b.gameCreation - a.gameCreation),
-              // Une partie revue prend les notes de la dernière lecture.
-              scores: [...s.scores.filter((x) => !(page.scores ?? []).some((n) => n.matchId === x.matchId)), ...(page.scores ?? [])],
-              hasMore: page.hasMore,
-              loading: false,
-              error: "",
-            };
-          });
+          setState((s) => ({ key: s.key, ...merged(s, page), hasMore: page.hasMore, loading: false, error: "" }));
         })
         .catch((err: unknown) => {
           console.error("get_history", err);
@@ -66,6 +66,23 @@ export function usePlayerHistory(puuid: string, queue: number | null = null) {
     setState(empty(key));
     if (puuid) fetchPage(0);
   }, [puuid, key, fetchPage]);
+
+  // Fin de partie : la première page est relue et ajoutée, la liste reste affichée.
+  const played = useAccounts()?.played ?? 0;
+  const read = useRef(played);
+  useEffect(() => {
+    if (read.current === played) return;
+    read.current = played;
+    if (!puuid) return;
+    const id = run.current.id;
+    bridge
+      .getHistory(puuid, 0, queue)
+      .then((page: HistoryPage) => {
+        if (run.current.id !== id) return;
+        setState((s) => ({ ...s, ...merged(s, page), hasMore: s.matches.length ? s.hasMore : page.hasMore, error: "" }));
+      })
+      .catch((err: unknown) => console.error("get_history", err));
+  }, [bridge, puuid, queue, played]);
 
   const current = state.key === key ? state : empty(key);
   /** Page suivante, de `count` parties (celle du serveur sinon). */

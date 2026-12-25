@@ -54,7 +54,6 @@ native_texts! {
     ReadyBody => "Ouvre le client League pour accepter.", "Open the League client to accept.";
     ImportTitle => "Import fait", "Import done";
     ImportBody => "Runes, sorts et objets sont prêts dans le client.", "Runes, spells and items are ready in the client.";
-    AramImportBody => "Sorts et objets ARAM prêts dans le client, runes non importées.", "ARAM spells and items are ready in the client, runes are not imported.";
     PartialTitle => "Import partiel", "Partial import";
     PartialBody => "Vérifie dans le client.", "Check in the client.";
     UpdateInGame => "Partie en cours : la mise à jour s'installera après.", "A game is in progress: update once it is over.";

@@ -1,4 +1,5 @@
 import { tip } from "../../ui/Tips";
+import { signClass, signed } from "../../format";
 import useAutoLoad from "./useAutoLoad";
 import type { Catalog } from "../../generated/Catalog";
 import type { LpGame } from "../../generated/LpGame";
@@ -59,11 +60,10 @@ export default function ProfileHistory(props: Props) {
                       <small>
                         {since(m.gameCreation, Date.now())}
                         {lp !== null && (
-                          <b className={lp.delta < 0 ? "down" : "up"} {...tip(lp.approx ? t("lp.approx") : undefined)}>
+                          <b className={signClass(lp.delta, "up", "down")} {...tip(lp.approx ? t("lp.approx") : undefined)}>
                             {" "}
                             {lp.approx && "≈ "}
-                            {lp.delta > 0 ? "+" : "−"}
-                            {Math.abs(lp.delta)} LP
+                            {signed(lp.delta)} LP
                           </b>
                         )}
                       </small>
