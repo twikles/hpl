@@ -123,12 +123,13 @@ async fn player_pages_are_never_replaced_when_no_slot_is_free() {
         Some("aucune place libre : tes pages de runes restent telles quelles (libère une place)")
     );
     assert_eq!((done.spells, done.items), (PartResult::Ok, PartResult::Ok));
-    let st = fake.state.lock().unwrap();
-    assert_eq!(st.clone_pages(), before);
-    assert!(st.put_page_bodies.is_empty());
-    assert!(st.deleted_page_ids.is_empty());
-    assert!(st.current_page_puts.is_empty());
-    drop(st);
+    {
+        let st = fake.state.lock().unwrap();
+        assert_eq!(st.clone_pages(), before);
+        assert!(st.put_page_bodies.is_empty());
+        assert!(st.deleted_page_ids.is_empty());
+        assert!(st.current_page_puts.is_empty());
+    }
     fake.stop().await;
 }
 
