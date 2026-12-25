@@ -3545,3 +3545,49 @@ button.pg-name:hover { text-decoration: underline; }
 /* Nom et rang posés sur l'illustration : 4,5:1 même sur une image claire. */
 .hc-shade { background: linear-gradient(0deg, var(--panel) 0, color-mix(in srgb, var(--panel) 86%, transparent) 48px, transparent 82px); }
 .hc-art .hc-rank { color: var(--text2); }
+
+/* ---- Confort de lecture ----
+   Plancher de 10 px pour les pastilles et les notes, 11 px pour une donnée ;
+   le préfixe `.app` passe devant les feuilles chargées après celle-ci. */
+.app .acc-region, .app .acc-level { font-size: max(10px, 0.72em); }
+.app .dhero-region, .app .dhero-level { font-size: max(10px, 0.72em); }
+.app .dashboard .dhero-region, .app .dashboard .dhero-level { font-size: max(11px, 0.72em); }
+.app .gd-level, .app .m-champ .lvl { font-size: max(10px, 0.72em); }
+.app .sx-runes-head h3, .app .sx-head h3 { font-size: max(10px, calc(12 * var(--d))); }
+.app .sidebar .acc-rank { font-size: max(11px, 0.875em); }
+.app .pmatch-when small, .app .pmatch-time, .app .pmatch-kda small, .app .pmatch-cs small { font-size: 11px; }
+.app .dash-count, .app .dhero-fresh { font-size: max(11px, 0.86em); }
+.app .dtile-delta { font-size: max(11px, 0.79em); }
+.app .dtile-delta .arrow { font-size: max(11px, 1em); }
+.app .dpodium span:not(.dnoimg), .app .dpodium strong { font-size: max(11px, 0.86em); }
+.app .dpodium small { font-size: max(11px, 0.79em); }
+.app .dlanes small { font-size: max(11px, 0.79em); }
+.app .cp-pct small, .app .cp-roles small, .app .cp-cards small, .app .cp-cards small.cp-step, .app .cp-axis { font-size: 11px; }
+.app .champion li > small, .app .profile li > button > small, .app .sx-head > small { font-size: 11px; }
+.app .sx-levels span { font-size: max(11px, calc(12 * var(--d))); }
+.app .col-ward strong { font-size: max(11px, 0.93em); }
+.app .sx-cnote p { font-size: max(11px, calc(13 * var(--d))); }
+.app .sx-row-title small, .app .sx-builds .sx-row-title small { font-size: max(11px, calc(13 * var(--d))); }
+.app .sx-pill, .app .sx-builds .sx-pill { font-size: max(11px, calc(13 * var(--d))); }
+.app .sx-items small, .app .sx-loadout .sx-items small { font-size: max(11px, calc(12 * var(--d))); }
+
+/* Cibles de 24 px : la zone de clic grandit, le dessin reste. */
+.app .droles button, .app .sx-loadout .cp-item > button { min-width: 24px; min-height: 24px; }
+.app .tl-help, .app .hc-said { position: relative; }
+.app .tl-help::before { content: ""; position: absolute; inset: -7px; }
+.app .hc-said::before { content: ""; position: absolute; inset: -4px 0; }
+
+/* Barre latérale de la petite fenêtre : les libellés tiennent sur une ligne. */
+.app .sidebar { flex-basis: clamp(164px, 12.77vw, 280px); }
+@media (max-width: 1190px) {
+  .app .sidebar .nav-item { gap: 0.6em; padding-inline: 0.7em; font-size: 1.16em; }
+}
+
+/* Grande fenêtre : largeurs seulement. */
+.app .page .pg-body { max-width: 1200px; }
+.app .body > main.page.history:not(.postgame) > :not(.gd) { max-width: 880px; }
+.app .page.collection > * { max-width: 91em; }
+
+/* Radar : les deux noms du bas partent chacun de leur côté. */
+.sx-radar text:nth-of-type(3) { text-anchor: start; }
+.sx-radar text:nth-of-type(4) { text-anchor: end; }
