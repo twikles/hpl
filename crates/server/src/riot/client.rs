@@ -240,17 +240,7 @@ pub trait LiveApi: Send + Sync {
         puuid: &str,
         champion_id: u32,
     ) -> impl Future<Output = Result<MasteryDto, RiotError>> + Send;
-    /// Ids of the ranked solo games started at or after `start_time_s` (epoch
-    /// seconds), newest first, at most [`RANKED_IDS_MAX`].
-    fn ranked_ids_since(
-        &self,
-        puuid: &str,
-        start_time_s: i64,
-    ) -> impl Future<Output = Result<Vec<String>, RiotError>> + Send;
 }
-
-/// Longest id list match-v5 returns in one call.
-pub const RANKED_IDS_MAX: usize = 100;
 
 /// Extra attempts after a 503.
 const MAX_RETRIES: u32 = 2;
@@ -569,21 +559,6 @@ impl LiveApi for RiotClient {
             ],
         );
         self.get(&url).await
-    }
-
-    async fn ranked_ids_since(
-        &self,
-        puuid: &str,
-        start_time_s: i64,
-    ) -> Result<Vec<String>, RiotError> {
-        let url = Self::url(
-            &self.regional_base,
-            &["lol", "match", "v5", "matches", "by-puuid", puuid, "ids"],
-        );
-        self.get(&format!(
-            "{url}?startTime={start_time_s}&queue=420&start=0&count={RANKED_IDS_MAX}"
-        ))
-        .await
     }
 
     async fn mastery_of(&self, puuid: &str, champion_id: u32) -> Result<MasteryDto, RiotError> {

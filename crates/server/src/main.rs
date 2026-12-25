@@ -6,7 +6,6 @@ use hpl_server::crawler::crawler::{CrawlCounters, Crawler};
 use hpl_server::db::Repo;
 use hpl_server::ddragon::DDragon;
 use hpl_server::http::{router_with, AppDeps, StatsService};
-use hpl_server::live::tags::run_tag_fill;
 use hpl_server::live::LiveService;
 use hpl_server::player::backfill::run_backfill;
 use hpl_server::player::early::run_early_fill;
@@ -84,13 +83,14 @@ async fn run_admin(cmd: Result<admin::Command, String>, cfg: Config) -> i32 {
             }
         };
     }
-    // All locked and opened before anything is erased: a deletion that only
+    // All opened (and locked for a full purge) before anything is erased: a deletion that only
     // reached one region must not look done.
     let mut repos = Vec::new();
     for path in admin::databases(&cfg) {
-        let lock = match admin::lock_db(&path) {
-            Ok(l) => l,
-            Err(e) => {
+        let lock = match admin::needs_server_stopped(&cmd).then(|| admin::lock_db(&path)) {
+            None => None,
+            Some(Ok(l)) => Some(l),
+            Some(Err(e)) => {
                 eprintln!("{e}");
                 return 1;
             }
@@ -137,7 +137,7 @@ async fn run_admin(cmd: Result<admin::Command, String>, cfg: Config) -> i32 {
             }
         }
     };
-    // An erasure reaches the copies too; the server makes a new one when it starts.
+    // An erasure reaches the copies too; the server soon makes a new one.
     let done = done.and_then(|()| {
         repos.iter().try_for_each(|(path, _, _)| {
             let n = hpl_server::ops::backup::delete_all(path, &backup_dir)
@@ -246,17 +246,8 @@ fn start_region(
             RiotClient::new(&cfg, limiter.clone()).with_priority(Priority::Interactive),
         )
         // Friend-list checks are automatic: they wait behind the players.
-        .with_background(RiotClient::new(&cfg, limiter.clone()))
-        .with_repo(repo.clone()),
+        .with_background(RiotClient::new(&cfg, limiter.clone())),
     );
-    // Histories behind the tags of a running game, at background priority.
-    if let Some(fill) = live.tag_fill() {
-        tasks.push(spawn(Box::pin(run_tag_fill(
-            RiotClient::new(&cfg, limiter.clone()),
-            fill,
-            cancel.clone(),
-        ))));
-    }
     let season = Arc::new(Season::new(
         repo.clone(),
         SeasonSettings {
@@ -349,7 +340,13 @@ async fn serve() {
     // Korea is optional: if its database cannot be used, EUW still starts.
     let korea_cfg = cfg.korea();
     let roster = Arc::new(Roster::embedded(cfg.pro_candidates));
+    let reports_dir = cfg.reports_dir.clone();
     let (euw, mut tasks) = start_region(cfg, repo, ddragon.clone(), roster.clone(), &cancel);
+    // One report folder for both regions.
+    tasks.push(tokio::spawn(hpl_server::reports::run_purge(
+        reports_dir,
+        cancel.clone(),
+    )));
     let korea = korea_cfg.and_then(|kr| {
         let lock = admin::lock_db(&kr.db_path);
         let opened = lock.and_then(|lock| {

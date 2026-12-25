@@ -78,7 +78,8 @@ impl Repo {
     pub fn save_pro_account(&self, a: &ProAccount) -> Result<()> {
         self.lock().execute(
             "INSERT OR REPLACE INTO pro_accounts(name, tag, puuid, state, checked_at, polled_at)
-             VALUES(?1, ?2, ?3, ?4, ?5, ?6)",
+             SELECT ?1, ?2, ?3, ?4, ?5, ?6
+             WHERE NOT EXISTS (SELECT 1 FROM forgotten_puuids WHERE puuid = ?3)",
             params![
                 a.name,
                 a.tag,
@@ -117,7 +118,8 @@ impl Repo {
     pub fn save_pro_game(&self, g: &ProGameRow) -> Result<()> {
         self.lock().execute(
             "INSERT OR REPLACE INTO pro_games(match_id, puuid, played_at, champion_id, role, body)
-             VALUES(?1, ?2, ?3, ?4, ?5, ?6)",
+             SELECT ?1, ?2, ?3, ?4, ?5, ?6
+             WHERE NOT EXISTS (SELECT 1 FROM forgotten_puuids WHERE puuid = ?2)",
             params![
                 g.match_id,
                 g.puuid,

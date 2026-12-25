@@ -14,6 +14,7 @@ mod crawl;
 mod crawl_stats;
 mod devices;
 mod forget;
+mod inactive;
 mod ladder;
 mod lp;
 mod matchups_rows;
@@ -28,7 +29,7 @@ mod pros;
 mod season;
 mod souls;
 mod studio;
-mod summaries;
+pub(crate) mod summaries;
 mod tierlist_rows;
 mod timelines;
 #[cfg(test)]

@@ -170,7 +170,9 @@ impl Repo {
         now: i64,
     ) -> Result<()> {
         self.lock().execute(
-            "INSERT INTO ladder_names(puuid, game_name, tag_line, resolved_at) VALUES(?1, ?2, ?3, ?4)
+            "INSERT INTO ladder_names(puuid, game_name, tag_line, resolved_at)
+             SELECT ?1, ?2, ?3, ?4
+             WHERE NOT EXISTS (SELECT 1 FROM forgotten_puuids WHERE puuid = ?1)
              ON CONFLICT(puuid) DO UPDATE SET
                game_name = excluded.game_name, tag_line = excluded.tag_line,
                resolved_at = excluded.resolved_at",
