@@ -2,8 +2,9 @@
 //! remove_friend) sont le contrat avec `app/ui/src/bridge/friends.ts`.
 //! Tout reste sur le PC : voir `hpl_lcu::friends`.
 
+use crate::Core;
 use hpl_lcu::{FriendError, FriendStore};
-use hpl_shared::{Friend, RiotId};
+use hpl_shared::{Friend, Region, RiotId};
 use std::sync::Arc;
 use tauri::State;
 
@@ -31,11 +32,20 @@ pub async fn add_friend(
     game_name: String,
     tag_line: String,
     profile_icon_id: u32,
+    region: Option<Region>,
+    core: State<'_, Core>,
 ) -> Result<Vec<Friend>, String> {
     let riot_id = RiotId::parse(&format!("{game_name}#{tag_line}"))
         .ok_or_else(|| "invalid_player".to_string())?;
+    // Sans région donnée : celle des réglages, où le profil vient d'être lu.
+    let region = region.unwrap_or_else(|| {
+        core.settings
+            .read()
+            .unwrap_or_else(|e| e.into_inner())
+            .region
+    });
     blocking(&friends, move |store| {
-        store.add(&puuid, riot_id, profile_icon_id)
+        store.add(&puuid, riot_id, profile_icon_id, Some(region))
     })
     .await
 }

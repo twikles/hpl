@@ -90,7 +90,6 @@ function Shell({ initialTab, activity }: { initialTab: Tab; activity: Activity }
   const [lensAsked, setLensAsked] = useState(false);
   const [ladder, setLadder] = useState(LADDER_VIEW);
   const [tierTab, setTierTab] = useState<TierTab>("ranked");
-  const [aramFor, setAramFor] = useState<number | null>(null);
   // Comptes liés : le compte client est lié à la connexion, d'où la relecture quand l'état du client change.
   const accounts = useAccountsSource(bridge, state?.lcu ?? "unknown");
   const accountMe = useMemo<MyRiotId | null | undefined>(() => {
@@ -292,8 +291,6 @@ function Shell({ initialTab, activity }: { initialTab: Tab; activity: Activity }
     ladder,
     tierTab,
     onTierTab: setTierTab,
-    aramFor,
-    onAramFor: setAramFor,
     onLadder: setLadder,
     onOtps: (id: number) => {
       setLadder({ otp: true, only: id, query: "" });
@@ -309,7 +306,6 @@ function Shell({ initialTab, activity }: { initialTab: Tab; activity: Activity }
       setChampionId(id);
       setChampionRole(role ?? null);
       // Toute ouverture repart du classé ; la tier list ARAM le redemande ensuite.
-      setAramFor(null);
       onTab("champion");
     },
     onMatchups: (id: number, opponent?: number) => {

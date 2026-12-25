@@ -9,10 +9,10 @@ use crate::region;
 use hpl_shared::{
     BanSuggestions, Bracket, ChampionDetails, ChampionPlayers, ChampionRotation, ChampionSouls,
     ChampionStats, ChampionSynergies, ChampionTrend, CountersResponse, DeviceList, DeviceState,
-    DuoResponse, GameMode, HomeResponse, LadderResponse, LiveDetails, LiveGame, LiveTags,
-    LoadingScreen, MatchupsResponse, ModeChampionStats, ModeTierList, PatchChanges, ProBuilds,
-    ProList, ProfileErrorKind, RankAverages, Region, Role, SeasonImport, SeasonStats, Settings,
-    StudioMetric, StudioOverview, StudioResponse, Tier, TierListResponse, API_KEY_HEADER,
+    DuoResponse, HomeResponse, LadderResponse, LiveDetails, LiveGame, LiveTags, LoadingScreen,
+    MatchupsResponse, PatchChanges, ProBuilds, ProList, ProfileErrorKind, RankAverages, Region,
+    Role, SeasonImport, SeasonStats, Settings, StudioMetric, StudioOverview, StudioResponse, Tier,
+    TierListResponse, API_KEY_HEADER,
 };
 use serde::de::DeserializeOwned;
 use std::sync::{Arc, RwLock};
@@ -594,39 +594,6 @@ impl MetaClient {
     pub async fn otps(&self, limit: Option<u32>) -> Result<ChampionPlayers, ProfileErrorKind> {
         let limit = limit.map(|l| l.to_string());
         self.get(&["v1", "otps"], &[("limit", limit.as_deref())])
-            .await
-    }
-
-    /// The ARAM or Flex tier list (`GET /v1/modes/{mode}/tierlist`);
-    /// `NotFound` on an older server.
-    pub async fn mode_tier_list(
-        &self,
-        mode: &str,
-        role: Option<&str>,
-    ) -> Result<ModeTierList, ProfileErrorKind> {
-        if GameMode::parse(mode).is_none() {
-            return Err(ProfileErrorKind::InvalidRiotId);
-        }
-        // No champion here: any id passes the champion check.
-        champion_filters(1, role, None, None)?;
-        self.get(&["v1", "modes", mode, "tierlist"], &[("role", role)])
-            .await
-    }
-
-    /// A champion in ARAM or Flex (`GET /v1/modes/{mode}/champion/{id}`);
-    /// `NotFound` on an older server.
-    pub async fn mode_champion(
-        &self,
-        mode: &str,
-        champion_id: u32,
-        role: Option<&str>,
-    ) -> Result<ModeChampionStats, ProfileErrorKind> {
-        if GameMode::parse(mode).is_none() {
-            return Err(ProfileErrorKind::InvalidRiotId);
-        }
-        champion_filters(champion_id, role, None, None)?;
-        let id = champion_id.to_string();
-        self.get(&["v1", "modes", mode, "champion", &id], &[("role", role)])
             .await
     }
 

@@ -167,3 +167,9 @@ export function bracketTag(b: Bracket, max?: Tier | null): string {
 /** Sous ce nombre de parties, un winrate ne se colore ni en bien ni en mal. */
 export const MIN_TONED_GAMES = 50;
 export const toned = (games: number): boolean => games >= MIN_TONED_GAMES;
+
+/** Écart signé : « +18 », « −18 », « ±0 ». */
+export const signed = (n: number): string => `${n > 0 ? "+" : n < 0 ? "\u2212" : "\u00b1"}${Math.abs(n)}`;
+
+/** Classe d'un écart signé ; aucune (neutre) pour 0. */
+export const signClass = (n: number, up: string, down: string): string | undefined => (n > 0 ? up : n < 0 ? down : undefined);

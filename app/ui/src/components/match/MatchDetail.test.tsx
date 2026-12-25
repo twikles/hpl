@@ -36,6 +36,16 @@ describe("détail d'une partie", () => {
     expect(within(head).getByText("Note 60 sur 100")).toBeInTheDocument();
   });
 
+  it("ouvert sur le duel d'un remake sans rôles : le tableau des scores", () => {
+    const h = page();
+    const match = h.matches[0]!;
+    const noRoles = { ...match, remake: true, participants: match.participants.map((p) => ({ ...p, position: "" })) };
+    render(<MatchDetail open={{ match: noRoles, puuid: ME_PUUID }} catalog={sampleCatalog()} rank={null} lp={0} initialView="duel" onPlayer={vi.fn()} />);
+    expect(screen.queryByRole("tab", { name: "Duel" })).not.toBeInTheDocument();
+    expect(screen.getByRole("tab", { selected: true })).toHaveAttribute("id", "gd-tab-scoreboard");
+    expect(screen.getByRole("region", { name: "Résumé de la partie" })).toHaveTextContent("±0 LP");
+  });
+
   it("bande de 5 stats", () => {
     show();
     const band = screen.getByRole("list", { name: "Chiffres clés" });

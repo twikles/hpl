@@ -3,7 +3,7 @@ import Glider from "../Glider";
 import { useFadeOnChange } from "../../motion";
 import { useTabKeys } from "../../ui/tabs";
 import { useEffect, useRef, useState } from "react";
-import { pct } from "../../format";
+import { pct, signClass, signed } from "../../format";
 import type { Catalog } from "../../generated/Catalog";
 import type { MatchTimeline } from "../../generated/MatchTimeline";
 import type { RankedEntry } from "../../generated/RankedEntry";
@@ -64,10 +64,13 @@ interface Props {
 
 /** Détail d'une partie : carte d'en-tête, cinq chiffres, puis quatre vues. */
 export default function MatchDetail({ open, catalog, rank, lp, lpApprox = false, tier, onBack, onPlayer, bare = false, initialView = "scoreboard", timeline: given }: Props) {
-  const [view, setView] = useState<View>(initialView);
+  const [chosen, setView] = useState<View>(initialView);
   const back = useRef<HTMLButtonElement>(null);
   const { match, scores, puuid } = open;
   const bridge = useBridge();
+  // Pas de vis-à-vis (ARAM, remake, rôles inconnus) : pas d'onglet Duel, même demandé à l'ouverture.
+  const duel = duelRoles(match, puuid).length > 0;
+  const view: View = chosen === "duel" && !duel ? "scoreboard" : chosen;
   const own = useOnDemand(!given && (view === "duel" || view === "loadout" || view === "advanced"), () => bridge.getMatchTimeline(match.matchId));
   const timeline = given ?? own;
   const ranks = useOnDemand(view === "scoreboard", () => bridge.getMatchRanks(match.matchId), RANKS_DELAY_MS);
@@ -115,8 +118,7 @@ export default function MatchDetail({ open, catalog, rank, lp, lpApprox = false,
       ["game.band.vision", shown(delta.visionMin, oneDecimal), t("game.vs.perMin")],
     );
   }
-  // Pas de vis-à-vis (ARAM, rôles inconnus) : pas d'onglet Duel.
-  const shownTabs = TABS.filter(([id]) => id !== "duel" || duelRoles(match, puuid).length > 0);
+  const shownTabs = TABS.filter(([id]) => id !== "duel" || duel);
   const tab = useTabKeys(shownTabs.length, shownTabs.findIndex(([id]) => id === view), (i) => setView(shownTabs[i]![0]));
   const fade = useFadeOnChange<HTMLDivElement>(view);
 
@@ -146,11 +148,10 @@ export default function MatchDetail({ open, catalog, rank, lp, lpApprox = false,
           <p>
             {[champOf(p, catalog), queueName(match.queueId), duration(match.durationS), since(match.gameCreation, Date.now())].join(" · ")}
             {lp !== null && (
-              <strong className={lp < 0 ? "lp-down" : "lp-up"} {...tip(lpApprox ? t("lp.approx") : undefined)}>
+              <strong className={signClass(lp, "lp-up", "lp-down")} {...tip(lpApprox ? t("lp.approx") : undefined)}>
                 {" "}
                 {lpApprox && "≈ "}
-                {lp > 0 ? "+" : "−"}
-                {Math.abs(lp)} LP
+                {signed(lp)} LP
               </strong>
             )}
           </p>

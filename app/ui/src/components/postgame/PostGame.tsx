@@ -1,4 +1,5 @@
 // L'écran d'après-partie : bannière, scores, fil de la partie, mission, moyenne.
+import { signed } from "../../format";
 import { useEffect, useState, type ReactNode } from "react";
 import { useBridge } from "../../bridge";
 import type { Catalog } from "../../generated/Catalog";
@@ -156,7 +157,7 @@ export default function PostGame({ open, history, catalog, tier, lp, onPlayer, f
           <h1>{t(result)}</h1>
           <p className="pg-meta">
             {[queueName(match.queueId), duration(match.durationS), since(match.gameCreation, Date.now())].join(" · ")}
-            {lp !== null && ` · ${lpApprox ? "\u2248 " : ""}${lp > 0 ? "+" : "\u2212"}${Math.abs(lp)} LP`}
+            {lp !== null && ` · ${lpApprox ? "\u2248 " : ""}${signed(lp)} LP`}
           </p>
           <p className="pg-phrase">
             {t("postgame.line", { champion, kda: `${me.kills} / ${me.deaths} / ${me.assists}` })}
