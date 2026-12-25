@@ -135,6 +135,9 @@ pub fn router_with(deps: AppDeps, korea: Option<AppDeps>) -> Router {
         // refusal is not a 200 and gets no tag.
         .route_layer(middleware::from_fn(wire::etag))
         .route_layer(wire::compression())
+        // Around everything above, reading the body included: what is cut
+        // here gives back what it held (a keyless turn).
+        .route_layer(middleware::from_fn_with_state(DEADLINE, deadline))
         // Outermost: the whole time the caller waited.
         .route_layer(middleware::from_fn_with_state(SLOW, slow));
     Router::new()
@@ -145,6 +148,22 @@ pub fn router_with(deps: AppDeps, korea: Option<AppDeps>) -> Router {
 
 /// Past this, a request is worth a line in the log.
 const SLOW: Duration = Duration::from_secs(1);
+
+/// Longest a request may take. The app gives up after 20 s, so nothing it
+/// still waits for is cut.
+const DEADLINE: Duration = Duration::from_secs(30);
+
+async fn deadline(State(limit): State<Duration>, req: Request, next: Next) -> Response {
+    tokio::time::timeout(limit, next.run(req))
+        .await
+        .unwrap_or_else(|_| {
+            error_with_message(
+                StatusCode::SERVICE_UNAVAILABLE,
+                "timeout",
+                "La demande a pris trop de temps. Réessayez.".to_string(),
+            )
+        })
+}
 
 /// Names a slow request by its route, never by its address: that one holds
 /// player names, and may hold a key.
