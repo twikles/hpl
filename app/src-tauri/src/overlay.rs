@@ -7,14 +7,16 @@
 
 use crate::{settings, CommandError, Core};
 use hpl_lcu::overlay_layout::{
-    exclusive_fullscreen, game_running, panel_area, scale_percent, screen_at, with_details, Area,
-    Screen,
+    exclusive_fullscreen, game_running, panel_area, scale_percent, screen_at, Area, Screen,
 };
 use hpl_lcu::{
-    add_details, gold_matchups, imported_for, overlay_state, wanted as overlay_wanted, BuildMemo,
-    LiveGameClient, Misses, StatsClient, StatsSource,
+    add_icons, add_late_items, gold_matchups, imported_for, overlay_state, remember,
+    wanted as overlay_wanted, BuildMemo, LiveGameClient, Misses, StatsClient, StatsSource,
 };
-use hpl_shared::{GameflowPhase, OverlayPosition, OverlayState, Role, TierRange};
+use hpl_shared::{
+    Ability, ChampionDetails, GameflowPhase, OverlayPosition, OverlayState, ProfileErrorKind, Role,
+    TierRange,
+};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Mutex;
 use std::time::Duration;
@@ -127,10 +129,7 @@ fn wanted(app: &AppHandle) -> tauri::Result<(Screen, Area, f64)> {
     let size = screen.logical_size();
     let core = app.state::<Core>();
     let s = core.settings.read().unwrap_or_else(|e| e.into_inner());
-    let mut area = panel_area(size, s.overlay_position, s.overlay_scale);
-    if s.overlay_details {
-        area = with_details(area, size);
-    }
+    let area = panel_area(size, s.overlay_position, s.overlay_scale);
     let zoom = f64::from(scale_percent(s.overlay_scale)) / 100.0;
     Ok((screen, area, zoom))
 }
@@ -367,6 +366,25 @@ fn role_of(position: &str) -> Option<Role> {
     Role::from_team_position(position)
 }
 
+/// Les tableaux de build du champion joué, dans la tranche du joueur.
+async fn champion_details(
+    app: &AppHandle,
+    champion: u32,
+    role: Option<Role>,
+    bracket: TierRange,
+) -> Result<ChampionDetails, ProfileErrorKind> {
+    let role = role.and_then(|r| serde_json::to_value(r).ok());
+    app.state::<Core>()
+        .meta
+        .champion_details(
+            champion,
+            role.as_ref().and_then(|v| v.as_str()),
+            Some(bracket.min.as_param()),
+            bracket.max.map(|t| t.as_riot()),
+        )
+        .await
+}
+
 pub fn spawn(app: AppHandle) {
     watch_editing(app.clone());
     tauri::async_runtime::spawn(async move {
@@ -380,6 +398,9 @@ pub fn spawn(app: AppHandle) {
         let stats_client = StatsClient::new(app.state::<Core>().settings.clone());
         // Build déjà demandé pour ce champion, ce rôle et cette tranche.
         let mut build = BuildMemo::default();
+        // Tables et icônes du champion : une demande par partie.
+        let mut details = BuildMemo::<ChampionDetails>::default();
+        let mut kit = BuildMemo::<Vec<Ability>>::default();
         let mut reads = Misses::default();
         loop {
             tokio::time::sleep(POLL).await;
@@ -400,6 +421,8 @@ pub fn spawn(app: AppHandle) {
             // Réglages désactivés ou hors partie : rien n'est lu ni copié.
             let Some(wanted) = wanted else {
                 build.clear();
+                details.clear();
+                kit.clear();
                 close(&app);
                 continue;
             };
@@ -430,8 +453,32 @@ pub fn spawn(app: AppHandle) {
                     build.answer(champion, role, bracket, answer);
                 }
             }
+            if let Some(champion) = champion.filter(|_| wanted.build) {
+                if details.needs(champion, role, bracket) {
+                    let answer = champion_details(&app, champion, role, bracket).await;
+                    if let Err(e) = &answer {
+                        tracing::debug!("overlay, tableaux indisponibles : {e:?}");
+                    }
+                    let settled = matches!(answer, Ok(_) | Err(ProfileErrorKind::NotFound));
+                    details.keep(champion, role, bracket, answer.ok(), settled);
+                }
+                if kit.needs(champion, None, bracket) {
+                    let answer = data.champion_kit(None, champion).await;
+                    if let Err(e) = &answer {
+                        tracing::debug!("overlay, icônes des sorts indisponibles : {e}");
+                    }
+                    let settled = answer.is_ok();
+                    kit.keep(champion, None, bracket, answer.ok(), settled);
+                }
+            }
             let shown = imported.as_ref().filter(|_| wanted.build).or(build.stats());
             let mut view = overlay_state(&game, &data, shown);
+            if let (true, Some(stats), Some(tables)) = (wanted.build, shown, details.value()) {
+                add_late_items(&mut view, &data, stats, tables);
+            }
+            if let Some(abilities) = kit.value() {
+                add_icons(&mut view, abilities);
+            }
             if wanted.gold {
                 view.matchups = gold_matchups(&game, &data);
             }
@@ -448,26 +495,30 @@ pub fn spawn(app: AppHandle) {
                     continue;
                 }
             }
-            let (details, solid, opacity) = {
+            let (solid, opacity) = {
                 let core = app.state::<Core>();
                 let s = core.settings.read().unwrap_or_else(|e| e.into_inner());
-                (s.overlay_details, s.overlay_solid, s.overlay_opacity)
+                (s.overlay_solid, s.overlay_opacity)
             };
-            if let (true, true, Some(stats)) = (details, wanted.build, shown) {
-                add_details(&mut view, &data, stats);
-            }
             (view.solid, view.opacity) = (solid, opacity);
             view.unlocked = app.state::<Lock>().unlocked.load(Ordering::SeqCst);
-            *app.state::<Latest>()
-                .0
-                .lock()
-                .unwrap_or_else(|e| e.into_inner()) = Some(view.clone());
+            let changed = remember(
+                &mut app
+                    .state::<Latest>()
+                    .0
+                    .lock()
+                    .unwrap_or_else(|e| e.into_inner()),
+                &view,
+            );
             if let Err(e) = open(&app) {
                 tracing::warn!("ouverture de l'overlay : {e}");
                 continue;
             }
-            if let Err(e) = app.emit_to(WINDOW, EVENT, &view) {
-                tracing::warn!("émission de {EVENT} impossible : {e}");
+            // Une fenêtre neuve lit le dernier contenu en s'ouvrant.
+            if changed {
+                if let Err(e) = app.emit_to(WINDOW, EVENT, &view) {
+                    tracing::warn!("émission de {EVENT} impossible : {e}");
+                }
             }
         }
     });

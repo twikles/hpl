@@ -17,6 +17,17 @@ pub struct OverlayItem {
     pub gold: u32,
 }
 
+/// Une compétence dans l'ordre à monter, avec son icône si on la connaît.
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Eq, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export, export_to = "../../../app/ui/src/generated/")]
+pub struct OverlaySkill {
+    pub key: crate::Skill,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub icon: Option<String>,
+}
+
 /// Écart de valeur d'objets entre les deux joueurs d'une voie.
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Eq, TS)]
 #[serde(rename_all = "camelCase")]
@@ -38,9 +49,16 @@ pub struct OverlayMatchup {
 #[ts(export, export_to = "../../../app/ui/src/generated/")]
 pub struct OverlayState {
     pub champion_name: String,
-    /// Objets de départ, puis cœur et bottes, d'après les stats du serveur.
+    /// Objets de départ, puis les bottes, les trois objets du cœur, le 4e et
+    /// le 5e : un seul choix par case, d'après les stats du serveur.
     pub start: Vec<OverlayItem>,
     pub build: Vec<OverlayItem>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub boots: Option<OverlayItem>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    #[ts(as = "Option<Vec<OverlayItem>>", optional)]
+    pub late: Vec<OverlayItem>,
     /// Écart d'or par voie ; vide tant que son réglage est coupé.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     #[ts(as = "Option<Vec<OverlayMatchup>>", optional)]
@@ -49,17 +67,11 @@ pub struct OverlayState {
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     #[ts(as = "Option<bool>", optional)]
     pub build_hidden: bool,
-    /// Panneau détaillé (réglage à part) : runes, sorts et ordre des sorts du
-    /// build, connus avant la partie. Vides quand le réglage est coupé.
+    /// Compétences Q, W et E dans l'ordre à monter.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
-    #[ts(as = "Option<Vec<OverlayItem>>", optional)]
-    pub runes: Vec<OverlayItem>,
-    #[serde(default, skip_serializing_if = "Vec::is_empty")]
-    #[ts(as = "Option<Vec<OverlayItem>>", optional)]
-    pub spells: Vec<OverlayItem>,
-    #[serde(default, skip_serializing_if = "Vec::is_empty")]
-    #[ts(as = "Option<Vec<crate::Skill>>", optional)]
-    pub skill_order: Vec<crate::Skill>,
+    #[ts(as = "Option<Vec<OverlaySkill>>", optional)]
+    pub skill_order: Vec<OverlaySkill>,
+    /// Une compétence par niveau, parcours le plus joué (11 niveaux connus).
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     #[ts(as = "Option<Vec<crate::Skill>>", optional)]
     pub skill_path: Vec<crate::Skill>,

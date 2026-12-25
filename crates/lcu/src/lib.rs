@@ -50,7 +50,8 @@ pub use orchestrator::{
     RankSource,
 };
 pub use overlay::{
-    add_details, gold_matchups, imported_for, overlay_state, wanted, BuildMemo, Misses, Wanted,
+    add_icons, add_late_items, gold_matchups, imported_for, overlay_state, remember, wanted,
+    BuildMemo, Misses, Wanted,
 };
 pub use profile_client::ProfileClient;
 pub use ranked::fetch_solo_tier;
