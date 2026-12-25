@@ -3,15 +3,16 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="theme-color" content="#0f0f12">
+<meta name="theme-color" content="#0e0d14">
 <title>HPL — A free League of Legends companion for Windows</title>
 <meta name="description" content="HPL shows builds, statistics and your match history, and can set up your runes, summoner spells and item set during champion select.">
 <link rel="canonical" href="https://{{DOMAIN}}/index.html">
 <link rel="alternate" hreflang="en" href="https://{{DOMAIN}}/index.html">
 <link rel="alternate" hreflang="fr" href="https://{{DOMAIN}}/fr/index.html">
 <link rel="icon" href="assets/icon.svg" type="image/svg+xml">
-<link rel="preload" href="assets/fonts/manrope-latin-800-normal.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="assets/fonts/anybody-latin-wdth-wght.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="style.css">
+<script src="site.js" defer></script>
 </head>
 <body class="p-index">
 <a class="skip" href="#content">Skip to content</a>
@@ -23,62 +24,41 @@
 <details class="menu"><summary aria-label="Menu"><svg aria-hidden="true" viewBox="0 0 24 24" width="24" height="24" stroke="currentColor" stroke-width="2" stroke-linecap="round" fill="none"><path d="M4 7h16M4 12h16M4 17h16"/></svg></summary>
 <nav aria-label="Menu"><ul><li><a href="index.html#features">Features</a></li><li><a href="download.html">Download</a></li><li><a href="terms.html">Terms of use</a></li><li><a href="privacy.html">Privacy</a></li><li><a href="contact.html">Contact</a></li><li><a class="lang" href="fr/index.html" hreflang="fr" lang="fr">Français</a></li></ul></nav></details></div>
 </div>
+<div class="drain" aria-hidden="true"><i></i></div>
 </header>
 <main id="content">
-<section class="hero">
-<div class="wrap">
-<h1>A free League of Legends companion for Windows</h1>
-<p class="lead">HPL shows builds, statistics and your match history, and can set up your runes, summoner spells and item set during champion select.</p>
-<p class="actions"><a class="button" href="download.html"><svg aria-hidden="true" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12m0 0 5-5m-5 5-5-5M4 20h16"/></svg>Download for Windows</a><a class="button ghost" href="#features">See the features</a></p>
-<ul class="facts"><li>Free</li><li>Windows</li><li>No ads</li><li>EUW and Korea</li></ul>
-<picture class="shot hero-shot"><source media="(max-width: 40rem)" srcset="assets/shots/select-m-en.webp" width="558" height="840"><img src="assets/shots/window-en.webp" width="1920" height="1200" alt="HPL during champion select: both teams, available builds, runes, skill order and items" fetchpriority="high"></picture>
-<p class="caption">Screenshots of the app with fictional demo data.</p>
+<section class="draft" id="draft" data-play="Run the 30 seconds" data-stop="Stop the clock">
+<div class="stage">
+<div class="cam" role="img" aria-label="Champion select in HPL with a 30-second countdown: both teams, builds, runes, skill order, then the confirmed import of runes, spells and items"><div class="world"><img class="shot-b" src="assets/shots/window-b-en.webp" width="2560" height="1600" alt="" fetchpriority="high"><img class="shot-a" src="assets/shots/window-a-en.webp" width="2560" height="1600" alt=""><p class="app-clock" aria-hidden="true"><b data-clock>0:30</b><i><s></s></i></p></div></div>
+<div class="ink">
+<p class="digits" aria-hidden="true"><span data-clock>0:30</span></p>
+<div class="beats">
+<div class="beat first"><h1>Ready before zero.</h1><p class="lead">HPL is a free companion for League of Legends on Windows. It can set up your runes, summoner spells and item set during champion select.</p><p class="actions"><a class="button" href="download.html"><svg aria-hidden="true" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M12 3v12m0 0 5-5m-5 5-5-5M4 20h16"/></svg>Download for Windows</a><button class="button ghost" type="button" data-play hidden><svg aria-hidden="true" viewBox="0 0 24 24" width="18" height="18" fill="currentColor"><path d="M6 3 20 12 6 21Z"/></svg><span>Run the 30 seconds</span></button></p><p class="facts">Free, no ads. EUW and Korea servers.</p></div>
+<div class="beat" data-t="0:24"><h2>Read the draft.</h2><p>Counter-picks, ban suggestions and draft information, in front of you during champion select.</p></div>
+<div class="beat" data-t="0:17"><h2>Pick your build.</h2><p>Runes, summoner spells, items and skill order for your champion and role, computed from ranked games.</p></div>
+<div class="beat" data-t="0:09"><h2>Import it.</h2><p>Runes, spells and item set go into the League client. Automatic import is off by default; you turn it on in Settings, and each of the three parts can be switched off.</p></div>
+</div>
+</div>
+<div class="zero"><h2>Now you play.</h2><ul><li>HPL does not play for you: no automated action in game.</li><li>It does not read game memory and injects nothing into the game.</li><li>No ads, no paid features, no trackers.</li></ul></div>
 </div>
 </section>
-<section class="section" id="features">
-<div class="wrap">
-<div class="section-head"><h2>In champion select</h2><p>Your setup, ready before the game starts.</p></div>
-<div class="columns"><div><h3>Builds</h3><p>Runes, summoner spells, items and skill order for your champion and role, computed from ranked games.</p></div><div><h3>Import</h3><p>Import of runes, summoner spells and an item set into the League client. Automatic import can be turned on or off in Settings, and each of the three parts can be disabled.</p></div><div><h3>Draft</h3><p>Counter picks, ban suggestions and draft information.</p></div></div>
-<picture class="shot "><source media="(max-width: 40rem)" srcset="assets/shots/build-m-en.webp" width="810" height="348"><img src="assets/shots/build-en.webp" width="1650" height="900" alt="Champion page in HPL: tier, win rate, runes, spells, skill order and items" loading="lazy" decoding="async"></picture>
+<section class="after"><div class="after-head"><p class="digits up" aria-hidden="true"><span data-up>25:00</span></p><div><h2>And then?</h2><p>A post-game recap with a performance score per match, computed by HPL from that game alone. It is neither a ranking nor an estimate of the player's skill.</p></div></div>
+<img class="recap" src="assets/shots/recap-en.webp" width="1600" height="1085" alt="HPL post-game recap: a 25-minute victory and the scoreboard" loading="lazy" decoding="async"></section>
+<section class="between" id="features"><h2>Between two games</h2>
+<div class="index">
+<details name="index" open><summary><h3>Tier list</h3></summary><div class="panel"><img src="assets/shots/tier-en.webp" width="1600" height="1085" alt="HPL tier list: rank, lane, tier, win rate and pick rate per champion" loading="lazy" decoding="async"><p>Every champion by role and rank, with champion comparison and a data table.</p></div></details>
+<details name="index"><summary><h3>Champion</h3></summary><div class="panel"><img src="assets/shots/champion-en.webp" width="1600" height="1085" alt="Champion page in HPL: statistics, runes, spells, skills and items" loading="lazy" decoding="async"><p>A page for each champion: tier, runes, spells, skills, items and matchups.</p></div></details>
+<details name="index"><summary><h3>Matchups</h3></summary><div class="panel"><img src="assets/shots/matchup-en.webp" width="1600" height="1085" alt="Matchup between two champions in HPL, with win rate and number of games" loading="lazy" decoding="async"><p>One champion against another, with the number of games behind each figure.</p></div></details>
+<details name="index"><summary><h3>Pro builds</h3></summary><div class="panel"><img src="assets/shots/pro-en.webp" width="1600" height="1085" alt="Professional builds on one champion, with fictional names" loading="lazy" decoding="async"><p>Taken from recent games of professional players. The account list comes from <a href="https://lol.fandom.com">Leaguepedia</a>, licensed under <a href="https://creativecommons.org/licenses/by-sa/3.0/">CC BY-SA 3.0</a>.</p></div></details>
+<details name="index"><summary><h3>Leaderboards</h3></summary><div class="panel"><img src="assets/shots/ladder-en.webp" width="1600" height="1085" alt="HPL leaderboard with podium, LP, win rate and champions played" loading="lazy" decoding="async"><p>EUW and Korea ranked leaderboards, including a list of players who specialise in one champion.</p></div></details>
+<details name="index"><summary><h3>Profile</h3></summary><div class="panel"><img src="assets/shots/home-en.webp" width="1600" height="1085" alt="HPL dashboard: rank, season statistics and recent games" loading="lazy" decoding="async"><p>A player's profile, LP graph and season statistics, searched by Riot ID. Followed friends and private notes stay on your PC.</p></div></details>
+<details name="index"><summary><h3>History</h3></summary><div class="panel"><img src="assets/shots/history-en.webp" width="1600" height="1085" alt="HPL match history with result, KDA and items for each game" loading="lazy" decoding="async"><p>Result, champion, KDA, items and score of every game.</p></div></details>
+<details name="index"><summary><h3>Collection</h3></summary><div class="panel"><img src="assets/shots/collection-en.webp" width="1600" height="1085" alt="HPL collection: owned skins, filters and progress" loading="lazy" decoding="async"><p>Your champions, skins and wards, read from your own League client.</p></div></details>
 </div>
-</section>
-<section class="section alt">
-<div class="wrap split">
-<div><h2>Statistics</h2><ul class="points"><li>Tier list, champion pages, matchups, champion comparison and a data table of champion figures.</li><li>Ranked leaderboards, including a one-trick list.</li><li>Builds from recent games of professional players. The account list comes from <a href="https://lol.fandom.com">Leaguepedia</a>, under <a href="https://creativecommons.org/licenses/by-sa/3.0/">CC BY-SA 3.0</a>.</li><li>Data for the EUW and Korea servers.</li></ul></div>
-<picture class="shot "><source media="(max-width: 40rem)" srcset="assets/shots/tier-m-en.webp" width="840" height="780"><img src="assets/shots/tier-en.webp" width="1635" height="915" alt="HPL tier list with rank, lane, tier, win rate and pick rate per champion" loading="lazy" decoding="async"></picture>
-</div>
-</section>
-<section class="section">
-<div class="wrap split flip">
-<div><h2>Your games</h2><ul class="points"><li>Player profile, match history, LP curve and season statistics, looked up by Riot ID.</li><li>A view of your current game.</li><li>A list of followed friends and private notes on players, both kept on your PC.</li><li>Your champion, skin and ward collection, read from your own League client.</li></ul></div>
-<picture class="shot "><source media="(max-width: 40rem)" srcset="assets/shots/history-m-en.webp" width="795" height="750"><img src="assets/shots/history-en.webp" width="1575" height="915" alt="HPL match history with result, champion, KDA and items for each game" loading="lazy" decoding="async"></picture>
-</div>
-</section>
-<section class="section alt">
-<div class="wrap">
-<div class="section-head"><h2>After the game</h2><p>A post-game review with a per-match performance figure, calculated by HPL from that single match. It is not a rating or a ranking of the player.</p></div>
-<picture class="shot narrow"><img src="assets/shots/recap-en.webp" width="1658" height="915" alt="HPL post-game review: result and scoreboard" loading="lazy" decoding="async"></picture>
-</div>
-</section>
-<section class="section">
-<div class="wrap duo">
-<div><h2>Optional, off by default</h2><div class="stack"><div><h3>Over the game</h3><p>A small window over the game showing your champion's most played build and skill order (League in Borderless or Windowed mode).</p></div><div><h3>Recording</h3><p>Recording of your games (experimental): video of the game window, without sound, saved on your PC.</p></div></div></div>
-<div><h2>What HPL does not do</h2><ul class="points never"><li>It does not read the game's memory and injects nothing into the game.</li><li>It does not play for you: no automated actions in game.</li><li>It has no advertising, no paid feature and no analytics tracker.</li></ul></div>
-</div>
-</section>
-<section class="section alt">
-<div class="wrap">
-<div class="section-head"><h2>How it works</h2><p>The Riot API key stays on the server and is never shipped with the app. The app is available in French and English.</p></div>
-<ol class="flow"><li><h3>Your PC</h3><p>The Windows app talks to the League client through its local interface.</p></li><li><h3>HPL server</h3><p>The app asks it for statistics. The server holds the Riot API key.</p></li><li><h3>Riot Games API</h3><p>The server collects match data through the official API.</p></li></ol>
-</div>
-</section>
-<section class="section cta">
-<div class="wrap">
-<h2>Ready for your next champion select?</h2>
-<p>HPL is free. It runs on Windows with the League of Legends client.</p>
-<p class="actions"><a class="button" href="download.html"><svg aria-hidden="true" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12m0 0 5-5m-5 5-5-5M4 20h16"/></svg>Download for Windows</a></p>
-</div>
-</section>
+<p class="caption">Screenshots of the app with fictional demo data.</p></section>
+<section class="quiet"><div class="off"><h2>Off until you turn it on.</h2><div class="opt"><h3>Over the game</h3><p class="state">Off by default</p><p>A small window over the game with the most played build and the skill order for your champion (League in Borderless or Windowed mode).</p></div><div class="opt"><h3>Recording</h3><p class="state">Off by default</p><p>Recording of your games (experimental): video of the game window, without sound, saved on your PC.</p></div></div>
+<div class="path"><h2>Where the data goes</h2><p class="lead">The Riot API key stays on the server and is never shipped with the app.</p><ol><li><h3>Your PC</h3><p>The Windows app talks to the League client through its local interface.</p></li><li><h3>HPL server</h3><p>The app asks it for statistics. It is the one holding the Riot API key.</p></li><li><h3>Riot Games API</h3><p>The server collects match data through the official API.</p></li></ol></div></section>
+<section class="again"><div class="again-in"><p class="digits" aria-hidden="true"><span>0:30</span></p><h2>Next champ select?</h2><p>HPL is free. It runs on Windows with the League of Legends client, in English and French.</p><p class="actions"><a class="button" href="download.html"><svg aria-hidden="true" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M12 3v12m0 0 5-5m-5 5-5-5M4 20h16"/></svg>Download for Windows</a></p></div></section>
 </main>
 <footer class="site-footer">
 <div class="wrap">

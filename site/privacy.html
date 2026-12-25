@@ -3,14 +3,14 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="theme-color" content="#0f0f12">
+<meta name="theme-color" content="#0e0d14">
 <title>Privacy policy — HPL</title>
 <meta name="description" content="HPL shows builds, statistics and your match history, and can set up your runes, summoner spells and item set during champion select.">
 <link rel="canonical" href="https://{{DOMAIN}}/privacy.html">
 <link rel="alternate" hreflang="en" href="https://{{DOMAIN}}/privacy.html">
 <link rel="alternate" hreflang="fr" href="https://{{DOMAIN}}/fr/privacy.html">
 <link rel="icon" href="assets/icon.svg" type="image/svg+xml">
-<link rel="preload" href="assets/fonts/manrope-latin-800-normal.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="assets/fonts/anybody-latin-wdth-wght.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="style.css">
 </head>
 <body class="p-privacy">
@@ -23,6 +23,7 @@
 <details class="menu"><summary aria-label="Menu"><svg aria-hidden="true" viewBox="0 0 24 24" width="24" height="24" stroke="currentColor" stroke-width="2" stroke-linecap="round" fill="none"><path d="M4 7h16M4 12h16M4 17h16"/></svg></summary>
 <nav aria-label="Menu"><ul><li><a href="index.html#features">Features</a></li><li><a href="download.html">Download</a></li><li><a href="terms.html">Terms of use</a></li><li><a href="privacy.html" aria-current="page">Privacy</a></li><li><a href="contact.html">Contact</a></li><li><a class="lang" href="fr/privacy.html" hreflang="fr" lang="fr">Français</a></li></ul></nav></details></div>
 </div>
+<div class="drain" aria-hidden="true"><i></i></div>
 </header>
 <main id="content">
 <div class="page-head"><div class="wrap"><h1>Privacy policy</h1><p class="lead">Last updated: 25 December 2026.</p></div></div>
@@ -53,28 +54,28 @@
 <li>Your access key, if you have one.</li>
 <li>With every request, the random device identifier and your Windows computer name.</li>
 <li>Your IP address, as with any internet connection. The server uses it in memory to limit request rates.</li>
-<li><strong>Error reports</strong>: when an error occurs, the app sends the error lines, the app version and recent log lines automatically (at most 5 a day). This is <strong>on by default</strong> and can be switched off in Settings. “Report a problem” sends your text, the version and recent logs when you press Send. Keys, passwords, Windows user name, computer name and Riot IDs are masked automatically before and after sending; automatic masking may not catch everything, so avoid typing personal information.</li>
+<li><strong>Error reports</strong>: automatic sending is <strong>off by default</strong>. If you turn it on in Settings, the app sends the error lines, the app version and recent log lines when an error occurs (at most 5 a day). “Report a problem” sends your text, the version and recent logs when you press Send. Keys, passwords, Windows user name, computer name and Riot IDs are masked automatically before and after sending; automatic masking may not catch everything, so avoid typing personal information.</li>
 </ul>
 <h2 id="4-what-the-server-stores-and-for-how-long">4. What the server stores, and for how long</h2>
 <table>
 <thead><tr><th scope="col">Data</th><th scope="col">Contents</th><th scope="col">Kept</th></tr></thead>
 <tbody>
-<tr><th scope="row">Match summaries and timelines of games read for profiles, histories and current games</th><td data-label="Contents">The ten participants' PUUID, Riot ID and game statistics</td><td data-label="Kept">1 year from the date of the game</td></tr>
+<tr><th scope="row">Match summaries and timelines of games read for profiles, histories and current games</th><td data-label="Contents">The ten participants' PUUID, Riot ID and game statistics</td><td data-label="Kept">365 days from the date of the game</td></tr>
 <tr><th scope="row">Ranked statistics</th><td data-label="Contents">Champions, runes, items and results per game, with match identifiers</td><td data-label="Kept">Current and previous game patch. Totals without any player identifier are kept longer</td></tr>
 <tr><th scope="row">Games of Master-tier and higher players</th><td data-label="Contents">PUUID, champion, role, result, kills, deaths, assists</td><td data-label="Kept">Current and previous game patch</td></tr>
 <tr><th scope="row">Crawl list</th><td data-label="Contents">PUUID and rank tier</td><td data-label="Kept">Until 14 days after the player is no longer listed in that ranking</td></tr>
-<tr><th scope="row">LP history</th><td data-label="Contents">PUUID, rank, LP, wins, losses; recorded when a profile is viewed, and every 30 minutes for 7 days after</td><td data-label="Kept"><strong>No automatic expiry</strong>: until deletion is requested</td></tr>
-<tr><th scope="row">Recently viewed players</th><td data-label="Contents">PUUID and date of last view</td><td data-label="Kept"><strong>No automatic expiry</strong>: until deletion is requested</td></tr>
+<tr><th scope="row">LP history</th><td data-label="Contents">PUUID, rank, LP, wins, losses; recorded when a profile is viewed, and every 30 minutes for 7 days after</td><td data-label="Kept">365 days after the profile was last viewed</td></tr>
+<tr><th scope="row">Recently viewed players</th><td data-label="Contents">PUUID and date of last view</td><td data-label="Kept">365 days after the last view</td></tr>
 <tr><th scope="row">Season statistics</th><td data-label="Contents">PUUID and one line per game (champion, role, result, KDA, minions)</td><td data-label="Kept">Deleted after 180 days without a request (1 day if never read), at the start of a new season, or when the account is removed in the app</td></tr>
 <tr><th scope="row">Leaderboards</th><td data-label="Contents">PUUID, Riot ID, profile icon, rank</td><td data-label="Kept">Replaced as the rankings are refreshed; names of players no longer listed are removed after about a week</td></tr>
 <tr><th scope="row">Professional players' games</th><td data-label="Contents">Public account name, PUUID, game details</td><td data-label="Kept">30 days</td></tr>
-<tr><th scope="row">Devices</th><td data-label="Contents">A fingerprint (SHA-256) of the device identifier, computer name, approval status, first and last visit. Recorded only when device approval is enabled on the server</td><td data-label="Kept"><strong>No automatic expiry</strong> for approved or revoked devices</td></tr>
-<tr><th scope="row">Error and problem reports</th><td data-label="Contents">As described in section 3</td><td data-label="Kept">30 days, removed at the next cleanup (which runs when a new report arrives)</td></tr>
-<tr><th scope="row">Deletion list</th><td data-label="Contents">PUUID and date of the erasure request</td><td data-label="Kept">Permanently, so the data is not collected again</td></tr>
-<tr><th scope="row">Database backups</th><td data-label="Contents">A copy of the database</td><td data-label="Kept">Daily; the last 7 are kept, and all are deleted when a player is erased</td></tr>
+<tr><th scope="row">Devices</th><td data-label="Contents">A fingerprint (SHA-256) of the device identifier, computer name, approval status, first and last visit. Recorded only when device approval is enabled on the server</td><td data-label="Kept">365 days without the device connecting</td></tr>
+<tr><th scope="row">Error and problem reports</th><td data-label="Contents">As described in section 3</td><td data-label="Kept">30 days; cleaned up when the server starts, then every hour</td></tr>
+<tr><th scope="row">Deletion list</th><td data-label="Contents">PUUID and date of the erasure request</td><td data-label="Kept">No limit, so the data is never stored again</td></tr>
+<tr><th scope="row">Database backups</th><td data-label="Contents">A copy of the database</td><td data-label="Kept">Daily; the last 7 are kept, so data that has expired can remain there for up to 7 more days. All are deleted when a player is erased</td></tr>
 </tbody>
 </table>
-<p>Ranks and other details looked up for a current game are also held in the server's memory for a short time. For a game you view, the server looks up public rank, mastery and recent-game data of the other participants who are not anonymised.</p>
+<p>Custom games are never stored. For a game in progress, the server does not look up the rank, mastery or recent games of the other participants, and gives them no tags. It reads the game itself (champions, visible Riot IDs, spells, runes, bans) and keeps it in memory for at most 2 minutes. For a finished game you open, it reads the participants' current rank and keeps it in memory for 10 minutes.</p>
 <p>If Riot Games ends the developer's API access, the data obtained from Riot is deleted.</p>
 <h2 id="5-hosting-and-other-services">5. Hosting and other services</h2>
 <ul>
@@ -85,12 +86,12 @@
 </ul>
 <p>Some of these providers are located outside the European Union. Stored data is not sold or given to third parties. Player data returned by the server is visible to HPL users who look up that player.</p>
 <h2 id="6-this-website">6. This website</h2>
-<p>These pages are static: no cookies, no scripts, no trackers and no third-party resources. The web host may keep standard technical logs (IP address, date, page requested).</p>
+<p>These pages are static: no cookies, no trackers and no third-party resources. The home page uses an animation script hosted with the site; it stores nothing and sends nothing. The web host may keep standard technical logs (IP address, date, page requested).</p>
 <h2 id="7-legal-basis">7. Legal basis</h2>
 <p>Processing relies on the legitimate interest in providing the statistics and features you ask for, keeping the service working and protecting it from abuse (Article 6(1)(f) GDPR).</p>
 <h2 id="8-your-rights-and-deletion">8. Your rights and deletion</h2>
 <p>You may ask for access to your data, correction, erasure, restriction, a copy, or object to its processing. Write to <a href="mailto:{{CONTACT_EMAIL}}">{{CONTACT_EMAIL}}</a> with your Riot ID (name#tag) and region. We may ask you to show that the account is yours. We answer within one month.</p>
-<p>Erasure removes the stored match summaries that include you (which also removes them for the other nine participants), your LP history, season data, leaderboard entry and related records, in all regions, together with the backups, and adds your identifier to the deletion list. Anonymous totals are not affected. Device records and reports are handled on request.</p>
+<p>Erasure removes the stored match summaries that include you (which also removes them for the other nine participants), your LP history, season data, leaderboard entry and related records, in all regions, together with the backups, and adds your identifier to the deletion list. After that, nothing about you is stored again, nor are the games you appear in. Anonymous totals are not affected. Device records and reports are handled on request.</p>
 <p>You can also lodge a complaint with your data protection authority, in France the <a href="https://www.cnil.fr">CNIL</a>.</p>
 </article></div>
 </main>
