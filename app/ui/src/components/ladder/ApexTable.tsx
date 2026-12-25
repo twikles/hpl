@@ -5,6 +5,7 @@ import { count, pct } from "../../format";
 import { t, dateFormat, numberFormat } from "../../i18n";
 import { championImage, championName, tierFr, tierKey } from "../../profile-format";
 import { TierGem } from "../profile/RankCard";
+import Pic from "../Pic";
 
 const ratio = numberFormat({ minimumFractionDigits: 2, maximumFractionDigits: 2 });
 const dayFmt = dateFormat({ day: "2-digit", month: "2-digit" });
@@ -61,7 +62,7 @@ export default function ApexTable({ players, catalog, label, champions = false, 
                 {champions && (
                   <td>
                     <span className="apex-champ">
-                      {img && <img src={img} alt="" width="22" height="22" />}
+                      <Pic src={img} width="22" height="22" />
                       {championName(catalog, p.championId, "")}
                     </span>
                   </td>

@@ -7,6 +7,7 @@ import type { Catalog } from "../../generated/Catalog";
 import { t } from "../../i18n";
 import { runeTitle } from "../../profile-format";
 import GameIcon from "../GameIcon";
+import Pic from "../Pic";
 
 /** Objet avec sa bulle (nom, prix, description) au survol et au clavier. */
 export function ItemIcon({ id, catalog }: { id: number; catalog: Catalog | null }) {
@@ -87,7 +88,7 @@ export function SkillOrder({ order, kit, label }: { order: readonly string[]; ki
               </span>
             )}
             <span className="fx-ability" {...tip(ability?.name)}>
-              {ability && <img src={ability.image} alt="" />}
+              <Pic src={ability?.image} />
               <strong>{key}</strong>
               {ability && <span className="sr-only">{ability.name}</span>}
             </span>

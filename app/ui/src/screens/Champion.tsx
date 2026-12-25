@@ -33,11 +33,20 @@ import { t } from "../i18n";
 import { championImage, championName, profileErrorText } from "../profile-format";
 import { isTransient, useRetry } from "../retry";
 import type { TabProps } from "../tabs";
+import Pic from "../components/Pic";
 
 type Load = { status: "loading" } | { status: "failed"; err: unknown } | { status: "ready"; data: TierListResponse; key: string };
 
 /** `undefined` : en cours ; `null` : aucune donnée, route absente ou serveur en erreur. */
 function useFetched<T>(run: (() => Promise<T>) | null, deps: readonly unknown[], peek?: () => T | undefined): T | null | undefined {
+  return useAnswer(run, deps, peek)[0];
+}
+
+/** Le serveur a répondu qu'il n'a rien : ce n'est pas une panne. */
+const isAbsent = (err: unknown) => err === undefined || err === "not_found";
+
+/** Comme `useFetched`, avec la raison de l'échec quand il n'y a rien à montrer. */
+function useAnswer<T>(run: (() => Promise<T>) | null, deps: readonly unknown[], peek?: () => T | undefined): [T | null | undefined, unknown] {
   const [value, setValue] = useState<{ key: string; data: T | null; err?: unknown }>();
   const key = JSON.stringify(deps);
   const current = value && value.key === key ? value : undefined;
@@ -57,8 +66,11 @@ function useFetched<T>(run: (() => Promise<T>) | null, deps: readonly unknown[],
     // `key` résume les entrées de `run`.
   }, [key, run === null, tick]);
   // En attendant (ou serveur injoignable) : la dernière réponse gardée.
-  if (run && (current === undefined || isTransient(current.err))) return peek?.() ?? current?.data;
-  return current?.data;
+  if (run && (current === undefined || isTransient(current.err))) {
+    const kept = peek?.() ?? current?.data;
+    return [kept, kept ? undefined : current?.err];
+  }
+  return [current?.data, current?.err];
 }
 
 /** Page d'un champion : identité, filtres, chiffres, build, duels, courbes et tableaux. */
@@ -101,16 +113,18 @@ export default function Champion({ state, catalog, championId, championRole, onN
   const asked = championRole && (mine.length === 0 || mine.some((e) => e.role === championRole)) ? championRole : null;
   const role: Role | null = (picked && picked.champion === championId ? picked.role : null) ?? asked ?? mine[0]?.role ?? null;
   const on = ready && role !== null ? championId : null;
-  const at = [championId, role, tier, max];
-  const stats = useFetched<ChampionStats>(on === null ? null : () => bridge.getChampionStats(on, role!, tier, max), at, () => bridge.peek?.("getChampionStats", on!, role!, tier, max));
+  // « Réessayer » relit tous les blocs de la fiche, pas seulement le build.
+  const [round, setRound] = useState(0);
+  const at = [championId, role, tier, max, round];
+  const [stats, statsErr] = useAnswer<ChampionStats>(on === null ? null : () => bridge.getChampionStats(on, role!, tier, max), at, () => bridge.peek?.("getChampionStats", on!, role!, tier, max));
   const details = useFetched<ChampionDetails>(on === null ? null : () => bridge.getChampionDetails(on, role, tier, max), at, () => bridge.peek?.("getChampionDetails", on!, role, tier, max));
-  const duels = useFetched<MatchupsResponse>(on === null ? null : () => bridge.getChampionMatchups(on, role, tier, max, true), at, () => bridge.peek?.("getChampionMatchups", on!, role, tier, max, true));
+  const [duels, duelsErr] = useAnswer<MatchupsResponse>(on === null ? null : () => bridge.getChampionMatchups(on, role, tier, max, true), at, () => bridge.peek?.("getChampionMatchups", on!, role, tier, max, true));
   const allies = useFetched<ChampionSynergies>(on === null ? null : () => bridge.getChampionSynergies(on, role, tier, max), at, () => bridge.peek?.("getChampionSynergies", on!, role, tier, max));
   const averages = useFetched<RankAverages>(on === null ? null : () => bridge.getChampionAverages(on, role!, tier, max), at, () => bridge.peek?.("getChampionAverages", on!, role!, tier, max));
   // Tous rôles et tous rangs : la liste ne dépend que du champion.
   const players = useFetched<ChampionPlayers | "old">(
     on === null ? null : () => bridge.getChampionPlayers(on, 5).catch((err: unknown) => (err === "not_found" ? "old" : Promise.reject(err))),
-    [championId],
+    [championId, round],
     () => bridge.peek?.("getChampionPlayers", on!, 5),
   );
   const kit = useFetched<Ability[]>(championId === null ? null : () => bridge.getChampionKit(championId), [championId]);
@@ -211,7 +225,7 @@ export default function Champion({ state, catalog, championId, championRole, onN
 
       <div className="fx">
       <div className="cp-id">
-        {img ? <img className="cp-portrait" src={img} alt="" /> : <span className="cp-portrait tl-noimg" aria-hidden="true" />}
+        <Pic className="cp-portrait" src={img} fallback={<span className="cp-portrait tl-noimg" aria-hidden="true" />} />
         <div>
           <h2>
             <em>{name}</em>
@@ -219,7 +233,7 @@ export default function Champion({ state, catalog, championId, championRole, onN
           <div className="cp-kit">
             {(kit ?? []).map((a) => (
               <button key={a.key} type="button" aria-label={`${a.key} : ${a.name}`} {...tip(`${a.name} \u00b7 ${a.description}`)}>
-                <img src={a.image} alt="" />
+                <Pic src={a.image} />
                 <span aria-hidden="true">{a.key}</span>
               </button>
             ))}
@@ -289,6 +303,15 @@ export default function Champion({ state, catalog, championId, championRole, onN
                     </p>
                   )}
                 </>
+              ) : !isAbsent(statsErr) ? (
+                <section className="cp-build" aria-label={t("champpage.build")}>
+                  <EmptyBox>
+                    <p role="alert">{statsErr === "unreachable" ? t("champpage.unreachable") : profileErrorText(statsErr)}</p>
+                    <button type="button" className="seg" onClick={() => setRound((n) => n + 1)}>
+                      {t("common.retry")}
+                    </button>
+                  </EmptyBox>
+                </section>
               ) : (
                 <section className="cp-build" aria-label={t("champpage.build")}>
                   <p className="muted" role="status">
@@ -297,7 +320,7 @@ export default function Champion({ state, catalog, championId, championRole, onN
                 </section>
               )}
 
-              <Matchups name={name} duels={duels} synergies={allies} catalog={catalog} onChampion={onChampion} role={role} />
+              <Matchups name={name} duels={duels} failed={!isAbsent(duelsErr)} synergies={allies} catalog={catalog} onChampion={onChampion} role={role} />
 
               {details && <Daily details={details} name={name} />}
 

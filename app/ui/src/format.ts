@@ -89,7 +89,7 @@ export function initials(name: string): string {
     .filter((w) => w && !SMALL_WORDS.has(w.toLowerCase()) && !/^[dl]$/i.test(w));
   return words
     .slice(0, 2)
-    .map((w) => w[0]!.toUpperCase())
+    .map((w) => [...w][0]!.toUpperCase())
     .join("");
 }
 
