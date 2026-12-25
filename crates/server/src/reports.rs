@@ -6,8 +6,10 @@ use std::fs::OpenOptions;
 use std::io::{self, Write};
 use std::path::{Path, PathBuf};
 use std::sync::Mutex;
+use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 use hpl_shared::Report;
+use tokio_util::sync::CancellationToken;
 
 #[derive(Debug, Clone, Copy)]
 pub struct ReportLimits {
@@ -29,6 +31,24 @@ impl Default for ReportLimits {
 }
 
 const HOUR_MS: u64 = 3_600_000;
+
+/// Purge les signalements périmés au démarrage puis chaque heure.
+pub async fn run_purge(dir: String, cancel: CancellationToken) {
+    let store = ReportStore::new(&dir, ReportLimits::default());
+    let mut every = tokio::time::interval(Duration::from_secs(3600));
+    loop {
+        tokio::select! {
+            _ = cancel.cancelled() => return,
+            _ = every.tick() => {}
+        }
+        let now = SystemTime::now()
+            .duration_since(UNIX_EPOCH)
+            .map_or(0, |d| d.as_millis() as u64);
+        if let Err(e) = store.purge(now) {
+            tracing::warn!("purge des signalements : {e}");
+        }
+    }
+}
 
 #[derive(Debug, thiserror::Error)]
 pub enum ReportError {
@@ -53,6 +73,18 @@ impl ReportStore {
             dir: (!dir.is_empty()).then(|| PathBuf::from(dir)),
             limits,
             recent: Mutex::default(),
+        }
+    }
+
+    /// Retire les signalements périmés sans attendre qu'un autre arrive.
+    pub fn purge(&self, now_ms: u64) -> io::Result<()> {
+        let Some(dir) = self.dir.as_deref() else {
+            return Ok(());
+        };
+        let _writes = self.recent.lock().unwrap_or_else(|e| e.into_inner());
+        match prune(dir, self.limits, now_ms) {
+            Err(e) if e.kind() == io::ErrorKind::NotFound => Ok(()),
+            done => done,
         }
     }
 
@@ -122,7 +154,10 @@ fn prune(dir: &Path, limits: ReportLimits, now_ms: u64) -> io::Result<()> {
     for (_, at, size, path) in reports {
         let old = now_ms.saturating_sub(at) > limits.keep_ms;
         if old || count > limits.files || total > limits.total_bytes {
-            std::fs::remove_file(path)?;
+            match std::fs::remove_file(path) {
+                Err(e) if e.kind() != io::ErrorKind::NotFound => return Err(e),
+                _ => {}
+            }
             count -= 1;
             total -= size;
         }
@@ -186,6 +221,25 @@ mod tests {
         };
         store(dir.path(), week).save(&report("c"), 9_000).unwrap();
         assert_eq!(names(dir.path()).len(), 2, "only the new one and autre.txt");
+    }
+
+    #[test]
+    fn old_reports_leave_without_waiting_for_a_new_one() {
+        let dir = tempfile::tempdir().unwrap();
+        let s = store(dir.path(), ReportLimits::default());
+        s.save(&report("a"), 1_000).unwrap();
+        let month = 30 * 24 * HOUR_MS;
+        s.purge(1_000 + month).unwrap();
+        assert_eq!(names(dir.path()).len(), 1);
+        s.purge(1_001 + month).unwrap();
+        assert!(names(dir.path()).is_empty());
+        // Nothing written yet, or reports turned off: nothing to do.
+        store(&dir.path().join("absent"), ReportLimits::default())
+            .purge(0)
+            .unwrap();
+        ReportStore::new("", ReportLimits::default())
+            .purge(0)
+            .unwrap();
     }
 
     #[test]

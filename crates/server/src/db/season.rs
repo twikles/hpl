@@ -330,7 +330,17 @@ impl Repo {
     pub fn season_fill(&self, m: &MatchSummary) -> Result<()> {
         let mut conn = self.lock();
         let tx = conn.transaction()?;
-        for p in &m.participants {
+        if super::summaries::is_custom(m.queue_id) {
+            tx.execute(
+                "DELETE FROM season_games WHERE match_id = ?1",
+                [&m.match_id],
+            )?;
+        }
+        for p in m
+            .participants
+            .iter()
+            .filter(|_| !super::summaries::is_custom(m.queue_id))
+        {
             fill(&tx, m, p)?;
         }
         tx.commit()?;

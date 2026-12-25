@@ -158,14 +158,11 @@ async fn deps_env(
         health: Default::default(),
         season,
         stats: Arc::new(StatsService::new(repo.clone(), ddragon.clone(), min_games)),
-        live: Arc::new(
-            LiveService::new(
-                RiotClient::new(&cfg, limiter.clone())
-                    .with_bases(server.uri(), server.uri())
-                    .with_priority(Priority::Interactive),
-            )
-            .with_repo(repo.clone()),
-        ),
+        live: Arc::new(LiveService::new(
+            RiotClient::new(&cfg, limiter.clone())
+                .with_bases(server.uri(), server.uri())
+                .with_priority(Priority::Interactive),
+        )),
         players: Arc::new(PlayerService::new(riot, repo.clone())),
         rotation: Arc::new(RotationService::new(
             RiotClient::new(&cfg, limiter.clone()).with_bases(server.uri(), server.uri()),
@@ -1126,26 +1123,19 @@ async fn live_route_maps_the_game_caches_it_and_hides_the_observer_key() {
     assert_eq!(st, StatusCode::OK);
 }
 
+/// Apps up to 0.79.0 still ask: "not in a game", and nothing asked to Riot.
 #[tokio::test]
-async fn loading_route_serves_the_screen_behind_the_key() {
+async fn loading_and_tags_routes_answer_nothing() {
     let server = MockServer::start().await;
-    let mut body = live_body();
-    body["gameQueueConfigId"] = serde_json::json!(0);
-    Mock::given(method("GET"))
-        .and(path("/lol/spectator/v5/active-games/by-summoner/puuid-0"))
-        .respond_with(ResponseTemplate::new(200).set_body_json(body))
-        .mount(&server)
-        .await;
     let app = app_on(&server, "26.10.1", &["s"], 10, |_| {}).await;
-    let (st, _) = get(&app, "/v1/live/puuid-0/loading", None).await;
-    assert_eq!(st, StatusCode::UNAUTHORIZED);
-    let (st, v) = get(&app, "/v1/live/puuid-0/loading", Some("s")).await;
-    assert_eq!(st, StatusCode::OK, "{v}");
-    assert_eq!(
-        (v["gameId"].as_u64(), v["custom"].as_bool()),
-        (Some(4242), Some(true))
-    );
-    assert_eq!(v["players"].as_array().unwrap().len(), 0);
+    for uri in ["/v1/live/puuid-0/loading", "/v1/live/puuid-0/tags"] {
+        let (st, _) = get(&app, uri, None).await;
+        assert_eq!(st, StatusCode::UNAUTHORIZED);
+        let (st, v) = get(&app, uri, Some("s")).await;
+        assert_eq!(st, StatusCode::NOT_FOUND, "{v}");
+        assert_eq!(v["error"], "not_in_game");
+    }
+    assert!(server.received_requests().await.unwrap().is_empty());
 }
 
 #[tokio::test]

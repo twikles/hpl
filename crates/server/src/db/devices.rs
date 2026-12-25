@@ -121,6 +121,27 @@ impl Repo {
         Ok(all)
     }
 
+    /// The one device whose hash starts with `code` (8 characters at least).
+    fn device_by_code(&self, code: &str) -> Result<Option<Device>> {
+        if code.len() < 8 || !code.bytes().all(|b| b.is_ascii_hexdigit()) {
+            return Ok(None);
+        }
+        let code = code.to_ascii_lowercase();
+        let mut found = self.devices()?;
+        found.retain(|d| d.hash.starts_with(&code));
+        Ok(if found.len() == 1 { found.pop() } else { None })
+    }
+
+    /// Removes the device of `code` for good: it starts over if it comes back.
+    pub fn delete_device(&self, code: &str) -> Result<Option<Device>> {
+        let Some(one) = self.device_by_code(code)? else {
+            return Ok(None);
+        };
+        self.lock()
+            .execute("DELETE FROM devices WHERE hash = ?1", [&one.hash])?;
+        Ok(Some(one))
+    }
+
     /// Sets the status of the one device whose hash starts with `code`;
     /// `admin` is kept when `None`, and lost by a revocation. `None` when no
     /// device, or more than one, has that code.
@@ -130,15 +151,7 @@ impl Repo {
         status: DeviceStatus,
         admin: Option<bool>,
     ) -> Result<Option<Device>> {
-        if code.len() < 8 || !code.bytes().all(|b| b.is_ascii_hexdigit()) {
-            return Ok(None);
-        }
-        let found: Vec<Device> = self
-            .devices()?
-            .into_iter()
-            .filter(|d| d.hash.starts_with(&code.to_ascii_lowercase()))
-            .collect();
-        let [one] = found.as_slice() else {
+        let Some(one) = self.device_by_code(code)? else {
             return Ok(None);
         };
         let admin = status == DeviceStatus::Approved && admin.unwrap_or(one.admin);

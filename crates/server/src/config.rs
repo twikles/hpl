@@ -44,7 +44,8 @@ pub struct Config {
     /// Collection of pro players' games (`PRO_BUILDS_ENABLED`, default true;
     /// never without the region's crawler).
     pub pro_builds_enabled: bool,
-    /// Also try the accounts whose tag is guessed (`PRO_CANDIDATES`).
+    /// Also try the accounts whose tag is guessed (`PRO_CANDIDATES`, off by
+    /// default).
     pub pro_candidates: bool,
     pub access_keys: Vec<String>,
     pub min_games: u32,
@@ -297,7 +298,7 @@ impl Config {
                 _ => return Err(ConfigError::Invalid("DEVICE_GATE")),
             },
             pro_builds_enabled: boolean(env, "PRO_BUILDS_ENABLED", true)?,
-            pro_candidates: boolean(env, "PRO_CANDIDATES", true)?,
+            pro_candidates: boolean(env, "PRO_CANDIDATES", false)?,
             riot_api_key,
             platform: text(env, "PLATFORM", "euw1"),
             regional: text(env, "REGIONAL", "europe"),
@@ -580,7 +581,10 @@ mod tests {
     #[test]
     fn pro_builds_and_guessed_accounts_can_be_turned_off() {
         let on = cfg(&[]);
-        assert!(on.pro_builds_enabled && on.pro_candidates);
+        assert!(on.pro_builds_enabled && !on.pro_candidates);
+        let listed = crate::pros::Roster::embedded(on.pro_candidates);
+        assert!(listed.accounts.iter().all(|a| !a.probable));
+        assert!(cfg(&[("PRO_CANDIDATES", "true")]).pro_candidates);
         let off = cfg(&[("PRO_BUILDS_ENABLED", "false"), ("PRO_CANDIDATES", "false")]);
         assert!(!off.pro_builds_enabled && !off.pro_candidates);
     }
