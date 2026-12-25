@@ -149,9 +149,9 @@ pub fn router_with(deps: AppDeps, korea: Option<AppDeps>) -> Router {
 /// Past this, a request is worth a line in the log.
 const SLOW: Duration = Duration::from_secs(1);
 
-/// Longest a request may take. The app gives up after 20 s, so nothing it
-/// still waits for is cut.
-const DEADLINE: Duration = Duration::from_secs(30);
+/// Longest a request may take. The app waits up to 45 s for a profile, so
+/// nothing it still waits for is cut.
+const DEADLINE: Duration = Duration::from_secs(50);
 
 async fn deadline(State(limit): State<Duration>, req: Request, next: Next) -> Response {
     tokio::time::timeout(limit, next.run(req))
