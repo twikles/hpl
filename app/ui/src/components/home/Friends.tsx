@@ -12,6 +12,7 @@ import { centeredOf } from "./dash/dash-data";
 import FriendRanking from "./FriendRanking";
 import { readSnapshot, shownPresence } from "./friends-data";
 import { useFriendsWatch } from "./useFriendsWatch";
+import Pic from "../Pic";
 
 /**
  * Props : le catalogue (images, noms) et les deux actions de `TabProps` pour
@@ -27,7 +28,7 @@ function Tile({ friend, game, catalog, onWatch }: { friend: Friend; game: LiveGa
   const elapsed = game.startedAtMs > 0 ? Math.max(0, Math.floor((Date.now() - game.startedAtMs) / 1000)) : 0;
   return (
     <li className="friend-tile">
-      {splash && <img src={splash} alt="" loading="lazy" />}
+      <Pic src={splash ?? undefined} loading="lazy" />
       <span className="friend-clock mono">{elapsed > 0 ? duration(elapsed) : t("friends.starting")}</span>
       <div className="friend-tile-text">
         <strong>{friend.riotId.gameName}</strong>

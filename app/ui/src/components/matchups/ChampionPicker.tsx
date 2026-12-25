@@ -48,7 +48,12 @@ export default function ChampionPicker({ title, catalog, exclude, onPick, onClos
           spellCheck={false}
           value={query}
           onChange={(e) => setQuery(e.target.value)}
-          onKeyDown={(e) => e.key.toLowerCase() === PICKER_KEY.first && needle && list[0] && onPick(list[0].id)}
+          onKeyDown={(e) => {
+            if (e.key.toLowerCase() !== PICKER_KEY.first || !needle || !list[0]) return;
+            // Le focus revient à la case : sans cela, la même touche la rouvrirait.
+            e.preventDefault();
+            onPick(list[0].id);
+          }}
         />
         {list.length === 0 ? (
           <p className="muted" role="status">

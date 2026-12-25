@@ -1,4 +1,4 @@
-import { render, screen, within } from "@testing-library/react";
+import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it } from "vitest";
 import App from "../App";
@@ -43,6 +43,14 @@ describe("Comparateur de champions", () => {
     await pick("A", "Ahri");
     expect(bridge.getChampionAverages).not.toHaveBeenCalled();
     expect(screen.getByText("Choisis deux champions pour les comparer.")).toBeInTheDocument();
+  });
+
+  it("Entrée choisit le premier champion et ferme la liste, sans la rouvrir", async () => {
+    await open();
+    await userEvent.click(screen.getByRole("button", { name: /^Champion A :/ }));
+    await userEvent.type(screen.getByRole("searchbox", { name: "Rechercher un champion" }), "ahri{Enter}");
+    expect(screen.getByRole("button", { name: "Champion A : Ahri" })).toHaveFocus();
+    await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
   });
 
   it("met les chiffres des deux champions côte à côte, avec leur échantillon", async () => {

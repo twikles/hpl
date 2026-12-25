@@ -181,14 +181,14 @@ describe("Pro builds", () => {
     expect(screen.queryByRole("list", { name: "Parties de pros" })).toBeNull();
   });
 
-  it.each(["not_found", "server"])("%s : serveur trop ancien, sans bouton réessayer", async (err) => {
-    show((b) => b.getProBuilds.mockRejectedValue(err));
+  it("not_found : serveur trop ancien, sans bouton réessayer", async () => {
+    show((b) => b.getProBuilds.mockRejectedValue("not_found"));
     await screen.findByText(/Serveur trop ancien/);
     expect(screen.queryByRole("button", { name: "Réessayer" })).toBeNull();
   });
 
-  it("autre erreur : message et nouvel essai", async () => {
-    const { bridge } = show((b) => b.getProBuilds.mockRejectedValueOnce("unreachable"));
+  it.each(["unreachable", "server"])("%s : message et nouvel essai", async (err) => {
+    const { bridge } = show((b) => b.getProBuilds.mockRejectedValueOnce(err));
     await userEvent.click(await screen.findByRole("button", { name: "Réessayer" }));
     await screen.findByText("Exemple Un");
     expect(bridge.getProBuilds).toHaveBeenCalledTimes(2);
