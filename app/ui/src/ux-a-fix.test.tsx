@@ -109,7 +109,10 @@ describe("fenêtres", () => {
 
   it("premier lancement : Échap ferme même quand le focus est retombé sur la page", async () => {
     app(fakeBridge(idle(), sampleSettings({ onboardingDone: false })));
-    await screen.findByRole("dialog", { name: /Bienvenue/ });
+    const dialog = await screen.findByRole("dialog", { name: /Bienvenue/ });
+    // La fenêtre prend le focus dans un effet, comme l'écoute d'Échap : sans
+    // l'attendre, la touche part parfois avant.
+    await waitFor(() => expect(dialog).toContainElement(document.activeElement as HTMLElement));
     act(() => (document.activeElement as HTMLElement).blur());
     fireEvent.keyDown(document.body, { key: "Escape" });
     await waitFor(() => expect(screen.queryByRole("dialog", { name: /Bienvenue/ })).toBeNull());
