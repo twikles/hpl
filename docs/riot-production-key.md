@@ -17,7 +17,9 @@ HPL
 ## Product description
 
 HPL is a free League of Legends companion for Windows: a desktop app and the server it talks to. It is
-a public product, available to any player; it shows data for the EUW and KR regions.
+meant to be a public product, available to any player; until Riot Games approves it, access is by
+invitation only (the server refuses requests without an access key). It shows data for the EUW and KR
+regions.
 
 ## Features
 
@@ -25,7 +27,11 @@ a public product, available to any player; it shows data for the EUW and KR regi
   match detail and timeline, champion statistics, champion mastery, season statistics, and
   "players you already met" in a finished game.
 - Scoreboard of a finished game: the current rank of its participants, and a per-game performance
-  score computed from that game's figures only. It is not a rating of the player.
+  score (0 to 100) computed from that game's figures only, with an MVP mark for the best score of the
+  winning team and an ACE mark for the best of the losing team. No placement from 1 to 10 is shown.
+  It is not a rating of the player.
+- Post-game review of your own game: timeline moments, comparison with your lane opponent and with
+  your own average, and one goal for the next game.
 - Champion data computed from matches collected through the API: tier lists, builds, runes,
   counters, matchups, synergies, duos, ban suggestions, patch changes, ARAM and Flex figures,
   free champion rotation, apex leaderboards and the Master-and-above players of a champion.
@@ -35,12 +41,39 @@ a public product, available to any player; it shows data for the EUW and KR regi
   other players of a running game.
 - Followed friends (list kept on the player's PC) and whether they are in a game; personal notes,
   also kept on the PC.
-- Champion select: statistics for your own pick and ban; on request, or automatically if the player
-  turns auto-import on (off by default), import of rune page, summoner spells and item set.
+- Champion select: statistics for your own pick and ban, counter-picks and ban suggestions.
+- Champion select, draft estimate: for each team, the average win rate of the champions already
+  picked, and a chart of their early, mid and late game win rates and damage dealt and taken. It
+  compares champions only (no player data) and is labelled as an estimate, not a chance of winning.
 - Optional in-game overlay (off by default): the build and skill order known before the game. It is
   a separate window; it shows nothing computed from the running game.
 - Optional recording of your own games (off by default), stored on your PC only.
 - End-of-game recap of your own game, and notifications (match found, import done).
+
+## Import into the League client
+
+On request, or automatically if the player turns auto-import on (off by default), for the champion
+picked: rune page, summoner spells and item set. Each of the three can be switched off.
+
+- Runes: HPL writes only to its own page (its name starts with `HPL · `). It rewrites that page or,
+  if there is none, creates one in a free slot. With no free slot it writes nothing and says so. It
+  never replaces or deletes a page of the player.
+- Item set: HPL adds or replaces its own `HPL · ` set and keeps the player's sets.
+- Summoner spells: the two spells of the champion select are set, Flash on the key the player chose.
+
+## Images
+
+The app ships Riot's ranked tier emblems and position icons, to show a rank or a lane. Champion, item,
+rune and spell images come from Data Dragon; skin and ward images are read from the player's own
+League client. The product does not use Riot or League of Legends logos as its own.
+
+## App note: static list of professional players
+
+> The pro builds screen relies on a static list of professional players shipped with the server: player
+> name, team, role, region and Riot ID, taken from Leaguepedia (lol.fandom.com) on 2026-12-23, licensed
+> CC BY-SA 3.0 and credited in the app. Only this list comes from Leaguepedia: every match, build and
+> statistic shown comes from the Riot Games API. If Riot Games does not accept this list, we will remove
+> it and the feature that depends on it.
 
 ## Riot APIs used (server side)
 
