@@ -1,14 +1,14 @@
-# Demande de clé de production Riot
+# Riot production key application
 
-Portail : https://developer.riotgames.com → « Register Product » → « Production Key ».
-C'est toi qui la déposes. Les textes ci-dessous sont en anglais, à copier.
+Portal: https://developer.riotgames.com, "Register Product", then "Production Key". The owner of the
+product submits it. The sections below are ready to copy.
 
-## Avant de déposer
+## Before submitting
 
-- Une page web publique qui présente HPL, avec les deux textes ci-dessous (conditions, confidentialité). Elle reste à mettre en ligne.
-- Des captures de l'application.
-- Le fichier de vérification `riot.txt` que le portail demande de placer sur le site.
-- Riot peut refuser un produit privé ou demander des changements ; la réponse peut prendre des semaines.
+- Publish the website (folder `site/`) on its own domain and replace `{{SITE_URL}}` and
+  `{{CONTACT_EMAIL}}` here and on the site.
+- Put the `riot.txt` verification file requested by the portal on the site.
+- Attach screenshots of the application.
 
 ## Product name
 
@@ -16,22 +16,135 @@ HPL
 
 ## Product description
 
-HPL is a free Windows companion app for League of Legends, currently used by a small group of friends on EUW. It shows match history, champion statistics, tier lists and builds computed from matches collected through the official Riot API, and, during champion select, can import runes, summoner spells and item sets through the local League Client API when the player asks for it or enables auto-import.
+HPL is a free League of Legends companion for Windows: a desktop app and the server it talks to. It is
+a public product, available to any player; it shows data for the EUW and KR regions.
 
-## APIs used
+## Features
 
-account-v1, summoner-v4, league-v4, match-v5, champion-mastery-v4, champion-v3 (rotation), spectator-v5, Data Dragon, and local League Client endpoints (champion select, collection, rune pages, item sets).
+- Player profiles: rank, LP history (recorded from the moment a profile is viewed), match history,
+  match detail and timeline, champion statistics, champion mastery, season statistics, and
+  "players you already met" in a finished game.
+- Scoreboard of a finished game: the current rank of its participants, and a per-game performance
+  score computed from that game's figures only. It is not a rating of the player.
+- Champion data computed from matches collected through the API: tier lists, builds, runes,
+  counters, matchups, synergies, duos, ban suggestions, patch changes, ARAM and Flex figures,
+  free champion rotation, apex leaderboards and the Master-and-above players of a champion.
+- Pro builds: recent ranked games of professional players listed by Leaguepedia.
+- Current game (Spectator-V5): champions, visible Riot IDs, summoner spells, runes, bans and
+  probable lanes, with builds for your own champion. No rank, mastery, statistic or tag about the
+  other players of a running game.
+- Followed friends (list kept on the player's PC) and whether they are in a game; personal notes,
+  also kept on the PC.
+- Champion select: statistics for your own pick and ban; on request, or automatically if the player
+  turns auto-import on (off by default), import of rune page, summoner spells and item set.
+- Optional in-game overlay (off by default): the build and skill order known before the game. It is
+  a separate window; it shows nothing computed from the running game.
+- Optional recording of your own games (off by default), stored on your PC only.
+- End-of-game recap of your own game, and notifications (match found, import done).
 
-(À vérifier contre `crates/server/src/riot` avant l'envoi.)
+## Riot APIs used (server side)
+
+| API | Use |
+|---|---|
+| account-v1 | Riot ID to PUUID and back |
+| summoner-v4 | Level and profile icon |
+| league-v4 | Ranked entries of a player; Challenger, Grandmaster and Master lists |
+| league-exp-v4 | Players of the ranked tiers, to pick the matches to collect |
+| match-v5 | Match lists, matches and timelines |
+| champion-mastery-v4 | Champion mastery of a player |
+| champion-v3 | Free champion rotation |
+| spectator-v5 | Current game |
+
+Also: Data Dragon (names and images).
+
+## Live Client Data API (on the player's PC)
+
+Only `gamestats` (game mode and clock), `activeplayername` and `playerlist`. From the player list,
+only the player's own champion and lane are kept.
+
+## League Client API (on the player's PC)
+
+Read:
+
+- `GET /lol-summoner/v1/current-summoner`
+- `GET /lol-champ-select/v1/session` and its event `OnJsonApiEvent_lol-champ-select_v1_session`
+- `GET /lol-champ-select/v1/pickable-champion-ids`
+- `GET /lol-gameflow/v1/gameflow-phase` and its event
+  `OnJsonApiEvent_lol-gameflow_v1_gameflow-phase`
+- `GET /lol-gameflow/v1/session`
+- `GET /lol-end-of-game/v1/eog-stats-block`
+- `GET /lol-ranked/v1/current-ranked-stats`
+- `GET /lol-champion-mastery/v1/local-player/champion-mastery`
+- `GET /lol-champions/v1/inventories/{summonerId}/champions-minimal`
+- `GET /lol-champions/v1/inventories/{summonerId}/skins-minimal`
+- `GET /lol-collections/v1/inventories/{summonerId}/ward-skins`
+- `GET /lol-catalog/v1/items/CHAMPION_SKIN`
+- `GET /lol-game-data/assets/...` (skin data, skin lines and their images)
+- `GET /lol-game-settings/v1/game-settings` (to warn that exclusive full screen hides the overlay)
+- `GET /lol-item-sets/v1/item-sets/{summonerId}/sets`
+- `GET /lol-perks/v1/inventory`
+- `GET /lol-perks/v1/pages`
+
+Write (import of runes, spells and item sets only):
+
+- `POST /lol-perks/v1/pages`
+- `PUT /lol-perks/v1/pages/{id}`
+- `DELETE /lol-perks/v1/pages/{id}` (only a page created by HPL)
+- `PUT /lol-perks/v1/currentpage`
+- `PATCH /lol-champ-select/v1/session/my-selection` (summoner spells)
+- `PUT /lol-item-sets/v1/item-sets/{summonerId}/sets`
+
+HPL never accepts a ready check, picks, bans or plays for the player.
 
 ## Policy statement
 
-The app never reads game memory, never automates gameplay, never reveals hidden or anonymised players during champion select, and never calculates an MMR or ELO score of its own. The API key stays on the server and is never shipped to clients. Rate limits are enforced server-side.
+- HPL never reveals hidden players, at any time: it does not show, guess or look up the identity of
+  a player whose name is hidden, in champion select or in game. From champion select it keeps only
+  champion ids and positions of the other players. Finished games are shown as Match-V5 returns them.
+- It never reads game memory, injects into the game or automates gameplay.
+- It computes no MMR or ELO and no alternative ranking of players.
+- Custom games of the match history are neither stored nor served.
+- The API key stays on the server and is never shipped to the app. Riot rate limits are enforced on
+  the server, including `Retry-After`.
+- A player can have their data erased. It is then never stored again.
 
-## Privacy policy
+## Data sources and attribution
 
-HPL stores, on its own server, match data returned by the Riot API (PUUIDs, Riot IDs, match statistics, ranks) for at most one year, in order to compute statistics. On the player's computer it stores settings, linked accounts, personal notes and followed players. No data is sold or shared with third parties. No advertising, no tracking. A player can ask for the removal of their data at: <adresse de contact à remplir>.
+- Riot Games API and Data Dragon.
+- League Client API and Live Client Data API, on the player's own PC.
+- Leaguepedia (lol.fandom.com), CC BY-SA 3.0: professional players' names, teams, roles, regions and
+  Riot IDs. The app credits it on the pro builds screen. Accounts whose Riot ID is only guessed are
+  disabled by default.
 
-## Terms of use
+## Data retention
 
-HPL is provided free of charge, without warranty. Access may be withdrawn at any time. HPL is not endorsed by Riot Games and does not reflect the views or opinions of Riot Games or anyone officially involved in producing or managing Riot Games properties. Riot Games and all associated properties are trademarks or registered trademarks of Riot Games, Inc.
+Server defaults.
+
+| Data | Kept |
+|---|---|
+| Match summaries and timelines | 365 days from the date of the game |
+| Builds and match figures (with match ids) | Current and previous patch; totals without a player id longer |
+| Games of Master-and-above players (with PUUID) | Current and previous patch |
+| LP history and recently viewed players | 365 days after the last view |
+| Season statistics | 180 days without a request (1 day if never read), or until a new season |
+| Crawl queue (PUUID, rank tier) | 14 days after the player is no longer listed |
+| Leaderboard entries and names | Replaced at each refresh; names removed about 7 days after leaving the lists |
+| Professional players' games | 30 days |
+| Devices (only if device approval is enabled) | 365 days without being seen |
+| Error and problem reports | 30 days (cleaned every hour) |
+| Database backups | 7 daily copies; all deleted when a player is erased |
+| Erasure list (PUUID, date) | No limit |
+| Memory caches | From 20 seconds (current game) to 30 minutes (champion mastery); champion rotation 24 hours |
+
+The 365-day purges first run about 30 minutes after the server starts, then daily. Purges of
+collected game data and leaderboard names run only while collection is enabled.
+
+## Privacy policy, terms of use and contact
+
+- Privacy policy: {{SITE_URL}}/privacy.html
+- Terms of use: {{SITE_URL}}/terms.html
+- Contact, including erasure requests: {{CONTACT_EMAIL}}
+
+HPL isn't endorsed by Riot Games and doesn't reflect the views or opinions of Riot Games or anyone
+officially involved in producing or managing Riot Games properties. Riot Games, and all associated
+properties are trademarks or registered trademarks of Riot Games, Inc.
