@@ -120,6 +120,7 @@ impl<R: RotationApi> RotationService<R> {
                         Ok(old)
                     }
                     None => {
+                        tracing::warn!("rotation gratuite : {}", crate::error_chain(&e));
                         s.failed_at = Some(Instant::now());
                         Err(e)
                     }
