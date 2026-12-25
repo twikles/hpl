@@ -105,12 +105,17 @@ function overlayPreview(s: SettingsT, catalog: Catalog | null): OverlayState {
     Object.entries(icons ?? {})
       .slice(0, n)
       .map(([id, icon]) => ({ id: Number(id), name: names?.[Number(id)] ?? "", icon, gold: 0 }));
-  const items = pick(catalog?.itemIcons, catalog?.itemNames, 4);
+  const items = pick(catalog?.itemIcons, catalog?.itemNames, 8);
+  // Le catalogue peut être plus court que l'exemple : on tourne dessus.
+  const some = (from: number, n: number) => (items.length ? Array.from({ length: n }, (_, i) => items[(from + i) % items.length]!) : []);
   return {
     championName: "",
-    start: items.slice(0, 1),
-    build: items.slice(1),
-    ...(s.overlayDetails && { spells: pick(catalog?.spellIcons, catalog?.spellNames, 2), runes: pick(catalog?.runeIcons, catalog?.runeNames, 6), skillOrder: ["Q", "E", "W"], skillPath: ["Q", "W", "E", "Q", "Q", "R", "Q", "E", "Q", "E", "R"] }),
+    start: some(0, 2),
+    boots: some(2, 1)[0],
+    build: some(3, 3),
+    late: some(6, 2),
+    skillOrder: [{ key: "Q" }, { key: "W" }, { key: "E" }],
+    skillPath: ["Q", "E", "W", "Q", "Q", "R", "Q", "W", "Q", "W", "R"],
     solid: s.overlaySolid,
     opacity: s.overlayOpacity,
   };
@@ -406,7 +411,7 @@ export default function Settings({ state, catalog = null, settingsTarget = null,
     }
     apply({ myRiotId });
   };
-  const toggle = (key: "launchAtStartup" | "closeToTray" | "notifications" | "autoImport" | "overlayEnabled" | "overlayGoldEnabled" | "loadingScreenEnabled" | "hardwareAcceleration" | "notifyReadyCheck" | "notifyImportDone" | "notifyImportFailed" | "recordingEnabled" | "focusOnSelect" | "focusBackToLeague" | "hideHovers" | "alwaysMatchup" | "overlayDetails" | "overlaySolid" | "recordingClipsOnly" | "sendErrors", id: string, label: string, help: string): RowDef => ({
+  const toggle = (key: "launchAtStartup" | "closeToTray" | "notifications" | "autoImport" | "overlayEnabled" | "overlayGoldEnabled" | "loadingScreenEnabled" | "hardwareAcceleration" | "notifyReadyCheck" | "notifyImportDone" | "notifyImportFailed" | "recordingEnabled" | "focusOnSelect" | "focusBackToLeague" | "hideHovers" | "alwaysMatchup" | "overlaySolid" | "recordingClipsOnly" | "sendErrors", id: string, label: string, help: string): RowDef => ({
     key,
     label,
     help,
@@ -549,7 +554,6 @@ export default function Settings({ state, catalog = null, settingsTarget = null,
     ],
     overlay: [
       toggle("overlayEnabled", "overlay", t("settings.overlay"), t("settings.overlayHelp")),
-      { ...toggle("overlayDetails", "overlay-details", t("settings.overlayDetails"), t("settings.overlayDetailsHelp")), off: !saved.overlayEnabled },
       toggle("overlayGoldEnabled", "overlay-gold", t("settings.overlayGold"), t("settings.overlayGoldHelp")),
       { key: "overlayPosition", label: t("settings.overlayPosition"), help: t("settings.overlayPositionHelp"), ...overlayMove, off: !overlayOn },
       toggle("loadingScreenEnabled", "loading-screen", t("settings.loadingScreen"), t("settings.loadingScreenHelp")),

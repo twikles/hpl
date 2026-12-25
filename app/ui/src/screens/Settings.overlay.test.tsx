@@ -102,9 +102,9 @@ describe("déplacement de l'overlay", () => {
 });
 
 describe("overlay : contenu, style et aperçu", () => {
-  it("panneau détaillé et fond opaque sont désactivés par défaut et s'enregistrent ; un aperçu est montré", async () => {
+  it("le fond opaque est désactivé par défaut et s'enregistre ; un aperçu est montré", async () => {
     const bridge = await open();
-    for (const [name, key] of [["Runes, sorts et compétences dans l'overlay", "overlayDetails"], ["Fond opaque de l'overlay", "overlaySolid"]] as const) {
+    for (const [name, key] of [["Fond opaque de l'overlay", "overlaySolid"]] as const) {
       expect(toggle(name).checked).toBe(false);
       fireEvent.click(toggle(name));
       await waitFor(() => expect(bridge.setSettings).toHaveBeenLastCalledWith(expect.objectContaining({ [key]: true })));

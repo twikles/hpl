@@ -3,6 +3,7 @@ import { invoke } from "@tauri-apps/api/core";
 import { subscribe } from "../bridge/core";
 import GameIcon from "../components/GameIcon";
 import type { Skill } from "../generated/Skill";
+import type { OverlaySkill } from "../generated/OverlaySkill";
 import type { OverlayItem } from "../generated/OverlayItem";
 import type { OverlayMatchup } from "../generated/OverlayMatchup";
 import type { OverlayState } from "../generated/OverlayState";
@@ -44,27 +45,49 @@ function Gold({ matchups }: { matchups: OverlayMatchup[] }) {
   );
 }
 
-/** Runes et sorts, en rangée d'icônes. */
-function Row({ label, items }: { label: string; items: OverlayItem[] }) {
+/** Le build dans l'ordre d'achat : départ, puis bottes, cœur, 4e et 5e. */
+function Build({ state }: { state: OverlayState }) {
+  const { start, boots, build, late = [] } = state;
+  const next: OverlayItem[] = (boots ? [boots] : []).concat(build, late);
+  const row = (label: string, items: OverlayItem[], className: string) =>
+    items.length > 0 && (
+      <section aria-label={label}>
+        <ul className={`ov-items ${className}`}>
+          {items.map((i, n) => (
+            <Tile key={n} item={i} />
+          ))}
+        </ul>
+      </section>
+    );
   return (
-    <section aria-label={label}>
-      <ul className="ov-items">
-        {items.map((i, n) => (
-          <Tile key={n} item={i} />
-        ))}
-      </ul>
-    </section>
+    <div className="ov-buy">
+      {row(t("overlay.start"), start, "ov-start")}
+      {row(t("overlay.build"), next, "ov-next")}
+    </div>
   );
 }
 
-function Skills({ order, path }: { order: Skill[]; path: Skill[] }) {
+/** Le parcours connu s'arrête au niveau 11 : aucun niveau n'est inventé. */
+const LEVELS = 11;
+
+/** L'ordre à monter en icônes, puis une lettre par niveau, que le joueur lit lui-même. */
+function Skills({ order, path }: { order: OverlaySkill[]; path: Skill[] }) {
   return (
-    <section aria-label={t("overlay.skills")}>
-      <p className="ov-order">{order.join(" > ")}</p>
+    <section aria-label={t("overlay.skills")} className="ov-skills">
+      <ol className="ov-order">
+        {order.map(({ key, icon }) => (
+          <li key={key}>
+            {icon && <GameIcon src={icon} className="ov-icon" fallback={null} />}
+            <b>{key}</b>
+          </li>
+        ))}
+      </ol>
       {path.length > 0 && (
         <ol className="ov-path">
-          {path.map((s, n) => (
-            <li key={n}>{s}</li>
+          {path.slice(0, LEVELS).map((key, n) => (
+            <li key={n} className={key === "R" ? "ov-ult" : undefined}>
+              {key}
+            </li>
           ))}
         </ol>
       )}
@@ -79,22 +102,14 @@ function background(state: OverlayState): React.CSSProperties | undefined {
 }
 
 export function OverlayPanel({ state }: { state: OverlayState }) {
-  const build = [...state.start, ...state.build];
+  const empty = state.start.length + state.build.length === 0 && !state.boots;
   const drag = () => {
     if (state.unlocked) invoke("drag_overlay").catch((err: unknown) => console.error("drag_overlay", err));
   };
   return (
     <main className={["ov", state.solid && "ov-solid", state.unlocked && "ov-unlocked"].filter(Boolean).join(" ")} style={background(state)} onMouseDown={drag}>
       {state.unlocked && <p className="ov-note">{t("overlay.unlocked")}</p>}
-      {state.buildHidden ? null : build.length > 0 ? (
-        <section aria-label={t("overlay.build")}>
-          <ul className="ov-items">{build.map((i, n) => <Tile key={n} item={i} />)}</ul>
-        </section>
-      ) : (
-        <p className="muted">{t("overlay.noBuild")}</p>
-      )}
-      {state.spells && state.spells.length > 0 && <Row label={t("overlay.spells")} items={state.spells} />}
-      {state.runes && state.runes.length > 0 && <Row label={t("overlay.runes")} items={state.runes} />}
+      {state.buildHidden ? null : empty ? <p className="muted">{t("overlay.noBuild")}</p> : <Build state={state} />}
       {state.skillOrder && state.skillOrder.length > 0 && <Skills order={state.skillOrder} path={state.skillPath ?? []} />}
       {state.matchups && state.matchups.length > 0 && <Gold matchups={state.matchups} />}
     </main>
