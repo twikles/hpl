@@ -3463,3 +3463,43 @@ async fn duos_of_a_thin_new_patch_come_from_the_one_before() {
         assert_eq!(only["pairs"].as_array().unwrap().len(), 1);
     }
 }
+
+/// A body that never ends must not keep one of the few keyless turns.
+#[tokio::test]
+async fn stalled_bodies_are_cut_and_free_the_keyless_turns() {
+    let (_, app, _) = open_app(&[]).await;
+    tokio::time::pause();
+    let stalled: Vec<_> = (0..16)
+        .map(|_| {
+            let body = Body::from_stream(futures_util::stream::pending::<
+                Result<Vec<u8>, std::io::Error>,
+            >());
+            let req = Request::builder()
+                .method("POST")
+                .uri("/v1/reports")
+                .header("content-type", "application/json")
+                .body(body)
+                .unwrap();
+            tokio::spawn(app.clone().oneshot(req))
+        })
+        .collect();
+    for call in stalled {
+        let answered = tokio::time::timeout(std::time::Duration::from_secs(120), call).await;
+        let res = answered.expect("cut").unwrap().unwrap();
+        assert_eq!(res.status(), StatusCode::SERVICE_UNAVAILABLE);
+    }
+    tokio::time::resume();
+    assert_eq!(get(&app, "/v1/meta", None).await.0, StatusCode::OK);
+}
+
+#[tokio::test]
+async fn a_new_patch_does_not_pick_the_role_from_a_few_games() {
+    let app = app_with("26.10.1", &[], 10, |r| {
+        seed(r, "26.10", 103, Role::Top, 1);
+        seed(r, "26.9", 103, Role::Mid, 12);
+    })
+    .await;
+    let (st, v) = get(&app, "/v1/stats/103", None).await;
+    assert_eq!(st, StatusCode::OK);
+    assert_eq!((&v["role"], &v["patch"]), (&json!("mid"), &json!("26.9")));
+}
