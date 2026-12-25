@@ -35,7 +35,7 @@ Chaque case a été vérifiée dans le code. Le détail et les preuves sont dans
 - [x] Historique des parties + détail des 10 joueurs (KDA, CS, or, dégâts, objets, sorts, clé de voûte)
 - [x] Courbe de LP (relevé à chaque profil consulté + toutes les 30 min pour les joueurs vus depuis 7 jours)
 - [x] Profils des amis (recherche par Riot ID)
-- [x] Limiteur Riot partagé : 30 % de chaque fenêtre réservés aux requêtes joueur
+- [x] Limiteur Riot partagé : 15 % de chaque fenêtre réservés aux requêtes joueur
 
 ## Faits vérifiés dans le code (base de toute estimation)
 
