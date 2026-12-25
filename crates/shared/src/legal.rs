@@ -3,7 +3,7 @@
 
 /// Sans `/` final. Vide tant que l'adresse n'est pas fixée : l'application ne
 /// montre alors aucun des deux liens.
-pub const LEGAL_SITE: &str = "";
+pub const LEGAL_SITE: &str = "https://twikles.github.io/hpl";
 
 /// `page` : `terms` ou `privacy`. `None` sans adresse.
 pub fn legal_url(page: &str) -> Option<String> {
