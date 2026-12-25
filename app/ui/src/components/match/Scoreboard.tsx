@@ -8,7 +8,6 @@ import { t, type TKey } from "../../i18n";
 import { championImage, championName, kdaRatio, thousands } from "../../profile-format";
 import { RankSlot, type SlotRank } from "./Ranks";
 import GameIcon from "../GameIcon";
-import { ordinal } from "../profile/score-format";
 import { killParticipation, sideTotals, type OpenMatch } from "./match-data";
 import { champOf, ChampFace, Items, nameOfPlayer, ScoreRing, SpellsRunes } from "./parts";
 
@@ -50,15 +49,6 @@ function Side({ team, open, catalog, onPlayer, rankOf }: Props & { team: number 
     const mine = p.puuid === puuid;
     return (
       <tr key={p.puuid} className={mine ? "me" : undefined}>
-        {scored && (
-          <td className="gd-place">
-            {score?.badge ? (
-              <span className={`score-badge ${score.badge}`}>{t(score.badge === "mvp" ? "score.mvp" : "score.ace")}</span>
-            ) : score ? (
-              <span className="muted">{ordinal(score.rank)}</span>
-            ) : null}
-          </td>
-        )}
         <th scope="row">
           <span className="gd-player">
             <ChampFace p={p} catalog={catalog} size={38} level />
@@ -77,6 +67,7 @@ function Side({ team, open, catalog, onPlayer, rankOf }: Props & { team: number 
                 <span className="gd-name">{nameOfPlayer(p, catalog)}</span>
               )}
               {mine && <span className="gd-you">{t("game.you")}</span>}
+              {score?.badge && <span className={`score-badge ${score.badge}`}>{t(score.badge === "mvp" ? "score.mvp" : "score.ace")}</span>}
               <small className="gd-under">
                 <span>{champOf(p, catalog)}</span>
                 {p.tagLine && <span>#{p.tagLine}</span>}
@@ -151,7 +142,6 @@ function Side({ team, open, catalog, onPlayer, rankOf }: Props & { team: number 
         <caption className="sr-only">{title}</caption>
         {/* L'en-tête n'est que lu : les largeurs des colonnes sont posées ici. */}
         <colgroup>
-          {scored && <col className="c-place" />}
           <col />
           <col className="c-items" />
           <col className="c-kda" />
@@ -161,7 +151,6 @@ function Side({ team, open, catalog, onPlayer, rankOf }: Props & { team: number 
         </colgroup>
         <thead className="sr-only">
           <tr>
-            {scored && <th scope="col">{t("game.col.place")}</th>}
             <th scope="col">{t("match.player")}</th>
             <th scope="col">{t("match.items")}</th>
             <th scope="col">{t("game.col.kdaKp")}</th>

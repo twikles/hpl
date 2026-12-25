@@ -164,9 +164,6 @@ function ScoreCard({ load, onRetry }: { load: Score; onRetry(): void }) {
         {load.status === "ready" && (
           <p className="recap-score-value">
             <ScoreChip score={load.score} />
-            <span className="muted">
-              {load.score.rank === 1 ? t("recap.scoreRankFirst") : t("recap.scoreRank", { rank: load.score.rank })}
-            </span>
           </p>
         )}
         {load.status === "missing" && <p className="muted">{t("recap.scoreMissing")}</p>}
