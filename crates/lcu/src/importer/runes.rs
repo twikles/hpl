@@ -90,7 +90,7 @@ pub async fn import_runes(lcu: &LcuClient, title: &str, page: &RunePage) -> Resu
 
     // 1. Our own page is rewritten in place. Deleting it first and counting
     //    again is not reliable: the client may still list the deleted page,
-    //    and the player's current page would then be overwritten.
+    //    and no slot would then look free.
     let ours: Vec<&Value> = pages
         .iter()
         .filter(|p| is_ours(p) && flag(p, "isEditable") && flag(p, "isDeletable"))
@@ -112,34 +112,12 @@ pub async fn import_runes(lcu: &LcuClient, title: &str, page: &RunePage) -> Resu
         return Ok(());
     }
 
-    // 2. Create ours in a free slot.
-    if has_free_slot(lcu, &pages).await? {
-        lcu.send(Method::POST, "/lol-perks/v1/pages", Some(&body))
-            .await?;
-        return Ok(());
+    // 2. Create ours in a free slot. Without one, nothing is written: a page
+    // of the player is never replaced nor deleted.
+    if !has_free_slot(lcu, &pages).await? {
+        return Err(LcuError::Import("no free rune page slot".into()));
     }
-
-    // 3. No free slot: one of the player's pages is replaced (the owner's
-    // choice, rather than a failed import). The current one if possible, else
-    // the one left untouched the longest. Replaced in place (PUT, same id):
-    // a failure leaves it as it was, nothing is deleted first.
-    let replaceable = || {
-        pages
-            .iter()
-            .filter(|p| flag(p, "isEditable") && flag(p, "isDeletable") && id_of(p).is_some())
-    };
-    let target = replaceable()
-        .find(|p| flag(p, "current"))
-        .or_else(|| replaceable().find(|p| flag(p, "isActive")))
-        .or_else(|| replaceable().min_by_key(|p| p.get("lastModified").and_then(Value::as_u64)));
-    let Some(target) = target else {
-        return Err(LcuError::Import(
-            "no free rune page slot and no page can be replaced".into(),
-        ));
-    };
-    let id = put_page(lcu, target, &body).await?;
-    if !flag(target, "current") {
-        select_page(lcu, id).await;
-    }
+    lcu.send(Method::POST, "/lol-perks/v1/pages", Some(&body))
+        .await?;
     Ok(())
 }

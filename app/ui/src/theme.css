@@ -1765,7 +1765,6 @@ img.role-pos { width: 16px; height: 16px; flex: none; filter: grayscale(1) brigh
 .gd-side table { width: 100%; table-layout: fixed; border-collapse: collapse; font-size: 12px; }
 /* L'en-tête est lu mais pas affiché : les largeurs se posent sur les cellules. */
 .gd-side tbody :is(td, th) { height: 53px; padding: 4px 8px; border-top: 1px solid var(--line); text-align: left; vertical-align: middle; font-weight: 400; }
-.gd-side .c-place { width: 56px; }
 .gd-side .c-items { width: 112px; }
 .gd-side .c-kda { width: 148px; }
 .gd-side .c-cs { width: 96px; }
@@ -1834,7 +1833,6 @@ button.gd-name:hover { color: var(--acc); }
 
 @media (max-width: 1180px) {
   .gd-banner .gd-objectives { font-size: 10px; }
-  .gd-side .c-place { width: 46px; }
   .gd-side .c-kda { width: 122px; }
   .gd-side .c-cs { width: 64px; }
   .gd-side .c-dmg { width: 108px; }
