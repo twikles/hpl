@@ -5,8 +5,8 @@ product submits it. The sections below are ready to copy.
 
 ## Before submitting
 
-- Publish the website (folder `site/`) on its own domain and replace `{{SITE_URL}}` and
-  `{{CONTACT_EMAIL}}` here and on the site.
+- Website: https://twikles.github.io/hpl (GitHub Pages, deployed from `site/`). Buy a domain only if the portal refuses it.
+- The server refuses requests without an access key: prepare a test key for Riot's reviewers and give it in the portal only, never here.
 - Put the `riot.txt` verification file requested by the portal on the site.
 - Attach screenshots of the application.
 
@@ -141,9 +141,9 @@ collected game data and leaderboard names run only while collection is enabled.
 
 ## Privacy policy, terms of use and contact
 
-- Privacy policy: {{SITE_URL}}/privacy.html
-- Terms of use: {{SITE_URL}}/terms.html
-- Contact, including erasure requests: {{CONTACT_EMAIL}}
+- Privacy policy: https://twikles.github.io/hpl/privacy.html
+- Terms of use: https://twikles.github.io/hpl/terms.html
+- Contact, including erasure requests: twikles.rdg@gmail.com
 
 HPL isn't endorsed by Riot Games and doesn't reflect the views or opinions of Riot Games or anyone
 officially involved in producing or managing Riot Games properties. Riot Games, and all associated
