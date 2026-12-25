@@ -170,13 +170,21 @@ Un appareil (empreinte de son secret, nom, dates) : `hpl-server device list`, pu
 
 | Donnée | Durée |
 |---|---|
-| Joueurs consultés (suivi) et leur courbe de LP | 365 jours après la dernière consultation (purge quotidienne). Les LP ne sont relevés que 7 jours après une consultation. |
-| Appareils | 365 jours sans être vus (purge quotidienne). |
+| Joueurs consultés (suivi) et leur courbe de LP | 365 jours après la dernière consultation. Les LP ne sont relevés que 7 jours après une consultation. |
+| Appareils | 365 jours sans être vus. |
 | Résumés et chronologies des parties | 365 jours après la partie (`SUMMARY_KEEP_DAYS`). |
-| Lignes de saison | 180 jours sans demande (1 jour si jamais lues). |
+| Agrégats et builds par partie | patch courant et précédent (`KEEP_PATCHES`) ; les totaux sans joueur plus longtemps. |
+| Parties des joueurs Maître et au-dessus (`apex_games`, avec puuid) | patch courant et précédent. |
+| File du crawler (puuid, palier) | 14 jours après que le joueur n'est plus listé. |
+| Classements (`ladder_entries`, `ladder_names`) | remplacés à chaque relecture ; un nom sorti des listes est retiré après environ 7 jours. |
+| Lignes de saison | 180 jours sans demande (1 jour si jamais lues), ou à la nouvelle saison. |
 | Parties des comptes pro | 30 jours. |
 | Signalements d'application | 30 jours (purge au démarrage puis chaque heure). |
 | Sauvegardes | les 7 dernières quotidiennes (`BACKUP_KEEP`). Une donnée purgée y reste donc jusqu'à 7 jours de plus. |
+| Liste d'exclusion (puuid, date) | sans limite. |
+| Caches en mémoire | partie en cours 20 s (2 min pour les amis), profil et historique 2 min, performances 60 s, rangs d'une partie terminée et tier list 10 min, statistiques 15 min, maîtrise 30 min, rotation 24 h. |
+
+Les purges à 365 jours (suivi, LP, appareils, parties) passent environ 30 minutes après le démarrage, puis une fois par jour. Celles de la collecte (agrégats, apex, file, noms de classement) et des comptes pro ne tournent que si la collecte est active (`CRAWLER_ENABLED`).
 
 Les parties personnalisées (file 0 et 31xx) ne sont ni stockées ni servies ; celles qu'un ancien serveur avait gardées sont supprimées au démarrage.
 
