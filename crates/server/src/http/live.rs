@@ -7,7 +7,7 @@ use axum::routing::get;
 use axum::{Json, Router};
 use std::collections::HashMap;
 
-use hpl_shared::{Bracket, LiveDetails, LiveGame, LiveTags, LoadingScreen};
+use hpl_shared::{Bracket, LiveDetails, LiveGame};
 
 use super::meta::known_patches;
 use super::{bad_request, error_with_message, ApiError, AppDeps};
@@ -17,8 +17,8 @@ pub fn routes() -> Router<AppDeps> {
     Router::new()
         .route("/live/{puuid}", get(live))
         .route("/live/{puuid}/players", get(players))
-        .route("/live/{puuid}/loading", get(loading))
-        .route("/live/{puuid}/tags", get(tags))
+        .route("/live/{puuid}/loading", get(gone))
+        .route("/live/{puuid}/tags", get(gone))
 }
 
 /// A puuid as Riot issues them (base64url, at most 100 characters).
@@ -106,26 +106,9 @@ async fn players(
         .map_err(live_error)
 }
 
-async fn loading(
-    State(deps): State<AppDeps>,
-    Path(puuid): Path<String>,
-) -> Result<Json<LoadingScreen>, Response> {
-    if !valid_puuid(&puuid) {
-        return Err(bad_request("Identifiant de joueur invalide."));
-    }
-    deps.live
-        .loading(&puuid)
-        .await
-        .map(Json)
-        .map_err(live_error)
-}
-
-async fn tags(
-    State(deps): State<AppDeps>,
-    Path(puuid): Path<String>,
-) -> Result<Json<LiveTags>, Response> {
-    if !valid_puuid(&puuid) {
-        return Err(bad_request("Identifiant de joueur invalide."));
-    }
-    deps.live.tags(&puuid).await.map(Json).map_err(live_error)
+/// The loading screen and the tags told about the other players of a game:
+/// removed. Apps up to 0.79.0 still ask, and read this as "nothing to show":
+/// the tags are not asked again, the loading window gives up after a few tries.
+async fn gone() -> Response {
+    live_error(LiveError::NotInGame)
 }

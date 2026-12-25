@@ -146,7 +146,39 @@ Le serveur sauvegarde lui-même chaque base une fois par jour, sans s'arrêter (
 | `BACKUP_DIR` | `backups` à côté de `DB_PATH` | Dossier des copies, des deux régions. |
 | `BACKUP_KEEP` | `7` | Copies gardées par base (`0` = aucune sauvegarde). |
 
-**Restaurer** : arrêter le serveur, mettre la copie à la place de la base, supprimer les fichiers `-wal` et `-shm` de l'ancienne, redémarrer. `forget` et `purge-all` suppriment aussi les sauvegardes (un effacement doit atteindre les copies) ; le serveur en refait une à son démarrage. Ces copies sont sur le même disque que la base : elles ne protègent pas d'une panne du disque.
+**Restaurer** : arrêter le serveur, mettre la copie à la place de la base, supprimer les fichiers `-wal` et `-shm` de l'ancienne, redémarrer. `forget` et `purge-all` suppriment aussi les sauvegardes (un effacement doit atteindre les copies) ; le serveur en refait une dans la minute s'il tourne, sinon à son démarrage. Ces copies sont sur le même disque que la base : elles ne protègent pas d'une panne du disque.
+
+## Effacer un joueur ou un appareil
+
+À faire sur la demande d'une personne, **le serveur restant en marche** :
+
+```sh
+hpl-server forget "Nom#TAG"                                          # ou le puuid
+docker compose exec hpl-server hpl-server forget "Nom#TAG"           # sous Docker
+```
+
+La commande se lance avec le même environnement que le serveur (`DB_PATH`, `BACKUP_DIR`, `RIOT_API_KEY` pour retrouver le puuid d'un Riot ID). Elle agit sur les deux régions :
+
+1. efface ses relevés de LP, son suivi, ses parties stockées (chronologies comprises), ses lignes de saison, de classement et de pro, puis **toutes** les sauvegardes ;
+2. inscrit le puuid sur la liste d'exclusion : plus rien sur lui n'est écrit, y compris quand quelqu'un consulte son profil. Celui-ci est alors lu chez Riot et gardé en mémoire le temps du cache ; une partie où il figure n'est pas stockée (sa chronologie n'est donc plus proposée à ses coéquipiers).
+
+Ce qui était déjà en mémoire (profil, historique, performances d'un coéquipier) disparaît en 2 minutes au plus ; redémarrer le serveur l'efface tout de suite. Si une sauvegarde était en cours pendant la commande, la relancer une minute après. Les signalements d'application ne contiennent ni puuid ni Riot ID. `purge-all --yes` (tout effacer) exige, lui, un serveur arrêté.
+
+Un appareil (empreinte de son secret, nom, dates) : `hpl-server device list`, puis `hpl-server device delete <code>`.
+
+## Durées de conservation
+
+| Donnée | Durée |
+|---|---|
+| Joueurs consultés (suivi) et leur courbe de LP | 365 jours après la dernière consultation (purge quotidienne). Les LP ne sont relevés que 7 jours après une consultation. |
+| Appareils | 365 jours sans être vus (purge quotidienne). |
+| Résumés et chronologies des parties | 365 jours après la partie (`SUMMARY_KEEP_DAYS`). |
+| Lignes de saison | 180 jours sans demande (1 jour si jamais lues). |
+| Parties des comptes pro | 30 jours. |
+| Signalements d'application | 30 jours (purge au démarrage puis chaque heure). |
+| Sauvegardes | les 7 dernières quotidiennes (`BACKUP_KEEP`). Une donnée purgée y reste donc jusqu'à 7 jours de plus. |
+
+Les parties personnalisées (file 0 et 31xx) ne sont ni stockées ni servies ; celles qu'un ancien serveur avait gardées sont supprimées au démarrage.
 
 ## Surveillance
 
@@ -177,7 +209,7 @@ Le serveur signale dans ses logs (`alerte : …` puis `terminé : …`) : collec
 3. Dans l'application administrateur (Réglages, « Appareils »), approuver les autres. La ligne « demandes d'applis trop anciennes » doit rester à zéro après le redémarrage.
 4. `DEVICE_GATE=enforce`, redémarrer.
 
-Revenir en arrière : `DEVICE_GATE=off` et redémarrer. En secours : `hpl-server device approve|revoke <code>`.
+Revenir en arrière : `DEVICE_GATE=off` et redémarrer. En secours : `hpl-server device approve|revoke|delete <code>`.
 
 ## Dépannage
 

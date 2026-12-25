@@ -57,6 +57,10 @@ impl Repo {
         };
         // The trigger on `forgotten_puuids` only fires the first time.
         tx.execute("DELETE FROM apex_games WHERE puuid = ?1", [puuid])?;
+        let pros: Vec<(String, String)> = tx
+            .prepare("SELECT name, tag FROM pro_accounts WHERE puuid = ?1")?
+            .query_map([puuid], |r| Ok((r.get(0)?, r.get(1)?)))?
+            .collect::<rusqlite::Result<_>>()?;
         tx.execute("DELETE FROM pro_games WHERE puuid = ?1", [puuid])?;
         tx.execute("DELETE FROM pro_accounts WHERE puuid = ?1", [puuid])?;
         tx.execute("DELETE FROM season_players WHERE puuid = ?1", [puuid])?;
@@ -65,6 +69,14 @@ impl Repo {
             "INSERT OR IGNORE INTO forgotten_puuids(puuid, forgotten_at) VALUES(?1, ?2)",
             params![puuid, now_ms()],
         )?;
+        // After the trigger above, which drops every row of the puuid.
+        for (name, tag) in pros {
+            tx.execute(
+                "INSERT OR REPLACE INTO pro_accounts(name, tag, puuid, state, checked_at, polled_at)
+                 VALUES(?1, ?2, NULL, 2, ?3, 0)",
+                params![name, tag, now_ms()],
+            )?;
+        }
         tx.commit()?;
         Ok(report)
     }
