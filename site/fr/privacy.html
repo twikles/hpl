@@ -1,0 +1,93 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Politique de confidentialité — HPL</title>
+<meta name="description" content="HPL affiche des builds, des statistiques et ton historique, et peut préparer runes, sorts d'invocateur et set d'objets pendant la sélection des champions.">
+<link rel="canonical" href="https://{{DOMAIN}}/fr/privacy.html">
+<link rel="alternate" hreflang="en" href="https://{{DOMAIN}}/privacy.html">
+<link rel="alternate" hreflang="fr" href="https://{{DOMAIN}}/fr/privacy.html">
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="../style.css">
+</head>
+<body>
+<a class="skip" href="#content">Aller au contenu</a>
+<header>
+<div class="top"><a class="brand" href="index.html">HPL</a> <a href="../privacy.html" hreflang="en" lang="en">English</a></div>
+<nav aria-label="Principale"><ul><li><a href="index.html">Présentation</a></li><li><a href="download.html">Téléchargement</a></li><li><a href="terms.html">Conditions</a></li><li><a href="privacy.html" aria-current="page">Confidentialité</a></li><li><a href="contact.html">Contact</a></li></ul></nav>
+</header>
+<main id="content">
+<h1>Politique de confidentialité</h1>
+<p class="lead">Dernière mise à jour : 25 décembre 2026.</p>
+<p>Cette politique couvre l'application Windows HPL, le serveur HPL et ce site. Le développeur de HPL est responsable des données traitées par le serveur HPL. Contact : <a href="mailto:{{CONTACT_EMAIL}}">{{CONTACT_EMAIL}}</a>. HPL ne vend aucune donnée et n'utilise ni publicité ni traceur de mesure d'audience.</p>
+<p>Elle concerne les utilisateurs de HPL, mais aussi les autres joueurs de League of Legends, dont les données de jeu publiques apparaissent dans les parties, les classements et les recherches, qu'ils utilisent HPL ou non.</p>
+<h2>1. Sources des données</h2>
+<ul>
+<li><strong>API Riot Games</strong> (interrogée par le serveur) : compte, invocateur, classement, parties (dont chronologies), maîtrise des champions, rotation gratuite et partie en cours (spectator).</li>
+<li><strong>Ton client League</strong> (lu par l'application, sur ton PC) : sélection des champions, ton compte, ton rang, maîtrise, collection, pages de runes, sets d'objets, phase de jeu, chiffres de fin de partie et données locales de la partie en direct.</li>
+<li><strong>Riot Data Dragon</strong> : noms et images des champions, objets et runes.</li>
+<li><strong>Leaguepedia</strong> : noms, équipes, rôles et Riot ID de joueurs professionnels.</li>
+</ul>
+<h2>2. Ce qui reste sur ton PC</h2>
+<ul>
+<li>Les réglages, dont l'adresse du serveur, la clé d'accès et les comptes liés (Riot ID, identifiant de joueur).</li>
+<li>Les amis suivis, les notes personnelles sur des joueurs et une copie de ta collection.</li>
+<li>Les recherches récentes, des rangs en cache et les préférences d'affichage.</li>
+<li>Un journal par jour ; les 7 derniers sont gardés.</li>
+<li>Un identifiant d'appareil aléatoire.</li>
+<li>Les enregistrements de parties, seulement si tu les actives, dans <code>Vidéos\HPL</code>. Ils ne sont pas envoyés et HPL ne les efface pas.</li>
+</ul>
+<p>Les notes et les enregistrements ne sont jamais envoyés au serveur. La liste d'amis n'y est pas conservée, mais pour afficher le profil d'un ami ou savoir s'il est en partie, l'application interroge le serveur sur ce joueur. « Réinitialiser les données locales » dans les réglages efface réglages, comptes, notes, joueurs suivis et caches ; l'identifiant d'appareil, les journaux et les enregistrements restent et se suppriment à la main.</p>
+<h2>3. Ce que l'application envoie au serveur HPL</h2>
+<ul>
+<li>Tes demandes : champion, rôle, tranche de rang, région.</li>
+<li>Le Riot ID ou l'identifiant de joueur (PUUID) des profils consultés, dont tes comptes liés, pour lesquels l'application demande aussi l'import des parties de la saison.</li>
+<li>Ta clé d'accès, si tu en as une.</li>
+<li>À chaque demande, l'identifiant d'appareil aléatoire et le nom Windows de ton ordinateur.</li>
+<li>Ton adresse IP, comme pour toute connexion internet. Le serveur s'en sert en mémoire pour limiter le débit des demandes.</li>
+<li><strong>Signalements d'erreurs</strong> : quand une erreur survient, l'application envoie automatiquement les lignes d'erreur, sa version et les dernières lignes du journal (5 envois par jour au plus). C'est <strong>activé par défaut</strong> et se coupe dans les réglages. « Signaler un problème » envoie ton texte, la version et le journal récent quand tu appuies sur Envoyer. Clés, mots de passe, nom d'utilisateur Windows, nom du PC et Riot ID sont masqués automatiquement avant et après l'envoi ; ce masquage peut ne pas tout repérer, évite donc d'écrire des informations personnelles.</li>
+</ul>
+<h2>4. Ce que le serveur conserve, et combien de temps</h2>
+<table>
+<thead><tr><th scope="col">Donnée</th><th scope="col">Contenu</th><th scope="col">Durée</th></tr></thead>
+<tbody>
+<tr><th scope="row">Résumés et chronologies des parties lues pour les profils, historiques et parties en cours</th><td data-label="Contenu">PUUID, Riot ID et statistiques des dix participants</td><td data-label="Durée">1 an à partir de la date de la partie</td></tr>
+<tr><th scope="row">Statistiques classées</th><td data-label="Contenu">Champions, runes, objets et résultats par partie, avec l'identifiant de partie</td><td data-label="Durée">Patch du jeu en cours et précédent. Les totaux sans aucun identifiant de joueur sont gardés plus longtemps</td></tr>
+<tr><th scope="row">Parties des joueurs Maître et au-dessus</th><td data-label="Contenu">PUUID, champion, rôle, résultat, éliminations, morts, assistances</td><td data-label="Durée">Patch en cours et précédent</td></tr>
+<tr><th scope="row">Liste d'exploration</th><td data-label="Contenu">PUUID et palier</td><td data-label="Durée">Jusqu'à 14 jours après que le joueur n'apparaît plus dans ce classement</td></tr>
+<tr><th scope="row">Historique de LP</th><td data-label="Contenu">PUUID, rang, LP, victoires, défaites ; relevé à la consultation d'un profil, puis toutes les 30 minutes pendant 7 jours</td><td data-label="Durée"><strong>Pas d'expiration automatique</strong> : jusqu'à une demande de suppression</td></tr>
+<tr><th scope="row">Joueurs consultés récemment</th><td data-label="Contenu">PUUID et date de dernière consultation</td><td data-label="Durée"><strong>Pas d'expiration automatique</strong> : jusqu'à une demande de suppression</td></tr>
+<tr><th scope="row">Statistiques de saison</th><td data-label="Contenu">PUUID et une ligne par partie (champion, rôle, résultat, KDA, sbires)</td><td data-label="Durée">Effacées après 180 jours sans demande (1 jour si jamais lues), à chaque nouvelle saison, ou quand le compte est retiré dans l'application</td></tr>
+<tr><th scope="row">Classements</th><td data-label="Contenu">PUUID, Riot ID, icône de profil, rang</td><td data-label="Durée">Remplacés à chaque rafraîchissement ; les noms des joueurs sortis du classement sont retirés après environ une semaine</td></tr>
+<tr><th scope="row">Parties des joueurs professionnels</th><td data-label="Contenu">Nom public du compte, PUUID, détails de partie</td><td data-label="Durée">30 jours</td></tr>
+<tr><th scope="row">Appareils</th><td data-label="Contenu">Empreinte (SHA-256) de l'identifiant d'appareil, nom de l'ordinateur, statut, première et dernière visite. Enregistrés seulement si l'approbation des appareils est activée sur le serveur</td><td data-label="Durée"><strong>Pas d'expiration automatique</strong> pour les appareils approuvés ou révoqués</td></tr>
+<tr><th scope="row">Signalements</th><td data-label="Contenu">Voir la section 3</td><td data-label="Durée">30 jours, retirés au ménage suivant (déclenché par l'arrivée d'un nouveau signalement)</td></tr>
+<tr><th scope="row">Liste de suppression</th><td data-label="Contenu">PUUID et date de la demande d'effacement</td><td data-label="Durée">En permanence, pour ne pas recollecter les données</td></tr>
+<tr><th scope="row">Sauvegardes de la base</th><td data-label="Contenu">Copie de la base</td><td data-label="Durée">Quotidiennes ; les 7 dernières sont gardées, et toutes sont supprimées lors de l'effacement d'un joueur</td></tr>
+</tbody>
+</table>
+<p>Les rangs et autres détails lus pour une partie en cours sont aussi gardés peu de temps dans la mémoire du serveur. Pour une partie consultée, le serveur lit le rang, la maîtrise et les parties récentes publics des autres participants non anonymisés.</p>
+<p>Si Riot Games met fin à l'accès du développeur à son API, les données obtenues de Riot sont supprimées.</p>
+<h2>5. Hébergement et autres services</h2>
+<ul>
+<li>Le serveur HPL est exploité par le développeur sur une machine auto-hébergée, jointe par internet au moyen de <a href="https://tailscale.com/privacy-policy">Tailscale</a>.</li>
+<li>Les téléchargements et mises à jour passent par <a href="https://docs.github.com/fr/site-policy/privacy-policies/github-general-privacy-statement">GitHub</a>, qui reçoit ton adresse IP.</li>
+<li>L'application charge des images du jeu depuis les serveurs Data Dragon de Riot, qui reçoivent ton adresse IP.</li>
+<li>Si tu utilises un serveur HPL tenu par quelqu'un d'autre, cette personne est responsable de ce qu'il conserve.</li>
+</ul>
+<p>Certains de ces prestataires sont situés hors de l'Union européenne. Les données conservées ne sont ni vendues ni cédées à des tiers. Les données d'un joueur renvoyées par le serveur sont visibles des utilisateurs de HPL qui le recherchent.</p>
+<h2>6. Ce site</h2>
+<p>Ces pages sont statiques : ni cookie, ni script, ni traceur, ni ressource tierce. L'hébergeur web peut conserver des journaux techniques habituels (adresse IP, date, page demandée).</p>
+<h2>7. Base légale</h2>
+<p>Les traitements reposent sur l'intérêt légitime à fournir les statistiques et fonctions demandées, à maintenir le service et à le protéger des abus (article 6, paragraphe 1, point f du RGPD).</p>
+<h2>8. Tes droits et la suppression</h2>
+<p>Tu peux demander l'accès à tes données, leur rectification, leur effacement, la limitation, une copie, ou t'opposer au traitement. Écris à <a href="mailto:{{CONTACT_EMAIL}}">{{CONTACT_EMAIL}}</a> en indiquant ton Riot ID (nom#tag) et ta région. Nous pouvons te demander de montrer que le compte est le tien. Réponse sous un mois.</p>
+<p>L'effacement supprime les résumés de parties où tu figures (donc aussi pour les neuf autres participants), ton historique de LP, tes données de saison, ta ligne de classement et les enregistrements liés, dans toutes les régions, ainsi que les sauvegardes, puis ajoute ton identifiant à la liste de suppression. Les totaux anonymes ne changent pas. Les appareils et les signalements sont traités sur demande.</p>
+<p>Tu peux aussi saisir ton autorité de protection des données, en France la <a href="https://www.cnil.fr">CNIL</a>.</p>
+</main>
+<footer>
+<p lang="en">HPL isn't endorsed by Riot Games and doesn't reflect the views or opinions of Riot Games or anyone officially involved in producing or managing Riot Games properties. Riot Games, and all associated properties are trademarks or registered trademarks of Riot Games, Inc.</p>
+</footer>
+</body>
+</html>
