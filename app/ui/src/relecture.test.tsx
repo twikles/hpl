@@ -40,6 +40,9 @@ describe("après une partie, sur l'Accueil", () => {
     await screen.findByText(sampleProfile().solo!.lp + " LP");
     await wait();
     act(() => bridge.emit(idle({ phase: "inProgress" })));
+    // « En cours » s'est ouvert tout seul : retour à l'Accueil pendant la partie.
+    await userEvent.click(screen.getByRole("button", { name: "Tableau de bord" }));
+    await wait();
     const before = bridge.getHistory.mock.calls.length;
     bridge.getHistory.mockRejectedValue("unreachable");
     act(() => bridge.emit(idle({ phase: "lobby" })));

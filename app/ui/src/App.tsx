@@ -189,6 +189,8 @@ function Shell({ initialTab, activity }: { initialTab: Tab; activity: Activity }
     if (t !== tab) setOpponentId(null);
     // L'Accueil montre toujours mon profil : l'ami cherché n'y suit pas.
     if (t === "home") setFriend(null);
+    // Un écran demandé (clic ou bascule) n'est plus « venu tout seul ».
+    autoLive.current = false;
     if (usesPlayer(t)) setPlayerUsed(true);
     // Revenir sur Profil depuis Réglages relit « Mon Riot ID ».
     if (usesPlayer(t) && tab === "settings" && !friend) player.reload();
@@ -197,6 +199,7 @@ function Shell({ initialTab, activity }: { initialTab: Tab; activity: Activity }
   // Précédent / suivant : réaffiche l'entrée telle quelle, sans les effets de `onTab`.
   const go = (h: typeof history) => {
     const entry = navHistory.current(h);
+    autoLive.current = false;
     if (usesPlayer(entry.tab)) setPlayerUsed(true);
     if (usesPlayer(entry.tab) && tab === "settings" && !entry.friend) player.reload();
     setHistory(h);
@@ -254,10 +257,29 @@ function Shell({ initialTab, activity }: { initialTab: Tab; activity: Activity }
     const was = wasChampSelect.current;
     wasChampSelect.current = inChampSelect;
     if (inChampSelect && !was) onTab("selection");
-    else if (!inChampSelect && was && tab === "selection") onTab("home");
+    else if (!inChampSelect && was && tab === "selection" && state?.phase !== "inProgress") onTab("home");
     // Seul le changement de phase déclenche la bascule ; `onTab` et `tab` sont ceux de ce rendu.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [inChampSelect]);
+  // La partie commence : « En cours » s'ouvre, depuis les mêmes écrans
+  // automatiques (Accueil, Sélection), jamais depuis un écran choisi.
+  const inPlay = state === null || typeof state.phase !== "string" ? null : state.phase === "inProgress";
+  const wasInPlay = useRef(false);
+  const autoLive = useRef(false);
+
+  useEffect(() => {
+    if (inPlay === null) return;
+    const was = wasInPlay.current;
+    wasInPlay.current = inPlay;
+    if (inPlay && !was && !isTft(state?.queueId) && (tab === "home" || tab === "selection")) {
+      onTab("live");
+      autoLive.current = true;
+    } else if (!inPlay && was && autoLive.current && tab === "live" && state?.phase !== "endOfGame") {
+      // Partie quittée sans écran de fin : retour à l'Accueil.
+      onTab("home");
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [inPlay]);
   // Fin de partie : le Récap s'ouvre seulement depuis les écrans où la bascule
   // automatique laisse l'application (Accueil, Sélection), jamais depuis un écran choisi.
   const inEndOfGame = state === null || typeof state.phase !== "string" ? null : state.phase === "endOfGame";
@@ -266,7 +288,7 @@ function Shell({ initialTab, activity }: { initialTab: Tab; activity: Activity }
     if (inEndOfGame === null) return;
     const was = wasEndOfGame.current;
     wasEndOfGame.current = inEndOfGame;
-    if (inEndOfGame && !was && !isTft(state?.queueId) && (tab === "home" || tab === "selection")) onTab("recap");
+    if (inEndOfGame && !was && !isTft(state?.queueId) && (tab === "home" || tab === "selection" || (tab === "live" && autoLive.current))) onTab("recap");
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [inEndOfGame]);
 

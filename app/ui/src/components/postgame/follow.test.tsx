@@ -247,7 +247,8 @@ describe("rappel à l'attente de sélection", () => {
   it("rien pendant la partie", async () => {
     saveMission(MINE, "deaths", Date.now());
     selection({ phase: "inProgress" });
-    await screen.findByText("En attente d'une sélection de champion…");
+    // La partie a commencé : la Sélection laisse place à « En cours ».
+    await screen.findByRole("button", { name: "En cours", current: "page" });
     await new Promise((resolve) => setTimeout(resolve, 50));
     expect(screen.queryByText(line)).not.toBeInTheDocument();
   });
