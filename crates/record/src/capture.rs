@@ -371,11 +371,11 @@ fn compose(parts: &[PathBuf], wanted: i64, dir: &Path, name: &str) -> Result<(),
     for part in parts {
         let file = StorageFile::GetFileFromPathAsync(&HSTRING::from(part.as_os_str()))?.join()?;
         let clip = MediaClip::CreateFromFileAsync(&file)?.join()?;
-        durations.push(clip.OriginalDuration()?.Duration);
+        durations.push(clip.OriginalDuration()?.duration);
         clips.push(clip);
     }
     let (first, trim) = clip_cut(&durations, wanted).ok_or("rien à enregistrer")?;
-    clips[first].SetTrimTimeFromStart(TimeSpan { Duration: trim })?;
+    clips[first].SetTrimTimeFromStart(TimeSpan { duration: trim })?;
     let composition = MediaComposition::new()?;
     for clip in &clips[first..] {
         composition.Clips()?.Append(clip)?;
