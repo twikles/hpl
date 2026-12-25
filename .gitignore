@@ -6,3 +6,8 @@ data/
 *.db
 *.tsbuildinfo
 .claude/worktrees/
+.claude/
+.env.*
+!.env.example
+*.key
+*.pem
