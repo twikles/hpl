@@ -62,10 +62,10 @@ describe("Tier list", () => {
   it("trie par colonne, puis inverse au second clic", async () => {
     const bridge = mk();
     const table = await open(bridge);
-    await userEvent.click(within(table).getByRole("button", { name: /Victoires/ }));
+    await userEvent.click(within(table).getByRole("button", { name: /Winrate/ }));
     const desc = names(screen.getByRole("table"));
-    expect(screen.getByRole("columnheader", { name: /Victoires/ })).toHaveAttribute("aria-sort", "descending");
-    await userEvent.click(within(screen.getByRole("table")).getByRole("button", { name: /Victoires/ }));
+    expect(screen.getByRole("columnheader", { name: /Winrate/ })).toHaveAttribute("aria-sort", "descending");
+    await userEvent.click(within(screen.getByRole("table")).getByRole("button", { name: /Winrate/ }));
     expect(names(screen.getByRole("table"))).toEqual([...desc].reverse());
   });
 
@@ -115,7 +115,7 @@ describe("Tier list", () => {
   it("colonnes de la référence : rang, champion, voie, tier, winrate, pickrate, parties", async () => {
     const table = await open(mk());
     const heads = within(table).getAllByRole("columnheader").map((h) => h.textContent!.replace(/[▲▼?]/g, "").trim());
-    expect(heads).toEqual(["Rang", "Champion", "Voie", "Tier", "Victoires", "Jeu", "Parties"]);
+    expect(heads).toEqual(["Rang", "Champion", "Voie", "Tier", "Winrate", "Pickrate", "Parties"]);
   });
 
   it("un clic sur la ligne ouvre la page du champion", async () => {
