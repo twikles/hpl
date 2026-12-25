@@ -10,7 +10,8 @@
 <link rel="alternate" hreflang="en" href="https://{{DOMAIN}}/download.html">
 <link rel="alternate" hreflang="fr" href="https://{{DOMAIN}}/fr/download.html">
 <link rel="icon" href="assets/icon.svg" type="image/svg+xml">
-<link rel="preload" href="assets/fonts/anybody-latin-wdth-wght.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="assets/fonts/anybody-hpl.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="assets/fonts/manrope-hpl.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="style.css">
 </head>
 <body class="p-download">
@@ -18,17 +19,17 @@
 <header class="site-header">
 <div class="wrap bar">
 <a class="brand" href="index.html"><img src="assets/logo.svg" width="53" height="32" alt="HPL"></a>
-<nav class="nav-wide" aria-label="Main"><ul><li><a href="index.html#features">Features</a></li><li><a href="download.html" aria-current="page">Download</a></li><li><a href="terms.html">Terms of use</a></li><li><a href="privacy.html">Privacy</a></li><li><a href="contact.html">Contact</a></li></ul></nav>
-<div class="bar-end"><a class="lang" href="fr/download.html" hreflang="fr" lang="fr">Français</a><a class="button small" href="download.html">Download</a>
-<details class="menu"><summary aria-label="Menu"><svg aria-hidden="true" viewBox="0 0 24 24" width="24" height="24" stroke="currentColor" stroke-width="2" stroke-linecap="round" fill="none"><path d="M4 7h16M4 12h16M4 17h16"/></svg></summary>
-<nav aria-label="Menu"><ul><li><a href="index.html#features">Features</a></li><li><a href="download.html" aria-current="page">Download</a></li><li><a href="terms.html">Terms of use</a></li><li><a href="privacy.html">Privacy</a></li><li><a href="contact.html">Contact</a></li><li><a class="lang" href="fr/download.html" hreflang="fr" lang="fr">Français</a></li></ul></nav></details></div>
+<nav class="nav-wide" aria-label="Home page sections"><ul><li><a href="index.html#selection">Champ select</a></li><li><a href="index.html#apres">After the game</a></li><li><a href="index.html#stats">Statistics</a></li><li><a href="index.html#options">Options</a></li><li><a href="index.html#vie-privee">Privacy</a></li></ul></nav>
+<div class="bar-end"><a class="lang" href="fr/download.html" hreflang="fr" lang="fr">Français</a><a class="button small" href="HPL-setup.exe" download>Download</a>
+<details class="menu"><summary><svg aria-hidden="true" viewBox="0 0 24 24" width="24" height="24" stroke="currentColor" stroke-width="2" stroke-linecap="round" fill="none"><path d="M4 7h16M4 12h16M4 17h16"/></svg><span>Menu</span></summary>
+<nav aria-label="Menu"><ul><li><a href="index.html#selection">Champ select</a></li><li><a href="index.html#apres">After the game</a></li><li><a href="index.html#stats">Statistics</a></li><li><a href="index.html#options">Options</a></li><li><a href="index.html#vie-privee">Privacy</a></li></ul><ul class="minor"><li><a href="download.html" aria-current="page">Installation help</a></li><li><a href="terms.html">Terms of use</a></li><li><a href="privacy.html">Privacy policy</a></li><li><a href="contact.html">Contact</a></li><li><a class="lang" href="fr/download.html" hreflang="fr" lang="fr">Français</a></li></ul></nav></details></div>
 </div>
-<div class="drain" aria-hidden="true"><i></i></div>
+
 </header>
 <main id="content">
 <div class="page-head"><div class="wrap"><h1>Download</h1><p class="lead">HPL is free. It runs on Windows with the League of Legends client.</p></div></div>
-<div class="wrap get"><article class="prose"><p><a class="button big" href="https://github.com/twikles/hpl/releases/latest"><svg aria-hidden="true" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12m0 0 5-5m-5 5-5-5M4 20h16"/></svg>Get the latest version on GitHub</a></p>
-<p>On the release page, download the file ending in <code>x64-setup.exe</code>.</p>
+<div class="wrap get"><article class="prose"><p><a class="button big" href="HPL-setup.exe" download><svg aria-hidden="true" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M12 3v12m0 0 5-5m-5 5-5-5M4 20h16"/></svg>Download for Windows</a></p>
+<p>The button downloads the installer directly. <a href="https://github.com/twikles/hpl/releases">All versions on GitHub</a>.</p>
 <h2 id="installation">Installation</h2>
 <ul>
 <li>The installer is not code-signed, so Windows SmartScreen may warn you. Choose “More info”, then “Run anyway”, only if you downloaded the file from the link above.</li>
@@ -40,13 +41,13 @@
 <p>HPL checks GitHub for new versions. By default it downloads them and installs them when you close or start the app; you can choose to be asked first. Update packages are signed and verified by the app.</p>
 <h2 id="uninstalling">Uninstalling</h2>
 <p>Uninstall HPL from Windows settings. To remove the remaining data, also delete the folders <code>%APPDATA%\fr.hpl.app</code> and <code>%LOCALAPPDATA%\fr.hpl.app</code>, and <code>Videos\HPL</code> if you used recording.</p>
-</article><aside><img src="assets/shots/champion-en.webp" width="1600" height="1085" alt="Champion page in HPL: statistics, runes, spells, skills and items" loading="lazy" decoding="async"><p class="caption">Screenshots of the app with fictional demo data.</p></aside></div>
+</article><aside><picture class="shot shot-champion"><source media="(max-width: 40rem)" type="image/avif" srcset="assets/shots/champion-m-780-en.avif" width="964" height="396"><source type="image/avif" srcset="assets/shots/champion-700-en.avif 700w, assets/shots/champion-1100-en.avif 1100w, assets/shots/champion-1600-en.avif 1600w" sizes="(min-width: 62rem) 38vw, 92vw"><img src="assets/shots/champion-en.webp" width="1870" height="1430" alt="Ahri page: statistics, runes, spells, skills and items" loading="lazy" decoding="async"></picture><p class="caption">Screenshots of the app with fictional demo data.</p></aside></div>
 </main>
 <footer class="site-footer">
 <div class="wrap">
 <div class="foot">
 <div class="about"><img src="assets/logo.svg" width="66" height="40" alt="HPL"><p>A free League of Legends companion for Windows.</p></div>
-<div><h2>Product</h2><ul><li><a href="index.html">Overview</a></li><li><a href="download.html">Download</a></li></ul></div><div><h2>Legal</h2><ul><li><a href="terms.html">Terms of use</a></li><li><a href="privacy.html">Privacy</a></li></ul></div><div><h2>Help</h2><ul><li><a href="contact.html">Contact</a></li></ul></div>
+<div><h2>Product</h2><ul><li><a href="index.html">Overview</a></li><li><a href="download.html">Installation help</a></li></ul></div><div><h2>Legal</h2><ul><li><a href="terms.html">Terms of use</a></li><li><a href="privacy.html">Privacy</a></li></ul></div><div><h2>Help</h2><ul><li><a href="contact.html">Contact</a></li></ul></div>
 </div>
 <p class="legal" lang="en">HPL isn't endorsed by Riot Games and doesn't reflect the views or opinions of Riot Games or anyone officially involved in producing or managing Riot Games properties. Riot Games, and all associated properties are trademarks or registered trademarks of Riot Games, Inc.</p>
 </div>
