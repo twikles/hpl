@@ -218,15 +218,6 @@ pub struct PerksDto {
     pub perk_sub_style: Option<u32>,
 }
 
-/// champion-mastery-v4 `ChampionMasteryDto` (level and points only). Source:
-/// `GET /lol/champion-mastery/v4/champion-masteries/by-puuid/{encryptedPUUID}/by-champion/{championId}`.
-#[derive(Debug, Clone, Default, Deserialize, PartialEq, Eq)]
-#[serde(rename_all = "camelCase", default)]
-pub struct MasteryDto {
-    pub champion_level: u32,
-    pub champion_points: u64,
-}
-
 /// Riot endpoints behind the live game screen.
 pub trait LiveApi: Send + Sync {
     /// `Http { status: 404 }` when the player is not in a game.
@@ -234,12 +225,6 @@ pub trait LiveApi: Send + Sync {
         &self,
         puuid: &str,
     ) -> impl Future<Output = Result<CurrentGameDto, RiotError>> + Send;
-    /// `Http { status: 404 }` when the player never played the champion.
-    fn mastery_of(
-        &self,
-        puuid: &str,
-        champion_id: u32,
-    ) -> impl Future<Output = Result<MasteryDto, RiotError>> + Send;
 }
 
 /// Extra attempts after a 503.
@@ -556,24 +541,6 @@ impl LiveApi for RiotClient {
                 "active-games",
                 "by-summoner",
                 puuid,
-            ],
-        );
-        self.get(&url).await
-    }
-
-    async fn mastery_of(&self, puuid: &str, champion_id: u32) -> Result<MasteryDto, RiotError> {
-        let champion = champion_id.to_string();
-        let url = Self::url(
-            &self.platform_base,
-            &[
-                "lol",
-                "champion-mastery",
-                "v4",
-                "champion-masteries",
-                "by-puuid",
-                puuid,
-                "by-champion",
-                &champion,
             ],
         );
         self.get(&url).await

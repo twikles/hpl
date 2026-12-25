@@ -15,7 +15,7 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use futures_util::future::BoxFuture;
-use hpl_shared::{LiveBan, LiveDetails, LiveGame, LiveParticipant, MatchRanks, RiotId};
+use hpl_shared::{LiveBan, LiveGame, LiveParticipant, MatchRanks, RiotId};
 
 use crate::riot::client::{CurrentGameDto, LiveApi, PlayerApi, RiotError};
 use cache::BoundedTtl;
@@ -60,8 +60,6 @@ pub trait LiveQueries: Send + Sync {
     fn game<'a>(&'a self, puuid: &'a str) -> BoxFuture<'a, Result<Arc<LiveGame>, LiveError>>;
     /// The game as a friend-list check sees it (longer cache).
     fn presence<'a>(&'a self, puuid: &'a str) -> BoxFuture<'a, Result<Arc<LiveGame>, LiveError>>;
-    /// Rank and mastery of the ten players, within the call budget.
-    fn details<'a>(&'a self, puuid: &'a str) -> BoxFuture<'a, Result<LiveDetails, LiveError>>;
     /// Current rank of the players of a finished game, within the same budget.
     fn ranks<'a>(&'a self, match_id: &'a str, puuids: Vec<String>) -> BoxFuture<'a, MatchRanks>;
 }
@@ -208,10 +206,6 @@ impl<R: LiveApi + PlayerApi + 'static> LiveQueries for LiveService<R> {
         Box::pin(LiveService::presence(self, puuid))
     }
 
-    fn details<'a>(&'a self, puuid: &'a str) -> BoxFuture<'a, Result<LiveDetails, LiveError>> {
-        Box::pin(LiveService::details(self, puuid))
-    }
-
     fn ranks<'a>(&'a self, match_id: &'a str, puuids: Vec<String>) -> BoxFuture<'a, MatchRanks> {
         Box::pin(async move { self.current_ranks(match_id, &puuids).await })
     }
@@ -232,7 +226,7 @@ mod tests {
     }
 
     use super::*;
-    use crate::riot::client::{BannedChampionDto, CurrentParticipantDto, MasteryDto, PerksDto};
+    use crate::riot::client::{BannedChampionDto, CurrentParticipantDto, PerksDto};
     use std::sync::Mutex;
 
     #[derive(Default)]
@@ -251,12 +245,6 @@ mod tests {
                     retry_after: None,
                 }),
             }
-        }
-        async fn mastery_of(&self, _: &str, _: u32) -> Result<MasteryDto, RiotError> {
-            Err(RiotError::Http {
-                status: 404,
-                retry_after: None,
-            })
         }
     }
 
@@ -415,9 +403,6 @@ mod tests {
 
     impl LiveApi for Arc<Queued> {
         async fn current_game(&self, _: &str) -> Result<CurrentGameDto, RiotError> {
-            std::future::pending().await
-        }
-        async fn mastery_of(&self, _: &str, _: u32) -> Result<MasteryDto, RiotError> {
             std::future::pending().await
         }
     }
