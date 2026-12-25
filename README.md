@@ -1,15 +1,35 @@
-# HPL
+<div align="center">
 
-A free League of Legends companion for Windows: builds, statistics and match history, and import of
-your runes, summoner spells and items during champion select. EUW and Korea servers.
+<img src="site/assets/logo.svg" alt="HPL" width="180">
 
-**Access is by invitation only until Riot Games approves the project.**
+### A free League of Legends companion for Windows
 
-- Website (English and French): https://twikles.github.io/hpl
-- [Installation and first launch](app/README.md)
-- [Terms of use](https://twikles.github.io/hpl/terms.html) and
-  [privacy policy](https://twikles.github.io/hpl/privacy.html)
-- Contact: twikles.rdg@gmail.com
+Ready before champion select ends: runes, summoner spells and items, then your recap after the game.
+
+[![Latest release](https://img.shields.io/github/v/release/twikles/hpl?label=version&color=8b6ad6)](https://github.com/twikles/hpl/releases/latest)
+[![CI](https://github.com/twikles/hpl/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/twikles/hpl/actions/workflows/ci.yml)
+![Platform](https://img.shields.io/badge/platform-Windows-4a3490)
+![Servers](https://img.shields.io/badge/servers-EUW%20%7C%20KR-4a3490)
+
+**[Download for Windows](https://twikles.github.io/hpl/HPL-setup.exe)** · [Website](https://twikles.github.io/hpl) · [Site en français](https://twikles.github.io/hpl/fr/)
+
+</div>
+
+> **Access is by invitation only until Riot Games approves the project.**
+
+<img src="site/assets/shots/draft-en.webp" alt="Champion select: both teams and the draft estimate">
+
+<table>
+<tr>
+<td width="50%" valign="top"><img src="site/assets/shots/build-en.webp" alt="Build, runes and skill order"></td>
+<td width="50%" valign="top"><img src="site/assets/shots/champion-en.webp" alt="Champion page"></td>
+</tr>
+<tr>
+<td colspan="2"><img src="site/assets/shots/history-en.webp" alt="Match history"></td>
+</tr>
+</table>
+
+<sub>Screenshots use demonstration data.</sub>
 
 ## What it does
 
@@ -21,6 +41,13 @@ your runes, summoner spells and items during champion select. EUW and Korea serv
 
 HPL does not play for you, does not read game memory and injects nothing into the game. It does not
 reveal hidden players.
+
+## Install
+
+1. Download [the installer](https://twikles.github.io/hpl/HPL-setup.exe) and run it. The installer is not signed yet: Windows may ask for confirmation (More info, then Run anyway).
+2. Paste your invitation link in the settings.
+
+Details: [installation and first launch](app/README.md).
 
 ## How it is built
 
@@ -42,6 +69,10 @@ Running a server: [`crates/server/README.md`](crates/server/README.md). Contribu
 Riot Games API and Data Dragon. The list of professional players comes from
 [Leaguepedia](https://lol.fandom.com), licensed under
 [CC BY-SA 3.0](https://creativecommons.org/licenses/by-sa/3.0/).
+
+## Privacy and contact
+
+[Terms of use](https://twikles.github.io/hpl/terms.html) · [Privacy policy](https://twikles.github.io/hpl/privacy.html) · twikles.rdg@gmail.com
 
 ## Legal
 

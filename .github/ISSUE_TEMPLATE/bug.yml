@@ -1,0 +1,12 @@
+name: Bug report
+description: Something does not work
+labels: [bug]
+body:
+  - type: textarea
+    attributes: {label: What happened, description: "What you did, what you expected, what you saw."}
+    validations: {required: true}
+  - type: input
+    attributes: {label: HPL version, placeholder: "1.0.0"}
+    validations: {required: true}
+  - type: textarea
+    attributes: {label: Screenshot, description: "Never include your invitation link or an access key."}
