@@ -1,3 +1,4 @@
+import { initials } from "./format";
 import { describe, expect, it } from "vitest";
 import { BRACKET_OPTIONS, bracketTag, completeSkillPath, count, nameOr, pct } from "./format";
 import type { Skill } from "./generated/Skill";
@@ -67,4 +68,8 @@ describe("tranches de rang", () => {
     expect(bracketTag("ALL", "SILVER")).toBe("fer–argent");
     expect(bracketTag("EMERALD", "DIAMOND")).toBe("émeraude–diamant");
   });
+});
+
+it("initiales : un caractère hors du plan de base n'est pas coupé en deux", () => {
+  expect(initials("𠮷野 家")).toBe("𠮷家");
 });

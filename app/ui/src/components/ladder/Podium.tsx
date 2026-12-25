@@ -7,6 +7,7 @@ import { profileIconUrl, tierFr, tierKey } from "../../profile-format";
 import { TierGem } from "../profile/RankCard";
 import RoleIcon from "../tierlist/RoleIcon";
 import ChampRow from "./ChampRow";
+import Pic from "../Pic";
 
 const ratio = numberFormat({ minimumFractionDigits: 2, maximumFractionDigits: 2 });
 
@@ -43,7 +44,7 @@ export default function Podium({ entries, region, catalog, onOpen }: Props) {
               )}
             </div>
             <div className="lad-who">
-              {icon ? <img src={icon} alt="" width="40" height="40" /> : <span className="lad-noicon" aria-hidden="true" />}
+              <Pic src={icon} width="40" height="40" fallback={<span className="lad-noicon" aria-hidden="true" />} />
               {name && !onOpen ? (
                 <span className="lad-name">
                   {e.gameName}

@@ -9,6 +9,7 @@ import { championImage } from "../../profile-format";
 import Grade from "../page/Grade";
 import RoleIcon from "./RoleIcon";
 import { firstDir, type Row, type SortDir, type SortKey } from "./format";
+import Pic from "../Pic";
 
 /** `key: null` : colonne non triable. */
 const COLUMNS: readonly { key: SortKey | null; label: TKey; cls: string; help?: TKey }[] = [
@@ -80,7 +81,7 @@ export default function TierTable({ rows, catalog, sort, onSort, hasPrevious, on
               <tr key={`${e.championId}-${e.role}`} className={e.offMeta ? "is-clickable off" : "is-clickable"} onClick={rowClick(() => onChampion(e.championId, e.role))}>
                 <td className="c-rank">{rank}</td>
                 <th scope="row" className="c-champ">
-                  {img ? <img src={img} alt="" width="52" height="29" loading="lazy" decoding="async" /> : <span className="tl-noimg" aria-hidden="true" />}
+                  <Pic src={img} width="52" height="29" loading="lazy" decoding="async" fallback={<span className="tl-noimg" aria-hidden="true" />} />
                   <button type="button" className="tl-open" aria-label={t("tierlist.openChampion", { name })} onClick={() => onChampion(e.championId, e.role)}>
                     {name}
                   </button>

@@ -63,6 +63,8 @@ interface Props {
   /** `undefined` : en cours ; `null` : aucune donnée. */
   duels: MatchupsResponse | null | undefined;
   synergies: ChampionSynergies | null | undefined;
+  /** Les duels manquent à cause d'une panne, pas faute de parties. */
+  failed?: boolean;
   catalog: Catalog | null;
   onChampion(id: number): void;
   /** Voie des duels. */
@@ -75,7 +77,7 @@ function Pill({ rate, games }: { rate: number; games: number }) {
 }
 
 /** « Bon contre / Mauvais contre » (et les synergies), en cartes illustrées. */
-export default function Matchups({ name, duels, synergies, catalog, onChampion, role = null }: Props) {
+export default function Matchups({ name, duels, synergies, failed = false, catalog, onChampion, role = null }: Props) {
   const [mode, setMode] = useState<"duels" | "allies">("duels");
   const [full, setFull] = useState(false);
   const [query, setQuery] = useState("");
@@ -155,7 +157,7 @@ export default function Matchups({ name, duels, synergies, catalog, onChampion, 
           {t("champpage.loading")}
         </p>
       ) : empty ? (
-        <p className="muted">{allies ? t("champpage.noSynergies") : duels ? tooFew(duels.games) : t("champpage.noDuels")}</p>
+        <p className="muted">{allies ? t("champpage.noSynergies") : duels ? tooFew(duels.games) : t(failed ? "matchups.failed" : "champpage.noDuels")}</p>
       ) : full ? (
         <>
           <div className="cp-carousel">{cards(allies ? "champpage.allAllies" : "champpage.allDuels", all.filter(match), "all")}</div>

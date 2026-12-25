@@ -3,6 +3,7 @@ import { completeSkillPath } from "../format";
 import { t } from "../i18n";
 import type { Ability } from "../generated/Ability";
 import type { Skill } from "../generated/Skill";
+import Pic from "./Pic";
 
 interface Props {
   prefix: Skill[];
@@ -43,5 +44,5 @@ export default function SkillGrid({ prefix, maxOrder, kit = [] }: Props) {
 }
 
 export function SkillIcon({ ability }: { ability: Ability | undefined }) {
-  return ability ? <img src={ability.image} alt="" title={ability.name} /> : null;
+  return <Pic src={ability?.image} title={ability?.name} />;
 }
