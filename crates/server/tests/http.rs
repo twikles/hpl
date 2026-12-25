@@ -1284,60 +1284,20 @@ async fn live_route_errors() {
     assert_eq!(st, StatusCode::BAD_REQUEST);
 }
 
+/// Rank and mastery of the other players of a running game: no longer told.
+/// Apps up to 0.79.0 still ask, and show nothing more for an empty list.
 #[tokio::test]
-async fn live_players_route_spends_at_most_twenty_calls_and_caches() {
+async fn live_players_route_answers_an_empty_list_without_asking_riot() {
     let server = MockServer::start().await;
-    let mut body = live_body();
-    // Ten real players.
-    body["participants"] = json!((0..10)
-        .map(|i| json!({
-            "championId": 100 + i, "profileIconId": 1, "bot": false,
-            "teamId": if i < 5 { 100 } else { 200 },
-            "puuid": format!("pl{i}"), "spell1Id": 4, "spell2Id": 14,
-            "riotId": format!("Joueur {i}#EUW")
-        }))
-        .collect::<Vec<_>>());
-    Mock::given(method("GET"))
-        .and(path("/lol/spectator/v5/active-games/by-summoner/pl0"))
-        .respond_with(ResponseTemplate::new(200).set_body_json(body))
-        .mount(&server)
-        .await;
-    Mock::given(method("GET"))
-        .and(wiremock::matchers::path_regex(
-            r"^/lol/league/v4/entries/by-puuid/pl\d$",
-        ))
-        .respond_with(ResponseTemplate::new(200).set_body_json(json!([{
-            "queueType": "RANKED_SOLO_5x5", "tier": "GOLD", "rank": "II",
-            "leaguePoints": 40, "wins": 10, "losses": 8
-        }])))
-        .expect(10)
-        .mount(&server)
-        .await;
-    Mock::given(method("GET"))
-        .and(wiremock::matchers::path_regex(
-            r"^/lol/champion-mastery/v4/champion-masteries/by-puuid/pl\d/by-champion/\d+$",
-        ))
-        .respond_with(
-            ResponseTemplate::new(200)
-                .set_body_json(json!({"championLevel": 7, "championPoints": 50_000})),
-        )
-        .expect(10)
-        .mount(&server)
-        .await;
     let app = app_on(&server, "26.10.1", &["s"], 10, |_| {}).await;
     let (st, v) = get(&app, "/v1/live/pl0/players", Some("s")).await;
     assert_eq!(st, StatusCode::OK, "{v}");
-    assert_eq!(v["partial"], false);
-    assert_eq!(v["players"].as_array().unwrap().len(), 10);
-    assert_eq!(v["players"][2]["solo"]["tier"], "GOLD");
-    assert_eq!(v["players"][2]["mastery"]["points"], 50_000);
-    // Cached: the mocks above accept exactly 10 + 10 calls.
-    let (st, v2) = get(&app, "/v1/live/pl0/players", Some("s")).await;
-    assert_eq!((st, &v2), (StatusCode::OK, &v));
+    assert_eq!(v, json!({"gameId": 0, "players": [], "partial": false}));
     let (st, _) = get(&app, "/v1/live/bad%20puuid/players", Some("s")).await;
     assert_eq!(st, StatusCode::BAD_REQUEST);
-    let (st, _) = get(&app, "/v1/live/idle/players", None).await;
+    let (st, _) = get(&app, "/v1/live/pl0/players", None).await;
     assert_eq!(st, StatusCode::UNAUTHORIZED);
+    assert!(server.received_requests().await.unwrap().is_empty());
 }
 
 /// `n` games of 20 minutes of champion 103 mid with `cs` creeps each.
