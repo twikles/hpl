@@ -41,6 +41,7 @@ const MIGRATIONS: &[Migration] = &[
     v20_one_ban_per_game,
     v21_no_remakes,
     v22_early_deaths,
+    v23_skill_order_and_player_listing,
 ];
 
 /// Latest schema version.
@@ -781,6 +782,26 @@ fn v22_early_deaths(conn: &Connection) -> Result<()> {
     Ok(())
 }
 
+/// Whether a row's skill order is known (NULL: stored before, judged from its
+/// path), when each player was last listed (the ones already there start their
+/// delay now), and the player index widened to give the next one unsorted.
+fn v23_skill_order_and_player_listing(conn: &Connection) -> Result<()> {
+    if !has_column(conn, "builds", "skill_order_known")? {
+        conn.execute_batch("ALTER TABLE builds ADD COLUMN skill_order_known INTEGER NULL")?;
+    }
+    if !has_column(conn, "players", "seen_at")? {
+        conn.execute_batch("ALTER TABLE players ADD COLUMN seen_at INTEGER NULL")?;
+    }
+    conn.execute_batch(
+        "UPDATE players SET seen_at = CAST(strftime('%s', 'now') AS INTEGER) WHERE seen_at IS NULL;
+         DROP INDEX IF EXISTS idx_players_tier;
+         CREATE INDEX idx_players_tier ON players(tier, last_crawled_at, puuid);
+         DELETE FROM schema_compat;
+         INSERT INTO schema_compat VALUES(23, 7);",
+    )?;
+    Ok(())
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -970,7 +991,7 @@ mod tests {
         );
         assert_eq!(n("SELECT COUNT(*) FROM matches WHERE patch IS NOT NULL"), 2);
         assert_eq!(
-            n("SELECT min_version FROM schema_compat WHERE version = 22"),
+            n("SELECT min_version FROM schema_compat WHERE version = 23"),
             7
         );
     }
@@ -1193,6 +1214,7 @@ mod tests {
             .unwrap();
         // The binaries of the previous deliveries know migrations 1 to 10 (the
         // deploy script rolls back to them), 1 to 9 or 1 to 7.
+        run_with(&mut conn, &MIGRATIONS[..22]).unwrap();
         run_with(&mut conn, &MIGRATIONS[..21]).unwrap();
         run_with(&mut conn, &MIGRATIONS[..19]).unwrap();
         run_with(&mut conn, &MIGRATIONS[..18]).unwrap();
@@ -1210,7 +1232,7 @@ mod tests {
                 Ok((r.get(0)?, r.get(1)?))
             })
             .unwrap();
-        assert_eq!(declared, (22, 7));
+        assert_eq!(declared, (23, 7));
         // Anything older is still refused.
         assert!(run_with(&mut conn, &MIGRATIONS[..6]).is_err());
     }
@@ -1241,5 +1263,26 @@ mod tests {
             .query_row("SELECT COUNT(*) FROM tracked_players", [], |r| r.get(0))
             .unwrap();
         assert_eq!(kept, 1);
+    }
+
+    #[test]
+    fn v23_keeps_every_player_and_starts_their_delay() {
+        let mut conn = Connection::open_in_memory().unwrap();
+        run_with(&mut conn, &MIGRATIONS[..22]).unwrap();
+        conn.execute_batch(
+            "INSERT INTO players(puuid, tier, last_crawled_at) VALUES('a', 'GOLD', 5);
+             INSERT INTO players(puuid, tier) VALUES('b', 'IRON');",
+        )
+        .unwrap();
+        run(&mut conn).unwrap();
+        let dated: i64 = conn
+            .query_row("SELECT COUNT(*) FROM players WHERE seen_at > 0", [], |r| {
+                r.get(0)
+            })
+            .unwrap();
+        assert_eq!(dated, 2);
+        // The previous binary inserts without the new columns.
+        conn.execute_batch("INSERT INTO players(puuid, tier) VALUES('c', 'GOLD')")
+            .unwrap();
     }
 }

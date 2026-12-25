@@ -201,7 +201,7 @@ mod tests {
             core_times_min: vec![],
             boots: None,
             skill_path: vec![],
-            skill_max_order: [Skill::Q, Skill::W, Skill::E],
+            skill_max_order: Some([Skill::Q, Skill::W, Skill::E]),
             extra: Default::default(),
         }
     }

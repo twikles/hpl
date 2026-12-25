@@ -4,13 +4,16 @@ use std::collections::BTreeMap;
 
 use hpl_shared::{ChampionDetails, DurationPoint, Rated};
 
-use crate::aggregate::without_trinkets;
+use crate::aggregate::{order_votes, without_trinkets};
 use crate::types::BuildRow;
 
 /// Longest list returned.
 pub const TOP: usize = 8;
 /// Items listed for each place of the build.
 const SLOT_TOP: usize = 9;
+/// Games showing their skill order for those alone to make the table (the
+/// default `MIN_GAMES`).
+const ORDERS_MIN_GAMES: usize = 100;
 /// Runes of the primary tree, first in `perk_ids`.
 const PRIMARY_PERKS: usize = 4;
 
@@ -54,10 +57,9 @@ pub fn tables(rows: &[BuildRow]) -> ChampionDetails {
             .map(move |r| (r.core_items[..n].to_vec(), r.win)))
     };
     let skill = |o: [hpl_shared::Skill; 3]| o.map(|s| format!("{s:?}")).concat();
-    let orders: BTreeMap<String, [hpl_shared::Skill; 3]> = rows
-        .iter()
-        .map(|r| (skill(r.skill_max_order), r.skill_max_order))
-        .collect();
+    let votes = order_votes(rows, ORDERS_MIN_GAMES);
+    let orders: BTreeMap<String, [hpl_shared::Skill; 3]> =
+        votes.iter().map(|(o, _)| (skill(*o), *o)).collect();
     let mut durations: BTreeMap<u32, (u32, u32)> = BTreeMap::new();
     for r in rows {
         if let Some(d) = r.extra.duration_s {
@@ -81,7 +83,7 @@ pub fn tables(rows: &[BuildRow]) -> ChampionDetails {
             })
             .collect(),
         spells: top(rows.iter().map(|r| (r.spells, r.win))),
-        skill_orders: top(rows.iter().map(|r| (skill(r.skill_max_order), r.win)))
+        skill_orders: top(votes.iter().map(|(o, win)| (skill(*o), *win)))
             .into_iter()
             .map(|g| Rated {
                 value: orders[&g.value],
@@ -157,8 +159,8 @@ mod tests {
             core_items: core.to_vec(),
             core_times_min: vec![],
             boots: Some(boots),
-            skill_path: vec![Q, W, E],
-            skill_max_order: [Q, E, W],
+            skill_path: vec![Q, Q, Q, E, E, W],
+            skill_max_order: Some([Q, E, W]),
             extra: crate::types::BuildExtra {
                 duration_s: Some(minutes * 60),
                 ..Default::default()
@@ -276,5 +278,23 @@ mod tests {
         let t = tables(&rows);
         assert_eq!(t.item_slots[0].len(), 9);
         assert_eq!(t.boots.len(), 8);
+    }
+
+    #[test]
+    fn orders_come_from_the_points_until_enough_games_show_theirs() {
+        let mut old = row(true, &[], 3020, 16);
+        old.skill_max_order = None;
+        old.skill_path = vec![Q, Q, W];
+        let mut tied = row(true, &[], 3020, 30);
+        tied.skill_path = vec![Q, W, E];
+        let t = tables(&[old.clone(), tied]);
+        // The row with tied points (one each) gives no vote.
+        assert_eq!(t.skill_orders.len(), 1);
+        assert_eq!(t.skill_orders[0].value, [Q, W, E]);
+        let mut rows = vec![old; 5];
+        rows.extend(vec![row(true, &[], 3020, 30); ORDERS_MIN_GAMES]);
+        let t = tables(&rows);
+        assert_eq!(t.skill_orders.len(), 1);
+        assert_eq!(t.skill_orders[0].value, [Q, E, W]);
     }
 }

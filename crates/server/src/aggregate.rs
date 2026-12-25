@@ -239,11 +239,41 @@ fn median(mut v: Vec<u32>) -> Option<u32> {
     Some(v[(v.len() - 1) / 2])
 }
 
-fn most_common_max_order(rows: &[BuildRow]) -> [Skill; 3] {
+/// Least games showing their order for those alone to decide, whatever the
+/// caller asks of a sample.
+const ORDER_MIN_GAMES: usize = 10;
+
+/// Q, W, E by points in `skills`, `None` when two have as many.
+fn by_points<'a>(skills: impl Iterator<Item = &'a Skill> + Clone) -> Option<[Skill; 3]> {
+    let points = |s: Skill| skills.clone().filter(|x| **x == s).count();
+    let mut order = [Skill::Q, Skill::W, Skill::E];
+    order.sort_by_key(|s| std::cmp::Reverse(points(*s)));
+    order
+        .windows(2)
+        .all(|w| points(w[0]) != points(w[1]))
+        .then_some(order)
+}
+
+/// The max order each game counts for, with its result. The games that show it
+/// (two spells at 5) once there are `min_games` of them; until then every game,
+/// ordered by the points of its first levels, ties left out.
+pub(crate) fn order_votes(rows: &[BuildRow], min_games: usize) -> Vec<([Skill; 3], bool)> {
+    let shown: Vec<_> = rows
+        .iter()
+        .filter_map(|r| Some((r.skill_max_order?, r.win)))
+        .collect();
+    if shown.len() >= min_games.max(ORDER_MIN_GAMES) {
+        return shown;
+    }
+    rows.iter()
+        .filter_map(|r| Some((by_points(r.skill_path.iter())?, r.win)))
+        .collect()
+}
+
+fn most_common_max_order(rows: &[BuildRow], min_games: u32) -> [Skill; 3] {
     let mut counts: BTreeMap<String, (u32, [Skill; 3])> = BTreeMap::new();
-    for r in rows {
-        let key = skills_key(&r.skill_max_order);
-        counts.entry(key).or_insert((0, r.skill_max_order)).0 += 1;
+    for (order, _) in order_votes(rows, min_games as usize) {
+        counts.entry(skills_key(&order)).or_insert((0, order)).0 += 1;
     }
     // BTreeMap iterates keys ascending; max_by_key keeps the last max, so reverse.
     counts
@@ -251,6 +281,8 @@ fn most_common_max_order(rows: &[BuildRow]) -> [Skill; 3] {
         .rev()
         .max_by_key(|(n, _)| *n)
         .map(|(_, order)| order)
+        // Every game tied: the points of all of them together.
+        .or_else(|| by_points(rows.iter().flat_map(|r| &r.skill_path)))
         .unwrap_or([Skill::Q, Skill::W, Skill::E])
 }
 
@@ -390,7 +422,7 @@ pub fn aggregate(rows: &[BuildRow], ctx: &AggContext) -> Option<ChampionStats> {
         core_timings_min,
         boots,
         skill_path,
-        skill_max_order: most_common_max_order(rows),
+        skill_max_order: most_common_max_order(rows, ctx.min_games),
         bracket: ctx.bracket.min,
         bracket_max: ctx.bracket.max,
         rune_variants,
@@ -424,7 +456,7 @@ mod tests {
             core_times_min: vec![10, 15, 20],
             boots: Some(3020),
             skill_path: vec![Q, W, E, Q, Q, R, Q, W, Q, W, R],
-            skill_max_order: [Q, W, E],
+            skill_max_order: Some([Q, W, E]),
             extra: Default::default(),
         }
     }
@@ -752,5 +784,23 @@ mod tests {
                 shard_ids: vec![7, 8, 9],
             }
         );
+    }
+
+    /// Thresh: rows stored before say Q, W, E by default while their levels
+    /// put E ahead of W.
+    #[test]
+    fn old_rows_are_ordered_by_their_points_until_enough_show_their_order() {
+        let mut old = row(true);
+        old.skill_max_order = None;
+        old.skill_path = vec![Q, E, W, Q, Q, R, Q, E, Q, E, R];
+        let mut shown = row(true);
+        shown.skill_max_order = Some([Q, W, E]);
+        shown.skill_path = old.skill_path.clone();
+        let mut rows = vec![old; 30];
+        rows.extend(vec![shown.clone(); 11]);
+        // Below the sample asked for: the points decide.
+        assert_eq!(most_common_max_order(&rows, 12), [Q, E, W]);
+        rows.push(shown);
+        assert_eq!(most_common_max_order(&rows, 12), [Q, W, E]);
     }
 }

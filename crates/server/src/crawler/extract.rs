@@ -108,10 +108,11 @@ fn timeline_for(timeline: &Value, pid: u64) -> (Vec<Purchase>, Vec<Skill>) {
     (purchases, skills)
 }
 
-/// Q, W, E sorted by the index at which each reaches 5 points (unreached last, ties Q < W < E).
-fn max_order(skills: &[Skill]) -> [Skill; 3] {
-    let mut order = [Skill::Q, Skill::W, Skill::E];
-    let reach = |s: Skill| {
+/// Q, W, E in the order they are maxed: the order each reached 5 points.
+/// `None` until two of them have: a game that stops sooner does not show it,
+/// and nothing is assumed about the spells still under 5.
+pub(crate) fn decided_order(skills: &[Skill]) -> Option<[Skill; 3]> {
+    let reached = |s: Skill| {
         skills
             .iter()
             .enumerate()
@@ -119,8 +120,9 @@ fn max_order(skills: &[Skill]) -> [Skill; 3] {
             .nth(4)
             .map_or(usize::MAX, |(i, _)| i)
     };
-    order.sort_by_key(|s| reach(*s)); // stable: ties keep Q < W < E
-    order
+    let mut order = [Skill::Q, Skill::W, Skill::E];
+    order.sort_by_key(|s| reached(*s));
+    (reached(order[1]) != usize::MAX).then_some(order)
 }
 
 fn extract_one(
@@ -192,7 +194,7 @@ fn extract_one(
         core_items,
         core_times_min,
         boots,
-        skill_max_order: max_order(&skills),
+        skill_max_order: decided_order(&skills),
         skill_path: skills.into_iter().take(SKILL_PATH_LEN).collect(),
         extra: BuildExtra {
             team_id: num(&p["teamId"]),
@@ -352,7 +354,7 @@ mod tests {
         assert_eq!(r.core_times_min, vec![10, 13, 20]);
         assert_eq!(r.boots, Some(3020));
         assert_eq!(r.skill_path, vec![Q, W, E, Q, Q, R, Q, E, Q, E, R]);
-        assert_eq!(r.skill_max_order, [Q, E, W]);
+        assert_eq!(r.skill_max_order, Some([Q, E, W]));
     }
 
     #[test]
@@ -416,7 +418,7 @@ mod tests {
         let r = &rows[0];
         assert!(r.start_items.is_empty() && r.core_items.is_empty() && r.skill_path.is_empty());
         assert_eq!(r.boots, None);
-        assert_eq!(r.skill_max_order, [Q, W, E]);
+        assert_eq!(r.skill_max_order, None);
     }
 
     #[test]
@@ -427,5 +429,16 @@ mod tests {
         assert!(
             extract_builds(&serde_json::json!(null), &serde_json::json!(null), &items()).is_empty()
         );
+    }
+
+    #[test]
+    fn the_order_is_known_once_two_spells_reach_five() {
+        assert_eq!(
+            decided_order(&[Q, Q, Q, Q, Q, E, E, E, E, E]),
+            Some([Q, E, W])
+        );
+        // One spell at 5: the two others are not ordered.
+        assert_eq!(decided_order(&[Q, E, W, Q, Q, R, Q, E, Q, E]), None);
+        assert_eq!(decided_order(&[]), None);
     }
 }

@@ -22,7 +22,8 @@ pub struct BuildRow {
     pub boots: Option<u32>,
     /// At most 11 entries.
     pub skill_path: Vec<Skill>,
-    pub skill_max_order: [Skill; 3],
+    /// `None` when the game ended before the order showed.
+    pub skill_max_order: Option<[Skill; 3]>,
     /// Match context and end-of-game figures kept for later features.
     pub extra: BuildExtra,
 }

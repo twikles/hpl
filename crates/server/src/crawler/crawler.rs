@@ -105,6 +105,8 @@ const SEED_DIVISIONS_PER_STEP: usize = 2;
 /// Failures (other than 429 and auth) after which a division is left for the
 /// next seed round.
 const SEED_MAX_FAILURES: u32 = 3;
+/// A player no seed round has listed for this long has left their division.
+const PLAYER_TTL_S: i64 = 14 * 86_400;
 /// Rows removed per statement when purging seen-only matches.
 const SEEN_PURGE_BATCH: usize = 500;
 const PRUNE_INTERVAL: Duration = Duration::from_secs(24 * 3600);
@@ -614,11 +616,17 @@ impl<R: RiotApi> Crawler<R> {
         let m = self.riot.get_match(id).await?;
         let info = &m["info"];
         let patch = patch_of(info["gameVersion"].as_str().unwrap_or_default());
-        if info["queueId"].as_u64() != Some(RANKED_SOLO_QUEUE)
-            || !allowed.contains(&patch)
-            || is_remake(info)
-        {
+        if info["queueId"].as_u64() != Some(RANKED_SOLO_QUEUE) || is_remake(info) {
             self.repo.mark_match_seen(id)?;
+            return Ok(false);
+        }
+        if !allowed.contains(&patch) {
+            // A patch newer than the current one (the first of `allowed`) is
+            // Data Dragon lagging behind the game: left to be read again.
+            let current = allowed.first().and_then(|p| patch_key(p));
+            if !matches!((patch_key(&patch), current), (Some(p), Some(c)) if p > c) {
+                self.repo.mark_match_seen(id)?;
+            }
             return Ok(false);
         }
         self.mode_budget.note_solo();
@@ -658,7 +666,8 @@ impl<R: RiotApi> Crawler<R> {
                 .archive_patches_except(&allowed)
                 .and_then(|_| self.repo.delete_patches_except(&allowed))
                 .and_then(|()| purge_seen(&self.repo, before_ms, SEEN_PURGE_BATCH))
-                .and_then(|()| self.repo.purge_modes(&allowed, before_ms));
+                .and_then(|()| self.repo.purge_modes(&allowed, before_ms))
+                .and_then(|()| self.repo.expire_players(PLAYER_TTL_S).map(drop));
             match pruned {
                 Ok(()) => sched.last_prune = Some(Instant::now()),
                 Err(e) => {
@@ -1820,5 +1829,20 @@ mod tests {
         });
         e.crawler.crawl_one_player().await.unwrap();
         assert_eq!(e.repo.mode_totals(GameMode::Aram, "26.10").unwrap().0, 1);
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn a_game_of_a_newer_patch_is_left_to_be_read_again() {
+        let e = env().await;
+        e.repo
+            .upsert_players(&[("p".into(), "DIAMOND".into())])
+            .unwrap();
+        e.fake.with(|s| {
+            s.ids.push_back(Ok(vec!["EUW1_1".into()]));
+            s.matches
+                .insert("EUW1_1".into(), Ok(match_json("EUW1_1", 420, "26.11.1")));
+        });
+        assert_eq!(e.crawler.crawl_one_player().await.unwrap(), 0);
+        assert!(!e.repo.has_match("EUW1_1").unwrap());
     }
 }
