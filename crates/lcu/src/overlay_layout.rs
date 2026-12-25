@@ -5,10 +5,8 @@ use hpl_shared::{GameflowPhase, OverlayPosition};
 
 /// The overlay snaps to this grid, in logical pixels.
 pub const GRID: i32 = 20;
-const WIDTH: f64 = 200.0;
-const HEIGHT: f64 = 300.0;
-/// Height with the detailed panel (runes, spells, skill order).
-const DETAILED_HEIGHT: f64 = 440.0;
+const WIDTH: f64 = 310.0;
+const HEIGHT: f64 = 240.0;
 
 /// Position and size, in logical pixels.
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -110,16 +108,6 @@ pub fn panel_area(screen: (f64, f64), position: Option<OverlayPosition>, scale: 
     }
 }
 
-/// The same window made tall enough for the detailed panel, still on screen.
-pub fn with_details(area: Area, screen: (f64, f64)) -> Area {
-    let height = area.height * DETAILED_HEIGHT / HEIGHT;
-    Area {
-        y: inside(area.y, height, screen.1),
-        height,
-        ..area
-    }
-}
-
 /// Whether the game's settings (LCU `game-settings`) ask for the exclusive
 /// full screen, over which no window can draw. `None` when they do not say.
 pub fn exclusive_fullscreen(settings: &serde_json::Value) -> Option<bool> {
@@ -170,11 +158,11 @@ mod tests {
     fn without_a_saved_position_the_overlay_keeps_its_old_place() {
         assert_eq!(
             panel_area(SCREEN, None, 0),
-            area(1712.0, 160.0, 200.0, 300.0)
+            area(1602.0, 160.0, 310.0, 240.0)
         );
         assert_eq!(
             panel_area(SCREEN, None, 150),
-            area(1612.0, 160.0, 300.0, 450.0)
+            area(1447.0, 160.0, 465.0, 360.0)
         );
     }
 
@@ -182,12 +170,12 @@ mod tests {
     fn a_saved_position_is_kept_inside_the_screen() {
         assert_eq!(
             panel_area(SCREEN, Some(at(40, 60)), 0),
-            area(40.0, 60.0, 200.0, 300.0)
+            area(40.0, 60.0, 310.0, 240.0)
         );
         // A smaller screen than the one it was saved on.
         assert_eq!(
             panel_area((1280.0, 720.0), Some(at(1700, 900)), 0),
-            area(1080.0, 420.0, 200.0, 300.0)
+            area(970.0, 480.0, 310.0, 240.0)
         );
         assert_eq!(panel_area(SCREEN, Some(at(-50, -5)), 0).x, 0.0);
     }
@@ -201,10 +189,20 @@ mod tests {
     }
 
     #[test]
+    fn a_position_saved_by_the_narrower_window_stays_on_screen_at_every_scale() {
+        // Stored against the right edge when the window was 200 wide.
+        for scale in [70, 100, 150] {
+            let a = panel_area(SCREEN, Some(at(1720, 780)), scale);
+            assert!(a.x >= 0.0 && a.x + a.width <= SCREEN.0, "{a:?}");
+            assert!(a.y >= 0.0 && a.y + a.height <= SCREEN.1, "{a:?}");
+        }
+    }
+
+    #[test]
     fn a_move_snaps_to_the_grid_and_stays_on_screen() {
         assert_eq!(snapped(31.0, 49.0, SCREEN, 0), at(40, 40));
-        assert_eq!(snapped(-30.0, 2000.0, SCREEN, 0), at(0, 780));
-        assert_eq!(snapped(1915.0, 5.0, SCREEN, 0), at(1720, 0));
+        assert_eq!(snapped(-30.0, 2000.0, SCREEN, 0), at(0, 840));
+        assert_eq!(snapped(1915.0, 5.0, SCREEN, 0), at(1610, 0));
     }
 
     #[test]
@@ -224,14 +222,6 @@ mod tests {
         ] {
             assert!(!game_running(&phase), "{phase:?}");
         }
-    }
-
-    #[test]
-    fn the_detailed_panel_is_taller_and_stays_on_screen() {
-        let low = panel_area(SCREEN, Some(at(100, 780)), 100);
-        let tall = with_details(low, SCREEN);
-        assert_eq!((tall.width, tall.height), (200.0, 440.0));
-        assert_eq!((tall.x, tall.y), (100.0, 640.0));
     }
 
     #[test]
@@ -280,18 +270,14 @@ mod tests {
 
     #[test]
     fn the_panel_is_placed_on_the_screen_of_the_game_at_its_scale() {
-        for (screen, x, y, width) in [
+        for (screen, x, y, size) in [
             // Right edge of each screen: 8 logical pixels from it, 160 down.
-            (SCREENS[0], 3840 - 312, 240, 300),
-            (SCREENS[1], 3840 + 1920 - 208, 360, 200),
-            (SCREENS[2], 100 + 2560 - 260, -1440 + 200, 250),
+            (SCREENS[0], 3840 - 477, 240, (465, 360)),
+            (SCREENS[1], 3840 + 1920 - 318, 360, (310, 240)),
+            (SCREENS[2], 100 + 2560 - 397, -1440 + 200, (388, 300)),
         ] {
             let area = panel_area(screen.logical_size(), None, 100);
-            assert_eq!(
-                screen.to_physical(area),
-                ((x, y), (width, width * 3 / 2)),
-                "{screen:?}"
-            );
+            assert_eq!(screen.to_physical(area), ((x, y), size), "{screen:?}");
         }
     }
 
