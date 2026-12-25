@@ -497,18 +497,27 @@ impl MetaClient {
 
     /// One champion's stats (`GET /v1/stats/{id}`): the same answer the
     /// selection screen gets. `NotFound` when the server has no data for it.
+    /// `vs` is the lane opponent: the build comes back marked `versus` when the
+    /// server has enough games against him (a `role` is needed for it).
     pub async fn champion_stats(
         &self,
         champion_id: u32,
         role: Option<&str>,
         tier: Option<&str>,
         max: Option<&str>,
+        vs: Option<u32>,
     ) -> Result<ChampionStats, ProfileErrorKind> {
         champion_filters(champion_id, role, tier, max)?;
         let id = champion_id.to_string();
+        let vs = vs.filter(|&v| v != 0).map(|v| v.to_string());
         self.get(
             &["v1", "stats", &id],
-            &[("role", role), ("tier", tier), ("max", max)],
+            &[
+                ("role", role),
+                ("tier", tier),
+                ("max", max),
+                ("vs", vs.as_deref()),
+            ],
         )
         .await
     }

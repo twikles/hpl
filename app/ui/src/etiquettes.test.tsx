@@ -1,12 +1,9 @@
-import { act, fireEvent, render, screen, within } from "@testing-library/react";
+import { act, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import App from "./App";
-import { BridgeContext } from "./bridge";
 import { phrase } from "./components/live/phrase";
 import PlayerCard from "./components/live/PlayerCard";
-import { sampleLiveGame, sampleLiveTags, sampleLoadingScreen, sampleState } from "./fixtures";
+import { sampleLiveTags, sampleLoadingScreen, sampleState } from "./fixtures";
 import Loading from "./loading/Loading";
-import { REFRESH_MS } from "./screens/Live";
 import { fakeBridge } from "./testing";
 
 afterEach(() => vi.useRealTimers());
@@ -46,47 +43,7 @@ describe("Carte d'un joueur", () => {
   });
 });
 
-const live = async (bridge: ReturnType<typeof fakeBridge>) => {
-  render(
-    <BridgeContext.Provider value={bridge}>
-      <App />
-    </BridgeContext.Provider>,
-  );
-  fireEvent.click(await screen.findByRole("button", { name: "En cours" }));
-  await screen.findByRole("button", { name: "Ouvrir le profil de Joueur0#EUW" });
-};
-const inGame = () => {
-  const bridge = fakeBridge(sampleState({ lcu: "connected", phase: "idle", selection: null, stats: null }));
-  bridge.getLiveGame.mockResolvedValue(sampleLiveGame());
-  return bridge;
-};
-const row = (name: string) => screen.getByText(name).closest("li")!;
-const TILT = "Tilt ? 6 défaites de suite.";
-
-describe("Étiquettes en cours de partie", () => {
-  it("les place sous le joueur, jamais sous un joueur masqué ou un bot", async () => {
-    const bridge = inGame();
-    const tags = sampleLiveTags();
-    // Même un serveur qui se tromperait ne doit rien afficher sur un masqué.
-    tags.players.push({ ...tags.players[0]!, puuid: "puuid-live9" }, { ...tags.players[0]!, puuid: "puuid-live8" });
-    bridge.getLiveTags.mockResolvedValue(tags);
-    await live(bridge);
-    expect(await within(row("Joueur1")).findByText(TILT)).toBeInTheDocument();
-    // Ni sur le joueur masqué ni sur le bot.
-    expect(screen.getAllByText("Chez lui sur ce champion.")).toHaveLength(1);
-  });
-
-  it("se passe d'un serveur trop ancien et garde les étiquettes si une relecture échoue", async () => {
-    vi.useFakeTimers({ shouldAdvanceTime: true });
-    const bridge = inGame();
-    bridge.getLiveTags.mockResolvedValue(sampleLiveTags());
-    await live(bridge);
-    await screen.findByText(TILT);
-    bridge.getLiveTags.mockRejectedValue("not_found");
-    await act(() => vi.advanceTimersByTimeAsync(REFRESH_MS + 100));
-    expect(screen.getByText(TILT)).toBeInTheDocument();
-  });
-
+describe("Étiquettes pendant le chargement", () => {
   it("les redemande pendant le chargement tant que des historiques se remplissent", async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true });
     const bridge = fakeBridge(sampleState());

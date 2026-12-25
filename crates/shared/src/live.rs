@@ -6,7 +6,7 @@
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
-use crate::{RankedEntry, RiotId};
+use crate::{GameflowPhase, RankedEntry, RiotId};
 
 /// Un champion banni.
 #[derive(Serialize, Deserialize, Clone, Copy, Debug, PartialEq, Eq, TS)]
@@ -224,4 +224,50 @@ pub struct LiveTags {
     pub players: Vec<LivePlayerTags>,
     /// Des historiques se remplissent encore en fond : redemander plus tard.
     pub partial: bool,
+}
+
+/// Le champion importé pour la partie en cours (commande `get_current_pick`).
+#[derive(Serialize, Deserialize, Clone, Copy, Debug, PartialEq, Eq, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export, export_to = "../../../app/ui/src/generated/")]
+pub struct CurrentPick {
+    pub champion_id: u32,
+    pub role: crate::Role,
+}
+
+impl CurrentPick {
+    /// `held` : champion et voie du dernier import. `None` hors partie, même si
+    /// l'import est encore gardé.
+    pub fn of(phase: &GameflowPhase, held: Option<(u32, crate::Role)>) -> Option<Self> {
+        let playing = match phase {
+            GameflowPhase::InProgress => true,
+            GameflowPhase::Other(p) => p == "GameStart" || p == "Reconnect",
+            _ => false,
+        };
+        held.filter(|_| playing)
+            .map(|(champion_id, role)| Self { champion_id, role })
+    }
+}
+
+#[cfg(test)]
+mod pick_tests {
+    use super::*;
+
+    #[test]
+    fn the_current_pick_is_only_known_during_a_game() {
+        let held = Some((103, crate::Role::Mid));
+        let during = |phase| CurrentPick::of(&phase, held);
+        assert_eq!(
+            during(GameflowPhase::InProgress),
+            Some(CurrentPick {
+                champion_id: 103,
+                role: crate::Role::Mid
+            })
+        );
+        assert!(during(GameflowPhase::Other("GameStart".into())).is_some());
+        assert!(during(GameflowPhase::Other("Reconnect".into())).is_some());
+        assert_eq!(during(GameflowPhase::Idle), None);
+        assert_eq!(during(GameflowPhase::ChampSelect), None);
+        assert_eq!(CurrentPick::of(&GameflowPhase::InProgress, None), None);
+    }
 }

@@ -169,7 +169,7 @@ describe("Partie en cours", () => {
     const blue = await screen.findByRole("region", { name: "Ton équipe" });
     expect(within(blue).queryByText(/Non classé/)).not.toBeInTheDocument();
     // Comme la maquette : emplacement vide plutôt qu'un tiret.
-    expect(blue.querySelectorAll(".hc-rank")[3]!.textContent!.trim()).toBe("");
+    expect(blue.querySelectorAll(".lv-rank")[3]!.textContent!.trim()).toBe("");
   });
 
   it("détails indisponibles : rang vide pour tous, jamais « Non classé »", async () => {

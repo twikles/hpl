@@ -5,11 +5,11 @@ use hpl_lcu::counters::{advice, pickable_champions};
 use hpl_lcu::{discover_credentials, LcuClient};
 use hpl_shared::{
     Ability, BanSuggestions, ChampionDetails, ChampionPlayers, ChampionRotation, ChampionSouls,
-    ChampionStats, ChampionSummary, ChampionSynergies, ChampionTrend, CounterAdvice, DeviceList,
-    DeviceState, DuoResponse, HomeResponse, LadderResponse, LiveDetails, LiveGame, LiveTags,
-    LoadingScreen, MatchupsResponse, ModeChampionStats, ModeTierList, PatchChanges, ProBuilds,
-    ProList, ProfileErrorKind, RankAverages, Role, SeasonImport, SeasonStats, StudioOverview,
-    StudioResponse, TierListResponse,
+    ChampionStats, ChampionSummary, ChampionSynergies, ChampionTrend, CounterAdvice, CurrentPick,
+    DeviceList, DeviceState, DuoResponse, HomeResponse, LadderResponse, LiveDetails, LiveGame,
+    LiveTags, LoadingScreen, MatchupsResponse, ModeChampionStats, ModeTierList, PatchChanges,
+    ProBuilds, ProList, ProfileErrorKind, RankAverages, Role, SeasonImport, SeasonStats,
+    StudioOverview, StudioResponse, TierListResponse,
 };
 use tauri::State;
 
@@ -233,6 +233,7 @@ pub async fn get_champion_stats(
     role: Option<String>,
     tier: Option<String>,
     max: Option<String>,
+    vs: Option<u32>,
 ) -> Result<ChampionStats, ProfileErrorKind> {
     core.meta
         .champion_stats(
@@ -240,8 +241,18 @@ pub async fn get_champion_stats(
             role.as_deref(),
             tier.as_deref(),
             max.as_deref(),
+            vs,
         )
         .await
+}
+
+/// Le champion importé, pendant la partie seulement : de quoi montrer ses builds
+/// tant que le serveur ne voit pas la partie.
+#[tauri::command]
+pub fn get_current_pick(core: State<'_, Core>) -> Option<CurrentPick> {
+    let state = core.state.borrow();
+    let held = state.imported_build.as_ref();
+    CurrentPick::of(&state.phase, held.map(|s| (s.champion_id, s.role)))
 }
 
 /// Courbe d'un champion patch par patch ; `NotFound` s'il est inconnu.

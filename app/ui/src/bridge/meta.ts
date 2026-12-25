@@ -23,6 +23,7 @@ import type { PatchChanges } from "../generated/PatchChanges";
 import type { LadderResponse } from "../generated/LadderResponse";
 import type { ChampionTrend } from "../generated/ChampionTrend";
 import type { ChampionStats } from "../generated/ChampionStats";
+import type { CurrentPick } from "../generated/CurrentPick";
 import type { ChampionRotation } from "../generated/ChampionRotation";
 import type { MatchupsResponse } from "../generated/MatchupsResponse";
 import type { RankAverages } from "../generated/RankAverages";
@@ -97,8 +98,11 @@ export interface MetaBridge {
   getLivePlayers(puuid: string): Promise<LiveDetails>;
   /** Étiquettes et forme récente des joueurs de la partie ; `partial` tant que des historiques se remplissent. */
   getLiveTags(puuid: string): Promise<LiveTags>;
-  /** Stats d'un champion (`GET /v1/stats/{id}`) ; rejette `not_found` sans données. */
-  getChampionStats(championId: number, role: string | null, tier: string | null, max: string | null): Promise<ChampionStats>;
+  /** Stats d'un champion (`GET /v1/stats/{id}`) ; rejette `not_found` sans données.
+   * `vs` : adversaire de voie ; la réponse porte `versus` si le serveur a assez de duels. */
+  getChampionStats(championId: number, role: string | null, tier: string | null, max: string | null, vs?: number | null): Promise<ChampionStats>;
+  /** Champion importé pour la partie en cours ; `null` hors partie. */
+  getCurrentPick(): Promise<CurrentPick | null>;
   /** Courbe du champion patch par patch (`GET /v1/champion/{id}/patches`) ; rejette `not_found` si inconnu. */
   getChampionPatches(championId: number, role: string | null, tier: string | null, max: string | null): Promise<ChampionTrend>;
   /** Duels de voie du champion (`GET /v1/champion/{id}/matchups`) ; rejette `not_found` sans données.
@@ -138,8 +142,9 @@ export const metaBridge: MetaBridge = {
   getLoadingScreen: (puuid) => invoke<LoadingScreen>("get_loading_screen", { puuid }),
   getLivePlayers: (puuid) => invoke<LiveDetails>("get_live_players", { puuid }),
   getLiveTags: (puuid) => invoke<LiveTags>("get_live_tags", { puuid }),
-  getChampionStats: (championId, role, tier, max) =>
-    invoke<ChampionStats>("get_champion_stats", { championId, role, tier, max }),
+  getChampionStats: (championId, role, tier, max, vs) =>
+    invoke<ChampionStats>("get_champion_stats", { championId, role, tier, max, vs }),
+  getCurrentPick: () => invoke<CurrentPick | null>("get_current_pick"),
   getChampionPatches: (championId, role, tier, max) =>
     invoke<ChampionTrend>("get_champion_patches", { championId, role, tier, max }),
   getChampionMatchups: (championId, role, tier, max, widen) =>
