@@ -803,8 +803,10 @@ mod tests {
         drain(&mut c, &riot, &repo, &roster, NOW).await;
         repo.forget_puuid("puuid-a").unwrap();
         assert!(shown(&repo, &roster).is_empty());
-        // Resolved once more (the list still names them), then left alone.
-        assert_eq!(drain(&mut c, &riot, &repo, &roster, NOW).await, 1);
+        // Left alone at once, and not named meanwhile.
+        let listed = list(&[(Region::Euw, &repo)], &roster).unwrap();
+        assert!(listed.players.iter().all(|p| p.player != "Alpha"));
+        assert_eq!(drain(&mut c, &riot, &repo, &roster, NOW).await, 0);
         assert_eq!(
             drain(&mut c, &riot, &repo, &roster, NOW + 40 * DAY).await,
             0

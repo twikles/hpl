@@ -1,13 +1,12 @@
-//! Administration sub-commands: `hpl-server forget <riot-id|puuid>` and
-//! `hpl-server purge-all --yes`. They run against the database and exit,
-//! without starting the server. The server and these commands exclude each
-//! other through [`lock_db`], so they refuse to run while the server is up.
+//! Administration sub-commands: `hpl-server forget <riot-id|puuid>`,
+//! `purge-all --yes`, `invite` and `device`. They run against the database and
+//! exit, without starting the server. Only `purge-all` needs the server
+//! stopped (see [`lock_db`] and [`needs_server_stopped`]).
 //!
 //! `forget` erases the player and records the puuid in `forgotten_puuids`
-//! (migration v7): the crawler (league seeding), the ladder task (public apex
-//! lists) and `purge-all` keep it out of the base afterwards. Not covered: a
-//! profile that someone asks for again in the app is fetched from Riot and
-//! cached like any other (that is the player's own request).
+//! (migration v7), which every write about a player checks: nothing about them
+//! is stored again, not even when their profile is asked for in the app (it is
+//! then read from Riot and kept a few minutes in memory only).
 
 use std::fs::File;
 
@@ -34,6 +33,8 @@ pub enum Command {
 #[derive(Debug, PartialEq, Eq)]
 pub enum DeviceAction {
     List,
+    /// Removes the device and what is kept of it.
+    Delete(String),
     /// Approves this device and makes it an administrator.
     Admin(String),
     Approve(String),
@@ -41,7 +42,7 @@ pub enum DeviceAction {
 }
 
 pub const DEVICE_USAGE: &str =
-    "usage : hpl-server device list | device admin|approve|revoke <code>";
+    "usage : hpl-server device list | device admin|approve|revoke|delete <code>";
 
 fn parse_device(args: &[String]) -> Result<Command, String> {
     let action = match args.iter().map(String::as_str).collect::<Vec<_>>()[..] {
@@ -49,6 +50,7 @@ fn parse_device(args: &[String]) -> Result<Command, String> {
         ["admin", code] => DeviceAction::Admin(code.to_string()),
         ["approve", code] => DeviceAction::Approve(code.to_string()),
         ["revoke", code] => DeviceAction::Revoke(code.to_string()),
+        ["delete", code] => DeviceAction::Delete(code.to_string()),
         _ => return Err(DEVICE_USAGE.to_string()),
     };
     Ok(Command::Device(action))
@@ -77,6 +79,15 @@ pub fn device(repo: &Repo, action: &DeviceAction) -> Result<Vec<String>, String>
             } else {
                 all.iter().map(line).collect()
             });
+        }
+        DeviceAction::Delete(c) => {
+            let gone = repo
+                .delete_device(c)
+                .map_err(|e| e.to_string())?
+                .ok_or_else(|| {
+                    format!("aucun appareil unique pour le code {c} (voir device list)")
+                })?;
+            return Ok(vec![format!("supprimé : {}", line(&gone))]);
         }
         DeviceAction::Admin(c) => (c, DeviceStatus::Approved, Some(true)),
         DeviceAction::Approve(c) => (c, DeviceStatus::Approved, None),
@@ -231,6 +242,12 @@ pub fn databases(cfg: &Config) -> Vec<String> {
     paths
 }
 
+/// Only the full purge: one player is erased while the server runs, which
+/// writes nothing more about them.
+pub fn needs_server_stopped(cmd: &Command) -> bool {
+    matches!(cmd, Command::PurgeAll)
+}
+
 pub fn forget(repo: &Repo, puuid: &str) -> Result<ForgetReport, String> {
     let report = repo.forget_puuid(puuid).map_err(|e| e.to_string())?;
     // Return the freed pages; a failure here only leaves the file larger.
@@ -381,5 +398,25 @@ mod tests {
         assert_eq!(databases(&cfg("false")), std::slice::from_ref(&main));
         std::fs::write(&korea, b"").unwrap();
         assert_eq!(databases(&cfg("false")), [main.clone(), korea.clone()]);
+    }
+    #[test]
+    fn an_erasure_of_one_player_does_not_stop_the_server() {
+        let forget = Command::Forget(Target::Puuid("p".into()));
+        assert!(!needs_server_stopped(&forget));
+        assert!(needs_server_stopped(&Command::PurgeAll));
+    }
+
+    #[test]
+    fn a_device_is_deleted_by_its_code() {
+        let repo = Repo::open(":memory:").unwrap();
+        repo.add_device(&format!("abcdef012345{}", "0".repeat(52)), "pc", 0)
+            .unwrap();
+        let cmd = parse(&args(&["device", "delete", "abcdef012345"]));
+        let Some(Ok(Command::Device(action))) = cmd else {
+            panic!("{cmd:?}");
+        };
+        device(&repo, &action).unwrap();
+        assert!(repo.devices().unwrap().is_empty());
+        assert!(device(&repo, &action).is_err());
     }
 }

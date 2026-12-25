@@ -30,10 +30,11 @@ impl Repo {
         }
         conn.execute(
             "INSERT INTO lp_snapshots(puuid, at, tier, division, lp, wins, losses)
-             VALUES(?1, ?2, ?3, ?4, ?5, ?6, ?7)",
+             SELECT ?1, ?2, ?3, ?4, ?5, ?6, ?7
+             WHERE NOT EXISTS (SELECT 1 FROM forgotten_puuids WHERE puuid = ?1)",
             params![puuid, p.at, p.tier, p.division, p.lp, p.wins, p.losses],
         )?;
-        Ok(true)
+        Ok(conn.changes() > 0)
     }
 
     /// Solo/duo LP snapshots of `puuid`, oldest first (the newest 500).
@@ -53,7 +54,8 @@ impl Repo {
     /// Notes that someone looked at this player's profile (LP refresh list).
     pub fn touch_tracked(&self, puuid: &str, at_ms: i64) -> Result<()> {
         self.lock().execute(
-            "INSERT INTO tracked_players(puuid, last_viewed_at) VALUES(?1, ?2)
+            "INSERT INTO tracked_players(puuid, last_viewed_at) SELECT ?1, ?2
+             WHERE NOT EXISTS (SELECT 1 FROM forgotten_puuids WHERE puuid = ?1)
              ON CONFLICT(puuid) DO UPDATE SET last_viewed_at = excluded.last_viewed_at",
             params![puuid, at_ms],
         )?;

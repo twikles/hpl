@@ -6,7 +6,7 @@
 //! so a player's request goes ahead of the crawler. Short TTL caches protect
 //! the quota when the app asks for the same player again.
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
@@ -23,6 +23,7 @@ use super::lp_match::lp_games;
 use super::parse::parse_match;
 use super::performance::performance;
 use super::score::{average, score_match};
+use crate::db::summaries::is_custom;
 use crate::db::{DbError, Repo};
 use crate::flights::Flights;
 use crate::player::early::{EarlyFill, EarlyState};
@@ -56,6 +57,11 @@ pub const MASTERY_TTL: Duration = Duration::from_secs(30 * 60);
 /// Stored summaries looked at to attribute LP changes.
 const LP_SCAN: usize = 5_000;
 const TOP_CHAMPIONS: usize = 5;
+const CUSTOMS_MAX: usize = 10_000;
+
+fn lock<T>(m: &Mutex<T>) -> std::sync::MutexGuard<'_, T> {
+    m.lock().unwrap_or_else(|e| e.into_inner())
+}
 
 #[derive(Debug, thiserror::Error)]
 pub enum PlayerError {
@@ -266,6 +272,8 @@ pub struct PlayerService<R> {
     /// Timelines still to read for the early deaths.
     early: Arc<EarlyState>,
     refreshed: Ttl<String, ()>,
+    /// Ids seen to be custom games: nothing else is kept, not to ask again.
+    customs: Mutex<HashSet<String>>,
     masteries: Ttl<String, Vec<ChampionMastery>>,
 }
 
@@ -333,6 +341,7 @@ impl<R: PlayerApi> PlayerService<R> {
             timeline_turns: Flights::default(),
             early: Arc::default(),
             refreshed: Ttl::new(REFRESH_MIN),
+            customs: Mutex::default(),
             masteries: Ttl::new(MASTERY_TTL),
         }
     }
@@ -343,11 +352,14 @@ impl<R: PlayerApi> PlayerService<R> {
     }
 
     /// One match, from the store or from Riot (then stored). `None` when Riot
-    /// no longer has it or the body is unreadable.
+    /// no longer has it, the body is unreadable or the game is a custom one.
     async fn match_summary(&self, id: &str) -> Result<Option<MatchSummary>, PlayerError> {
         let key = id.to_string();
         if let Some(m) = blocking(&self.repo, move |r| r.match_summary(&key)).await? {
             return Ok(Some(m));
+        }
+        if lock(&self.customs).contains(id) {
+            return Ok(None);
         }
         let body = match self.riot.match_by_id(id).await {
             Ok(b) => b,
@@ -358,6 +370,14 @@ impl<R: PlayerApi> PlayerService<R> {
             tracing::warn!("match {id} illisible");
             return Ok(None);
         };
+        if is_custom(m.queue_id) {
+            let mut customs = lock(&self.customs);
+            if customs.len() >= CUSTOMS_MAX {
+                customs.clear();
+            }
+            customs.insert(id.to_string());
+            return Ok(None);
+        }
         let stored = m.clone();
         blocking(&self.repo, move |r| r.put_match_summary(&stored)).await?;
         Ok(Some(m))
@@ -690,6 +710,9 @@ pub async fn run_lp_refresher<R: PlayerApi>(
 ) {
     let keep_ms = i64::from(summary_keep_days) * 86_400_000;
     let mut last_prune: Option<Instant> = None;
+    if let Err(e) = blocking(&repo, |r| r.delete_custom_games()).await {
+        tracing::warn!("purge des parties personnalisées : {e}");
+    }
     loop {
         tokio::select! {
             _ = cancel.cancelled() => return,
@@ -701,6 +724,11 @@ pub async fn run_lp_refresher<R: PlayerApi>(
                 Ok(n) if n > 0 => tracing::info!("{n} résumés de parties purgés"),
                 Ok(_) => {}
                 Err(e) => tracing::warn!("purge des résumés : {e}"),
+            }
+            match blocking(&repo, move |r| r.purge_inactive(now)).await {
+                Ok(n) if n > 0 => tracing::info!("{n} lignes inactives purgées"),
+                Ok(_) => {}
+                Err(e) => tracing::warn!("purge des données inactives : {e}"),
             }
             last_prune = Some(Instant::now());
         }
@@ -1435,5 +1463,30 @@ mod tests {
             Err(PlayerError::TooSoon)
         ));
         assert!(svc.profile("Joueur 0", "EUW").await.is_ok());
+    }
+    #[tokio::test(start_paused = true)]
+    async fn a_custom_game_is_left_out_of_the_history_and_asked_once() {
+        let (fake, repo, svc) = setup();
+        fake.with(|s| {
+            s.matches.get_mut("M2").unwrap()["info"]["queueId"] = json!(0);
+        });
+        for start in [0, 1] {
+            let page = svc.history("puuid-0", start, 4, None).await.unwrap();
+            assert!(page.matches.iter().all(|m| m.match_id != "M2"));
+        }
+        assert_eq!(repo.match_summary("M2").unwrap(), None);
+        assert_eq!(fake.count("match M2"), 1);
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn looking_up_an_erased_player_keeps_nothing() {
+        let (_, repo, svc) = setup();
+        repo.forget_puuid("puuid-0").unwrap();
+        svc.profile("Joueur 0", "EUW").await.unwrap();
+        assert!(repo.tracked_since(0).unwrap().is_empty());
+        assert!(repo.lp_history("puuid-0").unwrap().is_empty());
+        for id in ["M1", "M2", "M3", "M4"] {
+            assert_eq!(repo.match_summary(id).unwrap(), None, "{id}");
+        }
     }
 }

@@ -499,9 +499,6 @@ mod tests {
                 ..Default::default()
             })
         }
-        async fn ranked_ids_since(&self, _: &str, _: i64) -> Result<Vec<String>, RiotError> {
-            Ok(Vec::new())
-        }
         async fn mastery_of(&self, puuid: &str, _: u32) -> Result<MasteryDto, RiotError> {
             self.mastery_calls.fetch_add(1, Ordering::Relaxed);
             if self.no_mastery.lock().unwrap().iter().any(|p| p == puuid) {
