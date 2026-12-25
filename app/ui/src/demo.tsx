@@ -40,6 +40,7 @@ import {
   sampleDraft, sampleLiveTags, sampleLoadingScreen, sampleMastery, sampleRecordings,
 } from "./fixtures";
 import type { AppState } from "./generated/AppState";
+import type { ProBuild } from "./generated/ProBuild";
 
 const params = new URLSearchParams(location.search);
 const scenario = params.get("scenario") ?? "selection";
@@ -471,8 +472,12 @@ const demo: Bridge = {
         entries: sampleBans().entries.map((e, i) => ({ ...e, championId: [238, 103, 99, 61, 105, 245, 134, 1][i]!, gain: [0.0142, 0.0108, 0.0071, 0.0052, 0.0031, 0.0018, 0.0004, -0.0012][i]! })),
       }),
     ),
-  getProBuilds: (championId) =>
-    params.get("pro") === "old" ? Promise.reject("not_found") : wait(250, sampleProBuilds({ championId, ...(params.get("pro") === "empty" ? { games: [] } : {}) })),
+  getProBuilds: (championId) => {
+    const [a, b] = sampleProBuilds().games as [ProBuild, ProBuild];
+    const full = [3089, 3020, 3157, 6655, 4645, 3135];
+    const games = [{ ...a, items: full }, b, { ...a, player: "Exemple Au Nom Très Long", win: false, kills: 12, deaths: 11, assists: 24, items: full.slice(0, 5) }];
+    return params.get("pro") === "old" ? Promise.reject("not_found") : wait(250, sampleProBuilds({ championId, games: params.get("pro") === "empty" ? [] : games }));
+  },
   getDuo: () => wait(200, sampleDuo()),
   getDuoPairs: () => wait(200, sampleDuo()),
   getChampionKit: () => wait(100, sampleKit().map((a) => ({ ...a, image: a.key === "P" ? `${DD}/champion/Ahri.png` : `${DD}/spell/Ahri${a.key}.png` }))),
