@@ -35,7 +35,8 @@ describe("Réglages : « Mon Riot ID »", () => {
     expect(bridge.addAccount).toHaveBeenCalledWith("Autre", "EUW");
     expect(bridge.setActiveAccount).toHaveBeenCalledWith("Autre", "EUW");
     expect(await screen.findByRole("button", { name: "Ouvrir le profil de Autre#EUW" })).toBeInTheDocument();
-    expect(screen.getByLabelText("Mon Riot ID")).toHaveValue("Autre#EUW");
+    // Changer de compte remonte l'écran : les réglages sont relus.
+    expect(await screen.findByLabelText("Mon Riot ID")).toHaveValue("Autre#EUW");
   });
 
   it("compte introuvable : le dit, et rien n'est enregistré", async () => {
