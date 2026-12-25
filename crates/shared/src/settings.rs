@@ -135,9 +135,10 @@ pub struct Settings {
     #[serde(default = "default_true")]
     pub animations: bool,
     /// Envoi automatique des erreurs au serveur HPL, données sensibles
-    /// masquées. Sur demande seulement : absent (= non).
+    /// masquées. Sur demande seulement : absent (= non). L'ancienne clé
+    /// `sendErrors`, écrite à « oui » par défaut, n'est plus lue.
     #[serde(default)]
-    pub send_errors: bool,
+    pub send_errors_opt_in: bool,
     /// Champions que le joueur prépare, par rôle. Gardés sur ce PC : ils ne
     /// partent jamais au serveur.
     #[serde(default)]
@@ -527,7 +528,7 @@ impl Default for Settings {
             overlay_skill_y: 0,
             overlay_skill_scale: 0,
             animations: true,
-            send_errors: false,
+            send_errors_opt_in: false,
             champion_pool: ChampionPool::default(),
             ban_list: BanList::default(),
             focus_on_select: false,
@@ -678,6 +679,22 @@ mod tests {
             s.ban_list.0,
             [157, 238, 1, 2, 3, 4, 5, 6, 7, 8],
             "order kept"
+        );
+    }
+
+    #[test]
+    fn the_old_error_reports_default_is_dropped_once_then_the_choice_is_kept() {
+        let old = r#"{"serverUrl":"u","accessKey":"k","autoImport":true,"flashKey":"F",
+            "launchAtStartup":true,"sendErrors":true}"#;
+        let mut s: Settings = serde_json::from_str(old).unwrap();
+        assert!(!s.send_errors_opt_in);
+        s.send_errors_opt_in = true;
+        let saved = serde_json::to_string(&s).unwrap();
+        assert!(saved.contains("\"sendErrorsOptIn\":true") && !saved.contains("\"sendErrors\":"));
+        assert!(
+            serde_json::from_str::<Settings>(&saved)
+                .unwrap()
+                .send_errors_opt_in
         );
     }
 
@@ -833,7 +850,10 @@ mod tests {
         let d = Settings::default();
         assert_eq!(d.server_url, DEFAULT_SERVER_URL);
         assert_eq!(d.access_key, "");
-        assert!(!d.auto_import && !d.send_errors, "sur demande seulement");
+        assert!(
+            !d.auto_import && !d.send_errors_opt_in,
+            "sur demande seulement"
+        );
         assert!(d.launch_at_startup);
         assert_eq!(d.flash_key, FlashKey::F);
         assert_eq!(d.stats_bracket, None);

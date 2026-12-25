@@ -3,7 +3,7 @@ import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import App from "../App";
 import { BridgeContext } from "../bridge";
-import { sampleLiveDetails, sampleLiveGame, sampleState } from "../fixtures";
+import { sampleLiveGame, sampleState } from "../fixtures";
 import type { LiveGame } from "../generated/LiveGame";
 import { fakeBridge, type FakeBridge } from "../testing";
 import { REFRESH_MS } from "./Live";
@@ -11,7 +11,6 @@ import { REFRESH_MS } from "./Live";
 const mk = () => {
   const b = fakeBridge(sampleState({ lcu: "connected", phase: "idle", selection: null, stats: null }));
   b.getLiveGame.mockResolvedValue(sampleLiveGame());
-  b.getLivePlayers.mockResolvedValue(sampleLiveDetails());
   return b;
 };
 
@@ -27,42 +26,24 @@ async function open(bridge: FakeBridge) {
 afterEach(() => vi.useRealTimers());
 
 describe("Partie en cours", () => {
-  it("deux équipes, champions, sorts, rang et maîtrise, bans", async () => {
+  it("deux équipes, champions, sorts et bans ; ni rang ni maîtrise", async () => {
     const bridge = mk();
     await open(bridge);
     const blue = await screen.findByRole("region", { name: "Ton équipe" });
     expect(bridge.getLiveGame).toHaveBeenCalledWith("puuid-me");
     expect(within(blue).getAllByRole("listitem")).toHaveLength(5);
-    expect(within(blue).getByText(/Émeraude II · 42 LP/)).toBeInTheDocument();
-    expect(within(blue).getAllByText(/maîtrise 7 \(123\s456 pts\)/).length).toBeGreaterThan(0);
+    for (const side of [blue, screen.getByRole("region", { name: "En face" })]) expect(side).not.toHaveTextContent(/Émeraude|maîtrise|Non classé/);
     expect(within(blue).getByText(/Bannis : Aatrox/)).toBeInTheDocument();
     const red = screen.getByRole("region", { name: "En face" });
     expect(within(red).getByText(/Bannis : Lee Sin/)).toBeInTheDocument();
     expect(screen.getByText(/12:05/)).toBeInTheDocument();
   });
 
-  it("bot sans rang, joueur masqué, joueur non classé", async () => {
+  it("bot et joueur masqué", async () => {
     await open(mk());
     const red = await screen.findByRole("region", { name: "En face" });
     expect(within(red).getByText("Bot")).toBeInTheDocument();
     expect(within(red).getByText("Joueur masqué")).toBeInTheDocument();
-    const blue = screen.getByRole("region", { name: "Ton équipe" });
-    expect(within(blue).getByText(/Non classé/)).toBeInTheDocument();
-  });
-
-  it("détails partiels ou indisponibles : mention « informations incomplètes »", async () => {
-    const bridge = mk();
-    bridge.getLivePlayers.mockResolvedValue(sampleLiveDetails({ partial: true }));
-    await open(bridge);
-    expect(await screen.findByText(/Informations incomplètes/)).toBeInTheDocument();
-  });
-
-  it("détails en erreur : la partie s'affiche quand même, avec la mention", async () => {
-    const bridge = mk();
-    bridge.getLivePlayers.mockRejectedValue("rate_limited");
-    await open(bridge);
-    expect(await screen.findByRole("region", { name: "Ton équipe" })).toBeInTheDocument();
-    expect(screen.getByText(/Informations incomplètes/)).toBeInTheDocument();
   });
 
   it("pas en partie (not_found) : message calme, pas d'alerte", async () => {
@@ -151,33 +132,11 @@ describe("Partie en cours", () => {
     expect(bridge.getLiveGame.mock.calls.length).toBe(n);
   });
 
-  it("rang des bots absent ; bans sans champion (id 0) écartés", async () => {
+  it("bans sans champion (id 0) écartés", async () => {
     await open(mk());
-    const red = await screen.findByRole("region", { name: "En face" });
-    const bot = within(red).getByText("Bot").closest("li")!;
-    expect(bot.querySelector(".live-rank")).toBeNull();
-    const blue = screen.getByRole("region", { name: "Ton équipe" });
+    const blue = await screen.findByRole("region", { name: "Ton équipe" });
     // Un ban à 0 (pas de ban) ne laisse ni « #0 » ni virgule orpheline.
     expect(blue.querySelector(".live-bans")).toHaveTextContent(/^Bannis : Aatrox$/);
-  });
-
-  it("détails partiels : rang vide plutôt que « Non classé » ; réponse complète sans rang : « Non classé »", async () => {
-    const bridge = mk();
-    const full = sampleLiveDetails();
-    bridge.getLivePlayers.mockResolvedValue({ ...full, partial: true, players: full.players.map((p, i) => (i === 3 ? { ...p, solo: null } : p)) });
-    await open(bridge);
-    const blue = await screen.findByRole("region", { name: "Ton équipe" });
-    expect(within(blue).queryByText(/Non classé/)).not.toBeInTheDocument();
-    // Comme la maquette : emplacement vide plutôt qu'un tiret.
-    expect(blue.querySelectorAll(".lv-rank")[3]!.textContent!.trim()).toBe("");
-  });
-
-  it("détails indisponibles : rang vide pour tous, jamais « Non classé »", async () => {
-    const bridge = mk();
-    bridge.getLivePlayers.mockRejectedValue("server");
-    await open(bridge);
-    const blue = await screen.findByRole("region", { name: "Ton équipe" });
-    expect(within(blue).queryByText(/Non classé/)).not.toBeInTheDocument();
   });
 
   it("actualisation automatique en échec : la partie reste, avec une mention, sans alerte", async () => {

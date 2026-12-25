@@ -412,7 +412,7 @@ export default function Settings({ state, catalog = null, settingsTarget = null,
     }
     apply({ myRiotId });
   };
-  const toggle = (key: "launchAtStartup" | "closeToTray" | "notifications" | "autoImport" | "overlayEnabled" | "hardwareAcceleration" | "notifyReadyCheck" | "notifyImportDone" | "notifyImportFailed" | "recordingEnabled" | "focusOnSelect" | "focusBackToLeague" | "hideHovers" | "alwaysMatchup" | "overlaySolid" | "recordingClipsOnly" | "sendErrors", id: string, label: string, help: string): RowDef => ({
+  const toggle = (key: "launchAtStartup" | "closeToTray" | "notifications" | "autoImport" | "overlayEnabled" | "hardwareAcceleration" | "notifyReadyCheck" | "notifyImportDone" | "notifyImportFailed" | "recordingEnabled" | "focusOnSelect" | "focusBackToLeague" | "hideHovers" | "alwaysMatchup" | "overlaySolid" | "recordingClipsOnly" | "sendErrorsOptIn", id: string, label: string, help: string): RowDef => ({
     key,
     label,
     help,
@@ -605,7 +605,7 @@ export default function Settings({ state, catalog = null, settingsTarget = null,
         ),
         below: report.shown ? <ReportDialog closing={report.closing} onClose={() => setReporting(false)} /> : undefined,
       },
-      { ...toggle("sendErrors", "send-errors", t("settings.sendErrors"), t("settings.sendErrorsHelp")), keep: true },
+      { ...toggle("sendErrorsOptIn", "send-errors", t("settings.sendErrors"), t("settings.sendErrorsHelp")), keep: true },
       {
         key: "diagnostic",
         label: t("settings.diagnostic"),

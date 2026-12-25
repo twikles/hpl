@@ -36,10 +36,20 @@ pub fn parse_live_game(stats: &Value, name: &Value, players: &Value) -> Option<L
         return None;
     }
     let my_name = name.as_str().filter(|s| !s.is_empty())?;
+    let players = players.as_array()?;
     let mine = players
-        .as_array()?
         .iter()
-        .find(|p| p["riotId"].as_str() == Some(my_name))?;
+        .find(|p| p["riotId"].as_str() == Some(my_name))
+        .or_else(|| {
+            // Without a tag, the game name decides, if a single player has it.
+            if my_name.contains('#') {
+                return None;
+            }
+            let mut same = players
+                .iter()
+                .filter(|p| p["riotIdGameName"].as_str() == Some(my_name));
+            same.next().filter(|_| same.next().is_none())
+        })?;
     // `game_character_displayname_MonkeyKing`.
     let raw = mine["rawChampionName"].as_str()?;
     Some(LiveGame {
@@ -125,6 +135,18 @@ mod tests {
     fn parse(mode: &str) -> Option<LiveGame> {
         let [stats, name, players] = docs(mode);
         parse_live_game(&stats, &name, &players)
+    }
+
+    #[test]
+    fn a_name_without_tag_is_matched_on_the_game_name() {
+        let [stats, _, mut players] = docs("CLASSIC");
+        players[1]["riotIdGameName"] = json!("Moi");
+        let found = parse_live_game(&stats, &json!("Moi"), &players).unwrap();
+        assert_eq!(found.me.champion_key, "MonkeyKing");
+        // Two players of that name, or another tag: nobody.
+        assert_eq!(parse_live_game(&stats, &json!("Moi#KR1"), &players), None);
+        players[0]["riotIdGameName"] = json!("Moi");
+        assert_eq!(parse_live_game(&stats, &json!("Moi"), &players), None);
     }
 
     #[test]

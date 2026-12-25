@@ -930,7 +930,6 @@ html[data-motion="paused"] *, html[data-motion="paused"] *::before, html[data-mo
 .live-player img { border-radius: var(--r-m); }
 .live-id { display: flex; flex-direction: column; flex: 1; min-width: 0; }
 .live-spells { font-size: 12px; }
-.live-rank { font-size: 12px; text-align: right; color: var(--text2); }
 .live-bans { margin: 10px 0 0; font-size: 12px; }
 
 /* ---- Page champion ---- */
@@ -953,7 +952,6 @@ html[data-motion="paused"] *, html[data-motion="paused"] *::before, html[data-mo
   .rune.key svg, .rune.key img { width: 28px; height: 28px; }
 }
 .tc-sub { white-space: nowrap; }
-.live-rank .muted { display: block; }
 .live-player .gi, .live-player .tl-noimg { width: 36px; height: 36px; border-radius: var(--r-m); flex: none; }
 
 /* La fenêtre ne défile pas en entier : la barre latérale reste, seul l'écran défile si besoin. */

@@ -277,34 +277,11 @@ async fn live_game_refuses_a_puuid_that_could_change_the_path() {
             ProfileErrorKind::InvalidRiotId,
             "{bad:?}"
         );
-        assert_eq!(
-            c.live_players(bad).await.unwrap_err(),
-            ProfileErrorKind::InvalidRiotId,
-            "{bad:?}"
-        );
     }
     assert!(
         server.received_requests().await.unwrap().is_empty(),
         "nothing was sent"
     );
-}
-
-#[tokio::test]
-async fn live_players_reads_the_details() {
-    let server = MockServer::start().await;
-    Mock::given(method("GET"))
-        .and(path("/v1/live/p1/players"))
-        .respond_with(ResponseTemplate::new(200).set_body_json(serde_json::json!({
-            "gameId": 9, "partial": true,
-            "players": [{"puuid": "a", "solo": null, "flex": null,
-                         "mastery": {"level": 3, "points": 0}}]
-        })))
-        .expect(1)
-        .mount(&server)
-        .await;
-    let d = client(&server.uri(), "").live_players("p1").await.unwrap();
-    assert!(d.partial);
-    assert_eq!(d.players[0].mastery.unwrap().points, 0);
 }
 
 fn trend() -> serde_json::Value {

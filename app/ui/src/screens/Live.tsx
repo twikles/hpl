@@ -8,7 +8,6 @@ import type { CurrentPick } from "../generated/CurrentPick";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useBridge } from "../bridge";
 import { clock } from "../components/live/live-format";
-import type { LiveDetails } from "../generated/LiveDetails";
 import type { LiveGame } from "../generated/LiveGame";
 import type { LiveParticipant } from "../generated/LiveParticipant";
 import type { RiotId } from "../generated/RiotId";
@@ -27,7 +26,7 @@ type Load =
   | { status: "loading" }
   | { status: "none"; pick?: CurrentPick }
   | { status: "failed"; err: unknown }
-  | { status: "ready"; game: LiveGame; details: LiveDetails | null; stale?: boolean };
+  | { status: "ready"; game: LiveGame; stale?: boolean };
 
 /** Partie en cours du joueur affiché : consultation seulement, aucun overlay. */
 export default function Live({ state, player, catalog, onSearch, onNavigate, onSettings, onChampion }: TabProps) {
@@ -50,15 +49,8 @@ export default function Live({ state, player, catalog, onSearch, onNavigate, onS
       if (!quiet) setLoad({ status: "loading" });
       bridge
         .getLiveGame(who)
-        .then(async (game) => {
-          // Les détails (rang, maîtrise) peuvent manquer sans gâcher la partie : mention « incomplètes ».
-          const details = await bridge.getLivePlayers(who).catch((err: unknown) => {
-            console.error("get_live_players", err);
-            return null;
-          });
-          if (mine !== seq.current) return;
-          // Détails manqués : ceux de la même partie restent à l'écran.
-          setLoad((prev) => ({ status: "ready", game, details: details ?? (prev.status === "ready" && prev.game.gameId === game.gameId ? prev.details : null) }));
+        .then((game) => {
+          if (mine === seq.current) setLoad({ status: "ready", game });
         })
         .catch(async (err: unknown) => {
           if (mine !== seq.current) return;
@@ -160,7 +152,7 @@ export default function Live({ state, player, catalog, onSearch, onNavigate, onS
       </EmptyBox>
     );
   } else {
-    const { game, details } = load;
+    const { game } = load;
     const me = game.participants.find((p) => p.puuid === puuid);
     // Adversaire : la même voie dans l'autre équipe, si les voies sont connues.
     const foe = me?.role ? game.participants.find((p) => p.teamId !== me.teamId && p.role === me.role) : undefined;
@@ -174,15 +166,10 @@ export default function Live({ state, player, catalog, onSearch, onNavigate, onS
             {t("live.refreshFailed")}
           </p>
         )}
-        {(!details || details.partial) && (
-          <p role="status" className="sr-only">
-            {t("live.partial")}
-          </p>
-        )}
         {game.participants.some((p) => p.role) && <p className="sr-only">{t("live.roleGuess")}</p>}
         {/* Builds de la Faille seulement. */}
         {game.mapId === 11 && me && <LiveBuild championId={me.championId} role={me.role ?? null} opponentId={foe?.championId ?? null} catalog={catalog} tier={tier} max={max} />}
-        <LivePlayers game={game} me={puuid} other={other} details={details} catalog={catalog} onOpen={open} />
+        <LivePlayers game={game} me={puuid} other={other} catalog={catalog} onOpen={open} />
       </>
     );
   }

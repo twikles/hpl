@@ -3,7 +3,7 @@ import userEvent from "@testing-library/user-event";
 import { describe, expect, it } from "vitest";
 import App from "../../App";
 import { BridgeContext } from "../../bridge";
-import { sampleLiveDetails, sampleLiveGame, sampleState } from "../../fixtures";
+import { sampleLiveGame, sampleState } from "../../fixtures";
 import { fakeBridge, sampleAccount, type FakeBridge } from "../../testing";
 import PlayerNoteBox, { NOTE_MAX } from "./PlayerNoteBox";
 
@@ -108,7 +108,6 @@ describe("Rappel des notes", () => {
   it("partie en cours : rappel, mais rien pour moi, un bot ou un joueur masqué", async () => {
     const bridge = bridgeOf();
     bridge.getLiveGame.mockResolvedValue(sampleLiveGame());
-    bridge.getLivePlayers.mockResolvedValue(sampleLiveDetails());
     bridge.getPlayerNote.mockImplementation((puuid) => Promise.resolve(stored(`note ${puuid}`)));
     await app(bridge, "En cours");
     const blue = await screen.findByRole("region", { name: "Ton équipe" });
@@ -129,7 +128,6 @@ describe("Rappel des notes", () => {
       accounts,
     });
     bridge.getLiveGame.mockResolvedValue(sampleLiveGame());
-    bridge.getLivePlayers.mockResolvedValue(sampleLiveDetails());
     await app(bridge);
     await openProfile();
     await userEvent.keyboard("{Control>}k{/Control}");
@@ -177,7 +175,6 @@ describe("Rappel des notes", () => {
   it("le brouillon survit à Actualiser et au changement d'onglet", async () => {
     const bridge = bridgeOf();
     bridge.getLiveGame.mockResolvedValue(sampleLiveGame());
-    bridge.getLivePlayers.mockResolvedValue(sampleLiveDetails());
     await app(bridge, "En cours");
     const field = () => screen.findByRole("textbox", { name: "Note sur Joueur1#EUW" });
     await userEvent.click(await screen.findByRole("button", { name: "Ajouter une note sur Joueur1#EUW" }));

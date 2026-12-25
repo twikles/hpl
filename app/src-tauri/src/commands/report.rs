@@ -131,7 +131,7 @@ pub fn spawn(app: AppHandle) {
                 .settings
                 .read()
                 .unwrap_or_else(|e| e.into_inner())
-                .send_errors;
+                .send_errors_opt_in;
             if !enabled {
                 continue;
             }

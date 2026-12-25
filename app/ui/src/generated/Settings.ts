@@ -132,9 +132,10 @@ overlaySkillX: number, overlaySkillY: number, overlaySkillScale: number,
 animations: boolean, 
 /**
  * Envoi automatique des erreurs au serveur HPL, données sensibles
- * masquées. Sur demande seulement : absent (= non).
+ * masquées. Sur demande seulement : absent (= non). L'ancienne clé
+ * `sendErrors`, écrite à « oui » par défaut, n'est plus lue.
  */
-sendErrors: boolean, 
+sendErrorsOptIn: boolean, 
 /**
  * Champions que le joueur prépare, par rôle. Gardés sur ce PC : ils ne
  * partent jamais au serveur.
