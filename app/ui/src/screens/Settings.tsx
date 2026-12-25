@@ -1,4 +1,5 @@
 import type { Theme } from "../theme-choice";
+import Legal from "../components/Legal";
 import type { ServerAlert } from "../generated/ServerAlert";
 import type { SettingsPage } from "../settings-pages";
 import Select from "../components/Select";
@@ -411,7 +412,7 @@ export default function Settings({ state, catalog = null, settingsTarget = null,
     }
     apply({ myRiotId });
   };
-  const toggle = (key: "launchAtStartup" | "closeToTray" | "notifications" | "autoImport" | "overlayEnabled" | "overlayGoldEnabled" | "loadingScreenEnabled" | "hardwareAcceleration" | "notifyReadyCheck" | "notifyImportDone" | "notifyImportFailed" | "recordingEnabled" | "focusOnSelect" | "focusBackToLeague" | "hideHovers" | "alwaysMatchup" | "overlaySolid" | "recordingClipsOnly" | "sendErrors", id: string, label: string, help: string): RowDef => ({
+  const toggle = (key: "launchAtStartup" | "closeToTray" | "notifications" | "autoImport" | "overlayEnabled" | "hardwareAcceleration" | "notifyReadyCheck" | "notifyImportDone" | "notifyImportFailed" | "recordingEnabled" | "focusOnSelect" | "focusBackToLeague" | "hideHovers" | "alwaysMatchup" | "overlaySolid" | "recordingClipsOnly" | "sendErrors", id: string, label: string, help: string): RowDef => ({
     key,
     label,
     help,
@@ -424,7 +425,7 @@ export default function Settings({ state, catalog = null, settingsTarget = null,
     control: <Switch id={id} checked={saved[key]} disabled={!saved.notifications} onChange={(v) => apply({ [key]: v })} />,
   });
 
-  const overlayOn = saved.overlayEnabled || saved.overlayGoldEnabled;
+  const overlayOn = saved.overlayEnabled;
   const clips = clipRows(saved, apply);
   const [recordingMax, ...recordingFiles] = recordingRows;
   /** L'adresse et la clé : visibles d'emblée seulement si le serveur ne répond pas. */
@@ -554,9 +555,7 @@ export default function Settings({ state, catalog = null, settingsTarget = null,
     ],
     overlay: [
       toggle("overlayEnabled", "overlay", t("settings.overlay"), t("settings.overlayHelp")),
-      toggle("overlayGoldEnabled", "overlay-gold", t("settings.overlayGold"), t("settings.overlayGoldHelp")),
       { key: "overlayPosition", label: t("settings.overlayPosition"), help: t("settings.overlayPositionHelp"), ...overlayMove, off: !overlayOn },
-      toggle("loadingScreenEnabled", "loading-screen", t("settings.loadingScreen"), t("settings.loadingScreenHelp")),
       {
         key: "overlayScale",
         label: t("settings.overlayScale"),
@@ -588,6 +587,13 @@ export default function Settings({ state, catalog = null, settingsTarget = null,
       },
     ],
     help: [
+      {
+        key: "about",
+        label: t("settings.about"),
+        control: null,
+        below: <Legal />,
+        keep: true,
+      },
       {
         key: "report",
         label: t("settings.report"),

@@ -10,8 +10,7 @@ import ErrorBoundary, { windowKind } from "./ui/ErrorBoundary";
 declare global {
   interface Window {
     __HPL_OVERLAY__?: unknown;
-    __HPL_LOADING__?: unknown;
-  }
+      }
 }
 
 watchUiErrors((message) => bridge.reportUiError(message));
@@ -29,11 +28,6 @@ async function screen() {
   if ("__HPL_OVERLAY__" in window) {
     const { default: Overlay } = await import("./overlay/Overlay");
     return <Overlay />;
-  }
-  if ("__HPL_LOADING__" in window) {
-    const { default: Loading } = await import("./loading/Loading");
-    // Sans cache : chaque nouvel essai doit interroger le serveur.
-    return <Loading bridge={bridge} />;
   }
   const { default: App } = await import("./App");
   return (

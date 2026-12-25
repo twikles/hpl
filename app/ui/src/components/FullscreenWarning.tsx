@@ -13,7 +13,7 @@ export default function FullscreenWarning() {
     const look = () =>
       bridge
         .getSettings()
-        .then(async (s) => (s.overlayEnabled || s.overlayGoldEnabled ? (await bridge.getGameFullscreen()) === true : false))
+        .then(async (s) => (s.overlayEnabled ? (await bridge.getGameFullscreen()) === true : false))
         .then((found) => alive && setShown(found))
         .catch((err: unknown) => console.error("get_game_fullscreen", err));
     look();

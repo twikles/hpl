@@ -84,11 +84,6 @@ language: Language,
  */
 overlayEnabled: boolean, 
 /**
- * Écart d'or en jeu, estimé sur les objets. Réglage à part, désactivé par
- * défaut.
- */
-overlayGoldEnabled: boolean, 
-/**
  * Runes, sorts et ordre des sorts dans le panneau de l'overlay, en plus
  * des objets. Désactivé par défaut.
  */
@@ -101,10 +96,6 @@ overlaySolid: boolean,
  * Opacité du fond translucide, en % (0 = 72).
  */
 overlayOpacity: number, 
-/**
- * Fenêtre de l'écran de chargement. Désactivée par défaut.
- */
-loadingScreenEnabled: boolean, 
 /**
  * Région des données demandées au serveur (EUW par défaut).
  */
@@ -141,7 +132,7 @@ overlaySkillX: number, overlaySkillY: number, overlaySkillScale: number,
 animations: boolean, 
 /**
  * Envoi automatique des erreurs au serveur HPL, données sensibles
- * masquées. Absent des réglages anciens (= oui).
+ * masquées. Sur demande seulement : absent (= non).
  */
 sendErrors: boolean, 
 /**

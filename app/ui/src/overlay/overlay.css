@@ -28,12 +28,6 @@ html.ov-root #root {
   border: 1px solid var(--line2);
   background: var(--cell);
 }
-.ov-matchups { display: flex; justify-content: space-between; gap: 2px; }
-.ov-matchups li { display: flex; flex-direction: column; align-items: center; gap: 1px; min-width: 32px; padding: 2px 0; border-radius: 6px; }
-.ov-matchups li.ov-mine { background: var(--acc-20); }
-.ov-face { width: 17px; height: 17px; border-radius: 50%; border: 1px solid var(--line2); background: var(--cell); }
-.ov-diff { font-size: 10px; font-weight: 700; color: #9fd8a8; }
-.ov-diff.ov-behind { color: #f0a5a5; }
 .ov-note { margin: 3px 0 0; color: var(--text2); font-size: 9px; text-align: center; }
 
 /* Fenêtre de déplacement : un cadre bien visible, à glisser. */

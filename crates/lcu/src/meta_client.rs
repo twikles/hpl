@@ -9,10 +9,10 @@ use crate::region;
 use hpl_shared::{
     BanSuggestions, Bracket, ChampionDetails, ChampionPlayers, ChampionRotation, ChampionSouls,
     ChampionStats, ChampionSynergies, ChampionTrend, CountersResponse, DeviceList, DeviceState,
-    DuoResponse, HomeResponse, LadderResponse, LiveDetails, LiveGame, LiveTags, LoadingScreen,
-    MatchupsResponse, PatchChanges, ProBuilds, ProList, ProfileErrorKind, RankAverages, Region,
-    Role, SeasonImport, SeasonStats, Settings, StudioMetric, StudioOverview, StudioResponse, Tier,
-    TierListResponse, API_KEY_HEADER,
+    DuoResponse, HomeResponse, LadderResponse, LiveDetails, LiveGame, MatchupsResponse,
+    PatchChanges, ProBuilds, ProList, ProfileErrorKind, RankAverages, Region, Role, SeasonImport,
+    SeasonStats, Settings, StudioMetric, StudioOverview, StudioResponse, Tier, TierListResponse,
+    API_KEY_HEADER,
 };
 use serde::de::DeserializeOwned;
 use std::sync::{Arc, RwLock};
@@ -423,24 +423,6 @@ impl MetaClient {
             return Err(ProfileErrorKind::InvalidRiotId);
         }
         self.get(&["v1", "live", puuid, "players"], &[]).await
-    }
-
-    /// Tags of the players of that game, from the server's stored matches.
-    /// `NotFound` on an older server.
-    pub async fn live_tags(&self, puuid: &str) -> Result<LiveTags, ProfileErrorKind> {
-        if !valid_puuid(puuid) {
-            return Err(ProfileErrorKind::InvalidRiotId);
-        }
-        self.get(&["v1", "live", puuid, "tags"], &[]).await
-    }
-
-    /// Loading screen of the player's game. `NotFound` when the player is not
-    /// in a game, or on an older server.
-    pub async fn loading_screen(&self, puuid: &str) -> Result<LoadingScreen, ProfileErrorKind> {
-        if !valid_puuid(puuid) {
-            return Err(ProfileErrorKind::InvalidRiotId);
-        }
-        self.get(&["v1", "live", puuid, "loading"], &[]).await
     }
 
     /// The tier list; every filter is optional (server defaults apply).

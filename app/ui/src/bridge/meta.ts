@@ -27,8 +27,6 @@ import type { RankAverages } from "../generated/RankAverages";
 import type { LiveDetails } from "../generated/LiveDetails";
 import type { HomeResponse } from "../generated/HomeResponse";
 import type { LiveGame } from "../generated/LiveGame";
-import type { LiveTags } from "../generated/LiveTags";
-import type { LoadingScreen } from "../generated/LoadingScreen";
 import type { TierListResponse } from "../generated/TierListResponse";
 import type { SeasonImport } from "../generated/SeasonImport";
 import type { SeasonStats } from "../generated/SeasonStats";
@@ -86,12 +84,8 @@ export interface MetaBridge {
   getPatchChanges(): Promise<PatchChanges>;
   /** Partie en cours d'un joueur (`GET /v1/live`) ; rejette `not_found` s'il n'est pas en partie. */
   getLiveGame(puuid: string): Promise<LiveGame>;
-  /** Rang et bilan des joueurs pendant le chargement ; rejette `not_found` hors partie. */
-  getLoadingScreen(puuid: string): Promise<LoadingScreen>;
   /** Rang et maîtrise des dix joueurs de la partie en cours ; `partial` si des données manquent. */
   getLivePlayers(puuid: string): Promise<LiveDetails>;
-  /** Étiquettes et forme récente des joueurs de la partie ; `partial` tant que des historiques se remplissent. */
-  getLiveTags(puuid: string): Promise<LiveTags>;
   /** Stats d'un champion (`GET /v1/stats/{id}`) ; rejette `not_found` sans données.
    * `vs` : adversaire de voie ; la réponse porte `versus` si le serveur a assez de duels. */
   getChampionStats(championId: number, role: string | null, tier: string | null, max: string | null, vs?: number | null): Promise<ChampionStats>;
@@ -131,9 +125,7 @@ export const metaBridge: MetaBridge = {
   getSeasonStats: (puuid, queue) => invoke<SeasonStats>("get_season_stats", { puuid, queue }),
   getPatchChanges: () => invoke<PatchChanges>("get_patch_changes"),
   getLiveGame: (puuid) => invoke<LiveGame>("get_live_game", { puuid }),
-  getLoadingScreen: (puuid) => invoke<LoadingScreen>("get_loading_screen", { puuid }),
   getLivePlayers: (puuid) => invoke<LiveDetails>("get_live_players", { puuid }),
-  getLiveTags: (puuid) => invoke<LiveTags>("get_live_tags", { puuid }),
   getChampionStats: (championId, role, tier, max, vs) =>
     invoke<ChampionStats>("get_champion_stats", { championId, role, tier, max, vs }),
   getCurrentPick: () => invoke<CurrentPick | null>("get_current_pick"),

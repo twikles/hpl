@@ -1,69 +1,18 @@
 //! What the overlay shows: the server's build for the champion and role being
-//! played, known before the game, and, behind its own setting (off by
-//! default), the item gold difference per lane, shown as an estimate. Nothing
-//! else is drawn from the running game.
+//! played, known before the game. Nothing else is drawn from the running game.
 
-use crate::live_game::{LiveGame, LivePlayer};
+use crate::live_game::LiveGame;
 use crate::static_data::StaticData;
 use crate::stats_client::StatsError;
 use hpl_shared::{
-    Ability, ChampionDetails, ChampionStats, OverlayItem, OverlayMatchup, OverlaySkill,
-    OverlayState, Role, StatsErrorKind, TierRange, ROLES,
+    Ability, ChampionDetails, ChampionStats, OverlayItem, OverlaySkill, OverlayState, Role,
+    StatsErrorKind, TierRange,
 };
 
 /// Under these games or this share a choice says nothing (same thresholds as
 /// the champion page, `enough.ts`).
 const THIN_GAMES: u32 = 10;
 const RARE_SHARE: f64 = 0.02;
-
-/// What the overlay must show, each part with its own setting.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub struct Wanted {
-    pub build: bool,
-    pub gold: bool,
-}
-
-/// `None` outside a game or with both settings off: nothing is read then.
-pub fn wanted(build: bool, gold: bool, in_game: bool) -> Option<Wanted> {
-    (in_game && (build || gold)).then_some(Wanted { build, gold })
-}
-
-/// Item value of both players of each lane, from the items the game lists for
-/// everybody: an estimate, unspent gold being unknown. A lane without a player
-/// on each side is left out.
-pub fn gold_matchups(game: &LiveGame, data: &StaticData) -> Vec<OverlayMatchup> {
-    let side = |players: &[LivePlayer], role: Role| {
-        let p = players
-            .iter()
-            .find(|p| Role::from_team_position(&p.position) == Some(role))?;
-        let id = data.champion_id_by_key(&p.champion_key)?;
-        let value = p
-            .items
-            .iter()
-            .fold(0u32, |sum, &i| sum.saturating_add(data.item_price(i)));
-        Some((
-            data.champion_name(id),
-            data.champion_image(id)?,
-            i32::try_from(value).unwrap_or(i32::MAX),
-        ))
-    };
-    ROLES
-        .into_iter()
-        .filter_map(|role| {
-            let (ally_name, ally_icon, ally) = side(&game.allies, role)?;
-            let (enemy_name, enemy_icon, enemy) = side(&game.enemies, role)?;
-            Some(OverlayMatchup {
-                role,
-                ally_name,
-                ally_icon,
-                enemy_name,
-                enemy_icon,
-                diff: ally.saturating_sub(enemy),
-                mine: Role::from_team_position(&game.me.position) == Some(role),
-            })
-        })
-        .collect()
-}
 
 /// The build written into the client at champion select, variant and matchup
 /// included, when it is the champion being played.
@@ -206,7 +155,7 @@ fn items(data: &StaticData, ids: &[u32]) -> Vec<OverlayItem> {
 }
 
 /// The panel of the pre-game build. Of the running game only the champion being
-/// played is read: nothing here depends on level, gold, items or opponents.
+/// played is read.
 pub fn overlay_state(
     game: &LiveGame,
     data: &StaticData,
@@ -302,35 +251,19 @@ mod tests {
         )
     }
 
-    fn player(key: &str, items: &[u32]) -> LivePlayer {
-        LivePlayer {
-            champion_key: key.into(),
-            position: String::new(),
-            items: items.to_vec(),
-        }
-    }
-
-    fn game(me: LivePlayer, enemies: Vec<LivePlayer>) -> LiveGame {
+    fn game(champion: &str) -> LiveGame {
         LiveGame {
-            allies: vec![me.clone()],
-            me,
-            enemies,
-            my_gold: 0,
-            my_level: 1,
-            my_ranks: [0; 4],
+            me: LivePlayer {
+                champion_key: champion.into(),
+                position: String::new(),
+            },
         }
     }
 
     /// The build part carries what is known before the game, and nothing else.
     #[test]
     fn the_overlay_only_carries_static_data() {
-        let mut g = game(
-            player("Caitlyn", &[3047]),
-            ["Soraka", "Zed", "Darius", "Jinx"]
-                .map(|k| player(k, &[]))
-                .to_vec(),
-        );
-        g.my_gold = 5000;
+        let g = game("Caitlyn");
         let v = serde_json::to_value(overlay_state(&g, &data(), None)).unwrap();
         let mut keys: Vec<&String> = v.as_object().unwrap().keys().collect();
         keys.sort();
@@ -347,20 +280,6 @@ mod tests {
                 "1": {"name": "Petit", "gold": {"total": 300}},
                 "2": {"name": "Moyen", "gold": {"total": 900}, "from": ["1", "1"]},
                 "3": {"name": "Grand", "gold": {"total": 3000}, "from": ["2"]},
-            }}),
-            &json!({"data": {}}),
-        )
-    }
-
-    fn pictured() -> StaticData {
-        let champ = |key: &str, id: &str| json!({"key": key, "id": id, "name": id, "image": {"full": format!("{id}.png")}});
-        StaticData::from_json(
-            "16.1.1".into(),
-            &json!({"data": {"Jinx": champ("222", "Jinx"), "Ashe": champ("22", "Ashe")}}),
-            &json!([]),
-            &json!({"data": {
-                "1": {"name": "Petit", "gold": {"total": 300}},
-                "2": {"name": "Moyen", "gold": {"total": 900}},
             }}),
             &json!({"data": {}}),
         )
@@ -389,30 +308,6 @@ mod tests {
         assert_eq!(d.item_cost_left(3, &[2]), 2100);
         assert_eq!(d.item_cost_left(3, &[1]), 2700);
         assert_eq!(d.item_cost_left(2, &[1, 1, 1]), 300);
-    }
-
-    #[test]
-    fn the_gold_difference_is_the_item_value_of_the_same_lane() {
-        let lane = |key: &str, position: &str, items: &[u32]| LivePlayer {
-            position: position.into(),
-            ..player(key, items)
-        };
-        let g = game(
-            lane("Jinx", "BOTTOM", &[2]),
-            vec![lane("Ashe", "BOTTOM", &[1]), lane("Ashe", "TOP", &[3])],
-        );
-        let m = gold_matchups(&g, &pictured());
-        assert_eq!(m.len(), 1, "a lane needs a player on both sides");
-        assert_eq!((m[0].role, m[0].diff, m[0].mine), (Role::Adc, 600, true));
-    }
-
-    #[test]
-    fn nothing_is_read_outside_a_game_or_with_both_settings_off() {
-        assert_eq!(wanted(false, false, true), None);
-        assert_eq!(wanted(true, true, false), None);
-        let shows = |build, gold| wanted(build, gold, true).map(|w| (w.build, w.gold));
-        assert_eq!(shows(true, false), Some((true, false)));
-        assert_eq!(shows(false, true), Some((false, true)));
     }
 }
 
@@ -527,19 +422,11 @@ mod panel_tests {
     }
 
     fn game() -> LiveGame {
-        let player = |key: &str, items: &[u32]| LivePlayer {
-            champion_key: key.into(),
-            position: "MIDDLE".into(),
-            items: items.to_vec(),
-        };
-        let me = player("Ahri", &[]);
         LiveGame {
-            allies: vec![me.clone()],
-            me,
-            enemies: vec![player("Zed", &[])],
-            my_gold: 0,
-            my_level: 1,
-            my_ranks: [0; 4],
+            me: LivePlayer {
+                champion_key: "Ahri".into(),
+                position: "MIDDLE".into(),
+            },
         }
     }
 
@@ -552,24 +439,6 @@ mod panel_tests {
 
     fn ids(items: &[OverlayItem]) -> Vec<u32> {
         items.iter().map(|i| i.id).collect()
-    }
-
-    /// The Riot guard: level, gold, ranks, items and opponents change nothing.
-    #[test]
-    fn the_panel_never_follows_the_game() {
-        let before = panel(&game());
-        let mut later = game();
-        later.my_level = 16;
-        later.my_gold = 9000;
-        later.my_ranks = [5, 3, 1, 2];
-        later.me.items = vec![3, 4, 6, 13];
-        later.allies = vec![later.me.clone()];
-        later.enemies = vec![LivePlayer {
-            champion_key: "Jinx".into(),
-            position: "BOTTOM".into(),
-            items: vec![7, 8, 9],
-        }];
-        assert_eq!(panel(&later), before);
     }
 
     #[test]

@@ -103,16 +103,6 @@ describe("barrière racine", () => {
     expect(reload).toHaveBeenCalledTimes(1);
   });
 
-  it("dans une petite fenêtre, sans l'en-tête de l'application", () => {
-    broken.on = true;
-    render(
-      <ErrorBoundary kind="window">
-        <Fragile />
-      </ErrorBoundary>,
-    );
-    expect(screen.getByRole("button", { name: t("ux.crash.reload") })).toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: t("window.close") })).toBeNull();
-  });
 
   it("l'overlay en jeu n'affiche rien, mais l'erreur part au journal", () => {
     const report = vi.fn((_message: string) => Promise.resolve());
@@ -144,7 +134,6 @@ describe("barrière racine", () => {
     expect(windowKind({})).toBe("app");
     expect(windowKind({ __HPL_OVERLAY__: true })).toBe("quiet");
     expect(windowKind({ __HPL_OVERLAY__: "edit" })).toBe("edit");
-    expect(windowKind({ __HPL_LOADING__: true })).toBe("window");
   });
 
   it("reste lisible quand les traductions échouent", async () => {
@@ -157,7 +146,7 @@ describe("barrière racine", () => {
     const { default: Guard } = await import("./ErrorBoundary");
     broken.on = true;
     render(
-      <Guard kind="window">
+      <Guard kind="app">
         <Fragile />
       </Guard>,
     );

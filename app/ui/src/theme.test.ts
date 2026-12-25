@@ -84,9 +84,7 @@ describe("défauts visibles", () => {
   it("l'icône du poste choisi reste claire sur un fond seulement teinté", () => {
     expect(body(':is(.cp-roles, .sx-roles) [aria-pressed="true"] img.role-pos')).toContain("brightness(1.5)");
   });
-  it("la note ouverte d'« En cours » n'est plus coupée par la carte", () => {
-    expect(body(".hc:has(.hc-extra form)")).toContain("overflow: visible");
-  });
+
   it("le choix du champion garde une marge", () => {
     expect(body(".palette.mu-picker")).toContain("padding: 12px");
   });
@@ -114,8 +112,5 @@ describe("défauts visibles", () => {
     expect(body(".col-roles .seg-group button")).toContain("white-space: nowrap");
     expect(body(".col-roles .seg-group button:first-of-type")).toContain("grid-column: 1 / -1");
   });
-  it("le nom et le rang d'« En cours » ont un voile presque opaque derrière eux", () => {
-    expect(body(".hc-shade")).toContain("color-mix(in srgb, var(--panel) 86%, transparent) 48px");
-    expect(body(".hc-art .hc-rank")).toContain("color: var(--text2)");
-  });
+
 });

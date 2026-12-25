@@ -9,7 +9,7 @@ mod collection;
 mod commands;
 mod focus;
 mod friends;
-mod loading;
+mod legal;
 mod notes;
 mod notify;
 mod overlay;
@@ -368,7 +368,6 @@ fn setup(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>> {
     app.manage(overlay::Lock::default());
     app.manage(overlay::LastScreen::default());
     overlay::spawn(app.handle().clone());
-    loading::spawn(app.handle().clone());
     app.manage(recording::Session::default());
     recording::spawn(app.handle().clone());
     commands::recap::spawn(app.handle().clone());
@@ -457,6 +456,7 @@ fn main() {
             recording::get_recording_status,
             recording::list_recordings,
             recording::open_recordings_folder,
+            legal::open_legal,
             overlay::get_overlay_editing,
             overlay::set_overlay_editing,
             overlay::drag_overlay,
@@ -483,8 +483,6 @@ fn main() {
             commands::meta::get_tierlist,
             commands::meta::get_live_game,
             commands::meta::get_live_players,
-            commands::meta::get_loading_screen,
-            commands::meta::get_live_tags,
             commands::meta::get_friend_game,
             friends::list_friends,
             friends::add_friend,

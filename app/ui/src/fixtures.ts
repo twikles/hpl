@@ -1,6 +1,5 @@
 import type { RankAverages } from "./generated/RankAverages";
 import type { Recording } from "./generated/Recording";
-import type { LoadingScreen } from "./generated/LoadingScreen";
 import type { ChampionMastery } from "./generated/ChampionMastery";
 import type { MatchRanks } from "./generated/MatchRanks";
 import type { MatchTimeline } from "./generated/MatchTimeline";
@@ -24,7 +23,6 @@ import type { LpHistory } from "./generated/LpHistory";
 import type { HomeResponse } from "./generated/HomeResponse";
 import type { MatchScores } from "./generated/MatchScores";
 import type { LiveDetails } from "./generated/LiveDetails";
-import type { LiveTags } from "./generated/LiveTags";
 import type { LiveGame } from "./generated/LiveGame";
 import type { ChampionRotation } from "./generated/ChampionRotation";
 import type { PatchChanges } from "./generated/PatchChanges";
@@ -185,30 +183,6 @@ export const sampleMastery = (): ChampionMastery[] => [
   { championId: 134, level: 2, points: 4_380 },
 ];
 
-/** Écran de chargement : un joueur masqué et des bilans incomplets compris. */
-export const sampleLoadingScreen = (over: Partial<LoadingScreen> = {}): LoadingScreen => ({
-  gameId: 4242,
-  queueId: 420,
-  custom: false,
-  partial: true,
-  players: [266, 64, 103, 222, 412, 122, 245, 238, 51, 99].map((championId, i) =>
-    i === 7
-      ? { puuid: "", riotId: null, championId, teamId: 200, hidden: true, rankKnown: false, solo: null, days3: null, days30: null }
-      : {
-          puuid: `loading-${i}`,
-          riotId: { gameName: `Joueur ${i + 1}`, tagLine: "EUW" },
-          championId,
-          teamId: i < 5 ? 100 : 200,
-          hidden: false,
-          rankKnown: true,
-          solo: i === 4 ? null : { queue: "solo" as const, tier: "GOLD", division: "II", lp: 12 + i * 7, wins: 40 + i, losses: 38 },
-          days3: { games: 4, wins: 1 + (i % 4), analyzed: 4, complete: true },
-          days30: i % 3 === 0 ? { games: 57, wins: 9, analyzed: 16, complete: false } : { games: 12, wins: 7, analyzed: 12, complete: true },
-        },
-  ),
-  ...over,
-});
-
 export const sampleRecordings = (): Recording[] => [
   { name: "HPL_2026-12-23_21-14-02_002.mp4", bytes: 231_000_000, modifiedMs: 1_798_060_000_000 },
   { name: "HPL_2026-12-23_21-14-02_001.mp4", bytes: 301_500_000, modifiedMs: 1_798_059_700_000 },
@@ -231,8 +205,6 @@ export const sampleSettings = (over: Partial<Settings> = {}): Settings => ({
   onboardingDone: true,
   updateMode: "auto",
   overlayEnabled: false,
-  overlayGoldEnabled: false,
-  loadingScreenEnabled: false,
   championPool: { top: [], jungle: [], mid: [], adc: [], support: [] },
   banList: [],
   focusOnSelect: false,
@@ -761,34 +733,6 @@ export const sampleLiveDetails = (over: Partial<LiveDetails> = {}): LiveDetails 
     flex: null,
     mastery: { level: 7, points: 123_456 },
   })),
-  ...over,
-});
-
-export const sampleLiveTags = (over: Partial<LiveTags> = {}): LiveTags => ({
-  gameId: 1,
-  partial: false,
-  players: [
-    {
-      puuid: "puuid-live0",
-      tags: [
-        { kind: "at_home", value: 12, games: 20 },
-        { kind: "on_fire", value: 4, games: 20 },
-        { kind: "in_the_dark", value: 0.3, games: 19 },
-      ],
-      form: [true, true, true, true, false, true, false, false, true, true],
-      wins: 12,
-      games: 20,
-    },
-    {
-      puuid: "puuid-live1",
-      tags: [{ kind: "tilt", value: 6, games: 18 }, { kind: "tourist", value: 0, games: 18 }],
-      form: [false, false, false, false, false, false, true, false, true, true],
-      wins: 7,
-      games: 18,
-    },
-    { puuid: "puuid-live3", tags: [{ kind: "old_friend", value: 4, games: 6 }], form: [true, false, true], wins: 2, games: 3 },
-    { puuid: "puuid-live5", tags: [], form: [true, false, true, false, true, true], wins: 4, games: 6 },
-  ],
   ...over,
 });
 
