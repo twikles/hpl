@@ -7,9 +7,9 @@ use hpl_shared::{
     Ability, BanSuggestions, ChampionDetails, ChampionPlayers, ChampionRotation, ChampionSouls,
     ChampionStats, ChampionSummary, ChampionSynergies, ChampionTrend, CounterAdvice, CurrentPick,
     DeviceList, DeviceState, DuoResponse, HomeResponse, LadderResponse, LiveDetails, LiveGame,
-    LiveTags, LoadingScreen, MatchupsResponse, ModeChampionStats, ModeTierList, PatchChanges,
-    ProBuilds, ProList, ProfileErrorKind, RankAverages, Role, SeasonImport, SeasonStats,
-    StudioOverview, StudioResponse, TierListResponse,
+    LiveTags, LoadingScreen, MatchupsResponse, PatchChanges, ProBuilds, ProList, ProfileErrorKind,
+    RankAverages, Role, SeasonImport, SeasonStats, StudioOverview, StudioResponse,
+    TierListResponse,
 };
 use tauri::State;
 
@@ -87,29 +87,6 @@ pub async fn get_champion_players(
     limit: Option<u32>,
 ) -> Result<ChampionPlayers, ProfileErrorKind> {
     core.meta.champion_players(champion_id, limit).await
-}
-
-/// Tier list ARAM ou Flex ; « not_found » sur un serveur antérieur.
-#[tauri::command]
-pub async fn get_mode_tier_list(
-    core: State<'_, Core>,
-    mode: String,
-    role: Option<String>,
-) -> Result<ModeTierList, ProfileErrorKind> {
-    core.meta.mode_tier_list(&mode, role.as_deref()).await
-}
-
-/// Un champion en ARAM ou en Flex.
-#[tauri::command]
-pub async fn get_mode_champion(
-    core: State<'_, Core>,
-    mode: String,
-    champion_id: u32,
-    role: Option<String>,
-) -> Result<ModeChampionStats, ProfileErrorKind> {
-    core.meta
-        .mode_champion(&mode, champion_id, role.as_deref())
-        .await
 }
 
 /// Les joueurs d'apex qui jouent surtout un champion.

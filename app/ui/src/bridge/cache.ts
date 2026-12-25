@@ -18,8 +18,6 @@ const KEPT = {
   getChampionDetails: FRESH,
   getChampionMatchups: FRESH,
   getChampionSouls: FRESH,
-  getModeTierList: FRESH,
-  getModeChampion: FRESH,
   getStudio: FRESH,
   getStudioOverview: FRESH,
   getChampionPlayers: FRESH,

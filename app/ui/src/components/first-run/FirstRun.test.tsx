@@ -2,6 +2,7 @@ import { act, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it } from "vitest";
 import App from "../../App";
+import FirstRun from "./FirstRun";
 import { BridgeContext } from "../../bridge";
 import { sampleSettings, sampleState } from "../../fixtures";
 import type { AppState } from "../../generated/AppState";
@@ -45,6 +46,20 @@ describe("premier lancement guidé", () => {
     setup({ onboardingDone: true });
     await settle();
     expect(screen.queryByRole("dialog", { name: "Bienvenue dans HPL" })).not.toBeInTheDocument();
+  });
+
+  it("monté, il relit les réglages au lieu de ceux du lancement", async () => {
+    const bridge = fakeBridge(idle(), sampleSettings({ onboardingDone: false }));
+    bridge.getSettings.mockResolvedValueOnce(sampleSettings({ onboardingDone: false }));
+    bridge.getSettings.mockResolvedValue(sampleSettings({ onboardingDone: false, region: "kr" }));
+    render(
+      <BridgeContext.Provider value={bridge}>
+        <FirstRun state={idle()} catalog={null} />
+      </BridgeContext.Provider>,
+    );
+    await guide();
+    await click("Passer");
+    await waitFor(() => expect(written(bridge)?.region).toBe("kr"));
   });
 
   it("se passe d'un clic, et ne revient pas", async () => {

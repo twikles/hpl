@@ -3,7 +3,7 @@ import { tip as bubble } from "../../../ui/Tips";
 import type { ChampionMastery } from "../../../generated/ChampionMastery";
 import Icon from "../../Icon";
 import RoleIcon from "../../tierlist/RoleIcon";
-import { count, ROLE_LABEL, pct } from "../../../format";
+import { ROLE_LABEL, count, pct, signClass, signed } from "../../../format";
 import type { Catalog } from "../../../generated/Catalog";
 import type { LpGame } from "../../../generated/LpGame";
 import type { LpPoint } from "../../../generated/LpPoint";
@@ -80,10 +80,9 @@ export function DashMatches({ matches, scores, puuid, lp, lpGames, catalog, onOp
                     {change === null ? (
                       <strong>{duration(m.durationS)}</strong>
                     ) : (
-                      <strong className={change.delta < 0 ? "lp-down" : "lp-up"} {...bubble(change.approx ? t("lp.approx") : undefined)}>
+                      <strong className={signClass(change.delta, "lp-up", "lp-down")} {...bubble(change.approx ? t("lp.approx") : undefined)}>
                         {change.approx && "≈ "}
-                        {change.delta > 0 ? "+" : "−"}
-                        {Math.abs(change.delta)} LP
+                        {signed(change.delta)} LP
                       </strong>
                     )}{" "}
                     <small>{since(m.gameCreation + m.durationS * 1000, now)}</small>

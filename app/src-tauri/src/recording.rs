@@ -7,10 +7,11 @@ use hpl_lcu::overlay_layout::game_running;
 use hpl_lcu::LiveGameClient;
 use hpl_record::{
     clip_minutes, disk_block, free_bytes, list, max_bytes, quality, Action, Clipper, Gate, Hotkeys,
-    Options, Recorder, Tick, RECORDING,
+    Options, Pending, Recorder, Tick, RECORDING,
 };
 use hpl_shared::{Recording, RecordingState, RecordingStatus};
 use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Mutex;
 use std::time::Duration;
 use tauri::{AppHandle, Emitter, Manager};
@@ -18,6 +19,8 @@ use tauri::{AppHandle, Emitter, Manager};
 const EVENT: &str = "hpl://recording";
 const POLL: Duration = Duration::from_secs(2);
 const FOLDER: &str = "HPL";
+/// À la fermeture, temps laissé à la dernière vidéo et aux clips en cours.
+const SHUTDOWN_WAIT: Duration = Duration::from_secs(30);
 
 /// Pourquoi la capture ne démarre pas : la dernière cause, dite au journal une
 /// fois par partie (les essais sont nombreux).
@@ -56,6 +59,10 @@ pub struct Session {
     /// Ctrl+F10 et Ctrl+F9, tenus tant qu'une capture tourne.
     keys: Mutex<Option<Hotkeys>>,
     state: Mutex<RecordingState>,
+    /// Vidéo en finalisation et clips en cours d'écriture.
+    writing: Pending,
+    /// L'application se ferme : plus aucune capture ne démarre.
+    closing: AtomicBool,
 }
 
 impl Session {
@@ -124,13 +131,18 @@ fn options(app: &AppHandle) -> Options {
 /// Ctrl+F10 : un clip ; Ctrl+F9 : un repère. Le clip s'écrit sur son propre
 /// fil, le raccourci reste disponible.
 fn on_shortcut(app: &AppHandle, pressed: usize) {
-    let Some(clipper) = app.state::<Session>().clipper() else {
+    let session = app.state::<Session>();
+    let Some(clipper) = session.clipper() else {
         return;
     };
     if pressed == 0 {
-        std::thread::spawn(move || match clipper.save_clip() {
-            Ok(path) => tracing::info!("clip enregistré : {}", path.display()),
-            Err(e) => tracing::warn!("clip non enregistré : {e}"),
+        let writing = session.writing.begin();
+        std::thread::spawn(move || {
+            let _writing = writing;
+            match clipper.save_clip() {
+                Ok(path) => tracing::info!("clip enregistré : {}", path.display()),
+                Err(e) => tracing::warn!("clip non enregistré : {e}"),
+            }
         });
     } else if let Err(e) = clipper.mark() {
         tracing::warn!("repère non enregistré : {e}");
@@ -165,18 +177,35 @@ fn publish(app: &AppHandle, state: RecordingState) {
 
 /// Arrêt et dernier fichier finalisé, hors des fils asynchrones.
 async fn stop(app: &AppHandle) {
-    let Some(recorder) = app.state::<Session>().take() else {
+    let session = app.state::<Session>();
+    // Compté avant de retirer la capture : une fermeture ne passe pas entre les deux.
+    let writing = session.writing.begin();
+    let Some(recorder) = session.take() else {
         return;
     };
-    if let Err(e) = tauri::async_runtime::spawn_blocking(move || recorder.stop()).await {
+    let done = tauri::async_runtime::spawn_blocking(move || {
+        let _writing = writing;
+        recorder.stop();
+    });
+    if let Err(e) = done.await {
         tracing::warn!("arrêt de l'enregistrement : {e}");
     }
 }
 
-/// À la fermeture de l'application : finalise le fichier en cours.
+/// À la fermeture de l'application : finalise le fichier en cours et attend
+/// ceux qui s'écrivent déjà, [`SHUTDOWN_WAIT`] au plus.
 pub fn shutdown(app: &AppHandle) {
-    if let Some(recorder) = app.state::<Session>().take() {
-        recorder.stop();
+    let session = app.state::<Session>();
+    session.closing.store(true, Ordering::SeqCst);
+    if let Some(recorder) = session.take() {
+        let writing = session.writing.begin();
+        std::thread::spawn(move || {
+            let _writing = writing;
+            recorder.stop();
+        });
+    }
+    if !session.writing.wait(SHUTDOWN_WAIT) {
+        tracing::warn!("fermeture sans attendre la fin de l'enregistrement");
     }
 }
 
@@ -188,6 +217,9 @@ pub fn spawn(app: AppHandle) {
         let mut client: Option<LiveGameClient> = None;
         loop {
             tokio::time::sleep(POLL).await;
+            if app.state::<Session>().closing.load(Ordering::SeqCst) {
+                continue;
+            }
             let (enabled, max) = wanted(&app);
             // Réglage coupé et rien en cours : on ne touche à rien.
             if !enabled && app.state::<Session>().state() == RecordingState::Off {

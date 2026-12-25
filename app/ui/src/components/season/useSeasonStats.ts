@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { useAccounts } from "../../account";
 import { useBridge, type Bridge } from "../../bridge";
 import type { SeasonImport } from "../../generated/SeasonImport";
 import type { SeasonImportState } from "../../generated/SeasonImportState";
@@ -95,15 +96,17 @@ export function useSeasonStats(puuid: string | undefined, queues: readonly numbe
   const key = `${puuid}/${ids}`;
   // Un bilan par file déjà lue : y revenir l'affiche tout de suite.
   const [reads, setReads] = useState<Record<string, Season>>({});
-  const asked = useRef<{ bridge: Bridge; puuid: string; answer: Promise<SeasonImport> } | null>(null);
+  const asked = useRef<{ bridge: Bridge; puuid: string; played: number; answer: Promise<SeasonImport> } | null>(null);
+  // Fin de partie : l'import est redemandé, le bilan lu reste affiché.
+  const played = useAccounts()?.played ?? 0;
 
   useEffect(() => {
     if (!puuid) return;
     let alive = true;
     let timer: ReturnType<typeof setTimeout> | undefined;
     const ask = () => {
-      if (asked.current?.bridge !== bridge || asked.current.puuid !== puuid) {
-        const mine = { bridge, puuid, answer: bridge.requestSeasonImport(puuid) };
+      if (asked.current?.bridge !== bridge || asked.current.puuid !== puuid || asked.current.played !== played) {
+        const mine = { bridge, puuid, played, answer: bridge.requestSeasonImport(puuid) };
         asked.current = mine;
         // Refusée ou perdue : la prochaine lecture redemande.
         mine.answer.catch(() => {
@@ -144,7 +147,7 @@ export function useSeasonStats(puuid: string | undefined, queues: readonly numbe
       alive = false;
       clearTimeout(timer);
     };
-  }, [bridge, puuid, ids, key]);
+  }, [bridge, puuid, ids, key, played]);
 
   return (puuid && reads[key]) || NOTHING;
 }

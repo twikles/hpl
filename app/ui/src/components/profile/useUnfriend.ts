@@ -8,7 +8,7 @@ import { forgetSnapshot, readSnapshot, writeSnapshot } from "../home/friends-dat
 /** La notification survit à l'écran : la liste remise est annoncée à ceux qui sont affichés. */
 const RESTORED = "hpl:friends";
 
-type Who = Pick<Friend, "puuid" | "riotId" | "profileIconId">;
+type Who = Pick<Friend, "puuid" | "riotId" | "profileIconId" | "region">;
 
 /** Retirer un ami, avec « Annuler » : la même fiche est remise, rang et dernière partie
  *  compris. L'échec du retrait revient à l'appelant, qui l'affiche à sa place. */
@@ -20,7 +20,7 @@ export function useUnfriend(onList: (list: Friend[]) => void) {
     window.addEventListener(RESTORED, show);
     return () => window.removeEventListener(RESTORED, show);
   }, [onList]);
-  return async ({ puuid, riotId, profileIconId }: Who) => {
+  return async ({ puuid, riotId, profileIconId, region }: Who) => {
     const list = await bridge.removeFriend(puuid);
     const snapshot = readSnapshot(puuid);
     forgetSnapshot(puuid);
@@ -35,7 +35,7 @@ export function useUnfriend(onList: (list: Friend[]) => void) {
         run() {
           if (undone) return;
           undone = true;
-          bridge.addFriend(puuid, riotId, profileIconId).then(
+          (region ? bridge.addFriend(puuid, riotId, profileIconId, region) : bridge.addFriend(puuid, riotId, profileIconId)).then(
             (restored) => {
               if (snapshot) writeSnapshot(puuid, snapshot);
               window.dispatchEvent(new CustomEvent(RESTORED, { detail: restored }));

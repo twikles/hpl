@@ -3,7 +3,7 @@
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
-use crate::RiotId;
+use crate::{Region, RiotId};
 
 /// Nombre maximal d'amis suivis.
 pub const MAX_FRIENDS: usize = 20;
@@ -20,4 +20,8 @@ pub struct Friend {
     #[serde(default)]
     #[ts(type = "number")]
     pub added_at_ms: u64,
+    /// Région où l'ami a été ajouté ; absente des listes d'avant.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional = nullable)]
+    pub region: Option<Region>,
 }

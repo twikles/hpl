@@ -99,8 +99,6 @@ export type FakeBridge = Bridge & {
   getChampionDetails: ReturnType<typeof vi.fn<Bridge["getChampionDetails"]>>;
   getChampionSynergies: ReturnType<typeof vi.fn<Bridge["getChampionSynergies"]>>;
   getChampionSouls: ReturnType<typeof vi.fn<Bridge["getChampionSouls"]>>;
-  getModeTierList: ReturnType<typeof vi.fn<Bridge["getModeTierList"]>>;
-  getModeChampion: ReturnType<typeof vi.fn<Bridge["getModeChampion"]>>;
   getStudio: ReturnType<typeof vi.fn<Bridge["getStudio"]>>;
   getStudioOverview: ReturnType<typeof vi.fn<Bridge["getStudioOverview"]>>;
   getChampionPlayers: ReturnType<typeof vi.fn<Bridge["getChampionPlayers"]>>;
@@ -265,8 +263,6 @@ export function fakeBridge(
     getChampionDetails: vi.fn(() => Promise.reject("not_found")),
     getChampionSynergies: vi.fn(() => Promise.reject("not_found")),
     getChampionSouls: vi.fn(() => Promise.reject("not_found")),
-    getModeTierList: vi.fn(() => Promise.reject("not_found")),
-    getModeChampion: vi.fn(() => Promise.reject("not_found")),
     getStudio: vi.fn(() => Promise.reject("not_found")),
     getStudioOverview: vi.fn(() => Promise.reject("not_found")),
     getChampionPlayers: vi.fn(() => Promise.reject("not_found")),
@@ -287,8 +283,8 @@ export function fakeBridge(
     getPlayerNote: vi.fn((_puuid: string) => Promise.resolve(null)),
     setPlayerNote: vi.fn((_puuid: string, text: string) => Promise.resolve(text ? { text, updatedAtMs: 1 } : null)),
     listFriends: vi.fn(() => Promise.resolve(friends)),
-    addFriend: vi.fn<Bridge["addFriend"]>((puuid, riotId, profileIconId) => {
-      friends = [...friends.filter((f) => f.puuid !== puuid), { puuid, riotId, profileIconId, addedAtMs: 1 }];
+    addFriend: vi.fn<Bridge["addFriend"]>((puuid, riotId, profileIconId, region) => {
+      friends = [...friends.filter((f) => f.puuid !== puuid), { puuid, riotId, profileIconId, addedAtMs: 1, ...(region && { region }) }];
       return Promise.resolve(friends);
     }),
     removeFriend: vi.fn<Bridge["removeFriend"]>((puuid) => {

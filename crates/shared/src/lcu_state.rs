@@ -145,7 +145,7 @@ pub struct LastImport {
 #[serde(rename_all = "lowercase")]
 #[ts(export, export_to = "../../../app/ui/src/generated/")]
 pub enum OffRiftMode {
-    /// Howling Abyss queues: the server's ARAM figures.
+    /// Howling Abyss queues: the server no longer collects them.
     Aram,
     /// Arena: HPL has no figure for it.
     Arena,
@@ -163,29 +163,11 @@ impl OffRiftMode {
     }
 }
 
-/// The most played ARAM choices of a champion. No rune page: the server only
-/// counts keystones there.
-#[derive(Serialize, Deserialize, Clone, Debug, PartialEq, TS)]
-#[serde(rename_all = "camelCase")]
-#[ts(export, export_to = "../../../app/ui/src/generated/")]
-pub struct AramBuild {
-    pub champion_id: u32,
-    pub patch: String,
-    /// ARAM games of this champion behind these choices.
-    pub games: u32,
-    pub low_data: bool,
-    pub spells: Option<[u32; 2]>,
-    /// Completed items, the most held first (no purchase order).
-    pub items: Vec<u32>,
-}
-
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq, TS)]
 #[serde(rename_all = "camelCase")]
 #[ts(export, export_to = "../../../app/ui/src/generated/")]
 pub struct OffRift {
     pub mode: OffRiftMode,
-    /// `None` while it loads, or when there is none (`stats_error`, Arena).
-    pub build: Option<AramBuild>,
 }
 
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq, TS)]
