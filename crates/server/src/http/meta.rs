@@ -475,7 +475,8 @@ async fn rotation(State(deps): State<AppDeps>) -> Result<Json<ChampionRotation>,
     match deps.rotation.rotation().await {
         Ok(r) => Ok(Json(r)),
         Err(e) => {
-            tracing::warn!("rotation gratuite : {}", crate::error_chain(&e));
+            // Warned by the service, once per attempt: not at every request.
+            tracing::debug!("rotation indisponible : {e}");
             Err(ApiError::Unavailable.into_response())
         }
     }
