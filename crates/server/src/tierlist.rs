@@ -201,6 +201,7 @@ fn graded(
                     win_rate_delta: before.map(|(w, _)| win_rate - w),
                     pick_rate_delta: before.map(|(_, p)| pick_rate - p),
                     off_meta: false,
+                    lane_share: Some(ratio(c.games, played[&c.champion_id])),
                 }
             })
             .collect();
@@ -354,6 +355,24 @@ mod tests {
             picks,
             bans: HashMap::from([(1, 50)]),
         }
+    }
+
+    #[test]
+    fn lane_share_counts_every_lane_of_the_champion() {
+        let cur = figures(
+            1000,
+            vec![
+                pick(1, Role::Mid, 300, 150),
+                // Under the minimum, not listed, but still part of the champion's games.
+                pick(1, Role::Top, 20, 10),
+            ],
+        );
+        let out = compute(&cur, None, 50);
+        assert_eq!(out.len(), 1);
+        assert_eq!(out[0].lane_share, Some(300.0 / 320.0));
+        let off = compute_with_off_meta(&cur, None, 50, 10);
+        let top = off.iter().find(|e| e.role == Role::Top).unwrap();
+        assert_eq!(top.lane_share, Some(20.0 / 320.0));
     }
 
     #[test]

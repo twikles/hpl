@@ -45,6 +45,11 @@ pub struct TierEntry {
     /// Couple champion/rôle trop peu joué pour le classement, ajouté à la demande.
     #[serde(default)]
     pub off_meta: bool,
+    /// Parties du champion jouées sur cette voie / ses parties, toutes voies
+    /// comprises ; `null` d'un ancien serveur.
+    #[serde(default)]
+    #[ts(optional = nullable)]
+    pub lane_share: Option<f64>,
 }
 
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq, TS)]

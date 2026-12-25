@@ -50,7 +50,8 @@ export function buildRows({ entries, role, query, nameOf }: BuildArgs): Row[] {
       entry,
       rank: i + 1,
       name: nameOf(entry.championId),
-      roleShare: shares.get(`${entry.championId}:${entry.role}`) ?? null,
+      // Le serveur compte toutes les voies ; un ancien serveur ne le dit pas.
+      roleShare: entry.laneShare ?? shares.get(`${entry.championId}:${entry.role}`) ?? null,
     }))
     .filter((r) => q === "" || fold(r.name).includes(q));
 }
