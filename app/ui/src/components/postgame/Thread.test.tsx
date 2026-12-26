@@ -55,7 +55,7 @@ describe("relecture sur la carte", () => {
     const table = screen.getByRole("table", { name: "Face à face à cet instant" });
     expect(plain(within(table).getByRole("row", { name: /^Or/ }))).toContain("5,0 k");
     expect(within(table).getByRole("row", { name: /^CS/ }).textContent).toContain("84");
-    await userEvent.click(screen.getByRole("button", { name: "Vis-à-vis" }));
+    await userEvent.click(screen.getByRole("button", { name: "Adversaire" }));
     expect(pins().find((p) => p.getAttribute("aria-pressed") === "true")).toHaveClass("enemy");
     await userEvent.click(screen.getByRole("button", { name: "Joueurs" }));
     const teams = screen.getAllByRole("list", { name: /équipe/i });
@@ -110,7 +110,7 @@ describe("relecture sur la carte", () => {
     game.events!.kills.push({ atMs: 1_100_000, killer: foe, victim: me, assists: [], x: 7400, y: 7400 }, { atMs: 800_000, killer: foe, victim: me, assists: [], x: 7400, y: 7400 });
     show(game);
     const review = screen.getByRole("list", { name: "À retenir de la partie" });
-    expect(within(review).getByText("3 morts sans balise récente : pose-en une avant d'avancer.")).toBeInTheDocument();
+    expect(within(review).getByText("3 morts sans ward récente.")).toBeInTheDocument();
     choose(screen.getByRole("combobox", { name: "Sur la carte" }), "Mes morts");
     await userEvent.click(within(review).getByRole("button", { name: /^Voir à 6:10/ }));
     expect(slider()).toHaveAttribute("aria-valuetext", expect.stringContaining("6:10"));

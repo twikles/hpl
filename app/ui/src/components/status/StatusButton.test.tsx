@@ -26,7 +26,7 @@ const down = (b: FakeBridge) => {
 
 const open = async () => {
   await userEvent.click(await screen.findByRole("button", { name: /^(Serveur|Clé|Erreur)/ }));
-  return screen.getByRole("dialog", { name: "État de HPL" });
+  return screen.getByRole("dialog", { name: "État" });
 };
 
 afterEach(() => vi.useRealTimers());
@@ -46,7 +46,7 @@ describe("StatusButton", () => {
     expect(within(panel).getByText(/Vérifie ta connexion/)).toBeInTheDocument();
     bridge.checkServer.mockResolvedValue(undefined);
     await userEvent.click(within(panel).getByRole("button", { name: "Réessayer" }));
-    expect(await within(panel).findByText("Le serveur HPL répond.")).toBeInTheDocument();
+    expect(await within(panel).findByText("Serveur connecté")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Serveur rétabli" })).toBeInTheDocument();
     await userEvent.keyboard("{Escape}");
     await waitFor(() => expect(screen.queryByRole("button")).not.toBeInTheDocument());
@@ -68,8 +68,8 @@ describe("StatusButton", () => {
         <HplState lcu="disconnected" />
       </BridgeContext.Provider>,
     );
-    const state = screen.getByRole("list", { name: "État de HPL" });
-    expect(await within(state).findByText("Le serveur HPL répond.")).toBeInTheDocument();
+    const state = screen.getByRole("list", { name: "État" });
+    expect(await within(state).findByText("Serveur connecté")).toBeInTheDocument();
     expect(state).toHaveTextContent(/Client League non détecté/);
   });
 

@@ -36,7 +36,6 @@ function Check({ label, tone, icon, entry, checked, onChange }: CheckProps) {
 function Field({ label, all, value, options, onChange }: { label: string; all: string; value: string; options: [string, Tally][]; onChange(v: string): void }) {
   return (
     <div className="col-field">
-      <span className="label" aria-hidden="true">{label}</span>
       <Select
         label={label}
         value={value}
@@ -72,11 +71,8 @@ export default function FilterColumn({ view, all, filters, onChange, roles, sear
 
   return (
     <aside className="col-filters" aria-label={t("collection.filters")}>
-      <div className="col-filters-head">
-        <Icon name="sliders" size={16} />
-        <strong>{t("collection.filtersTitle")}</strong>
-        {active > 0 && (
-          <>
+      {active > 0 && (
+        <div className="col-filters-head">
             <span className="col-active" data-testid="col-active">
               {active}
             </span>
@@ -91,9 +87,8 @@ export default function FilterColumn({ view, all, filters, onChange, roles, sear
             >
               {t("collection.reset")}
             </button>
-          </>
-        )}
-      </div>
+        </div>
+      )}
       <label className="col-search">
         <Icon name="search" size={16} />
         <input

@@ -29,7 +29,7 @@ describe("Historique", () => {
     expect(first).toHaveTextContent("Solo/Duo");
     // L'heure sur la ligne, le jour en titre de groupe.
     expect(first.querySelector("time")).toHaveTextContent(/^\d{2}:\d{2}$/);
-    expect(first.closest("section")!.querySelector("h2")).toHaveTextContent(/^(Aujourd['’]hui|Hier) \d+ V · \d+ D$/i);
+    expect(first.closest("section")!.querySelector("h2")).toHaveTextContent(/^(Aujourd['’]hui|Hier) \d+ V \d+ D$/i);
     expect(first).toHaveTextContent("5,67 KDA");
     expect(first).toHaveTextContent("217 CS");
     // Défaite (2e partie) et partie annulée (7e) : pas de couleur rouge, style atténué.
@@ -65,7 +65,7 @@ describe("Historique", () => {
     expect(bridge.getMatchTimeline).not.toHaveBeenCalled();
     await userEvent.click(rows()[0]!);
     expect(screen.getByRole("heading", { level: 2, name: "Tableau des scores" })).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Duel et détails" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Détails" })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Copier en image" })).toBeInTheDocument();
     expect(bridge.getMatchTimeline).toHaveBeenCalledTimes(1);
     // Le focus suit dans le détail ; la flèche du haut ramène à la liste.
@@ -84,7 +84,7 @@ describe("Historique", () => {
     await screen.findAllByText("Victoire");
     await userEvent.click(rows().find((r) => r.textContent!.includes("ARAM"))!);
     expect(screen.getByRole("region", { name: "Résumé de la partie" })).toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: "Duel et détails" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Détails" })).not.toBeInTheDocument();
   });
 
   it("mission et moyenne ne regardent que la partie ouverte et celles d'avant", async () => {
@@ -116,7 +116,7 @@ describe("Historique", () => {
     await screen.findAllByText("Victoire");
     await userEvent.click(rows()[0]!);
     expect(screen.getByRole("heading", { level: 2, name: "Tableau des scores" })).toBeInTheDocument();
-    expect(screen.queryByRole("heading", { level: 2, name: "Ta prochaine mission" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("heading", { level: 2, name: "Mission" })).not.toBeInTheDocument();
   });
 
   it("une partie ancienne fait charger les parties qui la précèdent", async () => {

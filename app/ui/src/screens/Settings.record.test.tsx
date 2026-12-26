@@ -44,7 +44,7 @@ describe("enregistrement des parties", () => {
     expect(screen.getByRole("option", { name: "20 Go" }).getAttribute("aria-selected")).toBe("true");
     fireEvent.click(screen.getByRole("option", { name: "50 Go" }));
     await waitFor(() => expect(bridge.setSettings).toHaveBeenCalledWith(expect.objectContaining({ recordingMaxGb: 50 })));
-    await waitFor(() => expect(text()).toContain("sur 50 Go"));
+    await waitFor(() => expect(text()).toContain("/ 50 Go"));
   });
 
   it("montre l'état, la place utilisée et les fichiers, et suit les changements", async () => {
@@ -58,7 +58,7 @@ describe("enregistrement des parties", () => {
       });
     });
     await waitFor(() => expect(text()).toContain("En attente d'une partie."));
-    expect(text()).toContain("0,5 Go sur 20 Go");
+    expect(text()).toContain("0,5 Go / 20 Go");
     expect(screen.getByText("HPL_2026-12-23_21-14-02_002.mp4")).toBeTruthy();
     expect(text()).toContain("0,2 Go");
     const before = bridge.listRecordings.mock.calls.length;

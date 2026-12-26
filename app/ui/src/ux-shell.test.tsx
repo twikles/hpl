@@ -145,7 +145,7 @@ describe("réglages", () => {
 
   it("réinitialiser : le focus va sur « Annuler », puis revient au bouton", async () => {
     settings();
-    await settingsPage("Aide et diagnostic");
+    await settingsPage("Aide");
     const button = screen.getByRole("button", { name: "Réinitialiser" });
     await userEvent.click(button);
     const cancel = screen.getByRole("button", { name: "Annuler" });

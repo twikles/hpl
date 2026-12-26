@@ -1,3 +1,4 @@
+import Facts from "../../ui/Facts";
 import { tip } from "../../ui/Tips";
 import CopyImage from "../CopyImage";
 import { useEffect, useMemo, useState, type ReactNode } from "react";
@@ -162,10 +163,15 @@ export default function ProfileView({ profile, catalog, source, note, own, tab, 
           <div>
             <h1>{profile.gameName}</h1>
             <p>
-              #{profile.tagLine}
-              {region && regionLabel(region) !== profile.tagLine && ` · ${regionLabel(region)}`} · {t("scene.level", { n: profile.summonerLevel })}
-              {/* Absente d'un serveur plus ancien : rien plutôt qu'une date fausse. */}
-              {!!profile.fetchedAtMs && ` · ${t("profile.updated", { ago: since(profile.fetchedAtMs, Date.now()) })}`}
+              <Facts
+                of={[
+                  `#${profile.tagLine}`,
+                  region && regionLabel(region) !== profile.tagLine && regionLabel(region),
+                  t("scene.level", { n: profile.summonerLevel }),
+                  // Absente d'un serveur plus ancien : rien plutôt qu'une date fausse.
+                  !!profile.fetchedAtMs && t("profile.updated", { ago: since(profile.fetchedAtMs, Date.now()) }),
+                ]}
+              />
               <span className="sr-only">{source}</span>
             </p>
           </div>

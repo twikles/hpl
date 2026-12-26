@@ -1,3 +1,4 @@
+import Facts from "../ui/Facts";
 import { memo, useState } from "react";
 import type { Catalog } from "../generated/Catalog";
 import type { LpGame } from "../generated/LpGame";
@@ -82,8 +83,7 @@ export function MatchLine({ match: m, me: p, scores, lp, lpGames, catalog, when,
       <span className="mt-res">
         <strong>{t(o === "win" ? "match.win" : o === "loss" ? "match.loss" : "match.remake")}</strong>
         <small>
-          {shortQueue(m.queueId)}
-          {change && ` · ${change.approx ? "≈ " : ""}${signed(change.delta)} LP`}
+          <Facts of={[shortQueue(m.queueId), change && `${change.approx ? "≈ " : ""}${signed(change.delta)} LP`]} />
         </small>
       </span>
       <span className="mt-kda" {...tip(pace)}>

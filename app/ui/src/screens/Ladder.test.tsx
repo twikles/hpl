@@ -41,7 +41,7 @@ describe("Classements", () => {
     const bridge = mk();
     await open(bridge);
     await screen.findByRole("table");
-    expect(screen.getByText("Région")).toBeInTheDocument();
+    expect(screen.getByRole("group", { name: "Région" })).toBeInTheDocument();
     expect(screen.getAllByText("EUW").length).toBeGreaterThan(0);
     expect(screen.queryByRole("columnheader", { name: "KDA" })).not.toBeInTheDocument();
     bridge.getLeaderboard.mockResolvedValue(
@@ -198,7 +198,7 @@ describe("Classements : région, joueurs pros, voies connues", () => {
     const regions = screen.getByRole("group", { name: "Région" });
     expect(within(regions).getByRole("button", { name: /EUW/ })).toHaveAttribute("aria-pressed", "true");
     bridge.getLeaderboard.mockResolvedValue(sampleLadder({ region: "kr" }));
-    await userEvent.click(within(regions).getByRole("button", { name: /Corée/ }));
+    await userEvent.click(within(regions).getByRole("button", { name: /KR/ }));
     expect(bridge.getLeaderboard).toHaveBeenLastCalledWith("solo", null, "kr");
     expect(await screen.findByText(/Profils : change la région dans Réglages/)).toBeInTheDocument();
     expect(within(table()).queryByRole("button", { name: /Ouvrir/ })).toBeNull();

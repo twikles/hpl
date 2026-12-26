@@ -166,9 +166,8 @@ describe("état C : après mon choix", () => {
 describe("état D et E", () => {
   it("rôle sans build : un seul message à la place du build", async () => {
     start(sampleState({ draft: sampleDraft(), stats: null, statsError: "no_data" }));
-    expect(await screen.findByRole("heading", { name: "Pas de build" })).toBeInTheDocument();
-    expect(screen.getByText("Pas assez de parties.")).toBeInTheDocument();
-    for (const name of ["Arbre de runes", "Objets"]) expect(screen.queryByRole("tab", { name })).not.toBeInTheDocument();
+    expect(await screen.findByText("Pas assez de parties.")).toBeInTheDocument();
+    for (const name of ["Runes", "Objets"]) expect(screen.queryByRole("tab", { name })).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Importer runes, sorts et objets" })).not.toBeInTheDocument();
     // Les parties des pros restent à portée, comme avant.
     expect(screen.getByRole("tab", { name: "Pros" })).toBeInTheDocument();
@@ -177,7 +176,7 @@ describe("état D et E", () => {
 
   it("sans libellés, le nom et l'illustration viennent du catalogue", async () => {
     start(sampleState({ draft: sampleDraft(), stats: null, labels: null, statsError: "no_data" }));
-    await screen.findByRole("heading", { name: "Pas de build" });
+    await screen.findByText("Pas assez de parties.");
     expect(await screen.findByRole("heading", { name: names[AHRI]! })).toBeInTheDocument();
     await vi.waitFor(() => expect(document.querySelector(".scene img")).toHaveAttribute("src", expect.stringContaining("/champion/centered/Ahri_0.jpg")));
   });

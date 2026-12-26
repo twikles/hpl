@@ -13,13 +13,13 @@ const heads = () => screen.getAllByRole("heading", { level: 2 }).slice(0, 2).map
 describe("bilan du jour", () => {
   it("d'autres parties restent à charger : le dernier jour, peut-être incomplet, n'a pas de bilan", () => {
     show(true);
-    expect(heads()[0]).toMatch(/1 V · 0 D/);
+    expect(heads()[0]).toMatch(/1 V 0 D/);
     expect(heads()[1]).not.toMatch(/\d V/);
   });
 
   it("tout est chargé : chaque jour a le sien", () => {
     show(false);
-    expect(heads()[1]).toMatch(/1 V · 1 D/);
+    expect(heads()[1]).toMatch(/1 V 1 D/);
   });
 
   it("l'heure et le jour sont ceux de la fin de partie", () => {

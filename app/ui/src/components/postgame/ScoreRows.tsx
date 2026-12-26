@@ -1,3 +1,4 @@
+import Facts from "../../ui/Facts";
 import { tip } from "../../ui/Tips";
 import type { Catalog } from "../../generated/Catalog";
 import type { MatchParticipant } from "../../generated/MatchParticipant";
@@ -95,7 +96,7 @@ export default function ScoreRows(props: Props) {
             <div className="pg-team-head">
               <h3>{title}</h3>
               <span>
-                {totals.kills} / {totals.deaths} / {totals.assists} · {t("postgame.teamGold", { n: count(totals.gold) })}
+                <Facts of={[`${totals.kills} / ${totals.deaths} / ${totals.assists}`, t("postgame.teamGold", { n: count(totals.gold) })]} />
               </span>
             </div>
             {/* Sur les deux équipes : côte à côte, leurs lignes restent à la même hauteur. Chaque cellule dit déjà sa colonne aux lecteurs d'écran. */}

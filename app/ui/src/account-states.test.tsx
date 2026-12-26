@@ -29,7 +29,7 @@ describe("état « aucun compte lié »", () => {
     // « Ajouter » depuis l'Accueil ouvre la saisie dans la carte du compte.
     await userEvent.click(within(me).getByRole("button", { name: "Ajouter" }));
     expect(await screen.findByRole("dialog", { name: "Comptes liés" })).toBeInTheDocument();
-    expect(screen.getByLabelText("Ajouter un compte (Nom#TAG)")).toBeInTheDocument();
+    expect(screen.getByLabelText("Ajouter un compte")).toBeInTheDocument();
   });
 });
 

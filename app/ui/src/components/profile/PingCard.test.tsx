@@ -19,7 +19,7 @@ describe("pings moyens par type (J4-05)", () => {
     ]);
     const old = { ...games[0]!, matchId: "old", participants: games[0]!.participants.map((x) => ({ ...x, extras: null })) };
     render(<PingCard matches={[...games, old]} puuid={ME_PUUID} />);
-    const card = screen.getByRole("region", { name: "Pings moyens par partie" });
+    const card = screen.getByRole("region", { name: "Pings par partie" });
     expect(card).toHaveTextContent("Sur 2 parties chargées");
     const rows = within(card).getAllByRole("listitem").map((r) => r.textContent);
     expect(rows).toHaveLength(8);

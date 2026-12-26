@@ -239,7 +239,7 @@ const tight = numberFormat({ minimumFractionDigits: 1, maximumFractionDigits: 1 
 const two = numberFormat({ maximumFractionDigits: 2 });
 
 /** « Stats » : un chiffre sans donnée n'a pas de ligne. */
-export function Figures({ details, averages, name }: { details: ChampionDetails | null | undefined; averages: RankAverages | null | undefined; name: string }) {
+export function Figures({ details, averages }: { details: ChampionDetails | null | undefined; averages: RankAverages | null | undefined }) {
   const f = details?.figures;
   const a = averages && averages.games > 0 ? averages : null;
   const num = (v: number | null | undefined, write: (v: number) => string) => (v == null ? null : write(v));
@@ -268,7 +268,7 @@ export function Figures({ details, averages, name }: { details: ChampionDetails 
   const known = groups.map((g) => g.filter((row): row is [TKey, string] => row[1] !== null)).filter((g) => g.length > 0);
   if (known.length === 0) return null;
   return (
-    <Box title={t("fiche.stats", { name })} label={t("champpage.averages")}>
+    <Box title={t("champpage.averages")} label={t("champpage.averages")}>
       {known.map((group, i) => (
         <dl key={i} className="fx-stats">
           {group.map(([key, value]) => (

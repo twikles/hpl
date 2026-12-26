@@ -1,11 +1,9 @@
 // Page champion en colonnes, arbres de runes, icônes de sorts, winrates neutres.
 import { render, screen } from "@testing-library/react";
-import { createRef } from "react";
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it } from "vitest";
 import App from "./App";
 import { BridgeContext } from "./bridge";
 import BuildSection from "./components/champion/BuildSection";
-import Loadout from "./components/selection/Loadout";
 import { sampleCatalog, sampleDraft, sampleKit, sampleSettings, sampleState, sampleStats } from "./fixtures";
 import { fakeBridge, buildTab } from "./testing";
 
@@ -51,15 +49,8 @@ describe("winrates neutres sous 50 parties", () => {
 describe("sélection, runes et compétences", () => {
   it("arbres et icônes de sorts là aussi", async () => {
     await selection();
-    await buildTab("Arbre de runes");
+    await buildTab("Runes");
     expect(document.querySelectorAll(".sx-tree .tree-row")).toHaveLength(2);
     expect(await screen.findByText("Fragments")).toBeInTheDocument();
-    await vi.waitFor(() => expect(document.querySelectorAll(".sx-levels > div > span:first-child img")).toHaveLength(4));
-  });
-
-  it("la colonne des objets reçoit sa référence", () => {
-    const ref = createRef<HTMLElement>();
-    render(<Loadout state={sampleState()} stats={sampleStats()} details={null} catalog={catalog} flashKey="F" onSwap={() => {}} ref={ref} />);
-    expect(ref.current).toBe(screen.getByRole("region", { name: /./ }));
   });
 });

@@ -1,3 +1,4 @@
+import Facts from "../ui/Facts";
 import type { Catalog } from "../generated/Catalog";
 import type { LpGame } from "../generated/LpGame";
 import type { LpPoint } from "../generated/LpPoint";
@@ -51,14 +52,17 @@ export default function Reel({ matches, puuid, scores, lp, lpGames, catalog, onO
                   {p.kills}<i>/</i>{p.deaths}<i>/</i>{p.assists}
                 </b>
                 <small>
-                  {shortQueue(m.queueId)}
-                  {change && (
-                    <span {...tip(change.approx ? t("lp.approx") : undefined)}>
-                      {" · "}
-                      {change.approx && "≈ "}
-                      {signed(change.delta)} LP
-                    </span>
-                  )}
+                  <Facts
+                    of={[
+                      shortQueue(m.queueId),
+                      change && (
+                        <span {...tip(change.approx ? t("lp.approx") : undefined)}>
+                          {change.approx && "≈ "}
+                          {signed(change.delta)} LP
+                        </span>
+                      ),
+                    ]}
+                  />
                 </small>
                 <small>{since(endedAt(m), now)}</small>
               </span>

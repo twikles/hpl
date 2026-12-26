@@ -28,14 +28,14 @@ describe("verdict d'un duel", () => {
       best: [row(1, 310, 0.56), row(3, 80, 0.5)],
       worst: [row(2, 49, 0.4)],
     } as unknown as MatchupsResponse;
-    render(<Matchups name="Ahri" duels={duels} synergies={null} catalog={null} onChampion={() => {}} />);
+    render(<Matchups duels={duels} synergies={null} catalog={null} onChampion={() => {}} />);
     const good = within(screen.getByRole("list", { name: "Bon contre" })).getAllByRole("listitem");
     expect(good[0]).toHaveTextContent("Favorable");
     // 50 % sur 80 parties est « équilibré » : ni bon ni mauvais contre.
     expect(good).toHaveLength(1);
     const bad = screen.getByRole("list", { name: "Mauvais contre" });
     expect(bad).not.toHaveTextContent(/favorable|équilibré/i);
-    expect(screen.getByRole("heading", { level: 2 })).toHaveAttribute("data-tip", "Verdict d'après le taux de victoire : favorable à partir de 52 %, défavorable à 48 % ou moins, à partir de 50 parties.");
+    expect(screen.getByRole("button", { name: "Matchups" })).toHaveAttribute("data-tip", "Verdict d'après le taux de victoire : favorable à partir de 52 %, défavorable à 48 % ou moins, à partir de 50 parties.");
     expect(document.body).not.toHaveTextContent("voie gagnée");
   });
 });
@@ -53,7 +53,7 @@ describe("duel élargi", () => {
   it("porte son étape sur la carte", () => {
     const rows = [{ opponentId: 1, games: 60, winRate: 0.56, step: "allRanks" }];
     const duels = { championId: 103, role: "mid", bracket: "GOLD", bracketMax: null, games: 9, matchups: rows, best: rows, worst: [] } as unknown as MatchupsResponse;
-    render(<Matchups name="Ahri" duels={duels} synergies={null} catalog={null} onChampion={() => {}} />);
+    render(<Matchups duels={duels} synergies={null} catalog={null} onChampion={() => {}} />);
     expect(within(screen.getByRole("list", { name: "Bon contre" })).getByRole("listitem")).toHaveTextContent("tous rangs");
   });
 });
@@ -69,7 +69,7 @@ describe("écart et rangement des duels", () => {
     const row = (opponentId: number, games: number, winRate: number) => ({ opponentId, games, winRate });
     const rows = [row(1, 200, 0.49), row(2, 200, 0.45), row(3, 30, 0.49)];
     const duels = { championId: 103, role: "mid", games: 900, matchups: rows, best: [], worst: rows } as unknown as MatchupsResponse;
-    render(<Matchups name="Ahri" duels={duels} synergies={null} catalog={null} onChampion={() => {}} />);
+    render(<Matchups duels={duels} synergies={null} catalog={null} onChampion={() => {}} />);
     const bad = screen.getByRole("list", { name: "Mauvais contre" });
     expect(within(bad).getAllByRole("listitem")).toHaveLength(2);
     expect(bad).not.toHaveTextContent("Équilibré");
@@ -79,7 +79,7 @@ describe("écart et rangement des duels", () => {
     const row = (opponentId: number, winRate: number) => ({ opponentId, games: 200, winRate });
     const rows = [row(1, 0.51), row(2, 0.55)];
     const duels = { championId: 103, role: "mid", games: 900, matchups: rows, best: rows, worst: [] } as unknown as MatchupsResponse;
-    render(<Matchups name="Ahri" duels={duels} synergies={null} catalog={null} onChampion={() => {}} />);
+    render(<Matchups duels={duels} synergies={null} catalog={null} onChampion={() => {}} />);
     expect(within(screen.getByRole("list", { name: "Bon contre" })).getAllByRole("listitem")).toHaveLength(1);
     expect(screen.getByRole("list", { name: "Bon contre" })).not.toHaveTextContent("Équilibré");
     await userEvent.click(screen.getByRole("button", { name: "Liste complète" }));

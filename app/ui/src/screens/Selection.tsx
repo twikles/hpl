@@ -240,7 +240,7 @@ export default function Selection({ state, player, catalog, onChampion }: TabPro
   );
   const flashKey = settings?.flashKey ?? null;
   const onSwap = () => save({ flashKey: settings?.flashKey === "D" ? "F" : "D" });
-  const runes = <Runes state={state} stats={stats} catalog={catalog} kit={kit} onRetry={onImport} />;
+  const runes = <Runes state={state} stats={stats} catalog={catalog} onRetry={onImport} />;
   const radar = draft && <TeamsRadar mine={teamRadar(draft.allies.map(axesOf))} theirs={teamRadar(draft.enemies.map(axesOf))} />;
 
   return (
@@ -312,11 +312,10 @@ export default function Selection({ state, player, catalog, onChampion }: TabPro
                   flashKey={flashKey}
                   onSwap={onSwap}
                   onChoose={(runesAt, coreAt) => ask("choose_build", () => bridge.chooseBuild(runesAt, coreAt))}
-                  tools={noBuild ? undefined : tools}
+                  tools={stats ? tools : undefined}
                   empty={
                     noBuild ? (
                       <div className="dr-note" role="status">
-                        <h2>{t("draft.noBuildTitle")}</h2>
                         <p>{t("draft.noBuildWhy")}</p>
                         {selection.championId > 0 && (
                           <button type="button" className="kb main" onClick={() => onChampion(selection.championId, lane ?? undefined)}>
@@ -330,7 +329,7 @@ export default function Selection({ state, player, catalog, onChampion }: TabPro
                   }
                   views={{
                     runes: stats && runes,
-                    items: stats && <Loadout state={state} stats={stats} details={details} catalog={catalog} flashKey={flashKey} onSwap={onSwap} />,
+                    items: stats && <Loadout state={state} stats={stats} details={details} catalog={catalog} />,
                     duel: counters || undefined,
                     pros: selection.championId > 0 && <ProBuilds championId={selection.championId} role={lane} catalog={catalog} compact />,
                     teams: radar,

@@ -34,7 +34,6 @@ const picking = (draft: Parameters<typeof sampleDraft>[0] = {}) => {
   d.enemies = d.enemies.map((p) => ({ ...p, championId: 0 }));
   return sampleState({ selection: null, stats: null, labels: null, role: null, queueId: 420, draft: d });
 };
-const rule = (selector: string) => css.split("\n").filter((l) => l.startsWith(`${selector} {`)).join("\n");
 
 afterEach(() => localStorage.clear());
 
@@ -69,7 +68,7 @@ describe("« Ton choix » : ton bilan récent", () => {
     const group = await within(cards).findByRole("list", { name: "Tes champions" });
     const [card, ...others] = within(group).getAllByRole("button");
     expect(others).toHaveLength(0);
-    expect(card).toHaveTextContent(/Zed.*2 V · 1 D/);
+    expect(card).toHaveTextContent(/Zed.*2 V 1 D/);
     expect(card).not.toHaveTextContent("%");
     expect(card!.getAttribute("data-tip")).toContain("Tes 9 dernières parties : 2V 1D avec ce champion");
   });
@@ -117,15 +116,14 @@ describe("lisibilité", () => {
   });
 
   it("les pourcentages ne se chevauchent pas", () => {
-    expect(rule(".sx-items.grid")).toContain("auto-fill");
     expect(css).not.toMatch(/\.sx-[^{\n]*\{[^}\n]*font-size: max\(9px/);
   });
 
   it("les fragments ont leur icône", async () => {
     show(sampleState({ draft: sampleDraft() }));
-    await screen.findByRole("tab", { name: "Arbre de runes" });
+    await screen.findByRole("tab", { name: "Runes" });
     expect(document.querySelectorAll(".bp-page .shard img")).toHaveLength(3);
-    await buildTab("Arbre de runes");
+    await buildTab("Runes");
     await screen.findByText("Fragments");
     expect(document.querySelectorAll(".sx-shards .on img")).toHaveLength(3);
   });
@@ -134,14 +132,14 @@ describe("lisibilité", () => {
 describe("sans build", () => {
   it("la fiche du champion est à un clic, sans rangée de tirets", async () => {
     const bridge = show(sampleState({ draft: sampleDraft(), stats: null, statsError: "no_data" }));
-    await userEvent.click(await screen.findByRole("button", { name: "Voir la fiche du champion" }));
+    await userEvent.click(await screen.findByRole("button", { name: "Fiche du champion" }));
     expect(await screen.findByRole("button", { name: "Retour à la sélection" })).toBeInTheDocument();
     expect(bridge.getChampionStats).toHaveBeenCalled();
   });
 
   it("pas de chiffres vides dans la colonne", async () => {
     show(sampleState({ draft: sampleDraft(), stats: null, statsError: "no_data" }));
-    await screen.findByText("Pas de build");
+    await screen.findByText("Pas assez de parties.");
     expect(document.querySelector(".sx-figures")).toBeNull();
   });
 });

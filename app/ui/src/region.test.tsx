@@ -24,7 +24,7 @@ describe("région des réglages", () => {
     open("kr");
     await openMyProfile();
     await wait();
-    expect(document.querySelector(".pf-id p")?.textContent).toMatch(/^#EUW · KR · /);
+    expect(document.querySelector(".pf-id p")?.textContent).toMatch(/^#EUW KR /);
   });
 
   it("la recherche relit le classement après un changement de région", async () => {

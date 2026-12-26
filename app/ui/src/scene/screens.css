@@ -7,6 +7,10 @@
 .hm-who h1 { margin: 0; line-height: 1; }
 .hm-who h1 button { padding: 0; border: 0; background: none; font-size: clamp(40px, min(4.4vw, 8vh), 84px); font-weight: 780; font-stretch: 118%; letter-spacing: -0.03em; line-height: 1.05; }
 .hm-who h1 button:hover { color: var(--k-acc); }
+/* Faits courts côte à côte : l'espace les sépare. */
+.facts { display: inline-flex; flex-wrap: wrap; column-gap: 12px; }
+.facts > span { white-space: nowrap; }
+
 .hm-tag { margin-top: 4px; color: var(--k-text2); font-size: 15px; }
 .hm-rank { display: flex; align-items: center; gap: 14px; margin: clamp(6px, 2vh, 26px) 0 clamp(6px, 1.8vh, 24px); }
 .hm-rank .gem { width: 74px; height: 74px; margin: -4px 0 -4px -8px; object-fit: contain; }
@@ -311,21 +315,24 @@
 .dr-radar span.mine { color: var(--k-acc); }
 .dr-radar span.theirs { color: var(--loss); }
 
+.sx-others { --it: 46px; display: flex; flex-wrap: wrap; gap: 14px; margin: 0; padding: 0; list-style: none; }
+.sx-others li { display: grid; justify-items: center; gap: 4px; }
+.app .sx-others .cp-item, .app .sx-others .cp-item > button { display: block; width: var(--it); height: var(--it); }
+.app .sx-others .cp-item > button { padding: 0; border: 0; background: none; }
+.app .sx-others .cp-item img { width: 100%; height: 100%; border: 0; border-radius: 9px; }
+.sx-others small { color: var(--k-text2); font-size: 12.5px; }
+/* Même découpe que le build : trois choix, le parcours, les runes et les compétences. */
+.sx-skel { display: grid; grid-template-columns: repeat(6, 1fr); gap: 16px 8px; }
+.sx-skel .skel { grid-column: span 2; height: 58px; border-radius: var(--facet-s); }
+.sx-skel .skel:nth-child(4) { grid-column: 1 / -1; height: 72px; }
+.sx-skel .skel:nth-child(n + 5) { grid-column: span 3; height: 170px; }
+
 .bp .sx-imported { display: none; }
 .bp .sx-center { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 0 44px; padding: 0; }
 .bp .sx-center > * { width: auto; margin-left: 0; }
-.bp .sx-center > :not(.sx-trees, .sx-skills) { grid-column: 1 / -1; }
+.bp .sx-center > :not(.sx-trees) { grid-column: 1 / -1; }
 .bp .sx-center .sx-runes-head { display: none; }
 .bp .sx-center .sx-trees { padding-left: 0; column-gap: 34px; }
-.bp .sx-center .sx-skills { margin-top: 4px; }
-.bp .sx-center .sx-levels > div { grid-template-columns: 58px repeat(18, minmax(0, 1fr)); gap: 3px; }
-.bp .sx-center .sx-levels span { font-size: 11.5px; }
-.bp .sx-loadout { display: block; columns: 3; column-gap: 34px; padding: 0; border: 0; background: none; }
-.bp .sx-loadout > * { break-inside: avoid; }
-.bp .sx-loadout h4 { margin: 0 0 8px !important; color: var(--k-muted); font-size: 13px; font-weight: 500; break-after: avoid; }
-.bp .sx-loadout ul, .bp .sx-loadout ol { margin-bottom: 20px; }
-/* Sorts : déjà dans l'onglet Build. */
-.bp .sx-loadout :is(.sx-head, .sx-spells) { display: none; }
 .body > main.dr-idle { display: flex; flex-direction: column; align-items: flex-start; gap: 16px; padding: 13vh var(--edge) 30px; }
 .dr-idle h1 { margin: 0; font-size: clamp(40px, 4.8vw, 76px); font-weight: 780; font-stretch: 118%; letter-spacing: -0.03em; line-height: 1; }
 .dr-idle > p { max-width: 46ch; color: var(--k-text2); font-size: 17px; line-height: 1.5; }

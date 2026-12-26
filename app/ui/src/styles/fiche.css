@@ -62,7 +62,7 @@
 /* Matchups : titre, modes, voies, recherche ; 5 cartes, liste complète, 5 cartes. */
 .fiche .cp-matchups { padding: 0; }
 .fiche .cp-matchups header { display: flex; flex-wrap: wrap; align-items: center; gap: 8px calc(12 * var(--u)); margin-bottom: calc(14 * var(--u)); }
-.fiche .cp-matchups h2 { display: flex; align-items: center; gap: 8px; margin-right: auto; font-size: 20px; text-transform: none; }
+.fiche .cp-matchups .cp-find { margin-left: auto; }
 .fiche .cp-find { margin: 0; }
 .fiche .cp-find input { width: 200px; height: 36px; padding: 0 12px; border: 1px solid var(--field-line); border-radius: 9px; background: var(--k-panel); font-size: 13px; }
 .fiche .cp-sides { grid-template-columns: minmax(0, 472fr) minmax(0, 127fr) minmax(0, 472fr); gap: calc(13 * var(--u)); }
@@ -195,9 +195,6 @@
 .fiche .cp-verdict.unfavorable { color: var(--loss); }
 .fiche .cp-all { width: 100%; cursor: pointer; }
 .fiche .cp-carousel { padding-bottom: 6px; overflow-x: auto; }
-.fiche .cp-pill { padding: 3px 9px; border-radius: 6px; background: var(--win-bg); color: var(--win); font-size: 15px; font-weight: 700; font-stretch: 86%; }
-.fiche .cp-pill.down { background: var(--loss-bg); color: var(--loss); }
-.fiche .cp-pill.plain { background: var(--k-panel2); color: var(--k-text2); }
 /* Sous les chiffres, les blocs reposent sur le fond : en défilant, l'image ne passe plus sous les textes. */
 .app .fiche .fx > .cp-band ~ * { box-sizing: border-box; width: auto; margin: 0 calc(-1 * var(--edge)); padding: calc(26 * var(--u)) var(--edge) 0; background: color-mix(in oklch, var(--k-bg) 90%, transparent); }
 .app .fiche .fx > .cp-band ~ .cp-build { background: linear-gradient(180deg, transparent, color-mix(in oklch, var(--k-bg) 90%, transparent) 90px); }

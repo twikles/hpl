@@ -32,9 +32,9 @@ describe("« Importer ce build »", () => {
     expect(importer()).not.toBeInTheDocument();
   });
 
-  it("disparaît quand la sélection a choisi une autre variante", async () => {
+  it("reste là quand la sélection a choisi une autre variante : la fiche importe celle qu'elle montre", async () => {
     await open({ buildChoice: { runes: 1, core: 0 } });
-    expect(importer()).not.toBeInTheDocument();
+    expect(importer()).toBeInTheDocument();
   });
 
   it("un import raté est dit", async () => {

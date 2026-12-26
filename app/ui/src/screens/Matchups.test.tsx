@@ -86,7 +86,7 @@ describe("Matchups", () => {
     const bridge = await open();
     await pick("Champion", "Ahri");
     expect(bridge.getChampionMatchups).toHaveBeenLastCalledWith(103, null, sampleState().bracket, null, true);
-    const chips = await screen.findByRole("list", { name: "Duels connus" });
+    const chips = await screen.findByRole("list", { name: "Duels" });
     await userEvent.click(within(chips).getByRole("button", { name: /Jinx/ }));
     const duel = screen.getByRole("region", { name: "Ahri contre Jinx" });
     expect(duel).toHaveTextContent("56,0 %");
@@ -106,7 +106,7 @@ describe("Matchups", () => {
   it("changer de voie redemande les duels", async () => {
     const bridge = await open();
     await pick("Champion", "Ahri");
-    await screen.findByRole("list", { name: "Duels connus" });
+    await screen.findByRole("list", { name: "Duels" });
     await userEvent.click(screen.getByRole("button", { name: "Top" }));
     expect(bridge.getChampionMatchups).toHaveBeenLastCalledWith(103, "top", sampleState().bracket, null, true);
   });
@@ -135,7 +135,7 @@ describe("Matchups", () => {
     await pick("Champion", "Ahri");
     expect(await screen.findByRole("alert")).toHaveTextContent("Serveur injoignable");
     await userEvent.click(screen.getByRole("button", { name: "Réessayer" }));
-    expect(await screen.findByRole("list", { name: "Duels connus" })).toBeInTheDocument();
+    expect(await screen.findByRole("list", { name: "Duels" })).toBeInTheDocument();
   });
 
   it("serveur en erreur avant tout choix : les suggestions le disent et on peut réessayer", async () => {
@@ -195,7 +195,7 @@ describe("Matchups : accueil", () => {
     // Sans champion, la voie ne change rien : pas de filtre.
     expect(screen.queryByRole("group", { name: "Voie" })).toBeNull();
     const frequent = await screen.findByRole("list", { name: "Duels fréquents" });
-    await userEvent.click(within(frequent).getAllByRole("button", { name: /contre Jinx/ })[0]!);
+    await userEvent.click(within(frequent).getAllByRole("button", { name: /vs Jinx/ })[0]!);
     expect(await screen.findByRole("button", { name: /^Adversaire : Jinx/ })).toBeInTheDocument();
     expect(screen.queryByRole("list", { name: "Duels fréquents" })).not.toBeInTheDocument();
     expect(bridge.getTierlist).toHaveBeenCalled();
@@ -224,7 +224,7 @@ describe("duels élargis", () => {
     const duel = await screen.findByRole("region", { name: "Ahri contre Thresh" });
     expect(duel).toHaveTextContent("Élargi : tous rangs, 2 patchs");
     expect(duel).not.toHaveTextContent("sur cette voie, patch");
-    const chips = screen.getByRole("list", { name: "Duels connus" });
+    const chips = screen.getByRole("list", { name: "Duels" });
     expect(within(chips).getByRole("button", { name: /Thresh/ })).toHaveAttribute("data-tip", "tous rangs, 2 patchs");
     expect(within(chips).getByRole("button", { name: /Jinx/ })).not.toHaveAttribute("data-tip");
   });
@@ -274,7 +274,7 @@ describe("duel ouvert depuis la recherche (J4-02)", () => {
   it("changer d'adversaire sur l'écran ne crée pas d'étape d'historique mais est retenu", async () => {
     await open();
     await search("ahri vs jinx");
-    await userEvent.click(within(await screen.findByRole("list", { name: "Duels connus" })).getByRole("button", { name: /Thresh/ }));
+    await userEvent.click(within(await screen.findByRole("list", { name: "Duels" })).getByRole("button", { name: /Thresh/ }));
     await search("aatrox thresh");
     await userEvent.click(screen.getByRole("button", { name: "Écran précédent" }));
     expect(slot("Champion")).toHaveAccessibleName("Champion : Ahri");

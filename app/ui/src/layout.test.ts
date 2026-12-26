@@ -165,7 +165,6 @@ describe("sélection des champions : repère 1920x1032", () => {
   });
 
   it("aux petites tailles : cibles d'au moins 24 px et texte d'au moins 10 px", () => {
-    for (const s of [".sx-spells button"]) expect(rules(s), s).toContain(`width: max(24px, calc(36 * var(--d)))`);
     expect(rules(".sx-vs .sel-button")).toContain("min-width: 24px");
     expect(css).toMatch(/@container \(max-width: 1000px\) \{[^}]*\.sx-radar text \{ display: none; \}/);
   });

@@ -563,7 +563,7 @@ export default function Settings({ state, catalog = null, settingsTarget = null,
         help: t("settings.reportHelp"),
         control: (
           <button type="button" className="st-btn" onClick={() => setReporting(true)}>
-            {t("report.title")}
+            {t("common.report")}
           </button>
         ),
         below: report.shown ? <ReportDialog closing={report.closing} onClose={() => setReporting(false)} /> : undefined,

@@ -248,10 +248,10 @@ describe("Data Studio : vue d'ensemble", () => {
     bridge.getStudioOverview.mockResolvedValue(overview);
     await open(bridge);
     await userEvent.click(screen.getByRole("tab", { name: "Ensemble" }));
-    const ranks = await screen.findByRole("region", { name: "Parties analysées par rang" });
+    const ranks = await screen.findByRole("region", { name: "Parties par rang" });
     expect(within(ranks).getByRole("img", { name: /pas la répartition des joueurs/ })).toBeInTheDocument();
     expect(ranks).toHaveTextContent(/Or.*25.*%.*Diamant.*75.*%/i);
-    const bans = screen.getByRole("region", { name: "Champions les plus bannis" });
+    const bans = screen.getByRole("region", { name: "Plus bannis" });
     expect(bans).toHaveTextContent(new RegExp(`${names[64]}.*50`));
     const clock = screen.getByRole("region", { name: "Heure de début des parties" });
     const local = (14 - Math.round(new Date().getTimezoneOffset() / 60) + 24) % 24;

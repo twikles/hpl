@@ -81,7 +81,7 @@ describe("écran Build", () => {
     show(built({ lastImport: null }));
     await screen.findByRole("tablist", { name: "Détails du build" });
     expect(document.querySelectorAll(".bp > header button.import")).toHaveLength(1);
-    await buildTab("Arbre de runes");
+    await buildTab("Runes");
     expect(document.querySelector(".sx-runes-head h3")).toHaveTextContent(/^Runes$/);
     expect(document.querySelector(".sx-runes-head button.import")).toBeNull();
     expect(screen.queryByRole("checkbox", { name: "Import auto au verrouillage" })).toBeNull();
@@ -125,21 +125,11 @@ describe("écran Build", () => {
 
   it("les fragments en grille de trois rangées, le choisi nommé", async () => {
     show(built());
-    await buildTab("Arbre de runes");
+    await buildTab("Runes");
     await screen.findByText("Fragments");
     const rows = [...document.querySelectorAll(".sx-shard-row")];
     expect(rows.map((r) => r.querySelectorAll(":scope > span").length)).toEqual([3, 3, 3]);
     expect(rows.map((r) => r.querySelectorAll(":scope > span.on .sr-only").length)).toEqual([1, 1, 1]);
-  });
-
-  it("les objets complétés à part des situationnels", async () => {
-    const rated = (value: number, games: number) => ({ value, games, wins: games / 2, winRate: 0.5 });
-    const itemSlots = [[1, 2, 3, 4, 5, 6].map((n) => rated(3000 + n, 100 - n))];
-    show(built(), (b) => b.getChampionDetails.mockResolvedValue(sampleDetails({ itemSlots })));
-    await buildTab("Objets");
-    const done = await screen.findByRole("list", { name: "Objets complétés" });
-    expect(within(done).getAllByRole("listitem")).toHaveLength(3);
-    expect(within(screen.getByRole("list", { name: "Situationnels" })).getAllByRole("listitem")).toHaveLength(3);
   });
 
   it("la part vient de tous les objets complétés, pas des listes tronquées par emplacement", async () => {
@@ -147,7 +137,7 @@ describe("écran Build", () => {
     const details = sampleDetails({ games: 100, itemSlots: [[rated(3001, 10)]], completedItems: [rated(3001, 40), rated(3002, 25)] });
     show(built(), (b) => b.getChampionDetails.mockResolvedValue(details));
     await buildTab("Objets");
-    const done = await screen.findByRole("list", { name: "Objets complétés" });
+    const done = await screen.findByRole("list", { name: "Objets" });
     expect(within(done).getAllByRole("listitem").map((li) => li.querySelector("small")?.textContent)).toEqual([expect.stringMatching(/^40\s%$/), expect.stringMatching(/^25\s%$/)]);
   });
 });
@@ -171,7 +161,7 @@ describe("Réglages : pool de tous les rôles", () => {
 describe("fond de l'écran Build", () => {
   it("l'illustration du champion est derrière toute la fenêtre, une seule fois", async () => {
     show(built());
-    await screen.findByRole("tab", { name: "L'essentiel" });
+    await screen.findByRole("tab", { name: "Build" });
     const images = document.querySelectorAll(".scene img");
     expect(images).toHaveLength(1);
     expect(images[0]!.closest("[aria-hidden]")).not.toBeNull();

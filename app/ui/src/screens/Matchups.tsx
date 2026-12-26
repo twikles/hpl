@@ -1,8 +1,9 @@
+import Facts from "../ui/Facts";
 import { usePresence } from "../ui/presence";
 import { useEffect, useRef, useState } from "react";
 import { useBridge } from "../bridge";
 import { isTransient, useRetry } from "../retry";
-import { edge, isAllRanks, stepNote, tooFew } from "../components/champion/Matchups";
+import { isAllRanks, stepNote, tooFew } from "../components/champion/Matchups";
 import Art from "../components/home/dash/Art";
 import { centeredOf } from "../components/home/dash/dash-data";
 import ChampionPicker from "../components/matchups/ChampionPicker";
@@ -144,15 +145,12 @@ export default function Matchups({ state, catalog, championId, onMatchups, oppon
                 <div className="mu-rates">
                   <p className={found.winRate >= 0.5 && toned(found.games) ? "up" : undefined}>
                     <strong>{pct(found.winRate)}</strong>
-                    <small>{t("matchups.winRate")}</small>
                   </p>
                   <p className="mu-mid">
                     <strong>{t("matchups.games", { n: count(found.games) })}</strong>
-                    <small>{edge(found.winRate)}</small>
                   </p>
                   <p className={found.winRate < 0.5 && toned(found.games) ? "up" : undefined}>
                     <strong>{pct(1 - found.winRate)}</strong>
-                    <small>{t("matchups.winRate")}</small>
                   </p>
                 </div>
                 <span className="mu-bar" aria-hidden="true">
@@ -163,8 +161,7 @@ export default function Matchups({ state, catalog, championId, onMatchups, oppon
               <p>{t("matchups.few")}</p>
             )}
             <small className="muted">
-              {ROLE_LABEL[duels.role]}
-              {widened && ` · ${t("matchups.widened", { step: widened })}`}
+              <Facts of={[ROLE_LABEL[duels.role], widened && t("matchups.widened", { step: widened })]} />
             </small>
             {duels.fromPreviousPatch && <small className="muted">{t("matchups.previous")}</small>}
           </section>

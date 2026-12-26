@@ -56,7 +56,7 @@ describe("détail d'une partie", () => {
     show();
     const band = screen.getByRole("list", { name: "Chiffres clés" });
     expect(within(band).getAllByRole("listitem")).toHaveLength(5);
-    for (const label of ["KDA", "Participation", "Sbires", "Dégâts aux champions", "Score de vision"]) {
+    for (const label of ["KDA", "Participation", "CS", "Dégâts aux champions", "Score de vision"]) {
       expect(band).toHaveTextContent(label);
     }
   });

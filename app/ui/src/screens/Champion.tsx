@@ -327,9 +327,9 @@ export default function Champion({ state, catalog, championId, championRole, onN
                 </section>
               )}
 
-              <Matchups name={name} duels={duels} failed={!isAbsent(duelsErr)} synergies={allies} catalog={catalog} onChampion={onChampion} role={role} />
+              <Matchups duels={duels} failed={!isAbsent(duelsErr)} synergies={allies} catalog={catalog} onChampion={onChampion} />
 
-              {details && <Daily details={details} name={name} />}
+              {details && <Daily details={details} />}
 
               <div className="fx-cols">
                 <div>
@@ -340,7 +340,6 @@ export default function Champion({ state, catalog, championId, championRole, onN
                 <aside>
                   {role !== null && (
                     <TopPlayers
-                      name={name}
                       data={players}
                       onOpen={(gameName, tagLine) => {
                         onSearch({ gameName, tagLine });
@@ -350,7 +349,7 @@ export default function Champion({ state, catalog, championId, championRole, onN
                     />
                   )}
                   {details && <ByDuration details={details} />}
-                  <Figures details={details} averages={averages} name={name} />
+                  <Figures details={details} averages={averages} />
                 </aside>
               </div>
             </>

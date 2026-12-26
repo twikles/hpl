@@ -1,3 +1,4 @@
+import Facts from "../../ui/Facts";
 import { tip } from "../../ui/Tips";
 import { useEffect, useState } from "react";
 import { useBridge } from "../../bridge";
@@ -168,7 +169,7 @@ export default function Counters({ draft, catalog, entries, loading, failed: lis
               {pct(duel.winRate)}
             </strong>
             <small aria-hidden="true">
-              {t("champpage.games", { n: count(duel.games) })} · {t(STEPS[duel.step])}
+              <Facts of={[t("champpage.games", { n: count(duel.games) }), duel.step !== "tier" && t(STEPS[duel.step])]} />
             </small>
           </p>
           <b aria-hidden="true">{name(mine)}</b>

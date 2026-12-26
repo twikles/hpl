@@ -77,7 +77,7 @@ describe("Sélection", () => {
   ] as const)("shows the %s error", (kind, text) => {
     renderApp(sampleState({ stats: null, statsError: kind }));
     expect(screen.getByText(text)).toBeInTheDocument();
-    expect(importButton()).toBeDisabled();
+    expect(screen.queryByRole("button", { name: "Importer runes, sorts et objets" })).not.toBeInTheDocument();
   });
 
   it("a stats error offers Réessayer, which asks the core to refetch", async () => {
@@ -109,7 +109,7 @@ describe("Sélection", () => {
     // La rune clé est lue puis écrite à côté de son image ; l'objet n'est que lu.
     expect(screen.getAllByText("Inconnu").filter((e) => !e.closest("[aria-hidden]"))).not.toHaveLength(0);
     expect(screen.getByRole("button", { name: "Inconnu" })).toBeInTheDocument();
-    await buildTab("Arbre de runes");
+    await buildTab("Runes");
     expect(screen.getByText("Inconnu")).toBeInTheDocument();
     expect(document.body).not.toHaveTextContent(/#(8112|6655)/);
   });
@@ -340,16 +340,12 @@ describe("Sélection : builds, sorts et objets", () => {
   it("le build choisi par le cœur est celui affiché", async () => {
     renderDraft(inDraft({ stats: builds(), buildChoice: { runes: 1, core: 1 } }));
     expect((await rows())[1]).toHaveAttribute("aria-pressed", "true");
-    // À l'essentiel comme dans l'onglet des objets.
     expect(within(screen.getByRole("group", { name: "Core" })).getAllByRole("button")[0]).toHaveAccessibleName("Coiffe de Rabadon");
-    await buildTab("Objets");
-    const order = screen.getByRole("list", { name: "Build principal" });
-    expect(within(order).getAllByRole("listitem")[0]).toHaveTextContent("Coiffe de Rabadon");
   });
 
   it("serveur sans builds : pas de liste à une ligne, le build qui sera importé", async () => {
     renderDraft(inDraft());
-    await screen.findByRole("tab", { name: "L'essentiel" });
+    await screen.findByRole("tab", { name: "Build" });
     expect(screen.queryByRole("list", { name: "Builds" })).not.toBeInTheDocument();
     expect(document.querySelector(".bp-page .keyrune")).toHaveTextContent("Électrocution");
     expect(within(screen.getByRole("group", { name: "Core" })).getAllByRole("button")[0]).toHaveAccessibleName("Compagnon de Luden");
@@ -379,7 +375,7 @@ describe("Sélection : builds, sorts et objets", () => {
       ),
     );
     await buildTab("Objets");
-    const list = await screen.findByRole("list", { name: "Objets complétés" });
+    const list = await screen.findByRole("list", { name: "Objets" });
     const rows = within(list).getAllByRole("listitem");
     expect(rows).toHaveLength(1);
     expect(rows[0]).toHaveTextContent(/30\s%/);
@@ -390,8 +386,7 @@ describe("Sélection : places réservées et serveur absent", () => {
   it("sans données, les équipes restent et l'erreur prend la place du build", async () => {
     renderDraft(inDraft({ stats: null, statsError: "unreachable" }), (b) => b.getTierlist.mockResolvedValue(sampleTierlist({ entries: [] })));
     expect((await screen.findByRole("list", { name: "Ton équipe" })).closest("section")).toHaveTextContent("Il faut 3 champions choisis par équipe pour comparer");
-    expect(within(screen.getByRole("tabpanel", { name: "L'essentiel" })).getByRole("alert")).toHaveTextContent("Serveur injoignable");
-    expect(screen.getByText("Import indisponible")).toBeInTheDocument();
+    expect(within(screen.getByRole("tabpanel", { name: "Build" })).getByRole("alert")).toHaveTextContent("Serveur injoignable");
   });
 
   it("le dernier build connu est signalé", async () => {

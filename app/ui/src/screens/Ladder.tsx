@@ -158,10 +158,9 @@ export default function Ladder({ catalog, onSearch, onNavigate, onSettings, ladd
           <section className="filterbar">
             {roles && <RoleFilter label={t("ladder.roles")} allLabel={t("ladder.allRoles")} value={role} onChange={setRole} />}
             <div className="seg-group lad-region" role="group" aria-label={t("ladder.region")}>
-              <span className="muted">{t("ladder.region")}</span>
               {(["euw", "kr"] as const).map((r) => (
                 <button key={r} type="button" aria-pressed={shownRegion === r} onClick={() => setPicked(r)}>
-                  {t(r === "kr" ? "settings.regionKr" : "settings.regionEuw")}
+                  {r.toUpperCase()}
                 </button>
               ))}
             </div>

@@ -76,8 +76,8 @@ export default function Champions({ catalog, bracket, bracketMax, picks, onPicks
   const sameLane = both && a.id !== b.id && roleA !== null && roleA === roleB;
   const duels = useFetched<MatchupsResponse>(sameLane ? () => bridge.getChampionMatchups(a.id, roleA, tier, max, true) : null, `${a?.id}/${b?.id}/${roleA}/${tier}/${max}`);
 
-  const nameOf = (pick: Pick | null, slot: number) => (pick ? championName(catalog, pick.id, "") : t("compare.champion.slot", { slot: SLOTS[slot]! }));
-  const names: [string, string] = [nameOf(a, 0), nameOf(b, 1)];
+  const nameOf = (pick: Pick | null) => (pick ? championName(catalog, pick.id, "") : t("champion.aria"));
+  const names: [string, string] = [nameOf(a), nameOf(b)];
   const sides = [sideA, sideB] as const;
   const entry = (pick: Pick | null, role: Role | null) => entriesOf(pick).find((e) => e.role === role);
   const entries = [entry(a, roleA), entry(b, roleB)] as const;
@@ -192,15 +192,7 @@ export default function Champions({ catalog, bracket, bracketMax, picks, onPicks
         </div>
       )}
 
-      {!both ? (
-        !any && (
-          <EmptyBox>
-              <button type="button" className="seg wide" onClick={() => setPicking(0)}>
-                {t("uxmeta.pickChampion")}
-              </button>
-          </EmptyBox>
-        )
-      ) : list.failed ? (
+      {!both ? null : list.failed ? (
         <EmptyBox>
           <p role="alert">{t("compare.failed")}</p>
           <button type="button" className="seg wide" onClick={() => setAttempt((n) => n + 1)}>
