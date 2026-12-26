@@ -31,10 +31,10 @@ describe("Réglages : classement", () => {
     expect([...menu.querySelectorAll("p")].map((e) => e.textContent)).toEqual(["HPL", "League of Legends"]);
   });
 
-  it("Général : six réglages visibles, le reste replié sous « Avancé »", async () => {
+  it("Général : sept réglages visibles, le reste replié sous « Avancé »", async () => {
     show();
     await screen.findByRole("switch", { name: "Lancer au démarrage de Windows" });
-    expect(labels()).toEqual(["Lancer au démarrage de Windows", "Réduire dans la zone de notification", "Notifications (partie trouvée, import fait)", "Langue", "Installation des mises à jour", "Version"]);
+    expect(labels()).toEqual(["Lancer au démarrage de Windows", "Réduire dans la zone de notification", "Notifications (partie trouvée, import fait)", "Langue", "Installation des mises à jour", "Version", "Mode léger"]);
     expect(advanced()).toHaveAttribute("aria-expanded", "false");
     await userEvent.click(advanced());
     expect(advanced()).toHaveAttribute("aria-expanded", "true");

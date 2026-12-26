@@ -1,5 +1,5 @@
 import { useState, type ReactNode } from "react";
-import { motion } from "motion/react";
+import { SlideMark } from "../ui/slide";
 import { completeSkillPath, count, nameOr, pct0 } from "../format";
 import type { Ability } from "../generated/Ability";
 import type { AppState } from "../generated/AppState";
@@ -52,7 +52,7 @@ export default function BuildPanel({ state, stats, details, catalog, kit, flashK
           {shown.map((v, i) => (
             <button key={v} type="button" role="tab" {...keys(i)} aria-selected={v === current} onClick={() => setView(v)}>
               {t(`scene.tab.${v}` as TKey)}
-              {v === current && <motion.i layoutId="bp-mark" transition={{ type: "spring", stiffness: 520, damping: 44 }} />}
+              {v === current && <SlideMark group="build" />}
             </button>
           ))}
         </div>

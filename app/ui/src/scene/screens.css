@@ -136,7 +136,7 @@
 .shelf h2 { margin: 14px 0 0; font-size: 50px; font-weight: 850; font-stretch: 120%; letter-spacing: -0.04em; line-height: 1; }
 .shelf ul { display: grid; grid-template-columns: repeat(auto-fill, minmax(82px, 1fr)); gap: 12px; margin: 0; padding: 0; list-style: none; }
 .shelf.tall ul { grid-template-columns: repeat(auto-fill, minmax(124px, 1fr)); }
-.shelf button { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: baseline; gap: 5px 6px; width: 100%; padding: 0; border: 0; background: none; text-align: left; }
+.shelf button { transition: none; display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: baseline; gap: 5px 6px; width: 100%; padding: 0; border: 0; background: none; text-align: left; }
 .shelf-art { grid-column: 1 / -1; position: relative; display: block; aspect-ratio: 1; overflow: hidden; border-radius: 8px; background: var(--k-panel); outline: 2px solid transparent; outline-offset: 2px; transition: outline-color 0.12s; }
 .shelf.tall .shelf-art { aspect-ratio: 0.8; border-radius: var(--facet); }
 .shelf-art > img:not(.role-icon) { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: 50% 12%; scale: 1.12; }
@@ -163,11 +163,18 @@
 .mt-days section { margin-bottom: 20px; }
 .mt-days h2 { display: flex; align-items: baseline; gap: 12px; margin: 0 0 8px; font-size: 16px; font-weight: 700; }
 .mt-days h2 small { color: var(--k-muted); font-size: 13px; font-weight: 500; }
+/* Hors de l'écran, une ligne ou un champion n'est ni stylé ni peint ; la marge laisse passer les contours. */
+.mt-days li, .shelf li { content-visibility: auto; contain-intrinsic-size: auto 74px; overflow-clip-margin: 8px; }
+.shelf li { contain-intrinsic-size: auto 116px; }
+.shelf.tall li { contain-intrinsic-size: auto 176px; }
 .mt-days ul { display: grid; gap: 6px; margin: 0; padding: 0; list-style: none; }
-.mt { position: relative; display: grid; grid-template-columns: 168px 118px 58px minmax(0, 1fr) 40px; align-items: center; gap: 14px; width: 100%; height: 74px; padding: 0 16px 0 172px; overflow: hidden; border: 0; border-radius: var(--facet); background: var(--k-panel); text-align: left; isolation: isolate; transition: background-color 0.12s; }
+.mt { position: relative; display: grid; grid-template-columns: 168px 118px 58px minmax(0, 1fr) 40px; align-items: center; gap: 14px; width: 100%; height: 74px; padding: 0 16px 0 172px; overflow: hidden; border: 0; border-radius: var(--facet); background: var(--k-panel); text-align: left; isolation: isolate; transition: none; }
 .mt:is(.on, :hover) { background: var(--k-panel2); }
 .mt:focus-visible { outline-offset: -2px; }
-.mt-art { position: absolute; z-index: -1; left: 0; top: 0; width: 190px; height: 100%; object-fit: cover; object-position: 50% 24%; -webkit-mask-image: linear-gradient(90deg, #000 55%, transparent); mask-image: linear-gradient(90deg, #000 55%, transparent); }
+.mt-art { position: absolute; z-index: -1; left: 0; top: 0; width: 190px; height: 100%; object-fit: cover; object-position: 50% 24%; }
+/* Fondu dans la ligne, sans masque ; il dépasse un peu pour l'image agrandie au survol. */
+.mt::after { content: ""; position: absolute; z-index: -1; left: 0; top: 0; width: calc(var(--art, 190px) + 14px); height: 100%; background: linear-gradient(90deg, transparent calc(var(--art, 190px) * 0.55), var(--k-panel) var(--art, 190px)); }
+.mt:is(.on, :hover)::after { background: linear-gradient(90deg, transparent calc(var(--art, 190px) * 0.55), var(--k-panel2) var(--art, 190px)); }
 .mt:is(.loss, .remake) .mt-art { filter: grayscale(0.92) brightness(0.62); }
 .mt > span { min-width: 0; }
 .mt-res, .mt-kda, .mt-score { display: grid; gap: 1px; }
@@ -339,6 +346,7 @@
   .reel li:nth-child(n + 7) { display: none; }
   .mt, .phist .mt.match-sum { grid-template-columns: 116px 90px 38px minmax(0, 1fr) auto; gap: 8px; padding-left: 108px; }
   .mt time { font-size: 12px; font-stretch: 86%; white-space: nowrap; }
+  .mt { --art: 120px; }
   .mt-art { width: 120px; }
   .mt-items { gap: 3px; }
   .mt-items > span:not(.sr-only) { width: 25px; height: 25px; }

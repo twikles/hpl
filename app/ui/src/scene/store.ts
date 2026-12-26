@@ -70,7 +70,7 @@ export function hueOf(img: HTMLImageElement): { h: number; c: number } | null {
       bin.n += chroma;
     }
     const best = bins.reduce((x, y) => (y.n > x.n ? y : x));
-    if (best.n === 0) return { h: 260, c: 0.2 };
+    if (best.n === 0) return NEUTRAL;
     const total = bins.reduce((n, x) => n + x.n, 0);
     return { h: ((Math.atan2(best.b, best.a) * 180) / Math.PI + 360) % 360, c: Math.min(1, total / 30) };
   } catch {
@@ -78,11 +78,39 @@ export function hueOf(img: HTMLImageElement): { h: number; c: number } | null {
   }
 }
 
+type Tint = { h: number; c: number };
+const HUES = "hpl.hues";
+/** Teintes déjà lues, par image : relire une illustration oblige à la décoder en entier. */
+let hues: Record<string, [number, number]> | null = null;
+export function tintOf(url: string, img: HTMLImageElement): Tint | null {
+  if (!hues) {
+    try {
+      hues = JSON.parse(localStorage.getItem(HUES) ?? "{}") as Record<string, [number, number]>;
+    } catch {
+      hues = {};
+    }
+  }
+  const known = hues[url];
+  if (known) return { h: known[0], c: known[1] };
+  const read = hueOf(img);
+  if (!read) return null;
+  hues[url] = [Math.round(read.h), Math.round(read.c * 100) / 100];
+  try {
+    localStorage.setItem(HUES, JSON.stringify(hues));
+  } catch {
+    // Stockage indisponible : la teinte sera relue au prochain lancement.
+  }
+  return read;
+}
+
+/** Le violet de HPL, sans image pour donner sa teinte. */
+export const NEUTRAL: Tint = { h: 260, c: 0.2 };
 let shown = 260;
 /** Teinte de toute l'interface : on tourne par le plus court chemin. */
 export function applyHue({ h, c }: { h: number; c: number }) {
   shown += ((((h - shown) % 360) + 540) % 360) - 180;
   const root = document.documentElement.style;
-  root.setProperty("--hue", String(Math.round(shown)));
-  root.setProperty("--chr", c.toFixed(2));
+  const next = { "--hue": String(Math.round(shown)), "--chr": c.toFixed(2) };
+  // Toute la fenêtre dépend de ces deux valeurs : inchangées, on n'y touche pas.
+  for (const [name, value] of Object.entries(next)) if (root.getPropertyValue(name) !== value) root.setProperty(name, value);
 }

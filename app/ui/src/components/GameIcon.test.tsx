@@ -16,7 +16,7 @@ describe("GameIcon", () => {
     const root = createRoot(box);
     root.render(<GameIcon src="https://ddragon.leagueoflegends.com/x.png" fallback="?" />);
     await tick();
-    expect(box.querySelector("img")?.className).toBe("gi ready");
+    expect(box.querySelector("img")).toHaveAttribute("data-ready");
     seen.disconnect();
     root.unmount();
     box.remove();

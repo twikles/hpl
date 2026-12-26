@@ -2,7 +2,7 @@
 // au choix du joueur. Rien n'y suit la partie et rien n'est choisi d'après elle.
 import { useEffect, useState, type ReactNode } from "react";
 import { useBridge } from "../../bridge";
-import { motion } from "motion/react";
+import { SlideMark } from "../../ui/slide";
 import { completeSkillPath, count, nameOr, pct, ROLE_LABEL } from "../../format";
 import type { Ability } from "../../generated/Ability";
 import type { Bracket } from "../../generated/Bracket";
@@ -159,7 +159,7 @@ export default function LiveBuild({ championId, role, opponentId, catalog, tier,
     const rune = (v: (typeof variants)[number]) => nameOr(catalog?.runeNames, v.runes.perkIds[0]!);
     const first = (v: (typeof variants)[number]) => (v.core[0] === undefined ? "" : nameOr(catalog?.itemNames, v.core[0]));
     const label = (v: (typeof variants)[number]) => (variants.filter((x) => x.runes.perkIds[0] === v.runes.perkIds[0]).length > 1 && first(v) ? first(v) : rune(v));
-    const mark = (i: number) => active === i && <motion.i layoutId="lx-mark" transition={{ type: "spring", stiffness: 520, damping: 44 }} />;
+    const mark = (i: number) => active === i && <SlideMark group="live" />;
     body = (
       <>
         <header>

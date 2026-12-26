@@ -9,7 +9,8 @@ import overlayCss from "../overlay/overlay.css?raw";
 import theme from "../theme.css?raw";
 import pages from "./pages.css?raw";
 import screens from "./screens.css?raw";
-import { applyHue, hueOf, setScene, useScene } from "./store";
+import { setLite } from "../motion";
+import { applyHue, hueOf, setScene, tintOf, useScene } from "./store";
 
 const images = () => [...document.querySelectorAll<HTMLImageElement>(".scene img")];
 const root = document.documentElement.style;
@@ -37,6 +38,26 @@ describe("la scène", () => {
     expect(hue).toBeGreaterThan(10);
     expect(hue).toBeLessThan(45);
     expect(Number(root.getPropertyValue("--chr"))).toBe(1);
+  });
+
+  it("la teinte d'une image déjà lue ne se relit pas", () => {
+    const read = painted(200, 30, 30);
+    const url = "https://ddragon.leagueoflegends.com/deja.jpg";
+    const first = tintOf(url, new Image());
+    expect(tintOf(url, new Image())!.h).toBeCloseTo(first!.h, 0);
+    expect(read).toHaveBeenCalledTimes(1);
+  });
+
+  it("mode léger : pas d'image derrière les listes, teinte fixe", () => {
+    painted(200, 30, 30);
+    act(() => setLite(true));
+    render(<Scene />);
+    act(() => setScene({ url: "https://ddragon.leagueoflegends.com/l.jpg", side: "right" }));
+    expect(images()).toHaveLength(0);
+    act(() => setScene({ side: "wide" }));
+    fireEvent.load(images()[0]!);
+    expect(root.getPropertyValue("--hue")).toBe("260");
+    act(() => setLite(false));
   });
 
   it("une image sans couleur garde le violet de HPL", () => {

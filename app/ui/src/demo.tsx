@@ -211,18 +211,19 @@ const demoMatchups = () => {
 const ROLES = ["mid", "mid", "top", "mid", "adc", "support", "jungle", "support", "mid", "adc", "top", "jungle"] as const;
 const demoTierlist = () => {
   const base = sampleTierlist();
+  const ids = Object.keys(demoCatalog().championImages).map(Number);
   const grades = ["S", "S", "A", "A", "A", "B", "B", "B", "C", "C", "C", "D"] as const;
   return {
     ...base,
     // `?rows=N` : une liste longue (défilement), champions et voies en boucle.
-    // `?many` : tout un rôle de champions différents, pour « Ton choix » rempli.
+    // `?many` : tout un rôle de champions différents, pour « Ton choix » rempli ; `?many=170` : une vraie tier list, toutes voies.
     entries: params.has("mid")
       ? [
           ...MIDS.map(([championId], n) => ({ ...base.entries[0]!, championId, role: "mid" as const, grade: grades[Math.floor(n / 2)]!, score: 1 - n / 30, games: championId === 238 ? 4000 : 2600 - n * 90, winRate: 0.534 - n * 0.0024 })),
           ...([[266, "top", 0.512], [64, "jungle", 0.507], [222, "adc", 0.523], [412, "support", 0.516], [122, "top", 0.503], [245, "jungle", 0.498], [51, "adc", 0.491], [99, "support", 0.509]] as const).map(([championId, role, winRate], n) => ({ ...base.entries[0]!, championId, role, winRate, grade: grades[n + 2]!, games: 1800, score: 0.6 - n / 40 })),
         ]
       : params.has("many")
-      ? Object.keys(demoCatalog().championImages).map(Number).slice(0, 40).map((championId, n) => ({ ...base.entries[0]!, championId, role: "mid" as const, grade: grades[Math.floor(n / 4) % grades.length]!, score: 1 - n / 100, games: 1500 - n * 36, winRate: 0.548 - n * 0.0017 }))
+      ? Array.from({ length: Math.max(40, Number(params.get("many")) || 0) }, (_, n) => n).map((n, _i, all) => ({ ...base.entries[0]!, championId: ids[n % ids.length]!, role: all.length > 40 ? ROLES[Math.floor(n / ids.length) % ROLES.length]! : ("mid" as const), grade: grades[Math.floor((n * 40) / all.length / 4) % grades.length]!, score: 1 - n / 200, games: 1500 - n * 8, winRate: 0.548 - n * 0.0004 }))
       : Array.from({ length: Math.min(60, Number(params.get("rows") ?? 12)) }, (_, n) => n).map((n) => {
       const i = n % DEMO_CHAMPS.length;
       const [championId] = DEMO_CHAMPS[i]!;
@@ -252,7 +253,8 @@ const demoLadder = () => {
   return { ...base, podium: base.podium.map(fill), entries: base.entries.map((e, i) => fill(e, i + 3)) };
 };
 
-let settings = sampleSettings();
+// `?lite=1` : le mode léger.
+let settings = sampleSettings(params.has("lite") ? { animations: false } : {});
 let state = states[scenario] ?? states.selection!;
 const listeners = new Set<(s: AppState) => void>();
 const push = (over: Partial<AppState>) => {

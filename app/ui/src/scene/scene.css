@@ -79,9 +79,13 @@ body { font-size: 14px; font-feature-settings: "tnum" 0; }
 :root[data-motion="full"] .scene img { transition: opacity 0.35s ease-out; }
 .scene::after { content: ""; position: absolute; inset: 0; }
 .scene::after { z-index: 2; }
-.scene.wide img { width: 80%; object-position: 50% 22%; -webkit-mask-image: linear-gradient(90deg, transparent, #000 46%); mask-image: linear-gradient(90deg, transparent, #000 46%); }
+.scene.wide img { width: 80%; object-position: 50% 22%; }
+/* L'image se fond dans le fond uni par-dessus, pas par un masque : même rendu, le fondu ne coûte plus que de l'opacité. */
+.scene::before { content: ""; position: absolute; z-index: 1; inset: 0 0 0 auto; }
+.scene.wide::before { width: 80%; background: linear-gradient(90deg, var(--k-bg), transparent 46%); }
+.scene.right::before { width: 52%; background: linear-gradient(90deg, var(--k-bg), transparent 48%); }
 .scene.wide::after { background: linear-gradient(180deg, color-mix(in oklch, var(--k-bg) 78%, transparent), transparent 120px, transparent 45%, color-mix(in oklch, var(--k-bg) 88%, transparent) 78%, var(--k-bg)); }
-.scene.right img { width: 52%; object-position: 50% 20%; -webkit-mask-image: linear-gradient(90deg, transparent, #000 48%); mask-image: linear-gradient(90deg, transparent, #000 48%); }
+.scene.right img { width: 52%; object-position: 50% 20%; }
 .scene.right::after { background: linear-gradient(180deg, color-mix(in oklch, var(--k-bg) 78%, transparent), transparent 120px, transparent 40%, color-mix(in oklch, var(--k-bg) 92%, transparent) 72%, var(--k-bg)); }
 .scene.center img { width: 100%; height: 88%; object-position: 50% 10%; }
 .scene.center::after { background: linear-gradient(180deg, color-mix(in oklch, var(--k-bg) 78%, transparent), transparent 130px, transparent 34%, color-mix(in oklch, var(--k-bg) 94%, transparent) 60%, var(--k-bg) 80%); }
@@ -93,7 +97,7 @@ body { font-size: 14px; font-feature-settings: "tnum" 0; }
 .app .header { position: relative; z-index: 12; flex: none; flex-wrap: nowrap; gap: 6px; height: var(--bar); min-height: 0; padding: 0 0 0 var(--edge); border: 0; background: none; box-shadow: none; backdrop-filter: none; -webkit-backdrop-filter: none; color: var(--k-text); }
 .app .header .wordmark { height: 34px; margin-right: 16px; }
 .kn { display: flex; height: 100%; }
-.kn-tab { position: relative; display: flex; align-items: center; gap: 6px; height: 100%; padding: 0 13px; border: 0; background: none; color: var(--k-text2); font-size: 14px; font-weight: 550; white-space: nowrap; transition: color 0.12s; }
+.kn-tab { position: relative; display: flex; align-items: center; gap: 6px; height: 100%; padding: 0 13px; border: 0; background: none; color: var(--k-text2); font-size: 14px; font-weight: 550; white-space: nowrap; }
 .kn-tab:hover, .kn-tab[aria-current="page"], .kn-tab[aria-expanded="true"] { color: var(--k-text); }
 .kn-tab:focus-visible { outline-offset: -6px; border-radius: 10px; }
 .kn-mark { position: absolute; inset: auto 13px 9px; height: 3px; border-radius: 2px; background: var(--k-acc); }
@@ -161,6 +165,8 @@ body { font-size: 14px; font-feature-settings: "tnum" 0; }
 
 /* ---- Entrées : une seule fois, à l'ouverture d'un écran ---- */
 @keyframes k-in { from { opacity: 0; translate: 0 14px; } }
+.star > div { animation: k-star 0.28s var(--out); }
+@keyframes k-star { from { opacity: 0; translate: 0 10px; } }
 @keyframes k-left { from { opacity: 0; translate: -26px 0; } }
 @keyframes k-right { from { opacity: 0; translate: 26px 0; } }
 @keyframes k-grow { from { scale: 0 1; } }
@@ -168,3 +174,15 @@ body { font-size: 14px; font-feature-settings: "tnum" 0; }
 :root[data-motion="full"] .dr-team.mine ul:not(.sx-bans) > li { animation: k-left 0.55s var(--out) backwards; animation-delay: calc(sibling-index() * 45ms); }
 :root[data-motion="full"] .dr-team.theirs ul:not(.sx-bans) > li { animation: k-right 0.55s var(--out) backwards; animation-delay: calc(sibling-index() * 45ms); }
 :root[data-motion="full"] .hm-lanes i i { animation: k-grow 0.7s var(--out) backwards 0.15s; }
+
+/* ---- Teinte ---- */
+/* Une couleur en transition repart à chaque changement de teinte et redessine image par image : pas dans les barres. */
+.app .header button, :is(.tl-filters, .hs-filters) button { transition: none; }
+
+/* ---- Mode léger ---- */
+/* Ni animation, ni masque, ni filtre : ce qui coûte à chaque image sur un petit PC. */
+:root[data-lite] :is(*, *::before, *::after) { animation: none !important; transition: none !important; backdrop-filter: none !important; }
+:root[data-lite] .body > main.hm { -webkit-mask-image: none; mask-image: none; }
+:root[data-lite] :is(.frame.loss > img, .mt:is(.loss, .remake) .mt-art) { filter: none; opacity: 0.45; }
+:root[data-lite] :is(.gem, .rune.key img) { filter: none; }
+:root[data-lite] :is(.frame, .shelf-art, .mt, .hm-top li, .dr-team li):is(:hover, :focus-visible) > img { scale: none; }
