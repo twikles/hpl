@@ -184,7 +184,10 @@ mod tests {
         duels.extend([d(6, 62, 34), d(7, 52, 28), d(16, 62, 28)]);
         let (all, best, worst) = build(&duels);
         let ids = |l: &[Matchup]| l.iter().map(|m| m.opponent_id).collect::<Vec<_>>();
-        assert_eq!((all.len(), ids(&best), ids(&worst)), (13, vec![6, 7], vec![16]));
+        assert_eq!(
+            (all.len(), ids(&best), ids(&worst)),
+            (13, vec![6, 7], vec![16])
+        );
     }
 
     #[test]

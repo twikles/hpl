@@ -103,7 +103,7 @@ describe("Comparateur de champions", () => {
     const rune = await screen.findByRole("row", { name: /^Rune clé/ });
     await waitFor(() => expect(rune).toHaveTextContent(/49,9\s%/));
     expect(rune).not.toHaveTextContent(/55,8/);
-    const core = screen.getByRole("row", { name: /^Core/ });
+    const core = screen.getByRole("row", { name: /^Objets clés/ });
     expect(core).toHaveTextContent(/53,4\s%/);
     // Un ancien serveur sans la suite : pas de chiffre plutôt que celui d'un autre groupe.
     expect(core).not.toHaveTextContent(/55,8/);
