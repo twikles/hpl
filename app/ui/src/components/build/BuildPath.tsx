@@ -43,12 +43,12 @@ const OPTIONS = 3;
 const RANKS = { 3: "path.rank4", 4: "path.rank5", 5: "path.rank6" } as const;
 
 /** Les objets d'un rang : victoires, et part des parties arrivées là. */
-const Options = ({ rank: { items, games, own }, catalog }: { rank: NextRank; catalog: Catalog | null }) =>
+const Options = ({ rank: { items, games, own, main }, catalog }: { rank: NextRank; catalog: Catalog | null }) =>
   items.slice(0, OPTIONS).map((r) => {
     const share = t("path.share", { share: pct0(r.games / games) });
     const note = [`${pct(r.winRate)} ${t("path.wins")}`, share, t("champpage.games", { n: count(r.games) }), !own && t("path.anyCore")].filter(Boolean).join(" · ");
     return (
-      <span key={r.value} className="next-it">
+      <span key={r.value} className={r.value === main ? "next-it main" : "next-it"}>
         <ItemIcon id={r.value} catalog={catalog} note={note} />
         <span aria-hidden="true">
           <b className={toned(r.games) ? undefined : "thin"}>{pct0(r.winRate)}</b>

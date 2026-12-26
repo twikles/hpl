@@ -46,8 +46,8 @@
 .next-it b.thin { font-weight: 500; }
 .next-it small { color: var(--k-muted); font-size: 12px; }
 .app .bpath .next-it .cp-item, .app .bpath .next-it .cp-item > button { width: 26px; height: 26px; }
-/* Une option par rang, puis deux et trois quand la place le permet. */
-.next-it ~ .next-it { display: none; }
+/* Une option par rang (celle de l'overlay), puis deux et trois quand la place le permet. */
+.next-it:not(.main) { display: none; }
 :is(.bp-body, .lx-body) > .bpath { container: build / inline-size; }
 @container build (min-width: 800px) { .suites:not([data-ranks="3"]) .next-it:nth-child(-n + 2 of .next-it) { display: flex; } }
 @container build (min-width: 960px) {

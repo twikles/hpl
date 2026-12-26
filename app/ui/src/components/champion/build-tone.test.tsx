@@ -91,6 +91,13 @@ describe("objets après le core, rang par rang", () => {
     expect(screen.getAllByRole("group", { name: "5e" })[0]).toHaveTextContent("tous cores confondus");
   });
 
+  it("comme l'overlay : l'objet mis en avant à un rang n'est pas déjà celui du rang d'avant", () => {
+    const ranks = [{ games: 200, items: [row(3165, 90), row(3102, 60)] }, { games: 80, items: [row(3165, 40), row(3102, 30)] }, { games: 0, items: [] }];
+    render(<BuildSection stats={sampleStats()} catalog={catalog} details={sampleDetails({ afterCore: [{ core: [3089, 4645, 6655], ranks }] })} />);
+    const main = [...document.querySelectorAll(".next-it.main button")].map((b) => b.getAttribute("aria-label"));
+    expect(main).toEqual(["Objet 3165", "Objet 3102"]);
+  });
+
   it("un ancien serveur ne dit pas combien de parties arrivent à un rang : les objets listés font le compte", () => {
     render(<BuildSection stats={sampleStats()} catalog={catalog} details={sampleDetails({ games: 100, itemSlots: [[], [], [], [row(3089, 50), row(3157, 50)]] })} />);
     expect(next("4e")).toHaveLength(1);

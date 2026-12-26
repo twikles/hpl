@@ -67,6 +67,8 @@ export interface NextRank {
   /** Comptés après ce core seul ; sinon sur toutes les parties du champion. */
   own: boolean;
   items: Rated<number>[];
+  /** L'objet à prendre à ce rang : le plus joué qui n'est pas déjà celui d'un rang d'avant, comme l'overlay. */
+  main?: number;
 }
 
 /**
@@ -76,12 +78,18 @@ export interface NextRank {
 export function nextRanks(details: ChampionDetails | null, core: readonly number[], boots?: number): NextRank[] {
   if (!details) return [];
   const after = details.afterCore?.find((a) => sameItems(a.core, core));
+  const mains: number[] = [];
+  const picked = (rank: NextRank): NextRank => {
+    const main = rank.items.find((r) => !mains.includes(r.value))?.value;
+    if (main !== undefined) mains.push(main);
+    return { ...rank, main };
+  };
   return NEXT.map((slot) => {
     const rank = after?.ranks[slot - core.length];
     const items = rank && rank.games >= MIN_AFTER_CORE ? enough(rank.items, rank.games) : [];
-    if (rank && items.length > 0) return { slot, games: rank.games, own: true, items };
+    if (rank && items.length > 0) return picked({ slot, games: rank.games, own: true, items });
     const games = slotGames(details, slot);
-    return { slot, games, own: false, items: enough(details.itemSlots[slot] ?? [], games).filter((r) => r.value !== boots && !core.includes(r.value)) };
+    return picked({ slot, games, own: false, items: enough(details.itemSlots[slot] ?? [], games).filter((r) => r.value !== boots && !core.includes(r.value)) });
   });
 }
 
