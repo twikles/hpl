@@ -49,7 +49,9 @@ function Box({ title, label = title, cls, children }: { title: string; label?: s
 export function Choices({ details, catalog, kit }: { details: ChampionDetails; catalog: Catalog | null; kit: readonly Ability[] }) {
   const games = details.games;
   const spells = enough(details.spells, games).slice(0, 6);
-  const orders = enough(details.skillOrders, games).slice(0, 2);
+  // Beaucoup de parties n'ont pas leur ordre : la part se compte sur celles qui l'ont.
+  const ordered = details.skillOrders.reduce((sum, r) => sum + r.games, 0);
+  const orders = enough(details.skillOrders, ordered).slice(0, 2);
   const boots = enough(details.boots, games).slice(0, 6);
   const starts = enough(details.startItems, games).slice(0, 5);
   const icons = (ids: readonly number[]) => ids.map((id, i) => <ItemIcon key={`${id}-${i}`} id={id} catalog={catalog} />);
@@ -72,7 +74,7 @@ export function Choices({ details, catalog, kit }: { details: ChampionDetails; c
         <Box title={t("build.skills")}>
           <ul className="fx-choices orders">
             {orders.map((r) => (
-              <Choice key={r.value.join()} row={r} games={games}>
+              <Choice key={r.value.join()} row={r} games={ordered}>
                 <SkillOrder order={r.value} kit={kit} label={r.value.join(" \u203a ")} />
               </Choice>
             ))}
