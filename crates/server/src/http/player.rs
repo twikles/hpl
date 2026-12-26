@@ -1,6 +1,7 @@
 //! Player routes: profile, match history, LP curve.
 
 use std::collections::HashMap;
+use std::time::Duration;
 
 use axum::extract::{Path, Query, State};
 use axum::http::StatusCode;
@@ -11,6 +12,7 @@ use hpl_shared::{
     ChampionMastery, EarlyDeaths, HistoryPage, LpHistory, MatchRanks, MatchTimeline, MetPlayers,
     PlayerPerformance, PlayerProfile, RiotId, HISTORY_PAGE_DEFAULT, HISTORY_PAGE_MAX,
 };
+use tokio::sync::Semaphore;
 
 use super::{bad_request, error_with_message, ApiError, AppDeps};
 use crate::player::early::ASKED_MAX;
@@ -28,6 +30,32 @@ pub fn routes() -> Router<AppDeps> {
         .route("/match/{match_id}/timeline", get(timeline))
         .route("/early-deaths/{puuid}", get(early_deaths))
         .route("/match/{match_id}/ranks", get(ranks))
+}
+
+/// Readings of thousands of stored games at once, at most: the database keeps
+/// readers for the other routes.
+static SCANS: Semaphore = Semaphore::const_new(2);
+/// How long one waits for its turn.
+const SCAN_WAIT: Duration = Duration::from_secs(20);
+
+/// Runs such a reading off the async workers, when its turn comes. The turn is
+/// held until the end of the work, even if the caller has left.
+async fn scan<T, F>(scans: &'static Semaphore, wait: Duration, f: F) -> Result<Json<T>, Response>
+where
+    T: Send + 'static,
+    F: FnOnce() -> Result<T, PlayerError> + Send + 'static,
+{
+    let Ok(Ok(turn)) = tokio::time::timeout(wait, scans.acquire()).await else {
+        return Err(super::open::too_many());
+    };
+    tokio::task::spawn_blocking(move || {
+        let _turn = turn;
+        f()
+    })
+    .await
+    .map_err(|e| ApiError::Task(e).into_response())?
+    .map(Json)
+    .map_err(|e| player_error(e, None))
 }
 
 fn player_error(e: PlayerError, riot_id: Option<&RiotId>) -> Response {
@@ -161,11 +189,10 @@ async fn performance(
         },
     };
     let players = deps.players.clone();
-    tokio::task::spawn_blocking(move || players.performance(&puuid, queue, count))
-        .await
-        .map_err(|e| ApiError::Task(e).into_response())?
-        .map(Json)
-        .map_err(|e| player_error(e, None))
+    scan(&SCANS, SCAN_WAIT, move || {
+        players.performance(&puuid, queue, count)
+    })
+    .await
 }
 
 /// A match-v5 id (`EUW1_1234567890`).
@@ -283,11 +310,33 @@ async fn lp(
     if !valid_puuid(&puuid) {
         return Err(bad_request("Identifiant de joueur invalide."));
     }
-    // SQLite is synchronous: keep it off the async workers.
     let players = deps.players.clone();
-    tokio::task::spawn_blocking(move || players.lp(&puuid))
-        .await
-        .map_err(|e| ApiError::Task(e).into_response())?
-        .map(Json)
-        .map_err(|e| player_error(e, None))
+    scan(&SCANS, SCAN_WAIT, move || players.lp(&puuid)).await
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[tokio::test]
+    async fn long_readings_take_turns_and_a_wait_is_bounded() {
+        static ONE: Semaphore = Semaphore::const_new(1);
+        let (go, wait) = std::sync::mpsc::channel::<()>();
+        let first = tokio::spawn(scan(&ONE, Duration::from_secs(5), move || {
+            let _ = wait.recv();
+            Ok(1)
+        }));
+        while ONE.available_permits() > 0 {
+            tokio::task::yield_now().await;
+        }
+        let refused = scan(&ONE, Duration::from_millis(20), || Ok(2)).await;
+        assert_eq!(
+            refused.err().map(|r| r.status()),
+            Some(StatusCode::TOO_MANY_REQUESTS)
+        );
+        go.send(()).unwrap();
+        assert_eq!(first.await.unwrap().map(|Json(n)| n).ok(), Some(1));
+        let next = scan(&ONE, Duration::from_secs(5), || Ok(3)).await;
+        assert_eq!(next.map(|Json(n)| n).ok(), Some(3));
+    }
 }
