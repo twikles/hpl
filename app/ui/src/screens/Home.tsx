@@ -12,11 +12,6 @@ export default function Home({ player, catalog, onSettings, onNavigate, onSearch
           player={player}
           active={account}
           catalog={catalog}
-          meta={
-            <button type="button" className="kb" onClick={() => onSettings("overlay")}>
-              {t("dash.overlays")}
-            </button>
-          }
           onSettings={onSettings}
           onNavigate={onNavigate}
           onSearch={onSearch}

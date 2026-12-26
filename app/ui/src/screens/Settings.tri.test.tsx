@@ -1,4 +1,4 @@
-import { render, screen, within, waitFor } from "@testing-library/react";
+import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 import App from "../App";
@@ -126,15 +126,14 @@ describe("Réglages : classement", () => {
   });
 
   it("depuis un autre écran, « Ouvrir les Réglages » arrive sur la bonne page", async () => {
+    const bridge = fakeBridge(null, sampleSettings(), { accounts: { accounts: [], active: null } });
+    bridge.getMyRiotId.mockResolvedValue(null);
     render(
-      <BridgeContext.Provider value={fakeBridge(null, sampleSettings())}>
+      <BridgeContext.Provider value={bridge}>
         <App />
       </BridgeContext.Provider>,
     );
-    await screen.findAllByText(/Niveau 312/);
-    // Le bouton change de place quand le profil arrive : cliquer une fois chargé.
-    await waitFor(() => expect(document.querySelector(".hm-season footer")).not.toBeNull());
-    await userEvent.click(screen.getByRole("button", { name: "Overlay en jeu" }));
-    expect(within(await nav()).getByRole("button", { name: "Overlay en jeu" })).toHaveAttribute("aria-current", "page");
+    await userEvent.click(await screen.findByRole("button", { name: "Ouvrir les Réglages" }));
+    expect(within(await nav()).getByRole("button", { name: "Comptes" })).toHaveAttribute("aria-current", "page");
   });
 });
