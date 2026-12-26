@@ -71,7 +71,7 @@ function Pill({ rate, games }: { rate: number; games: number }) {
   return v ? <span className={`cp-verdict ${v}`}>{t(VERDICT[v])}</span> : <span className="cp-verdict none" aria-hidden="true">{"\u00a0"}</span>;
 }
 
-/** « Bon contre / Mauvais contre » (et les synergies), en cartes illustrées. */
+/** « Counter / Countré par » (et les synergies), en cartes illustrées. */
 export default function Matchups({ duels, synergies, failed = false, catalog, onChampion}: Props) {
   const [mode, setMode] = useState<"duels" | "allies">("duels");
   const [full, setFull] = useState(false);
@@ -84,7 +84,7 @@ export default function Matchups({ duels, synergies, failed = false, catalog, on
     : (duels?.matchups ?? []).map((m) => toCard(m.opponentId, m.games, m.winRate, m.step));
   const needle = query.trim().toLocaleLowerCase(LOCALE);
   const match = (c: Card) => championName(catalog, c.id, "").toLocaleLowerCase(LOCALE).includes(needle);
-  // Un duel équilibré n'est ni « bon contre » ni « mauvais contre » : il reste dans la liste complète.
+  // Un duel équilibré n'est ni « Counter » ni « Countré par » : il reste dans la liste complète.
   const side = (rows: readonly MatchupsResponse["best"][number][] = []) =>
     rows.map((m) => toCard(m.opponentId, m.games, m.winRate, m.step)).filter((c) => verdict(c.winRate, c.games) !== "even");
   // Le serveur choisit les cinq plus sûrs ; affichés du plus fort au moins fort, comme le chiffre qu'on lit.

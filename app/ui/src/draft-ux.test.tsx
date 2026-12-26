@@ -100,7 +100,7 @@ describe("« Ton choix »", () => {
     const bridge = show(picking());
     const pool = await screen.findByRole("list", { name: "Champions à choisir" });
     expect(screen.queryByRole("list", { name: "Champions proposés" })).toBeNull();
-    expect(screen.queryByRole("region", { name: "Contres" })).toBeNull();
+    expect(screen.queryByRole("region", { name: "Counters" })).toBeNull();
     expect(bridge.getCounters).not.toHaveBeenCalled();
     // Des cartes illustrées, pas des lignes.
     for (const li of within(pool).getAllByRole("listitem")) expect(li.querySelector("button.pk-card")).not.toBeNull();

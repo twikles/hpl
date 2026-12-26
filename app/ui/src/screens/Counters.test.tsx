@@ -60,7 +60,7 @@ function show(state: AppState, prepare: (b: FakeBridge) => void = () => {}) {
   return bridge;
 }
 
-const block = () => screen.findByRole("region", { name: "Contres" });
+const block = () => screen.findByRole("region", { name: "Counters" });
 const rows = async () => within(await within(await block()).findByRole("list", { name: "Champions proposés" })).getAllByRole("listitem");
 
 describe("Sélection : contres", () => {
@@ -68,7 +68,7 @@ describe("Sélection : contres", () => {
     const bridge = show(picking());
     const list = await rows();
     expect(list).toHaveLength(3);
-    expect(screen.getByRole("button", { name: "Contre Zed" })).toHaveAttribute("aria-pressed", "true");
+    expect(screen.getByRole("button", { name: "Counter Zed" })).toHaveAttribute("aria-pressed", "true");
     expect(list[0]).toHaveTextContent("Tes champions");
     expect(list[0]).toHaveTextContent(/54,8\s%/);
     expect(list[0]).toHaveTextContent("62 parties");
@@ -91,13 +91,13 @@ describe("Sélection : contres", () => {
     draft.enemies = draft.enemies.map((p) => ({ ...p, championId: 0 }));
     const bridge = show(picking({ draft }));
     await screen.findByRole("list", { name: "Ton équipe" });
-    expect(screen.queryByRole("region", { name: "Contres" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("region", { name: "Counters" })).not.toBeInTheDocument();
     expect(bridge.getCounters).not.toHaveBeenCalled();
   });
 
   it("tier list en panne : l'adversaire reste à choisir à la main", async () => {
     const bridge = show(picking(), (b) => b.getTierlist.mockRejectedValue("unreachable"));
-    await userEvent.click(await screen.findByRole("button", { name: "Contre" }));
+    await userEvent.click(await screen.findByRole("button", { name: "Counters" }));
     expect(await within(await block()).findByText("Choisis ton adversaire.")).toBeInTheDocument();
     await userEvent.click(within(screen.getByRole("group", { name: "Adversaire" })).getByRole("button", { name: "Lux" }));
     expect(bridge.getCounters).toHaveBeenLastCalledWith(99, expect.anything(), expect.anything(), null, expect.any(Array));
@@ -110,7 +110,7 @@ describe("Sélection : contres", () => {
     show(picking({ draft }), (b) => b.getTierlist.mockRejectedValue("unreachable"));
     expect(await screen.findByRole("alert")).toHaveTextContent("Serveur de stats injoignable");
     expect(screen.queryByText("Ton adversaire")).toBeNull();
-    expect(screen.queryByRole("region", { name: "Contres" })).toBeNull();
+    expect(screen.queryByRole("region", { name: "Counters" })).toBeNull();
   });
 
   it("un seul contre est un chiffre, pas un conseil", async () => {
@@ -118,7 +118,7 @@ describe("Sélection : contres", () => {
     const region = await block();
     expect(await within(region).findByText(/.+ : .+ contre .+/)).toHaveTextContent(/54,8\s%.*62 parties/);
     expect(within(region).queryByRole("list", { name: "Champions proposés" })).not.toBeInTheDocument();
-    expect(region).not.toHaveTextContent("Contre Zed");
+    expect(region).not.toHaveTextContent("Counter Zed");
   });
 
   it("aucun contre : le dit, sans remplir", async () => {
@@ -136,7 +136,7 @@ describe("Sélection : contres", () => {
   it("masqué en ARAM", async () => {
     show(picking({ queueId: 450 }));
     await screen.findByRole("list", { name: "Ton équipe" });
-    expect(screen.queryByRole("region", { name: "Contres" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("region", { name: "Counters" })).not.toBeInTheDocument();
   });
 
   it("un clic affiche le build sans rien sélectionner ni importer", async () => {

@@ -84,7 +84,7 @@
 .fiche .cp-art .cp-edge.down { color: var(--loss); }
 .app .fiche .cp-art small { bottom: 9px; color: var(--k-text2); font-size: 12px; }
 .fiche .cp-who { position: absolute; z-index: 1; inset: auto 6px 50px; overflow: hidden; color: var(--k-text); font-size: 13px; font-weight: 650; text-align: center; text-overflow: ellipsis; white-space: nowrap; }
-/* « Bon contre » et « Mauvais contre » le disent déjà en titre : l'avis ne se répète que dans la liste complète. */
+/* « Counter » et « Countré par » le disent déjà en titre : l'avis ne se répète que dans la liste complète. */
 .fiche .cp-cards:not(.all) .cp-verdict { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 .fiche .cp-verdict { align-self: stretch; overflow: hidden; border: 0; border-radius: 6px; background: var(--k-panel2); padding: 3px 0; font-size: 12px; text-align: center; text-overflow: ellipsis; }
 .fiche .cp-verdict.none { visibility: hidden; }
