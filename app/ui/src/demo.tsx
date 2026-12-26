@@ -197,7 +197,7 @@ const demoDetails = () => {
   const RATES = [0.552, 0.541, 0.566, 0.487, 0.5, 0.627, 0.481, 0.584, 0.533];
   const GAMES = [720, 410, 290, 180, 90, 60, 34, 12, 6];
   /** Parties arrivées à chaque rang d'objet. */
-  const REACHED = [1000, 1000, 960, 430, 210, 40];
+  const REACHED = [1000, 1000, 960, 430, 210, 0];
   const items = [6655, 4645, 3089, 3157, 3135, 3165, 3916, 3102, 3020];
   const sets = (n: number) => rated(items.map((_, i) => Array.from({ length: n }, (__, k) => items[(i + k * (k + 1)) % items.length]!)), GAMES, RATES);
   const trees = Object.values({ ...Object.fromEntries(demoTrees.map((tree) => [tree.id, tree.slots])), ...moreTrees }) as number[][][];
@@ -219,8 +219,8 @@ const demoDetails = () => {
     slotWinRates: [0.531, 0.535, 0.544, 0.548, 0.546, 0.54],
     // Les deux premiers cores ont leur suite, le troisième celle du champion.
     afterCore: [
-      { core: [6655, 4645, 3089], ranks: [ranked(320, [3157, 3135, 3165, 3102]), ranked(140, [3135, 3165, 3157]), ranked(34, [3165])] },
-      { core: [6655, 3157, 3089], ranks: [ranked(180, [4645, 3135, 3165]), ranked(76, [3135, 3102, 3165]), ranked(12, [3102])] },
+      { core: [6655, 4645, 3089], ranks: [ranked(320, [3157, 3135, 3165, 3102]), ranked(140, [3135, 3165, 3157])] },
+      { core: [6655, 3157, 3089], ranks: [ranked(180, [4645, 3135, 3165]), ranked(76, [3135, 3102, 3165])] },
     ],
     perks,
     primaryPerks: perks,
