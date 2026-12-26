@@ -35,7 +35,7 @@ pub mod update;
 
 pub use champselect::derive_selection;
 pub use client::{LcuClient, LcuError};
-pub use collection::{collection_view, CollectionStore};
+pub use collection::{collection_view, fetch_chroma_skins, CollectionStore};
 pub use connection::{spawn_connection, Discover, LcuEvent};
 pub use credentials::{discover_credentials, parse_lockfile, parse_process_args, LcuCredentials};
 pub use end_of_game::{run_recap, LcuRecapSource, RecapSource};

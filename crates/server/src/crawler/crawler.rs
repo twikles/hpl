@@ -10,7 +10,6 @@ use tokio::time::Instant;
 use tokio_util::sync::CancellationToken;
 
 use super::extract::{dragon_soul, extract_builds, is_remake};
-use super::modes::{Batch, ModeBudget};
 use crate::config::Config;
 use crate::db::{DbError, Repo};
 use crate::ddragon::{patch_of, DDragon, ItemKind};
@@ -212,8 +211,6 @@ pub struct CrawlCounters {
     players_crawled: AtomicU64,
     matches_stored: AtomicU64,
     matches_skipped: AtomicU64,
-    pub(super) aram_calls: AtomicU64,
-    pub(super) flex_calls: AtomicU64,
 }
 
 impl CrawlCounters {
@@ -223,14 +220,6 @@ impl CrawlCounters {
             self.players_crawled.load(Ordering::Relaxed),
             self.matches_stored.load(Ordering::Relaxed),
             self.matches_skipped.load(Ordering::Relaxed),
-        )
-    }
-
-    /// Riot calls spent on `(ARAM, Flex)`.
-    pub fn mode_calls(&self) -> (u64, u64) {
-        (
-            self.aram_calls.load(Ordering::Relaxed),
-            self.flex_calls.load(Ordering::Relaxed),
         )
     }
 
@@ -285,22 +274,11 @@ pub struct Crawler<R: RiotApi> {
     seed_queue: Mutex<VecDeque<SeedTask>>,
     /// Start of the current round, seconds since the epoch.
     seed_started: AtomicI64,
-    /// What ARAM and Flex may still cost (see [`ModeBudget`]).
-    pub(super) mode_budget: ModeBudget,
-    /// ARAM and Flex lists asked for, to alternate the queues.
-    pub(super) mode_turn: AtomicUsize,
-    /// Games of the last list still to read (lost on restart: listed again
-    /// through other players).
-    pub(super) mode_pending: Mutex<Option<Batch>>,
 }
 
 impl<R: RiotApi> Crawler<R> {
     pub fn new(riot: R, repo: Arc<Repo>, ddragon: Arc<DDragon>, cfg: Config) -> Self {
-        let mode_budget = ModeBudget::new(cfg.modes_share_percent, &cfg.rate_limits);
         Self {
-            mode_budget,
-            mode_turn: AtomicUsize::new(0),
-            mode_pending: Mutex::new(None),
             riot,
             repo,
             ddragon,
@@ -454,7 +432,6 @@ impl<R: RiotApi> Crawler<R> {
             };
             let (tier, division) = DIVISIONS[task.division];
             while task.page <= self.cfg.max_pages_per_division {
-                self.mode_budget.note_solo();
                 let entries = match self.riot.league_entries(tier, division, task.page).await {
                     Ok(entries) => entries,
                     Err(e) => {
@@ -540,7 +517,6 @@ impl<R: RiotApi> Crawler<R> {
             CrawlError::DDragon
         })?;
         let start = now_secs() - self.cfg.match_lookback_days as i64 * 86_400;
-        self.mode_budget.note_solo();
         let ids = match self.riot.match_ids(&puuid, start).await {
             Ok(ids) => ids,
             Err(e) => {
@@ -592,9 +568,6 @@ impl<R: RiotApi> Crawler<R> {
         } else {
             CrawlerStatus::Ok
         });
-        if !rate_limited {
-            self.modes_pass(&puuid, &allowed, &items, start).await;
-        }
         Ok(Some(stored))
     }
 
@@ -612,7 +585,6 @@ impl<R: RiotApi> Crawler<R> {
         allowed: &[String],
         items: &HashMap<u32, ItemKind>,
     ) -> Result<bool, CrawlError> {
-        self.mode_budget.note_solo();
         let m = self.riot.get_match(id).await?;
         let info = &m["info"];
         let patch = patch_of(info["gameVersion"].as_str().unwrap_or_default());
@@ -629,7 +601,6 @@ impl<R: RiotApi> Crawler<R> {
             }
             return Ok(false);
         }
-        self.mode_budget.note_solo();
         let timeline = self.riot.timeline(id).await?;
         let builds = extract_builds(&m, &timeline, items);
         let created = info["gameCreation"].as_i64().unwrap_or(0);
@@ -741,7 +712,7 @@ mod tests {
 
     use super::*;
     use crate::riot::client::LeagueEntry;
-    use hpl_shared::{Bracket, GameMode, Tier};
+    use hpl_shared::{Bracket, Tier};
 
     #[derive(Default)]
     struct Script {
@@ -750,8 +721,6 @@ mod tests {
         /// Errors returned (in order) for a `tier/division/page` before it answers.
         league_errs: HashMap<String, VecDeque<u16>>,
         ids: VecDeque<Result<Vec<String>, u16>>,
-        /// Answers to the ARAM and Flex lists, by queue.
-        mode_ids: HashMap<u32, VecDeque<Result<Vec<String>, u16>>>,
         matches: HashMap<String, Result<Value, u16>>,
         timeline_err: Option<u16>,
         log: Vec<(String, Instant)>,
@@ -801,22 +770,6 @@ mod tests {
                 s.log.push((format!("ids {puuid}"), Instant::now()));
                 s.start_times.push(start);
                 match s.ids.pop_front() {
-                    Some(Ok(v)) => Ok(v),
-                    Some(Err(c)) => Err(http_err(c)),
-                    None => Ok(vec![]),
-                }
-            })
-        }
-        async fn mode_match_ids(
-            &self,
-            puuid: &str,
-            queue: u32,
-            _start: i64,
-        ) -> Result<Vec<String>, RiotError> {
-            self.with(|s| {
-                s.log
-                    .push((format!("modeids {queue} {puuid}"), Instant::now()));
-                match s.mode_ids.get_mut(&queue).and_then(|q| q.pop_front()) {
                     Some(Ok(v)) => Ok(v),
                     Some(Err(c)) => Err(http_err(c)),
                     None => Ok(vec![]),
@@ -1629,206 +1582,6 @@ mod tests {
             e.crawler.cycle(&mut sched).await;
             assert_eq!(league_calls(&e).len(), SEED_DIVISIONS_PER_STEP, "{saved}");
         }
-    }
-
-    /// A player to crawl and a crawler that has made enough solo calls for
-    /// the modes to have their whole budget.
-    async fn mode_env(aram: &[&str], queue: u32) -> Env {
-        let e = env().await;
-        e.repo
-            .upsert_players(&[("p1".into(), "DIAMOND".into())])
-            .unwrap();
-        for _ in 0..100 {
-            e.crawler.mode_budget.note_solo();
-        }
-        e.fake.with(|s| {
-            s.mode_ids.insert(
-                450,
-                VecDeque::from([Ok(aram.iter().map(|id| id.to_string()).collect())]),
-            );
-            for id in aram {
-                s.matches
-                    .insert(id.to_string(), Ok(crate::modes::tests::game(queue)));
-            }
-        });
-        e
-    }
-
-    fn counted(e: &Env, prefix: &str) -> usize {
-        e.fake
-            .calls()
-            .iter()
-            .filter(|c| c.starts_with(prefix))
-            .count()
-    }
-
-    #[tokio::test(start_paused = true)]
-    async fn an_aram_game_is_counted_apart_from_the_solo_tables() {
-        let e = mode_env(&["EUW1_9"], 450).await;
-        e.crawler.crawl_one_player().await.unwrap();
-        assert_eq!(counted(&e, "modeids 450 p1"), 1);
-        assert_eq!(counted(&e, "timeline"), 0);
-        assert_eq!(
-            e.repo.mode_totals(GameMode::Aram, "26.10").unwrap().0,
-            1,
-            "{:?}",
-            e.fake.calls()
-        );
-        assert!(!e.repo.has_match("EUW1_9").unwrap());
-        assert!(e.repo.patches().unwrap().is_empty());
-    }
-
-    #[tokio::test(start_paused = true)]
-    async fn a_mode_game_already_seen_costs_no_call() {
-        let e = mode_env(&["EUW1_9"], 450).await;
-        e.crawler.crawl_one_player().await.unwrap();
-        e.fake.with(|s| {
-            s.mode_ids
-                .insert(450, VecDeque::from([Ok(vec!["EUW1_9".into()])]));
-        });
-        e.crawler.crawl_one_player().await.unwrap();
-        assert_eq!(counted(&e, "match EUW1_9"), 1);
-        assert_eq!(counted(&e, "modeids 450"), 2);
-    }
-
-    #[tokio::test(start_paused = true)]
-    async fn arena_games_are_refused_and_not_read_twice() {
-        let e = mode_env(&["EUW1_9"], 1700).await;
-        e.crawler.crawl_one_player().await.unwrap();
-        assert!(e.repo.has_mode_match("EUW1_9").unwrap());
-        assert_eq!(e.repo.mode_totals(GameMode::Aram, "26.10").unwrap().0, 0);
-        assert!(e
-            .repo
-            .mode_picks(GameMode::Aram, "26.10", None, None)
-            .unwrap()
-            .is_empty());
-    }
-
-    #[tokio::test(start_paused = true)]
-    async fn two_aram_turns_for_one_flex() {
-        let e = mode_env(&[], 450).await;
-        for _ in 0..6 {
-            e.crawler.crawl_one_player().await.unwrap();
-        }
-        let queues: Vec<String> = e
-            .fake
-            .calls()
-            .iter()
-            .filter_map(|c| c.strip_prefix("modeids "))
-            .map(|c| c.replace(" p1", ""))
-            .collect();
-        assert_eq!(queues, ["450", "450", "440", "450", "450", "440"]);
-    }
-
-    #[tokio::test(start_paused = true)]
-    async fn a_429_stops_the_mode_pass_and_keeps_the_game_for_later() {
-        let e = mode_env(&["EUW1_8", "EUW1_9"], 450).await;
-        e.fake.with(|s| {
-            s.matches.insert("EUW1_8".into(), Err(429));
-        });
-        e.crawler.crawl_one_player().await.unwrap();
-        assert_eq!(counted(&e, "match EUW1_9"), 0);
-        assert!(!e.repo.has_mode_match("EUW1_8").unwrap());
-        assert_eq!(
-            *e.crawler.status_handle().read().unwrap(),
-            CrawlerStatus::RateLimited
-        );
-    }
-
-    #[tokio::test(start_paused = true)]
-    async fn a_zero_share_makes_no_mode_call() {
-        let server_env = mode_env(&["EUW1_9"], 450).await;
-        let mut off = cfg();
-        off.modes_share_percent = 0;
-        let fake = server_env.fake.clone();
-        let crawler = Crawler::new(
-            fake,
-            server_env.repo.clone(),
-            server_env.crawler.ddragon.clone(),
-            off,
-        );
-        for _ in 0..100 {
-            crawler.mode_budget.note_solo();
-        }
-        crawler.crawl_one_player().await.unwrap();
-        assert_eq!(counted(&server_env, "modeids"), 0);
-    }
-
-    #[tokio::test(start_paused = true)]
-    async fn the_modes_stay_within_their_cap_of_calls() {
-        let ids: Vec<String> = (0..20).map(|i| format!("EUW1_{i}")).collect();
-        let e = mode_env(&ids.iter().map(String::as_str).collect::<Vec<_>>(), 450).await;
-        e.crawler.crawl_one_player().await.unwrap();
-        // One list and seven games: the eight calls of a two-minute window.
-        assert_eq!(counted(&e, "modeids") + counted(&e, "match "), 8);
-        let (aram, flex) = e.crawler.counters.mode_calls();
-        assert_eq!((aram, flex), (8, 0));
-    }
-
-    /// The steady state: a mode call only every nine solo calls or so, never
-    /// several at once. Lists must still end up as stored games.
-    #[tokio::test(start_paused = true)]
-    async fn games_are_collected_when_only_one_call_is_free_at_a_time() {
-        let e = env().await;
-        e.repo
-            .upsert_players(&[("p1".into(), "DIAMOND".into())])
-            .unwrap();
-        let ids: Vec<String> = (0..5).map(|i| format!("EUW1_{i}")).collect();
-        e.fake.with(|s| {
-            s.mode_ids
-                .insert(450, (0..20).map(|_| Ok(ids.clone())).collect());
-            for id in &ids {
-                s.matches
-                    .insert(id.clone(), Ok(crate::modes::tests::game(450)));
-            }
-        });
-        // Each pass makes one solo call (an empty list).
-        for _ in 0..80 {
-            e.crawler.crawl_one_player().await.unwrap();
-        }
-        assert_eq!(
-            e.repo.mode_totals(GameMode::Aram, "26.10").unwrap().0,
-            5,
-            "{:?}",
-            e.crawler.counters.mode_calls()
-        );
-    }
-
-    #[tokio::test(start_paused = true)]
-    async fn a_game_refused_by_a_429_is_read_at_the_next_pass_without_a_new_list() {
-        let e = mode_env(&["EUW1_8"], 450).await;
-        e.fake.with(|s| {
-            s.matches.insert("EUW1_8".into(), Err(429));
-        });
-        e.crawler.crawl_one_player().await.unwrap();
-        e.fake.with(|s| {
-            s.matches
-                .insert("EUW1_8".into(), Ok(crate::modes::tests::game(450)));
-        });
-        e.crawler.crawl_one_player().await.unwrap();
-        assert_eq!(e.repo.mode_totals(GameMode::Aram, "26.10").unwrap().0, 1);
-        assert_eq!(counted(&e, "modeids"), 1);
-    }
-
-    #[tokio::test(start_paused = true)]
-    async fn a_server_error_does_not_discard_a_mode_game_but_a_404_does() {
-        let e = mode_env(&["EUW1_8", "EUW1_9"], 450).await;
-        e.fake.with(|s| {
-            s.matches.insert("EUW1_8".into(), Err(500));
-            s.matches.insert("EUW1_9".into(), Err(404));
-        });
-        e.crawler.crawl_one_player().await.unwrap();
-        assert!(!e.repo.has_mode_match("EUW1_8").unwrap());
-        assert!(e.repo.has_mode_match("EUW1_9").unwrap());
-        // Listed again by another player, it is read then.
-        e.fake.with(|s| {
-            s.mode_ids
-                .insert(450, VecDeque::from([Ok(vec!["EUW1_8".into()])]));
-            s.matches
-                .insert("EUW1_8".into(), Ok(crate::modes::tests::game(450)));
-        });
-        e.crawler.crawl_one_player().await.unwrap();
-        assert_eq!(e.repo.mode_totals(GameMode::Aram, "26.10").unwrap().0, 1);
     }
 
     #[tokio::test(start_paused = true)]

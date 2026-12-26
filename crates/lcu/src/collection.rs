@@ -312,6 +312,38 @@ impl CollectionStore {
     }
 }
 
+/// Skin each chroma belongs to, from the game data `skins.json`.
+#[derive(serde::Deserialize)]
+struct SkinChromas {
+    id: u32,
+    #[serde(default)]
+    chromas: Option<Vec<Chroma>>,
+}
+
+#[derive(serde::Deserialize)]
+struct Chroma {
+    id: u32,
+}
+
+/// Chroma id → id of its skin, read from the client; `None` if it did not answer.
+pub async fn fetch_chroma_skins(client: &LcuClient) -> Option<HashMap<u32, u32>> {
+    let body = client
+        .get_bytes(SKIN_DATA_PATH)
+        .await
+        .map_err(|e| tracing::debug!("chromas : {e}"))
+        .ok()?;
+    // Several megabytes: only the ids are kept.
+    let skins: HashMap<String, SkinChromas> = serde_json::from_slice(&body).ok()?;
+    let pairs = skins.into_values().flat_map(|s| {
+        let skin = s.id;
+        s.chromas
+            .into_iter()
+            .flatten()
+            .map(move |chroma| (chroma.id, skin))
+    });
+    Some(pairs.collect())
+}
+
 async fn get(client: &LcuClient, path: &str) -> Option<Value> {
     client
         .get::<Value>(path)

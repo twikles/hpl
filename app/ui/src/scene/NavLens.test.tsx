@@ -6,22 +6,22 @@ import { BridgeContext } from "../bridge";
 import { sampleState } from "../fixtures";
 import { fakeBridge, openScreen, openMyProfile } from "../testing";
 
-describe("Barre du haut : mon Lens", () => {
+describe("Barre du haut : mes progrès", () => {
   it("s'ouvre directement, et le profil rouvert ensuite repart de la vue d'ensemble", async () => {
     render(
       <BridgeContext.Provider value={fakeBridge(sampleState({ lcu: "connected", phase: "idle", selection: null, stats: null }))}>
         <App />
       </BridgeContext.Provider>,
     );
-    await openScreen("Mon Lens");
+    await openScreen("Mes progrès");
     expect(await screen.findByRole("group", { name: "Comparaison" })).toBeInTheDocument();
     // Déjà sur le profil, onglet quitté : le menu y ramène.
-    await userEvent.click(screen.getByRole("button", { name: "Lens" }));
+    await userEvent.click(screen.getByRole("button", { name: "Progrès" }));
     expect(screen.queryByRole("group", { name: "Comparaison" })).not.toBeInTheDocument();
-    await openScreen("Mon Lens");
+    await openScreen("Mes progrès");
     expect(await screen.findByRole("group", { name: "Comparaison" })).toBeInTheDocument();
     await openScreen("Historique");
     await openMyProfile();
-    expect(await screen.findByRole("button", { name: "Lens" })).toHaveAttribute("aria-pressed", "false");
+    expect(await screen.findByRole("button", { name: "Progrès" })).toHaveAttribute("aria-pressed", "false");
   });
 });

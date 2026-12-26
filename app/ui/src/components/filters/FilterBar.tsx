@@ -6,7 +6,6 @@ const QUEUE_LABEL: Record<QueueKey, TKey> = {
   all: "history.filter.allQueues",
   solo: "queue.soloDuo",
   flex: "queue.flex",
-  aram: "filters.aram",
   normal: "queue.normal",
 };
 

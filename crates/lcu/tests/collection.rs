@@ -3,7 +3,7 @@
 
 mod support;
 
-use hpl_lcu::{collection_view, CollectionStore, LcuClient};
+use hpl_lcu::{collection_view, fetch_chroma_skins, CollectionStore, LcuClient};
 use hpl_shared::{CollectionIssue, SkinRarity};
 use serde_json::json;
 use std::path::PathBuf;
@@ -41,6 +41,20 @@ fn fill(fake: &FakeLcu) {
     );
     st.skin_lines = Some(json!([{"id": 8, "name": "Gardiens"}]));
     st.shop = Some(json!([{"itemId": 103001, "prices": [{"currency": "RP", "cost": 1350}]}]));
+}
+
+#[tokio::test]
+async fn chromas_lead_to_their_skin() {
+    let fake = FakeLcu::start().await;
+    fake.state.lock().unwrap().skin_data = Some(json!({
+        "103004": {"id": 103004, "name": "S", "chromas": [{"id": 103008, "name": "C"}, {"id": 103055}]},
+        "103005": {"id": 103005, "chromas": null},
+        "103006": {"id": 103006}
+    }));
+    let got = fetch_chroma_skins(&LcuClient::new(&fake.creds))
+        .await
+        .unwrap();
+    assert_eq!(got, [(103008, 103004), (103055, 103004)].into());
 }
 
 #[tokio::test]

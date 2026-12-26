@@ -92,6 +92,28 @@ describe("la scène", () => {
     expect(root.getPropertyValue("--hue")).toBe(String(Math.round(Number(root.getPropertyValue("--hue")))));
   });
 
+  it("skin sans image : celle du champion à la place", () => {
+    const at = (n: number) => `https://ddragon.leagueoflegends.com/cdn/img/champion/centered/Ahri_${n}.jpg`;
+    painted(200, 30, 30);
+    render(<Scene />);
+    const refuse = () => {
+      fireEvent.error(images().at(-1)!);
+      fireEvent.error(images().at(-1)!);
+    };
+    act(() => setScene({ url: at(8) }));
+    refuse();
+    expect(images().map((i) => i.src)).toEqual([at(0)]);
+    fireEvent.load(images()[0]!);
+    expect(images()[0]).toHaveClass("on");
+    // Déjà affichée : elle revient telle quelle.
+    act(() => setScene({ url: at(9) }));
+    refuse();
+    expect(images().map((i) => i.src)).toEqual([at(0)]);
+    expect(images()[0]).toHaveClass("on");
+    refuse();
+    expect(images()).toHaveLength(0);
+  });
+
   it("revenir sur une image encore montée la remontre, avec sa teinte, et l'autre ne la prend plus", () => {
     const [A, B] = ["https://ddragon.leagueoflegends.com/A.jpg", "https://ddragon.leagueoflegends.com/B.jpg"];
     const at = (url: string) => images().find((i) => i.src === url)!;

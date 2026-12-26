@@ -4,7 +4,7 @@ import { isTransient } from "../../retry";
 
 export type ModeLoad<T> = { status: "loading" } | { status: "failed"; err: unknown } | { status: "ready"; data: T };
 
-/** Une réponse ARAM ou Flex. `key` désigne la demande : la réponse d'une autre n'est jamais rendue. */
+/** Une réponse du serveur. `key` désigne la demande : la réponse d'une autre n'est jamais rendue. */
 export function useMode<T>(key: string, run: () => Promise<T>, peek: () => T | undefined): [ModeLoad<T>, () => void] {
   const bridge = useBridge();
   const [value, setValue] = useState<{ key: string; load: ModeLoad<T> }>();

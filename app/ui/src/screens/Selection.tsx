@@ -82,7 +82,9 @@ export default function Selection({ state, player, catalog, onChampion }: TabPro
   // En scène : le champion choisi, sinon mon champion principal pendant l'attente.
   const waiting = ownProfile(player)?.topChampions[0]?.championId ?? readLast();
   const onStage = champion || waiting;
-  useScene(onStage ? (centeredOf(catalog, onStage, "") ?? (champion ? (splashUrl(state?.labels)?.replace("/splash/", "/centered/") ?? null) : null)) : null, inSelect ? "center" : "wide");
+  // Le skin choisi dans le client ; un court délai évite de charger ceux qu'on ne fait que passer.
+  const skin = champion ? (draft?.mySkin ?? 0) : 0;
+  useScene(onStage ? (centeredOf(catalog, onStage, "", skin) ?? (champion ? (splashUrl(state?.labels)?.replace("/splash/", "/centered/") ?? null) : null)) : null, inSelect ? "center" : "wide", skin ? 200 : 0);
   const role = state?.role ?? state?.stats?.role ?? null;
 
   // Kit et détail manqués à cause d'un serveur injoignable : redemandés.

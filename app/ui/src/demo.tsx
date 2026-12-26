@@ -82,6 +82,8 @@ const demoLabels = () => {
 };
 const demoDraft = () => {
   const draft = sampleDraft({ endsAtMs: Date.now() + Number(params.get("left") ?? 24) * 1000 });
+  // `?skin=14` : skin choisi.
+  if (params.has("skin")) draft.mySkin = Number(params.get("skin"));
   // `?foe=0` : aucun ennemi verrouillé.
   return params.get("foe") === "0" ? { ...draft, enemies: draft.enemies.map((p) => ({ ...p, championId: 0 })) } : draft;
 };
@@ -392,7 +394,7 @@ const demo: Bridge = {
   hasLastCrash: async () => false,
   reportUiError: async () => {},
   // `?news=1.9.0` : première ouverture après une mise à jour depuis cette version.
-  getVersion: async () => (params.has("news") ? (localStorage.setItem("hpl.whatsnew", params.get("news")!), "1.12.0") : "0.1.0"),
+  getVersion: async () => (params.has("news") ? (localStorage.setItem("hpl.whatsnew", params.get("news")!), "1.13.0") : "0.1.0"),
   isWindowVisible: async () => true,
   onWindowVisible: () => () => {},
   checkUpdate: async () => null,

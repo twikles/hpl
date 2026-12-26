@@ -348,7 +348,7 @@ function Shell({ initialTab, activity }: { initialTab: Tab; activity: Activity }
       if (tab !== "champion") setFromSelection(tab === "selection");
       setChampionId(id);
       setChampionRole(role ?? null);
-      // Toute ouverture repart du classé ; la tier list ARAM le redemande ensuite.
+      // Toute ouverture repart du classé.
       onTab("champion");
     },
     onMatchups: (id: number, opponent?: number) => {

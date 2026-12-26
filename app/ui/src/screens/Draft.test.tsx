@@ -194,6 +194,11 @@ describe("état D et E", () => {
     await vi.waitFor(() => expect(document.querySelector(".scene img")).toHaveAttribute("src", expect.stringContaining("/champion/centered/Ahri_0.jpg")));
   });
 
+  it("le fond montre le skin choisi dans le client", async () => {
+    start(sampleState({ draft: sampleDraft({ mySkin: 14 }) }));
+    await vi.waitFor(() => expect([...document.querySelectorAll(".scene img")].at(-1)).toHaveAttribute("src", expect.stringContaining("/champion/centered/Ahri_14.jpg")));
+  });
+
   it("lancement : « Lancement de la partie » à la place du chrono", async () => {
     start(sampleState({ draft: sampleDraft({ phase: "GAME_STARTING" }) }));
     expect(await screen.findByRole("timer")).toHaveTextContent("Lancement");

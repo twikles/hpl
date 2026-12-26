@@ -33,7 +33,7 @@ regions.
 - Post-game review of your own game: timeline moments, comparison with your lane opponent and with
   your own average, and one goal for the next game.
 - Champion data computed from matches collected through the API: tier lists, builds, runes,
-  counters, matchups, synergies, duos, patch changes, ARAM and Flex figures,
+  counters, matchups, synergies, duos, patch changes,
   free champion rotation, apex leaderboards and the Master-and-above players of a champion.
 - Pro builds: recent ranked games of professional players listed by Leaguepedia.
 - Current game (Spectator-V5): champions, visible Riot IDs, summoner spells, runes, bans and

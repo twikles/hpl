@@ -1,7 +1,9 @@
 //! Orchestrator: turns LCU champ-select events into stats fetches and
 //! auto-imports, and publishes an [`AppState`] for the UI.
 
-use crate::champselect::{assigned_champion, derive_draft, derive_selection, ASSIGNED_STABLE};
+use crate::champselect::{
+    assigned_champion, derive_draft, derive_selection, selected_skin, ASSIGNED_STABLE,
+};
 use crate::client::{LcuClient, LcuError};
 use crate::connection::LcuEvent;
 use crate::static_data::StaticData;
@@ -13,6 +15,7 @@ use hpl_shared::{
     Settings, StatsErrorKind, Tier, TierRange,
 };
 use serde_json::Value;
+use std::collections::HashMap;
 use std::future::Future;
 use std::path::PathBuf;
 use std::sync::{Arc, RwLock};
@@ -235,6 +238,7 @@ where
     let (versus_tx, versus_rx) = mpsc::unbounded_channel();
     let (import_tx, import_rx) = mpsc::unbounded_channel();
     let (rank_tx, rank_rx) = mpsc::unbounded_channel();
+    let (chroma_tx, chroma_rx) = mpsc::unbounded_channel();
     let orch = Orchestrator {
         app: initial_state(bracket),
         own_tier: None,
@@ -247,6 +251,8 @@ where
         fetched_region: Region::default(),
         rank,
         rank_tx,
+        chromas: Chromas::Unread,
+        chroma_tx,
         client: None,
         manual_role: None,
         target: None,
@@ -276,7 +282,7 @@ where
         import_tx,
     };
     tokio::spawn(orch.run(
-        tx, events, commands, data, fetch_rx, versus_rx, import_rx, rank_rx,
+        tx, events, commands, data, fetch_rx, versus_rx, import_rx, rank_rx, chroma_rx,
     ));
     rx
 }
@@ -310,6 +316,30 @@ type Target = (u32, Option<Role>);
 
 /// A finished fetch, tagged with the generation it was started for.
 type Fetched = (u64, Result<ChampionStats, StatsError>);
+
+/// Chroma id → skin id, read from the client once a skin is selected.
+#[derive(Debug, Default)]
+enum Chromas {
+    #[default]
+    Unread,
+    Reading,
+    Known(HashMap<u32, u32>),
+    /// The client did not answer: skins are shown as they come.
+    Failed,
+}
+
+impl Chromas {
+    /// Number of the skin to show for the selected one; `None` while the
+    /// chromas are being read.
+    fn number(&self, skin: u32) -> Option<u32> {
+        let skin = match self {
+            Chromas::Unread | Chromas::Reading => return None,
+            Chromas::Known(skins) => skins.get(&skin).copied().unwrap_or(skin),
+            Chromas::Failed => skin,
+        };
+        Some(skin % 1000).filter(|n| *n != 0)
+    }
+}
 
 /// Why an import starts.
 enum Trigger {
@@ -360,6 +390,8 @@ struct Orchestrator<S, I, R> {
     rank: Arc<R>,
     /// Answers of own-tier reads; `None` = the read failed.
     rank_tx: mpsc::UnboundedSender<Option<OwnRank>>,
+    chromas: Chromas,
+    chroma_tx: mpsc::UnboundedSender<Option<HashMap<u32, u32>>>,
     client: Option<LcuClient>,
     /// `SetRole` override, valid while the champion stays the same.
     manual_role: Option<(u32, Role)>,
@@ -431,6 +463,7 @@ where
         mut versus_rx: mpsc::UnboundedReceiver<Versus>,
         mut import_rx: mpsc::UnboundedReceiver<ImportResult>,
         mut rank_rx: mpsc::UnboundedReceiver<Option<OwnRank>>,
+        mut chroma_rx: mpsc::UnboundedReceiver<Option<HashMap<u32, u32>>>,
     ) {
         let mut commands_open = true;
         let mut data_open = true;
@@ -460,6 +493,13 @@ where
                 Some(result) = import_rx.recv() => self.on_imported(result),
                 _ = sleep_until(self.retry.as_ref().map(|r| r.0)) => self.retry_import(),
                 Some(read) = rank_rx.recv() => self.on_own_tier(read),
+                Some(read) = chroma_rx.recv() => {
+                    self.chromas = read.map_or(Chromas::Failed, Chromas::Known);
+                    let skin = self.my_skin();
+                    if let Some(draft) = &mut self.app.draft {
+                        draft.my_skin = skin;
+                    }
+                }
             }
             // The settings may have changed since the last event.
             let bracket = self.bracket();
@@ -486,6 +526,22 @@ where
     /// Bracket to request: the setting, or (Auto) the player's own tier.
     fn bracket(&self) -> TierRange {
         TierRange::resolve(self.settings().stats_bracket, self.own_tier)
+    }
+
+    /// Number of the skin the player selected; the first one starts the read of
+    /// the chromas.
+    fn my_skin(&mut self) -> Option<u32> {
+        let skin = self.session.as_ref().and_then(selected_skin)?;
+        if matches!(self.chromas, Chromas::Unread) {
+            if let Some(client) = self.client.clone() {
+                self.chromas = Chromas::Reading;
+                let tx = self.chroma_tx.clone();
+                tokio::spawn(async move {
+                    let _ = tx.send(crate::collection::fetch_chroma_skins(&client).await);
+                });
+            }
+        }
+        self.chromas.number(skin)
     }
 
     /// Reads the player's solo/duo tier in the background (`on_own_tier`).
@@ -560,6 +616,9 @@ where
                     // A new champ select: the rank may have changed since.
                     self.read_own_tier();
                     self.app.imported_build = None;
+                    if matches!(self.chromas, Chromas::Failed) {
+                        self.chromas = Chromas::Unread;
+                    }
                 }
                 self.app.lcu = LcuState::ChampSelect;
                 self.session = Some(session);
@@ -584,11 +643,13 @@ where
     /// for [`ASSIGNED_STABLE`]; a reroll or swap restarts the wait and allows
     /// a new import of a champion seen before.
     fn apply_session(&mut self) {
+        let my_skin = self.my_skin();
         let Some(session) = &self.session else {
             return;
         };
         let mut selection = derive_selection(session);
         let mut draft = derive_draft(session);
+        draft.my_skin = my_skin;
         if self.settings().hide_hovers {
             for pick in draft.allies.iter_mut().chain(&mut draft.enemies) {
                 if pick.hovering && !pick.me {
@@ -1710,6 +1771,38 @@ mod tests {
             settle().await;
             assert_eq!(h.now().opponent, None);
         }
+    }
+
+    #[test]
+    fn a_chroma_shows_its_skin_and_nothing_is_shown_while_reading() {
+        let known = Chromas::Known([(103_008, 103_004)].into());
+        assert_eq!(known.number(103_008), Some(4));
+        assert_eq!(known.number(103_014), Some(14));
+        assert_eq!(Chromas::Reading.number(103_014), None);
+        assert_eq!(Chromas::Failed.number(103_014), Some(14));
+        let base = Chromas::Known([(103_052, 103_000)].into());
+        assert_eq!(base.number(103_052), None, "chroma of the default look");
+    }
+
+    /// The fake client refuses the read of the chromas: the skin still shows,
+    /// follows each change, and changes neither the build nor the import.
+    #[tokio::test]
+    async fn the_selected_skin_follows_the_player() {
+        let h = H::new(false);
+        h.connect().await;
+        let mut state = h.state.clone();
+        for (skin, shown) in [(103_014, Some(14)), (103_027, Some(27)), (103_000, None)] {
+            let mut s = session(103, true);
+            s["myTeam"][0]["selectedSkinId"] = json!(skin);
+            h.send(LcuEvent::Session(Some(s))).await;
+            let seen = |a: &AppState| a.draft.as_ref().is_some_and(|d| d.my_skin == shown);
+            tokio::time::timeout(Duration::from_secs(5), state.wait_for(seen))
+                .await
+                .unwrap()
+                .unwrap();
+        }
+        sleep_ms(500).await;
+        assert_eq!(h.stats.calls().len(), 1);
     }
 
     #[tokio::test(start_paused = true)]

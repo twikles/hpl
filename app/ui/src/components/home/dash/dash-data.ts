@@ -38,16 +38,16 @@ export function lpDelta(match: MatchSummary, puuid: string, points: readonly LpP
 /** Sigle de la région d'un compte (« euw1 » → « EUW ») ; `null` quand elle est inconnue. */
 export const regionLabel = (region: string | undefined): string | null => region?.replace(/\d+$/, "").toUpperCase() || null;
 
-const art = (kind: "loading" | "centered", catalog: Catalog | null, id: number, key: string): string | null => {
+const art = (kind: "loading" | "centered", catalog: Catalog | null, id: number, key: string, skin = 0): string | null => {
   const m = /^(https:\/\/ddragon\.leagueoflegends\.com)\/cdn\/[^/]+\/img\/champion\/([A-Za-z0-9]+)\.png$/.exec(championImage(catalog, id, key) ?? "");
-  return m ? `${m[1]}/cdn/img/champion/${kind}/${ART_KEYS[m[2]!] ?? m[2]}_0.jpg` : null;
+  return m ? `${m[1]}/cdn/img/champion/${kind}/${ART_KEYS[m[2]!] ?? m[2]}_${skin}.jpg` : null;
 };
 
 /** Cadre vertical : le visuel de l'écran de chargement, fait pour montrer le champion debout. */
 export const portraitOf = (catalog: Catalog | null, id: number, key: string) => art("loading", catalog, id, key);
 
 /** Cadre large : la splash recadrée par Riot sur le champion. */
-export const centeredOf = (catalog: Catalog | null, id: number, key: string) => art("centered", catalog, id, key);
+export const centeredOf = (catalog: Catalog | null, id: number, key: string, skin = 0) => art("centered", catalog, id, key, skin);
 
 /** Année de la saison importée, d'après son début ; `null` tant qu'il est inconnu. */
 export function seasonYear(start: number | undefined): number | null {

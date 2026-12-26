@@ -46,13 +46,6 @@ pub trait RiotApi: Send + Sync {
         puuid: &str,
         start_time_sec: i64,
     ) -> impl Future<Output = Result<Vec<String>, RiotError>> + Send;
-    /// Recent game ids of one queue (ARAM or Flex).
-    fn mode_match_ids(
-        &self,
-        puuid: &str,
-        queue: u32,
-        start_time_sec: i64,
-    ) -> impl Future<Output = Result<Vec<String>, RiotError>> + Send;
     fn get_match(
         &self,
         id: &str,
@@ -373,19 +366,6 @@ impl RiotApi for RiotClient {
     async fn match_ids(&self, puuid: &str, start_time_sec: i64) -> Result<Vec<String>, RiotError> {
         let url = format!(
             "{}/lol/match/v5/matches/by-puuid/{puuid}/ids?queue=420&type=ranked&startTime={start_time_sec}&count=20",
-            self.regional_base
-        );
-        self.get(&url).await
-    }
-
-    async fn mode_match_ids(
-        &self,
-        puuid: &str,
-        queue: u32,
-        start_time_sec: i64,
-    ) -> Result<Vec<String>, RiotError> {
-        let url = format!(
-            "{}/lol/match/v5/matches/by-puuid/{puuid}/ids?queue={queue}&startTime={start_time_sec}&count=20",
             self.regional_base
         );
         self.get(&url).await

@@ -152,6 +152,26 @@ fn my_turn(session: &Value, me: Option<i64>) -> Option<bool> {
     active.then_some(true)
 }
 
+/// Skin id the local player selected (`myTeam[me].selectedSkinId`, champion id
+/// times 1000 plus the skin number), chromas included. `None` for the default
+/// look, or for the skin of a champion that is not theirs (left over).
+pub fn selected_skin(session: &Value) -> Option<u32> {
+    let cell = session.get("localPlayerCellId")?.as_i64()?;
+    let me = session
+        .get("myTeam")?
+        .as_array()?
+        .iter()
+        .find(|p| p.get("cellId").and_then(Value::as_i64) == Some(cell))?;
+    let id = |field: &str| {
+        me.get(field)
+            .and_then(Value::as_u64)
+            .and_then(|v| u32::try_from(v).ok())
+            .filter(|v| *v != 0)
+    };
+    let champion = id("championId").or_else(|| id("championPickIntent"))?;
+    id("selectedSkinId").filter(|s| s / 1000 == champion && s % 1000 != 0)
+}
+
 /// Both teams, the timer and nothing else: names and account ids of the
 /// session are never read.
 pub fn derive_draft(session: &Value) -> Draft {
@@ -218,6 +238,8 @@ pub fn derive_draft(session: &Value) -> Draft {
         ally_bans,
         enemy_bans,
         my_turn: my_turn(session, me),
+        // Set by the orchestrator, which knows the chromas.
+        my_skin: None,
         phase: session
             .get("timer")
             .and_then(|t| t.get("phase"))
@@ -310,6 +332,24 @@ mod tests {
             ],
             "actions": []
         })
+    }
+
+    #[test]
+    fn the_selected_skin_is_mine_and_of_my_champion() {
+        let with = |champ: u32, intent: u32, skin: Value| {
+            let mut v = session(champ, intent, "middle", false);
+            v["myTeam"][0]["selectedSkinId"] = json!(99007);
+            v["myTeam"][1]["selectedSkinId"] = skin;
+            selected_skin(&v)
+        };
+        assert_eq!(with(103, 0, json!(103_014)), Some(103_014));
+        assert_eq!(with(0, 103, json!(103_014)), Some(103_014), "hovered");
+        assert_eq!(with(103, 0, json!(103_000)), None, "default look");
+        assert_eq!(with(103, 0, json!(99_007)), None, "previous champion");
+        for odd in [json!(0), json!(-1), json!("x"), Value::Null] {
+            assert_eq!(with(103, 0, odd), None);
+        }
+        assert_eq!(selected_skin(&json!({})), None);
     }
 
     #[test]

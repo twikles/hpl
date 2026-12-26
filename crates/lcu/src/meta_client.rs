@@ -189,8 +189,6 @@ impl MetaClient {
                     ["v1", "studio" | "otps"]
                         | ["v1", "studio", "overview"]
                         | ["v1", "champion", _, "players"]
-                        | ["v1", "modes", _, "tierlist"]
-                        | ["v1", "modes", _, "champion", _]
                         | ["v1", "live", _, "loading"]
                         | ["v1", "damage-mix"]
                         | ["v1", "pros"]

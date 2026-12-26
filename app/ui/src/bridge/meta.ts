@@ -45,9 +45,6 @@ export interface MetaBridge {
   /** Victoires selon les âmes de dragon (`GET /v1/champion/{id}/souls`) ; `games` à 0 = données en
    * cours ; rejette `not_found` sans données ou serveur trop ancien. */
   getChampionSouls(championId: number, role: string | null, tier: string | null, max: string | null): Promise<ChampionSouls>;
-  /** Tier list ARAM ou Flex (`GET /v1/modes/{mode}/tierlist`) ; `role` ne compte qu'en Flex, `matches` à 0 =
-   * collecte en cours. Échantillon : les parties des joueurs suivis par le serveur (la moitié Diamant
-   * et plus), sans filtre de rang. « not_found » sur un serveur antérieur. */
   /** Joueurs d'apex d'un champion, par rang officiel ; « not_found » sur un serveur antérieur. */
   getChampionPlayers(championId: number, limit: number | null): Promise<ChampionPlayers>;
   /** Joueurs d'apex qui jouent surtout un champion. */
