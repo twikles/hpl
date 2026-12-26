@@ -58,7 +58,7 @@ pub const MIN_LANE_SHARE: f64 = 0.15;
 /// `S+`: the first 3 % of a lane's ranked list...
 const S_PLUS_SHARE: f64 = 0.03;
 /// ...with at least this many games, so that a lucky streak never gets it.
-const S_PLUS_MIN_GAMES: u32 = 200;
+const PROVEN_GAMES: u32 = 200;
 
 /// Raises to `S+` the head of each lane of a list already ordered best first,
 /// as [`compute`] returns it. Off-meta entries are never raised.
@@ -68,7 +68,7 @@ pub fn promote_s_plus(entries: &mut [TierEntry]) {
         let len = entries.iter_mut().filter(ranked).count();
         for (i, e) in entries.iter_mut().filter(ranked).enumerate() {
             let head = (i as f64 / len as f64) < S_PLUS_SHARE;
-            if head && e.grade == TierGrade::S && e.games >= S_PLUS_MIN_GAMES {
+            if head && e.grade == TierGrade::S && e.games >= PROVEN_GAMES {
                 e.grade = TierGrade::SPlus;
             }
         }
@@ -237,10 +237,17 @@ pub fn compute_with_off_meta(
             .filter(|e| e.role == role && !e.off_meta)
             .map(|e| (e.score, e.grade))
             .collect();
-        let extra: Vec<TierEntry> = graded(current, previous, off_min, 0.0)
+        let mut extra: Vec<TierEntry> = graded(current, previous, off_min, 0.0)
             .into_iter()
             .filter(|e| e.role == role && !ranked.contains(&(e.champion_id, e.role)))
             .map(|mut e| {
+                // Few games: those missing count as won one time in two, so
+                // that a lucky streak does not pass proven champions.
+                if e.games < PROVEN_GAMES {
+                    let wins =
+                        e.win_rate * f64::from(e.games) + 0.5 * f64::from(PROVEN_GAMES - e.games);
+                    e.score = score(wins.round() as u64, u64::from(PROVEN_GAMES), e.pick_rate);
+                }
                 // The grade of the first ranked pair it would not beat, `D` below all.
                 e.grade = scores
                     .iter()
@@ -250,6 +257,7 @@ pub fn compute_with_off_meta(
                 e
             })
             .collect();
+        extra.sort_by(|a, b| b.score.total_cmp(&a.score));
         out.extend(extra);
     }
     out
@@ -494,6 +502,21 @@ mod tests {
         assert_eq!(flags, [(1, false), (2, false), (3, true)]);
         assert_eq!(all[0].grade, base[0].grade);
         assert_eq!(all[1].grade, base[1].grade);
+    }
+
+    #[test]
+    fn a_lucky_streak_off_meta_never_beats_proven_champions() {
+        let mut picks: Vec<RoleCount> = (1..=20)
+            .map(|i| pick(i, Role::Top, 1000, 530 - 3 * u64::from(i)))
+            .collect();
+        picks.push(pick(90, Role::Top, 12, 11));
+        picks.push(pick(91, Role::Top, 60, 40));
+        let all = compute_with_off_meta(&figures(10_000, picks), None, 100, 10);
+        let best = all[0].score;
+        for e in all.iter().filter(|e| e.off_meta) {
+            assert!(e.score < best, "{e:?}");
+            assert!(e.grade > TierGrade::A, "{e:?}");
+        }
     }
 
     #[test]
