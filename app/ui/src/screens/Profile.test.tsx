@@ -221,7 +221,7 @@ describe("Joueur : bannière haute et lignes de parties", () => {
     expect(games.matches.length).toBeGreaterThan(1);
     await openPlayer(bridge);
     await searchPlayer("Mira Belle#0042");
-    expect(await screen.findByText(/dernières parties · Saisons 2025 et 2026/)).toBeInTheDocument();
+    expect(await screen.findByText(/dernières parties \(Saisons 2025 et 2026\)/)).toBeInTheDocument();
   });
 
   it("donne la durée et le ratio KDA de chaque partie", async () => {

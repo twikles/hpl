@@ -108,7 +108,7 @@ export default function ProfileView({ profile, catalog, source, note, own, tab, 
   const from =
     years.length === 0
       ? games
-      : `${games} · ${years.length === 1 ? t("dash.season", { year: years[0]! }) : t("profile.seasons", { from: years[0]!, to: years.at(-1)! })}`;
+      : years.length === 1 ? games : `${games} (${t("profile.seasons", { from: years[0]!, to: years.at(-1)! })})`;
 
   // La bannière du joueur est la scène elle-même ; le Lens, lui, est une page de lecture.
   useScene(main ? centeredOf(catalog, main.championId, championName(null, main.championId, main.championName)) : null, tab === "lens" ? "veil" : "wide");
