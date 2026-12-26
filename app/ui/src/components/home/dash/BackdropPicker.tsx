@@ -75,19 +75,19 @@ export default function BackdropPicker({ catalog, value, start, closing, onPick,
   const looks = [{ number: 0, name: t("backdrop.base") }, ...(got?.skins ?? [])];
 
   return (
-    <Modal label={t("backdrop.title")} closing={closing} onClose={onClose} initialFocus={search} className="bd">
+    <Modal label={t("backdrop.title")} closing={closing} onClose={onClose} initialFocus={search} className="hbg">
       <header>
         <h2>{t("backdrop.title")}</h2>
-        <button type="button" className="bd-auto" aria-pressed={value === null} onClick={() => onPick(null)}>
+        <button type="button" className="hbg-auto" aria-pressed={value === null} onClick={() => onPick(null)}>
           {t("backdrop.auto")}
         </button>
-        <button type="button" className="bd-close" aria-label={t("backdrop.done")} onClick={onClose}>
+        <button type="button" className="hbg-close" aria-label={t("backdrop.done")} onClick={onClose}>
           <Icon name="close" size={18} />
         </button>
       </header>
-      <div className="bd-body">
-        <div className="bd-side">
-          <label className="bd-search">
+      <div className="hbg-body">
+        <div className="hbg-side">
+          <label className="hbg-search">
             <Icon name="search" size={16} />
             <input ref={search} type="search" value={query} placeholder={t("backdrop.search")} aria-label={t("backdrop.search")} onChange={(e) => setQuery(e.target.value)} />
           </label>
@@ -104,7 +104,7 @@ export default function BackdropPicker({ catalog, value, start, closing, onPick,
           {found.length === 0 && <p role="status">{t("backdrop.none")}</p>}
         </div>
         {champion !== null && (
-          <div className="bd-main">
+          <div className="hbg-main">
             {got?.skins === null && (
               <p role="alert">
                 {t("backdrop.failed")}
@@ -113,7 +113,7 @@ export default function BackdropPicker({ catalog, value, start, closing, onPick,
                 </button>
               </p>
             )}
-            <ul className="bd-skins" key={champion} aria-busy={!got} aria-label={t("backdrop.skins", { name: championName(catalog, champion, "") })}>
+            <ul className="hbg-skins" key={champion} aria-busy={!got} aria-label={t("backdrop.skins", { name: championName(catalog, champion, "") })}>
               {looks.map((s) => {
                 const on = value?.champion === champion && value.skin === s.number;
                 const base = artOf(catalog, { champion, skin: 0 }, "loading") ?? undefined;

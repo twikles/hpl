@@ -1377,6 +1377,7 @@ export const en: Record<keyof typeof fr, string> = {
   "backdrop.none": "No champion found.",
   "backdrop.done": "Done",
   "backdrop.failed": "The skins could not be loaded.",
+  "news.1141.tierlist": "Tier list: display fixed",
   "news.1140.backdrop": "Pick your home background",
   "news.1130.skin": "In champ select, the background shows your skin",
   "news.1130.names": "“Lens” is now “Progress”",
