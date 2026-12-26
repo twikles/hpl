@@ -834,6 +834,7 @@ export const sampleDetails = (over: Partial<ChampionDetails> = {}): ChampionDeta
   secondaryPerks: [],
   itemSlots: [[{ value: 6655, games: 600, winRate: 0.54 }], [{ value: 4645, games: 300, winRate: 0.55 }], [{ value: 3089, games: 100, winRate: 0.6 }]],
   slotGames: [],
+  slotWinRates: [],
   afterCore: [],
   byDuration: [
     { fromMin: 15, games: 100, winRate: 0.48 },

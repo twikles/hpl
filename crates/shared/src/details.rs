@@ -102,6 +102,9 @@ pub struct ChampionDetails {
     /// serveur, comme `after_core`.
     #[serde(default)]
     pub slot_games: Vec<u32>,
+    /// Taux de victoire de ces parties : la moyenne à laquelle comparer un objet.
+    #[serde(default)]
+    pub slot_win_rates: Vec<f64>,
     /// La suite des cores les plus joués, quand assez de parties vont plus loin.
     #[serde(default)]
     pub after_core: Vec<AfterCore>,

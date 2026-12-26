@@ -31,6 +31,10 @@ itemSlots: Array<Array<Rated<number>>>,
  */
 slotGames: Array<number>, 
 /**
+ * Taux de victoire de ces parties : la moyenne à laquelle comparer un objet.
+ */
+slotWinRates: Array<number>, 
+/**
  * La suite des cores les plus joués, quand assez de parties vont plus loin.
  */
 afterCore: Array<AfterCore>, 

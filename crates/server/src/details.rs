@@ -116,7 +116,13 @@ pub fn tables(rows: &[BuildRow]) -> ChampionDetails {
     let places: Vec<RankItems> = (0..SLOTS)
         .map(|place| at_place(&all, place, SLOT_TOP))
         .collect();
+    let won_at = |place: usize| {
+        let there = rows.iter().filter(|r| r.core_items.len() > place);
+        let (games, wins) = there.fold((0u32, 0u32), |(g, w), r| (g + 1, w + u32::from(r.win)));
+        f64::from(wins) / f64::from(games.max(1))
+    };
     ChampionDetails {
+        slot_win_rates: (0..SLOTS).map(won_at).collect(),
         slot_games: places.iter().map(|p| p.games).collect(),
         item_slots: places.into_iter().map(|p| p.items).collect(),
         after_core: after_core(&all),
@@ -226,6 +232,14 @@ mod tests {
         rows.extend(vec![row(true, &[10, 20, 31, 30], 3020, 30); 29]);
         let t = tables(&rows);
         assert_eq!(t.slot_games, [109, 109, 109, 59, 20, 20]);
+        let won: Vec<_> = t
+            .slot_win_rates
+            .iter()
+            .map(|r| (r * 109.0).round())
+            .collect();
+        // 10 of the 109 are lost; all of the 59 that go on but those 10.
+        assert_eq!((won[0], won[4]), (99.0, 109.0));
+        assert!((t.slot_win_rates[3] - 49.0 / 59.0).abs() < 1e-9);
         assert_eq!(t.after_core.len(), 1);
         let after = &t.after_core[0];
         assert_eq!(after.core, [10, 20, 30]);

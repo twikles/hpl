@@ -216,6 +216,7 @@ const demoDetails = () => {
     itemQuints: sets(5),
     itemSlots: REACHED.map((games, slot) => rated(items.map((_, i) => items[(i + slot * 2) % items.length]!), GAMES.map((g) => Math.round((g * games) / 2000)), RATES)),
     slotGames: REACHED,
+    slotWinRates: [0.531, 0.535, 0.544, 0.548, 0.546, 0.54],
     // Les deux premiers cores ont leur suite, le troisième celle du champion.
     afterCore: [
       { core: [6655, 4645, 3089], ranks: [ranked(320, [3157, 3135, 3165, 3102]), ranked(140, [3135, 3165, 3157]), ranked(34, [3165])] },

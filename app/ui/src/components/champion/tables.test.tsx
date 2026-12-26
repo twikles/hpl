@@ -28,4 +28,16 @@ describe("parts et couleurs des tableaux de la fiche", () => {
     // 50 sur 427 : le seuil de 2 % de toutes les parties le cachait.
     expect(screen.getByRole("group", { name: "Ensembles d'objets" }).parentElement).toHaveTextContent(/11,7\s%/);
   });
+
+  it("un ensemble se compare à la moyenne des parties au même nombre d'objets, pas à 50 %", () => {
+    const itemTriples = [row([1, 2, 3], 300, 0.532), row([1, 2, 4], 300, 0.56)];
+    const details = { games: 1000, itemPairs: [], itemTriples, itemSlots: [[], [], []], slotGames: [900, 900, 900] };
+    const { rerender } = render(<Objects details={sampleDetails({ ...details, slotWinRates: [0.5, 0.52, 0.547] })} catalog={null} />);
+    expect(screen.getByText(/53,2/)).toHaveClass("down");
+    expect(screen.getByText(/56,0/)).toHaveClass("up");
+    // Un ancien serveur ne donne pas la moyenne : pas de couleur.
+    rerender(<Objects details={sampleDetails(details)} catalog={null} />);
+    expect(screen.getByText(/53,2/)).not.toHaveClass("down");
+    expect(screen.getByText(/53,2/)).not.toHaveClass("up");
+  });
 });
