@@ -287,8 +287,8 @@
 .bp-levels .r { background: var(--v2); color: var(--k-on-acc); }
 .bp-levels :is(.first, .r) small { color: inherit; }
 .bp-group h3 { margin: 0 0 9px; color: var(--k-muted); font-size: 13px; font-weight: 500; }
-.bp-items { display: flex; align-items: center; gap: 7px; min-height: 48px; }
-.bp .it { position: relative; display: block; width: 42px; height: 42px; border-radius: 9px; background: var(--k-panel2); }
+.bp-items { display: flex; align-items: center; gap: 7px; min-height: 36px; }
+.bp .it { position: relative; display: block; width: 30px; height: 30px; border-radius: 9px; background: var(--k-panel2); }
 .bp .it img { width: 100%; height: 100%; border-radius: inherit; }
 .bp .key-cap kbd { position: absolute; right: -4px; bottom: -6px; min-width: 19px; padding: 1px 4px; border: 0; border-radius: 5px; background: var(--k-text); color: var(--k-bg); font: 700 11.5px/1.35 var(--ui); text-align: center; }
 .bp-swap { display: grid; place-items: center; width: 30px; height: 30px; border: 0; border-radius: 8px; background: none; color: var(--k-text2); }
@@ -357,7 +357,7 @@
   .bp-tabs button { padding: 0 7px; font-size: 13px; }
   .bp-tabs i { inset-inline: 7px; }
   .bp > header { gap: 8px; padding-right: 14px; }
-  .bp .it { width: 36px; height: 36px; }
+  .bp .it { width: 28px; height: 28px; }
   .bp .key { width: 44px; height: 44px; }
   .bp-levels { gap: 2px; }
   .bp-levels li { font-size: 13px; }
