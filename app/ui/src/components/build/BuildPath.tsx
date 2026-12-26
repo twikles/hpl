@@ -108,7 +108,8 @@ export default function BuildPath({ stats, details, catalog, single = false }: P
       </Step>
       {late.length > 0 && (
         <>
-          <Arrow />
+          {/* La même fin pour toutes les suites : une accolade les réunit, une flèche n'en viserait qu'une. */}
+          {suites.length > 1 ? <span className="path-join" aria-hidden="true" /> : <Arrow />}
           <Step label={t("path.late")} className="is-late">
             {late.map(({ id, winRate, games }) => (
               <ItemIcon key={id} id={id} catalog={catalog} note={`${pct(winRate)} · ${t("champpage.games", { n: count(games) })}`} />

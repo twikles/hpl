@@ -191,15 +191,14 @@ pub fn add_late_items(
     stats: &ChampionStats,
     details: &ChampionDetails,
 ) {
-    let games = f64::from(details.games);
     let mut taken = stats.core_items.value.clone();
     view.late.clear();
     for slot in [3, 4] {
-        let choice = details
-            .item_slots
-            .get(slot)
-            .into_iter()
-            .flatten()
+        let bought = details.item_slots.get(slot).map_or(&[][..], Vec::as_slice);
+        // Few games last long enough: the share is among those that got there.
+        let games: f64 = bought.iter().map(|r| f64::from(r.games)).sum();
+        let choice = bought
+            .iter()
             .filter(|r| r.games >= THIN_GAMES && f64::from(r.games) >= games * RARE_SHARE)
             .filter(|r| !taken.contains(&r.value))
             .find_map(|r| item(data, r.value));
@@ -451,6 +450,17 @@ mod panel_tests {
         assert_eq!(ids(&view.late), [7, 13]);
         let without = overlay_state(&game(), &data(), Some(&stats()));
         assert!(without.late.is_empty());
+    }
+
+    #[test]
+    fn late_items_count_among_the_games_that_got_there() {
+        let (data, stats) = (data(), stats());
+        let mut tables = details();
+        // One game in ten reaches a fourth item.
+        tables.games = 10_000;
+        let mut view = overlay_state(&game(), &data, Some(&stats));
+        add_late_items(&mut view, &data, &stats, &tables);
+        assert_eq!(ids(&view.late), [7, 13]);
     }
 
     #[test]

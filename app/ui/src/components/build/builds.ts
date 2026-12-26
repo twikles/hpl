@@ -65,16 +65,19 @@ export interface LateItem {
 
 /**
  * Objets au choix après le core : les plus achetés en 4e ou 5e, chacun une seule fois,
- * sans ceux déjà pris ni les échantillons trop petits.
+ * sans ceux déjà pris ni les échantillons trop petits. La part se mesure sur les parties
+ * arrivées à ce rang : peu durent assez, rapportée à toutes elle écartait presque tout.
  */
 export function lateItems(details: ChampionDetails | null, taken: readonly number[]): LateItem[] {
   const seen = new Map<number, LateItem>();
-  for (const slot of [3, 4])
-    for (const { value, games, winRate } of enough(details?.itemSlots[slot] ?? [], details?.games ?? 0)) {
+  for (const slot of [3, 4]) {
+    const bought = details?.itemSlots[slot] ?? [];
+    for (const { value, games, winRate } of enough(bought, bought.reduce((sum, r) => sum + r.games, 0))) {
       if (taken.includes(value)) continue;
       const known = seen.get(value);
       const total = games + (known?.games ?? 0);
       seen.set(value, { id: value, games: total, winRate: (winRate * games + (known ? known.winRate * known.games : 0)) / total });
     }
+  }
   return [...seen.values()].sort((a, b) => b.games - a.games).slice(0, LATE);
 }

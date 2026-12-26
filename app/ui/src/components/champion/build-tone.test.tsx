@@ -68,4 +68,17 @@ describe("4e et 5e objets", () => {
     render(<BuildSection stats={s} catalog={null} details={sampleDetails({ games: 100, itemSlots: slots })} />);
     expect(within(screen.getByRole("group", { name: "4e et 5e" })).getAllByRole("button")).toHaveLength(2);
   });
+
+  it("se comptent sur les parties arrivées à ce rang ; une accolade les rattache à toutes les suites", () => {
+    const row = (value: number, games: number) => ({ value, games, winRate: 0.5 });
+    // Une partie sur dix atteint le 4e objet ; 3157 est déjà dans la 2e suite.
+    const itemSlots = [[], [], [], [row(3157, 279), row(3026, 207), row(3033, 160), row(3072, 150), row(3036, 9)], []];
+    const s = { ...stats(0.56, 400), coreVariants: [[6655, 4645, 3089], [6655, 3157, 3089]].map((value) => ({ value, games: 400, winRate: 0.5 })) };
+    const { rerender } = render(<BuildSection stats={s} catalog={null} details={sampleDetails({ games: 10326, itemSlots })} />);
+    expect(within(screen.getByRole("group", { name: "4e et 5e" })).getAllByRole("button")).toHaveLength(3);
+    expect(document.querySelectorAll(".path-join")).toHaveLength(1);
+    // Une seule suite : la flèche suffit.
+    rerender(<BuildSection stats={{ ...s, coreVariants: [] }} catalog={null} details={sampleDetails({ games: 10326, itemSlots })} />);
+    expect(document.querySelector(".path-join")).toBeNull();
+  });
 });
