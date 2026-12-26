@@ -1382,6 +1382,7 @@ export const en: Record<keyof typeof fr, string> = {
   "backdrop.none": "No champion found.",
   "backdrop.done": "Done",
   "backdrop.failed": "The skins could not be loaded.",
+  "news.1190.items": "Overlay: pick your items",
   "news.1180.role": "Home: your season in every role",
   "news.1180.lane": "In game: your real role",
   "news.1180.search": "History: search for a champion",

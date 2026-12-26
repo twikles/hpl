@@ -1402,6 +1402,7 @@ export const fr = {
   "backdrop.none": "Aucun champion trouvé.",
   "backdrop.done": "Terminé",
   "backdrop.failed": "Les skins n'ont pas pu être chargés.",
+  "news.1190.items": "Overlay : choisis tes objets",
   "news.1180.role": "Accueil : ta saison à chaque rôle",
   "news.1180.lane": "En partie : ton vrai rôle",
   "news.1180.search": "Historique : cherche un champion",
