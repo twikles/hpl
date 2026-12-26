@@ -2,11 +2,10 @@ import { act, cleanup, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import App from "../App";
-import { TeamsPhases } from "../scene/Draft";
 import { BridgeContext } from "../bridge";
-import { sampleDetails, sampleDraft, sampleLabels, sampleSettings, sampleState, sampleStats, sampleTierlist, tierEntry } from "../fixtures";
+import { sampleDraft, sampleLabels, sampleSettings, sampleState, sampleStats, sampleTierlist, tierEntry } from "../fixtures";
 import type { AppState } from "../generated/AppState";
-import { fakeBridge, type FakeBridge, settingsPage, buildTab } from "../testing";
+import { fakeBridge, type FakeBridge, settingsPage } from "../testing";
 
 function renderApp(state: AppState | null, settings = sampleSettings(), initialTab: "selection" | "settings" = "selection") {
   const bridge = fakeBridge(state, settings);
@@ -109,20 +108,7 @@ describe("Sélection", () => {
     // La rune clé est lue puis écrite à côté de son image ; l'objet n'est que lu.
     expect(screen.getAllByText("Inconnu").filter((e) => !e.closest("[aria-hidden]"))).not.toHaveLength(0);
     expect(screen.getByRole("button", { name: "Inconnu" })).toBeInTheDocument();
-    await buildTab("Runes");
-    expect(screen.getByText("Inconnu")).toBeInTheDocument();
     expect(document.body).not.toHaveTextContent(/#(8112|6655)/);
-  });
-
-  it("shows shard names from the core's labels, a generic one otherwise", async () => {
-    const labels = sampleLabels();
-    delete labels.runeNames[5001];
-    renderApp(sampleState({ labels }));
-    await buildTab("Runes");
-    expect(screen.getByText("Vitesse d'attaque")).toBeInTheDocument();
-    expect(screen.getByText("Force adaptative")).toBeInTheDocument();
-    expect(screen.getByText("Inconnu")).toBeInTheDocument();
-    expect(document.body).not.toHaveTextContent("#5001");
   });
 
   it("flags previous-patch and low-data stats", () => {
@@ -227,17 +213,6 @@ describe("Sélection : équipes et estimation", () => {
     expect(side("Équipe adverse")).not.toHaveTextContent("%");
   });
 
-  it("début, milieu, fin : l'équipe devant, ou la raison quand les données manquent", async () => {
-    const a = { early: 0.5, mid: 0.52, late: 0.5 };
-    const { unmount } = render(<TeamsPhases mine={a} theirs={{ early: 0.53, mid: 0.5, late: 0.502 }} />);
-    expect(screen.getAllByRole("definition").map((d) => d.textContent)).toEqual(["Équipe adverse", "Ton équipe", "Égal"]);
-    unmount();
-    renderDraft(inDraft());
-    await screen.findByRole("list", { name: "Ton équipe" });
-    await buildTab("Équipes");
-    expect(screen.getByText("Il faut 3 champions choisis par équipe pour comparer", { selector: ".ph-none" })).toBeInTheDocument();
-  });
-
   it("pendant le choix : la moyenne de chaque équipe en tête de colonne, rien d'autre", async () => {
     renderDraft(inDraft({ selection: null, stats: null, labels: null, draft: sampleDraft({ phase: "BAN_PICK" }) }));
     for (const name of ["Ton équipe", "Équipe adverse"])
@@ -296,7 +271,7 @@ describe("Sélection : builds, sorts et objets", () => {
 
   it("serveur sans builds : pas de liste à une ligne, le build qui sera importé", async () => {
     renderDraft(inDraft());
-    await screen.findByRole("tab", { name: "Build" });
+    await screen.findByRole("region", { name: "Champion" });
     expect(screen.queryByRole("list", { name: "Builds" })).not.toBeInTheDocument();
     expect(document.querySelector(".bp-page .key")).toHaveTextContent("Électrocution");
     expect(within(screen.getByRole("group", { name: "Core" })).getAllByRole("button")[0]).toHaveAccessibleName("Compagnon de Luden");
@@ -318,26 +293,13 @@ describe("Sélection : builds, sorts et objets", () => {
     expect(bridge.setSettings).toHaveBeenLastCalledWith(sampleSettings({ flashKey: "D" }));
     expect(bridge.importNow).not.toHaveBeenCalled();
   });
-
-  it("objets hors build principal avec leur fréquence, hors build principal", async () => {
-    renderDraft(inDraft(), (b) =>
-      b.getChampionDetails.mockResolvedValue(
-        sampleDetails({ games: 1000, itemSlots: [[{ value: 6655, games: 600, winRate: 0.5 }], [{ value: 3157, games: 250, winRate: 0.5 }], [{ value: 3157, games: 50, winRate: 0.5 }]] }),
-      ),
-    );
-    await buildTab("Objets");
-    const list = await screen.findByRole("list", { name: "Objets" });
-    const rows = within(list).getAllByRole("listitem");
-    expect(rows).toHaveLength(1);
-    expect(rows[0]).toHaveTextContent(/30\s%/);
-  });
 });
 
 describe("Sélection : places réservées et serveur absent", () => {
   it("sans données, les équipes restent et l'erreur prend la place du build", async () => {
     renderDraft(inDraft({ stats: null, statsError: "unreachable" }), (b) => b.getTierlist.mockResolvedValue(sampleTierlist({ entries: [] })));
     expect((await screen.findByRole("list", { name: "Ton équipe" })).closest("section")).toHaveTextContent("Il faut 3 champions choisis par équipe pour comparer");
-    expect(within(screen.getByRole("tabpanel", { name: "Build" })).getByRole("alert")).toHaveTextContent("Serveur injoignable");
+    expect(within(screen.getByRole("region", { name: "Champion" })).getByRole("alert")).toHaveTextContent("Serveur injoignable");
   });
 
   it("le dernier build connu est signalé", async () => {

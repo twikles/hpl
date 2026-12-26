@@ -137,17 +137,6 @@
 .postgame .pg-gold { color: var(--k-text2); }
 
 /* ==== Duel, sous le champion ==== */
-.bp .sx-counters h3 { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
-.bp .sx-counters { padding: 0; border: 0; }
-.versus-art { position: relative; display: grid; grid-template-columns: 1fr 1fr; height: 190px; overflow: hidden; border-radius: var(--facet); }
-.versus-art > img { width: calc(100% + 40px); height: 190px; object-fit: cover; object-position: 50% 18%; clip-path: polygon(0 0, 100% 0, calc(100% - 80px) 100%, 0 100%); }
-.versus-art > img + img { justify-self: end; clip-path: polygon(80px 0, 100% 0, 100% 100%, 0 100%); }
-.versus-art::after { content: ""; position: absolute; inset: 0; background: radial-gradient(closest-side, oklch(0.13 0.02 var(--hue) / 0.88) 20%, transparent) 50% 50% / 420px 230px no-repeat, linear-gradient(0deg, oklch(0.13 0.02 var(--hue) / 0.8), transparent 38%); }
-.versus-art p { position: absolute; z-index: 1; inset: 0; display: grid; place-content: center; justify-items: center; margin: 0; }
-.versus-art strong { font-size: 54px; font-weight: 780; font-stretch: 90%; line-height: 1.1; }
-.versus-art small { color: var(--k-text2); font-size: 14px; }
-.versus-art b { position: absolute; z-index: 1; left: 18px; bottom: 12px; font-size: 18px; }
-.versus-art b + b { left: auto; right: 22px; }
 
 /* ==== Duo ==== */
 .tl > .tl-bar, .tl > * > .tl-bar { display: flex; align-items: center; gap: 10px; margin-bottom: 14px; }

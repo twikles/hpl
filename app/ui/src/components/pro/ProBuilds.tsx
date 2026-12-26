@@ -27,8 +27,6 @@ interface Props {
   championId: number;
   role: Role | null;
   catalog: Catalog | null;
-  /** Colonne étroite de la sélection : deux étages par partie. */
-  compact?: boolean;
 }
 
 function Icon({ src }: { src: string | undefined }) {
@@ -46,25 +44,15 @@ function age(ms: number): string {
 const ratio = numberFormat({ minimumFractionDigits: 1, maximumFractionDigits: 1 });
 /** Cases d'un inventaire, bibelot à part. */
 const SLOTS = 6;
-/** À partir de ce prix, un objet est tenu pour fini. */
-const FINISHED_GOLD = 2000;
-
-/** Les deux objets qui disent le mieux le build : les premiers finis, sinon les premiers. */
-function mainItems(items: readonly number[], catalog: Catalog | null): number[] {
-  const finished = items.filter((id) => (catalog?.itemGold?.[id] ?? 0) >= FINISHED_GOLD);
-  return (finished.length >= 2 ? finished : items).slice(0, 2);
-}
-
 interface RowProps {
   game: ProBuild;
   catalog: Catalog | null;
-  compact: boolean;
   open: boolean;
   onToggle(): void;
 }
 
 /** Une partie : la ligne se déplie sur la page de runes et l'inventaire. */
-function Row({ game, catalog, compact, open, onToggle }: RowProps) {
+function Row({ game, catalog, open, onToggle }: RowProps) {
   const id = useId();
   const keystone = game.perkIds[0] ?? 0;
   const item = (i: number) => nameOr(catalog?.itemNames, i);
@@ -126,77 +114,45 @@ function Row({ game, catalog, compact, open, onToggle }: RowProps) {
   return (
     <li className={`pb-row ${game.win ? "win" : "loss"}${open ? " open" : ""}`}>
       <button type="button" className="pb-line" aria-expanded={open} aria-controls={open ? id : undefined} onClick={onToggle}>
-        {compact ? (
-          <>
-            <span className="pb-player">
-              <span className="pb-face">
-                <span className="pb-avatar" aria-hidden="true">{initials(game.player)}</span>
-                {mark}
-              </span>
-              {name}
-              {when}
-              <span className="sr-only">{about}</span>
-              <span className="sr-only">{`KDA ${score}${versus ? ` · ${versus}` : ""}`}</span>
-              {said}
-            </span>
-            {runes}
-            <span className="pb-items" aria-hidden="true">
-              {mainItems(game.items, catalog).map((i, n) => (
-                <Icon key={n} src={catalog?.itemIcons[i]} />
-              ))}
-            </span>
-          </>
-        ) : (
-          <>
-            <span className="pb-when">
-              <span>
-                {mark}
-                {duration(game.durationS)}
-              </span>
-              {when}
-            </span>
-            <span className="pb-where" aria-hidden="true">
-              <span>{game.region.toUpperCase()}</span>
-              <span>{game.patch}</span>
-            </span>
-            <span className="pb-player">
-              <span className="pb-avatar" aria-hidden="true">{initials(game.player)}</span>
-              {name}
-              <small aria-hidden="true">{game.team}</small>
-              <span className="sr-only">{about}</span>
-              {said}
-            </span>
-            {spells}
-            {runes}
-            <span className="pb-items" aria-hidden="true">
-              {game.items.map((i, n) => (
-                <Icon key={n} src={catalog?.itemIcons[i]} />
-              ))}
-              {Array.from({ length: Math.max(0, SLOTS - game.items.length) }, (_, n) => (
-                <span key={n} className="pro-icon" />
-              ))}
-              <Icon src={game.trinket === null ? undefined : catalog?.itemIcons[game.trinket]} />
-            </span>
-            {champion}
-            <span className="pb-kda">
-              <span className="sr-only">KDA </span>
-              <strong>{score}</strong>
-              <small>{kda}</small>
-            </span>
-            <span className="pb-chev" aria-hidden="true" />
-          </>
-        )}
+        <span className="pb-when">
+          <span>
+            {mark}
+            {duration(game.durationS)}
+          </span>
+          {when}
+        </span>
+        <span className="pb-where" aria-hidden="true">
+          <span>{game.region.toUpperCase()}</span>
+          <span>{game.patch}</span>
+        </span>
+        <span className="pb-player">
+          <span className="pb-avatar" aria-hidden="true">{initials(game.player)}</span>
+          {name}
+          <small aria-hidden="true">{game.team}</small>
+          <span className="sr-only">{about}</span>
+          {said}
+        </span>
+        {spells}
+        {runes}
+        <span className="pb-items" aria-hidden="true">
+          {game.items.map((i, n) => (
+            <Icon key={n} src={catalog?.itemIcons[i]} />
+          ))}
+          {Array.from({ length: Math.max(0, SLOTS - game.items.length) }, (_, n) => (
+            <span key={n} className="pro-icon" />
+          ))}
+          <Icon src={game.trinket === null ? undefined : catalog?.itemIcons[game.trinket]} />
+        </span>
+        {champion}
+        <span className="pb-kda">
+          <span className="sr-only">KDA </span>
+          <strong>{score}</strong>
+          <small>{kda}</small>
+        </span>
+        <span className="pb-chev" aria-hidden="true" />
       </button>
       {open && (
         <div className="pb-detail" id={id}>
-          {compact && (
-            <p className="pb-facts">
-              <strong>{score}</strong>
-              <span>{kda}</span>
-              <span>{duration(game.durationS)}</span>
-              {champion}
-            </p>
-          )}
           <div className="pb-page" role="group" aria-label={t("runes.title")}>
             {[game.perkIds.slice(0, 4), game.perkIds.slice(4), game.shardIds].map((set, i) => (
               <span className="pb-set" key={i}>
@@ -206,7 +162,6 @@ function Row({ game, catalog, compact, open, onToggle }: RowProps) {
               </span>
             ))}
           </div>
-          {compact && spells}
           {/* Inventaire de fin de partie : pas de chevrons, ce n'est pas l'ordre d'achat. */}
           <div className="pb-loot" role="group" aria-label={t("uxmeta.proInventory")}>
             {[...game.items, ...(game.trinket === null ? [] : [game.trinket])].map((i, n) => (
@@ -254,7 +209,7 @@ function Source({ source }: { source: ProSource }) {
 }
 
 /** Parties récentes des joueurs pros sur un champion, avec la source de la liste. */
-export default function ProBuilds({ championId, role, catalog, compact = false }: Props) {
+export default function ProBuilds({ championId, role, catalog }: Props) {
   const bridge = useBridge();
   const [region, setRegion] = useState<Region | null>(null);
   const [open, setOpen] = useState<string | null>(null);
@@ -278,21 +233,19 @@ export default function ProBuilds({ championId, role, catalog, compact = false }
 
   const old = load.status === "failed" && load.err === "not_found";
   return (
-    <section className={compact ? "pro compact" : "pro"} aria-label={t("pro.title")}>
+    <section className="pro" aria-label={t("pro.title")}>
       <div className="pro-head">
         <div className="pb-title">
           <h3>{t("pro.title")}</h3>
           {load.status === "ready" && load.data.games.length > 0 && <Source source={load.data.source} />}
         </div>
-        {!compact && (
-          <div className="pro-regions" role="group" aria-label={t("pro.region")}>
-            {REGIONS.map((r) => (
-              <button key={r.label} type="button" aria-pressed={region === r.value} onClick={() => setRegion(r.value)}>
-                {r.label}
-              </button>
-            ))}
-          </div>
-        )}
+        <div className="pro-regions" role="group" aria-label={t("pro.region")}>
+          {REGIONS.map((r) => (
+            <button key={r.label} type="button" aria-pressed={region === r.value} onClick={() => setRegion(r.value)}>
+              {r.label}
+            </button>
+          ))}
+        </div>
       </div>
       {load.status === "loading" && (
         <div className="pro-loading" role="status" aria-label={t("pro.loading")}>
@@ -320,11 +273,10 @@ export default function ProBuilds({ championId, role, catalog, compact = false }
               {t("pro.none")}
             </p>
           ) : (
-            // Défile dans la sélection : atteignable au clavier.
-            <ul className="pro-list" aria-label={t("pro.list")} tabIndex={compact ? 0 : undefined}>
+            <ul className="pro-list" aria-label={t("pro.list")}>
               {load.data.games.map((g, i) => {
                 const key = `${g.player}-${g.playedAtMs}-${i}`;
-                return <Row key={key} game={g} catalog={catalog} compact={compact} open={open === key} onToggle={() => setOpen(open === key ? null : key)} />;
+                return <Row key={key} game={g} catalog={catalog} open={open === key} onToggle={() => setOpen(open === key ? null : key)} />;
               })}
             </ul>
           )}

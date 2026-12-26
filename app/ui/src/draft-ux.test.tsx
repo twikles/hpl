@@ -7,7 +7,7 @@ import Settings from "./screens/Settings";
 import { BridgeContext } from "./bridge";
 import { sampleCatalog, sampleDraft, sampleProfile, sampleSettings, sampleState, sampleTierlist, tierEntry } from "./fixtures";
 import type { AppState } from "./generated/AppState";
-import { fakeBridge, type FakeBridge, buildTab } from "./testing";
+import { fakeBridge, type FakeBridge } from "./testing";
 import css from "./theme-source";
 
 const mid = (id: number, winRate: number, pickRate: number, games = 900) => tierEntry(id, "mid", { winRate, pickRate, games, score: winRate });
@@ -117,14 +117,6 @@ describe("lisibilité", () => {
 
   it("les pourcentages ne se chevauchent pas", () => {
     expect(css).not.toMatch(/\.sx-[^{\n]*\{[^}\n]*font-size: max\(9px/);
-  });
-
-  it("les fragments ont leur icône", async () => {
-    show(sampleState({ draft: sampleDraft() }));
-    await screen.findByRole("tab", { name: "Runes" });
-    await buildTab("Runes");
-    await screen.findByText("Fragments");
-    expect(document.querySelectorAll(".sx-shards .on img")).toHaveLength(3);
   });
 });
 

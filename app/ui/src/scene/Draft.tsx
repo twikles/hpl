@@ -1,4 +1,3 @@
-import { tip } from "../ui/Tips";
 import type { CSSProperties, ReactNode } from "react";
 import { pct, ROLE_LABEL } from "../format";
 import type { Catalog } from "../generated/Catalog";
@@ -10,7 +9,7 @@ import { championName } from "../profile-format";
 import Art from "../components/home/dash/Art";
 import { centeredOf } from "../components/home/dash/dash-data";
 import Info from "../components/page/Info";
-import { entryOf, teamWinRate, type Phases } from "../components/selection/estimate";
+import { entryOf, teamWinRate } from "../components/selection/estimate";
 import { Bans } from "../components/selection/Teams";
 import DamageMix, { type Mixes } from "./DamageMix";
 import RoleIcon from "../components/tierlist/RoleIcon";
@@ -20,15 +19,14 @@ interface ColumnProps {
   side: "mine" | "theirs";
   catalog: Catalog | null;
   entries: TierEntry[];
-  /** Adversaire du duel, et de quoi en changer d'un clic. */
+  /** Adversaire de voie. */
   versus?: number | null;
-  onVersus?(championId: number): void;
   /** Types de dégâts des champions ; rien sans eux. */
   mixes?: Mixes | null;
 }
 
 /** Une équipe : cinq bandes illustrées, de haut en bas, comme dans le client. */
-export function TeamColumn({ draft, side, catalog, entries, versus, onVersus, mixes }: ColumnProps) {
+export function TeamColumn({ draft, side, catalog, entries, versus, mixes }: ColumnProps) {
   const picks = side === "mine" ? draft.allies : draft.enemies;
   const rate = teamWinRate(picks, entries);
   const mine = teamWinRate(draft.allies, entries);
@@ -49,7 +47,7 @@ export function TeamColumn({ draft, side, catalog, entries, versus, onVersus, mi
       {mixes && <DamageMix picks={picks} mixes={mixes} />}
       <ul aria-label={t(label)}>
         {picks.map((p, i) => (
-          <Seat key={i} pick={p} index={i} turn={p.me && draft.myTurn === true} catalog={catalog} entries={entries} versus={p.championId !== 0 && p.championId === versus} onVersus={onVersus} />
+          <Seat key={i} pick={p} index={i} turn={p.me && draft.myTurn === true} catalog={catalog} entries={entries} versus={p.championId !== 0 && p.championId === versus} />
         ))}
       </ul>
       <Bans ids={side === "mine" ? draft.allyBans : draft.enemyBans} label={side === "mine" ? "draft.bansMine" : "draft.bansTheirs"} cls={side} catalog={catalog} />
@@ -57,7 +55,7 @@ export function TeamColumn({ draft, side, catalog, entries, versus, onVersus, mi
   );
 }
 
-function Seat({ pick: p, index, turn, catalog, entries, versus, onVersus }: { pick: DraftPick; index: number; turn: boolean; catalog: Catalog | null; entries: TierEntry[]; versus: boolean; onVersus?(championId: number): void }) {
+function Seat({ pick: p, index, turn, catalog, entries, versus }: { pick: DraftPick; index: number; turn: boolean; catalog: Catalog | null; entries: TierEntry[]; versus: boolean }) {
   const entry = p.championId ? entryOf(p, entries) : undefined;
   const cls = [p.me && "me", p.hovering && "hovering", p.championId === 0 && "blank", turn && "turn", versus && "versus"].filter(Boolean).join(" ");
   return (
@@ -80,37 +78,7 @@ function Seat({ pick: p, index, turn, catalog, entries, versus, onVersus }: { pi
           {entry.grade}
         </b>
       )}
-      {onVersus && p.championId !== 0 && (
-        <button type="button" className="dr-hit" aria-pressed={versus} aria-label={`${t("draft.vs")} ${championName(catalog, p.championId, "")}`} onClick={() => onVersus(p.championId)} />
-      )}
     </li>
-  );
-}
-
-const PHASES = [
-  { key: "early", label: "draft.early" },
-  { key: "mid", label: "draft.midGame" },
-  { key: "late", label: "draft.late" },
-] as const satisfies readonly { key: keyof Phases; label: TKey }[];
-/** Sous un demi-point d'écart, aucune équipe n'est devant. */
-const EVEN = 0.005;
-
-/** Début, milieu et fin de partie : l'équipe devant à chaque moment. */
-export function TeamsPhases({ mine, theirs }: { mine: Phases | null; theirs: Phases | null }) {
-  if (!mine || !theirs) return <p className="ph-none">{t("draft.estimateNone")}</p>;
-  return (
-    <dl className="ph" aria-label={t("draft.phases")}>
-      {PHASES.map(({ key, label }) => {
-        const gap = mine[key] - theirs[key];
-        const side = Math.abs(gap) < EVEN ? null : gap > 0 ? "mine" : "theirs";
-        return (
-          <div key={key} className={side ?? undefined} {...tip(t("draft.phaseNote", { mine: pct(mine[key]), theirs: pct(theirs[key]) }))}>
-            <dt>{t(label)}</dt>
-            <dd>{t(side === "mine" ? "draft.mine" : side === "theirs" ? "draft.theirs" : "draft.even")}</dd>
-          </div>
-        );
-      })}
-    </dl>
   );
 }
 

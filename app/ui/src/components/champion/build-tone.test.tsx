@@ -44,7 +44,6 @@ const column = (one: ReturnType<typeof stats>) => {
       onSwap={() => {}}
       onChoose={() => {}}
       empty={null}
-      views={{}}
     />,
   );
 };

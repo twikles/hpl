@@ -21,17 +21,16 @@ describe("relances automatiques", () => {
     expect(result.current.status).toBe("error");
   });
 
-  it("profils de la sélection sous limite de débit : de plus en plus espacés", async () => {
+  it("tier list de la sélection sous limite de débit : de plus en plus espacés", async () => {
     vi.useFakeTimers();
     const bridge = fakeBridge(null);
-    bridge.getChampionDetails.mockRejectedValue("rate_limited");
-    bridge.getChampionAverages.mockRejectedValue("rate_limited");
+    bridge.getTierlist.mockRejectedValue("rate_limited");
     const draft = sampleDraft({ enemies: [] });
     renderHook(() => useDraftData(draft, "DIAMOND", null), {
       wrapper: ({ children }: { children: ReactNode }) => <BridgeContext.Provider value={bridge}>{children}</BridgeContext.Provider>,
     });
     for (let s = 0; s < 120; s++) await act(() => vi.advanceTimersByTimeAsync(1000));
-    // 2 champions à voie connue : à 0, 5, 20, 50 et 110 s.
-    expect(bridge.getChampionDetails.mock.calls.length).toBe(10);
+    // À 0, 5, 20, 50 et 110 s.
+    expect(bridge.getTierlist.mock.calls.length).toBe(5);
   });
 });

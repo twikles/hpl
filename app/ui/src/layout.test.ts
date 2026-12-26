@@ -134,7 +134,7 @@ describe("dropdowns above the content that follows", () => {
   });
 
   it("lets no fade-in of a whole block keep a stacking context once it has played", () => {
-    for (const block of [".page.selection > *", ".sx-center", ".col-wards", ".body > main > .st-layout", ".body > main > .dash-top ~ *"]) {
+    for (const block of [".page.selection > *", ".col-wards", ".body > main > .st-layout", ".body > main > .dash-top ~ *"]) {
       expect(rules(block), block).toMatch(/animation: (fade-in|rise) [^;]*backwards;/);
     }
   });
@@ -153,10 +153,6 @@ describe("sélection des champions : repère 1920x1032", () => {
     expect(rules(".sx-ban")).toContain(`width: ${d(40)}`);
     expect(rules(".sx-bans")).toContain(`gap: ${d(5)}`);
     expect(rules(".sx-search")).toContain(`width: ${d(320)}`);
-  });
-
-  it("aux petites tailles : cibles d'au moins 24 px et texte d'au moins 10 px", () => {
-    expect(rules(".sx-vs .sel-button")).toContain("min-width: 24px");
   });
 });
 

@@ -1,4 +1,3 @@
-import Facts from "../../ui/Facts";
 import { useEffect, useState } from "react";
 import { useBridge } from "../../bridge";
 import { count, pct, toned } from "../../format";
@@ -14,8 +13,6 @@ import type { TierEntry } from "../../generated/TierEntry";
 import { t, type TKey } from "../../i18n";
 import { championName } from "../../profile-format";
 import { isTransient, useRetry } from "../../retry";
-import Art from "../home/dash/Art";
-import { centeredOf } from "../home/dash/dash-data";
 import PickCard from "./PickCard";
 import { entryOf } from "./estimate";
 
@@ -40,8 +37,6 @@ interface Props {
   max: Tier | null;
   /** Champions des parties récentes (« tes champions »). */
   recent: ChampionSummary[];
-  /** Mon champion une fois verrouillé. */
-  mine: number | null;
   /** Adversaire choisi à la main ; `null` : deviné. */
   picked: number | null;
   /** Affiche le build d'un champion : rien n'est sélectionné ni importé. */
@@ -65,7 +60,7 @@ export function opponentOf(draft: Draft, entries: TierEntry[], lane: Role | null
 type Loaded = { key: string; advice: CounterAdvice | null; err?: unknown };
 
 /** Contres à l'adversaire de voie. La place est réservée dès le début. */
-export default function Counters({ draft, catalog, entries, loading, failed: listFailed, lane, tier, max, recent, mine, picked, onOpen }: Props) {
+export default function Counters({ draft, catalog, entries, loading, failed: listFailed, lane, tier, max, recent, picked, onOpen }: Props) {
   const bridge = useBridge();
   const enemies = revealed(draft);
   const opponent = opponentOf(draft, entries, lane, picked);
@@ -136,36 +131,8 @@ export default function Counters({ draft, catalog, entries, loading, failed: lis
   // Sans tier list, l'adversaire ne se devine pas : rien à conclure.
   else if (opponent === null && (loading || listFailed)) {
     // Personne à désigner non plus : la panne est déjà dite plus bas.
-    if (!loading && mine === null && enemies.length === 0) return null;
+    if (!loading && enemies.length === 0) return null;
     body = loading ? skeleton : note(t("pick.who"));
-  } else if (mine !== null) {
-    // Verrouillé : il ne reste que mon duel.
-    const duel = advice?.locked;
-    if (opponent === null) body = note(t("counters.noOpponent"));
-    else if (!current) body = <span className="skel block" role="status" aria-label={t("common.loading")} />;
-    else if (current.err !== undefined) body = note(errorText(current.err), current.err !== "not_found");
-    else
-      body = duel ? (
-        <div className="versus-art">
-          <Art src={centeredOf(catalog, mine, "")} />
-          <Art src={centeredOf(catalog, opponent, "")} />
-          <p role="status">
-            <span className="sr-only">
-              {t("counters.locked", { mine: name(mine), theirs: name(opponent), winRate: pct(duel.winRate), games: count(duel.games), step: t(STEPS[duel.step]) })}
-            </span>
-            <strong className={toned(duel.games) && Math.abs(duel.winRate - 0.5) >= 0.01 ? (duel.winRate > 0.5 ? "up" : "down") : undefined} aria-hidden="true">
-              {pct(duel.winRate)}
-            </strong>
-            <small aria-hidden="true">
-              <Facts of={[t("champpage.games", { n: count(duel.games) }), duel.step !== "tier" && t(STEPS[duel.step])]} />
-            </small>
-          </p>
-          <b aria-hidden="true">{name(mine)}</b>
-          <b aria-hidden="true">{name(opponent)}</b>
-        </div>
-      ) : (
-        note(t("counters.lockedNone", { mine: name(mine), theirs: name(opponent) }))
-      );
   } else if (opponent === null) {
     if (enemies.length === 0) return null;
     body = note(t("pick.who"));
@@ -190,8 +157,7 @@ export default function Counters({ draft, catalog, entries, loading, failed: lis
   }
 
   return (
-    <section className={mine === null ? "pk-group" : "sx-counters locked"} aria-label={t("counters.title")}>
-      {mine !== null && <h3>{t("counters.title")}</h3>}
+    <section className="pk-group" aria-label={t("counters.title")}>
       {body}
     </section>
   );

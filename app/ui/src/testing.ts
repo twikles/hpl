@@ -369,10 +369,5 @@ export const shownScreen = () => {
   return el?.getAttribute("aria-label") ?? el?.textContent;
 };
 
-/** Ouvre un onglet du build de la Sélection (« Arbre de runes », « Objets », « Duel »…). */
-export async function buildTab(name: string): Promise<void> {
-  await userEvent.click(await screen.findByRole("tab", { name }));
-}
-
 /** La tier list s'ouvre en étagères : ces tests lisent son tableau, choix gardé d'une visite à l'autre. */
 export const withTierTable = () => beforeEach(() => localStorage.setItem("hpl.tierView", "table"));
