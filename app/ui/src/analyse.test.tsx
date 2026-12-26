@@ -185,7 +185,7 @@ const duels = {
 describe("A11 : cartes de matchups égales", () => {
   it("l'élargissement d'un duel est lu avec la carte, sans ligne en plus sous elle", () => {
     render(<Matchups duels={duels} synergies={null} catalog={null} onChampion={() => {}} />);
-    const cards = within(screen.getByRole("list", { name: "Bon contre" })).getAllByRole("button");
+    const cards = within(screen.getByRole("list", { name: "Il counter" })).getAllByRole("button");
     expect(cards[1]).toHaveTextContent(/tous rangs/i);
     for (const card of cards) expect(card.querySelector("small.cp-step")).toBeNull();
   });
