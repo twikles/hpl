@@ -27,7 +27,7 @@ function Player({ p, me, other, foe, catalog, onOpen }: Omit<Props, "game"> & { 
   // Rien sur un joueur masqué ni un bot, quoi que dise le serveur.
   const seen = !p.bot && !!p.riotId && !!p.puuid;
   const spells = [p.spell1Id, p.spell2Id].map((id) => catalog?.spellNames[id] ?? t("live.unknownSpell")).join(" / ");
-  const role = p.role ? t("live.role", { role: ROLE_LABEL[p.role] }) : null;
+  const role = p.role ? (p.roleSure ? ROLE_LABEL[p.role] : t("live.role", { role: ROLE_LABEL[p.role] })) : null;
   const shown = p.bot ? t("live.bot") : p.puuid === me && !other ? t("loading.you") : (p.riotId?.gameName ?? t("live.hidden"));
   return (
     <li className={p.puuid === me ? "me" : foe ? "foe" : undefined} {...tip([name, role, spells].filter(Boolean).join(" · "))}>

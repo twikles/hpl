@@ -55,6 +55,8 @@ pub struct Core {
     pub(crate) static_data: watch::Receiver<Arc<StaticData>>,
     pub(crate) profiles: ProfileClient,
     pub(crate) meta: MetaClient,
+    /// La partie qui tourne sur ce PC.
+    pub(crate) running: Option<hpl_lcu::LiveGameClient>,
 }
 
 #[derive(thiserror::Error, Debug)]
@@ -103,6 +105,7 @@ fn initial_state(bracket: TierRange) -> AppState {
         build_choice: Default::default(),
         off_rift: None,
         imported_build: None,
+        lanes: Default::default(),
     }
 }
 
@@ -350,6 +353,9 @@ fn setup(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>> {
         static_data: data_rx,
         profiles: ProfileClient::new(settings.clone()),
         meta: MetaClient::new(settings.clone()),
+        running: hpl_lcu::LiveGameClient::new()
+            .inspect_err(|e| tracing::warn!("partie locale illisible : {e}"))
+            .ok(),
     });
     tauri::async_runtime::spawn(run_core(
         app.handle().clone(),
@@ -485,6 +491,7 @@ fn main() {
             commands::meta::get_home,
             commands::meta::get_tierlist,
             commands::meta::get_live_game,
+            commands::meta::set_live_role,
             commands::meta::get_friend_game,
             friends::list_friends,
             friends::add_friend,

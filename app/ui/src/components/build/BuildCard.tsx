@@ -3,7 +3,9 @@ import type { BuildOption } from "../../generated/BuildOption";
 import type { Catalog } from "../../generated/Catalog";
 import { t } from "../../i18n";
 import { tip } from "../../ui/Tips";
+import { THIN } from "../champion/enough";
 import GameIcon from "../GameIcon";
+import { gamesText } from "./builds";
 import { baselineNote, buildTone, ToneMark } from "./tone";
 import "./build.css";
 
@@ -33,11 +35,13 @@ export default function BuildCard({ build, all, catalog, baseline }: { build: Bu
       </span>
       <strong>{lead.item === undefined ? nameOr(catalog?.runeNames, rune) : nameOr(catalog?.itemNames, lead.item)}</strong>
       <span className="bcard-rate">
-        <b className={tone ?? (toned(build.games) ? undefined : "thin")}>
-          <ToneMark tone={tone} />
-          {pct0(build.winRate)}
-        </b>
-        <small>{t("champpage.games", { n: count(build.games) })}</small>
+        {build.games >= THIN && (
+          <b className={tone ?? (toned(build.games) ? undefined : "thin")}>
+            <ToneMark tone={tone} />
+            {pct0(build.winRate)}
+          </b>
+        )}
+        <small>{gamesText(build.games)}</small>
       </span>
     </>
   );

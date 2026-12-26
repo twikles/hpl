@@ -2,33 +2,30 @@
 // tous montrés. Rien n'y suit la partie et rien n'est choisi d'après elle.
 import { Fragment, useEffect, useState, type ReactNode } from "react";
 import { useBridge } from "../../bridge";
-import { completeSkillPath, count, pct, ROLE_LABEL } from "../../format";
+import { completeSkillPath, count, pct, ROLE_BUTTONS, ROLE_LABEL } from "../../format";
 import type { Ability } from "../../generated/Ability";
-import type { Bracket } from "../../generated/Bracket";
 import type { Catalog } from "../../generated/Catalog";
-import type { ChampionDetails } from "../../generated/ChampionDetails";
 import type { ChampionStats } from "../../generated/ChampionStats";
 import type { Matchup } from "../../generated/Matchup";
 import type { Role } from "../../generated/Role";
-import type { Tier } from "../../generated/Tier";
 import { t } from "../../i18n";
 import { championImage, championName } from "../../profile-format";
 import { tip } from "../../ui/Tips";
 import Arrow from "../build/Arrow";
 import BuildPath from "../build/BuildPath";
-import { withUsualSuites } from "../build/builds";
+import { buildDetails, type BuildDetails, duelRate, duelStats, usualStats, withUsualSuites } from "../build/builds";
 import GameIcon from "../GameIcon";
 import RoleIcon from "../tierlist/RoleIcon";
 
 interface Props {
   championId: number;
-  /** Voie probable ; `null` : la plus jouée du champion. */
+  /** Voie jouée ; `null` : la plus jouée du champion. */
   role: Role | null;
+  /** Seulement quand la voie n'est pas sûre : le joueur la corrige d'un clic. */
+  onRole?: (role: Role) => void;
   /** Champion adverse de la même voie ; `null` s'il n'est pas connu. */
   opponentId: number | null;
   catalog: Catalog | null;
-  tier: Bracket | null;
-  max: Tier | null;
   /** Une ligne sous le nom : actualisation ratée. */
   note?: ReactNode;
 }
@@ -40,7 +37,7 @@ interface Data {
   stats: ChampionStats;
   /** Build contre l'adversaire, seulement quand le serveur en a assez. */
   versus: ChampionStats | null;
-  details: ChampionDetails | null;
+  details: BuildDetails | null;
   duel: Matchup | null;
   kit: Ability[];
 }
@@ -51,7 +48,7 @@ const optional = <T,>(asked: Promise<T>): Promise<T | null> =>
     return null;
   });
 
-export default function LiveBuild({ championId, role, opponentId, catalog, tier, max, note }: Props) {
+export default function LiveBuild({ championId, role, onRole, opponentId, catalog, note }: Props) {
   const bridge = useBridge();
   const of = `${championId}:${role}`;
   const [data, setData] = useState<Data | null>(null);
@@ -62,14 +59,15 @@ export default function LiveBuild({ championId, role, opponentId, catalog, tier,
     let alive = true;
     setFailure(null);
     const vs = role === null ? null : opponentId;
-    bridge
-      .getChampionStats(championId, role, tier, max)
+    usualStats(bridge, championId, role)
       .then(async (stats) => {
-        const lane = role ?? stats.role;
-        const [versus, details, duels, kit] = await Promise.all([
-          vs === null ? null : optional(bridge.getChampionStats(championId, lane, tier, max, vs)),
-          optional(bridge.getChampionDetails(championId, lane, tier, max)),
-          vs === null ? null : optional(bridge.getChampionMatchups(championId, lane, tier, max)),
+        // Voie trop rare : le serveur donne le build de la voie habituelle, sans duel.
+        const lane = stats.role;
+        const met = role === lane ? vs : null;
+        const [versus, details, duel, kit] = await Promise.all([
+          met === null ? null : optional(duelStats(bridge, stats, met)),
+          optional(buildDetails(bridge, championId, lane)),
+          met === null ? null : optional(duelRate(bridge, championId, lane, met)),
           optional(bridge.getChampionKit(championId)),
         ]);
         if (!alive) return;
@@ -79,7 +77,7 @@ export default function LiveBuild({ championId, role, opponentId, catalog, tier,
           stats,
           versus: versus?.versus ? versus : null,
           details,
-          duel: duels?.matchups.find((m) => m.opponentId === vs) ?? null,
+          duel,
           kit: kit ?? [],
         });
       })
@@ -91,7 +89,7 @@ export default function LiveBuild({ championId, role, opponentId, catalog, tier,
     return () => {
       alive = false;
     };
-  }, [bridge, championId, role, opponentId, tier, max, attempt]);
+  }, [bridge, championId, role, opponentId, attempt]);
 
   const shown = data?.of === of ? data : null;
   const name = championName(catalog, championId, "");
@@ -128,7 +126,7 @@ export default function LiveBuild({ championId, role, opponentId, catalog, tier,
     const path = own.skillPath.value.length > 0 ? completeSkillPath(own.skillPath.value, own.skillMaxOrder) : [];
     body = (
       <div className="lx-body">
-        <BuildPath stats={own} details={shown.details} catalog={catalog} />
+        <BuildPath stats={own} details={shown.details?.details ?? null} wide={shown.details?.wide} catalog={catalog} />
         <section className="lx-skills">
           <h3>{t("build.skills")}</h3>
           <div className="bp-items" role="img" aria-label={t("champpage.order") + " : " + own.skillMaxOrder.join(", ")}>
@@ -160,11 +158,22 @@ export default function LiveBuild({ championId, role, opponentId, catalog, tier,
   return (
     <section className="lx-game" aria-label={t("livebuild.builds")}>
       <div className="lx-hero">
-        {lane && (
-          <p className="star-lane">
-            <RoleIcon role={lane} /> {ROLE_LABEL[lane]}
-          </p>
+        {onRole ? (
+          <div className="pills icons" role="group" aria-label={t("champion.role")}>
+            {ROLE_BUTTONS.map((b) => (
+              <button key={b.role} type="button" aria-pressed={lane === b.role} aria-label={ROLE_LABEL[b.role]} {...tip(ROLE_LABEL[b.role])} onClick={() => onRole(b.role)}>
+                <RoleIcon role={b.role} />
+              </button>
+            ))}
+          </div>
+        ) : (
+          lane && (
+            <p className="star-lane">
+              <RoleIcon role={lane} /> {ROLE_LABEL[lane]}
+            </p>
+          )
         )}
+        {role && shown && shown.stats.role !== role && <p className="usual-lane">{t("path.usual", { role: ROLE_LABEL[shown.stats.role] })}</p>}
         <h2>{name}</h2>
         {foe !== null && (
           <p className="lx-foe">

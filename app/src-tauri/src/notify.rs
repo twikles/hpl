@@ -135,6 +135,7 @@ mod tests {
             build_choice: Default::default(),
             off_rift: None,
             imported_build: None,
+            lanes: Default::default(),
         }
     }
 

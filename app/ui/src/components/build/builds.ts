@@ -1,8 +1,72 @@
+import type { Bridge } from "../../bridge";
 import type { BuildOption } from "../../generated/BuildOption";
 import type { ChampionDetails } from "../../generated/ChampionDetails";
 import type { ChampionStats } from "../../generated/ChampionStats";
+import type { Matchup } from "../../generated/Matchup";
 import type { Rated } from "../../generated/Rated";
+import type { Role } from "../../generated/Role";
+import { count } from "../../format";
+import { t } from "../../i18n";
 import { enough } from "../champion/enough";
+
+/** « 312 parties », au singulier pour une seule. */
+export const gamesText = (games: number) => t(games === 1 ? "recentChamps.one" : "champpage.games", { n: count(games) });
+
+/** Rangs comptés pour les builds de la Sélection, d'« En cours » et de l'overlay : Émeraude et plus, comme le cœur (`builds.rs`). */
+export const BUILD_RANKS = "EMERALD";
+/** Là où {@link BUILD_RANKS} n'a pas assez de parties : tous. */
+export const EVERY_RANK = "ALL";
+
+type Source = Pick<Bridge, "getChampionStats" | "getChampionDetails" | "getChampionMatchups">;
+
+/** Le build habituel ; à tous les rangs quand il manque de parties. */
+export async function usualStats(bridge: Source, championId: number, role: Role | null): Promise<ChampionStats> {
+  const found = await bridge.getChampionStats(championId, role, BUILD_RANKS, null).catch((err: unknown) => {
+    if (err !== "not_found") throw err;
+    return null;
+  });
+  if (found && !found.lowData) return found;
+  try {
+    const wide = await bridge.getChampionStats(championId, role, EVERY_RANK, null);
+    return found && wide.games <= found.games ? found : wide;
+  } catch (err) {
+    if (found) return found;
+    throw err;
+  }
+}
+
+/** Le build contre `opponentId` ; `null` quand aucun rang n'en a assez de parties. */
+export async function duelStats(bridge: Source, usual: ChampionStats, opponentId: number): Promise<ChampionStats | null> {
+  const ask = (tier: string) => bridge.getChampionStats(usual.championId, usual.role, tier, null, opponentId);
+  const found = await ask(BUILD_RANKS);
+  if (found.versus) return found;
+  const wide = await ask(EVERY_RANK);
+  if (!wide.versus) return null;
+  const { games, winRate, bracket, bracketMax } = usual;
+  return { ...wide, games, winRate, bracket, bracketMax, versus: { ...wide.versus, allRanks: true } };
+}
+
+/** Mon taux contre `opponentId`, aux mêmes rangs puis à tous. */
+export async function duelRate(bridge: Source, championId: number, role: Role, opponentId: number): Promise<Matchup | null> {
+  for (const tier of [BUILD_RANKS, EVERY_RANK]) {
+    const { matchups } = await bridge.getChampionMatchups(championId, role, tier, null);
+    const found = matchups.find((m) => m.opponentId === opponentId);
+    if (found) return found;
+  }
+  return null;
+}
+
+/** Les tableaux d'un champion, et les mêmes à tous les rangs pour ce qui manque de parties. */
+export interface BuildDetails {
+  details: ChampionDetails | null;
+  wide: ChampionDetails | null;
+}
+export async function buildDetails(bridge: Source, championId: number, role: Role | null): Promise<BuildDetails> {
+  const ask = (tier: string) => bridge.getChampionDetails(championId, role, tier, null);
+  const [found, wide] = await Promise.allSettled([ask(BUILD_RANKS), ask(EVERY_RANK)]);
+  if (found.status === "rejected" && (wide.status === "rejected" || found.reason !== "not_found")) throw found.reason;
+  return { details: found.status === "fulfilled" ? found.value : null, wide: wide.status === "fulfilled" ? wide.value : null };
+}
 
 /** Les builds joués, dans l'ordre du serveur ; un serveur d'avant les builds n'en donne qu'un. */
 export const buildsOf = (stats: ChampionStats): BuildOption[] =>
@@ -66,30 +130,37 @@ export interface NextRank {
   games: number;
   /** Comptés après ce core seul ; sinon sur toutes les parties du champion. */
   own: boolean;
+  /** Comptés à tous les rangs, faute de parties dans ceux d'habitude. */
+  wide?: boolean;
   items: Rated<number>[];
-  /** L'objet à prendre à ce rang : le plus joué qui n'est pas déjà celui d'un rang d'avant, comme l'overlay. */
-  main?: number;
 }
 
 /**
  * Objets achetés après `core`, rang par rang, les plus joués d'abord : dans les parties
  * passées par ce core, ou celles du champion entier (sans les objets du core) s'il y en a trop peu.
+ * Le premier est celui de l'overlay ; pris à un rang, il ne revient pas aux suivants.
  */
-export function nextRanks(details: ChampionDetails | null, core: readonly number[], boots?: number): NextRank[] {
-  if (!details) return [];
-  const after = details.afterCore?.find((a) => sameItems(a.core, core));
-  const mains: number[] = [];
+export function nextRanks(details: ChampionDetails | null, core: readonly number[], boots?: number, wide: ChampionDetails | null = null): NextRank[] {
+  if (!details && !wide) return [];
+  const taken: number[] = [];
+  const free = (items: Rated<number>[]) => items.filter((r) => !taken.includes(r.value));
   const picked = (rank: NextRank): NextRank => {
-    const main = rank.items.find((r) => !mains.includes(r.value))?.value;
-    if (main !== undefined) mains.push(main);
-    return { ...rank, main };
+    if (rank.items[0]) taken.push(rank.items[0].value);
+    return rank;
   };
-  return NEXT.map((slot) => {
+  const at = (details: ChampionDetails, slot: (typeof NEXT)[number]): NextRank => {
+    const after = details.afterCore?.find((a) => sameItems(a.core, core));
     const rank = after?.ranks[slot - core.length];
-    const items = rank && rank.games >= MIN_AFTER_CORE ? enough(rank.items, rank.games) : [];
-    if (rank && items.length > 0) return picked({ slot, games: rank.games, own: true, items });
+    const items = rank && rank.games >= MIN_AFTER_CORE ? free(enough(rank.items, rank.games)) : [];
+    if (rank && items.length > 0) return { slot, games: rank.games, own: true, items };
     const games = slotGames(details, slot);
-    return picked({ slot, games, own: false, items: enough(details.itemSlots[slot] ?? [], games).filter((r) => r.value !== boots && !core.includes(r.value)) });
+    return { slot, games, own: false, items: free(enough(details.itemSlots[slot] ?? [], games)).filter((r) => r.value !== boots && !core.includes(r.value)) };
+  };
+  // Rang par rang : un 5e objet sans assez de parties ne prive que lui.
+  return NEXT.map((slot) => {
+    const found = details && at(details, slot);
+    if (found?.items.length || !wide) return picked(found!);
+    return picked({ ...at(wide, slot), wide: true });
   });
 }
 

@@ -1,6 +1,7 @@
 //! Orchestrator: turns LCU champ-select events into stats fetches and
 //! auto-imports, and publishes an [`AppState`] for the UI.
 
+use crate::builds::BUILDS;
 use crate::champselect::{
     assigned_champion, derive_draft, derive_selection, selected_skin, ASSIGNED_STABLE,
 };
@@ -10,9 +11,9 @@ use crate::static_data::StaticData;
 use crate::stats_cache::StatsCache;
 use crate::stats_client::{StatsError, StatsSource};
 use hpl_shared::{
-    AppState, BuildChoice, ChampionStats, FlashKey, GameflowPhase, ImportParts, ImportResult,
-    LastImport, LcuState, OffRift, OffRiftMode, PartResult, Rated, Region, Role, Selection,
-    Settings, StatsErrorKind, Tier, TierRange,
+    AppState, BuildChoice, ChampionStats, ChosenLane, DraftSeat, FlashKey, GameflowPhase,
+    ImportParts, ImportResult, KnownLanes, LastImport, LcuState, OffRift, OffRiftMode, PartResult,
+    Rated, Region, Role, Selection, Settings, StatsErrorKind, Tier, TierRange,
 };
 use serde_json::Value;
 use std::collections::HashMap;
@@ -25,10 +26,6 @@ use tokio::time::Instant;
 
 /// Delay between a selection change and the stats request.
 const DEBOUNCE: Duration = Duration::from_millis(300);
-/// In Auto, while the own tier was never read and a read is in flight, the
-/// first fetch waits for it up to this long (after the debounce): fetching
-/// with « every rank » and refetching a moment later would auto-import twice.
-const RANK_WAIT: Duration = Duration::from_millis(1_500);
 
 /// A failed automatic import is tried once more after this long: the client
 /// is often just busy for a moment.
@@ -121,6 +118,8 @@ pub enum Command {
     /// Lane opponent named by the player, until champ select ends: the build
     /// against him replaces the one shown.
     SetOpponent(u32),
+    /// My lane in the running game, named by the player.
+    SetLane(ChosenLane),
 }
 
 /// The stats with the chosen build in place of the default one. `choice.runes`
@@ -243,11 +242,7 @@ where
         app: initial_state(bracket),
         own_tier: None,
         own_tier_file: cache.as_ref().map(|p| p.with_file_name("own-tier.json")),
-        own_tier_known: false,
-        rank_reads: 0,
-        rank_wait_until: None,
         stale_at: None,
-        fetched_bracket: None,
         fetched_region: Region::default(),
         rank,
         rank_tx,
@@ -308,6 +303,7 @@ fn initial_state(bracket: TierRange) -> AppState {
         build_choice: BuildChoice::default(),
         off_rift: None,
         imported_build: None,
+        lanes: KnownLanes::default(),
     }
 }
 
@@ -375,16 +371,10 @@ struct Orchestrator<S, I, R> {
     /// Where the tier behind « Auto » is remembered, beside the kept builds.
     own_tier_file: Option<PathBuf>,
     /// A read of the own tier has succeeded since start.
-    own_tier_known: bool,
     /// Own-tier reads in flight.
-    rank_reads: usize,
-    /// Deadline of the wait for the own tier before the first fetch (see
-    /// [`RANK_WAIT`]).
-    rank_wait_until: Option<Instant>,
     /// When the running fetch has lasted [`STALE_AFTER`] with nothing shown.
     stale_at: Option<Instant>,
     /// Bracket of the last fetch started for `target` (`None` before it).
-    fetched_bracket: Option<TierRange>,
     /// Region of the last fetch, for the builds kept.
     fetched_region: Region,
     rank: Arc<R>,
@@ -549,7 +539,6 @@ where
         let Some(client) = self.client.clone() else {
             return;
         };
-        self.rank_reads += 1;
         let rank = self.rank.clone();
         let tx = self.rank_tx.clone();
         tokio::spawn(async move {
@@ -558,23 +547,11 @@ where
     }
 
     /// Answer of an own-tier read (`None` = failed: the known tier stays, a
-    /// timeout is not « unranked »). If the Auto bracket changes the stats
-    /// already requested, they are fetched again for the new bracket.
+    /// timeout is not « unranked »).
     fn on_own_tier(&mut self, read: Option<OwnRank>) {
-        self.rank_reads = self.rank_reads.saturating_sub(1);
         if let Some(OwnRank { account, tier }) = read {
             let kept = self.own_tier_file.as_deref();
             self.own_tier = crate::own_tier::settle(kept, &account, tier, now_ms());
-            self.own_tier_known = true;
-        }
-        // A first fetch waiting for this answer goes now.
-        if self.rank_wait_until.is_some() && !self.waits_for_rank() {
-            self.rank_wait_until = None;
-            self.next_fetch = Some(Instant::now());
-        }
-        let bracket = self.bracket();
-        if self.fetched_bracket.is_some_and(|b| b != bracket) {
-            self.refetch();
         }
     }
 
@@ -595,6 +572,16 @@ where
                 self.set_selection(None);
             }
             LcuEvent::Gameflow { phase, queue_id } => {
+                // The game these lanes were for is over or never started.
+                if matches!(
+                    phase,
+                    GameflowPhase::Lobby
+                        | GameflowPhase::Matchmaking
+                        | GameflowPhase::ReadyCheck
+                        | GameflowPhase::EndOfGame
+                ) {
+                    self.app.lanes = KnownLanes::default();
+                }
                 self.app.phase = phase;
                 self.app.queue_id = queue_id;
                 // The queue may arrive after the session.
@@ -616,6 +603,7 @@ where
                     // A new champ select: the rank may have changed since.
                     self.read_own_tier();
                     self.app.imported_build = None;
+                    self.app.lanes = KnownLanes::default();
                     if matches!(self.chromas, Chromas::Failed) {
                         self.chromas = Chromas::Unread;
                     }
@@ -680,7 +668,26 @@ where
             }
         }
         self.set_selection(selection);
+        self.keep_lanes();
         self.maybe_versus();
+    }
+
+    /// Remembers my team's lanes, swaps included, for the game that follows.
+    fn keep_lanes(&mut self) {
+        let Some(draft) = &self.app.draft else {
+            return;
+        };
+        let role = self.app.role;
+        self.app.lanes.draft = draft
+            .allies
+            .iter()
+            .filter(|p| p.champion_id != 0)
+            .map(|p| DraftSeat {
+                champion_id: p.champion_id,
+                role: if p.me { role.or(p.role) } else { p.role },
+                me: p.me,
+            })
+            .collect();
     }
 
     /// Asks for the build against the lane opponent once enemies are locked
@@ -718,13 +725,11 @@ where
             return;
         }
         self.versus_asked = Some(asked.clone());
-        let bracket = self.fetched_bracket.unwrap_or_else(|| self.bracket());
         let source = self.stats.clone();
         let tx = self.versus_tx.clone();
         tokio::spawn(async move {
-            let result = source
-                .versus(champion, role, bracket, asked.1.clone(), asked.2)
-                .await;
+            let result =
+                crate::builds::duel(&*source, champion, role, asked.1.clone(), asked.2).await;
             let _ = tx.send((asked, result));
         });
     }
@@ -768,8 +773,10 @@ where
                     // The import was the previous role's build.
                     self.app.last_import = None;
                     self.refresh_target();
+                    self.keep_lanes();
                 }
             }
+            Command::SetLane(lane) => self.app.lanes.chosen = Some(lane),
             Command::ImportNow => {
                 if self.app.stats_error.is_some() {
                     self.refetch();
@@ -838,8 +845,6 @@ where
         self.app.off_rift = mode.map(|mode| OffRift { mode });
         // « Importer » en attente visait ce qui était affiché.
         self.import_now_queued = false;
-        self.fetched_bracket = None;
-        self.rank_wait_until = None;
         self.stale_at = None;
         self.generation += 1;
         self.retries = 0;
@@ -907,28 +912,12 @@ where
         self.next_fetch = Some(Instant::now());
     }
 
-    /// Auto, own tier never read and a read in flight: see [`RANK_WAIT`].
-    fn waits_for_rank(&self) -> bool {
-        self.rank_reads > 0 && !self.own_tier_known && self.settings().stats_bracket.is_none()
-    }
-
     fn start_fetch(&mut self) {
         self.next_fetch = None;
         let Some((champion, role)) = self.target else {
             return;
         };
-        if self.waits_for_rank() {
-            let now = Instant::now();
-            let until = *self.rank_wait_until.get_or_insert(now + RANK_WAIT);
-            if now < until {
-                self.next_fetch = Some(until);
-                return;
-            }
-        }
-        self.rank_wait_until = None;
         let generation = self.generation;
-        let bracket = self.bracket();
-        self.fetched_bracket = Some(bracket);
         self.fetched_region = self.settings().region;
         // Not while retrying after an error already said.
         self.stale_at = (self.app.stats.is_none() && self.app.stats_error.is_none())
@@ -936,7 +925,7 @@ where
         let source = self.stats.clone();
         let tx = self.fetch_tx.clone();
         tokio::spawn(async move {
-            let result = source.stats(champion, role, bracket).await;
+            let result = crate::builds::usual(&*source, champion, role).await;
             let _ = tx.send((generation, result));
         });
     }
@@ -944,10 +933,10 @@ where
     /// The server is slow: the last known build is better than an empty page.
     fn on_stale(&mut self) {
         self.stale_at = None;
-        let (Some((champion, role)), Some(bracket)) = (self.target, self.fetched_bracket) else {
+        let Some((champion, role)) = self.target else {
             return;
         };
-        if let Some(stats) = self.cache.get(self.fetched_region, champion, role, bracket) {
+        if let Some(stats) = self.cache.get(self.fetched_region, champion, role, BUILDS) {
             self.show(stats, true);
         }
     }
@@ -974,11 +963,10 @@ where
         let Some((champion, role)) = self.target else {
             return;
         };
-        let bracket = self.fetched_bracket.unwrap_or_else(|| self.bracket());
         match result {
             Ok(stats) => {
                 self.retries = 0;
-                self.cache.put(self.fetched_region, role, bracket, &stats);
+                self.cache.put(self.fetched_region, role, BUILDS, &stats);
                 self.show(stats, false);
                 self.maybe_versus();
             }
@@ -991,7 +979,7 @@ where
                 // Un refus (clé, pas de données) n'est jamais masqué.
                 match self
                     .cache
-                    .get(self.fetched_region, champion, role, bracket)
+                    .get(self.fetched_region, champion, role, BUILDS)
                     .filter(|_| away)
                 {
                     Some(stats) => self.show(stats, true),
@@ -1316,6 +1304,7 @@ mod tests {
                 stats.versus = Some(hpl_shared::Versus {
                     champion_id: 238,
                     games: 40,
+                    all_ranks: None,
                 });
             }
             // Named by the player: his usual lane does not matter.
@@ -1325,6 +1314,7 @@ mod tests {
                 stats.versus = Some(hpl_shared::Versus {
                     champion_id: 245,
                     games: 30,
+                    all_ranks: None,
                 });
             }
             Ok(stats)
@@ -2792,7 +2782,8 @@ mod tests {
         h.connect().await;
         h.session(103, false).await;
         sleep_ms(300_000).await;
-        assert_eq!(h.stats.calls().len(), 1);
+        // Emerald and above, then every rank: nothing more.
+        assert_eq!(h.stats.calls().len(), 2);
     }
 
     #[tokio::test(start_paused = true)]
@@ -2855,38 +2846,43 @@ mod tests {
         assert_eq!(h.rec.imports().len(), 2, "next champ select imports again");
     }
 
+    /// Whatever my rank and the setting, which only serve the other screens.
     #[tokio::test(start_paused = true)]
-    async fn auto_bracket_follows_own_solo_tier() {
-        let h = H::ranked(None, Some(Tier::Gold));
-        h.connect().await;
-        h.session(103, true).await;
-        settle().await;
-        let gold_plat = range(Bracket::Gold, Tier::Platinum);
-        assert_eq!(h.stats.brackets(), vec![gold_plat]);
-        let s = h.now();
-        assert_eq!(s.bracket, Bracket::Gold);
-        assert_eq!(s.bracket_max, Some(Tier::Platinum));
-        let stats = s.stats.unwrap();
-        assert_eq!(stats.bracket, Bracket::Gold);
-        assert_eq!(stats.bracket_max, Some(Tier::Platinum));
-        assert!(h.rank.calls.load(Ordering::SeqCst) >= 1);
+    async fn builds_come_from_emerald_and_above_and_import_once() {
+        for (setting, own) in [
+            (None, Some(Tier::Bronze)),
+            (Some(Bracket::Emerald), Some(Tier::Gold)),
+            (None, None),
+        ] {
+            let h = H::ranked(setting, own);
+            // The rank arrives once the build is there: nothing is asked again.
+            h.rank.delay_ms.store(3_000, Ordering::SeqCst);
+            h.connect().await;
+            h.session(103, true).await;
+            sleep_ms(600).await;
+            assert_eq!(h.stats.brackets(), vec![BUILDS], "{own:?}");
+            settle().await;
+            settle().await;
+            assert_eq!(h.stats.brackets().len(), 1, "{own:?}");
+            assert_eq!(h.rec.imports().len(), 1, "{own:?}");
+        }
     }
 
     #[tokio::test(start_paused = true)]
-    async fn auto_bracket_clamps_and_falls_back_to_all() {
+    async fn auto_bracket_follows_own_solo_tier() {
         for (own, want) in [
             (Some(Tier::Bronze), range(Bracket::All, Tier::Silver)),
+            (Some(Tier::Gold), range(Bracket::Gold, Tier::Platinum)),
             (Some(Tier::Diamond), up(Bracket::Diamond)),
             (Some(Tier::Challenger), up(Bracket::Master)),
             (None, up(Bracket::All)),
         ] {
             let h = H::ranked(None, own);
             h.connect().await;
-            h.session(103, false).await;
             settle().await;
-            assert_eq!(h.stats.brackets(), vec![want], "{own:?}");
             assert_eq!(h.now().bracket, want.min, "{own:?}");
             assert_eq!(h.now().bracket_max, want.max, "{own:?}");
+            assert!(h.rank.calls.load(Ordering::SeqCst) >= 1);
         }
     }
 
@@ -2895,98 +2891,25 @@ mod tests {
         let h = H::ranked(Some(Bracket::Emerald), Some(Tier::Iron));
         h.connect().await;
         sleep_ms(1).await;
-        assert_eq!(
-            h.now().bracket,
-            Bracket::Emerald,
-            "known before champ select"
-        );
+        assert_eq!(h.now().bracket, Bracket::Emerald);
         assert_eq!(h.now().bracket_max, None, "explicit choice: X and above");
-        h.session(103, false).await;
+        h.settings.write().unwrap().stats_bracket = Some(Bracket::All);
+        h.command(Command::Refresh).await;
         settle().await;
-        assert_eq!(h.stats.brackets(), vec![up(Bracket::Emerald)]);
-    }
-
-    #[tokio::test(start_paused = true)]
-    async fn first_fetch_waits_for_a_slow_own_tier_read_and_imports_once() {
-        let h = H::ranked(None, Some(Tier::Platinum));
-        h.rank.delay_ms.store(1_000, Ordering::SeqCst);
-        h.connect().await;
-        h.session(103, true).await;
-        sleep_ms(600).await;
-        assert!(h.stats.brackets().is_empty(), "waiting for the own tier");
-        settle().await;
-        let plat = range(Bracket::Platinum, Tier::Emerald);
-        assert_eq!(
-            h.stats.brackets(),
-            vec![plat],
-            "fetched once, right bracket"
-        );
-        assert_eq!(h.rec.imports().len(), 1, "imported once");
-    }
-
-    #[tokio::test(start_paused = true)]
-    async fn fixed_bracket_does_not_wait_for_the_own_tier() {
-        let h = H::ranked(Some(Bracket::Gold), Some(Tier::Platinum));
-        h.rank.delay_ms.store(5_000, Ordering::SeqCst);
-        h.connect().await;
-        h.session(103, true).await;
-        sleep_ms(600).await;
-        assert_eq!(h.stats.brackets(), vec![up(Bracket::Gold)]);
-    }
-
-    #[tokio::test(start_paused = true)]
-    async fn late_own_tier_refetches_with_its_bracket() {
-        let h = H::ranked(None, Some(Tier::Platinum));
-        // Slower than the wait (RANK_WAIT): fetched for every rank first.
-        h.rank.delay_ms.store(3_000, Ordering::SeqCst);
-        h.connect().await;
-        h.session(103, true).await;
-        sleep_ms(2_200).await;
-        assert_eq!(
-            h.stats.brackets(),
-            vec![up(Bracket::All)],
-            "tier not known yet"
-        );
-        settle().await;
-        let plat = range(Bracket::Platinum, Tier::Emerald);
-        assert_eq!(
-            h.stats.brackets(),
-            vec![up(Bracket::All), plat],
-            "refetched once the tier is known"
-        );
-        let s = h.now();
-        assert_eq!(s.stats.unwrap().bracket, Bracket::Platinum);
-        // Auto-import ran again for the stats of the new bracket.
-        assert_eq!(h.rec.imports().len(), 2);
-        // The same tier again (next champ select) does not refetch.
-        h.send(LcuEvent::Session(None)).await;
-        h.session(103, false).await;
-        settle().await;
-        settle().await;
-        assert_eq!(h.stats.brackets().last(), Some(&plat));
+        assert_eq!(h.now().bracket, Bracket::All);
     }
 
     #[tokio::test(start_paused = true)]
     async fn failed_own_tier_read_keeps_the_known_tier() {
         let h = H::ranked(None, Some(Tier::Gold));
         h.connect().await;
-        h.session(103, true).await;
         settle().await;
-        let gold = range(Bracket::Gold, Tier::Platinum);
-        assert_eq!(h.stats.brackets(), vec![gold]);
         // Next champ select: the rank read times out.
         h.rank.fail.store(true, Ordering::SeqCst);
-        h.send(LcuEvent::Session(None)).await;
         h.session(103, true).await;
         settle().await;
         assert_eq!(h.now().bracket, Bracket::Gold, "not reset to every rank");
         assert_eq!(h.now().bracket_max, Some(Tier::Platinum));
-        assert!(
-            h.stats.brackets().iter().all(|b| *b == gold),
-            "{:?}",
-            h.stats.brackets()
-        );
-        assert_eq!(h.rec.imports().len(), 2, "once per champ select");
     }
 
     /// Every visible rank is reset: « Auto » keeps the tier from before, also
@@ -2995,42 +2918,14 @@ mod tests {
     async fn auto_bracket_outlives_a_rank_reset() {
         let dir = std::env::temp_dir().join(format!("hpl-reset-{}", std::process::id()));
         std::fs::create_dir_all(&dir).unwrap();
-        let gold = range(Bracket::Gold, Tier::Platinum);
         for tier in [Some(Tier::Gold), Some(Tier::Iron), None] {
             let h = H::with_cache(false, static_data(), Some(dir.join("builds.json")));
             *h.rank.tier.lock().unwrap() = tier;
             h.connect().await;
-            h.session(103, false).await;
             settle().await;
-            assert_eq!(h.stats.brackets(), vec![gold], "{tier:?}");
+            assert_eq!(h.now().bracket, Bracket::Gold, "{tier:?}");
         }
         std::fs::remove_dir_all(&dir).unwrap();
-    }
-
-    #[tokio::test(start_paused = true)]
-    async fn failed_first_own_tier_read_falls_back_to_every_rank() {
-        let h = H::ranked(None, Some(Tier::Gold));
-        h.rank.fail.store(true, Ordering::SeqCst);
-        h.connect().await;
-        h.session(103, true).await;
-        settle().await;
-        assert_eq!(h.stats.brackets(), vec![up(Bracket::All)]);
-    }
-
-    #[tokio::test(start_paused = true)]
-    async fn refresh_after_bracket_setting_change_uses_new_bracket() {
-        let h = H::ranked(None, Some(Tier::Diamond));
-        h.connect().await;
-        h.session(103, false).await;
-        settle().await;
-        h.settings.write().unwrap().stats_bracket = Some(Bracket::All);
-        h.command(Command::Refresh).await;
-        settle().await;
-        assert_eq!(
-            h.stats.brackets(),
-            vec![up(Bracket::Diamond), up(Bracket::All)]
-        );
-        assert_eq!(h.now().bracket, Bracket::All);
     }
 
     /// Trade and swap back: the client holds the other champion's page.
@@ -3137,6 +3032,56 @@ mod tests {
             assert!(!state.loading && state.stats.is_none() && state.stats_error.is_none());
             assert_eq!(state.off_rift.map(|o| o.mode), Some(mode));
         }
+    }
+
+    /// What the client says in champ select is my lane in the game: assigned,
+    /// swapped with an ally, then chosen by hand.
+    #[tokio::test(start_paused = true)]
+    async fn the_lanes_of_champ_select_stay_for_the_game() {
+        let team = |yone: &str, viktor: &str| {
+            json!({"gameId": 9, "localPlayerCellId": 0, "actions": [], "myTeam": [
+                {"cellId": 0, "championId": 777, "assignedPosition": yone},
+                {"cellId": 1, "championId": 112, "assignedPosition": viktor},
+            ]})
+        };
+        let phase = |phase| LcuEvent::Gameflow {
+            phase,
+            queue_id: Some(420),
+        };
+        let h = H::new(false);
+        h.connect().await;
+        h.send(LcuEvent::Session(Some(team("utility", "middle"))))
+            .await;
+        h.send(LcuEvent::Session(Some(team("middle", "utility"))))
+            .await;
+        h.send(LcuEvent::Session(None)).await;
+        h.send(phase(GameflowPhase::InProgress)).await;
+        h.send(LcuEvent::Disconnected).await;
+        sleep_ms(100).await;
+        let lanes = h.now().lanes;
+        assert_eq!(lanes.mine(777), Some(Role::Mid));
+        assert_eq!(lanes.mine(112), None);
+        assert_eq!(lanes.draft[1].role, Some(Role::Support));
+        // Changed by hand in game, forgotten afterwards.
+        h.command(Command::SetLane(ChosenLane {
+            game_id: 1,
+            team_id: 100,
+            champion_id: 777,
+            role: Role::Top,
+        }))
+        .await;
+        sleep_ms(10).await;
+        assert_eq!(h.now().lanes.mine(777), Some(Role::Top));
+        h.connect().await;
+        h.send(phase(GameflowPhase::EndOfGame)).await;
+        sleep_ms(100).await;
+        assert_eq!(h.now().lanes, KnownLanes::default());
+        // The role chosen in champ select wins over the assigned one.
+        h.send(LcuEvent::Session(Some(team("utility", "middle"))))
+            .await;
+        h.command(Command::SetRole(Role::Mid)).await;
+        sleep_ms(10).await;
+        assert_eq!(h.now().lanes.mine(777), Some(Role::Mid));
     }
 
     /// The overlay reads it in game, once the champion select is gone.

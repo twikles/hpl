@@ -1027,6 +1027,32 @@ async fn stats_carry_variants_and_the_role_split() {
     assert_eq!(v["coreVariants"].as_array().unwrap().len(), 1);
 }
 
+/// Yone support: a handful of games is no build, the usual lane answers.
+#[tokio::test]
+async fn a_lane_hardly_ever_played_gives_the_usual_one() {
+    let app = app_with("26.10.1", &[], 4, |r| {
+        seed(r, "26.10", 777, Role::Mid, 100);
+        seed(r, "26.10", 777, Role::Top, 20);
+        seed(r, "26.10", 777, Role::Support, 2);
+        // Too few games everywhere: nothing better to give.
+        seed(r, "26.10", 103, Role::Mid, 40);
+        seed(r, "26.10", 103, Role::Adc, 1);
+    })
+    .await;
+    for (champion, asked, given) in [
+        (777, "support", "mid"),
+        (777, "jungle", "mid"),
+        (777, "top", "top"),
+        (103, "adc", "adc"),
+    ] {
+        let (st, v) = get(&app, &format!("/v1/stats/{champion}?role={asked}"), None).await;
+        assert_eq!(st, StatusCode::OK, "{v}");
+        assert_eq!(v["role"], given, "{champion} {asked}");
+    }
+    let (st, _) = get(&app, "/v1/stats/103?role=jungle", None).await;
+    assert_eq!(st, StatusCode::NOT_FOUND);
+}
+
 #[tokio::test]
 async fn matchups_give_exact_winrates_and_hide_small_pairs() {
     // Champion 1 mid meets champion 2 (80 games, wins 60) and champion 3

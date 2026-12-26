@@ -12,6 +12,7 @@ import OverlayEdit from "./overlay/OverlayEdit";
 import demoCollection from "./demo-collection.json";
 import { BridgeContext, type Bridge } from "./bridge";
 import { withUsualSuites } from "./components/build/builds";
+import type { Role } from "./generated/Role";
 import type { Collection } from "./generated/Collection";
 import type { SeasonStats } from "./generated/SeasonStats";
 import type { Tab } from "./tabs";
@@ -326,6 +327,7 @@ function demoSeason(queue: number | null): SeasonStats {
   };
 }
 
+let demoLane: Role | null = null;
 const demo: Bridge = {
   // `?collection=closed|none` : client fermé avec ou sans copie gardée.
   getCollection: () => {
@@ -535,8 +537,16 @@ const demo: Bridge = {
     const game = sampleLiveGame();
     // Moi : Ahri au mid, en face Zed.
     const champions = [266, 64, 103, 222, 412, 122, 61, 238, 51, 99];
-    game.participants.forEach((p, i) => Object.assign(p, { championId: champions[i], role: (["top", "jungle", "mid", "adc", "support"] as const)[i % 5] }));
+    const lanes = ["top", "jungle", "mid", "adc", "support"] as const;
+    // `?live=guess` : aucune voie lue en jeu, la mienne se corrige d'un clic.
+    const roleSure = params.get("live") === "guess" ? undefined : true;
+    game.participants.forEach((p, i) => Object.assign(p, { championId: champions[i], role: lanes[i % 5], roleSure }));
+    const [mine, other] = [game.participants[2]!, game.participants.slice(0, 5).find((p) => p.role === demoLane)];
+    if (demoLane && other) [other.role, mine.role] = [mine.role, demoLane];
     return wait(200, game);
+  },
+  setLiveRole: async (_game, _team, _champion, role) => {
+    demoLane = role;
   },
   getCurrentPick: async () => (params.get("live") === "pick" ? { championId: 103, role: "mid" as const } : null),
   getLeaderboard: () => wait(300, demoLadder()),

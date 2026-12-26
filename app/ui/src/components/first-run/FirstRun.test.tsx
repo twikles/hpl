@@ -136,8 +136,8 @@ describe("quoi de neuf", () => {
   });
 
   it.each([
-    ["1.11.0", ["Accueil : ta saison à chaque rôle", "Accueil et profil : les mêmes chiffres", "Historique : cherche un champion"]],
-    ["1.16.0", ["Accueil : ta saison à chaque rôle", "Accueil et profil : les mêmes chiffres", "Historique : cherche un champion"]],
+    ["1.11.0", ["Accueil : ta saison à chaque rôle", "En partie : ton vrai rôle", "Historique : cherche un champion"]],
+    ["1.16.0", ["Accueil : ta saison à chaque rôle", "En partie : ton vrai rôle", "Historique : cherche un champion"]],
   ])("de %s à 1.18.0 : ce qui a changé depuis, en trois lignes au plus", async (from, lines) => {
     localStorage.setItem(SEEN, from);
     setup({}, idle(), "1.18.0");

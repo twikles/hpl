@@ -169,7 +169,7 @@ export default function Champion({ state, catalog, championId, championRole, onN
   // Un build gardé ne s'importe pas tant que le serveur n'a pas répondu.
   const imported = state?.selection?.championId === championId && !(state.statsCached && state.loading) ? state.stats : null;
   const samePage =
-    !!imported && imported.championId === championId && imported.role === role && bracket === null && !imported.versus;
+    !!imported && imported.championId === championId && imported.role === (stats?.role ?? role) && (!stats || (imported.bracket === stats.bracket && (imported.bracketMax ?? null) === (stats.bracketMax ?? null))) && !imported.versus;
   // Le build choisi vaut pour ce champion, cette voie et ce rang ; sinon celui de la sélection.
   const page = `${championId}:${role}:${tier}:${max}`;
   const buildAt = chosen?.of === page ? chosen.index : samePage ? (state?.buildChoice.runes ?? 0) : 0;
@@ -322,7 +322,9 @@ export default function Champion({ state, catalog, championId, championRole, onN
             <>
               {build ? (
                 <>
-                  <BuildSection stats={build} catalog={catalog} kit={kit ?? []} details={details ?? null} picked={buildAt} onPick={(index) => setChosen({ of: page, index })} onImport={samePage ? importBuild : undefined} />
+                  {/* Voie trop rare : le serveur donne le build de la voie habituelle. */}
+                  {build.role !== role && <p className="usual-lane">{t("path.usual", { role: ROLE_LABEL[build.role] })}</p>}
+                  <BuildSection stats={build} catalog={catalog} kit={kit ?? []} details={build.role === role ? (details ?? null) : null} picked={buildAt} onPick={(index) => setChosen({ of: page, index })} onImport={samePage ? importBuild : undefined} />
                   {(importFailed === championId || refusals.length > 0) && (
                     <p className="page-warn" role="alert">
                       {[t("runes.importFailed"), ...reasons].join(" ")}

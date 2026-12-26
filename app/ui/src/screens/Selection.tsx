@@ -17,10 +17,9 @@ import BuildPanel from "../scene/BuildPanel";
 import { TeamColumn } from "../scene/Draft";
 import { useScene } from "../scene/store";
 import { useDamageMixes } from "../scene/DamageMix";
-import { withBuild } from "../components/build/builds";
+import { buildDetails, type BuildDetails, withBuild } from "../components/build/builds";
 import { useDraftData } from "../components/selection/useDraftData";
 import type { Ability } from "../generated/Ability";
-import type { ChampionDetails } from "../generated/ChampionDetails";
 import type { ChampionSummary } from "../generated/ChampionSummary";
 import type { Settings } from "../generated/Settings";
 import { ROLE_BUTTONS, ROLE_LABEL, splashUrl } from "../format";
@@ -53,7 +52,7 @@ export default function Selection({ state, player, catalog, onChampion }: TabPro
   const [importing, setImporting] = useState(false);
   const [importFailed, setImportFailed] = useState(false);
   const [kit, setKit] = useState<Ability[]>([]);
-  const [details, setDetails] = useState<ChampionDetails | null>(null);
+  const [details, setDetails] = useState<BuildDetails | null>(null);
   const [picked, setPicked] = useState<number | null>(null);
 
   useEffect(() => {
@@ -86,6 +85,8 @@ export default function Selection({ state, player, catalog, onChampion }: TabPro
   const skin = champion ? (draft?.mySkin ?? 0) : 0;
   useScene(onStage ? (centeredOf(catalog, onStage, "", skin) ?? (champion ? (splashUrl(state?.labels)?.replace("/splash/", "/centered/") ?? null) : null)) : null, inSelect ? "center" : "wide", skin ? 200 : 0);
   const role = state?.role ?? state?.stats?.role ?? null;
+  // Voie trop rare : le serveur donne le build de la voie habituelle.
+  const built = state?.stats?.role ?? role;
 
   // Kit et détail manqués à cause d'un serveur injoignable : redemandés.
   const [kitFailed, setKitFailed] = useState(false);
@@ -95,7 +96,7 @@ export default function Selection({ state, player, catalog, onChampion }: TabPro
 
   // Une relecture du même champion garde ce qui est affiché.
   useEffect(() => setKit([]), [champion]);
-  useEffect(() => setDetails(null), [champion, role, tier, max]);
+  useEffect(() => setDetails(null), [champion, built]);
 
   useEffect(() => {
     setKitFailed(false);
@@ -117,8 +118,7 @@ export default function Selection({ state, player, catalog, onChampion }: TabPro
     setDetailsFailed(false);
     if (champion === null) return;
     let alive = true;
-    bridge
-      .getChampionDetails(champion, role, tier, max)
+    buildDetails(bridge, champion, built)
       .then((d) => alive && setDetails(d))
       .catch((err: unknown) => {
         console.error("get_champion_details", err);
@@ -127,7 +127,7 @@ export default function Selection({ state, player, catalog, onChampion }: TabPro
     return () => {
       alive = false;
     };
-  }, [bridge, champion, role, tier, max, detailsTick]);
+  }, [bridge, champion, built, detailsTick]);
 
   useEffect(() => {
     if (champion !== null) localStorage.setItem(LAST_KEY, JSON.stringify({ id: champion }));
@@ -301,6 +301,7 @@ export default function Selection({ state, player, catalog, onChampion }: TabPro
                 </p>
               </div>
               <div>
+                {state.stats && lane && state.stats.role !== lane && <p className="usual-lane">{t("path.usual", { role: ROLE_LABEL[state.stats.role] })}</p>}
                 {versus}
                 <div className="pills icons" role="group" aria-label={t("champion.role")}>
                   {ROLE_BUTTONS.map((b) => (

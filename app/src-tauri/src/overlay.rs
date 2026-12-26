@@ -6,12 +6,13 @@
 //! partie n'est jamais cliquable.
 
 use crate::{settings, CommandError, Core};
+use hpl_lcu::builds::{usual, BUILDS, EVERY_RANK};
 use hpl_lcu::overlay_layout::{
     exclusive_fullscreen, game_running, panel_area, scale_percent, screen_at, Area, Screen,
 };
 use hpl_lcu::{
     add_icons, add_late_items, imported_for, overlay_state, remember, BuildMemo, LiveGameClient,
-    Misses, StatsClient, StatsSource,
+    Misses, StatsClient,
 };
 use hpl_shared::{
     Ability, ChampionDetails, GameflowPhase, OverlayPosition, OverlayState, ProfileErrorKind, Role,
@@ -400,11 +401,15 @@ pub fn spawn(app: AppHandle) {
         let mut build = BuildMemo::default();
         // Tables et icônes du champion : une demande par partie.
         let mut details = BuildMemo::<ChampionDetails>::default();
+        // Les mêmes à tous les rangs, pour les objets qui manquent de parties.
+        let mut wide = BuildMemo::<ChampionDetails>::default();
         let mut kit = BuildMemo::<Vec<Ability>>::default();
         let mut reads = Misses::default();
         loop {
             tokio::time::sleep(POLL).await;
-            let (wanted, bracket) = {
+            // Comme en Sélection et sur « En cours », pas le rang du joueur.
+            let bracket = BUILDS;
+            let wanted = {
                 let core = app.state::<Core>();
                 let enabled = core
                     .settings
@@ -412,17 +417,14 @@ pub fn spawn(app: AppHandle) {
                     .unwrap_or_else(|e| e.into_inner())
                     .overlay_enabled;
                 let state = core.state.borrow();
-                let bracket = TierRange {
-                    min: state.bracket,
-                    max: state.bracket_max,
-                };
                 let in_game = state.phase == GameflowPhase::InProgress;
-                (enabled && in_game, bracket)
+                enabled && in_game
             };
             // Réglages désactivés ou hors partie : rien n'est lu ni copié.
             if !wanted {
                 build.clear();
                 details.clear();
+                wide.clear();
                 kit.clear();
                 close(&app);
                 continue;
@@ -436,32 +438,45 @@ pub fn spawn(app: AppHandle) {
             reads.answered();
             let data = app.state::<Core>().static_data.borrow().clone();
             let champion = data.champion_id_by_key(&game.me.champion_key);
-            let role = role_of(&game.me.position);
-            // Ce qui a été importé (variante, matchup) passe avant le serveur.
-            let imported = champion.and_then(|id| {
-                let state = app.state::<Core>().state.borrow().imported_build.clone();
-                imported_for(state.as_ref(), id).cloned()
-            });
+            let (imported, lanes) = {
+                let core = app.state::<Core>();
+                let state = core.state.borrow();
+                (state.imported_build.clone(), state.lanes.clone())
+            };
+            // Ma voie : choisie en partie, celle de la sélection, puis celle du jeu.
+            let role = champion
+                .and_then(|id| lanes.mine(id))
+                .or_else(|| role_of(&game.me.position));
+            // Ce qui a été importé (variante, matchup) passe avant le serveur,
+            // sauf si la voie a été changée depuis.
+            let imported = champion
+                .and_then(|id| imported_for(imported.as_ref(), id).cloned())
+                .filter(|b| lanes.chosen.is_none_or(|c| c.role == b.role));
             // Build déjà connu : le serveur n'est pas interrogé.
             if imported.is_some() {
                 build.clear();
             } else if let Some(champion) = champion {
                 if build.needs(champion, role, bracket) {
-                    let answer = stats_client.stats(champion, role, bracket).await;
+                    let answer = usual(&stats_client, champion, role).await;
                     if let Err(e) = &answer {
                         tracing::debug!("overlay, build indisponible : {e}");
                     }
                     build.answer(champion, role, bracket, answer);
                 }
             }
+            // Voie trop rare : le serveur a donné le build de la voie habituelle.
+            let role = imported.as_ref().or(build.stats()).map(|s| s.role).or(role);
             if let Some(champion) = champion {
-                if details.needs(champion, role, bracket) {
-                    let answer = champion_details(&app, champion, role, bracket).await;
+                for (memo, range) in [(&mut details, BUILDS), (&mut wide, EVERY_RANK)] {
+                    if !memo.needs(champion, role, range) {
+                        continue;
+                    }
+                    let answer = champion_details(&app, champion, role, range).await;
                     if let Err(e) = &answer {
                         tracing::debug!("overlay, tableaux indisponibles : {e:?}");
                     }
                     let settled = matches!(answer, Ok(_) | Err(ProfileErrorKind::NotFound));
-                    details.keep(champion, role, bracket, answer.ok(), settled);
+                    memo.keep(champion, role, range, answer.ok(), settled);
                 }
                 if kit.needs(champion, None, bracket) {
                     let answer = data.champion_kit(None, champion).await;
@@ -474,8 +489,8 @@ pub fn spawn(app: AppHandle) {
             }
             let shown = imported.as_ref().or(build.stats());
             let mut view = overlay_state(&game, &data, shown);
-            if let (Some(stats), Some(tables)) = (shown, details.value()) {
-                add_late_items(&mut view, &data, stats, tables);
+            if let (Some(stats), Some(tables)) = (shown, details.value().or(wide.value())) {
+                add_late_items(&mut view, &data, stats, tables, wide.value());
             }
             if let Some(abilities) = kit.value() {
                 add_icons(&mut view, abilities);

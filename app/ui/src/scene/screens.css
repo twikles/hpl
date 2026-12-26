@@ -92,6 +92,8 @@
 .star { position: sticky; bottom: 0; align-self: end; padding: 0 0 clamp(18px, 4vh, 40px); pointer-events: none; }
 .star > div { display: grid; justify-items: start; gap: 6px; }
 .star-lane { display: flex; align-items: center; gap: 7px; color: var(--k-text2); font-size: 14px; }
+/* Le build montré est celui d'une autre voie que la sienne. */
+.usual-lane { margin: 0; color: var(--k-text2); font-size: 13px; white-space: nowrap; }
 .star-lane span { color: var(--k-muted); }
 .star h2 { margin: 0; font-size: clamp(34px, 3.9vw, 62px); font-weight: 780; font-stretch: 115%; letter-spacing: -0.03em; line-height: 1.02; text-wrap: balance; }
 .star-teams { display: grid; gap: 8px; margin-top: 16px; }

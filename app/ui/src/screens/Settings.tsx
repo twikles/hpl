@@ -50,8 +50,8 @@ function current(state: AppState | null | undefined): string {
   const patch = state?.patch ?? state?.stats?.patch ?? "—";
   // Tranche des stats affichées, sinon celle qui sera demandée ; même source
   // pour le palier maximum (`null` = sans borne).
-  const bracket = state?.stats ? state.stats.bracket : state?.bracket;
-  const bracketMax = state?.stats ? state.stats.bracketMax : state?.bracketMax;
+  const bracket = state?.bracket;
+  const bracketMax = state?.bracketMax;
   return t("settings.currentValue", { patch: patchName(patch), bracket: bracket ? bracketTag(bracket, bracketMax) : "—" });
 }
 

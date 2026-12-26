@@ -34,12 +34,12 @@ describe("Partie en cours : voies probables", () => {
       .getAllByRole("listitem")
       .map((li) => li.querySelector(".live-role")?.textContent);
     expect(roles).toEqual(["Top probable", "Jungle probable", "Mid probable", "ADC probable", "Support probable"]);
-    expect(screen.getByText(/Voies devinées/)).toBeInTheDocument();
+    expect(screen.getByText(/Rôles devinés/)).toBeInTheDocument();
   });
 
   it("ne montre rien quand le serveur n'en donne pas", async () => {
     const blue = await open(sampleLiveGame());
     expect(within(blue).queryByText(/probable/)).not.toBeInTheDocument();
-    expect(screen.queryByText(/Voies devinées/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/Rôles devinés/)).not.toBeInTheDocument();
   });
 });
