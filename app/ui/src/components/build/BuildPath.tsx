@@ -1,4 +1,4 @@
-import type { ReactNode } from "react";
+import { Fragment, type ReactNode } from "react";
 import { count, pct, pct0, toned } from "../../format";
 import type { Catalog } from "../../generated/Catalog";
 import type { ChampionDetails } from "../../generated/ChampionDetails";
@@ -9,7 +9,7 @@ import { tip } from "../../ui/Tips";
 import { ItemIcon } from "../champion/Icons";
 import GameIcon from "../GameIcon";
 import Arrow from "./Arrow";
-import { lateItems, type Suite, suitesOf } from "./builds";
+import { type NextRank, nextRanks, type Suite, suitesOf } from "./builds";
 import "./build.css";
 
 function Step({ label, className, children }: { label: string; className?: string; children: ReactNode }) {
@@ -38,10 +38,32 @@ const Core = ({ ids, catalog }: { ids: readonly number[]; catalog: Catalog | nul
     </span>
   ));
 
-/** Les suites jouées, toutes visibles : rien à choisir. */
-function Suites({ suites, foeId, catalog }: { suites: Suite[]; foeId: number | undefined; catalog: Catalog | null }) {
+/** Options montrées par rang ; la place manquante en cache une partie (build.css). */
+const OPTIONS = 3;
+const RANKS = { 3: "path.rank4", 4: "path.rank5", 5: "path.rank6" } as const;
+
+/** Les objets d'un rang : victoires, et part des parties arrivées là. */
+const Options = ({ rank: { items, games, own }, catalog }: { rank: NextRank; catalog: Catalog | null }) =>
+  items.slice(0, OPTIONS).map((r) => {
+    const share = t("path.share", { share: pct0(r.games / games) });
+    const note = [`${pct(r.winRate)} ${t("path.wins")}`, share, t("champpage.games", { n: count(r.games) }), !own && t("path.anyCore")].filter(Boolean).join(" · ");
+    return (
+      <span key={r.value} className="next-it">
+        <ItemIcon id={r.value} catalog={catalog} note={note} />
+        <span aria-hidden="true">
+          <b className={toned(r.games) ? undefined : "thin"}>{pct0(r.winRate)}</b>
+          <small>{pct0(r.games / games)}</small>
+        </span>
+        <span className="sr-only">{note}</span>
+      </span>
+    );
+  });
+
+/** Les suites jouées, toutes visibles : rien à choisir. Chacune mène à ses propres objets suivants. */
+function Suites({ suites, next, foeId, catalog }: { suites: Suite[]; next: NextRank[][]; foeId: number | undefined; catalog: Catalog | null }) {
+  const slots = next[0]!.map((r) => r.slot).filter((_, k) => next.some((ranks) => ranks[k]!.items.length > 0));
   return (
-    <ul className="suites" aria-label={t("draft.builds")}>
+    <ul className="suites" data-ranks={slots.length} aria-label={t("draft.builds")}>
       {suites.map(({ core, games, winRate, share, duel }, i) => (
         <li key={core.join()}>
           <span className="suite-items">
@@ -67,19 +89,30 @@ function Suites({ suites, foeId, catalog }: { suites: Suite[]; foeId: number | u
               <span className="sr-only">{t("livebuild.versus", { name: championName(catalog, foeId, "") })}</span>
             </span>
           )}
+          {next[i]!
+            .filter((r) => slots.includes(r.slot))
+            .map((rank, k) => (
+              <span key={rank.slot} className="suite-next" role="group" aria-label={t(RANKS[rank.slot])} style={{ gridColumn: 4 + k }}>
+                {i === 0 && (
+                  <span className="suite-head" aria-hidden="true">
+                    {t(RANKS[rank.slot])}
+                  </span>
+                )}
+                <Options rank={rank} catalog={catalog} />
+              </span>
+            ))}
         </li>
       ))}
     </ul>
   );
 }
 
-/** Le build dans l'ordre d'achat : départ, bottes, core, puis les objets au choix. */
+/** Le build dans l'ordre d'achat : départ, bottes, core, puis les objets de chaque rang. */
 export default function BuildPath({ stats, details, catalog, single = false }: Props) {
   const starts = [...new Set(stats.startItems.value)].map((id) => ({ id, n: stats.startItems.value.filter((x) => x === id).length }));
   const core = stats.coreItems.value;
   const suites = single ? [] : suitesOf(stats);
-  const shown = [...core, ...suites.flatMap((s) => s.core)];
-  const late = lateItems(details, stats.boots ? [...shown, stats.boots.value] : shown);
+  const after = (ids: readonly number[]) => nextRanks(details, ids, stats.boots?.value);
   return (
     <div className={suites.length > 0 ? "bpath has-suites" : "bpath"}>
       {starts.length > 0 && (
@@ -104,19 +137,19 @@ export default function BuildPath({ stats, details, catalog, single = false }: P
         </>
       )}
       <Step label={t("path.core")} className="is-core">
-        {suites.length > 0 ? <Suites suites={suites} foeId={stats.versus?.championId} catalog={catalog} /> : <Core ids={core} catalog={catalog} />}
+        {suites.length > 0 ? <Suites suites={suites} next={suites.map((s) => after(s.core))} foeId={stats.versus?.championId} catalog={catalog} /> : <Core ids={core} catalog={catalog} />}
       </Step>
-      {late.length > 0 && (
-        <>
-          {/* La même fin pour toutes les suites : une accolade les réunit, une flèche n'en viserait qu'une. */}
-          {suites.length > 1 ? <span className="path-join" aria-hidden="true" /> : <Arrow />}
-          <Step label={t("path.late")} className="is-late">
-            {late.map(({ id, winRate, games }) => (
-              <ItemIcon key={id} id={id} catalog={catalog} note={`${pct(winRate)} · ${t("champpage.games", { n: count(games) })}`} />
-            ))}
-          </Step>
-        </>
-      )}
+      {suites.length === 0 &&
+        after(core)
+          .filter((r) => r.items.length > 0)
+          .map((rank) => (
+            <Fragment key={rank.slot}>
+              <Arrow />
+              <Step label={t(RANKS[rank.slot])}>
+                <Options rank={rank} catalog={catalog} />
+              </Step>
+            </Fragment>
+          ))}
     </div>
   );
 }

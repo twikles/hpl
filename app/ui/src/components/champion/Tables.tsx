@@ -8,6 +8,7 @@ import type { Rated } from "../../generated/Rated";
 import { numberFormat, t, type TKey } from "../../i18n";
 import { tip } from "../../ui/Tips";
 import { SHARD_ROWS } from "./BuildSection";
+import { slotGames } from "../build/builds";
 import { enough } from "./enough";
 import { ItemIcon, Rune, SkillOrder, Spells } from "./Icons";
 
@@ -129,8 +130,12 @@ export function Objects({ details, catalog }: { details: ChampionDetails; catalo
   ];
   const offered = sets.map(([n, rows]) => [n, enough(rows, games).slice(0, COLUMNS)] as const).filter(([, rows]) => rows.length > 0);
   const [shown, rows] = offered.find(([n]) => n === size) ?? offered[0] ?? [0, []];
-  const slots = details.itemSlots.slice(0, 5).map((slot) => enough(slot, games).slice(0, COLUMNS));
-  if (offered.length === 0 && slots.every((s) => s.length === 0)) return null;
+  // La part d'un objet se compte sur les parties arrivées à ce rang.
+  const slots = details.itemSlots.map((slot, i) => {
+    const reached = slotGames(details, i);
+    return { reached, rows: enough(slot, reached).slice(0, COLUMNS) };
+  });
+  if (offered.length === 0 && slots.every((s) => s.rows.length === 0)) return null;
   return (
     <Box title={t("fiche.items")} cls="fx-objects">
       {offered.length > 0 && (
@@ -158,13 +163,13 @@ export function Objects({ details, catalog }: { details: ChampionDetails; catalo
           </div>
         </>
       )}
-      {slots.map((slot, i) =>
-        slot.length === 0 ? null : (
+      {slots.map(({ reached, rows }, i) =>
+        rows.length === 0 ? null : (
           <div key={i} className="fx-row framed">
             <Labels title={t("fiche.itemSlot", { n: i + 1 })} />
             <ul className="fx-choices items" aria-label={t("fiche.itemSlot", { n: i + 1 })}>
-              {slot.map((r) => (
-                <Choice key={r.value} row={r} games={games}>
+              {rows.map((r) => (
+                <Choice key={r.value} row={r} games={reached}>
                   <ItemIcon id={r.value} catalog={catalog} />
                 </Choice>
               ))}

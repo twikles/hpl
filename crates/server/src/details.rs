@@ -2,7 +2,7 @@
 
 use std::collections::BTreeMap;
 
-use hpl_shared::{ChampionDetails, DurationPoint, Rated};
+use hpl_shared::{AfterCore, ChampionDetails, DurationPoint, RankItems, Rated, MIN_AFTER_CORE};
 
 use crate::aggregate::{order_votes, without_trinkets};
 use crate::types::BuildRow;
@@ -11,6 +11,13 @@ use crate::types::BuildRow;
 pub const TOP: usize = 8;
 /// Items listed for each place of the build.
 const SLOT_TOP: usize = 9;
+/// Places counted, from the first legendary item to the sixth.
+const SLOTS: usize = 6;
+/// Items of a core, and the longest list of cores followed further.
+const CORE: usize = 3;
+const CORES: usize = 12;
+/// Items listed for each place after a core.
+const AFTER_TOP: usize = 5;
 /// Games showing their skill order for those alone to make the table (the
 /// default `MIN_GAMES`).
 const ORDERS_MIN_GAMES: usize = 100;
@@ -43,6 +50,43 @@ fn top<T: Ord + Clone>(values: impl Iterator<Item = (T, bool)>) -> Vec<Rated<T>>
     all
 }
 
+/// What is bought at one place, among the games that got there.
+fn at_place(rows: &[&BuildRow], place: usize, longest: usize) -> RankItems {
+    let mut items = count(
+        rows.iter()
+            .filter_map(|r| Some((*r.core_items.get(place)?, r.win))),
+    );
+    let games = items.iter().map(|r| r.games).sum();
+    items.truncate(longest);
+    RankItems { games, items }
+}
+
+/// Fourth, fifth and sixth items after each core (whatever its order), for the
+/// cores enough games go past.
+fn after_core(rows: &[&BuildRow]) -> Vec<AfterCore> {
+    let mut groups: BTreeMap<Vec<u32>, Vec<&BuildRow>> = BTreeMap::new();
+    for r in rows.iter().filter(|r| r.core_items.len() > CORE) {
+        let mut core = r.core_items[..CORE].to_vec();
+        core.sort_unstable();
+        groups.entry(core).or_default().push(r);
+    }
+    let mut groups: Vec<_> = groups
+        .into_iter()
+        .filter(|(_, rows)| rows.len() >= MIN_AFTER_CORE as usize)
+        .collect();
+    groups.sort_by_key(|(_, rows)| std::cmp::Reverse(rows.len()));
+    groups.truncate(CORES);
+    groups
+        .into_iter()
+        .map(|(core, rows)| AfterCore {
+            core,
+            ranks: (CORE..SLOTS)
+                .map(|place| at_place(&rows, place, AFTER_TOP))
+                .collect(),
+        })
+        .collect()
+}
+
 /// Lower bound of the duration bucket, in minutes.
 fn bucket(seconds: u32) -> u32 {
     (seconds / 60 / 5 * 5).clamp(15, 40)
@@ -68,7 +112,14 @@ pub fn tables(rows: &[BuildRow]) -> ChampionDetails {
             g.1 += u32::from(r.win);
         }
     }
+    let all: Vec<&BuildRow> = rows.iter().collect();
+    let places: Vec<RankItems> = (0..SLOTS)
+        .map(|place| at_place(&all, place, SLOT_TOP))
+        .collect();
     ChampionDetails {
+        slot_games: places.iter().map(|p| p.games).collect(),
+        item_slots: places.into_iter().map(|p| p.items).collect(),
+        after_core: after_core(&all),
         games: u32::try_from(rows.len()).unwrap_or(u32::MAX),
         perks: count(
             rows.iter()
@@ -98,16 +149,6 @@ pub fn tables(rows: &[BuildRow]) -> ChampionDetails {
         })),
         item_pairs: core(2),
         item_triples: core(3),
-        item_slots: (0..5)
-            .map(|i| {
-                let mut list = count(
-                    rows.iter()
-                        .filter_map(|r| Some((*r.core_items.get(i)?, r.win))),
-                );
-                list.truncate(SLOT_TOP);
-                list
-            })
-            .collect(),
         item_quads: core(4),
         item_quints: core(5),
         primary_perks: count(rows.iter().flat_map(|r| {
@@ -177,6 +218,27 @@ mod tests {
     }
 
     #[test]
+    fn follows_each_core_past_its_three_items() {
+        let mut rows = vec![row(true, &[10, 20, 30, 40, 50, 60], 3020, 40); 20];
+        // Same core in another order; others stop there or are too few.
+        rows.extend(vec![row(false, &[30, 10, 20, 41], 3020, 30); 10]);
+        rows.extend(vec![row(true, &[10, 20, 30], 3020, 20); 50]);
+        rows.extend(vec![row(true, &[10, 20, 31, 30], 3020, 30); 29]);
+        let t = tables(&rows);
+        assert_eq!(t.slot_games, [109, 109, 109, 59, 20, 20]);
+        assert_eq!(t.after_core.len(), 1);
+        let after = &t.after_core[0];
+        assert_eq!(after.core, [10, 20, 30]);
+        let ranks: Vec<_> = after
+            .ranks
+            .iter()
+            .map(|r| (r.games, r.items[0].value, r.items[0].games))
+            .collect();
+        assert_eq!(ranks, [(30, 40, 20), (20, 50, 20), (20, 60, 20)]);
+        assert_eq!(after.ranks[0].items[1].value, 41);
+    }
+
+    #[test]
     fn counts_items_by_slot_and_by_set() {
         let rows = [
             row(true, &[10, 20, 30], 3020, 18),
@@ -185,7 +247,8 @@ mod tests {
         ];
         let t = tables(&rows);
         assert_eq!(t.games, 3);
-        assert_eq!(t.item_slots.len(), 5);
+        assert_eq!(t.item_slots.len(), 6);
+        assert_eq!(t.slot_games, [3, 3, 2, 0, 0, 0]);
         // Every completed item, whatever its place, counted once per game.
         assert!(t.completed_items.iter().all(|i| i.games <= t.games));
         // Item 20 is in all three, though never first.

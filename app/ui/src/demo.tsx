@@ -191,9 +191,13 @@ const demoRuneIcons: Record<number, string> = {
   8237: R + "Scorch/Scorch.png", 8232: R + "Waterwalking/Waterwalking.png", 8236: R + "GatheringStorm/GatheringStorm.png",
 };
 const rated = <T,>(values: T[], games: number[], rates: number[]) => values.map((value, i) => ({ value, games: games[i] ?? 3, winRate: rates[i % rates.length]! }));
+/** Objets d'un rang : la moitié des parties au premier, puis de moins en moins. */
+const ranked = (games: number, ids: number[]) => ({ games, items: rated(ids, ids.map((_, i) => Math.round(games / (i + 2))), [0.571, 0.548, 0.522, 0.536]) });
 const demoDetails = () => {
   const RATES = [0.552, 0.541, 0.566, 0.487, 0.5, 0.627, 0.481, 0.584, 0.533];
   const GAMES = [720, 410, 290, 180, 90, 60, 34, 12, 6];
+  /** Parties arrivées à chaque rang d'objet. */
+  const REACHED = [1000, 1000, 960, 430, 210, 40];
   const items = [6655, 4645, 3089, 3157, 3135, 3165, 3916, 3102, 3020];
   const sets = (n: number) => rated(items.map((_, i) => Array.from({ length: n }, (__, k) => items[(i + k * (k + 1)) % items.length]!)), GAMES, RATES);
   const trees = Object.values({ ...Object.fromEntries(demoTrees.map((tree) => [tree.id, tree.slots])), ...moreTrees }) as number[][][];
@@ -210,7 +214,13 @@ const demoDetails = () => {
     itemTriples: sets(3),
     itemQuads: sets(4),
     itemQuints: sets(5),
-    itemSlots: [0, 1, 2, 3, 4].map((slot) => rated(items.map((_, i) => items[(i + slot * 2) % items.length]!), GAMES.map((g) => g - slot), RATES)),
+    itemSlots: REACHED.map((games, slot) => rated(items.map((_, i) => items[(i + slot * 2) % items.length]!), GAMES.map((g) => Math.round((g * games) / 2000)), RATES)),
+    slotGames: REACHED,
+    // Les deux premiers cores ont leur suite, le troisième celle du champion.
+    afterCore: [
+      { core: [6655, 4645, 3089], ranks: [ranked(320, [3157, 3135, 3165, 3102]), ranked(140, [3135, 3165, 3157]), ranked(34, [3165])] },
+      { core: [6655, 3157, 3089], ranks: [ranked(180, [4645, 3135, 3165]), ranked(76, [3135, 3102, 3165]), ranked(12, [3102])] },
+    ],
     perks,
     primaryPerks: perks,
     secondaryPerks: rated(all.filter((_, i) => i % 3 !== 0), all.map((_, i) => (i % 11 === 4 ? 560 : 3 + (i % 8) * 9)), RATES),
@@ -394,7 +404,7 @@ const demo: Bridge = {
   hasLastCrash: async () => false,
   reportUiError: async () => {},
   // `?news=1.9.0` : première ouverture après une mise à jour depuis cette version.
-  getVersion: async () => (params.has("news") ? (localStorage.setItem("hpl.whatsnew", params.get("news")!), "1.14.2") : "0.1.0"),
+  getVersion: async () => (params.has("news") ? (localStorage.setItem("hpl.whatsnew", params.get("news")!), "1.15.0") : "0.1.0"),
   isWindowVisible: async () => true,
   onWindowVisible: () => () => {},
   checkUpdate: async () => null,
