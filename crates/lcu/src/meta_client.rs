@@ -73,7 +73,7 @@ impl MetaClient {
     /// Same, with a custom total timeout (tests).
     pub fn with_timeout(settings: Arc<RwLock<Settings>>, timeout: Duration) -> Self {
         let http = reqwest::Client::builder()
-            .default_headers(crate::device::headers())
+            .redirect(crate::device::redirects())
             .timeout(timeout)
             .connect_timeout(CONNECT_TIMEOUT)
             .build()
@@ -154,7 +154,8 @@ impl MetaClient {
         let read = method == reqwest::Method::GET;
         let address = url.to_string();
         let kept = self.etags.get(&address).filter(|_| read);
-        let mut req = self.http.request(method, url);
+        let identity = crate::device::headers(&url);
+        let mut req = self.http.request(method, url).headers(identity);
         if !key.is_empty() {
             req = req.header(API_KEY_HEADER, key);
         }
@@ -293,7 +294,8 @@ impl MetaClient {
         let (url, key, _) = self
             .url(&["v1", "reports"], &[], Some(Region::Euw))
             .ok_or(ProfileErrorKind::Unreachable)?;
-        let mut req = self.http.post(url).json(report);
+        let identity = crate::device::headers(&url);
+        let mut req = self.http.post(url).headers(identity).json(report);
         if !key.is_empty() {
             req = req.header(API_KEY_HEADER, key);
         }

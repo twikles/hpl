@@ -185,7 +185,7 @@ Le serveur signale dans ses logs (`alerte : …` puis `terminé : …`) : collec
 
 ## Appareils approuvés
 
-`DEVICE_GATE` limite le serveur aux appareils approuvés, sans rien à saisir : chaque application crée un secret au premier lancement (fichier `device-id` de son dossier) et le joint à ses demandes ; le serveur n'en garde que l'empreinte SHA-256, dont les 12 premiers caractères font le « code » de l'appareil.
+`DEVICE_GATE` limite le serveur aux appareils approuvés, sans rien à saisir : chaque application crée un secret au premier lancement (fichier `device-id` de son dossier) et en joint à ses demandes une version propre à chaque serveur (changer l'adresse ou le port du serveur fait donc de chaque PC un nouvel appareil) ; le serveur n'en garde que l'empreinte SHA-256, dont les 12 premiers caractères font le « code » de l'appareil.
 
 | Valeur | Effet |
 |---|---|

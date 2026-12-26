@@ -67,7 +67,7 @@ impl ProfileClient {
     /// Same, with a custom total timeout (tests).
     pub fn with_timeout(settings: Arc<RwLock<Settings>>, timeout: Duration) -> Self {
         let http = reqwest::Client::builder()
-            .default_headers(crate::device::headers())
+            .redirect(crate::device::redirects())
             .timeout(timeout)
             .connect_timeout(CONNECT_TIMEOUT)
             .build()
@@ -114,7 +114,8 @@ impl ProfileClient {
             .ok_or(ProfileErrorKind::Unreachable)?;
         let address = url.to_string();
         let kept = self.etags.get(&address);
-        let mut req = self.http.get(url);
+        let identity = crate::device::headers(&url);
+        let mut req = self.http.get(url).headers(identity);
         if !key.is_empty() {
             req = req.header(API_KEY_HEADER, key);
         }

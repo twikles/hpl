@@ -248,6 +248,8 @@ impl RiotClient {
             http: reqwest::Client::builder()
                 .timeout(REQUEST_TIMEOUT)
                 .connect_timeout(CONNECT_TIMEOUT)
+                // The API never redirects; its key goes nowhere else.
+                .redirect(reqwest::redirect::Policy::none())
                 .build()
                 .unwrap_or_default(),
             limiter,

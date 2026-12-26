@@ -61,7 +61,7 @@ impl StatsClient {
         connect_timeout: Duration,
     ) -> Self {
         let http = reqwest::Client::builder()
-            .default_headers(crate::device::headers())
+            .redirect(crate::device::redirects())
             .timeout(timeout)
             .connect_timeout(connect_timeout)
             .build()
@@ -150,7 +150,10 @@ impl StatsClient {
         chosen: bool,
     ) -> Result<ChampionStats, StatsError> {
         let (base, key, region) = self.snapshot();
-        let mut req = self.http.get(format!("{base}/v1/stats/{champion_id}"));
+        let url = reqwest::Url::parse(&format!("{base}/v1/stats/{champion_id}"))
+            .map_err(|_| StatsError(StatsErrorKind::Unreachable))?;
+        let identity = crate::device::headers(&url);
+        let mut req = self.http.get(url).headers(identity);
         if let Some(role) = role {
             req = req.query(&[("role", role)]);
         }
