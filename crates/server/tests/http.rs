@@ -149,6 +149,7 @@ async fn deps_env(
         repo.clone(),
         SeasonSettings {
             start_s: cfg.season_start_s,
+            next_s: cfg.season_next_s,
             max_players: cfg.season_max_players,
             max_games: cfg.season_max_games,
         },

@@ -2,6 +2,7 @@
 // Les écrans lisent `useActiveAccount()` ; le fournisseur vit dans `App`.
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
 import type { Bridge } from "./bridge";
+import { forgetDuels } from "./components/selection/duels";
 import { forgetSeason } from "./components/season/linked-seasons";
 import type { AccountsState } from "./generated/AccountsState";
 import type { LinkedAccount } from "./generated/LinkedAccount";
@@ -137,7 +138,10 @@ export function useAccountsSource(bridge: Bridge, refreshKey: string): Accounts 
         const next = await bridge.removeAccount(id.gameName, id.tagLine);
         apply(next);
         clearRankCache(id, gone?.puuid);
-        if (gone?.puuid && !next.accounts.some((a) => a.puuid === gone.puuid)) void forgetSeason(bridge, gone.puuid);
+        if (gone?.puuid && !next.accounts.some((a) => a.puuid === gone.puuid)) {
+          forgetDuels(gone.puuid);
+          void forgetSeason(bridge, gone.puuid);
+        }
       } catch (err) {
         console.error("remove_account", err);
         setError(profileErrorText(err));

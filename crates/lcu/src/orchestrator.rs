@@ -70,21 +70,34 @@ impl Importer for LcuImporter {
     }
 }
 
+/// What the client says of the player's own rank.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct OwnRank {
+    /// Account it belongs to (puuid); empty when unknown.
+    pub account: String,
+    pub tier: Option<Tier>,
+}
+
 /// Reads the player's own solo/duo tier (the real LCU, or a fake in tests).
-/// `Ok(None)` = unranked; an error leaves the known tier unchanged.
+/// No tier = unranked; an error leaves the known tier unchanged.
 pub trait RankSource: Send + Sync {
     fn solo_tier(
         &self,
         client: LcuClient,
-    ) -> impl Future<Output = Result<Option<Tier>, LcuError>> + Send;
+    ) -> impl Future<Output = Result<OwnRank, LcuError>> + Send;
 }
 
 /// The production rank source: `GET /lol-ranked/v1/current-ranked-stats`.
 pub struct LcuRank;
 
 impl RankSource for LcuRank {
-    async fn solo_tier(&self, client: LcuClient) -> Result<Option<Tier>, LcuError> {
-        crate::ranked::fetch_solo_tier(&client).await
+    async fn solo_tier(&self, client: LcuClient) -> Result<OwnRank, LcuError> {
+        let tier = crate::ranked::fetch_solo_tier(&client).await?;
+        let account = crate::summoner::fetch_current_account(&client, 0).await;
+        Ok(OwnRank {
+            account: account.map(|a| a.puuid).unwrap_or_default(),
+            tier,
+        })
     }
 }
 
@@ -225,6 +238,7 @@ where
     let orch = Orchestrator {
         app: initial_state(bracket),
         own_tier: None,
+        own_tier_file: cache.as_ref().map(|p| p.with_file_name("own-tier.json")),
         own_tier_known: false,
         rank_reads: 0,
         rank_wait_until: None,
@@ -328,6 +342,8 @@ struct Orchestrator<S, I, R> {
     /// Player's solo/duo tier (last read from the client); `None` = unranked
     /// or unknown.
     own_tier: Option<Tier>,
+    /// Where the tier behind « Auto » is remembered, beside the kept builds.
+    own_tier_file: Option<PathBuf>,
     /// A read of the own tier has succeeded since start.
     own_tier_known: bool,
     /// Own-tier reads in flight.
@@ -343,7 +359,7 @@ struct Orchestrator<S, I, R> {
     fetched_region: Region,
     rank: Arc<R>,
     /// Answers of own-tier reads; `None` = the read failed.
-    rank_tx: mpsc::UnboundedSender<Option<Option<Tier>>>,
+    rank_tx: mpsc::UnboundedSender<Option<OwnRank>>,
     client: Option<LcuClient>,
     /// `SetRole` override, valid while the champion stays the same.
     manual_role: Option<(u32, Role)>,
@@ -414,7 +430,7 @@ where
         mut fetch_rx: mpsc::UnboundedReceiver<Fetched>,
         mut versus_rx: mpsc::UnboundedReceiver<Versus>,
         mut import_rx: mpsc::UnboundedReceiver<ImportResult>,
-        mut rank_rx: mpsc::UnboundedReceiver<Option<Option<Tier>>>,
+        mut rank_rx: mpsc::UnboundedReceiver<Option<OwnRank>>,
     ) {
         let mut commands_open = true;
         let mut data_open = true;
@@ -443,7 +459,7 @@ where
                 Some(versus) = versus_rx.recv() => self.on_versus(versus),
                 Some(result) = import_rx.recv() => self.on_imported(result),
                 _ = sleep_until(self.retry.as_ref().map(|r| r.0)) => self.retry_import(),
-                Some(tier) = rank_rx.recv() => self.on_own_tier(tier),
+                Some(read) = rank_rx.recv() => self.on_own_tier(read),
             }
             // The settings may have changed since the last event.
             let bracket = self.bracket();
@@ -488,10 +504,11 @@ where
     /// Answer of an own-tier read (`None` = failed: the known tier stays, a
     /// timeout is not « unranked »). If the Auto bracket changes the stats
     /// already requested, they are fetched again for the new bracket.
-    fn on_own_tier(&mut self, read: Option<Option<Tier>>) {
+    fn on_own_tier(&mut self, read: Option<OwnRank>) {
         self.rank_reads = self.rank_reads.saturating_sub(1);
-        if let Some(tier) = read {
-            self.own_tier = tier;
+        if let Some(OwnRank { account, tier }) = read {
+            let kept = self.own_tier_file.as_deref();
+            self.own_tier = crate::own_tier::settle(kept, &account, tier, now_ms());
             self.own_tier_known = true;
         }
         // A first fetch waiting for this answer goes now.
@@ -1192,14 +1209,17 @@ mod tests {
     }
 
     impl RankSource for FakeRank {
-        async fn solo_tier(&self, _client: LcuClient) -> Result<Option<Tier>, LcuError> {
+        async fn solo_tier(&self, _client: LcuClient) -> Result<OwnRank, LcuError> {
             self.calls.fetch_add(1, Ordering::SeqCst);
             let delay = self.delay_ms.load(Ordering::SeqCst) as u64;
             tokio::time::sleep(Duration::from_millis(delay.max(5))).await;
             if self.fail.load(Ordering::SeqCst) {
                 return Err(LcuError::Http(500));
             }
-            Ok(*self.tier.lock().unwrap())
+            Ok(OwnRank {
+                account: "me".into(),
+                tier: *self.tier.lock().unwrap(),
+            })
         }
     }
 
@@ -1381,6 +1401,10 @@ mod tests {
         }
 
         fn with_data(auto_import: bool, data: StaticData) -> H {
+            H::with_cache(auto_import, data, None)
+        }
+
+        fn with_cache(auto_import: bool, data: StaticData, cache: Option<PathBuf>) -> H {
             let (ev, events) = mpsc::channel(32);
             let (cmd, commands) = mpsc::channel(32);
             let stats = Arc::new(FakeStats::default());
@@ -1402,7 +1426,7 @@ mod tests {
                 rank.clone(),
                 data_rx,
                 settings.clone(),
-                None,
+                cache,
             );
             H {
                 ev,
@@ -2870,6 +2894,24 @@ mod tests {
             h.stats.brackets()
         );
         assert_eq!(h.rec.imports().len(), 2, "once per champ select");
+    }
+
+    /// Every visible rank is reset: « Auto » keeps the tier from before, also
+    /// after a restart.
+    #[tokio::test(start_paused = true)]
+    async fn auto_bracket_outlives_a_rank_reset() {
+        let dir = std::env::temp_dir().join(format!("hpl-reset-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let gold = range(Bracket::Gold, Tier::Platinum);
+        for tier in [Some(Tier::Gold), Some(Tier::Iron), None] {
+            let h = H::with_cache(false, static_data(), Some(dir.join("builds.json")));
+            *h.rank.tier.lock().unwrap() = tier;
+            h.connect().await;
+            h.session(103, false).await;
+            settle().await;
+            assert_eq!(h.stats.brackets(), vec![gold], "{tier:?}");
+        }
+        std::fs::remove_dir_all(&dir).unwrap();
     }
 
     #[tokio::test(start_paused = true)]

@@ -2,7 +2,7 @@
 // Chaque version publiée ajoute son entrée en tête de `NOTES` (un test le vérifie).
 import type { TKey } from "../../i18n";
 
-export type NoteIcon = "opponent" | "builds" | "news";
+export type NoteIcon = "opponent" | "builds" | "news" | "duel" | "rank";
 
 export interface Note {
   version: string;
@@ -12,6 +12,13 @@ export interface Note {
 
 /** La plus récente en tête. */
 export const NOTES: Note[] = [
+  {
+    version: "1.12.0",
+    lines: [
+      { icon: "duel", text: "news.1120.duel" },
+      { icon: "rank", text: "news.1120.rank" },
+    ],
+  },
   { version: "1.11.0", lines: [{ icon: "news", text: "news.1110.news" }] },
   {
     version: "1.10.0",

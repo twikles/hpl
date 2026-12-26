@@ -2,6 +2,8 @@
 // suite, deux demandes identiques n'en font qu'une et une réponse récente n'est
 // pas redemandée. Jamais la clé d'accès sur disque ; « Réinitialiser les données
 // locales » (localStorage.clear) efface tout.
+import { recordDuels } from "../components/selection/duels";
+import type { MatchSummary } from "../generated/MatchSummary";
 import type { Bridge } from "./index";
 
 /** Durée pendant laquelle une réponse gardée suffit ; 0 : toujours redemandée. */
@@ -158,12 +160,27 @@ export function cachedBridge(base: Bridge, storage: Storage = localStorage, now:
     return server ? read(keyOf(server, method, args))?.data : undefined;
   }) as Peek;
 
+  const noteDuels = (puuid: string, matches: MatchSummary[]) => {
+    base
+      .listAccounts()
+      .then(({ accounts }) => {
+        if (accounts.some((a) => a.puuid === puuid)) recordDuels(puuid, matches);
+      })
+      .catch((err: unknown) => console.error("bilan par adversaire", err));
+  };
+
   const methods = Object.fromEntries((Object.keys(KEPT) as KeptMethod[]).map((m) => [m, (...args: unknown[]) => call(m, args)]));
 
   return {
     ...base,
     ...(methods as Pick<Bridge, KeptMethod>),
     peek,
+    // Les parties lues en passant tiennent mon bilan par adversaire ; celles des autres, non.
+    getHistory: async (puuid, ...rest) => {
+      const page = await base.getHistory(puuid, ...rest);
+      noteDuels(puuid, page.matches);
+      return page;
+    },
     expire: () => {
       for (const [key] of index()) expired.add(key);
     },

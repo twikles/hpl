@@ -93,6 +93,7 @@ impl SeasonApi for Fake {
 fn settings(max_players: u32, max_games: u32) -> SeasonSettings {
     SeasonSettings {
         start_s: START,
+        next_s: None,
         max_players,
         max_games,
     }
@@ -166,7 +167,7 @@ async fn a_restart_resumes_without_downloading_twice() {
     }
     drop(first);
     let second = season(&repo);
-    second.align().unwrap();
+    second.align(NOW).unwrap();
     drain(&fake, &second, NOW).await;
     let lists = fake.lists.lock().unwrap().clone();
     assert_eq!(lists.len(), 2, "{lists:?}");
@@ -366,9 +367,29 @@ async fn a_new_season_drops_the_old_games() {
             ..settings(10, 2000)
         },
     );
-    next.align().unwrap();
+    next.align(NOW).unwrap();
     let p = next.status("p").unwrap();
     assert_eq!((p.state, p.total), (SeasonImportState::Listing, 0));
+}
+
+#[tokio::test]
+async fn a_season_announced_in_advance_starts_on_its_day() {
+    let (fake, repo) = (Fake::default(), repo());
+    let next_s = NOW / 1000 + 86_400;
+    let settings = SeasonSettings {
+        next_s: Some(next_s),
+        ..settings(10, 2000)
+    };
+    let s = Arc::new(Season::new(repo, settings));
+    fake.set_ids("p", 1000, 2);
+    s.align(NOW).unwrap();
+    s.request("p", NOW).unwrap();
+    drain(&fake, &s, NOW).await;
+    let p = s.status("p").unwrap();
+    assert_eq!((p.season_start, p.total), (START * 1000, 2));
+    s.align(next_s * 1000).unwrap();
+    let p = s.status("p").unwrap();
+    assert_eq!((p.season_start, p.total), (next_s * 1000, 0));
 }
 
 #[tokio::test]
@@ -718,7 +739,7 @@ async fn rows_of_a_player_forgotten_meanwhile_go_at_startup() {
     s.request("p", NOW).unwrap();
     drain(&fake, &s, NOW).await;
     repo.forget_without_season("p");
-    s.align().unwrap();
+    s.align(NOW).unwrap();
     assert!(repo.season_progress("p").unwrap().is_none());
 }
 

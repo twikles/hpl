@@ -343,10 +343,12 @@ export async function settingsPage(name: string, { advanced = false } = {}) {
 // ---- Barre du haut : cinq écrans toujours visibles, les autres sous « Plus » ----
 const navBar = () => screen.getByRole("navigation", { name: "Navigation" });
 const inMenu = (el: HTMLElement) => el.closest(".kn-menu") !== null;
+/** Le menu reste monté le temps de sa sortie, inerte : un clic n'y ferait rien, ou tomberait dans le vide. */
+const usable = (b: HTMLElement) => !b.hasAttribute("aria-expanded") && !b.closest("[inert]");
 
 /** L'entrée d'un écran, le menu « Plus » ouvert au besoin. */
 export async function navItem(name: string | RegExp): Promise<HTMLElement> {
-  const entry = () => within(navBar()).queryAllByRole("button", { name }).find((b) => !b.hasAttribute("aria-expanded"));
+  const entry = () => within(navBar()).queryAllByRole("button", { name }).find(usable);
   if (!entry()) await userEvent.click(within(navBar()).getAllByRole("button").find((b) => b.hasAttribute("aria-expanded"))!);
   return waitFor(() => entry() ?? Promise.reject(new Error(`pas d'entrée ${String(name)}`)));
 }

@@ -21,6 +21,7 @@ pub mod notes;
 pub mod orchestrator;
 pub mod overlay;
 pub mod overlay_layout;
+mod own_tier;
 pub mod profile_client;
 pub mod ranked;
 mod region;
@@ -45,7 +46,7 @@ pub use mastery::champion_mastery;
 pub use meta_client::MetaClient;
 pub use notes::{NoteError, NoteStore};
 pub use orchestrator::{
-    chosen, spawn_orchestrator, Command, Importer, ImporterFactory, LcuImporter, LcuRank,
+    chosen, spawn_orchestrator, Command, Importer, ImporterFactory, LcuImporter, LcuRank, OwnRank,
     RankSource,
 };
 pub use overlay::{

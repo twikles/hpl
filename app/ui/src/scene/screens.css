@@ -233,14 +233,26 @@
 .dr .sx-timer .sx-track b { display: block; height: 100%; background: var(--k-acc); transform-origin: left; }
 .dr-star { display: flex; align-items: flex-end; justify-content: space-between; gap: 20px; margin-top: auto; padding: 0 2px 14px; }
 .dr-star h2 { margin: 0; font-size: clamp(38px, 5vw, 80px); font-weight: 780; font-stretch: 118%; letter-spacing: -0.035em; line-height: 1; }
-.dr-star > div { display: flex; align-items: center; gap: 12px; }
+.dr-star > div { display: flex; align-items: center; gap: 12px; min-width: 0; }
 .dr .sel .sel-icon img { width: 22px; height: 22px; border-radius: 5px; }
 /* Un bandeau en plus : le panneau rétrécit et défile, il ne sort pas de la fenêtre. */
 .dr-build { display: flex; flex: 0 1 auto; flex-direction: column; min-height: 0; }
 .bp { display: flex; flex-direction: column; min-height: 0; border-radius: 14px; background: var(--k-panel); }
 .sx-foe { position: relative; }
 .sx-vs { display: flex; align-items: center; gap: 8px; margin: 0; padding: 5px 10px; border: 0; border-radius: 9px; background: var(--k-panel2); color: var(--k-text2); }
+/* Mes parties et ma note contre celui d'en face ; une note trop longue se coupe. */
+.sx-duel { display: flex; flex: 0 1 auto; align-items: baseline; gap: 9px; min-width: 0; max-width: 380px; margin: 0 6px 0 0; padding: 6px 12px; border: 0; border-radius: 9px; background: color-mix(in oklch, var(--k-bg) 78%, transparent); color: var(--k-text2); font: inherit; font-size: 14px; white-space: nowrap; }
+.sx-duel span { overflow: hidden; margin-right: 3px; text-overflow: ellipsis; }
+.sx-duel b { font-weight: 700; font-variant-numeric: tabular-nums; }
+.sx-duel .good { color: var(--win); }
+.sx-duel .bad { color: var(--loss); }
+button.sx-duel:hover { color: var(--k-text); }
+input.sx-duel { width: 340px; color: var(--k-text); }
+input.sx-duel::placeholder { color: var(--k-text2); opacity: 1; }
 .sx-foes { position: absolute; z-index: 5; bottom: calc(100% + 8px); left: 50%; display: flex; gap: 6px; padding: 8px; border: 1px solid var(--k-line); border-radius: 12px; background: var(--k-panel2); box-shadow: 0 14px 40px rgb(0 0 0 / 0.6); translate: -50%; }
+.sx-foes > div { display: flex; gap: 6px; }
+.sx-foes .sx-note { display: grid; place-items: center; width: 40px; color: var(--k-text2); }
+.sx-foes .sx-note:is(:hover, :focus-visible) { color: var(--k-text); }
 .sx-foes button { padding: 0; border: 2px solid transparent; border-radius: 10px; background: none; }
 .sx-foes button[aria-pressed="true"] { border-color: var(--k-acc); }
 .sx-foes img { display: block; width: 40px; height: 40px; border-radius: 8px; opacity: 0.6; }

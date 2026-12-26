@@ -41,6 +41,11 @@ import type { AppState } from "./generated/AppState";
 import type { ProBuild } from "./generated/ProBuild";
 
 const params = new URLSearchParams(location.search);
+// Mes parties et ma note contre Zed (`bilan=score` : sans note).
+if (params.has("bilan")) {
+  localStorage.setItem("hpl.duels.puuid-me", JSON.stringify(Object.fromEntries(Array.from({ length: 10 }, (_, i) => [`EUW1_${i}`, [238, i < 7 ? 1 : 0, i]]))));
+  localStorage.setItem("hpl.duelNotes", JSON.stringify(params.get("bilan") === "score" ? {} : { "103:238": "Garde ton charme pour son ultime" }));
+}
 const scenario = params.get("scenario") ?? "selection";
 const tab = (params.get("tab") ?? "selection") as Tab;
 const profileMode = params.get("profile") ?? "ok";
@@ -387,7 +392,7 @@ const demo: Bridge = {
   hasLastCrash: async () => false,
   reportUiError: async () => {},
   // `?news=1.9.0` : première ouverture après une mise à jour depuis cette version.
-  getVersion: async () => (params.has("news") ? (localStorage.setItem("hpl.whatsnew", params.get("news")!), "1.11.0") : "0.1.0"),
+  getVersion: async () => (params.has("news") ? (localStorage.setItem("hpl.whatsnew", params.get("news")!), "1.12.0") : "0.1.0"),
   isWindowVisible: async () => true,
   onWindowVisible: () => () => {},
   checkUpdate: async () => null,
