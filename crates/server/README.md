@@ -34,7 +34,7 @@ Stats par champion et par rôle sur **toute la saison**, pour les joueurs qui le
 
 | Variable | Défaut | Rôle |
 |---|---|---|
-| `SEASON_START` | `2026-01-08` | Début de saison (`AAAA-MM-JJ`, minuit UTC). Le 8 janvier 2026 est la sortie du patch 26.1 d'après la presse spécialisée (pas de page Riot trouvée). **À mettre à jour à chaque nouvelle saison** : les parties de l'ancienne sont alors effacées et la nouvelle est listée. |
+| `SEASON_START` | `2026-01-08` | Début de saison (`AAAA-MM-JJ`, minuit UTC). Le 8 janvier 2026 est la sortie du patch 26.1 d'après la presse spécialisée (pas de page Riot trouvée). La saison suivante peut être ajoutée d'avance, dès que Riot donne sa date : `2026-01-08,AAAA-MM-JJ`. Elle démarre ce jour-là sans redémarrage : les parties de l'ancienne sont alors effacées et la nouvelle est listée. **À compléter avant chaque nouvelle saison** (voir `docs/RELEASE.md`). |
 | `SEASON_MAX_PLAYERS` | `40` | Joueurs suivis en même temps (0 désactive l'import). |
 | `SEASON_MAX_MATCHES` | `2000` | Parties gardées par joueur, les plus récentes. |
 

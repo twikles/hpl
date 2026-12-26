@@ -11,7 +11,7 @@
 
 use std::collections::VecDeque;
 use std::error::Error as _;
-use std::sync::atomic::{AtomicU32, Ordering};
+use std::sync::atomic::{AtomicI64, AtomicU32, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
@@ -66,6 +66,8 @@ const IDLE_POLL: Duration = Duration::from_secs(60);
 pub struct SeasonSettings {
     /// Season start, epoch seconds.
     pub start_s: i64,
+    /// Start of the season after it, when announced.
+    pub next_s: Option<i64>,
     /// Followed players at once; 0 turns the import off.
     pub max_players: u32,
     /// Games kept per player.
@@ -85,6 +87,8 @@ pub enum Step {
 pub struct Season {
     repo: Arc<Repo>,
     settings: SeasonSettings,
+    /// Start of the season being followed.
+    start_s: AtomicI64,
     wake: Notify,
     /// The latest new players accepted, and when (ms).
     created: Mutex<VecDeque<(String, i64)>>,
@@ -101,15 +105,25 @@ impl Season {
         Self {
             repo,
             settings,
+            start_s: AtomicI64::new(settings.start_s),
             wake: Notify::new(),
             created: Mutex::new(VecDeque::new()),
             failures: AtomicU32::new(0),
         }
     }
 
-    /// Applies the configured season to what is already stored.
-    pub fn align(&self) -> Result<(), DbError> {
-        self.repo.season_align(self.settings.start_s)
+    /// Start of the season that `now_ms` falls in.
+    fn due(&self, now_ms: i64) -> i64 {
+        let next = self.settings.next_s.filter(|s| *s <= now_ms / 1000);
+        next.unwrap_or(self.settings.start_s)
+    }
+
+    /// Applies the season of `now_ms` to what is already stored.
+    pub fn align(&self, now_ms: i64) -> Result<(), DbError> {
+        let start = self.due(now_ms);
+        self.repo.season_align(start)?;
+        self.start_s.store(start, Ordering::Relaxed);
+        Ok(())
     }
 
     /// Asks for `puuid`'s season to be imported and kept up to date.
@@ -138,7 +152,7 @@ impl Season {
                 puuid,
                 FollowRules {
                     now_ms,
-                    season_start_s: self.settings.start_s,
+                    season_start_s: self.start_s.load(Ordering::Relaxed),
                     max_players: match daily {
                         Some(_) => self.settings.max_players - self.settings.max_players / 4,
                         None => self.settings.max_players,
@@ -182,7 +196,7 @@ impl Season {
     fn not_followed(&self, state: SeasonImportState) -> SeasonImport {
         SeasonImport {
             state,
-            season_start: self.settings.start_s.saturating_mul(1000),
+            season_start: self.start_s.load(Ordering::Relaxed).saturating_mul(1000),
             ..Default::default()
         }
     }
@@ -420,11 +434,17 @@ async fn failed(
 /// import is off. `riot` must use bulk priority.
 pub async fn run_importer<R: SeasonApi>(riot: R, season: Arc<Season>, cancel: CancellationToken) {
     let enabled = season.settings.max_players > 0;
-    if let Err(e) = blocking(&season, Season::align).await {
-        tracing::warn!("saison : {e}");
-    }
+    let mut aligned = None;
     let mut cleaned: Option<tokio::time::Instant> = None;
     loop {
+        // At startup, then on the day of a season announced in advance.
+        let now = now_ms();
+        if aligned != Some(season.due(now)) {
+            match blocking(&season, move |s| s.align(now)).await {
+                Ok(()) => aligned = Some(season.due(now)),
+                Err(e) => tracing::warn!("saison : {e}"),
+            }
+        }
         if cleaned.is_none_or(|t| t.elapsed() >= Duration::from_secs(86_400)) {
             let now = now_ms();
             let (old, unread) = (before(now, DROP_AFTER), before(now, UNREAD_AFTER));

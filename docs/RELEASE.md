@@ -47,3 +47,13 @@ publication.
 La Release créée par la CI est publiée directement (ni brouillon ni
 « pre-release ») : l'adresse `latest` la désigne dès que `latest.json` est en
 ligne.
+
+## Avant chaque nouvelle saison
+
+1. Dès que Riot a annoncé la date, compléter `SEASON_START` dans le `.env` du
+   serveur, par exemple `SEASON_START=2026-01-08,AAAA-MM-JJ`, puis redémarrer le
+   serveur. La nouvelle saison commence toute seule ce jour-là (minuit UTC).
+2. Une fois la saison commencée, ne laisser que la nouvelle date, et la mettre
+   comme valeur par défaut (`DEFAULT_SEASON_START`, `crates/server/src/config.rs`).
+3. Rien à faire pour le rang « Auto » : l'appli garde le palier d'avant la remise
+   à zéro (`crates/lcu/src/own_tier.rs`).

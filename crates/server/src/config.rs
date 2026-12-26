@@ -64,6 +64,9 @@ pub struct Config {
     /// (`SEASON_START=YYYY-MM-DD`). Default 2026-01-08, the release of patch
     /// 26.1 that opened the 2026 season: update it when the next one starts.
     pub season_start_s: i64,
+    /// Start of the season after it, announced in advance
+    /// (`SEASON_START=2026-01-08,YYYY-MM-DD`): applied on that day.
+    pub season_next_s: Option<i64>,
     /// Players whose season is followed at once (`SEASON_MAX_PLAYERS`, 0 = off).
     pub season_max_players: u32,
     /// Games kept per followed player, newest first (`SEASON_MAX_MATCHES`).
@@ -110,6 +113,7 @@ impl std::fmt::Debug for Config {
             .field("summary_keep_days", &self.summary_keep_days)
             .field("keep_patches", &self.keep_patches)
             .field("season_start_s", &self.season_start_s)
+            .field("season_next_s", &self.season_next_s)
             .field("season_max_players", &self.season_max_players)
             .field("season_max_games", &self.season_max_games)
             .field("modes_share_percent", &self.modes_share_percent)
@@ -181,6 +185,15 @@ fn reports_beside(db_path: &str) -> String {
 
 /// 2026-01-08 (patch 26.1) as `YYYY-MM-DD`.
 const DEFAULT_SEASON_START: &str = "2026-01-08";
+
+/// `date` or `date,later date`.
+fn parse_seasons(raw: &str) -> Option<(i64, Option<i64>)> {
+    let Some((start, next)) = raw.split_once(',') else {
+        return Some((parse_date(raw.trim())?, None));
+    };
+    let (start, next) = (parse_date(start.trim())?, parse_date(next.trim())?);
+    (next > start).then_some((start, Some(next)))
+}
 
 /// Epoch seconds of midnight UTC of a `YYYY-MM-DD` date from 1970 on.
 fn parse_date(raw: &str) -> Option<i64> {
@@ -284,6 +297,8 @@ impl Config {
             .unwrap_or_default();
         let db_path = text(env, "DB_PATH", "/data/hpl.db");
         let reports_dir = text(env, "REPORTS_DIR", &reports_beside(&db_path));
+        let seasons = parse_seasons(&text(env, "SEASON_START", DEFAULT_SEASON_START))
+            .ok_or(ConfigError::Invalid("SEASON_START"))?;
         Ok(Config {
             reports_dir,
             kr_enabled: boolean(env, "KR_ENABLED", true)?,
@@ -324,8 +339,8 @@ impl Config {
                 0 => return Err(ConfigError::Invalid("KEEP_PATCHES")),
                 n => n,
             },
-            season_start_s: parse_date(&text(env, "SEASON_START", DEFAULT_SEASON_START))
-                .ok_or(ConfigError::Invalid("SEASON_START"))?,
+            season_start_s: seasons.0,
+            season_next_s: seasons.1,
             season_max_players: number(env, "SEASON_MAX_PLAYERS", 40)?,
             season_max_games: match number(env, "SEASON_MAX_MATCHES", 2000u32)? {
                 0 => return Err(ConfigError::Invalid("SEASON_MAX_MATCHES")),
@@ -433,9 +448,22 @@ mod tests {
             ("SEASON_MAX_MATCHES", "500"),
         ])
         .unwrap();
-        assert_eq!(c.season_start_s, 1_709_251_200);
+        assert_eq!((c.season_start_s, c.season_next_s), (1_709_251_200, None));
+        let two = base(&[("SEASON_START", "2024-03-01, 2026-01-08")]).unwrap();
+        assert_eq!(
+            (two.season_start_s, two.season_next_s),
+            (1_709_251_200, Some(1_767_830_400))
+        );
         assert_eq!((c.season_max_players, c.season_max_games), (0, 500));
-        for bad in ["2026", "2026-13-01", "2026-02-30", "2026-1-x", "1969-12-31"] {
+        for bad in [
+            "2026",
+            "2026-13-01",
+            "2026-02-30",
+            "2026-1-x",
+            "1969-12-31",
+            "2026-01-08,",
+            "2026-01-08,2025-01-09",
+        ] {
             let e = base(&[("SEASON_START", bad)]).unwrap_err();
             assert!(matches!(e, ConfigError::Invalid("SEASON_START")), "{bad}");
         }

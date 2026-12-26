@@ -31,6 +31,7 @@ fn cfg() -> Config {
         summary_keep_days: 365,
         keep_patches: 2,
         season_start_s: 0,
+        season_next_s: None,
         season_max_players: 0,
         season_max_games: 1,
         modes_share_percent: 0,
