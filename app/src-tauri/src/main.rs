@@ -508,6 +508,7 @@ fn main() {
             commands::meta::get_pros,
             commands::meta::get_pro_builds,
             commands::meta::get_champion_kit,
+            commands::meta::get_champion_skins,
             commands::meta::get_duo,
             commands::meta::get_duo_pairs,
             commands::meta::get_patch_changes,

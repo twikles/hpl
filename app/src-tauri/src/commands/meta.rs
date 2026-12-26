@@ -4,11 +4,11 @@ use crate::Core;
 use hpl_lcu::counters::{advice, pickable_champions};
 use hpl_lcu::{discover_credentials, LcuClient};
 use hpl_shared::{
-    Ability, ChampionDetails, ChampionPlayers, ChampionRotation, ChampionSouls, ChampionStats,
-    ChampionSummary, ChampionSynergies, ChampionTrend, CounterAdvice, CurrentPick, DamageMixes,
-    DeviceList, DeviceState, DuoResponse, HomeResponse, LadderResponse, LiveGame, MatchupsResponse,
-    PatchChanges, ProBuilds, ProList, ProfileErrorKind, RankAverages, SeasonImport, SeasonStats,
-    StudioOverview, StudioResponse, TierListResponse,
+    Ability, ChampionDetails, ChampionPlayers, ChampionRotation, ChampionSkin, ChampionSouls,
+    ChampionStats, ChampionSummary, ChampionSynergies, ChampionTrend, CounterAdvice, CurrentPick,
+    DamageMixes, DeviceList, DeviceState, DuoResponse, HomeResponse, LadderResponse, LiveGame,
+    MatchupsResponse, PatchChanges, ProBuilds, ProList, ProfileErrorKind, RankAverages,
+    SeasonImport, SeasonStats, StudioOverview, StudioResponse, TierListResponse,
 };
 use tauri::State;
 
@@ -427,6 +427,19 @@ pub async fn get_champion_kit(
     let data = core.static_data.borrow().clone();
     data.champion_kit(None, champion_id).await.map_err(|e| {
         tracing::debug!("champion kit failed: {e}");
+        ProfileErrorKind::Unreachable
+    })
+}
+
+/// Skins d'un champion (Data Dragon), hors apparence de base et chromas.
+#[tauri::command]
+pub async fn get_champion_skins(
+    core: State<'_, Core>,
+    champion_id: u32,
+) -> Result<Vec<ChampionSkin>, ProfileErrorKind> {
+    let data = core.static_data.borrow().clone();
+    data.champion_skins(None, champion_id).await.map_err(|e| {
+        tracing::debug!("champion skins failed: {e}");
         ProfileErrorKind::Unreachable
     })
 }

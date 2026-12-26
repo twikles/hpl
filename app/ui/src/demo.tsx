@@ -394,7 +394,7 @@ const demo: Bridge = {
   hasLastCrash: async () => false,
   reportUiError: async () => {},
   // `?news=1.9.0` : première ouverture après une mise à jour depuis cette version.
-  getVersion: async () => (params.has("news") ? (localStorage.setItem("hpl.whatsnew", params.get("news")!), "1.13.0") : "0.1.0"),
+  getVersion: async () => (params.has("news") ? (localStorage.setItem("hpl.whatsnew", params.get("news")!), "1.14.0") : "0.1.0"),
   isWindowVisible: async () => true,
   onWindowVisible: () => () => {},
   checkUpdate: async () => null,
@@ -571,6 +571,12 @@ const demo: Bridge = {
   },
   getDuo: () => wait(200, sampleDuo()),
   getDuoPairs: () => wait(200, sampleDuo()),
+  // La vraie liste, lue comme le fait l'application.
+  getChampionSkins: async (id) => {
+    const key = (demoCollection.keys as Record<string, string>)[id];
+    const doc = await (await fetch(`https://ddragon.leagueoflegends.com/cdn/16.24.1/data/fr_FR/champion/${key}.json`)).json();
+    return (doc.data[key!].skins as { num: number; name: string; parentSkin?: number }[]).filter((s) => s.num && !s.parentSkin).map((s) => ({ number: s.num, name: s.name }));
+  },
   getChampionKit: () => wait(100, sampleKit().map((a) => ({ ...a, image: a.key === "P" ? `${DD}/champion/Ahri.png` : `${DD}/spell/Ahri${a.key}.png` }))),
   getChampionPatches: () => Promise.reject("not_found"),
   // `?duels=slow|none|fail` : chargement, aucune donnée, serveur en erreur.

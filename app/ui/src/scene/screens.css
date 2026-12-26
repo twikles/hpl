@@ -24,7 +24,7 @@
 .hm-reel > header, .hm-season > header { display: flex; align-items: center; gap: 12px; margin-bottom: 12px; }
 .hm-reel h2, .hm-season h2 { margin: 0 8px 0 0; font-size: 19px; font-weight: 700; white-space: nowrap; }
 .hm-reel .kb { margin-left: auto; }
-.hm-live { position: absolute; top: 20px; right: var(--edge); display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; }
+.hm-live { position: absolute; top: 68px; right: var(--edge); display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; }
 .hm-live button { display: flex; align-items: center; gap: 10px; padding: 7px 14px 7px 7px; border: 0; border-radius: 12px; background: color-mix(in oklch, var(--k-bg) 86%, transparent); text-align: left; }
 .hm-live button:hover { background: var(--k-panel2); }
 .hm-live img { width: 38px; height: 38px; border-radius: 8px; }

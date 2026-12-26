@@ -6,6 +6,7 @@ import type { StudioBy } from "../generated/StudioBy";
 import type { StudioMetric } from "../generated/StudioMetric";
 import type { StudioOverview } from "../generated/StudioOverview";
 import type { StudioResponse } from "../generated/StudioResponse";
+import type { ChampionSkin } from "../generated/ChampionSkin";
 import type { ChampionSummary } from "../generated/ChampionSummary";
 import type { CounterAdvice } from "../generated/CounterAdvice";
 import { invoke } from "@tauri-apps/api/core";
@@ -64,6 +65,8 @@ export interface MetaBridge {
   getDuoPairs(first: string, second: string, pairs: [number, number][], tier: string | null, max: string | null): Promise<DuoResponse>;
   /** Passif et sorts (Data Dragon) ; liste vide tant qu'il n'est pas chargé. */
   getChampionKit(championId: number): Promise<Ability[]>;
+  /** Skins d'un champion, hors apparence de base et chromas (Data Dragon). */
+  getChampionSkins(championId: number): Promise<ChampionSkin[]>;
   getLeaderboard(queue: string | null, role: string | null, region: string | null, pro?: boolean): Promise<LadderResponse>;
   /** Dégâts moyens des champions, par type ; `not_found` sur un ancien serveur. */
   getDamageMix(): Promise<DamageMixes>;
@@ -109,6 +112,7 @@ export const metaBridge: MetaBridge = {
   getChampionSynergies: (championId, role, tier, max) => invoke<ChampionSynergies>("get_champion_synergies", { championId, role, tier, max }),
   getDuo: (first, second, tier, max, patch) => invoke<DuoResponse>("get_duo", { first, second, tier, max, patch }),
   getDuoPairs: (first, second, pairs, tier, max) => invoke<DuoResponse>("get_duo_pairs", { first, second, pairs, tier, max }),
+  getChampionSkins: (championId) => invoke<ChampionSkin[]>("get_champion_skins", { championId }),
   getChampionKit: (championId) => invoke<Ability[]>("get_champion_kit", { championId }),
   getLeaderboard: (queue, role, region, pro = false) => invoke<LadderResponse>("get_leaderboard", { queue, role, region, pro }),
   getDamageMix: () => invoke<DamageMixes>("get_damage_mix"),
