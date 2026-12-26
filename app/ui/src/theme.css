@@ -1349,8 +1349,6 @@ img.role-pos { width: 16px; height: 16px; flex: none; filter: grayscale(1) brigh
 
 /* ---- Détail d'une partie ---- */
 .gd { display: flex; flex-direction: column; gap: 8px; }
-.gd-back { align-self: flex-start; padding: 2px 0; border: 0; background: transparent; color: var(--text2); font-size: 12px; }
-.gd-back:hover { color: var(--acc); }
 .gd-head { display: flex; align-items: center; gap: 14px; min-height: 104px; padding: 14px 18px; border-radius: 11px; border-top: 2px solid var(--line2); background: var(--panel); }
 .gd-head.win { border-top-color: var(--acc); background: linear-gradient(180deg, var(--acc-12), transparent 70%), var(--panel); }
 .gd-title { min-width: 0; flex: 1; display: flex; flex-direction: column; gap: 5px; }
@@ -2354,15 +2352,15 @@ button.pch-name:hover { color: var(--acc); }
 .gd-vs button[aria-pressed="true"] { color: var(--tab-on-text); background: var(--tab-on); }
 /* État de HPL (serveur, client League) et « Signaler un problème ». */
 .hstat { position: relative; flex: none; }
-.hstat-btn { display: flex; align-items: center; justify-content: center; gap: 6px; min-width: 26px; height: 26px; padding: 0 8px; border: 1px solid transparent; border-radius: var(--r-m); background: transparent; color: var(--text2); font-size: 11px; white-space: nowrap; }
-.hstat-btn:hover, .hstat-btn[aria-expanded="true"] { background: var(--acc-12); color: var(--text); }
-.hstat-btn.bad { border-color: var(--loss-line); background: var(--loss-bg); color: var(--text); }
-.hstat-dot { width: 8px; height: 8px; border: 1.5px solid var(--muted); border-radius: 50%; }
-.hstat-dot.ok { border-color: var(--acc); background: var(--acc); }
+.hstat-btn { display: flex; align-items: center; gap: 7px; height: 32px; padding: 0 12px; border: 0; border-radius: 8px; background: color-mix(in srgb, var(--loss) 20%, var(--k-panel)); color: var(--k-text); font-size: 13.5px; font-weight: 600; white-space: nowrap; }
+.hstat-btn:hover, .hstat-btn[aria-expanded="true"] { background: color-mix(in srgb, var(--loss) 30%, var(--k-panel)); }
+.hstat-btn .icon-svg { color: var(--loss); }
+.st-state { display: grid; text-align: right; gap: 4px; max-width: 420px; margin: 0; padding: 0; list-style: none; color: var(--k-text); font-size: 14px; }
+.st-state .down { color: var(--loss); }
 .hstat-panel { position: absolute; right: 0; top: calc(100% + 6px); z-index: 30; width: 280px; display: flex; flex-direction: column; align-items: flex-start; gap: 6px; padding: 14px; border: 1px solid var(--line2); border-radius: var(--r-l); background: var(--panel2); box-shadow: var(--shadow); text-align: left; }
 .hstat-panel h2 { font-size: 11px; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); }
 .hstat-panel p { font-size: 12px; line-height: 1.45; color: var(--text); }
-.hstat-actions { display: flex; gap: 6px; flex-wrap: wrap; }
+.hstat-actions { display: flex; gap: 6px; margin-bottom: 14px; flex-wrap: wrap; }
 .hstat-report { margin-top: 8px; }
 .report-veil { position: fixed; inset: 0; z-index: 100; display: grid; place-items: center; padding: 20px; background: var(--bg-72); }
 .report { width: min(420px, 100%); max-height: 100%; overflow-y: auto; display: flex; flex-direction: column; gap: 10px; padding: 18px; border: 1px solid var(--line2); border-radius: 14px; background: var(--panel); box-shadow: var(--shadow); font-size: 13px; text-align: left; }
@@ -2616,7 +2614,6 @@ button.pg-name:hover { text-decoration: underline; }
 }
 .page.live > .sr-only { left: 0; }
 /* Retour à la liste, posé sur la bannière ; il défile avec elle pour ne rien recouvrir. */
-.page.postgame > .pg-back { position: relative; z-index: 3; flex: none; align-self: flex-start; width: auto; max-width: none; margin: 0 0 -46px 16px; top: 12px; min-height: 34px; padding: 0 12px; border: 1px solid var(--line2); border-radius: var(--r-m); background: var(--bg); color: var(--text2); }
 
 /* Signalement : plantage du lancement précédent à joindre. */
 .report-crash {

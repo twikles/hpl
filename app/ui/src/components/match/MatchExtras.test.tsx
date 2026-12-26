@@ -15,7 +15,7 @@ function show(m: MatchSummary, prepare: (b: FakeBridge) => void) {
   prepare(bridge);
   render(
     <BridgeContext.Provider value={bridge}>
-      <MatchDetail open={{ match: m, scores: undefined, puuid: ME_PUUID }} catalog={sampleCatalog()} rank={null} lp={null} onBack={vi.fn()} onPlayer={vi.fn()} />
+      <MatchDetail open={{ match: m, scores: undefined, puuid: ME_PUUID }} catalog={sampleCatalog()} rank={null} lp={null} onPlayer={vi.fn()} />
     </BridgeContext.Provider>,
   );
   return bridge;

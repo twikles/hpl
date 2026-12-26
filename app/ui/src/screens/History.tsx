@@ -38,11 +38,11 @@ interface Props {
 /** En deçà, les parties d'avant sont trop peu pour la mission et la moyenne. */
 const BEFORE_WANTED = 10;
 
-type DetailProps = { open: OpenMatch; history: readonly MatchSummary[] } & { keep: boolean } & Pick<Props, "player" | "catalog" | "state" | "onSearch" | "onNavigate" | "onMatch">;
+type DetailProps = { open: OpenMatch; history: readonly MatchSummary[] } & { keep: boolean } & Pick<Props, "player" | "catalog" | "state" | "onSearch" | "onNavigate">;
 
 /** Détail d'une partie : rang actuel et LP ne concernent que le joueur dont le profil est chargé.
  * Sur la Faille, c'est l'écran d'après-partie ; les autres files gardent le détail ordinaire. */
-function Detail({ open, history, keep, player, catalog, state, onSearch, onNavigate, onMatch }: DetailProps) {
+function Detail({ open, history, keep, player, catalog, state, onSearch, onNavigate }: DetailProps) {
   const lp = useLp(open.puuid);
   const profile = player.profile?.puuid === open.puuid ? player.profile : null;
   const queueId = open.match.queueId;
@@ -55,19 +55,17 @@ function Detail({ open, history, keep, player, catalog, state, onSearch, onNavig
   const seat = open.match.participants.find((p) => p.puuid === open.puuid);
   useScene(seat ? centeredOf(catalog, seat.championId, seat.championName) : null, "wide");
   const rift = onRift(queueId);
-  const back = useRef<HTMLButtonElement>(null);
-  useEffect(() => back.current?.focus(), [rift, open.match.matchId]);
+  // La ligne cliquée a disparu avec la liste : le focus suit dans le détail.
+  const page = useRef<HTMLElement>(null);
+  useEffect(() => page.current?.focus(), [rift, open.match.matchId]);
   if (!rift)
     return (
-      <main className="page history">
-        <MatchDetail key={open.match.matchId} open={open} catalog={catalog} rank={rank} lp={change?.delta ?? null} lpApprox={change?.approx} onBack={() => onMatch(null)} onPlayer={openPlayer} />
+      <main ref={page} tabIndex={-1} className="page history" aria-label={t("tab.history")}>
+        <MatchDetail key={open.match.matchId} open={open} catalog={catalog} rank={rank} lp={change?.delta ?? null} lpApprox={change?.approx} onPlayer={openPlayer} />
       </main>
     );
   return (
-    <main className="page history postgame" aria-label={t("tab.history")}>
-      <button ref={back} type="button" className="gd-back pg-back" onClick={() => onMatch(null)}>
-        {t("game.back")}
-      </button>
+    <main ref={page} tabIndex={-1} className="page history postgame" aria-label={t("tab.history")}>
       <PostGame
         key={open.match.matchId}
         open={open}
@@ -280,7 +278,7 @@ export default function History({ player, catalog, onSearch, onBack, onSettings,
 
   // La liste chargée reste en mémoire pendant qu'une partie est ouverte.
   if (match) {
-    return <Detail keep={queue === null} open={match} history={match.puuid === puuid ? history.matches : []} player={player} catalog={catalog} state={state} onSearch={onSearch} onNavigate={onNavigate} onMatch={onMatch} />;
+    return <Detail keep={queue === null} open={match} history={match.puuid === puuid ? history.matches : []} player={player} catalog={catalog} state={state} onSearch={onSearch} onNavigate={onNavigate} />;
   }
 
   return (

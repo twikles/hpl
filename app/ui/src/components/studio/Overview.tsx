@@ -6,7 +6,7 @@ import { count, pct } from "../../format";
 import type { Catalog } from "../../generated/Catalog";
 import type { StudioOverview } from "../../generated/StudioOverview";
 import { t } from "../../i18n";
-import { championImage, championName, profileErrorText, profileIconUrl, tierFr } from "../../profile-format";
+import { championImage, championName, profileErrorText, tierFr } from "../../profile-format";
 import GameIcon from "../GameIcon";
 import EmptyBox from "../page/EmptyBox";
 import Select from "../Select";
@@ -80,16 +80,6 @@ function Boxes({ data, catalog }: { data: StudioOverview; catalog: Catalog | nul
             ))}
           </ol>
         )}
-      </Box>
-      <Box title={t("studio.ovw.icons")} note={t("studio.ovw.iconsNote", { n: count(data.iconPlayers) })}>
-        <ul className="ovw-icons">
-          {data.icons.map((i) => (
-            <li key={i.iconId}>
-              <GameIcon src={profileIconUrl(catalog, i.iconId)} fallback={<span className="dnoimg">{i.iconId}</span>} />
-              <small>{count(i.players)}</small>
-            </li>
-          ))}
-        </ul>
       </Box>
     </div>
   );

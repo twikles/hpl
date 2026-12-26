@@ -412,11 +412,6 @@ describe("Sélection et En cours : repères hors partie", () => {
   const over = () => sampleState({ lcu: "connected", phase: "idle", selection: null, stats: null, labels: null });
   beforeEach(() => localStorage.clear());
 
-  it("le menu signale la sélection en cours", async () => {
-    renderDraft(inDraft());
-    expect(await screen.findByRole("img", { name: "Sélection en cours" })).toBeInTheDocument();
-  });
-
   it("la page champion ouverte depuis la Sélection y revient, jusqu'à la fin de la sélection", async () => {
     const bridge = renderDraft(inDraft({ selection: null, stats: null, labels: null, draft: sampleDraft({ phase: "BAN_PICK" }) }), (b) =>
       b.getTierlist.mockResolvedValue(sampleTierlist({ entries: [tierEntry(4, "mid", { games: 900 })] })),
@@ -477,12 +472,11 @@ describe("Sélection : mise en page du repère", () => {
     expect(grid!.querySelectorAll("text")).toHaveLength(5);
   });
 
-  it("la pastille « en cours » est sur l'onglet Sélection, et seulement pendant la sélection", async () => {
+  it("l'onglet Sélection n'existe que pendant la sélection, avec son dessin", async () => {
     const bridge = renderDraft(inDraft());
     const nav = within(screen.getByRole("navigation", { name: "Navigation" }));
-    expect(within(await nav.findByRole("button", { name: /^Sélection/ })).getByRole("img", { name: "Sélection en cours" })).toBeInTheDocument();
+    expect((await nav.findByRole("button", { name: "Sélection" })).querySelector("svg")).not.toBeNull();
     act(() => bridge.emit(sampleState({ lcu: "connected", phase: "idle", selection: null, stats: null })));
-    expect(screen.queryByRole("img", { name: "Sélection en cours" })).not.toBeInTheDocument();
     expect(nav.queryByRole("button", { name: "Sélection" })).toBeNull();
   });
 });

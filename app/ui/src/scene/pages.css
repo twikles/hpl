@@ -116,7 +116,6 @@
 .postgame .pg-hero.win h1 { color: var(--win); }
 .postgame .pg-hero .pg-meta { color: var(--k-text2); font-size: 15px; }
 .postgame .pg-hero .pg-phrase { font-size: 17px; }
-.postgame .pg-back { position: absolute; z-index: 3; top: 10px; left: var(--edge); height: 32px; padding: 0 12px; border: 0; border-radius: 8px; background: color-mix(in oklch, var(--k-panel2) 85%, transparent); font-size: 13px; }
 .app .body > main.page.postgame .pg-body { max-width: none; padding: 20px var(--edge) 40px; background: linear-gradient(180deg, transparent, color-mix(in oklch, var(--k-bg) 90%, transparent) 60px); }
 .postgame .pg-title { border: 0; padding: 0; }
 .postgame .pg-title h2 { font-size: 20px; }

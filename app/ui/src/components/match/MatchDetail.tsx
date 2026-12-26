@@ -1,7 +1,7 @@
 import { tip } from "../../ui/Tips";
 import { useFadeOnChange } from "../../motion";
 import { useTabKeys } from "../../ui/tabs";
-import { useEffect, useRef, useState } from "react";
+import { useState } from "react";
 import { pct, signClass, signed } from "../../format";
 import type { Catalog } from "../../generated/Catalog";
 import type { MatchTimeline } from "../../generated/MatchTimeline";
@@ -51,8 +51,6 @@ interface Props {
   lpApprox?: boolean;
   /** Palier solo du joueur, pour la moyenne du champion du duel. */
   tier?: string | null;
-  /** Absent quand le détail est l'écran lui-même (Récap) : pas de bouton de retour. */
-  onBack?(): void;
   onPlayer(id: RiotId): void;
   /** Onglets seuls, sans carte d'en-tête ni chiffres : l'écran d'après-partie les a déjà. */
   bare?: boolean;
@@ -62,9 +60,8 @@ interface Props {
 }
 
 /** Détail d'une partie : carte d'en-tête, cinq chiffres, puis quatre vues. */
-export default function MatchDetail({ open, catalog, rank, lp, lpApprox = false, tier, onBack, onPlayer, bare = false, initialView = "scoreboard", timeline: given }: Props) {
+export default function MatchDetail({ open, catalog, rank, lp, lpApprox = false, tier, onPlayer, bare = false, initialView = "scoreboard", timeline: given }: Props) {
   const [chosen, setView] = useState<View>(initialView);
-  const back = useRef<HTMLButtonElement>(null);
   const { match, scores, puuid } = open;
   const bridge = useBridge();
   // Pas de vis-à-vis (ARAM, remake, rôles inconnus) : pas d'onglet Duel, même demandé à l'ouverture.
@@ -79,8 +76,6 @@ export default function MatchDetail({ open, catalog, rank, lp, lpApprox = false,
     localStorage.setItem(VS_KEY, compared ? "0" : "1");
     setCompared(!compared);
   };
-  // La ligne cliquée a disparu avec la liste : le focus suit dans le détail.
-  useEffect(() => back.current?.focus(), [match.matchId]);
   const p = match.participants.find((x) => x.puuid === puuid);
   if (!p) return null;
   const queue = rankQueue(match.queueId);
@@ -123,11 +118,6 @@ export default function MatchDetail({ open, catalog, rank, lp, lpApprox = false,
 
   return (
     <div className="gd">
-      {onBack && (
-        <button ref={back} type="button" className="gd-back" onClick={onBack}>
-          {t("game.back")}
-        </button>
-      )}
       {!bare && (
         <>
       <section className={`gd-head ${win ? "win" : "loss"}`} aria-label={t("game.summary")}>

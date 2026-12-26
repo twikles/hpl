@@ -97,8 +97,10 @@ describe("recherches effacées", () => {
 
 describe("fenêtres", () => {
   it("un clic à côté du rapport ne perd pas le texte", async () => {
-    app();
-    await userEvent.click(await screen.findByRole("button", { name: /État de HPL/ }));
+    const bridge = fakeBridge(idle(), undefined, { accounts: two });
+    bridge.checkServer.mockRejectedValue("unreachable");
+    app(bridge);
+    await userEvent.click(await screen.findByRole("button", { name: /Serveur injoignable/ }));
     await userEvent.click(screen.getByRole("button", { name: "Signaler un problème" }));
     await userEvent.type(screen.getByRole("textbox", { name: "Que s'est-il passé ?" }), "ça coince");
     await userEvent.click(document.querySelector(".report-veil")!);

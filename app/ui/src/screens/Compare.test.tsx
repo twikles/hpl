@@ -21,6 +21,7 @@ async function open(bridge: FakeBridge = mk()) {
     </BridgeContext.Provider>,
   );
   await openScreen("Comparateur");
+  await userEvent.click(screen.getByRole("button", { name: "Champions" }));
   return bridge;
 }
 
@@ -90,8 +91,10 @@ describe("Comparateur de champions", () => {
   it("garde les choix quand on revient sur l'écran", async () => {
     await open();
     await pick("A", "Ahri");
-    await openScreen("Matchups");
-    await openScreen("Comparateur");
+    await userEvent.click(screen.getByRole("button", { name: "Matchups" }));
+    expect(screen.getByRole("main", { name: "Matchups" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Matchups" })).toHaveFocus();
+    await userEvent.click(screen.getByRole("button", { name: "Champions" }));
     expect(screen.getByRole("button", { name: "Champion A : Ahri" })).toBeInTheDocument();
   });
 });

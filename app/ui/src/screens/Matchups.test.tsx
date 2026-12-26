@@ -39,7 +39,7 @@ async function open(bridge: FakeBridge = mk()) {
       <App />
     </BridgeContext.Provider>,
   );
-  await openScreen("Matchups");
+  await openScreen("Comparateur");
   return bridge;
 }
 
@@ -52,10 +52,21 @@ const pick = async (slot: "Champion" | "Adversaire", name: string) => {
 describe("Matchups", () => {
   it("deux cases vides au départ, rien n'est demandé", async () => {
     const bridge = await open();
-    expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("Matchups");
+    expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("Comparateur");
     expect(screen.getByRole("button", { name: "Champion : à choisir" })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Adversaire : à choisir" })).toBeInTheDocument();
     expect(bridge.getChampionMatchups).not.toHaveBeenCalled();
+  });
+
+  it("le duel affiché reste quand on passe par une autre vue du Comparateur", async () => {
+    await open();
+    await pick("Champion", "Ahri");
+    await pick("Adversaire", "Jinx");
+    await userEvent.click(screen.getByRole("button", { name: "Joueurs" }));
+    expect(screen.getByRole("main", { name: "Comparateur" })).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "Matchups" }));
+    expect(screen.getByRole("button", { name: "Champion : Ahri" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Adversaire : Jinx" })).toBeInTheDocument();
   });
 
   it("liste cherchable, Échap la ferme", async () => {

@@ -1,49 +1,23 @@
 import { useState } from "react";
-import Champions, { type Picks } from "../components/compare/Champions";
-import Players, { type Pair } from "../components/compare/Players";
+import Champions from "../components/compare/Champions";
+import CompareTabs from "../components/compare/CompareTabs";
+import Players from "../components/compare/Players";
+import { readKept, writeKept, type Kept } from "../components/compare/store";
 import PageHead from "../components/page/PageHead";
 import { t } from "../i18n";
 import type { TabProps } from "../tabs";
 
-const STORE = "hpl.compare";
-interface Kept {
-  mode: "champions" | "players";
-  picks: Picks;
-  pair: Pair;
-}
-
-/** Les choix restent quand on change d'écran, jusqu'à la fermeture de la fenêtre. */
-function read(): Kept {
-  const empty: Kept = { mode: "champions", picks: [null, null], pair: null };
-  try {
-    return { ...empty, ...(JSON.parse(sessionStorage.getItem(STORE) ?? "{}") as Partial<Kept>) };
-  } catch {
-    return empty;
-  }
-}
-
-export default function Compare({ state, catalog, player }: TabProps) {
-  const [kept, setKept] = useState(read);
+export default function Compare({ state, catalog, player, onNavigate }: TabProps) {
+  const [kept, setKept] = useState(readKept);
   const keep = (over: Partial<Kept>) => {
     const next = { ...kept, ...over };
     setKept(next);
-    try {
-      sessionStorage.setItem(STORE, JSON.stringify(next));
-    } catch {
-      // Stockage indisponible : les choix ne sont pas gardés.
-    }
+    writeKept(next);
   };
   return (
     <main className="page compare" aria-label={t("tab.compare")}>
-      <PageHead title={t("compare.title")}>
-        <div className="head-tabs" role="group" aria-label={t("compare.what")}>
-          <button type="button" aria-pressed={kept.mode === "champions"} onClick={() => keep({ mode: "champions" })}>
-            {t("compare.champions")}
-          </button>
-          <button type="button" aria-pressed={kept.mode === "players"} onClick={() => keep({ mode: "players" })}>
-            {t("compare.players")}
-          </button>
-        </div>
+      <PageHead title={t("tab.compare")}>
+        <CompareTabs on={kept.mode} onView={(view) => (view === "matchups" ? onNavigate(view) : keep({ mode: view }))} />
       </PageHead>
       {kept.mode === "champions" ? (
         <Champions catalog={catalog} bracket={state?.bracket ?? null} bracketMax={state?.bracketMax ?? null} picks={kept.picks} onPicks={(picks) => keep({ picks })} />

@@ -188,7 +188,7 @@ describe("A10 : une victoire côté rouge n'est pas rouge", () => {
   it("la bannière suit le résultat, le côté reste écrit", () => {
     const match = sampleMatch(0);
     match.participants = match.participants.map((p) => ({ ...p, win: p.teamId === 200 }));
-    render(<MatchDetail open={{ match, puuid: "puuid-me" }} catalog={sampleCatalog()} rank={null} lp={null} onBack={() => {}} onPlayer={() => {}} />);
+    render(<MatchDetail open={{ match, puuid: "puuid-me" }} catalog={sampleCatalog()} rank={null} lp={null} onPlayer={() => {}} />);
     expect(screen.getByRole("region", { name: /Victoire.*Équipe rouge/ })).toHaveClass("win");
     expect(screen.getByRole("region", { name: /Défaite.*Équipe bleue/ })).toHaveClass("loss");
     const kills = screen.getByRole("list", { name: "Comparaison des équipes" }).querySelector("li")!.querySelectorAll("strong");

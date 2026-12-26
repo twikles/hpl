@@ -110,6 +110,7 @@ describe("états vides", () => {
 
   it("Comparateur vide : « Choisir un champion » ouvre la case A", async () => {
     await open(mk(), /Comparateur/);
+    await userEvent.click(await screen.findByRole("button", { name: "Champions" }));
     await userEvent.click(await screen.findByRole("button", { name: "Choisir un champion" }));
     expect(screen.getByRole("dialog")).toBeInTheDocument();
     await userEvent.keyboard("{Escape}");

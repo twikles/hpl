@@ -175,10 +175,6 @@
 .ovw-hours li { display: flex; flex-direction: column; justify-content: flex-end; min-width: 0; }
 .ovw-hours li span { display: block; border-radius: 3px 3px 0 0; background: var(--k-acc); }
 .ovw-hours small { height: 20px; color: var(--k-muted); font-size: 12px; text-align: center; }
-.ovw-icons { display: flex; flex-wrap: wrap; gap: 14px; margin: 0; padding: 0; list-style: none; }
-.ovw-icons li { display: grid; justify-items: center; gap: 4px; }
-.ovw-icons :is(img, .dnoimg) { width: 68px; height: 68px; border-radius: 9px; }
-.ovw-icons small { color: var(--k-text2); font-size: 13px; }
 
 /* ---- Classements : trois joueurs en grand, la suite en lignes ---- */
 .ladder .lad-podium { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; margin: 0; padding: 0; list-style: none; }
@@ -314,3 +310,8 @@
 .ladder .apex-box tbody > tr > * { height: 56px; }
 .ladder .apex-box thead th { color: var(--k-muted); font-size: 13px; font-weight: 500; }
 .ladder .tl-search { height: 36px; border-radius: 9px; background: var(--k-panel); }
+
+/* Fenêtre étroite : le titre et les trois vues restent entiers, les voies n'ont plus que leur dessin. */
+@media (max-width: 1240px) {
+  .page.matchups .head-side .seg-group:not(.head-tabs) button { gap: 0; width: 36px; padding: 0; justify-content: center; font-size: 0; }
+}

@@ -4,7 +4,7 @@ import { useAccounts } from "../account";
 import Icon, { type IconName } from "../components/Icon";
 import { t, type TKey } from "../i18n";
 import type { RiotId } from "../generated/RiotId";
-import { TABS, tabLabel, type Tab } from "../tabs";
+import { SECTIONS, TABS, tabLabel, type Tab } from "../tabs";
 import { useDismiss } from "../ui/dismiss";
 import { leaving, usePresence } from "../ui/presence";
 
@@ -38,6 +38,7 @@ export default function Nav({ tab, onTab, onProfile, onLens, selecting = false, 
 
   const def = TABS.find((d) => d.id === tab);
   const current = def && "parent" in def ? def.parent : tab;
+  const shown = TABS.find((d) => d.id === current);
   const others = TABS.filter((d) => !("hidden" in d && d.hidden) && !MAIN.some((m) => m.id === d.id));
   const inMore = others.some((d) => d.id === current) || current === "profile";
   const pick = (run: () => void) => () => {
@@ -68,26 +69,42 @@ export default function Nav({ tab, onTab, onProfile, onLens, selecting = false, 
     </button>
   );
 
+  const mine = me
+    ? [
+        row("me", "player", t("scene.myProfile"), () => onProfile(me), onMyProfile, `${t("scene.myProfile")} : ${me.gameName}#${me.tagLine}`),
+        row("lens", "eye", t("scene.lens"), () => onLens(me), false),
+      ]
+    : [];
+  const groups = SECTIONS.map((s) => ({
+    ...s,
+    rows: [...(s.id === "players" ? mine : []), ...others.filter((d) => d.section === s.id).map((d) => row(d.id, d.icon, tabLabel(d.labelKey), () => onTab(d.id), current === d.id))],
+  })).filter((g) => g.rows.length > 0);
+
   return (
     <nav className="kn" aria-label={t("nav.label")} onKeyDown={along}>
       {MAIN.filter((m) => selecting || m.id !== "selection").map((m) => (
         <button key={m.id} type="button" className="kn-tab" aria-current={current === m.id ? "page" : undefined} onClick={() => onTab(m.id)}>
+          {m.id === "selection" && <Icon name="swords" size={15} />}
           {t(m.label)}
-          {m.id === "selection" && <span className="kn-live" role="img" aria-label={t("nav.selecting")} />}
           {current === m.id && mark}
         </button>
       ))}
       <div className="kn-more">
         <button ref={toggle} type="button" className="kn-tab" aria-expanded={open} aria-current={inMore ? "page" : undefined} onClick={() => setOpen(!open)}>
-          {onMyProfile ? t("scene.myProfile") : inMore && def ? tabLabel(def.labelKey) : t("scene.more")}
+          {onMyProfile ? t("scene.myProfile") : inMore && shown ? tabLabel(shown.labelKey) : t("scene.more")}
           <Icon name="chevronDown" size={13} />
           {inMore && mark}
         </button>
         {pop.shown && (
           <div ref={menu} className={pop.closing ? "kn-menu ui-closing" : "kn-menu"} onKeyDown={move} {...leaving(pop.closing)}>
-            {me && row("me", "player", t("scene.myProfile"), () => onProfile(me), onMyProfile, `${t("scene.myProfile")} : ${me.gameName}#${me.tagLine}`)}
-            {me && row("lens", "eye", t("scene.lens"), () => onLens(me), false)}
-            {others.map((d) => row(d.id, d.icon, tabLabel(d.labelKey), () => onTab(d.id), current === d.id))}
+            {groups.map(({ id, labelKey, rows }) => (
+              <div key={id} role="group" aria-labelledby={`nav-${id}`}>
+                <span id={`nav-${id}`} className="kn-group">
+                  {t(labelKey)}
+                </span>
+                {rows}
+              </div>
+            ))}
           </div>
         )}
       </div>

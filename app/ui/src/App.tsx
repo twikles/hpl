@@ -191,7 +191,8 @@ function Shell({ initialTab, activity }: { initialTab: Tab; activity: Activity }
   const onTab = (t: Tab) => {
     // Changer d'écran referme la partie ouverte : « Historique » montre la liste.
     setMatch(null);
-    if (t !== tab) setOpponentId(null);
+    // Entre les vues du Comparateur, le duel affiché reste.
+    if (t !== tab && !(t === "matchups" && tab === "compare") && t !== "compare") setOpponentId(null);
     // L'Accueil montre toujours mon profil : l'ami cherché n'y suit pas.
     if (t === "home") setFriend(null);
     // Un écran demandé (clic ou bascule) n'est plus « venu tout seul ».

@@ -243,7 +243,7 @@ describe("Data Studio : vue d'ensemble", () => {
     hours, icons: [{ iconId: 29, players: 12 }], iconPlayers: 48,
   };
 
-  it("dit d'où viennent les chiffres : parties analysées, bannissements, heures locales, icônes du haut du classement", async () => {
+  it("dit d'où viennent les chiffres : parties analysées, bannissements, heures locales", async () => {
     const bridge = mk();
     bridge.getStudioOverview.mockResolvedValue(overview);
     await open(bridge);
@@ -256,7 +256,6 @@ describe("Data Studio : vue d'ensemble", () => {
     const clock = screen.getByRole("region", { name: "Heure de début des parties" });
     const local = (14 - Math.round(new Date().getTimezoneOffset() / 60) + 24) % 24;
     expect(within(clock).getByRole("listitem", { name: new RegExp(`^${local} h : 75`) })).toBeInTheDocument();
-    expect(within(screen.getByRole("region", { name: "Icônes de profil" })).getByRole("img", { name: /48/ })).toBeInTheDocument();
     expect(screen.queryByRole("navigation", { name: "Mesures" })).toBeNull();
   });
 

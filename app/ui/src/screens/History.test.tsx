@@ -68,10 +68,10 @@ describe("Historique", () => {
     expect(screen.getByRole("button", { name: "Duel et détails" })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Copier en image" })).toBeInTheDocument();
     expect(bridge.getMatchTimeline).toHaveBeenCalledTimes(1);
-    // Le retour a le focus : Entrée suffit pour revenir.
-    expect(screen.getByRole("button", { name: "← Historique" })).toHaveFocus();
+    // Le focus suit dans le détail ; la flèche du haut ramène à la liste.
+    expect(screen.getByRole("main")).toHaveFocus();
     const calls = bridge.getHistory.mock.calls.length;
-    await userEvent.keyboard("{Enter}");
+    await userEvent.click(screen.getByRole("button", { name: "Écran précédent" }));
     expect(rows()).toHaveLength(20);
     expect(bridge.getHistory.mock.calls.length).toBe(calls);
   });
@@ -101,7 +101,7 @@ describe("Historique", () => {
     await screen.findAllByText("Victoire");
     await userEvent.click(rows()[0]!);
     expect(screen.getByText("Reste sous 7 morts")).toBeInTheDocument();
-    await userEvent.click(screen.getByRole("button", { name: "← Historique" }));
+    await userEvent.click(screen.getByRole("button", { name: "Écran précédent" }));
     await userEvent.click(rows()[6]!);
     expect(screen.queryByText("Reste sous 7 morts")).not.toBeInTheDocument();
     expect(screen.getByText("au moment de cette partie")).toBeInTheDocument();
@@ -127,7 +127,7 @@ describe("Historique", () => {
     await openHistory();
     await screen.findAllByText("Victoire");
     await userEvent.click(rows()[3]!);
-    await userEvent.click(screen.getByRole("button", { name: "← Historique" }));
+    await userEvent.click(screen.getByRole("button", { name: "Écran précédent" }));
     expect(rows()[3]).toHaveFocus();
   });
 
