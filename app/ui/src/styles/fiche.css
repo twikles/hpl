@@ -57,6 +57,7 @@
 .fiche .fx-panel .fx-path .cp-item, .fiche .fx-panel .fx-path .cp-item > button { width: calc(40 * var(--u)); height: calc(40 * var(--u)); }
 .fiche .fx-mid .cp-items { flex-wrap: nowrap; gap: calc(6 * var(--u)); justify-content: center; }
 .fiche .fx-mid.narrow .cp-step { gap: 0; }
+.fx-panel .fx-path-title { text-align: center; }
 .fx-path { display: flex; align-items: center; justify-content: center; gap: calc(12 * var(--u)); }
 .fx-path > .cp-items { flex-wrap: nowrap; gap: calc(12 * var(--u)); }
 .fx-path .cp-step { gap: calc(12 * var(--u)); }

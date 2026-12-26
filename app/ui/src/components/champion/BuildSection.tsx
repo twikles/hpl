@@ -128,30 +128,33 @@ export default function BuildSection({ stats, catalog, onImport, kit = [], slots
           <h3>{t("fiche.start")}</h3>
           <Items ids={stats.startItems.value} catalog={catalog} />
         </div>
-        <div className="fx-path">
-          <Items ids={stats.coreItems.value} catalog={catalog} arrows />
-          {OPTIONS.map(([label, most], i) => {
-            const rows = (slots[3 + i] ?? []).slice(0, most);
-            if (rows.length === 0) return null;
-            return (
-              <Fragment key={label}>
-                <span className="cp-chev" aria-hidden="true">
-                  <Icon name="chevronRight" size={11} />
-                </span>
-                <div className="fx-late" role="group" aria-label={t(label)}>
-                  {rows.map((r) => (
-                    // Un pourcentage ne va pas sans son effectif : les deux dans la bulle.
-                    <span key={r.value} {...tip(`${pct(r.winRate)} · ${t("champpage.games", { n: count(r.games) })}`)}>
-                      <Items ids={[r.value]} catalog={catalog} />
-                      <span className="sr-only">
-                        {pct(r.winRate)} {t("champpage.games", { n: count(r.games) })}
+        <div>
+          <h3 className="fx-path-title">{t("build.core")}</h3>
+          <div className="fx-path">
+            <Items ids={stats.coreItems.value} catalog={catalog} arrows />
+            {OPTIONS.map(([label, most], i) => {
+              const rows = (slots[3 + i] ?? []).slice(0, most);
+              if (rows.length === 0) return null;
+              return (
+                <Fragment key={label}>
+                  <span className="cp-chev" aria-hidden="true">
+                    <Icon name="chevronRight" size={11} />
+                  </span>
+                  <div className="fx-late" role="group" aria-label={t(label)}>
+                    {rows.map((r) => (
+                      // Un pourcentage ne va pas sans son effectif : les deux dans la bulle.
+                      <span key={r.value} {...tip(`${pct(r.winRate)} · ${t("champpage.games", { n: count(r.games) })}`)}>
+                        <Items ids={[r.value]} catalog={catalog} />
+                        <span className="sr-only">
+                          {pct(r.winRate)} {t("champpage.games", { n: count(r.games) })}
+                        </span>
                       </span>
-                    </span>
-                  ))}
-                </div>
-              </Fragment>
-            );
-          })}
+                    ))}
+                  </div>
+                </Fragment>
+              );
+            })}
+          </div>
         </div>
       </div>
     </section>

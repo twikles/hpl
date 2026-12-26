@@ -7,6 +7,8 @@ import Art from "../components/home/dash/Art";
 import { centeredOf } from "../components/home/dash/dash-data";
 import ChampionPicker from "../components/matchups/ChampionPicker";
 import Frequent from "../components/matchups/Frequent";
+import CompareTabs from "../components/compare/CompareTabs";
+import { readKept, writeKept } from "../components/compare/store";
 import EmptyBox from "../components/page/EmptyBox";
 import PageHead from "../components/page/PageHead";
 import RoleFilter from "../components/page/RoleFilter";
@@ -61,7 +63,7 @@ function useDuels(championId: number | null, role: Role | null, tier: string | n
 }
 
 /** Duel de voie entre deux champions, avec nos chiffres et leur échantillon. */
-export default function Matchups({ state, catalog, championId, onMatchups, opponentId = null, onOpponent }: TabProps) {
+export default function Matchups({ state, catalog, championId, onMatchups, opponentId = null, onOpponent, onNavigate }: TabProps) {
   const [other, setOther] = useState<number | null>(opponentId);
   // La recherche et précédent / suivant imposent un adversaire à un écran déjà ouvert.
   const [given, setGiven] = useState(opponentId);
@@ -197,9 +199,17 @@ export default function Matchups({ state, catalog, championId, onMatchups, oppon
   };
 
   return (
-    <main className="page matchups" aria-label={t("tab.matchups")}>
-      <PageHead title={t("matchups.title")}>
+    <main className="page matchups" aria-label={t("matchups.title")}>
+      <PageHead title={t("tab.compare")}>
         {championId !== null && <RoleFilter label={t("matchups.roles")} allLabel={t("matchups.autoRole")} value={role} onChange={setRole} />}
+        <CompareTabs
+          on="matchups"
+          onView={(view) => {
+            if (view === "matchups") return;
+            writeKept({ ...readKept(), mode: view });
+            onNavigate("compare");
+          }}
+        />
       </PageHead>
       <div className="mu-body">
         <Versus sides={[slot("mine", championId), slot("theirs", theirs)]}>

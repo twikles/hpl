@@ -11,6 +11,7 @@ import type { UpdateInfo } from "../bridge";
 import { useBridge } from "../bridge";
 import EmptyBox from "../components/page/EmptyBox";
 import ChampionPoolEditor, { EMPTY_POOL_INPUTS, POOL_MAX } from "../components/settings/ChampionPoolEditor";
+import HplState from "../components/status/HplState";
 import ReportDialog from "../components/status/ReportDialog";
 import AccountsList from "../components/settings/AccountsList";
 import { diagnostic } from "../components/settings/diagnostic";
@@ -70,7 +71,7 @@ const PAGES = [
   { id: "general", icon: "sliders", group: "settings.group.hpl", title: "settings.page.general", cards: ["app"] },
   { id: "server", icon: "live", group: "settings.group.hpl", title: "settings.page.server", cards: ["server"] },
   { id: "accounts", icon: "player", group: "settings.group.hpl", title: "settings.page.accounts", cards: ["accounts"] },
-  { id: "help", icon: "search", group: "settings.group.hpl", title: "settings.page.help", cards: ["help", "danger"] },
+  { id: "help", icon: "help", group: "settings.group.hpl", title: "settings.page.help", cards: ["help", "danger"] },
   { id: "draft", icon: "swords", group: "settings.group.league", title: "settings.page.draft", cards: ["import", "stats", "pool"] },
   { id: "overlay", icon: "eye", group: "settings.group.league", title: "settings.page.overlay", cards: ["overlay"] },
   { id: "record", icon: "collection", group: "settings.group.league", title: "settings.page.record", cards: ["record"] },
@@ -561,6 +562,7 @@ export default function Settings({ state, catalog = null, settingsTarget = null,
       },
     ],
     help: [
+      { key: "state", label: t("status.title"), control: <HplState lcu={state?.lcu} />, keep: true },
       {
         key: "report",
         label: t("settings.report"),

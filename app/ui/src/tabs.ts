@@ -80,11 +80,11 @@ export interface TabProps {
   onMatch(match: OpenMatch | null): void;
 }
 
-/** Familles d'écrans, dans l'ordre. */
+/** Familles d'écrans, dans l'ordre du menu « Plus ». */
 export const SECTIONS = [
-  { id: "hpl", labelKey: "nav.section.hpl" },
-  { id: "game", labelKey: "nav.section.game" },
   { id: "players", labelKey: "nav.section.players" },
+  { id: "stats", labelKey: "nav.section.stats" },
+  { id: "game", labelKey: "nav.section.game" },
 ] as const satisfies readonly { id: string; labelKey: TKey }[];
 
 export type SectionId = (typeof SECTIONS)[number]["id"];
@@ -109,19 +109,20 @@ export interface TabDef {
 }
 
 export const TABS = [
-  { id: "home", section: "hpl", icon: "dashboard", labelKey: "tab.home", component: Home, usesPlayer: true },
+  { id: "home", section: "stats", icon: "dashboard", labelKey: "tab.home", component: Home, usesPlayer: true },
   { id: "selection", section: "game", icon: "swords", labelKey: "tab.selection", component: Selection, usesCatalog: true },
   { id: "profile", section: "players", icon: "player", labelKey: "tab.profile", component: Profile, usesPlayer: true, hidden: true },
   { id: "history", section: "players", icon: "history", labelKey: "tab.history", component: History, usesPlayer: true },
   { id: "collection", section: "players", icon: "collection", labelKey: "tab.collection", component: Collection, usesCatalog: true },
-  { id: "tierlist", section: "hpl", icon: "tierlist", labelKey: "tab.tierlist", component: TierList, usesCatalog: true },
-  { id: "ladder", section: "hpl", icon: "trophy", labelKey: "tab.ladder", component: Ladder, usesCatalog: true },
-  { id: "matchups", section: "hpl", icon: "versus", labelKey: "tab.matchups", component: Matchups, usesCatalog: true },
-  { id: "compare", section: "hpl", icon: "compare", labelKey: "tab.compare", component: Compare, usesCatalog: true },
-  { id: "studio", section: "hpl", icon: "studio", labelKey: "tab.studio", component: Studio, usesCatalog: true },
+  { id: "tierlist", section: "stats", icon: "tierlist", labelKey: "tab.tierlist", component: TierList, usesCatalog: true },
+  { id: "ladder", section: "stats", icon: "trophy", labelKey: "tab.ladder", component: Ladder, usesCatalog: true },
+  // Le Comparateur : deux écrans, une entrée ; `CompareTabs` passe de l'un à l'autre.
+  { id: "matchups", section: "stats", icon: "versus", labelKey: "tab.compare", component: Matchups, usesCatalog: true },
+  { id: "compare", section: "stats", icon: "compare", labelKey: "tab.compare", component: Compare, hidden: true, parent: "matchups", usesCatalog: true },
+  { id: "studio", section: "stats", icon: "studio", labelKey: "tab.studio", component: Studio, usesCatalog: true },
   { id: "live", section: "game", icon: "live", labelKey: "tab.live", component: Live, usesPlayer: true },
   { id: "recap", section: "game", icon: "recap", labelKey: "tab.recap", component: Recap, usesCatalog: true },
-  { id: "champion", section: "hpl", icon: "champion", labelKey: "tab.champion", component: Champion, hidden: true, parent: "tierlist", usesCatalog: true },
+  { id: "champion", section: "stats", icon: "champion", labelKey: "tab.champion", component: Champion, hidden: true, parent: "tierlist", usesCatalog: true },
   { id: "settings", section: "players", icon: "settings", labelKey: "tab.settings", component: Settings, usesCatalog: true, hidden: true },
 ] as const satisfies readonly TabDef[];
 

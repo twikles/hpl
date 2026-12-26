@@ -160,8 +160,8 @@ describe("états communs des commandes", () => {
   });
 
   it("une liste propre de transitions garde l'appui", () => {
-    const own = rules.filter((r) => /transition:/.test(r.body) && r.selectors.some((s) => /^(\.nav-item|\.seg|\.import|\.save|\.cp-cards button|\.sx-roles button|\.st-btn)$/.test(s)));
-    expect(own.length).toBeGreaterThanOrEqual(7);
+    const own = rules.filter((r) => /transition:/.test(r.body) && r.selectors.some((s) => /^(\.nav-item|\.seg|\.import|\.save|\.cp-cards button|\.st-btn)$/.test(s)));
+    expect(own.length).toBeGreaterThanOrEqual(6);
     for (const r of own) expect(r.body, r.selectors.join()).toMatch(/transition:[^;]*scale var\(--d-fast\)/);
   });
 
@@ -178,7 +178,6 @@ describe("états communs des commandes", () => {
   it("les onglets et boutons sans survol en ont un", () => {
     for (const s of [
       '.head-tabs button:hover:not([aria-pressed="true"])',
-      '.tl-tabs button:hover:not([aria-selected="true"], [aria-pressed="true"])',
       '.st-segment button:hover:not([aria-pressed="true"])',
       '.dpills button:hover:not([aria-pressed="true"])',
       ".st-btn.primary:hover:not(:disabled)",

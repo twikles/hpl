@@ -5,21 +5,10 @@
 .match-sum:active:not(:disabled) { background: var(--acc-12); scale: 0.995; }
 .match-sum:focus-visible { outline-offset: -2px; }
 .match:focus-within { border-color: var(--acc); }
-.chev { transition: translate var(--d-fast) ease-out; }
-.match-sum:hover .chev { translate: 2px 0; }
-.pmatch:hover { box-shadow: inset 0 0 0 100px var(--acc-06); }
-.pmatch:active:not(:disabled) { box-shadow: inset 0 0 0 100px var(--acc-12); scale: 0.995; }
-
-/* Tableau de bord : le survol d'une partie arrive sans à-coup ; les blocs denses s'enfoncent à peine. */
-.dmatch { transition: filter var(--d-fast) ease-out, scale var(--d-fast) ease-out; }
-.dmatch:active:not(:disabled) { scale: 0.995; }
-.dovl-text button, .dspot-arrow, .dspot-watch { transition: color var(--d-fast) ease-out, background-color var(--d-fast) ease-out, filter var(--d-fast) ease-out, scale var(--d-fast) ease-out; }
-.dspot-arrow:hover { background: rgba(17, 17, 20, 0.6); }
-.dspot-watch:hover { filter: brightness(1.12); }
 
 /* Cibles de 24 px sans grossir le dessin. */
-.dminis button, .dovl-text button { position: relative; }
-.dspot-watch::after, .dspot-arrow::after, .dminis button::after, .dovl-text button::after { content: ""; position: absolute; left: 50%; top: 50%; width: max(100%, 24px); height: max(100%, 24px); translate: -50% -50%; }
+.dminis button { position: relative; }
+.dminis button::after { content: ""; position: absolute; left: 50%; top: 50%; width: max(100%, 24px); height: max(100%, 24px); translate: -50% -50%; }
 
 /* Après-partie : noms à 24 px sans déplacer les lignes, poignée de la barre de temps,
    et la liste des couches aux dimensions de l'ancien menu natif. */
@@ -27,22 +16,15 @@ button.pg-name { padding-block: 1.5px; margin-block: -1.5px; }
 .pg-track:hover .pg-cursor, .pg-track:has(input:focus-visible) .pg-cursor { stroke-width: 3; }
 .pg-layer { display: flex; align-items: center; gap: 8px; min-width: 0; font-size: 12px; color: var(--muted); }
 .pg-layer .sel-button { min-height: 28px; padding: 0 8px; background: var(--panel2); font-weight: 400; }
-.droles button { position: relative; }
-.droles button::after { content: ""; position: absolute; left: 50%; top: 50%; width: max(100%, 24px); height: max(100%, 24px); translate: -50% -50%; }
-
-/* Thème clair : la conversion donnait 3,99:1 à #8fd3ff. Sous 200° de teinte elle
-   assombrit davantage ; en sombre, la différence ne se voit pas. */
-.dmatch-kda b { color: #8fdaff; }
 
 /* Accueil : rien sous 11 px là où la place existe (essayé règle par règle à 1100x700 sans
    ligne ni coupure de plus). L'échelle de l'accueil reprend au-dessus. */
 .dashboard .dpills button,
-.dashboard .dpodium span:not(.dnoimg), .dashboard .dpodium strong, .dashboard .dovl-text button, .dashboard .dspot-watch,
+.dashboard .dpodium span:not(.dnoimg),
+.dashboard .dpodium strong,
 .dashboard .dminis button { font-size: max(11px, 0.86em); }
-.dashboard .dmatch-kda strong, .dashboard .dlanes strong, .dashboard .dbox:not(.dhero, .drank) h2 { font-size: max(11px, 0.93em); }
-.dashboard .dmatch-kda small, .dashboard .droles > span, .dashboard .dpodium small { font-size: max(11px, 0.79em); }
-.dashboard .dhero-region, .dashboard .dhero-level { font-size: max(11px, 0.72em); }
-.dashboard .dtile-delta .arrow { font-size: max(11px, 1em); }
+.dashboard .dlanes strong, .dashboard .dbox:not(.dhero, .drank) h2 { font-size: max(11px, 0.93em); }
+.dashboard .dpodium small { font-size: max(11px, 0.79em); }
 
 
 /* La mission : bilan dans la bande de résultat, rappel avant la partie suivante. */

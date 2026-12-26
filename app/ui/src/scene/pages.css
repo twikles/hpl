@@ -1,7 +1,6 @@
 /* ==== Les autres écrans : même titre, mêmes panneaux, même coupe ==== */
 .app .body > main.page > * { max-width: none; margin-inline: 0; }
 .app main .dash-top { height: auto; display: flex; align-items: center; gap: 14px; min-height: 44px; margin-bottom: 6px; }
-.app main .dash-top .dash-house { display: none; }
 .app main .dash-top h1 { margin: 0; font-size: 32px; font-weight: 760; font-stretch: 112%; letter-spacing: -0.02em; line-height: 1.1; }
 .page .head-tabs { gap: 2px; padding: 3px; border-radius: 10px; background: color-mix(in oklch, var(--k-panel) 88%, transparent); }
 .page .head-tabs button { min-width: 0; min-height: 30px; height: 30px; padding: 0 14px; border: 0; border-radius: 7px; background: none; box-shadow: none; color: var(--k-text2); font-size: 13px; font-weight: 550; }
@@ -116,7 +115,6 @@
 .postgame .pg-hero.win h1 { color: var(--win); }
 .postgame .pg-hero .pg-meta { color: var(--k-text2); font-size: 15px; }
 .postgame .pg-hero .pg-phrase { font-size: 17px; }
-.postgame .pg-back { position: absolute; z-index: 3; top: 10px; left: var(--edge); height: 32px; padding: 0 12px; border: 0; border-radius: 8px; background: color-mix(in oklch, var(--k-panel2) 85%, transparent); font-size: 13px; }
 .app .body > main.page.postgame .pg-body { max-width: none; padding: 20px var(--edge) 40px; background: linear-gradient(180deg, transparent, color-mix(in oklch, var(--k-bg) 90%, transparent) 60px); }
 .postgame .pg-title { border: 0; padding: 0; }
 .postgame .pg-title h2 { font-size: 20px; }

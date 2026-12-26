@@ -86,9 +86,11 @@ describe("recherches récentes effacées", () => {
 });
 
 describe("fenêtres", () => {
-  it("Échap dans le rapport ferme le rapport seul, le focus revient au point d'état", async () => {
-    app();
-    const dot = await screen.findByRole("button", { name: /État de HPL/ });
+  it("Échap dans le rapport ferme le rapport seul, le focus revient au signal du bandeau", async () => {
+    const bridge = fakeBridge(idle(), undefined, { accounts: two });
+    bridge.checkServer.mockRejectedValue("unreachable");
+    app(bridge);
+    const dot = await screen.findByRole("button", { name: /Serveur injoignable/ });
     await userEvent.click(dot);
     await userEvent.click(screen.getByRole("button", { name: "Signaler un problème" }));
     expect(screen.getByRole("textbox", { name: "Que s'est-il passé ?" })).toHaveFocus();

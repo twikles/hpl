@@ -144,7 +144,7 @@ describe("partie annulée, liste du profil et détail", () => {
     const { match, scores } = remake();
     const { container } = render(
       <BridgeContext.Provider value={fakeBridge(null)}>
-        <MatchDetail open={{ match, puuid: ME_PUUID, scores: scores[0]!.players }} catalog={sampleCatalog()} rank={null} lp={null} tier={null} onBack={() => {}} onPlayer={() => {}} />
+        <MatchDetail open={{ match, puuid: ME_PUUID, scores: scores[0]!.players }} catalog={sampleCatalog()} rank={null} lp={null} tier={null} onPlayer={() => {}} />
       </BridgeContext.Provider>,
     );
     expect(container.textContent).not.toMatch(/par minute/);

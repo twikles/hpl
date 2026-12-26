@@ -117,8 +117,7 @@ describe("lisibilité", () => {
     expect(document.querySelector(".dr-team li.blank")).not.toBeNull();
   });
 
-  it("les colonnes gardent leurs textes cachés ; les pourcentages ne se chevauchent pas", () => {
-    expect(rule(".sx-grid > *")).toContain("position: relative");
+  it("les pourcentages ne se chevauchent pas", () => {
     expect(rule(".sx-items.grid")).toContain("auto-fill");
     expect(css).not.toMatch(/\.sx-[^{\n]*\{[^}\n]*font-size: max\(9px/);
   });

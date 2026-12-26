@@ -24,10 +24,6 @@ tr.is-clickable { cursor: pointer; }
 .col-reset:hover { text-decoration: underline; }
 .col-search input { min-height: 24px; }
 
-/* Flèche d'un changement de patch. */
-.trend { display: inline-flex; vertical-align: -2px; }
-.trend.up { rotate: 180deg; }
-
 /* Région des classements : le même bloc segmenté que la voie. */
 .seg-group.lad-region { align-items: center; gap: 2px; margin-left: auto; padding: 3px; }
 .lad-region > .muted { padding: 0 6px; }
@@ -51,7 +47,6 @@ tr.is-clickable { cursor: pointer; }
 .collection .col-filters-head, .collection .col-check, .collection .col-toolbar, .collection .col-menu { font-size: max(11px, 1em); }
 .collection .col-tally { font-size: max(11px, 0.93em); }
 .collection .col-own { font-size: max(11px, 0.86em); }
-.tl-tabs button { font-size: 11px; }
 .tl-sort + .tl-help { margin-left: 0; }
 
 /* Build sous la moyenne de ses parties. */
@@ -140,5 +135,3 @@ tr.is-clickable { cursor: pointer; }
 .pro-source { position: absolute; top: 100%; left: 0; z-index: 20; box-sizing: border-box; width: 260px; padding: 8px 10px; border: 1px solid var(--line2); border-radius: var(--r-m); background: var(--panel2); box-shadow: var(--card); color: var(--text2); font-size: 11px; line-height: 1.5; text-align: left; }
 .pro-source p { margin: 0; }
 .pro-url { overflow-wrap: anywhere; user-select: text; }
-.sx-builds .pro.compact .pro-head { margin-inline: 0; }
-.sx-builds .pro.compact .pro-source { margin-inline: 6px; }

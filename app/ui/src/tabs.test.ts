@@ -13,7 +13,7 @@ describe("registre d'onglets", () => {
       expect(tab.labelKey in fr).toBe(true);
       expect(tabLabel(tab.labelKey)).not.toBe("");
     }
-    expect(TABS.map((t) => tabLabel(t.labelKey))).toEqual(["Tableau de bord", "Sélection", "Joueur", "Historique", "Collection", "Tier list & Builds", "Classements", "Matchups", "Comparateur", "Data Studio", "En cours", "Récap", "Champion", "Réglages"]);
+    expect(TABS.map((t) => tabLabel(t.labelKey))).toEqual(["Tableau de bord", "Sélection", "Joueur", "Historique", "Collection", "Tier list & Builds", "Classements", "Comparateur", "Comparateur", "Data Studio", "En cours", "Récap", "Champion", "Réglages"]);
   });
 
   it("seuls Accueil, Joueur, Historique et Partie en cours lisent le joueur", () => {

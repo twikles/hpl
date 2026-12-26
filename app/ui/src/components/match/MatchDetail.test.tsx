@@ -10,7 +10,6 @@ const page = () => withScores(sampleHistory(0, ME_PUUID));
 function show(over: Partial<MatchSummary> = {}, scored = true) {
   const h = page();
   const match = { ...h.matches[0]!, ...over };
-  const onBack = vi.fn();
   const onPlayer = vi.fn();
   const view = render(
     <MatchDetail
@@ -18,11 +17,10 @@ function show(over: Partial<MatchSummary> = {}, scored = true) {
       catalog={sampleCatalog()}
       rank={{ tier: "EMERALD", division: "II", lp: 64 } as never}
       lp={18}
-      onBack={onBack}
       onPlayer={onPlayer}
     />,
   );
-  return { ...view, match, onBack, onPlayer };
+  return { ...view, match, onPlayer };
 }
 
 describe("détail d'une partie", () => {
@@ -162,11 +160,6 @@ describe("détail d'une partie", () => {
     expect(screen.getByRole("status")).toHaveTextContent("Aucune stat");
   });
 
-  it("retour à la liste", async () => {
-    const { onBack } = show();
-    await userEvent.click(screen.getByRole("button", { name: "← Historique" }));
-    expect(onBack).toHaveBeenCalled();
-  });
 });
 
 describe("détail d'une partie : équipement et statistiques complètes", () => {

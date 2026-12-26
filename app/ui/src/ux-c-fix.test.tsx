@@ -126,6 +126,7 @@ describe("résultat grisé", () => {
 describe("Comparateur", () => {
   it("choisir depuis le bloc vide rend le focus à la case remplie", async () => {
     await open(mk(), /Comparateur/);
+    await userEvent.click(await screen.findByRole("button", { name: "Champions" }));
     await userEvent.click(await screen.findByRole("button", { name: "Choisir un champion" }));
     const dialog = screen.getByRole("dialog");
     await userEvent.click(dialog.querySelector<HTMLButtonElement>(".mu-picker-list button")!);

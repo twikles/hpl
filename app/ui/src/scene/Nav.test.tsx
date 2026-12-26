@@ -32,8 +32,10 @@ describe("barre du haut", () => {
     await userEvent.click(more());
     await within(nav()).findByRole("button", { name: /^Mon profil : / });
     const menu = [...nav().querySelectorAll(".kn-menu button")].map((b) => b.textContent);
-    expect(menu).toEqual(["Mon profil", "Mon Lens", "Classements", "Matchups", "Comparateur", "Data Studio", "En cours", "Récap"]);
+    expect(menu).toEqual(["Mon profil", "Mon Lens", "Classements", "Comparateur", "Data Studio", "En cours", "Récap"]);
     expect(menu).not.toContain("Champion");
+    expect(within(nav()).getAllByRole("group").map((g) => g.querySelectorAll("button").length)).toEqual([2, 3, 2]);
+    expect(within(nav()).getByRole("group", { name: "Statistiques" })).toHaveTextContent("Classements");
     await act(async () => bridge.emit(sampleState({ draft: sampleDraft() })));
     expect(main()).toEqual(["Accueil", "Sélection", "Tier list", "Historique", "Collection"]);
     // Profil et Lens mis à part, le compte est celui du registre.
@@ -80,12 +82,12 @@ describe("barre du haut", () => {
     expect(startTab("selection")).toBeUndefined();
   });
 
-  it("la pastille de sélection suit le client", async () => {
+  it("l'onglet Sélection suit le client, sans pastille", async () => {
     const bridge = idle();
     start(bridge);
-    expect(within(nav()).queryByRole("img", { name: "Sélection en cours" })).toBeNull();
+    expect(within(nav()).queryByRole("button", { name: "Sélection" })).toBeNull();
     await act(async () => bridge.emit(sampleState({ draft: sampleDraft() })));
-    expect(within(nav()).getByRole("img", { name: "Sélection en cours" })).toBeInTheDocument();
+    expect(press("Sélection").querySelector("svg")).not.toBeNull();
   });
 });
 
