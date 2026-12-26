@@ -101,6 +101,7 @@ pub fn router_with(deps: AppDeps, korea: Option<AppDeps>) -> Router {
     let gates = Arc::new(Gates {
         failures: guard::Window::failures(),
         open: open::Gate::new(deps.cfg.anon),
+        keys: guard::Window::new(KEY_PER_MINUTE),
     });
     // The same routes without the outer checks: those run once, before the
     // region is chosen, so keyless callers have one budget for both regions.
@@ -208,12 +209,18 @@ fn constant_time_eq(a: &[u8], b: &[u8]) -> bool {
     std::hint::black_box(diff) == 0
 }
 
+/// Requests per minute with one key, which several people may share: far above
+/// what their apps send, it stops a runaway program.
+const KEY_PER_MINUTE: u32 = 1200;
+
 struct Gates {
     failures: guard::Window,
     open: open::Gate,
+    /// By position of the key in `ACCESS_KEYS`.
+    keys: guard::Window,
 }
 
-/// Lets key holders through as they are. With `OPEN_ACCESS`, everyone else
+/// Lets key holders through, at a pace. With `OPEN_ACCESS`, everyone else
 /// (no key, or one this server does not know, such as a revoked one an app
 /// still sends) goes through the gate of [`open`]; otherwise it is a 401.
 async fn require_key(
@@ -252,12 +259,18 @@ async fn require_key(
         ));
     }
     // No early exit: every configured key is compared.
-    let ok = !blocked
-        && keys
-            .iter()
-            .fold(false, |acc, a| constant_time_eq(a.as_bytes(), given) | acc);
-    if ok {
-        return Ok(next.run(req).await);
+    let mut used = None;
+    for (i, key) in keys.iter().enumerate() {
+        if constant_time_eq(key.as_bytes(), given) {
+            used = Some(i);
+        }
+    }
+    if let Some(i) = used.filter(|_| !blocked) {
+        return Ok(if gates.keys.allow(&i.to_string(), now) {
+            next.run(req).await
+        } else {
+            open::too_many()
+        });
     }
     if let Some(s) = source.as_deref().filter(|_| !blocked) {
         gates.failures.record(s, now);

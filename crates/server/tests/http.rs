@@ -316,6 +316,20 @@ async fn a_server_without_keys_has_a_pace_too() {
 }
 
 #[tokio::test]
+async fn each_key_has_its_own_generous_pace() {
+    let app = app_with("26.10.1", &["un", "deux"], 10, |_| {}).await;
+    for _ in 0..1200 {
+        let (st, _) = get(&app, "/v1/season/x/import", Some("un")).await;
+        assert_eq!(st, StatusCode::OK);
+    }
+    let (st, v) = get(&app, "/v1/season/x/import", Some("un")).await;
+    assert_eq!(st, StatusCode::TOO_MANY_REQUESTS);
+    assert_eq!(v["error"], "rate_limited");
+    let (st, _) = get(&app, "/v1/season/x/import", Some("deux")).await;
+    assert_eq!(st, StatusCode::OK);
+}
+
+#[tokio::test]
 async fn meta_reports_patch_matches_and_crawler() {
     let app = app_with("26.10.1", &[], 10, |r| seed(r, "26.10", 103, Role::Mid, 4)).await;
     let (st, v) = get(&app, "/v1/meta", None).await;
