@@ -121,6 +121,11 @@ pub struct ChampionStats {
 pub struct Versus {
     pub champion_id: u32,
     pub games: u32,
+    /// `Some(true)` : trop peu de duels dans la tranche, comptés à tous les rangs
+    /// (dit par l'application, pas par le serveur).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub all_ranks: Option<bool>,
 }
 
 /// Part d'un rôle dans les parties d'un champion.

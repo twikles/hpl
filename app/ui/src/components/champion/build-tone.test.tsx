@@ -94,8 +94,17 @@ describe("objets après le core, rang par rang", () => {
   it("comme l'overlay : l'objet mis en avant à un rang n'est pas déjà celui du rang d'avant", () => {
     const ranks = [{ games: 200, items: [row(3165, 90), row(3102, 60)] }, { games: 80, items: [row(3165, 40), row(3102, 30)] }, { games: 0, items: [] }];
     render(<BuildSection stats={sampleStats()} catalog={catalog} details={sampleDetails({ afterCore: [{ core: [3089, 4645, 6655], ranks }] })} />);
-    const main = [...document.querySelectorAll(".next-it.main button")].map((b) => b.getAttribute("aria-label"));
-    expect(main).toEqual(["Objet 3165", "Objet 3102"]);
+    expect(next("4e")).toEqual([["Objet 3165", "Objet 3102"]]);
+    expect(next("5e")).toEqual([["Objet 3102"]]);
+  });
+
+  it("Jarvan IV : le seul 5e objet assez joué est déjà le 4e : pas de colonne vide", () => {
+    // Diamant et plus : 60 parties au 5e rang, un seul objet au-dessus de dix.
+    const slots = [[], [], [], [row(3165, 50), row(3157, 30)], [row(3165, 17), row(3102, 6)]];
+    render(<BuildSection stats={two} catalog={catalog} details={sampleDetails({ games: 2877, itemSlots: slots, slotGames: [2861, 2660, 1900, 249, 60, 0] })} />);
+    expect(next("4e")).toHaveLength(2);
+    expect(next("5e")).toHaveLength(0);
+    expect(screen.queryByText("5e")).toBeNull();
   });
 
   it("un ancien serveur ne dit pas combien de parties arrivent à un rang : les objets listés font le compte", () => {

@@ -15,6 +15,8 @@ export interface NavEntry {
   match?: OpenMatch | null;
   /** Adversaire du duel (écran Matchups). */
   opponentId?: number | null;
+  /** Onglet intérieur de l'écran (Profil, Collection) ; absent ou `null` : le premier. */
+  view?: string | null;
 }
 
 export interface NavHistory {
@@ -34,7 +36,8 @@ const sameEntry = (a: NavEntry, b: NavEntry) =>
   (a.championRole ?? null) === (b.championRole ?? null) &&
   playerKey(a.friend) === playerKey(b.friend) &&
   matchKey(a.match) === matchKey(b.match) &&
-  (a.opponentId ?? null) === (b.opponentId ?? null);
+  (a.opponentId ?? null) === (b.opponentId ?? null) &&
+  (a.view ?? null) === (b.view ?? null);
 
 export const start = (entry: NavEntry): NavHistory => ({ entries: [entry], index: 0 });
 export const current = (h: NavHistory): NavEntry => h.entries[h.index]!;

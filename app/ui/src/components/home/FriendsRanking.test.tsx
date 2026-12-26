@@ -34,7 +34,7 @@ describe("classement des amis par rang officiel (J4-12)", () => {
       "4 Bis",
       "4 Or1",
       "6 Or4",
-      // Un rang flex ne se compare pas à un rang solo/duo.
+      // Un rang flex ne se compare pas à un rang Solo/Duo.
       "- Flex",
       "- Sans",
       "- NonLu",
@@ -57,7 +57,7 @@ describe("classement des amis par rang officiel (J4-12)", () => {
           <Friends catalog={sampleCatalog()} onSearch={vi.fn()} onNavigate={vi.fn()} />
         </BridgeContext.Provider>,
       );
-      const table = await screen.findByRole("list", { name: "Classement des amis suivis en solo/duo" });
+      const table = await screen.findByRole("list", { name: "Classement des amis suivis en Solo/Duo" });
       const rows = within(table).getAllByRole("listitem").map((r) => r.textContent);
       expect(rows[0]).toMatch(/^1.*Ami2.*Platine III · 12 LP/);
       expect(rows[1]).toMatch(/^2.*Ami1.*Argent II · 40 LP/);

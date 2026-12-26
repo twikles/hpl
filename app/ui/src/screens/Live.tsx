@@ -12,6 +12,7 @@ import { useBridge } from "../bridge";
 import { clock } from "../components/live/live-format";
 import type { LiveGame } from "../generated/LiveGame";
 import type { LiveParticipant } from "../generated/LiveParticipant";
+import type { Role } from "../generated/Role";
 import type { RiotId } from "../generated/RiotId";
 import { t, type TKey } from "../i18n";
 import { championName, profileErrorText, queueName } from "../profile-format";
@@ -102,14 +103,23 @@ export default function Live({ state, player, catalog, onSearch, onNavigate, onS
     if (tick && puuid) refresh(puuid, true);
   }, [tick]);
 
+  const [refused, setRefused] = useState(false);
+  const correct = (game: LiveGame, me: LiveParticipant) => (role: Role) => {
+    setRefused(false);
+    bridge
+      .setLiveRole(game.gameId, me.teamId, me.championId, role)
+      .then(() => puuid && refresh(puuid, true))
+      .catch((err: unknown) => {
+        console.error("set_live_role", err);
+        setRefused(true);
+      });
+  };
+
   const open = (p: LiveParticipant) => {
     if (!p.riotId) return;
     onSearch(p.riotId);
     onNavigate("profile");
   };
-
-  const tier = state?.bracket ?? null;
-  const max = state?.bracketMax ?? null;
 
   const mineNow = load.status === "ready" ? load.game.participants.find((p) => p.puuid === puuid)?.championId : load.status === "none" ? load.pick?.championId : undefined;
   useScene(mineNow ? centeredOf(catalog, mineNow, "") : null, !mineNow ? "veil" : load.status === "ready" ? "center" : "wide");
@@ -124,8 +134,6 @@ export default function Live({ state, player, catalog, onSearch, onNavigate, onS
           role={load.pick.role}
           opponentId={null}
           catalog={catalog}
-          tier={tier}
-          max={max}
         />
       </main>
     );
@@ -134,9 +142,9 @@ export default function Live({ state, player, catalog, onSearch, onNavigate, onS
     const me = game.participants.find((p) => p.puuid === puuid);
     // Adversaire : la même voie dans l'autre équipe, si les voies sont connues.
     const foe = me?.role ? game.participants.find((p) => p.teamId !== me.teamId && p.role === me.role) : undefined;
-    const stale = load.stale && (
+    const stale = (load.stale || refused) && (
       <p role="status" className="lx-note">
-        {t("live.refreshFailed")}
+        {t(refused ? "draft.actionFailed" : "live.refreshFailed")}
       </p>
     );
     const teams = { game, me: puuid, other, catalog, onOpen: open };
@@ -148,10 +156,10 @@ export default function Live({ state, player, catalog, onSearch, onNavigate, onS
           <p className="sr-only">
             <Facts of={[queueName(game.queueId), clock(game.lengthS)]} />
           </p>
-          {game.participants.some((p) => p.role) && <p className="sr-only">{t("live.roleGuess")}</p>}
+          {game.participants.some((p) => p.role && !p.roleSure) && <p className="sr-only">{t("live.roleGuess")}</p>}
           {/* Builds de la Faille seulement. */}
           {game.mapId === 11 && me ? (
-            <LiveBuild championId={me.championId} role={me.role ?? null} opponentId={foe?.championId ?? null} catalog={catalog} tier={tier} max={max} note={stale} />
+            <LiveBuild championId={me.championId} role={me.role ?? null} onRole={other || me.roleSure ? undefined : correct(game, me)} opponentId={foe?.championId ?? null} catalog={catalog} note={stale} />
           ) : (
             <div className="lx-hero">
               {me && <h2>{championName(catalog, me.championId, "")}</h2>}

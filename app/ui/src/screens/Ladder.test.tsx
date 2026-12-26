@@ -49,12 +49,12 @@ describe("Classements", () => {
     );
     await userEvent.click(screen.getByRole("button", { name: "Flex" }));
     expect(await screen.findByRole("columnheader", { name: "KDA" })).toBeInTheDocument();
-    expect(screen.getByRole("columnheader", { name: "Voie" })).toBeInTheDocument();
+    expect(screen.getByRole("columnheader", { name: "Rôle" })).toBeInTheDocument();
     const rows = within(screen.getByRole("table")).getAllByRole("row");
     expect(rows[1]).toHaveTextContent("3,25");
     expect(rows[2]).toHaveTextContent("—");
     // Connaître la voie de quelques joueurs ne permet pas de filtrer.
-    expect(screen.queryByRole("group", { name: "Voie" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("group", { name: "Rôle" })).not.toBeInTheDocument();
   });
 
   it("onglet Flex : nouvelle requête, retour page 1", async () => {
@@ -69,8 +69,8 @@ describe("Classements", () => {
   it("colonnes et filtre de voie masqués tant que le serveur ne connaît pas la voie", async () => {
     await open(mk());
     await screen.findByRole("table");
-    expect(screen.queryByRole("columnheader", { name: "Voie" })).not.toBeInTheDocument();
-    expect(screen.queryByRole("group", { name: "Voie" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("columnheader", { name: "Rôle" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("group", { name: "Rôle" })).not.toBeInTheDocument();
   });
 
   it("voie disponible : colonne et filtre apparaissent", async () => {
@@ -79,7 +79,7 @@ describe("Classements", () => {
       sampleLadder({ roleFilterAvailable: true, entries: [ladderEntry(4, { mainRole: "mid" })] }),
     );
     await open(bridge);
-    expect(await screen.findByRole("columnheader", { name: "Voie" })).toBeInTheDocument();
+    expect(await screen.findByRole("columnheader", { name: "Rôle" })).toBeInTheDocument();
     await userEvent.click(screen.getByRole("button", { name: "Mid" }));
     expect(bridge.getLeaderboard).toHaveBeenLastCalledWith("solo", "mid", null);
   });
@@ -148,7 +148,7 @@ describe("Classements", () => {
     bridge.getLeaderboard.mockImplementationOnce(() => new Promise<LadderResponse>((r) => (late = r)));
     await userEvent.click(screen.getByRole("button", { name: "Flex" }));
     bridge.getLeaderboard.mockResolvedValueOnce(sampleLadder({ queue: "solo", total: 111 }));
-    await userEvent.click(screen.getByRole("button", { name: "Solo/duo" }));
+    await userEvent.click(screen.getByRole("button", { name: "Solo/Duo" }));
     await screen.findByRole("table");
     late(sampleLadder({ queue: "flex", podium: [], entries: [], total: 0 }));
     await new Promise((r) => setTimeout(r, 20));

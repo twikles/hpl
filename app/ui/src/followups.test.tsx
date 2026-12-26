@@ -11,7 +11,7 @@ import type { Friend } from "./generated/Friend";
 import type { MatchSummary } from "./generated/MatchSummary";
 import { fakeBridge } from "./testing";
 
-const match = (matchId: string, gameCreation: number) => ({ matchId, gameCreation }) as MatchSummary;
+const match = (matchId: string, gameCreation: number) => ({ matchId, gameCreation, durationS: 1800, participants: [] }) as unknown as MatchSummary;
 const page = (matches: MatchSummary[]) => ({ ...sampleHistory(0, "p"), matches, scores: [], hasMore: true });
 const friend = (puuid: string, region?: Friend["region"]): Friend => ({ puuid, riotId: { gameName: puuid, tagLine: "T" }, profileIconId: 1, addedAtMs: 1, ...(region && { region }) });
 

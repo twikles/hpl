@@ -8,6 +8,7 @@ const ICONS = {
   chevronDown: <path d="M6 9l6 6 6-6" />,
   chevronRight: <path d="M9 6l6 6-6 6" />,
   pencil: <path d="M4.500 19.500l1-4L16.200 4.800a1.800 1.800 0 0 1 2.500 0l.500.500a1.800 1.800 0 0 1 0 2.500L8.500 18.500zM14 7l3 3" />,
+  download: <path d="M12 4v11M7 10.500l5 5 5-5M5 20h14" />,
   check: <path d="M5 12.500l4.500 4.500L19 7" />,
   forward: <path d="M5 12h14M13 6l6 6-6 6" />,
   history: <path d="M4 12a8 8 0 1 0 2.500-5.800M4 4v4h4M12 8v4.500l3 2" />,

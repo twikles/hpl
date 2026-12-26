@@ -117,7 +117,7 @@ describe("Tier list", () => {
   it("colonnes de la référence : rang, champion, voie, tier, winrate, pickrate, parties", async () => {
     const table = await open(mk());
     const heads = within(table).getAllByRole("columnheader").map((h) => h.textContent!.replace(/[▲▼?]/g, "").trim());
-    expect(heads).toEqual(["Rang", "Champion", "Voie", "Tier", "Winrate", "Pickrate", "Parties"]);
+    expect(heads).toEqual(["Rang", "Champion", "Rôle", "Tier", "Winrate", "Pickrate", "Parties"]);
   });
 
   it("un clic sur la ligne ouvre la page du champion", async () => {

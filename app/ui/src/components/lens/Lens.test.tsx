@@ -107,7 +107,7 @@ describe("Lens : mon évolution", () => {
     const bridge = bridgeWith(range(0, 40));
     bridge.getHistory.mockImplementation((puuid: string) => Promise.resolve({ puuid, start: 0, matches: range(0, 40), hasMore: false, scores: [], average: null }));
     show(bridge);
-    for (const name of ["10 parties", "30 parties", "20 parties", "Mon rang", "Mon évolution"]) await userEvent.click(await screen.findByRole("button", { name }));
+    for (const name of ["10 parties", "30 parties", "20 parties", "Mon rang", "Mes progrès"]) await userEvent.click(await screen.findByRole("button", { name }));
     expect(bridge.getHistory).toHaveBeenCalledTimes(1);
   });
 
@@ -156,7 +156,7 @@ describe("Lens : mon rang", () => {
     expect(document.body).not.toHaveTextContent(/tu joues comme|MMR/i);
   });
 
-  it("seules les parties solo/duo comptent quand toutes les files sont affichées", async () => {
+  it("seules les parties Solo/Duo comptent quand toutes les files sont affichées", async () => {
     const flex = (i: number) => lensMatch(i, { queueId: 440, me: { championId: 61, championName: "Orianna" } });
     const bridge = bridgeWith([...range(0, 6), ...range(6, 14, flex)]);
     bridge.getChampionAverages.mockResolvedValue(averages());
@@ -171,7 +171,7 @@ describe("Lens : mon rang", () => {
     const bridge = show(bridgeWith(range(0, 10, (i) => lensMatch(i, { queueId: 440 }))));
     await userEvent.click(await screen.findByRole("button", { name: "Flex" }));
     expect(await rankButton()).toBeDisabled();
-    expect(screen.getByText(/Comparaison en solo\/duo seulement/)).toBeInTheDocument();
+    expect(screen.getByText(/Comparaison en Solo\/Duo seulement/)).toBeInTheDocument();
     expect(bridge.getChampionAverages).not.toHaveBeenCalled();
   });
 
@@ -187,7 +187,7 @@ describe("Lens : mon rang", () => {
   it("non classé : message, aucun appel", async () => {
     const bridge = show(bridgeWith(range(0, 10)), sampleProfile({ solo: null }));
     await toRank();
-    expect(await screen.findByText("Pas de rang solo/duo.")).toBeInTheDocument();
+    expect(await screen.findByText("Pas de rang Solo/Duo.")).toBeInTheDocument();
     expect(screen.queryByRole("combobox", { name: "Champion et voie" })).not.toBeInTheDocument();
     expect(bridge.getChampionAverages).not.toHaveBeenCalled();
   });

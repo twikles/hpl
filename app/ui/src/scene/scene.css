@@ -184,6 +184,6 @@ body { font-size: 14px; font-feature-settings: "tnum" 0; }
 /* Ni animation, ni masque, ni filtre : ce qui coûte à chaque image sur un petit PC. */
 :root[data-lite] :is(*, *::before, *::after) { animation: none !important; transition: none !important; backdrop-filter: none !important; }
 :root[data-lite] .body > main.hm { -webkit-mask-image: none; mask-image: none; }
-:root[data-lite] :is(.frame.loss > img, .mt:is(.loss, .remake) .mt-art) { filter: none; opacity: 0.45; }
+:root[data-lite] :is(.frame.loss > img, .mt:is(.loss, .remake) .mt-art) { filter: grayscale(1); opacity: 0.45; }
 :root[data-lite] :is(.gem, .rune.key img) { filter: none; }
 :root[data-lite] :is(.frame, .shelf-art, .mt, .hm-top li, .dr-team li):is(:hover, :focus-visible) > img { scale: none; }

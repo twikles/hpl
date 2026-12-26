@@ -44,12 +44,58 @@ pub struct LiveParticipant {
     pub primary_style: Option<u32>,
     #[serde(default)]
     pub sub_style: Option<u32>,
-    /// Voie probable, devinée d'après le Châtiment et les voies habituelles du
-    /// champion (Riot ne la donne pas) : à présenter comme une supposition.
+    /// Voie du joueur. Le serveur la devine (Châtiment et voies habituelles du
+    /// champion, Riot ne la lui donne pas) ; l'application la remplace par la
+    /// vraie dans la partie du joueur, voir `role_sure`.
     /// Absente hors Faille, sans données, ou d'un ancien serveur.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[ts(optional)]
     pub role: Option<crate::Role>,
+    /// `Some(true)` : lue dans la sélection ou dans le jeu ; sinon devinée, ou
+    /// choisie à la main.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub role_sure: Option<bool>,
+}
+
+/// Un joueur de mon équipe à la fin de la sélection.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct DraftSeat {
+    pub champion_id: u32,
+    /// Voie attribuée, échanges compris ; pour moi, celle que j'ai choisie.
+    pub role: Option<crate::Role>,
+    pub me: bool,
+}
+
+/// Voie choisie à la main pendant une partie.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct ChosenLane {
+    pub game_id: u64,
+    pub team_id: u32,
+    pub champion_id: u32,
+    pub role: crate::Role,
+}
+
+/// Ce que l'application sait des voies de la partie en cours.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct KnownLanes {
+    pub chosen: Option<ChosenLane>,
+    pub draft: Vec<DraftSeat>,
+}
+
+impl KnownLanes {
+    /// Ma voie avec ce champion : choisie en partie, sinon celle de la sélection.
+    pub fn mine(&self, champion_id: u32) -> Option<crate::Role> {
+        self.chosen
+            .filter(|c| c.champion_id == champion_id)
+            .map(|c| c.role)
+            .or_else(|| {
+                self.draft
+                    .iter()
+                    .find(|s| s.me && s.champion_id == champion_id)
+                    .and_then(|s| s.role)
+            })
+    }
 }
 
 /// La partie en cours.
@@ -121,13 +167,17 @@ impl CurrentPick {
     /// `held` : champion et voie du dernier import. `None` hors partie, même si
     /// l'import est encore gardé.
     pub fn of(phase: &GameflowPhase, held: Option<(u32, crate::Role)>) -> Option<Self> {
-        let playing = match phase {
+        held.filter(|_| Self::playing(phase))
+            .map(|(champion_id, role)| Self { champion_id, role })
+    }
+
+    /// Une partie tourne (ou se charge) d'après le client.
+    pub fn playing(phase: &GameflowPhase) -> bool {
+        match phase {
             GameflowPhase::InProgress => true,
             GameflowPhase::Other(p) => p == "GameStart" || p == "Reconnect",
             _ => false,
-        };
-        held.filter(|_| playing)
-            .map(|(champion_id, role)| Self { champion_id, role })
+        }
     }
 }
 

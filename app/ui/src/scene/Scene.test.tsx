@@ -56,13 +56,13 @@ describe("la scène", () => {
     expect(read).toHaveBeenCalledTimes(1);
   });
 
-  it("mode léger : pas d'image derrière les listes, teinte fixe", () => {
+  it("mode léger : pas d'image voilée derrière une page, teinte fixe", () => {
     painted(200, 30, 30);
     act(() => setLite(true));
     render(<Scene />);
-    act(() => setScene({ url: "https://ddragon.leagueoflegends.com/l.jpg", side: "right" }));
+    act(() => setScene({ url: "https://ddragon.leagueoflegends.com/l.jpg", side: "veil" }));
     expect(images()).toHaveLength(0);
-    act(() => setScene({ side: "wide" }));
+    act(() => setScene({ side: "right" }));
     fireEvent.load(images()[0]!);
     expect(root.getPropertyValue("--hue")).toBe("260");
     act(() => setLite(false));

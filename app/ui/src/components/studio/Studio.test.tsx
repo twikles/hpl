@@ -82,7 +82,7 @@ describe("Data Studio : tableau", () => {
     await userEvent.type(screen.getByRole("searchbox", { name: "Rechercher un champion" }), names[64]!.slice(0, 3));
     expect(first()).toEqual([names[64]]);
     expect(rows()[0]).toHaveTextContent(/^2/);
-    await userEvent.click(within(screen.getByRole("group", { name: "Voie" })).getByRole("button", { name: "Mid" }));
+    await userEvent.click(within(screen.getByRole("group", { name: "Rôle" })).getByRole("button", { name: "Mid" }));
     expect(bridge.getStudio).toHaveBeenLastCalledWith("kills", "champion", "mid", "DIAMOND", null);
     choose(screen.getByRole("combobox", { name: "Tranche" }), "GOLD");
     expect(bridge.getStudio).toHaveBeenLastCalledWith("kills", "champion", "mid", "GOLD", null);

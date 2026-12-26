@@ -137,6 +137,13 @@ describe("Page champion", () => {
     expect(b.importNow).toHaveBeenCalled();
   });
 
+  it("pas d'import quand la fiche compte d'autres rangs que la sélection : ce serait un autre build", async () => {
+    const b = fakeBridge(sampleState({ lcu: "connected", phase: "idle", stats: { ...sampleStats(), bracket: "EMERALD" } }));
+    await openChampion(b, "Ahri", () => b.getChampionStats.mockResolvedValue({ ...sampleStats(), bracket: "GOLD" }));
+    await screen.findByRole("group", { name: "Core" });
+    expect(screen.queryByRole("button", { name: "Importer ce build" })).toBeNull();
+  });
+
   it("aucune partie pour ce champion : état vide", async () => {
     const b = idle();
     await openChampion(b, "Ahri", () => b.getTierlist.mockResolvedValueOnce(sampleTierlist({ entries: [] })));

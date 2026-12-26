@@ -115,16 +115,28 @@ impl StatsService {
         let min_games = self.min_games;
         tokio::task::spawn_blocking(move || {
             let _turn = turn;
-            compute(
-                &repo,
-                &cache,
-                &purged_for,
-                min_games,
-                current,
-                champion_id,
-                role,
-                bracket,
-            )
+            let of = |role| {
+                compute(
+                    &repo,
+                    &cache,
+                    &purged_for,
+                    min_games,
+                    current.clone(),
+                    champion_id,
+                    role,
+                    bracket,
+                )
+            };
+            let found = of(role)?;
+            // A lane he hardly ever plays: a handful of games is no build.
+            match &found {
+                Some(stats) => match usual_instead(stats) {
+                    Some(usual) => of(Some(usual)),
+                    None => Ok(found),
+                },
+                None if role.is_some() => Ok(of(None)?.filter(|s| s.games >= RARE_GAMES)),
+                None => Ok(None),
+            }
         })
         .await?
     }
@@ -142,6 +154,19 @@ impl StatsService {
         let repo = self.repo.clone();
         tokio::task::spawn_blocking(move || versus(&repo, stats, &enemies, chosen, bracket)).await?
     }
+}
+
+/// Under this many games, and this share of the champion's, a lane says nothing.
+const RARE_GAMES: u32 = 50;
+const RARE_SHARE: f64 = 0.05;
+
+/// The champion's usual lane when the one asked is too rare; the answer's
+/// `role` then tells which it is.
+fn usual_instead(stats: &ChampionStats) -> Option<Role> {
+    let usual = stats.role_share.iter().max_by_key(|r| r.games)?;
+    let share = stats.role_share.iter().find(|r| r.role == stats.role);
+    let rare = stats.games < RARE_GAMES && share.is_none_or(|r| r.share < RARE_SHARE);
+    (rare && usual.role != stats.role && usual.games >= RARE_GAMES).then_some(usual.role)
 }
 
 fn versus(
@@ -203,6 +228,7 @@ fn versus(
         stats.versus = Some(hpl_shared::Versus {
             champion_id: opponent,
             games: duel.games,
+            all_ranks: None,
         });
     }
     Ok(stats)
@@ -386,7 +412,8 @@ async fn stats(
     let chosen = q.get("chosen").is_some_and(|v| v == "1") && enemies.len() == 1;
     match deps.stats.get(champion_id, role, bracket).await {
         // Without a role there is no lane opponent to speak of.
-        Ok(Some(s)) if role.is_some() && !enemies.is_empty() => deps
+        // Nor in the usual lane shown instead of a rare one.
+        Ok(Some(s)) if role == Some(s.role) && !enemies.is_empty() => deps
             .stats
             .against(s, enemies, chosen, bracket)
             .await

@@ -31,7 +31,7 @@ describe("détail d'une partie : appels à la demande", () => {
   it("ne demande la chronologie qu'à l'ouverture d'un onglet qui la montre, une seule fois", async () => {
     const { bridge, match } = show();
     await waitFor(() => expect(bridge.getMatchRanks).toHaveBeenCalled());
-    await tab("Détails");
+    await tab("Stats");
     expect(bridge.getMatchTimeline).not.toHaveBeenCalled();
     await tab("Avancé");
     await grid();
@@ -205,7 +205,7 @@ describe("tableau des scores : rang actuel des joueurs", () => {
     expect(slots()).toHaveLength(10);
     expect(slots().every((s) => s.textContent === "")).toBe(true);
     await loaded();
-    expect(screen.getByLabelText(/Rang actuel en solo\/duo, pas celui du jour de la partie/)).toBeInTheDocument();
+    expect(screen.getByLabelText(/Rang actuel en Solo\/Duo, pas celui du jour de la partie/)).toBeInTheDocument();
     const [first] = slots();
     expect(first).toHaveTextContent("Or II");
     expect(first!.getAttribute("data-tip")).toBe("Rang actuel : Or II, 10 LP");

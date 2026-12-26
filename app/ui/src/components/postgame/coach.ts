@@ -1,8 +1,9 @@
 // Conseils d'après-partie, par calculs simples sur la chronologie : sans chiffre qui le montre, pas de conseil.
+import { count } from "../../format";
 import type { MatchSummary } from "../../generated/MatchSummary";
 import type { MatchTimeline } from "../../generated/MatchTimeline";
 import { t, type TKey } from "../../i18n";
-import { duration, thousands } from "../../profile-format";
+import { duration } from "../../profile-format";
 import { lead } from "../match/GoldCurves";
 import { facing, FIRST_WARD_MS, type Moment } from "./moments";
 import { endOf, MINUTE, minuteAt } from "./replay";
@@ -37,7 +38,7 @@ export function whyItMattered(g: Game, m: Moment): string | null {
   const from = minute(m.atMs);
   const to = Math.min(gold.length - 1, from + 3);
   const moved = to > from ? gold[to]! - gold[from]! : 0;
-  if ((m.good ? moved : -moved) >= 300) said.push(t(m.good ? "postgame.why.gained" : "postgame.why.lost", { n: thousands(Math.abs(moved)) }));
+  if ((m.good ? moved : -moved) >= 300) said.push(t(m.good ? "postgame.why.gained" : "postgame.why.lost", { n: count(Math.abs(moved)) }));
   return said.length > 0 ? said.join(" ") : null;
 }
 

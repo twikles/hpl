@@ -1,7 +1,7 @@
 import { usePresence } from "../../ui/presence";
 import { useRef, useState } from "react";
 import { useBridge } from "../../bridge";
-import { count, pct, ROLE_LABEL } from "../../format";
+import { count, pct, ROLE_LABEL, patchName } from "../../format";
 import type { Bracket } from "../../generated/Bracket";
 import type { Catalog } from "../../generated/Catalog";
 import type { ChampionDetails } from "../../generated/ChampionDetails";
@@ -109,7 +109,7 @@ export default function Champions({ catalog, bracket, bracketMax, picks, onPicks
     row("sample", t("champpage.sample"), (i) => {
       const d = sides[i].averages.data;
       if (!d) return DASH;
-      const note = [t("champpage.patchChip", { patch: d.patch }), ...(d.lowData ? [t("compare.lowData")] : [])].join(" · ");
+      const note = [t("champpage.patchChip", { patch: patchName(d.patch) }), ...(d.lowData ? [t("compare.lowData")] : [])].join(" · ");
       return { value: d.games, text: count(d.games), note };
     }),
   ];
@@ -183,6 +183,7 @@ export default function Champions({ catalog, bracket, bracketMax, picks, onPicks
               {t("compare.duel", { a: names[0], b: names[1], role: ROLE_LABEL[roleA!], winRate: pct(duel.winRate), n: count(duel.games) })}
             </span>
             <strong aria-hidden="true">{pct(duel.winRate)}</strong>
+            <span aria-hidden="true">{names[0]}</span>
             <small aria-hidden="true">{t("champpage.games", { n: count(duel.games) })}</small>
           </p>
         ) : (
@@ -196,7 +197,7 @@ export default function Champions({ catalog, bracket, bracketMax, picks, onPicks
           <div className="tl-select">
             <Select<Bracket | ""> label={t("tierlist.bracket")} value={tier ?? ""} onChange={(v) => v && setChosen(v)} options={RANK_OPTIONS} />
           </div>
-          {list.data && <span className="cp-patch">{t("champpage.patchChip", { patch: list.data.patch })}</span>}
+          {list.data && <span className="cp-patch">{t("champpage.patchChip", { patch: patchName(list.data.patch) })}</span>}
         </div>
       )}
 

@@ -6,6 +6,7 @@ import { sampleState } from "../fixtures";
 import { fakeBridge } from "../testing";
 import UpdateBanner from "./UpdateBanner";
 
+const PILL = "Mise à jour 0.2.0 disponible";
 const RESTART = "Redémarrer pour mettre à jour";
 
 function setup(found: { version: string; notes: string | null } | null = null) {
@@ -31,8 +32,8 @@ describe("UpdateBanner", () => {
   });
 
   it("montre ce qui a changé à la demande", async () => {
-    setup({ version: "0.2.0", notes: "- Fiche champion\n- Correctif des runes\n" });
-    const toggle = await screen.findByRole("button", { name: "Ce qui change" });
+    setup({ version: "0.2.0", notes: "HPL v0.2.0\n- Fiche champion\n- Correctif des runes\n" });
+    const toggle = await screen.findByRole("button", { name: PILL });
     expect(screen.queryByText("Fiche champion")).not.toBeInTheDocument();
     await userEvent.click(toggle);
     expect(toggle).toHaveAttribute("aria-expanded", "true");
@@ -59,6 +60,7 @@ describe("UpdateBanner", () => {
     const bridge = setup();
     act(() => bridge.emitUpdate({ version: "0.2.0", notes: null }));
     bridge.installUpdate.mockImplementation(() => new Promise(() => {}));
+    await userEvent.click(screen.getByRole("button", { name: PILL }));
     await userEvent.click(screen.getByRole("button", { name: RESTART }));
     expect(bridge.installUpdate).toHaveBeenCalledTimes(1);
     expect(screen.getByRole("button", { name: "Téléchargement…" })).toBeDisabled();
@@ -69,6 +71,7 @@ describe("UpdateBanner", () => {
     const bridge = setup();
     act(() => bridge.emitUpdate({ version: "0.2.0", notes: null }));
     bridge.installUpdate.mockRejectedValueOnce("Impossible de joindre le serveur de mises à jour.");
+    await userEvent.click(screen.getByRole("button", { name: PILL }));
     await userEvent.click(screen.getByRole("button", { name: RESTART }));
     expect(await screen.findByText("Impossible de joindre le serveur de mises à jour.")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: RESTART })).toBeEnabled();

@@ -15,8 +15,8 @@ import { dateFormat, numberFormat, plural, t, type TKey } from "../../../i18n";
 import { championImage, championName, entryGames, queueName, rankLabel, tierKey, winRate } from "../../../profile-format";
 import GameIcon from "../../GameIcon";
 import type { OpenMatch } from "../../match/match-data";
-import { bestMoments, championResults, recentMatches, roleResults, strongPoint } from "../../profile/dashboard-format";
-import { buildTiles, gamesOf, MIN_GAMES, WINDOW } from "../../profile/tiles-format";
+import { bestMoments, championResults, roleResults, strongPoint, windowOf } from "../../profile/dashboard-format";
+import { buildTiles, gamesOf, MIN_GAMES } from "../../profile/tiles-format";
 import { useLp } from "../../profile/useLp";
 import { useRecentWindow } from "../../profile/useRecentWindow";
 import { useLinkedSeasons } from "../../season/linked-seasons";
@@ -25,9 +25,10 @@ import RoleIcon from "../../tierlist/RoleIcon";
 import Art from "./Art";
 import { artOf, readBackdrop, saveBackdrop, type Backdrop } from "./backdrop";
 import BackdropPicker from "./BackdropPicker";
-import { inSeason, regionLabel, seasonYear, centeredOf } from "./dash-data";
-import { championsLine, recentSource, seasonChampions, seasonReason, seasonRoles, seasonSource, usableSeason } from "./dash-season";
+import { regionLabel, seasonYear, centeredOf } from "./dash-data";
+import { championsLine, recentSource, seasonAt, seasonChampions, seasonFigures, seasonReason, seasonRoles, seasonSource, usableSeason } from "./dash-season";
 import Figures from "../../../scene/Figures";
+import { fmt } from "../../profile/Tiles";
 import Reel from "../../../scene/Reel";
 import { useScene } from "../../../scene/store";
 import { usePresence } from "../../../ui/presence";
@@ -137,19 +138,14 @@ export default function Dashboard({ profile, catalog, source: from, onNavigate, 
 
   const data = useMemo(() => {
     // La file se filtre sur les parties déjà chargées : changer de file ne coûte aucun appel.
-    const ids: readonly number[] | null = QUEUE_IDS[queue];
     // La saison affichée en tête vaut pour tout l'écran : les parties d'avant n'y sont pas.
-    const played = inSeason(recentMatches(ready?.matches ?? [], puuid, Infinity), seasonStart);
-    const all = played.filter((m) => ids === null || ids.includes(m.queueId));
-    const window = all.slice(0, WINDOW);
-    const last = window.at(-1);
-    const picked = role ? window.filter((m) => m.participants.find((p) => p.puuid === puuid)?.role === role) : window;
+    const { inQueue, scanned, picked } = windowOf(ready?.matches ?? [], puuid, { queues: QUEUE_IDS[queue], role, seasonStart });
     return {
       count: picked.length,
-      windowCount: window.length,
+      windowCount: inQueue.length,
       // Le filtre porte sur les dernières parties chargées, pas sur tout l'historique : jusqu'où on a regardé.
-      scanned: last && all.length > WINDOW ? played.indexOf(last) + 1 : played.length,
-      roles: roleResults(window, puuid),
+      scanned,
+      roles: roleResults(inQueue, puuid),
       matches: picked,
       champions: championResults(picked, puuid),
       moments: bestMoments(picked, puuid),
@@ -161,9 +157,8 @@ export default function Dashboard({ profile, catalog, source: from, onNavigate, 
   useLinkedSeasons(useBridge(), useAccounts()?.state?.accounts ?? NO_ACCOUNTS, puuid);
   const full = usableSeason(season.stats, data.windowCount);
   const shown = wantSeason ? full : null;
-  // La saison n'est pas détaillée par rôle et champion à la fois : un rôle choisi ramène aux dernières parties.
-  const fullChampions = role ? null : shown;
-  const reason = !full ? seasonReason(season) : role && wantSeason ? t("dash.source.roleForced") : "";
+  const fullChampions = role && shown ? seasonAt(shown, role) : shown;
+  const reason = !full ? seasonReason(season) : shown && !fullChampions ? t("dash.source.roleForced") : "";
   const champions = fullChampions ? seasonChampions(fullChampions) : data.champions;
 
   const main = data.champions.top[0] ?? profile.topChampions[0];
@@ -194,6 +189,8 @@ export default function Dashboard({ profile, catalog, source: from, onNavigate, 
   const queueLabel = t(flex ? "profile.flex" : "profile.solo");
   const games = entry ? entryGames(entry) : 0;
   const all = [...champions.top, ...champions.rest];
+  // Trop peu de dernières parties à ce poste ou dans cette file : la saison, elle, en a.
+  const seasonal = data.tiles.length === 0 && fullChampions && fullChampions.games >= MIN_GAMES ? seasonFigures(fullChampions) : null;
   const lanes = shown ? seasonRoles(shown) : data.roles;
   const lanesTotal = Math.max(1, ...lanes.map((r) => r.games));
   // Les chiffres du haut portent toujours sur les dernières parties, combien, et sur combien de lues.
@@ -252,6 +249,22 @@ export default function Dashboard({ profile, catalog, source: from, onNavigate, 
             </div>
           ) : !ready ? (
             <span className="skel hm-skel" aria-hidden="true" />
+          ) : seasonal ? (
+            <dl className="figures" aria-label={t("dash.source.seasonOption")}>
+              {(
+                [
+                  ["dash.figure.games", count(seasonal.games)],
+                  ["tierlist.col.winRate", pct(seasonal.winRate)],
+                  ["tiles.kda", fmt("kda").value(seasonal.kda)],
+                  ["tiles.short.csMin", fmt("csMin").value(seasonal.csMin)],
+                ] as const
+              ).map(([label, value]) => (
+                <div key={label}>
+                  <dt>{t(label)}</dt>
+                  <dd>{value}</dd>
+                </div>
+              ))}
+            </dl>
           ) : data.tiles.length === 0 ? (
             <p className="hm-note" role="status">
               {t("tiles.notEnough", { n: MIN_GAMES })}
@@ -327,7 +340,8 @@ export default function Dashboard({ profile, catalog, source: from, onNavigate, 
         {/* La saison importée se lit même sans les dernières parties. */}
         {(ready || (failed && fullChampions)) && (
           <div className="hm-cols">
-            <div className="hm-champs">
+            {/* Le ruban dit déjà qu'il n'y a aucune partie : pas deux fois la même phrase. */}
+            {(all.length > 0 || data.matches.length > 0) && <div className="hm-champs">
               <ul className="hm-top" aria-label={t("dash.champions")}>
                 {champions.top.map((c) => {
                   const name = championName(catalog, c.championId, c.championName);
@@ -345,8 +359,8 @@ export default function Dashboard({ profile, catalog, source: from, onNavigate, 
                   );
                 })}
               </ul>
-              {all.length === 0 && <p className="hm-note">{t("history.empty")}</p>}
-            </div>
+              {all.length === 0 && <p className="hm-note">{t("history.filter.none")}</p>}
+            </div>}
             <ul className="hm-lanes" aria-label={t("dash.lanes")} aria-description={shown ? seasonSource(shown, queue) : recentSource(data.windowCount, data.scanned)}>
               {lanes.map((r) => (
                 <li key={r.role} className={r.games === 0 ? "none" : undefined}>
@@ -366,7 +380,7 @@ export default function Dashboard({ profile, catalog, source: from, onNavigate, 
         )}
         {ready && (
           <div className="hm-more">
-              <Figures tiles={data.tiles} ids={REST} />
+              {data.tiles.length > 0 && <Figures tiles={data.tiles} ids={REST} />}
               {data.strong && <p className="hm-strong" {...tip(t("dash.strong.games", { n: data.strong.games }))}>{t("scene.strong", { axis: t(AXIS[data.strong.axis]!), n: data.strong.value })}</p>}
               {champions.rest.length > 0 && (
                 <ul className="hm-rest">

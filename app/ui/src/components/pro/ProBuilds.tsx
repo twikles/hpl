@@ -10,7 +10,7 @@ import type { Role } from "../../generated/Role";
 import { dateFormat, numberFormat, t } from "../../i18n";
 import { championImage, championName, duration, profileErrorText, since } from "../../profile-format";
 import { useDismiss } from "../../ui/dismiss";
-import { initials, nameOr } from "../../format";
+import { initials, nameOr, patchName } from "../../format";
 import { ItemIcon, Rune } from "../champion/Icons";
 import GameIcon from "../GameIcon";
 
@@ -58,7 +58,7 @@ function Row({ game, catalog, open, onToggle }: RowProps) {
   const item = (i: number) => nameOr(catalog?.itemNames, i);
   const opponent = game.opponentChampionId;
   const versus = opponent === null ? null : `${t("draft.vs")} ${championName(catalog, opponent, "")}`;
-  const about = `${game.team} · ${game.region.toUpperCase()} · ${t("champpage.patchChip", { patch: game.patch })}`;
+  const about = `${game.team} · ${game.region.toUpperCase()} · ${t("champpage.patchChip", { patch: patchName(game.patch) })}`;
   const result = game.win ? t("pro.win") : t("pro.loss");
   const score = `${game.kills}/${game.deaths}/${game.assists}`;
   const kda = `${ratio.format((game.kills + game.assists) / Math.max(1, game.deaths))} KDA`;
@@ -123,7 +123,7 @@ function Row({ game, catalog, open, onToggle }: RowProps) {
         </span>
         <span className="pb-where" aria-hidden="true">
           <span>{game.region.toUpperCase()}</span>
-          <span>{game.patch}</span>
+          <span>{patchName(game.patch)}</span>
         </span>
         <span className="pb-player">
           <span className="pb-avatar" aria-hidden="true">{initials(game.player)}</span>

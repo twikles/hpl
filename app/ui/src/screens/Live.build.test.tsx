@@ -1,4 +1,4 @@
-import { act, render, screen, within } from "@testing-library/react";
+import { act, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import App from "../App";
@@ -23,7 +23,7 @@ const FOE = 157;
 const game = (over: Partial<LiveGame> = {}, roles = true): LiveGame => {
   const base = sampleLiveGame();
   base.participants.forEach((p, i) => {
-    if (roles) p.role = ROLES[i % 5];
+    if (roles) Object.assign(p, { role: ROLES[i % 5], roleSure: true });
     if (i === 2) p.championId = 103;
     if (i === 7) p.championId = FOE;
   });
@@ -120,6 +120,65 @@ describe("En cours : les builds du champion joué", () => {
     expect(bridge.getChampionStats).toHaveBeenCalledWith(103, "mid", expect.anything(), null, FOE);
   });
 
+  it("voie lue en jeu : la bonne, sans rien à corriger ; ni « probable »", async () => {
+    await open(mk());
+    const region = await builds();
+    expect(within(region).queryByRole("group", { name: "Rôle" })).toBeNull();
+    expect(region.querySelector(".star-lane")).toHaveTextContent("Mid");
+    expect(document.querySelector('.dr-team.mine [data-tip*="probable"]')).toBeNull();
+  });
+
+  it("voie devinée fausse (Yone dit Support) : corrigée d'un clic, le build et l'adversaire suivent", async () => {
+    const guess = game();
+    guess.participants.forEach((p) => delete p.roleSure);
+    const [mid, me] = [guess.participants[4]!, guess.participants[2]!];
+    [mid.role, me.role] = ["mid", "support"];
+    const fixed = structuredClone(guess);
+    [fixed.participants[4]!.role, fixed.participants[2]!.role] = ["support", "mid"];
+    const bridge = mk(guess);
+    await open(bridge);
+    const roles = within(await builds()).getByRole("group", { name: "Rôle" });
+    expect(within(roles).getByRole("button", { name: "Support" })).toHaveAttribute("aria-pressed", "true");
+    bridge.getLiveGame.mockResolvedValue(fixed);
+    await userEvent.click(within(roles).getByRole("button", { name: "Mid" }));
+    expect(bridge.setLiveRole).toHaveBeenCalledWith(1, 100, 103, "mid");
+    expect(await within(screen.getByRole("region", { name: "Builds" })).findByText(catalog.championNames[FOE]!)).toBeInTheDocument();
+    await waitFor(() => expect(bridge.getChampionStats).toHaveBeenCalledWith(103, "mid", expect.anything(), null, FOE));
+  });
+
+  it("voie trop rare : le build de la voie habituelle, dit en deux mots, sans duel", async () => {
+    const support = game();
+    [support.participants[2]!.role, support.participants[4]!.role] = ["support", "mid"];
+    const bridge = mk(support);
+    await open(bridge);
+    expect(await screen.findByText("Build Mid")).toBeInTheDocument();
+    expect(bridge.getChampionMatchups).not.toHaveBeenCalled();
+  });
+
+  it("builds en Émeraude et plus, quel que soit mon rang ; un 5e rang vide se remplit à tous les rangs, et le dit", async () => {
+    const bridge = mk();
+    const emerald = sampleDetails({ games: 1000, itemSlots: [[], [], [], rows([[3157, 300]]), rows([[3157, 40], [3165, 6]])] });
+    const every = sampleDetails({ games: 9000, itemSlots: [[], [], [], rows([[3135, 900]]), rows([[3157, 128], [3165, 48]])] });
+    bridge.getChampionDetails.mockImplementation((_id, _role, tier) => Promise.resolve(tier === "ALL" ? every : emerald));
+    await open(bridge);
+    await builds();
+    expect(bridge.getChampionStats.mock.calls.map((c) => c[2])).not.toContain("DIAMOND");
+    // 3157 est déjà le 4e : seul 3165 reste, trop rare en Émeraude et plus.
+    expect(ranks("4e")[1]).toEqual([item(3157)]);
+    expect(ranks("5e")[1]).toEqual([item(3165)]);
+    expect(screen.getAllByRole("group", { name: "5e" })[1]).toHaveTextContent("tous rangs");
+    expect(screen.getAllByRole("group", { name: "4e" })[1]).not.toHaveTextContent("tous rangs");
+  });
+
+  it("une poignée de parties ne fait pas un taux", async () => {
+    const bridge = mk();
+    bridge.getChampionStats.mockResolvedValue({ ...stats(), games: 12, coreVariants: [{ value: [6655, 4645, 3089], games: 1, winRate: 1 }] });
+    await open(bridge);
+    await builds();
+    expect(suites()[0]).not.toHaveTextContent(/100\s%/);
+    expect(suites()[0]).toHaveTextContent("1 partie");
+  });
+
   it("sans matchup assez joué (pas de versus) : les suites habituelles seulement", async () => {
     const bridge = mk();
     bridge.getChampionStats.mockResolvedValue(stats());
@@ -132,8 +191,9 @@ describe("En cours : les builds du champion joué", () => {
   it("après chaque core, rang par rang : sans les objets de ce core ni objet rare ; les plus achetés d'abord", async () => {
     await open(mk());
     await builds();
-    expect(ranks("4e")).toEqual([[item(6655), item(3165)], [item(3157), item(3135), item(3165)]]);
-    expect(ranks("5e")).toEqual([[item(3165)], [item(3135), item(3165), item(3157)]]);
+    expect(ranks("4e")).toEqual([[item(6655), item(3165)], [item(3157), item(3135)]]);
+    // 3157, pris au 4e rang, ne revient pas au 5e.
+    expect(ranks("5e")).toEqual([[item(3165)], [item(3135), item(3165)]]);
   });
 
   it("compétences : une par niveau, de 1 à 18, et l'ordre à monter en toutes lettres", async () => {

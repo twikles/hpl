@@ -13,7 +13,7 @@ describe("LP d'une partie", () => {
   it("connus quand une seule partie sépare les deux relevés", () => {
     expect(lpDelta(m, ME_PUUID, [at(m.gameCreation - 1, 40, 10, 9), at(end + 1, 58, 11, 9)])).toBe(18);
   });
-  it("inconnus sans relevé des deux côtés, avec deux parties entre eux, ou hors solo/duo", () => {
+  it("inconnus sans relevé des deux côtés, avec deux parties entre eux, ou hors Solo/Duo", () => {
     expect(lpDelta(m, ME_PUUID, [at(end + 1, 58, 11, 9)])).toBeNull();
     expect(lpDelta(m, ME_PUUID, [at(m.gameCreation - 1, 40, 10, 9), at(end + 1, 58, 12, 9)])).toBeNull();
     expect(lpDelta({ ...m, queueId: 440 }, ME_PUUID, [at(m.gameCreation - 1, 40, 10, 9), at(end + 1, 58, 11, 9)])).toBeNull();

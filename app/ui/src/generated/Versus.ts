@@ -3,4 +3,9 @@
 /**
  * Adversaire de voie d'un build, et les parties qui le composent.
  */
-export type Versus = { championId: number, games: number, };
+export type Versus = { championId: number, games: number, 
+/**
+ * `Some(true)` : trop peu de duels dans la tranche, comptés à tous les rangs
+ * (dit par l'application, pas par le serveur).
+ */
+allRanks?: boolean, };

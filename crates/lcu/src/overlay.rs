@@ -185,16 +185,18 @@ pub fn add_late_items(
     data: &StaticData,
     stats: &ChampionStats,
     details: &ChampionDetails,
+    wide: Option<&ChampionDetails>,
 ) {
     let mut taken = stats.core_items.value.clone();
     view.late.clear();
     for slot in [3, 4] {
-        let choice = details
-            .items_after(&stats.core_items.value, slot)
-            .1
-            .iter()
-            .filter(|r| !taken.contains(&r.value))
-            .find_map(|r| item(data, r.value));
+        // Place by place: every rank when the usual ones have too few games.
+        let choice = [Some(details), wide].into_iter().flatten().find_map(|d| {
+            d.items_after(&stats.core_items.value, &taken, slot)
+                .1
+                .iter()
+                .find_map(|r| item(data, r.value))
+        });
         // The fifth item only makes sense after a fourth.
         let Some(choice) = choice else {
             break;
@@ -249,6 +251,7 @@ mod tests {
                 champion_key: champion.into(),
                 position: String::new(),
             },
+            seats: Vec::new(),
         }
     }
 
@@ -419,13 +422,14 @@ mod panel_tests {
                 champion_key: "Ahri".into(),
                 position: "MIDDLE".into(),
             },
+            seats: Vec::new(),
         }
     }
 
     fn panel(game: &LiveGame) -> OverlayState {
         let (data, stats) = (data(), stats());
         let mut view = overlay_state(game, &data, Some(&stats));
-        add_late_items(&mut view, &data, &stats, &details());
+        add_late_items(&mut view, &data, &stats, &details(), None);
         view
     }
 
@@ -452,7 +456,21 @@ mod panel_tests {
         // One game in ten reaches a fourth item.
         tables.games = 10_000;
         let mut view = overlay_state(&game(), &data, Some(&stats));
-        add_late_items(&mut view, &data, &stats, &tables);
+        add_late_items(&mut view, &data, &stats, &tables, None);
+        assert_eq!(ids(&view.late), [7, 13]);
+    }
+
+    /// Jarvan IV jungle: nothing but the fourth item again at the fifth place.
+    #[test]
+    fn a_place_without_games_enough_is_filled_from_every_rank() {
+        let (data, stats) = (data(), stats());
+        let wide = details();
+        let mut tables = details();
+        tables.item_slots[4].clear();
+        let mut view = overlay_state(&game(), &data, Some(&stats));
+        add_late_items(&mut view, &data, &stats, &tables, None);
+        assert_eq!(ids(&view.late), [7]);
+        add_late_items(&mut view, &data, &stats, &tables, Some(&wide));
         assert_eq!(ids(&view.late), [7, 13]);
     }
 
@@ -462,7 +480,7 @@ mod panel_tests {
         let mut tables = details();
         tables.item_slots[4] = tables.item_slots[3].clone();
         let mut view = overlay_state(&game(), &data, Some(&stats));
-        add_late_items(&mut view, &data, &stats, &tables);
+        add_late_items(&mut view, &data, &stats, &tables, None);
         assert_eq!(ids(&view.late), [7, 10]);
     }
 

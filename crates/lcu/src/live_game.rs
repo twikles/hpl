@@ -1,8 +1,10 @@
 //! The running game, read from the Live Client Data API that the game itself
 //! serves on this PC (`https://127.0.0.1:2999/liveclientdata/`). Only the
 //! targeted routes are asked: `gamestats` (mode, clock), `activeplayername`
-//! and `playerlist`, from which only my champion and lane are kept.
+//! and `playerlist`, from which only champions, teams and lanes are kept (no
+//! name: hidden players stay hidden).
 
+use hpl_shared::Role;
 use serde_json::Value;
 use std::time::Duration;
 
@@ -16,9 +18,20 @@ pub struct LivePlayer {
     pub position: String,
 }
 
+/// Where one of the ten players sits.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Seat {
+    /// 100 or 200, as in the server's answer.
+    pub team_id: u32,
+    pub champion_key: String,
+    /// `None` in games without assigned lanes (custom, practice tool).
+    pub role: Option<Role>,
+}
+
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct LiveGame {
     pub me: LivePlayer,
+    pub seats: Vec<Seat>,
 }
 
 /// Modes played on Summoner's Rift, the only ones the server has builds for.
@@ -26,6 +39,24 @@ const RIFT_MODES: [&str; 3] = ["CLASSIC", "PRACTICETOOL", "SWIFTPLAY"];
 
 fn on_rift(stats: &Value) -> bool {
     RIFT_MODES.contains(&stats["gameMode"].as_str().unwrap_or_default())
+}
+
+/// From `game_character_displayname_MonkeyKing`.
+fn champion_key(player: &Value) -> Option<String> {
+    let raw = player["rawChampionName"].as_str()?;
+    Some(raw.rsplit('_').next()?.to_string())
+}
+
+fn seat(player: &Value) -> Option<Seat> {
+    Some(Seat {
+        team_id: match player["team"].as_str()? {
+            "ORDER" => 100,
+            "CHAOS" => 200,
+            _ => return None,
+        },
+        champion_key: champion_key(player)?,
+        role: Role::from_team_position(player["position"].as_str().unwrap_or_default()),
+    })
 }
 
 /// `None` while the game loads, off Summoner's Rift, or on an unexpected shape.
@@ -50,13 +81,12 @@ pub fn parse_live_game(stats: &Value, name: &Value, players: &Value) -> Option<L
                 .filter(|p| p["riotIdGameName"].as_str() == Some(my_name));
             same.next().filter(|_| same.next().is_none())
         })?;
-    // `game_character_displayname_MonkeyKing`.
-    let raw = mine["rawChampionName"].as_str()?;
     Some(LiveGame {
         me: LivePlayer {
-            champion_key: raw.rsplit('_').next()?.to_string(),
+            champion_key: champion_key(mine)?,
             position: mine["position"].as_str().unwrap_or_default().to_string(),
         },
+        seats: players.iter().filter_map(seat).collect(),
     })
 }
 
@@ -150,12 +180,22 @@ mod tests {
     }
 
     #[test]
-    fn keeps_my_champion_and_lane_only() {
+    fn keeps_champions_teams_and_lanes_but_no_name() {
         let g = parse("CLASSIC").unwrap();
         assert_eq!(
             (g.me.champion_key.as_str(), g.me.position.as_str()),
             ("MonkeyKing", "MIDDLE")
         );
+        assert_eq!(g.seats.len(), 3);
+        assert_eq!(
+            g.seats[2],
+            Seat {
+                team_id: 200,
+                champion_key: "Ahri".into(),
+                role: Some(Role::Mid)
+            }
+        );
+        assert!(!format!("{g:?}").contains("Moi"));
     }
 
     /// The server's builds are Summoner's Rift builds.

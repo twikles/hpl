@@ -10,7 +10,7 @@
 .fr-veil { position: fixed; top: clamp(44px, 4.9vh, 60px); }
 
 /* Panneaux : ils arrivent depuis leur bouton, repartent en fondu (.ui-closing). */
-.hstat-panel, .acc-pop, .update-bar { animation: rise var(--d-open) var(--ease) backwards; }
+.hstat-panel, .acc-pop { animation: rise var(--d-open) var(--ease) backwards; }
 .acc-remove { display: grid; place-items: center; }
 .acc-ask { flex-wrap: wrap; align-items: center; gap: 6px; padding: 4px 6px; font-size: 12px; }
 .acc-ask > span { flex: 1 1 100%; }

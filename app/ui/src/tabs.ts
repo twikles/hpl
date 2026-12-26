@@ -55,9 +55,9 @@ export interface TabProps {
   onTierTab?(tab: TierTab): void;
   /** Ouvre l'onglet OTP des Classements sur ce champion. */
   onOtps?(championId: number): void;
-  /** Le menu a demandé mon Lens : le profil l'ouvre puis le dit. */
-  lensAsked?: boolean;
-  onLensShown?(): void;
+  /** Onglet intérieur de l'écran, gardé par « Précédent » ; `null` : le premier. */
+  view?: string | null;
+  onView?(view: string | null): void;
   /** Champion de la page « Champion » ; `null` tant qu'aucun n'a été ouvert. */
   championId: number | null;
   /** La page Champion a été ouverte depuis la Sélection. */

@@ -400,16 +400,19 @@ h1, h2, p { margin: 0; }
 .dash { font-family: var(--ui); font-variant-numeric: tabular-nums; color: var(--muted); font-size: 13px; }
 
 /* ---- Mise à jour ---- */
-.update-bar { flex: none; padding: 8px 16px; background: var(--tab-on); border-bottom: 1px solid var(--acc-35); color: var(--tab-on-text); font-size: 13px; }
-.update-row { display: flex; align-items: center; gap: 12px; }
-.update-row .spacer { flex: 1; }
-.update-error { color: var(--text2); }
-.update-btn, .update-more { padding: 6px 12px; border: 0; border-radius: var(--r-m); font: inherit; font-weight: 700; cursor: pointer; }
-.update-more { background: transparent; color: var(--tab-on-text); text-decoration: underline; }
+.update-btn { padding: 6px 12px; border: 0; border-radius: var(--r-m); font: inherit; font-weight: 700; cursor: pointer; }
+/* Pastille d'en-tête : une version prête, l'overlay masqué. */
+.hpill { flex: none; display: flex; align-items: center; gap: 7px; height: 32px; padding: 0 12px; border: 0; border-radius: 8px; background: color-mix(in oklch, var(--k-acc) 18%, var(--k-panel)); color: var(--k-text); font-size: 13.5px; font-weight: 600; font-variant-numeric: tabular-nums; cursor: pointer; }
+.hpill .icon-svg { color: var(--k-acc); }
+.hpill:hover, .hpill[aria-expanded="true"] { background: color-mix(in oklch, var(--k-acc) 28%, var(--k-panel)); }
+.hpill.warn { background: color-mix(in oklch, var(--warn) 16%, var(--k-panel)); }
+.hpill.warn:hover { background: color-mix(in oklch, var(--warn) 26%, var(--k-panel)); }
+.hpill.warn .icon-svg { color: var(--warn); }
+.update-panel ul { display: grid; gap: 6px; max-height: 40vh; margin: 0 0 12px; padding: 0 0 0 16px; overflow-y: auto; font-size: 13.5px; line-height: 1.4; }
+.update-panel .update-btn { width: 100%; height: 38px; }
 .update-btn { background: var(--acc-btn); color: var(--on-acc); }
 .update-btn:hover:not(:disabled) { filter: brightness(1.05); }
 .update-btn:disabled { background: var(--panel2); color: var(--muted); cursor: default; }
-.update-notes { max-height: 30vh; margin: 8px 0 0; padding-left: 18px; overflow-y: auto; color: var(--text2); line-height: 1.5; }
 
 .field {
   display: grid;
@@ -1067,6 +1070,8 @@ img.role-pos { width: 16px; height: 16px; flex: none; filter: grayscale(1) brigh
 
 .col-layout { display: grid; grid-template-columns: 18.2em minmax(0, 1fr); align-items: start; gap: 3.2em; max-width: 91em !important; }
 .col-filters { display: flex; flex-direction: column; gap: 1.65em; min-width: 0; padding: 0.2em 0.2em 1em; }
+/* Sur une fenêtre assez haute, les filtres suivent la liste. */
+@media (min-height: 860px) { .col-filters { position: sticky; top: 0; } }
 .col-filters .label { font-size: max(10px, 0.82em); }
 .col-filters-head { display: flex; align-items: center; gap: 0.7em; margin-bottom: 0.3em; }
 .col-active { min-width: 1.9em; padding: 0.1em 0.4em; border-radius: 1em; background: var(--panel2); font-size: 0.86em; font-weight: 700; text-align: center; }
@@ -1130,8 +1135,8 @@ img.role-pos { width: 16px; height: 16px; flex: none; filter: grayscale(1) brigh
 
 /* Couleur de rareté : bord de carte et losange (le nom est toujours dit à côté). */
 .r-standard { --tone: #8d8a9b; }
-.r-rare { --tone: #7ec3e8; }
-.r-epic { --tone: #38b6ff; }
+.r-rare { --tone: #5b86ff; }
+.r-epic { --tone: #35d3e6; }
 .r-legendary { --tone: #ff6b4a; }
 .r-mythic { --tone: #b77bff; }
 .r-ultimate { --tone: #ffbe3d; }
@@ -1353,7 +1358,6 @@ button.gd-name:hover { color: var(--acc); }
 .lad-table tbody tr:hover > * { background: var(--panel2); }
 .lad-lane { display: inline-flex; }
 .lad-tier strong { color: #8fd3ff; }
-.lad-record { display: inline-block; min-width: 84px; color: var(--text2); }
 .lad-table .wr-pill:not(.low) { background: var(--panel2); color: var(--text); }
 .lad-table .wr-pill.good { background: rgba(103, 199, 232, 0.16); color: #8fdcf5; }
 .lad-table .wr-pill.high { background: var(--acc-20); color: var(--tab-on-text); }

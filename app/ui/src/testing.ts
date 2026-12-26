@@ -94,6 +94,7 @@ export type FakeBridge = Bridge & {
   getSeasonStats: ReturnType<typeof vi.fn<(puuid: string, queue: number | null) => Promise<SeasonStats>>>;
   getPatchChanges: ReturnType<typeof vi.fn<() => Promise<PatchChanges>>>;
   getLiveGame: ReturnType<typeof vi.fn<(puuid: string) => Promise<LiveGame>>>;
+  setLiveRole: ReturnType<typeof vi.fn<Bridge["setLiveRole"]>>;
   getCurrentPick: ReturnType<typeof vi.fn<Bridge["getCurrentPick"]>>;
   getChampionStats: ReturnType<typeof vi.fn<Bridge["getChampionStats"]>>;
   getChampionDetails: ReturnType<typeof vi.fn<Bridge["getChampionDetails"]>>;
@@ -258,6 +259,7 @@ export function fakeBridge(
     cancelSeasonImport: vi.fn(() => Promise.reject("not_found")),
     getSeasonStats: vi.fn(() => Promise.reject("not_found")),
     getLiveGame: vi.fn(() => Promise.reject("not_found")),
+    setLiveRole: vi.fn(() => Promise.resolve()),
     getCurrentPick: vi.fn(() => Promise.resolve(null)),
     getLeaderboard: vi.fn(() => Promise.resolve(sampleLadder())),
     getChampionStats: vi.fn(() => Promise.reject("not_found")),
@@ -319,8 +321,9 @@ export function fakeBridge(
 
 /** Ouvre la liste dessinée `box` et choisit l'option de cette valeur (ou de ce texte). */
 export function choose(box: HTMLElement, wanted: string | HTMLElement): void {
+  const root = box.parentElement!;
   fireEvent.click(box);
-  const found = [...box.parentElement!.querySelectorAll<HTMLElement>('[role="option"]')].find((o) =>
+  const found = [...root.querySelectorAll<HTMLElement>('[role="option"]')].find((o) =>
     typeof wanted === "string" ? o.dataset.value === wanted || o.textContent === wanted : o.textContent === wanted.textContent,
   );
   if (!found) throw new Error(`no option ${String(typeof wanted === "string" ? wanted : wanted.textContent)}`);
@@ -329,9 +332,10 @@ export function choose(box: HTMLElement, wanted: string | HTMLElement): void {
 
 /** Les options de la liste dessinée `box`, dans l'ordre (ouverte puis refermée). */
 export function optionsOf(box: HTMLElement): HTMLElement[] {
+  const root = box.parentElement!;
   fireEvent.click(box);
-  const found = [...box.parentElement!.querySelectorAll<HTMLElement>('[role="option"]')];
-  fireEvent.click(box);
+  const found = [...root.querySelectorAll<HTMLElement>('[role="option"]')];
+  fireEvent.keyDown(within(root).getByRole("combobox"), { key: "Escape" });
   return found;
 }
 

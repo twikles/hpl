@@ -155,7 +155,7 @@ describe("Comparateur de joueurs", () => {
     const ally = await screen.findByRole("group", { name: "Dans la même équipe" });
     expect(ally).toHaveTextContent(/1 partie/);
     expect(await screen.findByRole("group", { name: "L'un contre l'autre" })).toHaveTextContent(/1 partie/);
-    expect(await row("Classement", "Solo/duo")).toHaveTextContent("Émeraude II");
+    expect(await row("Classement", "Solo/Duo")).toHaveTextContent("Émeraude II");
     expect(bridge.getProfile).toHaveBeenCalledWith("Mira", "EUW");
     // Les autres joueurs des parties ne sont jamais nommés.
     expect(screen.queryByText(/Kestrel/)).not.toBeInTheDocument();
