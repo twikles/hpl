@@ -24,6 +24,9 @@
 .has-suites > [role="group"] > div { margin-block: auto; }
 .has-suites > .is-core > div { height: auto; }
 .has-suites > .arrow { align-self: center; margin: 25px 0 0; }
+/* Accolade : de la première à la dernière suite, sous la ligne des noms. */
+.path-join { position: relative; flex: none; box-sizing: border-box; width: 8px; margin: 25px 8px 0 4px; border: solid var(--k-text2); border-width: 1.5px 1.5px 1.5px 0; border-radius: 0 7px 7px 0; }
+.path-join::after { content: ""; position: absolute; top: 50%; left: 100%; width: 7px; border-top: 1.5px solid var(--k-text2); }
 .suites { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; }
 .suites li, .suite-items, .suite-rate { display: flex; align-items: center; }
 .suites li { gap: 14px; }
