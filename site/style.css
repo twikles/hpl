@@ -66,8 +66,8 @@ code{font:600 .9em ui-monospace,Consolas,monospace;background:#262232;padding:.1
 .view .after{position:absolute;inset:0;opacity:0;transition:opacity .4s}
 .imported .after{opacity:1}
 .running .button svg{display:none}
-.app-clock{--x:857.5;position:absolute;left:calc(var(--x)*var(--u));top:calc(71*var(--u));color:#f3f4f8;font:800 calc(24*var(--u))/calc(28.6*var(--u)) Manrope;font-variant-numeric:tabular-nums}
-:lang(en) .app-clock{--x:823.5}
+.app-clock{--x:813;position:absolute;left:calc(var(--x)*var(--u));top:calc(71*var(--u));color:#f3f4f8;font:800 calc(24*var(--u))/calc(28.6*var(--u)) Manrope;font-variant-numeric:tabular-nums}
+:lang(en) .app-clock{--x:803}
 .app-clock i{position:absolute;left:calc((690 - var(--x))*var(--u));top:calc(28.6*var(--u));width:calc(210*var(--u));height:max(1px,calc(4*var(--u)));background:#2b3348}
 .app-clock s{display:block;height:100%;background:#9ecbff;transform-origin:0 0}
 .demo-bar{display:flex;align-items:center;gap:1.25rem 2rem;margin-top:1.5rem}

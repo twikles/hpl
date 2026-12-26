@@ -43,7 +43,7 @@ regions.
   also kept on the PC.
 - Champion select: statistics for your own pick, and counter-picks.
 - Champion select, draft estimate: for each team, the average win rate of the champions already
-  picked, and a chart of their early, mid and late game win rates and damage dealt and taken. It
+  picked, and the split of their damage between physical, magic and true. It
   compares champions only (no player data) and is labelled as an estimate, not a chance of winning.
 - Optional in-game overlay (off by default): the build and skill order known before the game. It is
   a separate window; it shows nothing computed from the running game.
