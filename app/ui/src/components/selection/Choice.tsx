@@ -81,10 +81,10 @@ export default function Choice({ draft, catalog, entries, loading, error, onRetr
   const level = min === 0 ? t("choice.masteryAll") : t("choice.masteryMin", { n: min });
   const [wide, setWide] = useState<TierEntry[] | null>(null);
 
+  useEffect(() => setWide(null), [offMeta, tier, max]);
   useEffect(() => {
     if (!offMeta) return;
     let alive = true;
-    setWide(null);
     bridge
       .getTierlist(null, tier, max, null, true)
       .then((d) => alive && setWide(d.entries))

@@ -35,7 +35,8 @@ type Load =
 /** Partie en cours du joueur affiché : consultation seulement, aucun overlay. */
 export default function Live({ state, player, catalog, onSearch, onNavigate, onSettings, onChampion }: TabProps) {
   const bridge = useBridge();
-  const puuid = player.status === "ready" ? player.profile?.puuid : undefined;
+  // Relu, le profil affiché reste celui du joueur.
+  const puuid = player.status === "ready" || player.status === "loading" ? player.profile?.puuid : undefined;
   const [load, setLoad] = useState<Load>({ status: "loading" });
   // Joueur recherché : un autre que le compte actif.
   const mine = player.me?.riotId;
@@ -77,9 +78,12 @@ export default function Live({ state, player, catalog, onSearch, onNavigate, onS
     },
     [bridge],
   );
+  // Le même joueur relu : la partie affichée reste jusqu'à la réponse.
+  const read = useRef<string>(undefined);
   useEffect(() => {
     if (!puuid) return;
-    refresh(puuid, false);
+    refresh(puuid, read.current === puuid);
+    read.current = puuid;
     const view = watchWindow(bridge);
     const timer = setInterval(() => {
       if (view.shown()) refresh(puuid, true);

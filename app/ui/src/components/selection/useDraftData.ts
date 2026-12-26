@@ -28,6 +28,9 @@ export function useDraftData(draft: Draft | null, tier: Bracket | null, max: Tie
   // La liste gardée sur la machine s'affiche tout de suite, le serveur la remplace.
   const entries = fetched ?? (active ? (bridge.peek?.("getTierlist", null, tier, max, null)?.entries ?? null) : null);
 
+  // Écran rechargé : les profils aussi sont redemandés, les anciens restent affichés.
+  useEffect(() => asked.current.clear(), [bridge]);
+
   useEffect(() => {
     for (const key of failed.current) asked.current.delete(key);
     failed.current.clear();

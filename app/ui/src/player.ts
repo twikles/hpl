@@ -151,11 +151,11 @@ export function usePlayer(
     const id = shown.current;
     if (!id) return;
     const key = `${id.gameName}#${id.tagLine}`.toLowerCase();
-    setNotice("");
     setStatus("loading");
     try {
       const fresh = await bridge.refreshProfile(id.gameName, id.tagLine);
       if (asked.current !== key) return;
+      setNotice("");
       setProfile(fresh);
       setError("");
     } catch (err) {

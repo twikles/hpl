@@ -109,7 +109,8 @@ function RowsSkeleton({ n }: { n: number }) {
 }
 
 export default function History({ player, catalog, onSearch, onBack, onSettings, onNavigate, match, onMatch, state }: Props) {
-  const puuid = player.status === "ready" ? player.profile?.puuid : undefined;
+  // Relu, le profil affiché reste celui du joueur.
+  const puuid = player.status === "ready" || player.status === "loading" ? player.profile?.puuid : undefined;
   // File : demandée à Riot (recharge). Champion et résultat : filtrent les parties déjà chargées.
   const filters = useFilters();
   const { champion, result } = filters;
@@ -285,14 +286,14 @@ export default function History({ player, catalog, onSearch, onBack, onSettings,
     <main className="hs">
       <header className="tl-head">
         <h1>{t("tab.history")}</h1>
-        {profile && player.status === "ready" && (
+        {profile && puuid && (
           <span className="hs-who">
             {profile.gameName}#{profile.tagLine}
           </span>
         )}
         {search}
       </header>
-      {player.status === "ready" && (
+      {puuid && (
         <div className="hs-filters">
           <FilterBar champions={champions} />
         </div>

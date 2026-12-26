@@ -261,9 +261,9 @@ export default function ProBuilds({ championId, role, catalog, compact = false }
   const [tick, setTick] = useState(0);
   const [load, setLoad] = useState<Load>({ status: "loading" });
 
+  useEffect(() => setLoad({ status: "loading" }), [championId, role, region, tick]);
   useEffect(() => {
     let alive = true;
-    setLoad({ status: "loading" });
     bridge
       .getProBuilds(championId, role, region)
       .then((data) => alive && setLoad({ status: "ready", data }))

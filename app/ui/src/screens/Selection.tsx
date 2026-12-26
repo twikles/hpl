@@ -103,8 +103,11 @@ export default function Selection({ state, player, catalog, onChampion }: TabPro
   const [kitTick] = useRetry(kitFailed ? "transient" : kit.length > 0 ? "done" : "pending");
   const [detailsTick] = useRetry(detailsFailed ? "transient" : details !== null ? "done" : "pending");
 
+  // Une relecture du même champion garde ce qui est affiché.
+  useEffect(() => setKit([]), [champion]);
+  useEffect(() => setDetails(null), [champion, role, tier, max]);
+
   useEffect(() => {
-    setKit([]);
     setKitFailed(false);
     if (champion === null) return;
     let alive = true;
@@ -121,7 +124,6 @@ export default function Selection({ state, player, catalog, onChampion }: TabPro
   }, [bridge, champion, kitTick]);
 
   useEffect(() => {
-    setDetails(null);
     setDetailsFailed(false);
     if (champion === null) return;
     let alive = true;

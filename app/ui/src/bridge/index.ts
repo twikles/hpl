@@ -26,7 +26,14 @@ export type Bridge = CoreBridge & PlayerBridge & MetaBridge & AccountsBridge & R
   peek?: Peek;
   /** Les réponses gardées restent affichables mais seront redemandées. */
   expire?(): void;
+  /** Le pont d'origine, quand celui-ci n'en est qu'une relecture (`rereading`). */
+  root?: Bridge;
 };
+
+/** Le même pont sous une nouvelle identité : les lectures de l'écran repartent, l'écran reste monté. */
+export const rereading = (base: Bridge): Bridge => Object.create(base, { root: { value: rootOf(base) } }) as Bridge;
+/** Clé stable de ce qui se retient par pont (budgets d'appels, brouillons). */
+export const rootOf = (b: Bridge): Bridge => b.root ?? b;
 
 /** Implémentation Tauri 2 : un sous-pont par domaine (`core`, `player`). */
 export const bridge: Bridge = { ...coreBridge, ...playerBridge, ...metaBridge, ...accountsBridge, ...recapBridge, ...notesBridge, ...friendsBridge, ...collectionBridge, ...windowBridge };

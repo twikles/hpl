@@ -115,7 +115,8 @@ function useGame(bridge: Bridge, account: RiotId | null, gameId: number | null, 
     // Une partie précise déjà retrouvée ne se redemande pas ; « la dernière » peut avoir changé.
     if (key === null || (gameId !== null && knownScores.has(key) && knownMatches.has(key))) return;
     let alive = true;
-    setFound({ key, score: { status: "loading" } });
+    // Relue pour la même partie : ce qui est affiché reste.
+    setFound((prev) => (prev?.key === key && prev.score.status === "ready" ? prev : { key, score: { status: "loading" } }));
     lookUp(bridge, account, gameId)
       .then(({ id, open, score, recent }) => {
         if (open) knownMatches.set(key, open);

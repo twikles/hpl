@@ -54,9 +54,9 @@ export default function ProfileChampions({ puuid, matches, scores, seasonQueue, 
   const [wantSeason, setSeason] = useState(false);
   const [stats, setStats] = useState<SeasonStats | null>(null);
   // Lecture seule : ce que le serveur a déjà, sans jamais demander d'import (appels Riot).
+  useEffect(() => setStats(null), [puuid, seasonQueue]);
   useEffect(() => {
     let alive = true;
-    setStats(null);
     bridge
       .getSeasonStats(puuid, seasonQueue)
       .then((s) => alive && setStats(s))

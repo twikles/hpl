@@ -70,7 +70,6 @@ export default function Ladder({ catalog, onSearch, onNavigate, onSettings, ladd
     // Les lignes restent (grisées) ; le squelette ne sert qu'au premier chargement.
     if (kept) setLoad({ status: "ready", data: kept, key: wanted });
     else setLoad((prev) => (prev.status === "ready" ? prev : { status: "loading" }));
-    setPage(0);
     bridge
       .getLeaderboard(...args)
       .then((data) => alive && setLoad({ status: "ready", data, key: wanted }))
@@ -82,6 +81,8 @@ export default function Ladder({ catalog, onSearch, onNavigate, onSettings, ladd
       alive = false;
     };
   }, [bridge, queue, role, picked, pro, nonce, otp]);
+
+  useEffect(() => setPage(0), [wanted]);
 
   // La recherche d'un profil suit la région des réglages, pas celle du classement.
   useEffect(() => {

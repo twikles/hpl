@@ -9,7 +9,7 @@
 //   ami au plus une fois par heure ;
 // - rien tant que la fenêtre n'est pas visible.
 // L'état vit hors des composants (par pont) : changer d'écran ne relance rien.
-import type { Bridge } from "../../bridge";
+import { rootOf, type Bridge } from "../../bridge";
 import type { Friend } from "../../generated/Friend";
 import type { LiveGame } from "../../generated/LiveGame";
 import type { MatchSummary } from "../../generated/MatchSummary";
@@ -63,10 +63,10 @@ export interface FriendsMemory {
 const memories = new WeakMap<Bridge, FriendsMemory>();
 
 export function friendsMemory(bridge: Bridge): FriendsMemory {
-  let m = memories.get(bridge);
+  let m = memories.get(rootOf(bridge));
   if (!m) {
     m = { presence: new Map(), missing: new Set(), calls: [], pausedUntil: 0, profileAt: -Infinity, tried: new Map(), running: false };
-    memories.set(bridge, m);
+    memories.set(rootOf(bridge), m);
   }
   return m;
 }
