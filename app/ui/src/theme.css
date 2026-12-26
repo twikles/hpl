@@ -1482,11 +1482,6 @@ button.gd-name:hover { color: var(--acc); }
 .sx-timer strong { font-size: max(14px, calc(24 * var(--d))); font-variant-numeric: tabular-nums; color: var(--text); }
 .sx-track { display: block; flex-basis: 100%; width: calc(210 * var(--d)); max-width: calc(210 * var(--d)); height: 2px; border-radius: 2px; background: var(--line); overflow: hidden; }
 .sx-track b { display: block; height: 100%; background: var(--sx-mine); transform-origin: left; transition: transform 250ms linear; }
-.sx-radar { align-self: center; width: min(100%, calc(229 * var(--d))); height: auto; aspect-ratio: 398 / 260; overflow: visible; }
-.sx-radar .grid { fill: none; stroke: var(--line2); }
-.sx-radar .mine { fill: rgba(121, 137, 235, 0.22); stroke: var(--sx-mine); }
-.sx-radar .theirs { fill: rgba(255, 95, 87, 0.16); stroke: var(--sx-theirs); }
-.sx-radar text { fill: var(--muted); font-size: 19px; }
 
 /* Trois colonnes jusqu'au bas de la fenêtre, chacune avec son défilement. */
 .sx-runes-head .check, .sx-runes-head .sx-import .last { font-size: 11px; }
@@ -1881,11 +1876,6 @@ button.pch-name:hover { color: var(--acc); }
 .sx-ban.none { border-style: dashed; }
 .sx-ban > img, .sx-ban > .sx-noimg { width: 100%; height: 100%; object-fit: cover; filter: grayscale(1); opacity: 0.6; animation: lock-in var(--d-open) var(--ease) backwards; }
 .sx-ban::after { content: ""; position: absolute; inset: 0; background: linear-gradient(to top right, transparent calc(50% - 1px), var(--muted) 50%, transparent calc(50% + 1px)); pointer-events: none; }
-/* Le dessin rétrécit avec la colonne centrale : libellés grossis, puis retirés (les valeurs restent dans son nom accessible). */
-@container (max-width: 1300px) {
-  .sx-radar text { font-size: 24px; }
-}
-@container (max-width: 1000px) { .sx-radar text { display: none; } }
 
 .sx-mastery { display: flex; align-items: center; gap: 8px; color: var(--muted); font-size: max(10px, calc(13 * var(--d))); }
 .sx-mastery input { width: calc(116 * var(--d)); min-width: 80px; height: 24px; accent-color: var(--acc); }
@@ -2158,8 +2148,6 @@ button.pg-name:hover { text-decoration: underline; }
 .pg-moment strong + span { font-size: 12px; }
 .postgame .good { color: var(--acc); }
 .postgame .bad { color: var(--rose); }
-.pg-detail { padding: 4px 8px 10px 56px; font-size: 13px; }
-.postgame .pg-advice { margin-top: 4px; color: var(--acc); font-weight: 700; }
 .pg-feed li { display: grid; grid-template-columns: 40px 50px minmax(0, 1fr); gap: 8px; align-items: center; min-height: 32px; font-size: 13px; }
 .pg-feed li > span:nth-child(2) { display: flex; gap: 2px; }
 .pg-teams { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
@@ -2193,12 +2181,6 @@ button.pg-name:hover { text-decoration: underline; }
 .pg-ticks span { position: absolute; top: 3px; width: 5px; height: 8px; margin-left: -2.5px; background: var(--muted); cursor: pointer; }
 .pg-ticks span.mine { top: 0; height: 14px; background: var(--acc); }
 .pg-ticks span.objective { height: 8px; width: 8px; margin-left: -4px; transform: rotate(45deg); background: var(--text); }
-.pg-takeaways { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 10px; margin: 0 0 14px !important; }
-.pg-takeaways li { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; padding: 10px 12px; border: 1px solid var(--line2); border-left: 3px solid var(--rose); border-radius: 10px; background: var(--panel); }
-.pg-takeaways li.strong { border-left-color: var(--acc); }
-.pg-takeaways li > span { flex: 1; font-size: 13px; }
-.pg-takeaways button { min-height: 28px; font-size: 12px; }
-.postgame .pg-tip { margin-top: 4px; font-size: 12px; font-weight: 500; color: var(--text2); }
 .pg-none { margin-top: 14px !important; }
 @container postgame (max-width: 700px) {
   .pg-stage { grid-template-columns: minmax(0, 1fr); }
@@ -2270,8 +2252,6 @@ button.pg-name:hover { text-decoration: underline; }
 .app .page.collection > * { max-width: 91em; }
 
 /* Radar : les deux noms du bas partent chacun de leur côté. */
-.sx-radar text:nth-of-type(3) { text-anchor: start; }
-.sx-radar text:nth-of-type(4) { text-anchor: end; }
 
 /* ---- Tier list : barre, colonnes et densité de la référence, en em de `--ui-size`
    (10,5 px à 1280, 14 px à 1920) : en-tête sur 104em, tableau sur 81em. ---- */

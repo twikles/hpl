@@ -6,11 +6,10 @@ import type { LpPoint } from "../generated/LpPoint";
 import type { MatchParticipant } from "../generated/MatchParticipant";
 import type { MatchScores } from "../generated/MatchScores";
 import type { MatchSummary } from "../generated/MatchSummary";
-import { count, initials, pct0, ROLE_LABEL, signed } from "../format";
+import { initials, ROLE_LABEL, signed } from "../format";
 import { dateFormat, LOCALE, t } from "../i18n";
 import { championImage, championName, csPerMin, duration, endedAt, kdaRatio } from "../profile-format";
 import Art from "../components/home/dash/Art";
-import { killParticipation } from "../components/match/match-data";
 import { centeredOf, matchLp } from "../components/home/dash/dash-data";
 import { scoreOf } from "../components/profile/score-format";
 import RoleIcon from "../components/tierlist/RoleIcon";
@@ -140,9 +139,7 @@ export default function Matches({ matches, partial = false, puuid, scores, lp, l
     days.set(day, [...(days.get(day) ?? []), m]);
   }
 
-  const kp = killParticipation(me, star);
   const team = (mine: boolean) => star.participants.filter((p) => (p.teamId === me.teamId) === mine);
-  const note = scoreOf(scores, star.matchId, puuid);
 
   return (
     <>
@@ -179,29 +176,6 @@ export default function Matches({ matches, partial = false, puuid, scores, lp, l
               <span>{duration(star.durationS)}</span>
             </p>
             <h2>{championName(catalog, me.championId, me.championName)}</h2>
-            <p className="star-main">
-              <strong className={result(star, me)}>{t(star.remake ? "match.remake" : me.win ? "match.win" : "match.loss")}</strong>
-            </p>
-            <dl className="figures">
-              <div>
-                <dt>{t("tiles.short.csMin")}</dt>
-                <dd>{csPerMin(me.cs, star.durationS)}</dd>
-              </div>
-              <div>
-                <dt>{t("tiles.short.kp")}</dt>
-                <dd>{kp === null ? "—" : pct0(kp)}</dd>
-              </div>
-              <div>
-                <dt>{t("match.damage")}</dt>
-                <dd>{count(me.damage)}</dd>
-              </div>
-              {note && !star.remake && (
-                <div>
-                  <dt>{t("score.title")}</dt>
-                  <dd>{note.points}</dd>
-                </div>
-              )}
-            </dl>
             <div className="star-teams">
               {([true, false] as const).map((mine) => (
                 <div key={String(mine)}>

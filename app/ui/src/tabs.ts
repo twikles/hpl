@@ -21,7 +21,6 @@ import Profile from "./screens/Profile";
 import Recap from "./screens/Recap";
 import Selection from "./screens/Selection";
 import Settings from "./screens/Settings";
-import Studio from "./screens/Studio";
 import TierList from "./screens/TierList";
 
 /** Vue des Classements, gardée d'un écran à l'autre : le retour arrière la retrouve. */
@@ -119,7 +118,6 @@ export const TABS = [
   // Le Comparateur : deux écrans, une entrée ; `CompareTabs` passe de l'un à l'autre.
   { id: "matchups", section: "stats", icon: "versus", labelKey: "tab.compare", component: Matchups, usesCatalog: true },
   { id: "compare", section: "stats", icon: "compare", labelKey: "tab.compare", component: Compare, hidden: true, parent: "matchups", usesCatalog: true },
-  { id: "studio", section: "stats", icon: "studio", labelKey: "tab.studio", component: Studio, usesCatalog: true },
   { id: "live", section: "game", icon: "live", labelKey: "tab.live", component: Live, usesPlayer: true },
   { id: "recap", section: "game", icon: "recap", labelKey: "tab.recap", component: Recap, usesCatalog: true },
   { id: "champion", section: "stats", icon: "champion", labelKey: "tab.champion", component: Champion, hidden: true, parent: "tierlist", usesCatalog: true },

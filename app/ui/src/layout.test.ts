@@ -155,18 +155,8 @@ describe("sélection des champions : repère 1920x1032", () => {
     expect(rules(".sx-search")).toContain(`width: ${d(320)}`);
   });
 
-  it("radar de rayon 76", () => {
-    // Le dessin fait 346 unités de large pour un rayon de 115 : 229 px donnent 76.
-    expect(rules(".sx-radar")).toContain(`width: min(100%, ${d(229)})`);
-  });
-
-  it("fenêtre étroite : le radar garde des libellés lisibles ou les cache", () => {
-    expect(css).toMatch(/@container \(max-width: 1000px\) \{[^}]*\.sx-radar text \{ display: none; \}/);
-  });
-
   it("aux petites tailles : cibles d'au moins 24 px et texte d'au moins 10 px", () => {
     expect(rules(".sx-vs .sel-button")).toContain("min-width: 24px");
-    expect(css).toMatch(/@container \(max-width: 1000px\) \{[^}]*\.sx-radar text \{ display: none; \}/);
   });
 });
 

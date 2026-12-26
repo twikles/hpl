@@ -1,15 +1,9 @@
 import { describe, expect, it } from "vitest";
 import { sampleDetails, sampleDraft, tierEntry } from "../../fixtures";
-import type { RankAverages } from "../../generated/RankAverages";
-import { championAxes, teamRadar, teamWinRate } from "./estimate";
+import { championPhases, teamPhases, teamWinRate } from "./estimate";
 
 const entry = (id: number, winRate: number, games = 500) => tierEntry(id, "mid", { winRate, games });
 const picks = sampleDraft().enemies;
-const averages = (over: Partial<RankAverages> = {}): RankAverages => ({
-  championId: 1, role: "mid", patch: "26.10", fromPreviousPatch: false, bracket: "DIAMOND", bracketMax: null,
-  games: 800, lowData: false, durationS: 1800, kills: 5, deaths: 5, assists: 5,
-  csPerMin: 7, goldPerMin: 400, damagePerMin: 700, damageTakenPerMin: 600, visionPerMin: 1, ...over,
-});
 
 describe("winrate moyen d'une équipe", () => {
   it("moyenne les champions assez joués, à partir de trois", () => {
@@ -35,7 +29,7 @@ describe("winrate moyen d'une équipe", () => {
   });
 });
 
-describe("radar", () => {
+describe("début, milieu et fin", () => {
   it("début, milieu et fin viennent du winrate par durée, pondéré par les parties", () => {
     const d = sampleDetails({
       byDuration: [
@@ -45,20 +39,17 @@ describe("radar", () => {
         { fromMin: 40, games: 60, winRate: 0.45 },
       ],
     });
-    expect(championAxes(d, averages())).toEqual({ early: expect.closeTo(0.55, 5), mid: 0.5, late: 0.45, dealt: 700, taken: 600 });
+    expect(championPhases(d)).toEqual({ early: expect.closeTo(0.55, 5), mid: 0.5, late: 0.45 });
   });
 
-  it("échantillon trop mince sur une tranche de durée ou sur les moyennes : champion écarté", () => {
+  it("échantillon trop mince sur une tranche de durée : champion écarté", () => {
     const thin = sampleDetails({ byDuration: [{ fromMin: 15, games: 100, winRate: 0.5 }] });
-    expect(championAxes(thin, averages())).toBeNull();
-    const full = sampleDetails({ byDuration: [15, 30, 40].map((fromMin) => ({ fromMin, games: 100, winRate: 0.5 })) });
-    expect(championAxes(full, averages({ lowData: true }))).toBeNull();
-    expect(championAxes(full, averages({ games: 10 }))).toBeNull();
+    expect(championPhases(thin)).toBeNull();
   });
 
   it("équipe : moyenne à partir de trois champions", () => {
-    const a = { early: 0.5, mid: 0.5, late: 0.5, dealt: 600, taken: 500 };
-    expect(teamRadar([a, a, null])).toBeNull();
-    expect(teamRadar([a, a, { ...a, dealt: 900 }])).toMatchObject({ dealt: 700, early: 0.5 });
+    const a = { early: 0.5, mid: 0.5, late: 0.5 };
+    expect(teamPhases([a, a, null])).toBeNull();
+    expect(teamPhases([a, a, { ...a, early: 0.56 }])).toMatchObject({ early: expect.closeTo(0.52, 5), mid: 0.5 });
   });
 });

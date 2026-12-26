@@ -1,6 +1,5 @@
 import type { ChampionDetails } from "../../generated/ChampionDetails";
 import type { DraftPick } from "../../generated/DraftPick";
-import type { RankAverages } from "../../generated/RankAverages";
 import type { TierEntry } from "../../generated/TierEntry";
 
 /** Sous ces seuils, un champion ne compte pas ; une équipe de moins de trois non plus. */
@@ -26,17 +25,14 @@ export function teamWinRate(picks: readonly DraftPick[], entries: readonly TierE
   return rates.length < MIN_CHAMPIONS ? null : { winRate: mean(rates), champions: rates.length };
 }
 
-export interface Axes {
+export interface Phases {
   early: number;
   mid: number;
   late: number;
-  dealt: number;
-  taken: number;
 }
 
-/** Profil d'un champion : winrate selon la durée de la partie et dégâts par minute. */
-export function championAxes(details: ChampionDetails, averages: RankAverages): Axes | null {
-  if (averages.lowData || averages.games < MIN_GAMES) return null;
+/** Profil d'un champion : winrate selon la durée de la partie. */
+export function championPhases(details: ChampionDetails): Phases | null {
   const between = (from: number, to: number) => {
     const points = details.byDuration.filter((p) => p.fromMin >= from && p.fromMin < to);
     const games = points.reduce((n, p) => n + p.games, 0);
@@ -46,12 +42,12 @@ export function championAxes(details: ChampionDetails, averages: RankAverages): 
   const mid = between(25, 35);
   const late = between(35, Infinity);
   if (early === null || mid === null || late === null) return null;
-  return { early, mid, late, dealt: averages.damagePerMin, taken: averages.damageTakenPerMin };
+  return { early, mid, late };
 }
 
-export function teamRadar(champions: readonly (Axes | null)[]): Axes | null {
-  const known = champions.filter((c): c is Axes => c !== null);
+export function teamPhases(champions: readonly (Phases | null)[]): Phases | null {
+  const known = champions.filter((c): c is Phases => c !== null);
   if (known.length < MIN_CHAMPIONS) return null;
-  const of = (key: keyof Axes) => mean(known.map((c) => c[key]));
-  return { early: of("early"), mid: of("mid"), late: of("late"), dealt: of("dealt"), taken: of("taken") };
+  const of = (key: keyof Phases) => mean(known.map((c) => c[key]));
+  return { early: of("early"), mid: of("mid"), late: of("late") };
 }

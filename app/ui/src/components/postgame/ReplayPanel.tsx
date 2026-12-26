@@ -9,7 +9,7 @@ import { championImage, duration, thousands } from "../../profile-format";
 import GameIcon from "../GameIcon";
 import { signed } from "../match/GoldCurves";
 import { champOf, Pic } from "../match/parts";
-import { duelTip, nextTime, whyItMattered } from "./coach";
+import { whyItMattered } from "./coach";
 import { facing, type Moment } from "./moments";
 import { endOf, inventory, lastMinute, minuteAt } from "./replay";
 import { words } from "./words";
@@ -51,8 +51,7 @@ export default function ReplayPanel({ match, data, catalog, gold, found, atMs, m
   const foe = facing(match, followed);
   const mine = facing(match, me);
   const sides = foe === null ? [followed] : [followed, foe];
-  const game = { match, data, me, name };
-  const advice = events && followed === me ? duelTip(game, atMs) : null;
+  const game = { match, data, me };
   const value = (key: (typeof FIGURES)[number], i: number) => data[key]?.[i]?.[minute];
   const feed = [
     ...lastMinute(events?.kills ?? [], atMs).map((k) => ({
@@ -121,7 +120,6 @@ export default function ReplayPanel({ match, data, catalog, gold, found, atMs, m
             </tr>
           </tbody>
         </table>
-        {advice && <p className="pg-tip">{advice}</p>}
       </div>
 
       <div className="pg-tabs" role="group" aria-label={t("postgame.show")}>
@@ -143,20 +141,13 @@ export default function ReplayPanel({ match, data, catalog, gold, found, atMs, m
                 const open = atMs === m.atMs;
                 const why = open ? whyItMattered(game, m) : null;
                 return (
-                  <Fragment key={m.atMs}>
-                    <button type="button" className="pg-moment" aria-pressed={open} {...tip([said.text, why].filter(Boolean).join(" "))} onClick={() => onSeek(m.atMs)}>
-                      <span className="muted">{duration(m.atMs / 1000)}</span>
-                      <span>
-                        <strong>{said.title}</strong>
-                        <span className={m.good ? "good" : "bad"}>{t(m.good ? "postgame.good" : "postgame.bad")}</span>
-                      </span>
-                    </button>
-                    {open && (
-                      <div className="pg-detail">
-                        <p className="pg-advice">{nextTime(game, m)}</p>
-                      </div>
-                    )}
-                  </Fragment>
+                  <button key={m.atMs} type="button" className="pg-moment" aria-pressed={open} {...tip([said.text, why].filter(Boolean).join(" "))} onClick={() => onSeek(m.atMs)}>
+                    <span className="muted">{duration(m.atMs / 1000)}</span>
+                    <span>
+                      <strong>{said.title}</strong>
+                      <span className={m.good ? "good" : "bad"}>{t(m.good ? "postgame.good" : "postgame.bad")}</span>
+                    </span>
+                  </button>
                 );
               })}
             </div>

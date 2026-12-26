@@ -99,7 +99,9 @@ describe("pendant la nouvelle demande, pas le « vide » de l'ancienne", () => {
   it("Studio : changement de voie", async () => {
     const bridge = mk();
     bridge.getStudio.mockResolvedValue(sampleStudio({ rows: [] }));
-    await open(bridge, /Studio/);
+    await open(bridge, /Tier list/);
+    await userEvent.click((await screen.findAllByRole("button", { name: /Ahri/ }))[0]!);
+    await userEvent.click(await screen.findByRole("button", { name: "Data Studio" }));
     await screen.findByText(t("studio.pending"));
     bridge.getStudio.mockImplementation(never);
     await userEvent.click(within(screen.getByRole("group", { name: t("tierlist.roles") })).getByRole("button", { name: "Jungle" }));

@@ -21,7 +21,7 @@ function show(match: MatchSummary = sample(), prepare: (b: FakeBridge) => void =
 }
 
 const tab = (name: string) => userEvent.click(screen.getByRole("tab", { name }));
-const grid = () => screen.findByRole("grid", { name: "Matrice des éliminations" });
+const grid = () => screen.findByRole("grid", { name: "Matrice des kills" });
 /** Les cellules chiffrées d'une ligne, total compris. */
 const cells = (row: Element) => [...row.querySelectorAll("td")].map((c) => c.textContent);
 const sum = (list: number[]) => list.reduce((n, v) => n + v, 0);
@@ -58,7 +58,7 @@ describe("détail d'une partie : appels à la demande", () => {
   });
 });
 
-describe("onglet Avancé : matrice des éliminations", () => {
+describe("onglet Avancé : matrice des kills", () => {
   // Résumé dans le désordre : la chronologie suit cet ordre, l'écran range par équipe.
   const reversed = () => {
     const m = sample();
@@ -110,7 +110,7 @@ describe("onglet Avancé : matrice des éliminations", () => {
     const { match } = show();
     await tab("Avancé");
     const all = within(await grid()).getAllByRole("gridcell");
-    expect(all[0]!.getAttribute("aria-label")).toBe(`${match.participants[0]!.gameName} : pas d'élimination sur soi-même.`);
+    expect(all[0]!.getAttribute("aria-label")).toBe(`${match.participants[0]!.gameName} : pas de kill sur soi-même.`);
     expect(all[1]!.getAttribute("aria-label")).toContain("même équipe");
   });
 

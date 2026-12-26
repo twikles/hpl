@@ -1,6 +1,6 @@
 /* Le build dans l'ordre d'achat : chaque étape porte son nom, une flèche mène à la suivante.
    --it : côté d'un objet ; --core : côté d'un objet du core. */
-.bpath { --it: 42px; --core: 54px; --arrow: 18px; --gap: 10px; display: flex; align-items: flex-end; gap: var(--gap); }
+.bpath { --it: 30px; --core: 36px; --arrow: 14px; --gap: 7px; display: flex; align-items: flex-end; gap: var(--gap); }
 .bpath > [role="group"] { flex: none; }
 .bpath > [role="group"] > span { display: block; margin-bottom: 8px; color: var(--k-muted); font-size: 13px; line-height: 1.3; white-space: nowrap; }
 /* Toutes les étapes ont la hauteur du core : les flèches restent sur une même ligne. */
@@ -20,16 +20,16 @@
 
 /* Choix du build : objet clé, rune maîtresse en médaillon, victoires et parties. */
 .bcards { display: flex; gap: 8px; min-width: 0; margin: 0; padding: 0; list-style: none; }
-.bcards > * { flex: 1 1 0; min-width: 0; max-width: 260px; }
-.bcard { box-sizing: border-box; display: grid; grid-template-columns: 42px minmax(0, 1fr); align-items: center; gap: 1px 14px; width: 100%; padding: 8px 12px 8px 10px; border: 0; border-radius: var(--facet-s); background: var(--k-panel2); color: var(--k-text); text-align: left; }
+.bcards > * { flex: 1 1 0; min-width: 0; max-width: 220px; }
+.bcard { box-sizing: border-box; display: grid; grid-template-columns: 30px minmax(0, 1fr); align-items: center; gap: 0 11px; width: 100%; padding: 5px 10px 5px 8px; border: 0; border-radius: var(--facet-s); background: var(--k-panel2); color: var(--k-text); text-align: left; }
 button.bcard:hover { background: var(--k-line); }
 button.bcard:is([aria-pressed="true"], [aria-selected="true"]) { background: var(--k-acc); color: var(--k-on-acc); }
-.bcard-icon { grid-row: 1 / 3; position: relative; width: 42px; height: 42px; }
+.bcard-icon { grid-row: 1 / 3; position: relative; width: 30px; height: 30px; }
 .bcard-icon img { width: 100%; height: 100%; border-radius: 9px; }
-.bcard-icon img + img { position: absolute; right: -7px; bottom: -5px; width: 23px; height: 23px; border-radius: 50%; background: oklch(0.16 0.02 var(--hue)); }
+.bcard-icon img + img { position: absolute; right: -6px; bottom: -4px; width: 17px; height: 17px; border-radius: 50%; background: oklch(0.16 0.02 var(--hue)); }
 .bcard strong { align-self: end; overflow: hidden; font-size: 13.5px; font-weight: 650; line-height: 1.25; text-overflow: ellipsis; white-space: nowrap; }
 .bcard-rate { display: flex; align-items: baseline; gap: 8px; align-self: start; white-space: nowrap; }
-.bcard b { font-size: 16px; font-stretch: 86%; font-variant-numeric: tabular-nums; }
+.bcard b { font-size: 14px; font-stretch: 86%; font-variant-numeric: tabular-nums; }
 .bcard b.up { color: var(--win); }
 .bcard b.down { color: var(--loss); }
 .bcard b.thin { font-weight: 500; }

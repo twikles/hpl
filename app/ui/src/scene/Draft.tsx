@@ -1,3 +1,4 @@
+import { tip } from "../ui/Tips";
 import type { CSSProperties, ReactNode } from "react";
 import { pct, ROLE_LABEL } from "../format";
 import type { Catalog } from "../generated/Catalog";
@@ -9,8 +10,8 @@ import { championName } from "../profile-format";
 import Art from "../components/home/dash/Art";
 import { centeredOf } from "../components/home/dash/dash-data";
 import Info from "../components/page/Info";
-import { entryOf, teamWinRate, type Axes } from "../components/selection/estimate";
-import { Bans, Radar } from "../components/selection/Teams";
+import { entryOf, teamWinRate, type Phases } from "../components/selection/estimate";
+import { Bans } from "../components/selection/Teams";
 import DamageMix, { type Mixes } from "./DamageMix";
 import RoleIcon from "../components/tierlist/RoleIcon";
 
@@ -86,23 +87,30 @@ function Seat({ pick: p, index, turn, catalog, entries, versus, onVersus }: { pi
   );
 }
 
-/** Le profil des deux équipes : début, milieu, fin de partie et dégâts ; la grille reste sans données. */
-export function TeamsRadar({ mine, theirs }: { mine: Axes | null; theirs: Axes | null }) {
-  const known = mine && theirs;
+const PHASES = [
+  { key: "early", label: "draft.early" },
+  { key: "mid", label: "draft.midGame" },
+  { key: "late", label: "draft.late" },
+] as const satisfies readonly { key: keyof Phases; label: TKey }[];
+/** Sous un demi-point d'écart, aucune équipe n'est devant. */
+const EVEN = 0.005;
+
+/** Début, milieu et fin de partie : l'équipe devant à chaque moment. */
+export function TeamsPhases({ mine, theirs }: { mine: Phases | null; theirs: Phases | null }) {
+  if (!mine || !theirs) return <p className="ph-none">{t("draft.estimateNone")}</p>;
   return (
-    <div className="dr-radar">
-      <Radar teams={known ? { mine, theirs } : null} />
-      <p>
-        {known ? (
-          <>
-            <span className="mine">{t("draft.mine")}</span>
-            <span className="theirs">{t("draft.theirs")}</span>
-          </>
-        ) : (
-          t("draft.estimateNone")
-        )}
-      </p>
-    </div>
+    <dl className="ph" aria-label={t("draft.phases")}>
+      {PHASES.map(({ key, label }) => {
+        const gap = mine[key] - theirs[key];
+        const side = Math.abs(gap) < EVEN ? null : gap > 0 ? "mine" : "theirs";
+        return (
+          <div key={key} className={side ?? undefined} {...tip(t("draft.phaseNote", { mine: pct(mine[key]), theirs: pct(theirs[key]) }))}>
+            <dt>{t(label)}</dt>
+            <dd>{t(side === "mine" ? "draft.mine" : side === "theirs" ? "draft.theirs" : "draft.even")}</dd>
+          </div>
+        );
+      })}
+    </dl>
   );
 }
 

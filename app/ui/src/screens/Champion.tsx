@@ -14,6 +14,7 @@ import { AllRunes, Choices, Figures, Objects } from "../components/champion/Tabl
 import EmptyBox from "../components/page/EmptyBox";
 import Grade from "../components/page/Grade";
 import PageHead from "../components/page/PageHead";
+import Studio from "../components/studio/Studio";
 import RoleIcon from "../components/tierlist/RoleIcon";
 import { roleShares } from "../components/tierlist/format";
 import { ChampionSkeleton } from "./Skeletons";
@@ -28,13 +29,20 @@ import type { RankAverages } from "../generated/RankAverages";
 import type { Role } from "../generated/Role";
 import type { TierListResponse } from "../generated/TierListResponse";
 import { count, pct, ROLE_BUTTONS, ROLE_LABEL } from "../format";
-import { t } from "../i18n";
+import { t, type TKey } from "../i18n";
 import { championName, profileErrorText } from "../profile-format";
 import { isTransient, useRetry } from "../retry";
 import type { TabProps } from "../tabs";
 import { centeredOf } from "../components/home/dash/dash-data";
 import { useScene } from "../scene/store";
 import Pic from "../components/Pic";
+
+type View = "build" | "pros" | "studio";
+const VIEWS = [
+  { id: "build", label: "champpage.tabBuild" },
+  { id: "pros", label: "fiche.proBuilds" },
+  { id: "studio", label: "tab.studio" },
+] as const satisfies readonly { id: View; label: TKey }[];
 
 type Load = { status: "loading" } | { status: "failed"; err: unknown } | { status: "ready"; data: TierListResponse; key: string };
 
@@ -84,7 +92,7 @@ export default function Champion({ state, catalog, championId, championRole, onN
   const [picked, setPicked] = useState<{ champion: number; role: Role } | null>(null);
   const [bracket, setBracket] = useState<Bracket | null>(null);
   const [importFailed, setImportFailed] = useState<number | null>(null);
-  const [pro, setPro] = useState(false);
+  const [view, setView] = useState<View>("build");
   const [chosen, setChosen] = useState<{ of: string; index: number } | null>(null);
   const ready = state !== null && championId !== null;
   const tier = bracket ?? state?.bracket ?? null;
@@ -222,12 +230,11 @@ export default function Champion({ state, catalog, championId, championRole, onN
           </button>
         )}
         <span className="pills" role="group" aria-label={t("fiche.tabs")}>
-          <button type="button" aria-pressed={!pro} onClick={() => setPro(false)}>
-            {t("champpage.tabBuild")}
-          </button>
-          <button type="button" aria-pressed={pro} onClick={() => setPro(true)}>
-            {t("fiche.proBuilds")}
-          </button>
+          {VIEWS.map(({ id, label }) => (
+            <button key={id} type="button" aria-pressed={view === id} onClick={() => setView(id)}>
+              {t(label)}
+            </button>
+          ))}
         </span>
       </PageHead>
 
@@ -248,7 +255,17 @@ export default function Champion({ state, catalog, championId, championRole, onN
         </div>
       </div>
 
-      {load.status === "loading" ? (
+      {view === "studio" ? (
+        <Studio
+          state={state}
+          catalog={catalog}
+          championId={championId}
+          onChampion={(id, lane) => {
+            setView("build");
+            onChampion(id, lane);
+          }}
+        />
+      ) : load.status === "loading" ? (
         <ChampionSkeleton label={t("champpage.loading")} />
       ) : load.status === "failed" ? (
         <EmptyBox>
@@ -297,7 +314,7 @@ export default function Champion({ state, catalog, championId, championRole, onN
             </dl>
           </section>
 
-          {pro ? (
+          {view === "pros" ? (
             <ProBuilds championId={championId} role={role} catalog={catalog} />
           ) : (
             <>

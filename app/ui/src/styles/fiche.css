@@ -39,7 +39,7 @@
 .fx-build-head .bcards > * { max-width: 250px; }
 .fx-build-head .cp-import { flex: none; margin: 0; }
 .fx-panel { display: grid; grid-template-columns: auto auto auto; justify-content: space-between; align-items: center; gap: calc(12 * var(--u)); min-height: calc(205 * var(--u)); padding: calc(12 * var(--u)) calc(26 * var(--u)); border-radius: var(--facet); background: var(--k-panel); }
-.fx-panel .bpath { --it: calc(38 * var(--u)); --core: calc(50 * var(--u)); }
+.fx-panel .bpath { --it: calc(30 * var(--u)); --core: calc(36 * var(--u)); }
 .fx-panel h3 { margin: 0 0 calc(8 * var(--u)); color: var(--k-text2); font-size: 13px; font-weight: 500; }
 .fx-panel h3:not(:first-child) { margin-top: calc(18 * var(--u)); }
 .fx-mid { display: flex; flex-direction: column; align-items: center; text-align: center; }

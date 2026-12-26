@@ -128,8 +128,9 @@
 .cmp-player img { display: block; width: 38px; height: 38px; border-radius: 8px; }
 .cmp-more { align-self: center; }
 
-/* ---- Data Studio ---- */
-.app .body > main.page.studio { padding-bottom: 0; }
+/* ---- Data Studio, dans la fiche champion ---- */
+.studio { display: grid; justify-items: start; gap: 18px; }
+.studio > :not(.pills) { width: 100%; }
 .studio-layout { display: grid; grid-template-columns: 210px minmax(0, 1fr); align-items: start; gap: 34px; }
 /* Le sommaire a sa colonne et son défilement : changer de mesure ne fait pas perdre le tableau. */
 .studio-nav { position: sticky; top: 0; display: grid; gap: 14px; max-height: calc(100vh - var(--bar) - 64px); padding: 0 6px 24px 0; overflow-y: auto; }
@@ -138,15 +139,13 @@
 .studio-nav button:hover { background: color-mix(in oklch, var(--k-acc) 10%, transparent); color: var(--k-text); }
 .studio-nav button[aria-current="page"] { background: var(--k-acc); color: var(--k-on-acc); }
 .studio-nav button:focus-visible { outline-offset: -2px; }
-.studio-content { display: grid; align-content: start; gap: 12px; min-width: 0; }
+.studio-content { display: grid; align-content: start; gap: 12px; min-width: 0; padding: 18px; border-radius: var(--facet-s); background: color-mix(in oklch, var(--k-panel) 92%, transparent); }
 .studio-content header h2 { margin: 0; font-size: 24px; font-stretch: 108%; letter-spacing: -0.01em; }
 .studio-bar-filters { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
 .studio .tl-search { position: relative; display: flex; align-items: center; flex: none; width: auto; height: auto; margin: 0; padding: 0; border: 0; background: none; }
 .studio .tl-search input { width: 214px; height: 36px; padding: 0 32px 0 12px; border: 1px solid var(--field-line); border-radius: 9px; background: var(--k-panel); font-size: 13px; }
 .studio .tl-search svg { position: absolute; right: 10px; pointer-events: none; }
 .studio-note { margin: 0; color: var(--k-text2); font-size: 14px; }
-.studio-split { --head: 150px; display: grid; grid-template-columns: minmax(0, 1fr) clamp(240px, 27vw, 480px); gap: 4%; }
-.studio-split .studio-box { margin-right: -32px; padding-right: 32px; background: linear-gradient(90deg, transparent, color-mix(in oklch, var(--k-bg) 86%, transparent) 35% calc(100% - 32px), transparent); }
 .studio-box { min-width: 0; padding-bottom: 32px; }
 .studio-box table { width: 100%; border-collapse: collapse; font-size: 14px; }
 .studio-box :is(th, td) { height: 48px; padding: 3px 12px; border-top: 1px solid var(--line); font-weight: 550; text-align: left; }
@@ -154,6 +153,7 @@
 .studio-box thead button { font-size: 13px; }
 .studio-box :is(th, td).num { width: 1%; color: var(--k-text2); text-align: right; white-space: nowrap; }
 .studio-box tbody tr.is-clickable:hover { background: color-mix(in oklch, var(--k-panel2) 70%, transparent); }
+.studio-box tr.me { background: color-mix(in oklch, var(--k-acc) 14%, transparent); }
 .studio-open { display: inline-flex; align-items: center; gap: 12px; padding: 0; border: 0; background: none; font-size: 15px; font-weight: 600; text-align: left; }
 .studio-open:hover { color: var(--k-acc); }
 .studio-open img { width: 34px; height: 34px; border-radius: 7px; }
@@ -209,7 +209,6 @@
 
 @media (max-width: 1320px) {
   .studio-layout { grid-template-columns: 178px minmax(0, 1fr); gap: 20px; }
-  .studio-split { grid-template-columns: minmax(0, 1fr) 232px; gap: 20px; }
   .studio-box :is(th, td) { padding: 3px 8px; }
   .cmp-grid { gap: 0 28px; }
   .cmp-table tr { gap: 8px; }
