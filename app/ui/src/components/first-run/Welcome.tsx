@@ -7,7 +7,6 @@ import type { Region } from "../../generated/Region";
 import type { Settings } from "../../generated/Settings";
 import { applyLanguage, t } from "../../i18n";
 import { parseRiotId } from "../../profile-format";
-import Glider from "../Glider";
 import Legal from "../Legal";
 import Select from "../Select";
 import AccountsList from "../settings/AccountsList";
@@ -182,7 +181,6 @@ export default function Welcome({ initial, catalog, onDone }: { initial: Setting
         help: t("settings.flashHelp"),
         control: (
           <div className="st-segment" role="group" aria-label={t("settings.flash")}>
-            <Glider />
             {(["D", "F"] as FlashKey[]).map((k) => (
               <button key={k} type="button" aria-pressed={settings.flashKey === k} onClick={() => apply({ flashKey: k })}>
                 {k}

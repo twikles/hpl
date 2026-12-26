@@ -3,7 +3,6 @@ import { tip } from "../ui/Tips";
 import { useFadeOnChange } from "../motion";
 import Select from "../components/Select";
 import { RANK_OPTIONS } from "../components/rank-options";
-import Icon from "../components/Icon";
 import { useEffect, useState } from "react";
 import { useBridge } from "../bridge";
 import ProBuilds from "../components/pro/ProBuilds";
@@ -30,7 +29,7 @@ import type { Role } from "../generated/Role";
 import type { TierListResponse } from "../generated/TierListResponse";
 import { count, pct, ROLE_BUTTONS, ROLE_LABEL } from "../format";
 import { t } from "../i18n";
-import { championImage, championName, profileErrorText } from "../profile-format";
+import { championName, profileErrorText } from "../profile-format";
 import { isTransient, useRetry } from "../retry";
 import type { TabProps } from "../tabs";
 import { centeredOf } from "../components/home/dash/dash-data";
@@ -138,7 +137,7 @@ export default function Champion({ state, catalog, championId, championRole, onN
   if (championId === null) {
     return (
       <main className="page champion" aria-label={t("tab.champion")}>
-        <PageHead icon={<Icon name="champion" size={22} />} title={t("page.champion.title")} />
+        <PageHead title={t("page.champion.title")} />
         <EmptyBox
           actions={
             <button type="button" className="seg wide" onClick={() => onNavigate("tierlist")}>
@@ -152,7 +151,6 @@ export default function Champion({ state, catalog, championId, championRole, onN
     );
   }
   const name = championName(catalog, championId, "");
-  const img = championImage(catalog, championId, "");
   const shares = load.status === "ready" ? roleShares(load.data.entries) : new Map<string, number>();
   const entry = mine.find((e) => e.role === role);
   const rivals = load.status === "ready" ? load.data.entries.filter((e) => e.role === role && !e.offMeta).sort((a, b) => b.score - a.score) : [];
@@ -210,14 +208,14 @@ export default function Champion({ state, catalog, championId, championRole, onN
 
   return (
     <main ref={fade} className="page champion fiche" aria-label={name}>
-      <PageHead icon={<Icon name="champion" size={22} />} title={t("champpage.tabBuild")}>
+      <PageHead title={t("champpage.tabBuild")}>
         {/* Venu d'une sélection en cours : un clic pour y retourner avant la fin du compte à rebours. */}
         {fromSelection && (
           <button type="button" className="fx-back" onClick={() => onNavigate("selection")}>
             {t("champpage.backSelection")}
           </button>
         )}
-        <span className="tl-tabs" role="group" aria-label={t("fiche.tabs")}>
+        <span className="pills" role="group" aria-label={t("fiche.tabs")}>
           <button type="button" aria-pressed={!pro} onClick={() => setPro(false)}>
             {t("champpage.tabBuild")}
           </button>
@@ -229,7 +227,6 @@ export default function Champion({ state, catalog, championId, championRole, onN
 
       <div className="fx">
       <div className="cp-id">
-        <Pic className="cp-portrait" src={img} fallback={<span className="cp-portrait tl-noimg" aria-hidden="true" />} />
         <div>
           <h2>
             <em>{name}</em>
@@ -276,7 +273,7 @@ export default function Champion({ state, catalog, championId, championRole, onN
             <div className="tl-select">
               <Select<Bracket | ""> label={t("tierlist.bracket")} value={tier ?? ""} onChange={(v) => v && setBracket(v)} options={RANK_OPTIONS} />
             </div>
-            <span className="cp-patch">{load.data.patch}</span>
+            <span className="cp-patch">{t("champpage.patchChip", { patch: load.data.patch })}</span>
           </div>
 
           <section aria-busy={(load.status === "ready" && load.key !== wanted) || undefined} className={`cp-band g-${entry?.grade.toLowerCase().replace("+", "plus") ?? "none"}`} aria-label={t("champpage.figures")}>

@@ -11,6 +11,8 @@ import type { StudioUnit } from "../../generated/StudioUnit";
 import type { Tier } from "../../generated/Tier";
 import { t, LANG, LOCALE, numberFormat, plural } from "../../i18n";
 import { championImage, championName, duration, tierFr } from "../../profile-format";
+import { useScene } from "../../scene/store";
+import { centeredOf } from "../home/dash/dash-data";
 import EmptyBox from "../page/EmptyBox";
 import type { StudioEntry } from "./metrics";
 import Pic from "../Pic";
@@ -124,6 +126,12 @@ export default function StudioTable({ entry, by, data, query, catalog, onChampio
     <p className="sr-only">{t(plural(hidden) ? "studio.hidden" : "studio.hiddenOne", { n: count(hidden), min: count(minGames) })}</p>
   );
 
+  // Le champion en tête (ou survolé) porte la scène de droite.
+  const [at, setAt] = useState<string | null>(null);
+  const star = by === "champion" ? (shown.find((s) => s.line.id === at) ?? shown[0]) : undefined;
+  const starId = star?.line.championId ?? null;
+  useScene(starId === null ? null : centeredOf(catalog, starId, ""), starId === null ? "veil" : "right", at === null ? 0 : 110);
+
   if (kept.length === 0) {
     return (
       <>
@@ -143,7 +151,8 @@ export default function StudioTable({ entry, by, data, query, catalog, onChampio
           <p role="status">{t("tierlist.noMatch")}</p>
         </EmptyBox>
       ) : (
-        <div className="studio-box" aria-busy={busy || undefined}>
+        <div className={star ? "studio-split" : undefined}>
+        <div className="studio-box" aria-busy={busy || undefined} onMouseLeave={() => setAt(null)}>
           <table>
             <caption className="sr-only">{t(entry.label)}</caption>
             <thead>
@@ -173,6 +182,8 @@ export default function StudioTable({ entry, by, data, query, catalog, onChampio
                 return (
                   <tr
                     key={line.id}
+                    onMouseEnter={() => setAt(line.id)}
+                    onFocus={() => setAt(line.id)}
                     className={line.championId !== null ? "is-clickable" : undefined}
                     onClick={line.championId !== null ? rowClick(() => onChampion(line.championId!)) : undefined}
                   >
@@ -210,6 +221,30 @@ export default function StudioTable({ entry, by, data, query, catalog, onChampio
               })}
             </tbody>
           </table>
+        </div>
+        {star && (
+          // Redit le tableau en grand : muet pour les lecteurs d'écran.
+          <aside className="star" aria-hidden="true">
+            <div>
+              <p className="star-lane">
+                {t(entry.label)} <span>{t("studio.place", { n: star.place, total: kept.length })}</span>
+              </p>
+              <h2>{star.line.name}</h2>
+              <dl className="figures">
+                {star.line.cells.map((cell, side) => (
+                  <div key={side}>
+                    <dt>{entry.sides ? t(entry.sides[side]!) : t("studio.average")}</dt>
+                    <dd>{enough(cell) ? show(unit, cell.value) : "\u2014"}</dd>
+                  </div>
+                ))}
+                <div>
+                  <dt>{t("tierlist.col.games")}</dt>
+                  <dd>{count(Math.max(...star.line.cells.map((c) => c?.games ?? 0)))}</dd>
+                </div>
+              </dl>
+            </div>
+          </aside>
+        )}
         </div>
       )}
     </>

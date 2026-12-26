@@ -1,7 +1,7 @@
 import { usePresence } from "../../ui/presence";
 import { useRef, useState } from "react";
 import { useBridge } from "../../bridge";
-import { count, initials, pct, ROLE_LABEL } from "../../format";
+import { count, pct, ROLE_LABEL } from "../../format";
 import type { Bracket } from "../../generated/Bracket";
 import type { Catalog } from "../../generated/Catalog";
 import type { ChampionDetails } from "../../generated/ChampionDetails";
@@ -12,9 +12,11 @@ import type { Role } from "../../generated/Role";
 import type { Tier } from "../../generated/Tier";
 import type { TierListResponse } from "../../generated/TierListResponse";
 import { t, numberFormat } from "../../i18n";
-import { championImage, championName } from "../../profile-format";
+import { useScene } from "../../scene/store";
+import Versus, { type VersusSide } from "../../scene/Versus";
+import { championName } from "../../profile-format";
 import { Items, Rune, Spells } from "../champion/Icons";
-import GameIcon from "../GameIcon";
+import { centeredOf } from "../home/dash/dash-data";
 import ChampionPicker from "../matchups/ChampionPicker";
 import EmptyBox from "../page/EmptyBox";
 import { RANK_OPTIONS } from "../rank-options";
@@ -137,30 +139,51 @@ export default function Champions({ catalog, bracket, bracketMax, picks, onPicks
   const hasStats = sides.some((s) => s.stats.data);
   const someFailed = sides.some((s) => s.averages.failed || s.details.failed || s.stats.failed) || duels.failed;
 
+  const side = (i: 0 | 1): VersusSide => {
+    const pick = picks[i];
+    const roles = entriesOf(pick);
+    const role = roleOf(pick);
+    return {
+      art: pick && centeredOf(catalog, pick.id, ""),
+      name: names[i],
+      pick: {
+        ref: (el) => {
+          faces.current[i] = el;
+        },
+        label: t("compare.champion.button", { slot: SLOTS[i], name: pick ? names[i] : t("compare.champion.none") }),
+        onClick: () => setPicking(i),
+      },
+      sub: pick && role && roles.length > 0 && (
+        <Select<Role>
+          label={t("compare.champion.role", { slot: SLOTS[i] })}
+          value={role}
+          onChange={(v) => onPicks(picks.map((p, k) => (k === i && p ? { ...p, role: v } : p)) as Picks)}
+          options={roles.map((e) => ({ value: e.role, label: ROLE_LABEL[e.role] }))}
+        />
+      ),
+    };
+  };
+  const shownArt = a ?? b;
+  useScene(shownArt && centeredOf(catalog, shownArt.id, ""), "veil");
+
   return (
     <>
-      <div className="cmp-picks">
-        {picks.map((pick, i) => {
-          const roles = entriesOf(pick);
-          const role = roleOf(pick);
-          return (
-            <div key={i} className="card cmp-pick">
-              <button ref={(el) => { faces.current[i] = el; }} type="button" className="cmp-face" aria-label={t("compare.champion.button", { slot: SLOTS[i]!, name: pick ? names[i]! : t("compare.champion.none") })} onClick={() => setPicking(i as 0 | 1)}>
-                <span aria-hidden="true">{pick ? <GameIcon src={championImage(catalog, pick.id, "")} fallback={initials(names[i]!)} /> : "+"}</span>
-                <strong>{names[i]}</strong>
-              </button>
-              {pick && role && roles.length > 0 && (
-                <Select<Role>
-                  label={t("compare.champion.role", { slot: SLOTS[i]! })}
-                  value={role}
-                  onChange={(v) => onPicks(picks.map((p, k) => (k === i && p ? { ...p, role: v } : p)) as Picks)}
-                  options={roles.map((e) => ({ value: e.role, label: ROLE_LABEL[e.role] }))}
-                />
-              )}
-            </div>
-          );
-        })}
-      </div>
+      <Versus sides={[side(0), side(1)]}>
+        {duel ? (
+          <p className="cmp-duel" role="status">
+            <span className="sr-only">
+              {t("compare.duel", { a: names[0], b: names[1], role: ROLE_LABEL[roleA!], winRate: pct(duel.winRate), n: count(duel.games) })}
+            </span>
+            <strong aria-hidden="true">{pct(duel.winRate)}</strong>
+            <span aria-hidden="true">{t("compare.duelShort", { name: names[0], role: ROLE_LABEL[roleA!] })}</span>
+            <small aria-hidden="true">{t("champpage.games", { n: count(duel.games) })}</small>
+          </p>
+        ) : (
+          <span className="vs-word" aria-hidden="true">
+            vs
+          </span>
+        )}
+      </Versus>
       <div className="cmp-filters">
         <div className="tl-select">
           <Select<Bracket | ""> label={t("tierlist.bracket")} value={tier ?? ""} onChange={(v) => v && setChosen(v)} options={RANK_OPTIONS} />
@@ -198,17 +221,17 @@ export default function Champions({ catalog, bracket, bracketMax, picks, onPicks
               {t("compare.partial")}
             </p>
           )}
-          {sameLane && duels.data !== undefined && (
-            <p className="card cmp-duel" role="status">
-              {duel
-                ? t("compare.duel", { a: names[0], b: names[1], role: ROLE_LABEL[roleA], winRate: pct(duel.winRate), n: count(duel.games) })
-                : t("compare.noDuel")}
+          {sameLane && duels.data !== undefined && !duel && (
+            <p className="muted" role="status">
+              {t("compare.noDuel")}
             </p>
           )}
+          <div className="cmp-grid">
           <CompareTable label={t("compare.figures")} names={names} rows={figures} />
           <CompareTable label={t("compare.averages")} names={names} rows={averages} />
           {durations.length > 0 && <CompareTable label={t("champpage.byDuration")} names={names} rows={durations} />}
           {hasStats && <CompareTable label={t("compare.build")} names={names} rows={build} />}
+          </div>
         </>
       )}
 

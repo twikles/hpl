@@ -1,4 +1,3 @@
-import Glider from "../Glider";
 import { tip } from "../../ui/Tips";
 import { ROLE_BUTTONS, ROLE_LABEL } from "../../format";
 import type { Role } from "../../generated/Role";
@@ -15,7 +14,6 @@ interface Props {
 export default function RoleFilter({ label, allLabel, value, onChange }: Props) {
   return (
     <div className="seg-group" role="group" aria-label={label}>
-            <Glider />
       <button type="button" aria-pressed={value === null} onClick={() => onChange(null)}>
         <RoleIcon role={null} /> {allLabel}
       </button>

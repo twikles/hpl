@@ -1,22 +1,23 @@
-import { tip } from "../ui/Tips";
 import { usePresence } from "../ui/presence";
 import { useEffect, useRef, useState } from "react";
 import { useBridge } from "../bridge";
 import { isTransient, useRetry } from "../retry";
 import { edge, isAllRanks, stepNote, tooFew } from "../components/champion/Matchups";
-import GameIcon from "../components/GameIcon";
-import Icon from "../components/Icon";
+import Art from "../components/home/dash/Art";
+import { centeredOf } from "../components/home/dash/dash-data";
 import ChampionPicker from "../components/matchups/ChampionPicker";
 import Frequent from "../components/matchups/Frequent";
 import EmptyBox from "../components/page/EmptyBox";
 import PageHead from "../components/page/PageHead";
 import RoleFilter from "../components/page/RoleFilter";
 import Skel from "../components/Skeleton";
-import { count, initials, pct, ROLE_LABEL, toned } from "../format";
+import { count, pct, ROLE_LABEL, toned } from "../format";
 import type { MatchupsResponse } from "../generated/MatchupsResponse";
 import type { Role } from "../generated/Role";
 import { t } from "../i18n";
-import { championImage, championName } from "../profile-format";
+import { championName } from "../profile-format";
+import { useScene } from "../scene/store";
+import Versus from "../scene/Versus";
 import type { TabProps } from "../tabs";
 
 /** Adversaires proposés en puces sous le duel. */
@@ -78,11 +79,7 @@ export default function Matchups({ state, catalog, championId, onMatchups, oppon
   const theirs = other === championId ? null : other;
   const { duels, retry } = useDuels(championId, role, state?.bracket ?? null, state?.bracketMax ?? null);
   const nameOf = (id: number) => championName(catalog, id, "");
-  const face = (id: number, size: string) => (
-    <span className={size} aria-hidden="true">
-      <GameIcon src={championImage(catalog, id, "")} fallback={initials(nameOf(id))} />
-    </span>
-  );
+  useScene(championId === null ? null : centeredOf(catalog, championId, ""), "veil");
 
   const close = () => {
     if (picking) slots[picking].current?.focus();
@@ -94,20 +91,15 @@ export default function Matchups({ state, catalog, championId, onMatchups, oppon
     close();
   };
 
-  const slot = (which: Slot, id: number | null) => (
-    <button
-      ref={slots[which]}
-      type="button"
-      className={id === null ? "mu-slot empty" : "mu-slot"}
-      aria-label={t("matchups.slot", { slot: t(`matchups.${which}`), name: id === null ? t("matchups.empty") : nameOf(id) })}
-      aria-haspopup="dialog"
-      {...tip(id === null ? null : nameOf(id))}
-      onClick={() => setPicking(which)}
-    >
-      {id === null ? <span className="mu-mark">{"?"}</span> : face(id, "mu-face")}
-      <span className="mu-slot-name">{id === null ? t(`matchups.${which}`) : nameOf(id)}</span>
-    </button>
-  );
+  const slot = (which: Slot, id: number | null) => ({
+    art: id === null ? null : centeredOf(catalog, id, ""),
+    name: id === null ? t(`matchups.${which}`) : nameOf(id),
+    pick: {
+      ref: slots[which],
+      label: t("matchups.slot", { slot: t(`matchups.${which}`), name: id === null ? t("matchups.empty") : nameOf(id) }),
+      onClick: () => setPicking(which),
+    },
+  });
 
   const found = typeof duels === "object" && duels !== null ? duels.matchups.find((m) => m.opponentId === theirs) : undefined;
   const duel = () => {
@@ -177,12 +169,17 @@ export default function Matchups({ state, catalog, championId, onMatchups, oppon
           </section>
         )}
         {chips.length > 0 ? (
+          <section className="mu-known">
+          <h2>
+            {t("matchups.known")} <small>{t("matchups.knownHint", { name: nameOf(championId) })}</small>
+          </h2>
           <ul className="mu-chips" aria-label={t("matchups.known")}>
             {chips.map((m) => (
               <li key={m.opponentId}>
-                <button type="button" {...tip(nameOf(m.opponentId))} aria-pressed={m.opponentId === theirs} onClick={() => choose(m.opponentId)}>
-                  {face(m.opponentId, "mu-chip-face")}
-                  <span className="mu-chip-name">{nameOf(m.opponentId)}</span>
+                <button type="button" aria-pressed={m.opponentId === theirs} onClick={() => choose(m.opponentId)}>
+                  <Art src={centeredOf(catalog, m.opponentId, "")} lazy />
+                  <strong>{nameOf(m.opponentId)}</strong>
+                  <b className={!toned(m.games) || Math.abs(m.winRate - 0.5) < 0.01 ? undefined : m.winRate > 0.5 ? "up" : "down"}>{pct(m.winRate)}</b>
                   <small>
                     {t("matchups.games", { n: count(m.games) })}
                     {stepNote(m.step, isAllRanks(duels)) && ` · ${stepNote(m.step, isAllRanks(duels))}`}
@@ -191,6 +188,7 @@ export default function Matchups({ state, catalog, championId, onMatchups, oppon
               </li>
             ))}
           </ul>
+          </section>
         ) : (
           theirs === null && <p className="muted mu-note">{tooFew(duels.games)}</p>
         )}
@@ -200,19 +198,21 @@ export default function Matchups({ state, catalog, championId, onMatchups, oppon
 
   return (
     <main className="page matchups" aria-label={t("tab.matchups")}>
-      <PageHead icon={<Icon name="versus" size={22} />} title={t("matchups.title")} />
-      <div className="mu-body">
-        <h2 className="mu-hero">
-          {t("matchups.hero")} <span>{t("matchups.heroAccent")}</span>
-        </h2>
-        <div className="mu-slots">
-          {slot("mine", championId)}
-          <span className="mu-versus" aria-hidden="true">
-            <Icon name="swords" size={34} />
-          </span>
-          {slot("theirs", theirs)}
-        </div>
+      <PageHead title={t("matchups.title")}>
         <RoleFilter label={t("matchups.roles")} allLabel={t("matchups.autoRole")} value={role} onChange={setRole} />
+      </PageHead>
+      <div className="mu-body">
+        <Versus sides={[slot("mine", championId), slot("theirs", theirs)]}>
+          {championId === null || theirs === null ? (
+            <h2 className="mu-hero">
+              {t("matchups.hero")} <span>{t("matchups.heroAccent")}</span>
+            </h2>
+          ) : (
+            <span className="vs-word" aria-hidden="true">
+              vs
+            </span>
+          )}
+        </Versus>
         {duel()}
         {/* Rien de choisi, ou un champion sans duel connu : on propose ceux qui ont des données. */}
         {(championId === null || duels === null || (typeof duels === "object" && duels.matchups.length === 0)) && state && (

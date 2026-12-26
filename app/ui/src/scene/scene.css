@@ -114,7 +114,7 @@ body { font-size: 14px; font-feature-settings: "tnum" 0; }
 .app .header .acc { padding: 0; margin: 0; }
 .app .header .acc-card { padding: 0; margin: 0 6px 0 4px; width: auto; border: 0; border-radius: 9px; background: none; }
 .app .header .acc-icon { width: 32px; height: 32px; border-radius: 9px; font-size: 12px; }
-.app .header :is(.acc-text, .acc-region, .acc-level) { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.app .header .acc-card :is(.acc-text, .acc-region, .acc-level) { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 .acc-pop { bottom: auto; left: auto; z-index: 30; border: 0; border-radius: 12px; background: var(--k-panel2); }
 .body { min-height: 0; }
 

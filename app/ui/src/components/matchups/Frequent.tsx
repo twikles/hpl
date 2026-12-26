@@ -1,12 +1,13 @@
 import { useEffect, useState } from "react";
 import { useBridge } from "../../bridge";
-import { count, initials } from "../../format";
+import { count } from "../../format";
 import type { Catalog } from "../../generated/Catalog";
 import type { Bracket } from "../../generated/Bracket";
 import type { Tier } from "../../generated/Tier";
 import { t } from "../../i18n";
-import { championImage, championName } from "../../profile-format";
-import GameIcon from "../GameIcon";
+import { championName } from "../../profile-format";
+import Art from "../home/dash/Art";
+import { centeredOf } from "../home/dash/dash-data";
 import EmptyBox from "../page/EmptyBox";
 
 /** Champions les plus joués dont on demande l'adversaire le plus fréquent. */
@@ -60,11 +61,6 @@ export default function Frequent({ catalog, tier, max, onPick }: Props) {
     };
   }, [bridge, tier, max, attempt]);
 
-  const face = (id: number) => (
-    <span className="mu-chip-face" aria-hidden="true">
-      <GameIcon src={championImage(catalog, id, "")} fallback={initials(championName(catalog, id, ""))} />
-    </span>
-  );
   if (failed)
     return (
       <EmptyBox>
@@ -76,6 +72,8 @@ export default function Frequent({ catalog, tier, max, onPick }: Props) {
     );
   if (duels.length === 0) return null;
   return (
+    <section className="mu-known">
+    <h2>{t("matchups.frequent")}</h2>
     <ul className="mu-chips mu-frequent" aria-label={t("matchups.frequent")}>
       {duels.map((d) => {
         const mine = championName(catalog, d.mine, "");
@@ -83,14 +81,15 @@ export default function Frequent({ catalog, tier, max, onPick }: Props) {
         return (
           <li key={`${d.mine}-${d.theirs}`}>
             <button type="button" aria-label={t("matchups.versus", { a: mine, b: theirs })} onClick={() => onPick(d.mine, d.theirs)}>
-              {face(d.mine)}
-              {face(d.theirs)}
-              <span className="mu-chip-name">{t("matchups.versus", { a: mine, b: theirs })}</span>
+              <Art src={centeredOf(catalog, d.mine, "")} lazy />
+              <Art src={centeredOf(catalog, d.theirs, "")} lazy />
+              <strong>{t("matchups.versus", { a: mine, b: theirs })}</strong>
               <small>{t("matchups.games", { n: count(d.games) })}</small>
             </button>
           </li>
         );
       })}
     </ul>
+    </section>
   );
 }

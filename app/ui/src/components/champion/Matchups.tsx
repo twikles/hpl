@@ -98,18 +98,18 @@ export default function Matchups({ name, duels, synergies, failed = false, catal
 
   const card = (c: Card) => {
     const who = championName(catalog, c.id, "");
-    // Sans nom visible : il est lu, et montré en bulle avec ce qui qualifie le chiffre.
     return (
       <li key={c.id}>
         <button type="button" {...tip([who, note(c)].filter(Boolean).join(" · "))} onClick={() => onChampion(c.id)}>
-          <span className="cp-art">
+          <span className="cp-art" aria-hidden="true">
             <Art src={portraitOf(catalog, c.id, "")} />
             {!championImage(catalog, c.id, "") && <span aria-hidden="true" />}
             <span className={!toned(c.games) ? "cp-edge" : c.winRate >= 0.5 ? "cp-edge up" : "cp-edge down"}>{edge(c.winRate)}</span>
-            <small>{count(c.games)}</small>
+            <small>{t("champpage.games", { n: count(c.games) })}</small>
+            <strong className="cp-who">{who}</strong>
           </span>
           <span className="sr-only">
-            {who} {t("champpage.games", { n: count(c.games) })} {note(c)}
+            {who} {edge(c.winRate)} {t("champpage.games", { n: count(c.games) })} {note(c)}
           </span>
           {!allies && <Pill rate={c.winRate} games={c.games} />}
         </button>
@@ -139,7 +139,7 @@ export default function Matchups({ name, duels, synergies, failed = false, catal
           {role && <RoleIcon role={role} />}
           {t(allies ? "champpage.synergiesWith" : "champpage.matchupsOf", { name })}
         </h2>
-        <div className="fx-modes" role="group" aria-label={t("champpage.view")}>
+        <div className="pills" role="group" aria-label={t("champpage.view")}>
           <button type="button" aria-pressed={!allies} onClick={() => pick("duels")}>
             {t("champpage.duels")}
           </button>

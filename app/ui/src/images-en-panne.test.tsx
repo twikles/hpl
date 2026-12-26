@@ -40,12 +40,13 @@ describe("images en panne", () => {
     expect(remote()).toEqual([]);
   });
 
-  it("fiche champion : ni le portrait ni les compétences ne restent cassés", async () => {
+  it("fiche champion : ni les compétences ni les cartes ne restent cassées, le nom reste", async () => {
     await open("tierlist");
     await userEvent.click((await screen.findAllByRole("button", { name: /Ahri/ }))[0]!);
     await wait();
     breakImages();
     expect(remote()).toEqual([]);
-    expect(document.querySelector(".cp-portrait.tl-noimg")).toBeInTheDocument();
+    expect(screen.getByRole("heading", { level: 2, name: "Ahri" })).toBeInTheDocument();
+    expect(document.querySelectorAll(".cp-kit img")).toHaveLength(0);
   });
 });
