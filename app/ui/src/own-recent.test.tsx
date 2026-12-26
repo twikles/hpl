@@ -1,12 +1,12 @@
 // Le profil d'un ami chargé : ses parties ne deviennent jamais « mes » champions.
-import { render, screen, waitFor, within } from "@testing-library/react";
+import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it } from "vitest";
 import App from "./App";
 import { BridgeContext } from "./bridge";
 import { sampleDraft, sampleSettings, sampleState, sampleTierlist, tierEntry } from "./fixtures";
 import type { AppState } from "./generated/AppState";
-import { fakeBridge } from "./testing";
+import { fakeBridge, openScreen } from "./testing";
 
 beforeEach(() => localStorage.clear());
 
@@ -30,8 +30,7 @@ async function visit(state: AppState, tab: RegExp, name?: string) {
     await screen.findByRole("heading", { level: 1, name: "Profil" });
     await waitFor(() => expect(bridge.getProfile).toHaveBeenCalledWith(name, "EUW"));
   }
-  const nav = screen.getByRole("navigation", { name: "Navigation" });
-  await user.click(within(nav).getByRole("button", { name: tab }));
+  await openScreen(tab);
   return bridge;
 }
 

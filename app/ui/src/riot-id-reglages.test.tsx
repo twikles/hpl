@@ -34,7 +34,7 @@ describe("Réglages : « Mon Riot ID »", () => {
     await save(bridge, "Autre#EUW");
     expect(bridge.addAccount).toHaveBeenCalledWith("Autre", "EUW");
     expect(bridge.setActiveAccount).toHaveBeenCalledWith("Autre", "EUW");
-    expect(await screen.findByRole("button", { name: "Ouvrir le profil de Autre#EUW" })).toBeInTheDocument();
+    expect(await screen.findByRole("button", { name: /Autre.*#EUW/, expanded: false })).toBeInTheDocument();
     // Changer de compte remonte l'écran : les réglages sont relus.
     expect(await screen.findByLabelText("Mon Riot ID")).toHaveValue("Autre#EUW");
   });

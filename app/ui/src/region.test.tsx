@@ -4,7 +4,7 @@ import { describe, expect, it } from "vitest";
 import App from "./App";
 import { BridgeContext } from "./bridge";
 import { sampleSettings, sampleState } from "./fixtures";
-import { fakeBridge } from "./testing";
+import { fakeBridge, openMyProfile } from "./testing";
 
 const idle = () => sampleState({ lcu: "connected", phase: "idle", selection: null, stats: null });
 const wait = () => act(() => new Promise<void>((r) => setTimeout(r, 100)));
@@ -20,11 +20,11 @@ function open(region: "euw" | "kr") {
 }
 
 describe("région des réglages", () => {
-  it("le profil porte le badge KR en région Corée", async () => {
+  it("le profil écrit KR en région Corée", async () => {
     open("kr");
-    await userEvent.click(await screen.findByRole("button", { name: /^Ouvrir le profil de/ }));
+    await openMyProfile();
     await wait();
-    expect(document.querySelector("main.profile .dhero-region")?.textContent).toBe("KR");
+    expect(document.querySelector(".pf-id p")?.textContent).toMatch(/^#EUW · KR · /);
   });
 
   it("la recherche relit le classement après un changement de région", async () => {

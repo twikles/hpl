@@ -4,7 +4,7 @@ import { describe, expect, it } from "vitest";
 import App from "../App";
 import { BridgeContext } from "../bridge";
 import { sampleDetails, sampleKit, sampleState, sampleStats, sampleSynergies, sampleTierlist } from "../fixtures";
-import { fakeBridge, type FakeBridge } from "../testing";
+import { fakeBridge, type FakeBridge, withTierTable } from "../testing";
 
 const idle = () => fakeBridge(sampleState({ lcu: "connected", phase: "idle", selection: null, stats: null }));
 
@@ -23,6 +23,8 @@ async function openChampion(bridge: FakeBridge, name: string, beforeOpen?: () =>
   beforeOpen?.();
   await userEvent.click((await screen.findAllByRole("button", { name: `Ouvrir la page de ${name}` }))[0]!);
 }
+
+withTierTable();
 
 describe("Page champion", () => {
   it("bande de stats du rôle le plus joué : tier, rang, taux et parties", async () => {
@@ -110,11 +112,11 @@ describe("Page champion", () => {
     expect(await screen.findByText(/ouvre-en un depuis la tier list/)).toBeInTheDocument();
   });
 
-  it("Sidebar : la tier list reste l'entrée active pendant la page champion", async () => {
+  it("Barre du haut : la tier list reste l'entrée active pendant la page champion", async () => {
     await openChampion(idle(), "Ahri");
     await screen.findByRole("main", { name: "Ahri" });
-    expect(screen.getByRole("button", { name: "Tier list & Builds" })).toHaveAttribute("aria-current", "page");
-    expect(screen.getByRole("button", { name: "Tableau de bord" })).not.toHaveAttribute("aria-current");
+    expect(screen.getByRole("button", { name: "Tier list" })).toHaveAttribute("aria-current", "page");
+    expect(screen.getByRole("button", { name: "Accueil" })).not.toHaveAttribute("aria-current");
   });
 
 });

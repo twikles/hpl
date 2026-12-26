@@ -6,7 +6,7 @@ import { BridgeContext } from "./bridge";
 import { sampleProfile, sampleState, sampleStats } from "./fixtures";
 import type { PlayerProfile } from "./generated/PlayerProfile";
 import { usePlayer } from "./player";
-import { fakeBridge, type FakeBridge } from "./testing";
+import { fakeBridge, type FakeBridge, openScreen } from "./testing";
 
 const wait = () => act(() => new Promise<void>((r) => setTimeout(r, 100)));
 const idle = (over: Parameters<typeof sampleState>[0] = {}) =>
@@ -41,7 +41,7 @@ describe("après une partie, sur l'Accueil", () => {
     await wait();
     act(() => bridge.emit(idle({ phase: "inProgress" })));
     // « En cours » s'est ouvert tout seul : retour à l'Accueil pendant la partie.
-    await userEvent.click(screen.getByRole("button", { name: "Tableau de bord" }));
+    await openScreen("Accueil");
     await wait();
     const before = bridge.getHistory.mock.calls.length;
     bridge.getHistory.mockRejectedValue("unreachable");

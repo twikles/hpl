@@ -4,9 +4,9 @@ import { BridgeContext } from "../../bridge";
 import { ME_PUUID, sampleMatch, sampleHistory, withScores } from "../../fixtures";
 import type { HistoryPage } from "../../generated/HistoryPage";
 import { fakeBridge } from "../../testing";
-import TileGrid from "./Tiles";
+import Figures from "../../scene/Figures";
 import { useRecentWindow } from "./useRecentWindow";
-import { average, buildTiles, gamesOf, perGame, type Game } from "./tiles-format";
+import { average, buildTiles, gamesOf, perGame, type Game, type MetricId } from "./tiles-format";
 
 const game = (over: Partial<Game> = {}): Game => ({
   kills: 5,
@@ -148,30 +148,31 @@ describe("fenêtre des dernières parties", () => {
 });
 
 describe("tuiles", () => {
-  const grid = (history: HistoryPage) => render(<TileGrid tiles={buildTiles(gamesOf(history.matches, ME_PUUID, history.scores))} />);
+  const all: MetricId[] = ["kda", "score", "kp", "csMin", "dmgMin", "dmgShare", "goldMin", "visionMin"];
+  const grid = (history: HistoryPage) => render(<Figures ids={all} tiles={buildTiles(gamesOf(history.matches, ME_PUUID, history.scores))} />).container.querySelector("dl")!;
 
-  it("huit tuiles avec valeurs, écart et série en texte", () => {
-    grid(withScores(sampleHistory(0, ME_PUUID)));
-    const list = screen.getByRole("list", { name: "Statistiques récentes" });
-    expect(within(list).getAllByRole("listitem")).toHaveLength(8);
+  it("huit mesures avec valeur, nom complet au survol et écart en texte", () => {
+    const list = grid(withScores(sampleHistory(0, ME_PUUID)));
+    expect(list).toHaveAttribute("aria-label", "Statistiques récentes");
+    expect(list.querySelectorAll("dd")).toHaveLength(8);
+    for (const dd of list.querySelectorAll("dd")) expect(dd).toHaveTextContent(/\d/);
     for (const name of ["Score HPL", "Or/min", "Vision/min"]) expect(within(list).getByText(name)).toBeInTheDocument();
-    expect(within(list).getByText(/CS par minute, de la plus ancienne à la plus récente/)).toBeInTheDocument();
+    expect(within(list).getByText("CSM")).toHaveAttribute("data-tip", "CS par minute");
     expect(within(list).getAllByText(/tes 5 dernières, vs ta moyenne des \d+ précédentes/).length).toBeGreaterThan(0);
   });
 
   it("ancien serveur sans champ scores : le score reste à sa place, sans chiffre", () => {
     const { scores: _s, average: _a, ...old } = sampleHistory(0, ME_PUUID);
     grid(old as HistoryPage);
-    expect(screen.getByText("Score HPL").closest("li")).toHaveTextContent("—");
+    expect(screen.getByText("Score HPL").closest("div")).toHaveTextContent("—");
   });
 });
 
 describe("écart d'une tuile", () => {
-  it("dit la baisse par la couleur, la flèche et le signe", () => {
-    render(<TileGrid tiles={[{ id: "kda", value: 2, delta: -0.5, priorCount: 7, series: [2, 1] }]} />);
-    const delta = document.querySelector(".dtile-delta")!;
+  it("dit la baisse par la couleur et par le signe", () => {
+    render(<Figures ids={["kda"]} tiles={[{ id: "kda", value: 2, delta: -0.5, priorCount: 7, series: [2, 1] }]} />);
+    const delta = document.querySelector("dd small")!;
     expect(delta).toHaveClass("down");
-    expect(delta.querySelector(".arrow")).toHaveClass("down");
     expect(delta).toHaveTextContent("\u22120,50");
   });
 });

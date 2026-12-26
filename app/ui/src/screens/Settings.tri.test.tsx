@@ -42,6 +42,16 @@ describe("Réglages : classement", () => {
     expect(labels()).toContain("Notification : partie trouvée");
   });
 
+  it("plus de choix de thème : un ancien « clair » enregistré est ignoré, l'application reste sombre", async () => {
+    localStorage.setItem("hpl.theme", "light");
+    show();
+    await screen.findByRole("switch", { name: "Lancer au démarrage de Windows" });
+    await userEvent.click(advanced());
+    expect(labels()).not.toContain("Thème");
+    expect(document.getElementById("theme-light")).toBeNull();
+    localStorage.removeItem("hpl.theme");
+  });
+
   it("notifications coupées : leurs trois avis sont masqués", async () => {
     show(sampleSettings({ notifications: false }));
     await screen.findByRole("switch", { name: "Lancer au démarrage de Windows" });
@@ -122,9 +132,9 @@ describe("Réglages : classement", () => {
       </BridgeContext.Provider>,
     );
     await screen.findAllByText(/Niveau 312/);
-    // La tuile change de place quand le profil arrive : cliquer une fois chargé.
-    await waitFor(() => expect(document.querySelector(".dash-r3 .dovl")).not.toBeNull());
-    await userEvent.click(screen.getByRole("button", { name: "Ouvrir le réglage" }));
+    // Le bouton change de place quand le profil arrive : cliquer une fois chargé.
+    await waitFor(() => expect(document.querySelector(".hm-season footer")).not.toBeNull());
+    await userEvent.click(screen.getByRole("button", { name: "Overlay en jeu" }));
     expect(within(await nav()).getByRole("button", { name: "Overlay en jeu" })).toHaveAttribute("aria-current", "page");
   });
 });

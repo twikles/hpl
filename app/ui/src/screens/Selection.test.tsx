@@ -1,11 +1,12 @@
 import { act, cleanup, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { beforeEach, describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import App from "../App";
+import { Radar } from "../components/selection/Teams";
 import { BridgeContext } from "../bridge";
 import { sampleDetails, sampleDraft, sampleLabels, sampleSettings, sampleState, sampleStats, sampleTierlist, tierEntry } from "../fixtures";
 import type { AppState } from "../generated/AppState";
-import { fakeBridge, type FakeBridge, settingsPage } from "../testing";
+import { fakeBridge, type FakeBridge, settingsPage, openScreen, buildTab } from "../testing";
 
 function renderApp(state: AppState | null, settings = sampleSettings(), initialTab: "selection" | "settings" = "selection") {
   const bridge = fakeBridge(state, settings);
@@ -31,7 +32,7 @@ describe("Sélection", () => {
     const bridge = renderApp(sampleState());
     expect(screen.getByRole("heading", { name: "Ahri" })).toBeInTheDocument();
     expect(screen.getByText("rôle assigné : Mid")).toBeInTheDocument();
-    expect(screen.getByText("Électrocution")).toBeInTheDocument();
+    expect(screen.getAllByText("Électrocution").some((e) => !e.closest("[aria-hidden]"))).toBe(true);
     expect(screen.getByText("Compagnon de Luden")).toBeInTheDocument();
     expect(screen.queryByText("11 min")).toBeNull();
     expect(importButton()).toBeEnabled();
@@ -92,11 +93,11 @@ describe("Sélection", () => {
     expect(screen.queryByRole("button", { name: "Réessayer" })).not.toBeInTheDocument();
   });
 
-  it("clicking JGL asks for the jungle role", async () => {
+  it("clicking Jungle asks for the jungle role", async () => {
     const bridge = renderApp(sampleState());
     const roles = screen.getByRole("group", { name: "Rôle" });
-    expect(within(roles).getByRole("button", { name: "MID" })).toHaveAttribute("aria-pressed", "true");
-    await userEvent.click(within(roles).getByRole("button", { name: "JGL" }));
+    expect(within(roles).getByRole("button", { name: "Mid" })).toHaveAttribute("aria-pressed", "true");
+    await userEvent.click(within(roles).getByRole("button", { name: "Jungle" }));
     expect(bridge.setRole).toHaveBeenCalledWith("jungle");
   });
 
@@ -107,12 +108,15 @@ describe("Sélection", () => {
     expect(screen.getByText("En attente d'une sélection de champion…")).toBeInTheDocument();
   });
 
-  it("unnamed runes and items: a generic label, never « #id »", () => {
+  it("unnamed runes and items: a generic label, never « #id »", async () => {
     const labels = sampleLabels();
     delete labels.runeNames[8112];
     delete labels.itemNames[6655];
     renderApp(sampleState({ labels }));
-    expect(screen.getAllByText("Inconnu")).toHaveLength(2);
+    // La rune clé est lue puis écrite à côté de son image ; l'objet n'est que lu.
+    expect(screen.getAllByText("Inconnu").filter((e) => !e.closest("[aria-hidden]"))).toHaveLength(2);
+    await buildTab("Arbre de runes");
+    expect(screen.getByText("Inconnu")).toBeInTheDocument();
     expect(document.body).not.toHaveTextContent(/#(8112|6655)/);
   });
 
@@ -130,7 +134,7 @@ describe("Sélection", () => {
     const s = sampleState();
     s.stats = { ...s.stats!, fromPreviousPatch: true, lowData: true };
     renderApp(s);
-    expect(screen.getByText("Stats du patch précédent")).toBeInTheDocument();
+    expect(screen.getByText(/^Stats du patch précédent/)).toBeInTheDocument();
     expect(screen.getByText("Peu de données")).toBeInTheDocument();
   });
 
@@ -206,14 +210,15 @@ describe("Sélection : équipes et estimation", () => {
 
   it("estimation : winrate moyen des deux équipes, seulement avec assez de champions", async () => {
     renderDraft(inDraft());
-    const est = await screen.findByRole("region", { name: "Estimation" });
-    expect(est).toHaveTextContent(/53,0\s%/);
-    expect(est).toHaveTextContent(/49,0\s%/);
-    expect(within(est).getByRole("img", { name: /winrate moyen \(5 alliés, 5 adverses\)/ })).toBeInTheDocument();
+    const mine = (await screen.findByRole("list", { name: "Ton équipe" })).closest("section")!;
+    await vi.waitFor(() => expect(mine).toHaveTextContent(/53,0\s%/));
+    expect(screen.getByRole("list", { name: "Équipe adverse" }).closest("section")).toHaveTextContent(/49,0\s%/);
+    expect(within(mine).getByRole("img", { name: /winrate moyen \(5 alliés, 5 adverses\)/ })).toBeInTheDocument();
     cleanup();
     renderDraft(inDraft(), (b) => b.getTierlist.mockResolvedValue(sampleTierlist({ entries: [] })));
-    await screen.findByRole("list", { name: "Ton équipe" });
-    expect(screen.getByRole("region", { name: "Estimation" })).toHaveTextContent("Il faut 3 champions choisis par équipe pour comparer");
+    const team = (await screen.findByRole("list", { name: "Ton équipe" })).closest("section")!;
+    expect(team).not.toHaveTextContent("%");
+    expect(team).toHaveTextContent("Il faut 3 champions choisis par équipe pour comparer");
   });
 
   it("radar affiché avec des données suffisantes, absent sinon", async () => {
@@ -225,11 +230,13 @@ describe("Sélection : équipes et estimation", () => {
         csPerMin: 7, goldPerMin: 400, damagePerMin: 700, damageTakenPerMin: 600, visionPerMin: 1,
       });
     });
+    await buildTab("Équipes");
     expect(await screen.findByRole("img", { name: /Profil des équipes/ })).toBeInTheDocument();
     cleanup();
     renderDraft(inDraft());
     await screen.findByRole("list", { name: "Ton équipe" });
     expect(screen.queryByRole("img", { name: /Profil des équipes/ })).not.toBeInTheDocument();
+    expect(screen.queryByRole("tab", { name: "Équipes" })).not.toBeInTheDocument();
   });
 
   it("équipes visibles avant d'avoir un champion", async () => {
@@ -256,13 +263,14 @@ describe("Sélection : builds, sorts et objets", () => {
   it("chaque ligne : rune clé · premier objet, son effectif, sans « variante » ni « Recommandé »", async () => {
     renderDraft(inDraft({ stats: builds() }));
     const [first, second, third] = await rows();
-    expect(first).toHaveTextContent("Électrocution · Compagnon de Luden");
+    expect(first).toHaveAccessibleName(/^Électrocution · Compagnon de Luden/);
+    expect(first).toHaveTextContent("Électrocution");
     expect(first).toHaveTextContent(/4\s210 parties/);
-    expect(second).toHaveTextContent("Coiffe de Rabadon");
-    expect(third).toHaveTextContent("Électrocution · Coiffe de Rabadon");
+    expect(second).toHaveAccessibleName(/Coiffe de Rabadon/);
+    expect(third).toHaveAccessibleName(/^Électrocution · Coiffe de Rabadon/);
     expect(screen.queryByText(/variante|Recommandé/i)).not.toBeInTheDocument();
     // Sous 50 parties, le winrate reste neutre.
-    expect(third!.querySelector(".sx-pill")).toHaveClass("sx-pill", { exact: true });
+    expect(third!.querySelector("b")!.className).toBe("");
   });
 
   it("le premier est sélectionné ; en choisir un autre le demande au cœur sans rien importer", async () => {
@@ -277,21 +285,28 @@ describe("Sélection : builds, sorts et objets", () => {
   it("le build choisi par le cœur est celui affiché", async () => {
     renderDraft(inDraft({ stats: builds(), buildChoice: { runes: 1, core: 1 } }));
     expect((await rows())[1]).toHaveAttribute("aria-pressed", "true");
+    // À l'essentiel comme dans l'onglet des objets.
+    expect(document.querySelector(".bp-group.core")).toHaveTextContent(/Coiffe de Rabadon.*Compagnon de Luden/);
+    await buildTab("Objets");
     const order = screen.getByRole("list", { name: "Build principal" });
     expect(within(order).getAllByRole("listitem")[0]).toHaveTextContent("Coiffe de Rabadon");
   });
 
-  it("serveur sans builds : une seule ligne, celle qui sera importée", async () => {
+  it("serveur sans builds : pas de liste à une ligne, le build qui sera importé", async () => {
     renderDraft(inDraft());
-    const list = await rows();
-    expect(list).toHaveLength(1);
-    expect(list[0]).toHaveTextContent("Électrocution · Compagnon de Luden");
+    await screen.findByRole("tab", { name: "L'essentiel" });
+    expect(screen.queryByRole("list", { name: "Builds" })).not.toBeInTheDocument();
+    expect(document.querySelector(".bp-page .keyrune")).toHaveTextContent("Électrocution");
+    expect(document.querySelector(".bp-group.core")).toHaveTextContent("Compagnon de Luden");
   });
 
   it("« Importé » seulement pour ce que le dernier import a posé", async () => {
     renderDraft(inDraft({ lastImport: { atMs: Date.now(), result: { runes: "ok", spells: "ok", items: "error" } } }));
-    await screen.findByRole("list", { name: "Builds" });
-    expect(screen.getAllByText("Importé")).toHaveLength(2);
+    expect(await screen.findByText("runes ✓ · sorts ✓ · objets ✗")).toBeInTheDocument();
+    expect(screen.queryByText("Tout est importé")).not.toBeInTheDocument();
+    cleanup();
+    renderDraft(inDraft({ lastImport: { atMs: Date.now(), result: { runes: "ok", spells: "ok", items: "ok" } } }));
+    expect(await screen.findByText("Tout est importé")).toBeInTheDocument();
   });
 
   it("inverser D et F change le réglage du Flash", async () => {
@@ -307,6 +322,7 @@ describe("Sélection : builds, sorts et objets", () => {
         sampleDetails({ games: 1000, itemSlots: [[{ value: 6655, games: 600, winRate: 0.5 }], [{ value: 3157, games: 250, winRate: 0.5 }], [{ value: 3157, games: 50, winRate: 0.5 }]] }),
       ),
     );
+    await buildTab("Objets");
     const list = await screen.findByRole("list", { name: "Objets complétés" });
     const rows = within(list).getAllByRole("listitem");
     expect(rows).toHaveLength(1);
@@ -315,12 +331,10 @@ describe("Sélection : builds, sorts et objets", () => {
 });
 
 describe("Sélection : places réservées et serveur absent", () => {
-  it("l'estimation et la colonne de droite gardent leur place sans données", async () => {
+  it("sans données, les équipes restent et l'erreur prend la place du build", async () => {
     renderDraft(inDraft({ stats: null, statsError: "unreachable" }), (b) => b.getTierlist.mockResolvedValue(sampleTierlist({ entries: [] })));
-    expect(await screen.findByRole("region", { name: "Estimation" })).toHaveTextContent("Il faut 3 champions choisis par équipe pour comparer");
-    const right = screen.getByRole("region", { name: "Sorts et objets" });
-    expect(right).toHaveTextContent("Sorts");
-    expect(right).toHaveTextContent("Objets");
+    expect((await screen.findByRole("list", { name: "Ton équipe" })).closest("section")).toHaveTextContent("Il faut 3 champions choisis par équipe pour comparer");
+    expect(within(screen.getByRole("tabpanel", { name: "L'essentiel" })).getByRole("alert")).toHaveTextContent("Serveur de stats injoignable");
     expect(screen.getByText("Import indisponible sans stats")).toBeInTheDocument();
   });
 
@@ -349,22 +363,22 @@ describe("Sélection et En cours : repères hors partie", () => {
 
   it("la page champion ouverte depuis la Sélection reste dans « Sélection » et y revient", async () => {
     const bridge = renderDraft(inDraft());
-    await screen.findByRole("list", { name: "Builds" });
+    await screen.findByRole("tab", { name: "L'essentiel" });
     act(() => bridge.emit(sampleState({ lcu: "connected", phase: "idle", selection: null, stats: null, labels: null })));
     const menu = within(screen.getByRole("navigation", { name: "Navigation" }));
     await userEvent.click(menu.getByRole("button", { name: "Sélection" }));
     await userEvent.click(await screen.findByRole("button", { name: "Revoir la dernière sélection : Ahri" }));
     expect(menu.getByRole("button", { name: "Sélection" })).toHaveAttribute("aria-current", "page");
-    expect(menu.getByRole("button", { name: "Tier list & Builds" })).not.toHaveAttribute("aria-current");
+    expect(menu.getByRole("button", { name: "Tier list" })).not.toHaveAttribute("aria-current");
     await userEvent.click(await screen.findByRole("button", { name: "Retour à la sélection" }));
     expect(await screen.findByRole("button", { name: "Revoir la dernière sélection : Ahri" })).toBeInTheDocument();
   });
 
   it("hors sélection : la dernière sélection et la tier list sont à portée", async () => {
     const bridge = renderDraft(inDraft());
-    await screen.findByRole("list", { name: "Builds" });
+    await screen.findByRole("tab", { name: "L'essentiel" });
     act(() => bridge.emit(sampleState({ lcu: "connected", phase: "idle", selection: null, stats: null, labels: null })));
-    await userEvent.click(screen.getByRole("button", { name: "Sélection" }));
+    await openScreen("Sélection");
     expect(await screen.findByRole("button", { name: "Revoir la dernière sélection : Ahri" })).toBeInTheDocument();
     await userEvent.click(screen.getByRole("button", { name: "Ouvrir la tier list" }));
     expect(await screen.findByRole("main", { name: /Tier list/ })).toBeInTheDocument();
@@ -378,10 +392,10 @@ describe("Sélection : mise en page du repère", () => {
     expect(screen.getByRole("main").querySelector(".dash-top")).toBeNull();
   });
 
-  it("les trois colonnes sont là avant d'avoir un champion", async () => {
+  it("les deux équipes sont là avant d'avoir un champion", async () => {
     renderDraft(inDraft({ selection: null, stats: null, labels: null }));
-    expect(await screen.findByRole("region", { name: "Champion" })).toBeInTheDocument();
-    expect(screen.getByRole("region", { name: "Sorts et objets" })).toBeInTheDocument();
+    expect(await screen.findByRole("list", { name: "Ton équipe" })).toBeInTheDocument();
+    expect(screen.getByRole("list", { name: "Équipe adverse" })).toBeInTheDocument();
     expect(screen.getByText("Choisis un champion pour voir les runes et le build.")).toBeInTheDocument();
   });
 
@@ -391,21 +405,20 @@ describe("Sélection : mise en page du repère", () => {
     expect(screen.queryByText("En attente d'une sélection de champion…")).not.toBeInTheDocument();
   });
 
-  it("le radar garde sa grille sans données", async () => {
-    renderDraft(inDraft());
-    await screen.findByRole("list", { name: "Ton équipe" });
-    const grid = screen.getByRole("main").querySelector(".sx-middle svg");
+  it("le radar garde sa grille sans données", () => {
+    const { container } = render(<Radar teams={null} />);
+    const grid = container.querySelector("svg");
     expect(grid).toHaveAttribute("aria-hidden", "true");
     expect(grid!.querySelectorAll("polygon.grid")).toHaveLength(3);
     expect(grid!.querySelectorAll("text")).toHaveLength(5);
   });
 
-  it("le menu a un groupe « En jeu » pendant la sélection, et seulement là", async () => {
+  it("la pastille « en cours » est sur l'onglet Sélection, et seulement pendant la sélection", async () => {
     const bridge = renderDraft(inDraft());
-    const group = await screen.findByRole("group", { name: "En jeu" });
-    expect(within(group).getByRole("button", { name: "Sélection" })).toBeInTheDocument();
+    const nav = within(screen.getByRole("navigation", { name: "Navigation" }));
+    expect(within(await nav.findByRole("button", { name: /^Sélection/ })).getByRole("img", { name: "Sélection en cours" })).toBeInTheDocument();
     act(() => bridge.emit(sampleState({ lcu: "connected", phase: "idle", selection: null, stats: null })));
-    expect(screen.queryByRole("group", { name: "En jeu" })).not.toBeInTheDocument();
-    expect(within(screen.getByRole("group", { name: "Partie" })).getByRole("button", { name: "Sélection" })).toBeInTheDocument();
+    expect(screen.queryByRole("img", { name: "Sélection en cours" })).not.toBeInTheDocument();
+    expect(nav.getByRole("button", { name: "Sélection" })).toBeInTheDocument();
   });
 });

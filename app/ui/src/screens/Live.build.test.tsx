@@ -8,7 +8,7 @@ import type { ChampionStats } from "../generated/ChampionStats";
 import type { LiveGame } from "../generated/LiveGame";
 import type { MatchupsResponse } from "../generated/MatchupsResponse";
 import type { Role } from "../generated/Role";
-import { fakeBridge, type FakeBridge } from "../testing";
+import { fakeBridge, type FakeBridge, openScreen } from "../testing";
 import { REFRESH_MS } from "./Live";
 
 const ROLES: Role[] = ["top", "jungle", "mid", "adc", "support"];
@@ -81,7 +81,7 @@ async function open(bridge: FakeBridge) {
       <App />
     </BridgeContext.Provider>,
   );
-  await userEvent.click(await screen.findByRole("button", { name: "En cours" }));
+  await openScreen("En cours");
 }
 const builds = () => screen.findByRole("region", { name: "Builds" });
 const group = (name: string) => within(screen.getByRole("region", { name: "Builds" })).getByRole("group", { name });

@@ -4,7 +4,7 @@ import App from "../App";
 import { BridgeContext } from "../bridge";
 import { sampleState } from "../fixtures";
 import { TABS } from "../tabs";
-import { fakeBridge } from "../testing";
+import { fakeBridge, navItem } from "../testing";
 import Icon from "./Icon";
 import RoleIcon from "./tierlist/RoleIcon";
 
@@ -20,14 +20,14 @@ function expectIcon(box: Element | null) {
 }
 
 /** Une icône de menu ou de titre : silhouette pleine, couleur du texte, sans contour. */
-function expectSolid(box: Element | null) {
+function expectSolid(box: Element | null, text = /^$/) {
   const svg = box?.querySelector("svg");
   expect(svg).toHaveAttribute("viewBox", "2 2 20 20");
   expect(svg).toHaveAttribute("fill", "currentColor");
   expect(svg).toHaveAttribute("stroke", "none");
   expect(svg).toHaveAttribute("aria-hidden", "true");
   expect(svg?.querySelector("path, circle, rect")).not.toBeNull();
-  expect(box?.textContent).toBe("");
+  expect(box?.textContent).toMatch(text);
 }
 
 describe("icônes", () => {
@@ -38,13 +38,13 @@ describe("icônes", () => {
         <App initialTab="tierlist" />
       </BridgeContext.Provider>,
     );
-    await screen.findByRole("button", { name: "Historique" });
-    const items = container.querySelectorAll(".nav-item");
-    expect(items).toHaveLength(TABS.filter((d) => !("hidden" in d)).length);
-    items.forEach((item) => expectSolid(item.querySelector(".nav-icon")));
+    await navItem("Classements");
+    // Les écrans hors de la barre sont dans « Plus », chacun avec son dessin.
+    const items = [...container.querySelectorAll(".kn-menu button")];
+    expect(items.length + container.querySelectorAll("nav > .kn-tab").length).toBeGreaterThanOrEqual(TABS.filter((d) => !("hidden" in d)).length);
+    items.forEach((item) => expectSolid(item, /\S/));
     for (const name of ["Écran précédent", "Écran suivant", "Recharger l'écran"]) expectIcon(screen.getByRole("button", { name }));
-    expectIcon(container.querySelector(".nav-toggle"));
-    expectSolid(container.querySelector(".dash-house"));
+    expect(container.querySelector(".kn-more > button svg")).toHaveAttribute("aria-hidden", "true");
   });
 
   it("chaque onglet et chaque voie a son dessin", () => {

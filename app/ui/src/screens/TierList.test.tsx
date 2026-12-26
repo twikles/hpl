@@ -5,7 +5,7 @@ import App from "../App";
 import { BridgeContext } from "../bridge";
 import type { TierListResponse } from "../generated/TierListResponse";
 import { sampleDuo, sampleState, sampleTierlist } from "../fixtures";
-import { fakeBridge, type FakeBridge, choose } from "../testing";
+import { fakeBridge, type FakeBridge, choose, withTierTable } from "../testing";
 
 const mk = () => fakeBridge(sampleState({ lcu: "connected", phase: "idle", selection: null, stats: null }));
 
@@ -24,6 +24,8 @@ const names = (table: HTMLElement) =>
     .getAllByRole("row")
     .slice(1)
     .map((r) => within(r).getAllByRole("rowheader")[0]!.textContent ?? "");
+
+withTierTable();
 
 describe("Tier list", () => {
   it("demande toutes les voies une fois et affiche voie + % de jeu sur la voie", async () => {
@@ -247,10 +249,10 @@ describe("tier list : uniquement ce que montre la référence", () => {
     expect(deltas.map((e) => e.className)).toEqual(["tl-delta up", "tl-delta", "tl-delta down"]);
   });
 
-  it("filtres séparés en groupes : voies, rang et patch, hors-méta, recherche", async () => {
+  it("filtres en groupes : voies, rang et patch, hors-méta, recherche", async () => {
     await open(mk());
     const bar = screen.getByRole("region", { name: "Filtres de la tier list" });
-    expect([...bar.children].map((e) => e.className)).toEqual(["tl-roles", "tl-sep", "tl-select", "tl-select short", "tl-sep", "tl-switch", "tl-search"]);
+    expect([...bar.children].map((e) => e.className)).toEqual(["pills icons", "tl-select", "tl-select short", "tl-switch", "tl-search"]);
   });
 });
 

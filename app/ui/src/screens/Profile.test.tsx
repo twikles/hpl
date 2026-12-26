@@ -5,7 +5,7 @@ import App from "../App";
 import { BridgeContext } from "../bridge";
 import LpChart from "../components/profile/LpChart";
 import { sampleHistory, sampleLp, sampleProfile, sampleState, withScores } from "../fixtures";
-import { fakeBridge, sampleAccount } from "../testing";
+import { fakeBridge, sampleAccount, openScreen, openMyProfile } from "../testing";
 
 function renderApp(bridge = fakeBridge(sampleState({ phase: "idle" })), initialTab: "home" | "profile" = "home") {
   render(
@@ -26,7 +26,7 @@ async function openPlayer(bridge = fakeBridge(sampleState({ phase: "idle" }))) {
   // La page de recherche, sans joueur choisi (on y revient en changeant de compte).
   renderApp(bridge, "profile");
   // La carte du compte a lu mon rang : la suite ne vise que le joueur saisi.
-  await screen.findByRole("button", { name: /^Ouvrir le profil de/ });
+  await screen.findByRole("button", { name: /Lavande.*64 LP/, expanded: false });
   return bridge;
 }
 
@@ -35,12 +35,12 @@ describe("Accueil : mon profil", () => {
     const bridge = renderApp();
     expect(await screen.findByRole("heading", { name: /Lavande/ })).toBeInTheDocument();
     expect(bridge.getProfile).toHaveBeenCalledWith("Lavande", "EUW");
-    expect(screen.getByText("Niveau 312 · Client League")).toBeInTheDocument();
+    expect(screen.getByText(/Niveau 312 · Client League/)).toBeInTheDocument();
     const solo = screen.getByRole("region", { name: "Solo/duo" });
     expect(within(solo).getByText("Émeraude II")).toBeInTheDocument();
     expect(solo).toHaveTextContent("64 LP");
-    expect(solo).toHaveTextContent("58 V - 49 D");
-    expect(await screen.findByRole("region", { name: "Performance par champion" })).toHaveTextContent("Ahri");
+    expect(solo).toHaveTextContent("58 V 49 D");
+    expect(await screen.findByRole("list", { name: "Performance par champion" })).toHaveTextContent("Ahri");
   });
 
   it("shows skeletons while loading", async () => {
@@ -64,7 +64,7 @@ describe("Accueil : mon profil", () => {
       active: { gameName: "Lavande", tagLine: "EUW" },
     });
     renderApp(bridge);
-    expect(await screen.findByText("Niveau 312 · Mon Riot ID")).toBeInTheDocument();
+    expect(await screen.findByText(/Niveau 312 · Mon Riot ID/)).toBeInTheDocument();
   });
 
   it("without any account, points to the client or the account list", async () => {
@@ -80,7 +80,7 @@ describe("Accueil : mon profil", () => {
   it("the Player screen shows the full profile of a searched player", async () => {
     const bridge = renderApp();
     await screen.findByRole("heading", { name: /Lavande/ });
-    await userEvent.click(await screen.findByRole("button", { name: /^Ouvrir le profil de/ }));
+    await openMyProfile();
     await searchPlayer("Mira Belle#0042");
     expect(await screen.findByRole("heading", { name: /Mira Belle/ })).toBeInTheDocument();
     for (const name of ["Solo/duo", "Flexible", "Courbe de LP"]) {
@@ -124,7 +124,7 @@ describe("Joueur : recherche", () => {
     expect(screen.getByText(/Profil d'un ami/)).toBeInTheDocument();
     await userEvent.click(screen.getByRole("button", { name: "← Mon profil" }));
     expect(await screen.findByRole("heading", { name: /Lavande/ })).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Tableau de bord", current: "page" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Accueil", current: "page" })).toBeInTheDocument();
   });
 
   it("an unknown friend shows a French error and can be retried", async () => {
@@ -140,7 +140,7 @@ describe("Joueur : recherche", () => {
     await openPlayer();
     await searchPlayer("Mira Belle#0042");
     await screen.findByRole("heading", { name: /Mira Belle/ });
-    await userEvent.click(screen.getByRole("button", { name: "Tableau de bord" }));
+    await openScreen("Accueil");
     expect(await screen.findByRole("heading", { name: /Lavande/ })).toBeInTheDocument();
   });
 });
@@ -172,7 +172,7 @@ describe("profil d'un joueur : disposition", () => {
 
   it("carte avec indicateurs, historique, records, joué avec et voies", async () => {
     await open();
-    expect(await screen.findByRole("list", { name: "Statistiques récentes" })).toBeInTheDocument();
+    expect(await within(await screen.findByRole("region", { name: "Joueur" })).findByText("KDA")).toBeInTheDocument();
     const games = screen.getByRole("list", { name: "Parties" });
     expect(within(games).getAllByRole("listitem").length).toBe(20);
     for (const name of ["Records", "Joué avec", "Performance par champion", "Courbe de LP"]) {
@@ -230,10 +230,12 @@ describe("Joueur : bannière haute et lignes de parties", () => {
     const rows = within(list).getAllByRole("listitem");
     expect(rows.length).toBeGreaterThan(0);
     for (const row of rows) {
-      expect(row.querySelector(".pmatch-time")?.textContent).toMatch(/^\d+:\d{2}$/);
-      expect(row.querySelector(".pmatch-ratio")?.textContent).toMatch(/(KDA|Parfait)/);
+      const pace = row.querySelector<HTMLElement>(".mt-kda")!;
+      expect(pace.querySelector("small")?.textContent).toMatch(/(KDA|Parfait)/);
+      // La durée et les CS sont lus, et montrés au survol.
+      expect(pace.querySelector(".sr-only:last-child")!.textContent!.trim()).toBe(pace.dataset.tip);
       // Partie annulée : pas de rythme à la minute.
-      expect(row.querySelector(".pmatch-cs")?.textContent).toMatch(row.querySelector(".pmatch.remake") ? /^\d+ CS$/ : /\d+ CS.*\/min/);
+      expect(pace.dataset.tip).toMatch(row.querySelector(".mt.remake") ? /^\d+:\d{2} · \d+ CS$/ : /^\d+:\d{2} · \d+ CS · .*\/min$/);
     }
     // La distinction de la note est la même que dans l'Historique.
     expect(within(list).getAllByText("MVP").length).toBeGreaterThan(0);
@@ -250,18 +252,17 @@ describe("Profil : libellé des écarts", () => {
     return bridge;
   };
 
-  it("masque « vs sa moyenne » quand aucune tuile n'a d'écart", async () => {
+  it("ne parle pas de moyenne quand aucune mesure n'a d'écart", async () => {
     await openPlayer(few(6));
     await searchPlayer("Mira#EUW");
-    await screen.findByRole("list", { name: "Statistiques récentes" });
-    expect(screen.queryByLabelText("vs sa moyenne")).toBeNull();
+    await within(await screen.findByRole("region", { name: "Joueur" })).findByText("KDA");
+    expect(screen.queryByText(/vs ta moyenne/)).toBeNull();
   });
 
   it("le montre dès qu'un écart est affiché", async () => {
     await openPlayer(few(27));
     await searchPlayer("Mira#EUW");
-    await screen.findByRole("list", { name: "Statistiques récentes" });
-    expect(await screen.findByLabelText("vs sa moyenne")).toBeInTheDocument();
+    expect((await screen.findAllByText(/vs ta moyenne/)).length).toBeGreaterThan(0);
   });
 });
 

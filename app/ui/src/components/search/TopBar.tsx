@@ -77,9 +77,9 @@ export default function TopBar({ canBack, canForward, onBack, onForward, onReloa
           </button>
         ))}
       </div>
-      <button type="button" className="topbar-search" aria-haspopup="dialog" aria-keyshortcuts="Control+K" onClick={show}>
+      <button type="button" className="topbar-search" aria-haspopup="dialog" aria-label={t("palette.open")} aria-keyshortcuts="Control+K" onClick={show}>
         <Icon name="search" size={15} />
-        <span className="topbar-placeholder">{t("palette.open")}</span>
+        <span className="topbar-placeholder">{t("scene.search")}</span>
         <kbd aria-hidden="true">{t("palette.shortcut")}</kbd>
       </button>
       {dialog.shown && (

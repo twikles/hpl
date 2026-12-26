@@ -33,6 +33,8 @@ import { t } from "../i18n";
 import { championImage, championName, profileErrorText } from "../profile-format";
 import { isTransient, useRetry } from "../retry";
 import type { TabProps } from "../tabs";
+import { centeredOf } from "../components/home/dash/dash-data";
+import { useScene } from "../scene/store";
 import Pic from "../components/Pic";
 
 type Load = { status: "loading" } | { status: "failed"; err: unknown } | { status: "ready"; data: TierListResponse; key: string };
@@ -76,6 +78,8 @@ function useAnswer<T>(run: (() => Promise<T>) | null, deps: readonly unknown[], 
 /** Page d'un champion : identité, filtres, chiffres, build, duels, courbes et tableaux. */
 export default function Champion({ state, catalog, championId, championRole, onNavigate, onChampion, onSearch, onOtps, fromSelection }: TabProps) {
   const bridge = useBridge();
+  // La fiche prend la teinte et l'image du champion ouvert.
+  useScene(championId === null ? null : centeredOf(catalog, championId, ""), "wide");
   const [load, setLoad] = useState<Load>({ status: "loading" });
   const [picked, setPicked] = useState<{ champion: number; role: Role } | null>(null);
   const [bracket, setBracket] = useState<Bracket | null>(null);

@@ -8,6 +8,7 @@ import type { ChampionStats } from "../../generated/ChampionStats";
 import type { FlashKey } from "../../generated/FlashKey";
 import { t } from "../../i18n";
 import { ItemIcon } from "../champion/Icons";
+import { extraItems } from "../../scene/extras";
 import GameIcon from "../GameIcon";
 import { Imported } from "./Runes";
 
@@ -41,14 +42,7 @@ const Loadout = forwardRef<HTMLElement, Props>(function Loadout({ state, stats, 
   const flash = spells.indexOf(FLASH);
   if (flash >= 0 && flashKey && flash !== (flashKey === "D" ? 0 : 1)) spells.reverse();
 
-  // Fréquence de chaque objet acheté ; les listes par emplacement, tronquées, ne
-  // servent qu'avec un serveur qui ne donne pas le compte complet.
-  const all = details?.completedItems ?? [];
-  const seen = new Map<number, number>();
-  for (const r of all.length > 0 ? all : (details?.itemSlots.flat() ?? [])) seen.set(r.value, (seen.get(r.value) ?? 0) + r.games);
-  const share = (id: number) => (details && details.games > 0 && seen.has(id) ? pct(seen.get(id)! / details.games) : null);
-  const taken = new Set([...(stats?.coreItems.value ?? []), stats?.boots?.value ?? 0]);
-  const situational = [...seen].filter(([id]) => !taken.has(id)).sort((a, b) => b[1] - a[1]).slice(0, COMPLETED + SITUATIONAL);
+  const situational = extraItems(stats, details).slice(0, COMPLETED + SITUATIONAL);
   const completed = situational.slice(0, COMPLETED);
   const others = situational.slice(COMPLETED);
 
@@ -119,8 +113,8 @@ const Loadout = forwardRef<HTMLElement, Props>(function Loadout({ state, stats, 
             <Fragment key={key}>
               <h4>{t(key)}</h4>
               <ul className={grid ? "sx-items grid" : "sx-items"} aria-label={t(key)}>
-                {items.map(([id]) => (
-                  <li key={id}>{cell(id, share(id))}</li>
+                {items.map(({ id, share }) => (
+                  <li key={id}>{cell(id, share === null ? null : pct(share))}</li>
                 ))}
               </ul>
             </Fragment>

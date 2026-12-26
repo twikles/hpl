@@ -6,10 +6,12 @@ import GameIcon from "./components/GameIcon";
 import { sampleLabels, sampleState } from "./fixtures";
 import { splashUrl } from "./format";
 import type { AppState } from "./generated/AppState";
-import { fakeBridge } from "./testing";
+import { fakeBridge, buildTab } from "./testing";
 
 function renderApp(state: AppState) {
   const bridge = fakeBridge(state);
+  // Sans catalogue : seules les images des libellés comptent.
+  bridge.getCatalog.mockRejectedValue("unreachable");
   const r = render(
     <BridgeContext.Provider value={bridge}>
       <App initialTab="selection" />
@@ -36,20 +38,23 @@ describe("icônes Data Dragon", () => {
     expect(screen.getByText("AD")).toBeInTheDocument();
   });
 
-  it("shows rune, item and spell icons from the labels, initials without them", () => {
+  it("shows rune, item and spell icons from the labels, initials without them", async () => {
     const { container, unmount } = renderApp(sampleState());
-    const runes = screen.getByRole("region", { name: "Runes" });
+    const runes = document.querySelector<HTMLElement>(".bp-page")!;
     expect(runes.querySelector(`img[src="${sampleLabels().runeIcons[8112]}"]`)).not.toBeNull();
-    const build = screen.getByRole("region", { name: "Sorts et objets" });
+    const build = document.querySelector<HTMLElement>(".bp-buy")!;
     expect(build.querySelector(`img[src="${sampleLabels().itemIcons[6655]}"]`)).not.toBeNull();
     expect(build.querySelector(`img[src="${sampleLabels().spellIcons[4]}"]`)).not.toBeNull();
-    expect(container.querySelector(".backdrop img")).toHaveAttribute("src", sampleLabels().championSplash);
+    // L'illustration du champion est la scène, derrière toute la fenêtre.
+    expect(container.querySelector(".scene img")).toHaveAttribute("src", sampleLabels().championSplash.replace("/splash/", "/centered/"));
     unmount();
 
     const labels = { ...sampleLabels(), runeIcons: {}, itemIcons: {}, spellIcons: {} };
     renderApp(sampleState({ labels }));
+    await buildTab("Objets");
     const build2 = screen.getByRole("region", { name: "Sorts et objets" });
     expect(within(build2).getByText("AD")).toBeInTheDocument(); // Anneau de Doran
+    await buildTab("Arbre de runes");
     // Sans image : une pastille par rune, le nom reste lu.
     expect(screen.getByRole("region", { name: "Runes" }).querySelectorAll(".sx-tree .sx-rune.on .sx-dot").length).toBe(6);
   });

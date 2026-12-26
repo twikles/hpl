@@ -24,7 +24,7 @@ describe("Accueil", () => {
     expect(await screen.findByRole("main", { name: "Tableau de bord" })).toBeInTheDocument();
     expect(await screen.findByRole("heading", { name: /Lavande/ })).toBeInTheDocument();
     expect(await screen.findByRole("list", { name: "Dernières parties" })).toBeInTheDocument();
-    expect(screen.getByRole("list", { name: "Dernières parties" }).children).toHaveLength(6);
+    expect(screen.getByRole("list", { name: "Dernières parties" }).children).toHaveLength(8);
     expect(screen.queryByRole("button", { name: "Patch et rotation" })).toBeNull();
     // Rien ne demande plus la méta ni la rotation pour l'Accueil.
     expect(bridge.getHome).not.toHaveBeenCalled();

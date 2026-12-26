@@ -1,10 +1,9 @@
-import { act, render, screen, within } from "@testing-library/react";
-import userEvent from "@testing-library/user-event";
+import { act, render, screen } from "@testing-library/react";
 import { beforeEach, describe, expect, it } from "vitest";
 import App from "./App";
 import { BridgeContext } from "./bridge";
 import { sampleMastery, sampleProfile, sampleState } from "./fixtures";
-import { fakeBridge, type FakeBridge } from "./testing";
+import { fakeBridge, type FakeBridge, openMyProfile } from "./testing";
 
 beforeEach(() => localStorage.clear());
 
@@ -19,7 +18,7 @@ const show = async (b: FakeBridge) => {
       <App />
     </BridgeContext.Provider>,
   );
-  const box = await screen.findByRole("region", { name: "Performance par champion" });
+  const box = await screen.findByRole("list", { name: "Performance par champion" });
   await act(() => new Promise<void>((r) => setTimeout(r, 100)));
   return box;
 };
@@ -42,7 +41,7 @@ describe("maîtrise sur le profil", () => {
 describe("fraîcheur du profil", () => {
   const openProfile = async (b: FakeBridge) => {
     await show(b);
-    await userEvent.click(await within(screen.getByRole("navigation", { name: "Navigation" })).findByRole("button", { name: /^Ouvrir le profil de/ }));
+    await openMyProfile();
     return screen.findByRole("region", { name: "Joueur" });
   };
 

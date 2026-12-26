@@ -1,5 +1,4 @@
 import { useActiveAccount } from "../account";
-import { OverlaysTile } from "../components/home/dash/DashTiles";
 import MeSection from "../components/home/MeSection";
 import { t } from "../i18n";
 import type { TabProps } from "../tabs";
@@ -8,19 +7,21 @@ import type { TabProps } from "../tabs";
 export default function Home({ player, catalog, onSettings, onNavigate, onSearch, onMatch }: TabProps) {
   const account = useActiveAccount();
   return (
-    <main className="dashboard" aria-label={t("tab.home")}>
-      <div className="dash-view">
+    <main className="hm" aria-label={t("tab.home")}>
         <MeSection
           player={player}
           active={account}
           catalog={catalog}
-          meta={<OverlaysTile onOpen={() => onSettings("overlay")} />}
+          meta={
+            <button type="button" className="kb" onClick={() => onSettings("overlay")}>
+              {t("dash.overlays")}
+            </button>
+          }
           onSettings={onSettings}
           onNavigate={onNavigate}
           onSearch={onSearch}
           onMatch={onMatch}
         />
-      </div>
     </main>
   );
 }

@@ -6,7 +6,7 @@ import App from "./App";
 import { BridgeContext } from "./bridge";
 import { sampleState } from "./fixtures";
 import { t } from "./i18n";
-import { fakeBridge } from "./testing";
+import { fakeBridge, openScreen } from "./testing";
 
 beforeEach(() => {
   localStorage.clear();
@@ -19,12 +19,16 @@ async function open(tab: string) {
       <App />
     </BridgeContext.Provider>,
   );
-  await userEvent.click(await screen.findByRole("button", { name: tab }));
+  // Les Réglages sont derrière la roue, à droite.
+  if (tab === t("tab.settings")) await userEvent.click(await screen.findByRole("button", { name: tab }));
+  else await openScreen(tab);
 }
 
 describe("écrans sans texte de trop", () => {
-  it.each([t("tab.home"), t("tab.tierlist"), t("tab.history"), t("tab.settings")])("%s : aucun sous-titre sous le titre", async (tab) => {
+  it.each([t("scene.home"), t("scene.tierlist"), t("tab.history"), t("tab.settings")])("%s : aucun sous-titre sous le titre", async (tab) => {
     await open(tab);
+    const title = await screen.findByRole("heading", { level: 1 });
+    expect(title.nextElementSibling?.matches("p:not(.hm-tag)") ?? false).toBe(false);
     expect(document.querySelector(".dash-top > p")).toBeNull();
   });
 

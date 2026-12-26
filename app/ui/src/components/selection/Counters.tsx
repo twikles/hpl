@@ -14,6 +14,8 @@ import type { TierEntry } from "../../generated/TierEntry";
 import { t, type TKey } from "../../i18n";
 import { championImage, championName } from "../../profile-format";
 import { isTransient, useRetry } from "../../retry";
+import Art from "../home/dash/Art";
+import { centeredOf } from "../home/dash/dash-data";
 import GameIcon from "../GameIcon";
 import ChampionCard from "./ChampionCard";
 import { entryOf } from "./estimate";
@@ -153,10 +155,26 @@ export default function Counters({ draft, catalog, entries, loading, failed: lis
     else if (!current) body = <span className="skel block" role="status" aria-label={t("common.loading")} />;
     else if (current.err !== undefined) body = note(errorText(current.err), current.err !== "not_found");
     else
-      body = note(
-        duel
-          ? t("counters.locked", { mine: name(mine), theirs: name(opponent), winRate: pct(duel.winRate), games: count(duel.games), step: t(STEPS[duel.step]) })
-          : t("counters.lockedNone", { mine: name(mine), theirs: name(opponent) }),
+      body = duel ? (
+        <div className="versus-art">
+          <Art src={centeredOf(catalog, mine, "")} />
+          <Art src={centeredOf(catalog, opponent, "")} />
+          <p role="status">
+            <span className="sr-only">
+              {t("counters.locked", { mine: name(mine), theirs: name(opponent), winRate: pct(duel.winRate), games: count(duel.games), step: t(STEPS[duel.step]) })}
+            </span>
+            <strong className={toned(duel.games) && Math.abs(duel.winRate - 0.5) >= 0.01 ? (duel.winRate > 0.5 ? "up" : "down") : undefined} aria-hidden="true">
+              {pct(duel.winRate)}
+            </strong>
+            <small aria-hidden="true">
+              {t("champpage.games", { n: count(duel.games) })} · {t(STEPS[duel.step])}
+            </small>
+          </p>
+          <b aria-hidden="true">{name(mine)}</b>
+          <b aria-hidden="true">{name(opponent)}</b>
+        </div>
+      ) : (
+        note(t("counters.lockedNone", { mine: name(mine), theirs: name(opponent) }))
       );
   } else if (opponent === null) {
     // « Ton choix » classe déjà tous les champions : rien à répéter ici.

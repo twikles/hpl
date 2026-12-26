@@ -7,13 +7,16 @@ import { BridgeContext } from "./bridge";
 import BuildSection from "./components/champion/BuildSection";
 import Loadout from "./components/selection/Loadout";
 import { sampleCatalog, sampleDraft, sampleKit, sampleSettings, sampleState, sampleStats } from "./fixtures";
-import { fakeBridge } from "./testing";
+import { fakeBridge, buildTab } from "./testing";
 
 const catalog = sampleCatalog();
+/** Deux builds : la liste ne se montre qu'à partir de là. */
 const few = () => {
   const stats = sampleStats();
   stats.coreItems = { ...stats.coreItems, games: 20 };
   stats.runes = { ...stats.runes, games: 20 };
+  stats.coreBaseline = 0.4;
+  stats.builds = [0.7, 0.2].map((winRate) => ({ runes: stats.runes.value, core: stats.coreItems.value, games: 20, winRate }));
   return stats;
 };
 
@@ -26,15 +29,15 @@ async function selection(state = sampleState({ draft: sampleDraft() })) {
       <App initialTab="selection" />
     </BridgeContext.Provider>,
   );
-  await screen.findByText("Fragments");
+  await screen.findByRole("tablist", { name: "Détails du build" });
 }
 
 describe("winrates neutres sous 50 parties", () => {
   it("la pastille d'un build de la sélection n'est ni verte ni rouge", async () => {
     await selection(sampleState({ draft: sampleDraft(), stats: few() }));
-    const pill = document.querySelector(".sx-pill")!;
-    expect(pill).not.toHaveClass("up");
-    expect(pill).not.toHaveClass("down");
+    const pills = document.querySelectorAll(".bp-builds b");
+    expect(pills).toHaveLength(2);
+    for (const pill of pills) expect(pill.className).toBe("");
   });
 
   it("celle de la page champion non plus", () => {
@@ -48,6 +51,7 @@ describe("winrates neutres sous 50 parties", () => {
 describe("sélection, runes et compétences", () => {
   it("arbres et icônes de sorts là aussi", async () => {
     await selection();
+    await buildTab("Arbre de runes");
     expect(document.querySelectorAll(".sx-tree .tree-row")).toHaveLength(2);
     expect(await screen.findByText("Fragments")).toBeInTheDocument();
     await vi.waitFor(() => expect(document.querySelectorAll(".sx-levels > div > span:first-child img")).toHaveLength(4));

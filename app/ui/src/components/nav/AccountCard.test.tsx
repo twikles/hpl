@@ -1,5 +1,5 @@
 import { act, render, screen, waitFor, within } from "@testing-library/react";
-import { settingsPage } from "../../testing";
+import { settingsPage, openScreen, openMyProfile } from "../../testing";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it } from "vitest";
 import App from "../../App";
@@ -30,9 +30,7 @@ const card = () => screen.findByRole("button", { name: /Lavande|Pivoine|Aucun co
 
 beforeEach(() => localStorage.clear());
 
-/** Le profil s'ouvre par le rappel du compte, sous « Tableau de bord ». */
-const openProfile = async () =>
-  userEvent.click(await within(screen.getByRole("navigation", { name: "Navigation" })).findByRole("button", { name: /^Ouvrir le profil de/ }));
+const openProfile = openMyProfile;
 
 describe("carte du compte", () => {
   it("montre le niveau, le Riot ID et le rang solo du compte actif", async () => {
@@ -42,15 +40,15 @@ describe("carte du compte", () => {
     expect(await within(c).findByText(/Émeraude II · 64 LP/)).toBeInTheDocument();
   });
 
-  it("ancre la liste sur la carte, au-dessus d'elle, hors du menu", async () => {
+  it("ancre la liste sur la carte, sous elle, sans sortir de la fenêtre", async () => {
     setup();
     const toggle = await card();
-    toggle.getBoundingClientRect = () => ({ left: 12, top: 640, right: 150, bottom: 700, width: 138, height: 60, x: 12, y: 640, toJSON: () => ({}) });
+    toggle.getBoundingClientRect = () => ({ left: 700, top: 10, right: 900, bottom: 58, width: 200, height: 48, x: 700, y: 10, toJSON: () => ({}) });
     await userEvent.click(toggle);
     const list = screen.getByRole("dialog", { name: "Comptes liés" });
-    expect(list.style.left).toBe("12px");
-    expect(list.style.bottom).toBe(`${window.innerHeight - 640 + 8}px`);
-    expect(list.style.maxHeight).toBe("624px");
+    expect(list.style.right).toBe(`${window.innerWidth - 900}px`);
+    expect(list.style.top).toBe("66px");
+    expect(list.style.maxHeight).toBe(`${window.innerHeight - 58 - 16}px`);
   });
 
   it("la liste signale le compte du client, bascule, et les écrans reçoivent le nouveau puuid", async () => {
@@ -61,7 +59,7 @@ describe("carte du compte", () => {
     await userEvent.click(within(list).getByRole("button", { name: "Pivoine#EUW" }));
     expect(bridge.setActiveAccount).toHaveBeenCalledWith("Pivoine", "EUW");
     expect(bridge.getProfile).toHaveBeenLastCalledWith("Pivoine", "EUW");
-    await userEvent.click(screen.getByRole("button", { name: "Historique" }));
+    await openScreen("Historique");
     expect(bridge.getHistory).toHaveBeenLastCalledWith("puuid-Pivoine", 0, null);
   });
 

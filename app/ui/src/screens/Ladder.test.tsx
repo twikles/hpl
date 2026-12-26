@@ -5,7 +5,7 @@ import App from "../App";
 import { BridgeContext } from "../bridge";
 import { ladderEntry, sampleLadder, sampleState } from "../fixtures";
 import type { LadderResponse } from "../generated/LadderResponse";
-import { fakeBridge, type FakeBridge } from "../testing";
+import { fakeBridge, type FakeBridge, openScreen } from "../testing";
 
 const mk = () => fakeBridge(sampleState({ lcu: "connected", phase: "idle", selection: null, stats: null }));
 
@@ -15,7 +15,7 @@ async function open(bridge: FakeBridge) {
       <App />
     </BridgeContext.Provider>,
   );
-  await userEvent.click(await screen.findByRole("button", { name: /Classements/ }));
+  await openScreen("Classements");
 }
 
 const long = (over: Partial<LadderResponse> = {}) =>

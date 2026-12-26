@@ -1,10 +1,10 @@
-import { fireEvent, render, screen, within } from "@testing-library/react";
-import { settingsPage } from "../../../testing";
+import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { settingsPage, openMyProfile } from "../../../testing";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import App from "../../../App";
 import { BridgeContext } from "../../../bridge";
-import { ME_PUUID, sampleHistory, sampleLiveGame, sampleState } from "../../../fixtures";
+import { ME_PUUID, sampleCatalog, sampleHistory, sampleLiveGame, sampleState } from "../../../fixtures";
 import type { HistoryPage } from "../../../generated/HistoryPage";
 import type { SeasonImport } from "../../../generated/SeasonImport";
 import { fakeBridge, sampleAccount, type FakeBridge } from "../../../testing";
@@ -38,34 +38,34 @@ const scored = (page: HistoryPage): HistoryPage => ({
     ],
   })),
 });
-const tiles = () => screen.findByRole("list", { name: "Statistiques récentes" });
+/** Les quatre chiffres posés sur l'image, sous mon rang. */
+const tiles = async () => (await within(await screen.findByRole("region", { name: "Joueur" })).findByText("KDA")).closest("dl")!;
 const games = () => screen.findByRole("list", { name: "Dernières parties" });
 
-/** Le profil s'ouvre par le rappel du compte, sous « Tableau de bord ». */
-const openProfile = async () =>
-  userEvent.click(await within(screen.getByRole("navigation", { name: "Navigation" })).findByRole("button", { name: /^Ouvrir le profil de/ }));
+const openProfile = openMyProfile;
 
 describe("tableau de bord", () => {
-  it("montre titre, files, huit tuiles, six parties, champions et rôles", async () => {
+  it("montre titre, files, huit mesures, huit parties, champions et rôles", async () => {
     const b = idle();
     b.getHistory.mockImplementation((puuid, start) => Promise.resolve(scored(sampleHistory(start, puuid))));
     show(b);
     expect(screen.getByRole("heading", { level: 1, name: "Tableau de bord" })).toBeInTheDocument();
     const list = await tiles();
-    expect(within(list).getAllByRole("listitem")).toHaveLength(8);
+    // Quatre sous mon rang, quatre dans la saison.
+    expect(list.querySelectorAll("dt")).toHaveLength(4);
+    expect(document.querySelectorAll(".hm .figures dt")).toHaveLength(8);
     expect(within(list).getByText("Score HPL")).toBeInTheDocument();
-    expect((await screen.findAllByText("27 dernières parties"))[0]).toHaveClass("dash-count");
+    expect(await screen.findByRole("heading", { name: /^Dernières parties\s?: 27 dernières parties$/ })).toBeInTheDocument();
     const files = screen.getByRole("group", { name: "File" });
     expect(within(files).getByRole("button", { name: "Tout" })).toHaveAttribute("aria-pressed", "true");
-    expect(within(await games()).getAllByRole("button")).toHaveLength(6);
-    expect(within(await games()).getAllByText("Note 70 sur 100")).toHaveLength(6);
-    expect(screen.getByRole("region", { name: "Performance par champion" })).toBeInTheDocument();
-    expect(within(screen.getByRole("region", { name: "Résultats par rôle" })).getAllByRole("listitem")).toHaveLength(5);
-    expect(screen.getByRole("region", { name: "Point fort" })).toHaveTextContent("Vision");
-    expect(screen.getByRole("region", { name: "Point fort" })).toHaveTextContent("88");
+    expect(within(await games()).getAllByRole("button")).toHaveLength(8);
+    expect(within(await games()).getAllByText("Note 70 sur 100")).toHaveLength(8);
+    expect(screen.getByRole("list", { name: "Performance par champion" })).toBeInTheDocument();
+    expect(within(screen.getByRole("list", { name: "Résultats par rôle" })).getAllByRole("listitem")).toHaveLength(5);
+    expect(screen.getByText("Point fort : Vision, 88 sur 100")).toHaveAttribute("data-tip", expect.stringMatching(/^Moyenne sur \d+ parties$/));
   });
 
-  it("les chiffres qui changent reviennent en fondu : tuiles et colonne de droite, pas tout l'écran", async () => {
+  it("les chiffres qui changent reviennent en fondu : mesures et saison, pas tout l'écran", async () => {
     const faded: string[] = [];
     const animate = vi.fn(function (this: HTMLElement) {
       faded.push(this.className);
@@ -76,8 +76,8 @@ describe("tableau de bord", () => {
     await games();
     expect(faded).toEqual([]);
     await userEvent.click(screen.getByRole("button", { name: "Flex" }));
-    expect(faded).toEqual(expect.arrayContaining(["dtiles", "dash-right"]));
-    expect(faded).not.toContain("dash-grid");
+    expect(faded).toEqual(expect.arrayContaining(["figures", "hm-cols"]));
+    expect(faded).not.toContain("hm-stage");
     delete (HTMLElement.prototype as { animate?: unknown }).animate;
   });
 
@@ -103,13 +103,12 @@ describe("tableau de bord", () => {
     expect(await tiles()).toBeInTheDocument();
   });
 
-  it("ancien serveur sans notes : tiret au score, pas d'anneau, point fort vide", async () => {
+  it("ancien serveur sans notes : tiret au score, ni note ni point fort", async () => {
     show();
     const list = await tiles();
-    expect(within(list).getAllByRole("listitem")).toHaveLength(8);
-    expect(within(list).getByText("Score HPL").closest("li")).toHaveTextContent("—");
+    expect(within(list).getByText("Score HPL").closest("div")).toHaveTextContent("—");
     expect(screen.queryByText(/Note \d+ sur 100/)).toBeNull();
-    expect(screen.getByRole("region", { name: "Point fort" })).toHaveTextContent(/Pas encore assez de parties notées/);
+    expect(screen.queryByText(/^Point fort/)).toBeNull();
   });
 
   it("historique en échec : alerte puis nouvel essai", async () => {
@@ -122,13 +121,13 @@ describe("tableau de bord", () => {
     expect(await tiles()).toBeInTheDocument();
   });
 
-  it("aucun fait marquant : état vide", async () => {
+  it("aucun fait marquant : pas de bloc vide", async () => {
     show();
     await tiles();
-    expect(screen.getByRole("region", { name: "Faits marquants" })).toHaveTextContent(/Aucun fait marquant/);
+    expect(screen.queryByRole("list", { name: "Faits marquants" })).toBeNull();
   });
 
-  it("un fait marquant affiche le résultat et ouvre l'Historique", async () => {
+  it("un fait marquant est écrit avec son champion et son jour ; « Tout l'historique » ouvre l'Historique", async () => {
     const b = idle();
     b.getHistory.mockImplementation((puuid, start) => {
       const page = sampleHistory(start, puuid);
@@ -137,45 +136,50 @@ describe("tableau de bord", () => {
     });
     show(b);
     await tiles();
-    const card = screen.getByRole("region", { name: "Faits marquants" });
-    expect(card).toHaveTextContent("Pentakill");
-    expect(card).toHaveTextContent("Victoire");
-    await userEvent.click(within(card).getByRole("button", { name: "Tout voir" }));
+    const card = screen.getByRole("list", { name: "Faits marquants" });
+    expect(card).toHaveTextContent(/Pentakill.*Ahri/);
+    await userEvent.click(screen.getByRole("button", { name: "Tout l'historique" }));
     expect(await screen.findByRole("button", { name: "Historique", current: "page" })).toBeInTheDocument();
   });
 
-  const spotlight = () => screen.findByRole("region", { name: "Partie à la une" });
   const oneFriend = (b: FakeBridge) => {
     b.listFriends.mockResolvedValue([{ puuid: "puuid-live1", riotId: { gameName: "Ami", tagLine: "EUW" }, profileIconId: 1, addedAtMs: 0 }]);
     b.getFriendGame.mockResolvedValue({ ...sampleLiveGame(), startedAtMs: Date.now() - 600_000 });
   };
 
-  it("sans ami en partie : la dernière partie à la une, et « Voir la partie » ouvre l'Historique", async () => {
+  it("sans ami en partie : rien n'occupe la place, et une partie de la pellicule s'ouvre dans l'Historique", async () => {
     show();
-    const card = await spotlight();
-    expect(await within(card).findByText("Victoire", { exact: false })).toBeInTheDocument();
-    expect(within(card).getByText("Lavande")).toBeInTheDocument();
-    await userEvent.click(within(card).getByRole("button", { name: "Voir la partie" }));
+    const first = within(await games()).getAllByRole("button")[0]!;
+    expect(screen.queryByRole("button", { name: /^Voir la partie de/ })).toBeNull();
+    expect(first).toHaveTextContent(/Victoire/);
+    await userEvent.click(first);
     expect(await screen.findByRole("button", { name: "Historique", current: "page" })).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { level: 2, name: "Tableau des scores" })).toBeInTheDocument();
   });
 
-  it("les flèches passent d'une partie à l'autre", async () => {
-    show();
-    const card = await spotlight();
-    await within(card).findByRole("button", { name: "Voir la partie" });
-    const first = card.textContent;
-    await userEvent.click(within(card).getByRole("button", { name: "Partie suivante" }));
-    expect(card.textContent).not.toBe(first);
-    await userEvent.click(within(card).getByRole("button", { name: "Partie précédente" }));
-    expect(card.textContent).toBe(first);
+  it("survoler une partie met son champion en scène, le quitter rend le mien", async () => {
+    const b = idle();
+    b.getCatalog.mockResolvedValue(sampleCatalog());
+    b.getHistory.mockImplementation((puuid, start) => {
+      const page = sampleHistory(start, puuid);
+      if (start === 0) Object.assign(page.matches[1]!.participants.find((p) => p.puuid === puuid)!, { championId: 222, championName: "Jinx" });
+      return Promise.resolve(page);
+    });
+    show(b);
+    const list = await games();
+    const scene = () => document.querySelector(".scene img:last-child")?.getAttribute("src");
+    await waitFor(() => expect(scene()).toContain("/centered/Ahri_0.jpg"));
+    await userEvent.hover(within(list).getAllByRole("button")[1]!);
+    await waitFor(() => expect(scene()).toContain("/centered/Jinx_0.jpg"));
+    await userEvent.unhover(list);
+    await waitFor(() => expect(scene()).toContain("/centered/Ahri_0.jpg"));
   });
 
-  it("un ami en partie passe à la une et sa partie s'ouvre", async () => {
+  it("un ami en partie est annoncé et sa partie s'ouvre", async () => {
     const b = idle();
     oneFriend(b);
     show(b);
-    const card = await spotlight();
-    await userEvent.click(await within(card).findByRole("button", { name: "Voir la partie de Ami#EUW" }));
+    await userEvent.click(await screen.findByRole("button", { name: "Voir la partie de Ami#EUW" }));
     expect(await screen.findByRole("button", { name: "En cours", current: "page" })).toBeInTheDocument();
   });
 
@@ -205,26 +209,26 @@ describe("tableau de bord", () => {
     expect(b.getHistory.mock.calls.length).toBeGreaterThan(pages);
   });
 
-  it("badge de poste sur chaque partie, et pas de badge de région quand elle est inconnue", async () => {
+  it("poste lu sur chaque partie, et pas de région quand elle est inconnue", async () => {
     const b = idle();
     b.listAccounts.mockResolvedValue({ accounts: [sampleAccount("Lavande", { region: "" })], active: { gameName: "Lavande", tagLine: "EUW" } });
     const { container } = { container: document.body };
     show(b);
     await tiles();
-    expect(within(await games()).getAllByText("Mid")).toHaveLength(6);
-    expect(container.querySelector(".dhero-region")).toBeNull();
+    expect(within(await games()).getAllByText(/, Mid$/)).toHaveLength(8);
+    expect(container.querySelector(".hm-tag")!.textContent).toMatch(/^#EUW · Niveau 312/);
   });
 
-  it("la carte Overlay mène au réglage « Overlay en jeu », sans « bientôt »", async () => {
+  it("le bouton Overlay mène au réglage « Overlay en jeu », sans « bientôt »", async () => {
     show();
     await tiles();
-    const card = screen.getByRole("region", { name: "Overlay en jeu" });
-    expect(card).not.toHaveTextContent("Bientôt");
-    await userEvent.click(within(card).getByRole("button", { name: "Ouvrir le réglage" }));
+    const open = screen.getByRole("button", { name: "Overlay en jeu" });
+    expect(open).not.toHaveTextContent("Bientôt");
+    await userEvent.click(open);
     expect(await screen.findByRole("switch", { name: /Overlay en jeu/ })).toBeInTheDocument();
   });
 
-  it("peu de parties : la colonne de droite se tasse, « Performance par champion » remonte", async () => {
+  it("peu de parties : la pellicule n'a que les siennes, sans cadre vide", async () => {
     const b = idle();
     b.getHistory.mockImplementation((puuid, start) => {
       const page = sampleHistory(start, puuid);
@@ -232,12 +236,10 @@ describe("tableau de bord", () => {
     });
     show(b);
     await tiles().catch(() => {});
-    const list = await games();
-    // 3 parties sur 6 : la rangée des parties vaut la moitié, le reste passe sous les rôles.
-    expect(list.closest<HTMLElement>(".dash-right")!.style.getPropertyValue("--rows")).toContain("210fr");
+    expect((await games()).children).toHaveLength(3);
   });
 
-  it("sans écart à montrer, pas de libellé « vs ta moyenne »", async () => {
+  it("sans écart à montrer, pas de « vs ta moyenne »", async () => {
     const b = idle();
     b.getHistory.mockImplementation((puuid, start) => {
       const page = sampleHistory(start, puuid);
@@ -245,13 +247,16 @@ describe("tableau de bord", () => {
     });
     show(b);
     await tiles();
-    expect(screen.queryByText("vs ta moyenne")).toBeNull();
+    expect(screen.queryByText(/vs ta moyenne/)).toBeNull();
+    cleanup();
+    show();
+    expect((await screen.findAllByText(/vs ta moyenne/)).length).toBeGreaterThan(0);
   });
 
-  it("la carte du rang ouvre mon profil complet (courbe de LP)", async () => {
+  it("mon nom ouvre mon profil complet (courbe de LP)", async () => {
     show();
     await tiles();
-    await userEvent.click(screen.getByRole("button", { name: "Voir mon profil complet" }));
+    await userEvent.click(screen.getByRole("button", { name: "Ouvrir le profil de Lavande#EUW" }));
     expect(await screen.findByRole("region", { name: "Courbe de LP" })).toBeInTheDocument();
   });
 
@@ -272,10 +277,10 @@ describe("tableau de bord", () => {
     expect(screen.getByLabelText("Adresse du serveur")).toHaveValue("http://ailleurs:1234");
   });
 
-  it("mon profil ouvert depuis le rang n'est ni « d'un ami » ni une recherche récente", async () => {
+  it("mon profil ouvert depuis l'Accueil n'est ni « d'un ami » ni une recherche récente", async () => {
     show();
     await tiles();
-    await userEvent.click(screen.getByRole("button", { name: "Voir mon profil complet" }));
+    await userEvent.click(screen.getByRole("button", { name: "Ouvrir le profil de Lavande#EUW" }));
     expect(await screen.findByRole("region", { name: "Courbe de LP" })).toBeInTheDocument();
     expect(screen.queryByText(/Profil d'un ami/)).toBeNull();
     expect(screen.queryByRole("button", { name: /Suivre/ })).toBeNull();
@@ -286,10 +291,10 @@ describe("tableau de bord", () => {
     show();
     await tiles();
     await userEvent.click(screen.getByRole("button", { name: "Solo" }));
-    expect(screen.getAllByText(/^\d+ sur les \d+ dernières parties$/)[0]).toHaveClass("dash-count");
+    expect(screen.getByRole("heading", { name: /^Dernières parties\s?: \d+ sur les \d+ dernières parties$/ })).toBeInTheDocument();
     await userEvent.click(screen.getByRole("button", { name: "Tout" }));
     await userEvent.click(within(screen.getByRole("group", { name: "Rôle" })).getByRole("button", { name: "Top" }));
-    expect(screen.getAllByText("0 sur les 27 dernières parties")[0]).toHaveClass("dash-count");
+    expect(screen.getByRole("heading", { name: /^Dernières parties\s?: 0 sur les 27 dernières parties$/ })).toBeInTheDocument();
   });
 });
 
@@ -311,14 +316,15 @@ describe("saison sur le tableau de bord", () => {
     });
     return b;
   };
-  const perf = () => screen.findByRole("region", { name: "Performance par champion" });
-  const lanes = () => screen.findByRole("region", { name: "Résultats par rôle" });
+  /** Le bloc de la saison : champions et rôles, avec leur source en tête. */
+  const perf = async () => (await screen.findByRole("list", { name: "Performance par champion" })).closest("section")!;
+  const lanes = () => screen.findByRole("list", { name: "Résultats par rôle" });
 
   it("champions et rôles portent sur la saison, et le disent", async () => {
     const b = show(withSeason({}, 480));
     expect(await within(await perf()).findByText("Saison (Faille) · 480 parties")).toBeInTheDocument();
-    expect(await perf()).toHaveTextContent("240 V - 240 D");
-    expect(within(await lanes()).getByText("Saison (Faille) · 480 parties")).toBeInTheDocument();
+    expect(await perf()).toHaveTextContent("240 V 240 D");
+    expect(await lanes()).toHaveAttribute("aria-description", "Saison (Faille) · 480 parties");
     expect(within(await lanes()).getAllByRole("listitem")).toHaveLength(5);
     expect(await lanes()).toHaveTextContent(/Mid50,0\s%480 parties/);
     expect(await perf()).not.toHaveTextContent("importées");
@@ -340,13 +346,13 @@ describe("saison sur le tableau de bord", () => {
   it("montre la progression de l'import", async () => {
     show(withSeason({ state: "importing", imported: 120, pending: 360 }, 120));
     expect(await within(await perf()).findByText("Saison (Faille) : 120/480 parties importées")).toBeInTheDocument();
-    expect(within(await lanes()).getByText("Saison (Faille) · 120 parties")).toBeInTheDocument();
+    expect(await lanes()).toHaveAttribute("aria-description", "Saison (Faille) · 120 parties");
   });
 
   it("import à peine commencé : les dernières parties, plus nombreuses, restent affichées", async () => {
     show(withSeason({ state: "importing", imported: 4, pending: 476 }, 4));
     expect(await within(await perf()).findByText("27 dernières parties · Saison : 4/480 parties importées")).toBeInTheDocument();
-    expect(within(await lanes()).getByText("27 dernières parties")).toBeInTheDocument();
+    expect(await lanes()).toHaveAttribute("aria-description", "27 dernières parties");
   });
 
   it("saison indisponible (ancien serveur) : les dernières parties, dit comme tel", async () => {
@@ -358,12 +364,12 @@ describe("saison sur le tableau de bord", () => {
     show(withSeason({}, 480));
     await within(await perf()).findByText("Saison (Faille) · 480 parties");
     await userEvent.click(within(screen.getByRole("group", { name: "Rôle" })).getByRole("button", { name: "Top" }));
-    expect(within(await perf()).getByText("0 sur les 27 dernières parties")).toBeInTheDocument();
-    expect(within(await lanes()).getByText("Saison (Faille) · 480 parties")).toBeInTheDocument();
+    expect(within(await perf()).getByText("0 sur les 27 dernières parties", { selector: "small" })).toBeInTheDocument();
+    expect(await lanes()).toHaveAttribute("aria-description", "Saison (Faille) · 480 parties");
   });
 
   const source = () => screen.findByRole("group", { name: "Champions et rôles" });
-  const count = () => document.querySelector(".dash-count")!;
+  const count = () => document.querySelector(".hm-season header [role=status]")!;
 
   it("bascule Dernières parties / Saison : champions, rôles et compteur suivent", async () => {
     show(withSeason({}, 480));
@@ -371,13 +377,12 @@ describe("saison sur le tableau de bord", () => {
     const toggle = await source();
     expect(within(toggle).getByRole("button", { name: "Saison" })).toHaveAttribute("aria-pressed", "true");
     expect(count()).toHaveTextContent("Saison (Faille) · 480 parties");
-    // Les tuiles ne sont pas détaillées par saison : c'est écrit à côté.
-    expect(screen.getByLabelText(/Tuiles : dernières parties/)).toBeInTheDocument();
+    // Les mesures du haut ne sont pas détaillées par saison : leur titre le dit.
+    expect(screen.getByRole("heading", { name: /^Dernières parties\s?: 27 dernières parties$/ })).toBeInTheDocument();
     await userEvent.click(within(toggle).getByRole("button", { name: "Dernières parties" }));
     expect(count()).toHaveTextContent("27 dernières parties");
     expect(within(await perf()).getByText("27 dernières parties")).toBeInTheDocument();
-    expect(within(await lanes()).getByText("27 dernières parties")).toBeInTheDocument();
-    expect(screen.queryByLabelText(/Tuiles : dernières parties/)).toBeNull();
+    expect(await lanes()).toHaveAttribute("aria-description", "27 dernières parties");
     await userEvent.click(within(toggle).getByRole("button", { name: "Saison" }));
     expect(count()).toHaveTextContent("Saison (Faille) · 480 parties");
   });
@@ -387,7 +392,7 @@ describe("saison sur le tableau de bord", () => {
     await tiles();
     const toggle = await source();
     const option = within(toggle).getByRole("button", { name: "Saison" });
-    await within(document.querySelector<HTMLElement>(".dsource")!).findByText("Saison indisponible");
+    await within(document.querySelector<HTMLElement>(".hm-season header")!).findByText("Saison indisponible");
     expect(option).toBeDisabled();
     expect(option).toHaveAccessibleDescription("Saison indisponible");
     expect(within(toggle).getByRole("button", { name: "Dernières parties" })).toHaveAttribute("aria-pressed", "true");

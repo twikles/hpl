@@ -4,7 +4,7 @@ import { describe, expect, it } from "vitest";
 import App from "../../App";
 import { BridgeContext } from "../../bridge";
 import { sampleLiveGame, sampleState } from "../../fixtures";
-import { fakeBridge, sampleAccount, type FakeBridge } from "../../testing";
+import { fakeBridge, sampleAccount, type FakeBridge, openScreen, openMyProfile } from "../../testing";
 import PlayerNoteBox, { NOTE_MAX } from "./PlayerNoteBox";
 
 const stored = (text: string) => ({ text, updatedAtMs: 1 });
@@ -15,9 +15,7 @@ const wrap = (bridge: FakeBridge, ui: React.ReactElement) =>
 
 const box = (bridge: FakeBridge) => wrap(bridge, <PlayerNoteBox puuid="p-1" riotId={{ gameName: "Ami", tagLine: "EUW" }} />);
 
-/** Le profil s'ouvre par le rappel du compte, sous « Tableau de bord ». */
-const openProfile = async () =>
-  userEvent.click(await within(screen.getByRole("navigation", { name: "Navigation" })).findByRole("button", { name: /^Ouvrir le profil de/ }));
+const openProfile = openMyProfile;
 
 describe("Note sur un joueur", () => {
   it("s'ajoute au clavier, avec un champ étiqueté et borné", async () => {
@@ -102,7 +100,7 @@ describe("Note sur un joueur", () => {
 describe("Rappel des notes", () => {
   const app = async (bridge: FakeBridge, tab?: string) => {
     wrap(bridge, <App />);
-    if (tab) await userEvent.click(await screen.findByRole("button", { name: tab }));
+    if (tab) await openScreen(tab);
   };
 
   it("partie en cours : rappel, mais rien pour moi, un bot ou un joueur masqué", async () => {
@@ -133,7 +131,7 @@ describe("Rappel des notes", () => {
     await userEvent.keyboard("{Control>}k{/Control}");
     await userEvent.keyboard("Ami#EUW{Enter}");
     await screen.findByRole("button", { name: "Ajouter une note sur Ami#EUW" });
-    await userEvent.click(screen.getByRole("button", { name: "En cours" }));
+    await openScreen("En cours");
     await screen.findByRole("button", { name: "Ajouter une note sur Joueur1#EUW" });
     expect(bridge.getLiveGame).toHaveBeenCalledWith("puuid-Ami");
     const asked = bridge.getPlayerNote.mock.calls.map(([p]) => p);
@@ -182,7 +180,7 @@ describe("Rappel des notes", () => {
     await userEvent.click(screen.getByRole("button", { name: "Recharger l'écran" }));
     expect(await field()).toHaveValue("brouillon");
     await openProfile();
-    await userEvent.click(screen.getByRole("button", { name: "En cours" }));
+    await openScreen("En cours");
     expect(await field()).toHaveValue("brouillon");
     expect(bridge.setPlayerNote).not.toHaveBeenCalled();
   });

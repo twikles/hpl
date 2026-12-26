@@ -1,4 +1,3 @@
-import Info from "../page/Info";
 import { tip } from "../../ui/Tips";
 import CopyImage from "../CopyImage";
 import { useEffect, useMemo, useState, type ReactNode } from "react";
@@ -13,7 +12,6 @@ import { t, type TKey, numberFormat } from "../../i18n";
 import { championImage, championName, profileIconUrl, rankLabel, since, thousands } from "../../profile-format";
 import GameIcon from "../GameIcon";
 import Lens from "../lens/Lens";
-import Art from "../home/dash/Art";
 import { QUEUE_LABEL } from "../home/dash/Dashboard";
 import { regionLabel, centeredOf } from "../home/dash/dash-data";
 import { DashChampions, DashLanes } from "../home/dash/DashSide";
@@ -27,8 +25,9 @@ import ProfileChampions from "./ProfileChampions";
 import ProfileHistory from "./ProfileHistory";
 import { playedWith, records, type RecordId } from "./profile-data";
 import RankCard from "./RankCard";
-import TileGrid from "./Tiles";
-import { buildTiles, gamesOf, MIN_GAMES } from "./tiles-format";
+import Figures from "../../scene/Figures";
+import { useScene } from "../../scene/store";
+import { buildTiles, gamesOf, METRICS, MIN_GAMES } from "./tiles-format";
 import { useLp } from "./useLp";
 import { usePlayerHistory } from "./usePlayerHistory";
 
@@ -110,6 +109,9 @@ export default function ProfileView({ profile, catalog, source, note, own, tab, 
       ? games
       : `${games} · ${years.length === 1 ? t("dash.season", { year: years[0]! }) : t("profile.seasons", { from: years[0]!, to: years.at(-1)! })}`;
 
+  // La bannière du joueur est la scène elle-même ; le Lens, lui, est une page de lecture.
+  useScene(main ? centeredOf(catalog, main.championId, championName(null, main.championId, main.championName)) : null, tab === "lens" ? "veil" : "wide");
+
   if (tab === "lens") {
     return (
       <div className="swap" key={puuid}>
@@ -134,166 +136,151 @@ export default function ProfileView({ profile, catalog, source, note, own, tab, 
     );
   }
 
+  const lines = (
+    <ProfileHistory
+      matches={data.matches}
+      loaded={history.matches.length}
+      scores={history.scores}
+      puuid={puuid}
+      catalog={catalog}
+      points={points}
+      lpGames={lp && "points" in lp ? lp.games : undefined}
+      loading={history.loading}
+      error={history.error}
+      hasMore={history.hasMore}
+      onMore={history.loadMore}
+      onRetry={history.retry}
+      onOpen={(m) => onMatch({ match: m, puuid, scores: history.scores.find((x) => x.matchId === m.matchId)?.players })}
+    />
+  );
+
   return (
-    <div className="pgrid swap" key={puuid}>
-      <div className="pmain">
-        <div className="pfilters">
-          <div className="dpills" role="group" aria-label={t("history.filter.queue")}>
-            {QUEUE_KEYS.map((q) => (
-              <button key={q} type="button" aria-pressed={queue === q} onClick={() => setQueue(q)}>
-                {t(QUEUE_LABEL[q])}
-              </button>
-            ))}
-          </div>
-          <span className="dash-count" role="status">
-            {history.loading ? t("history.loading") : from}
-          </span>
-          <CopyImage
-            card={() => ({
-              title: `${profile.gameName}#${profile.tagLine}`,
-              subtitle: t("profile.level", { level: profile.summonerLevel, source }),
-              image: main && championImage(catalog, main.championId, main.championName),
-              rows: [
-                [t("profile.solo"), profile.solo ? `${rankLabel(profile.solo.tier, profile.solo.division)} \u00b7 ${profile.solo.lp} LP` : t("rank.unranked")],
-                [t("profile.flex"), profile.flex ? `${rankLabel(profile.flex.tier, profile.flex.division)} \u00b7 ${profile.flex.lp} LP` : t("rank.unranked")],
-                ...profile.topChampions.slice(0, 3).map((c): [string, string] => [
-                  championName(catalog, c.championId, c.championName),
-                  `${t("rank.wins", { n: c.wins })} - ${t("rank.losses", { n: c.games - c.wins })}`,
-                ]),
-              ],
-            })}
-          />
-        </div>
-        <section className="dbox dhero" aria-label={t("profile.player")}>
-          {main && <Art className="dbox-art" src={centeredOf(catalog, main.championId, championName(null, main.championId, main.championName))} />}
-          <div className="dhero-id">
-            <span className="dhero-av">
-              {region && <span className="dhero-region">{regionLabel(region)}</span>}
-              <GameIcon src={profileIconUrl(catalog, profile.profileIconId)} fallback={<span className="dnoimg">{profile.gameName.slice(0, 1)}</span>} />
-              <span className="dhero-level" {...tip(t("profile.levelTitle"))}>
-                {profile.summonerLevel}
-              </span>
-            </span>
-            <h2>
-              {profile.gameName}
-              <span>#{profile.tagLine}</span>
-            </h2>
-            <span className="sr-only">{t("profile.level", { level: profile.summonerLevel, source })}</span>
-            {/* Absente d'un serveur plus ancien : rien plutôt qu'une date fausse. */}
-            {!!profile.fetchedAtMs && <small className="dhero-fresh">{t("profile.updated", { ago: since(profile.fetchedAtMs, Date.now()) })}</small>}
-          </div>
-          <div className="droles">
-            <div role="group" aria-label={t("dash.role")}>
-              {ROLES.map((r) => {
-                const label = r ? ROLE_LABEL[r] : t("dash.role.all");
-                return (
-                  <button key={r ?? "all"} type="button" aria-pressed={role === r} aria-label={label} {...tip(label)} onClick={() => setRole(r)}>
-                    <RoleIcon role={r} />
-                  </button>
-                );
-              })}
-            </div>
-            {/* Sans écart sur aucune tuile, le libellé n'annoncerait rien. */}
-            {data.tiles.some((x) => x.delta !== null) && <Info text={t(own ? "dash.vsAverage" : "profile.vsAverage")} />}
-          </div>
-          {first ? (
-            <p className="dhero-note">{t("tiles.loading")}</p>
-          ) : data.tiles.length === 0 ? (
-            <p className="dhero-note" role="status">
-              {t("tiles.notEnough", { n: MIN_GAMES })}
+    <div className="pf swap" key={puuid}>
+      <section className="pf-hero" aria-label={t("profile.player")}>
+        <div className="pf-id">
+          <GameIcon src={profileIconUrl(catalog, profile.profileIconId)} fallback={<span className="dnoimg">{profile.gameName.slice(0, 1)}</span>} />
+          <div>
+            <h1>{profile.gameName}</h1>
+            <p>
+              #{profile.tagLine}
+              {region && regionLabel(region) !== profile.tagLine && ` · ${regionLabel(region)}`} · {t("scene.level", { n: profile.summonerLevel })}
+              {/* Absente d'un serveur plus ancien : rien plutôt qu'une date fausse. */}
+              {!!profile.fetchedAtMs && ` · ${t("profile.updated", { ago: since(profile.fetchedAtMs, Date.now()) })}`}
+              <span className="sr-only">{source}</span>
             </p>
-          ) : (
-            <TileGrid tiles={data.tiles} />
-          )}
-        </section>
-        {tab === "champions" ? (
-          <ProfileChampions
-            puuid={puuid}
-            matches={data.matches}
-            scores={history.scores}
-            seasonQueue={QUEUE_IDS[queue]?.length === 1 ? QUEUE_IDS[queue]![0]! : null}
-            seasonAllowed={role === null && (queue === "all" || queue === "solo" || queue === "flex")}
-            catalog={catalog}
-            onOpen={(m) => onMatch({ match: m, puuid, scores: history.scores.find((x) => x.matchId === m.matchId)?.players })}
-          />
-        ) : (
-          <div className="pcols">
-            <ProfileHistory
-              matches={data.matches}
-              loaded={history.matches.length}
-              scores={history.scores}
-              puuid={puuid}
-              catalog={catalog}
-              points={points}
-              lpGames={lp && "points" in lp ? lp.games : undefined}
-              loading={history.loading}
-              error={history.error}
-              hasMore={history.hasMore}
-              onMore={history.loadMore}
-              onRetry={history.retry}
-              onOpen={(m) => onMatch({ match: m, puuid, scores: history.scores.find((x) => x.matchId === m.matchId)?.players })}
-            />
-            <div className="pmid">
-              <section className="dbox prec" aria-label={t("profile.records")}>
-                <h2>{t("profile.records")}</h2>
-                {data.records.length === 0 ? (
-                  <p className="dbox-empty">{t("history.filter.none")}</p>
-                ) : (
-                  <ul>
-                    {data.records.map((r) => (
-                      <li key={r.id}>
-                        <button
-                          type="button"
-                          onClick={() =>
-                            onMatch({ match: r.match, puuid, scores: history.scores.find((x) => x.matchId === r.match.matchId)?.players })
-                          }
-                        >
-                          <span>{t(RECORD[r.id])}</span>
-                          <strong className="mono">{r.id === "damage" ? thousands(r.value) : one.format(r.value)}</strong>
-                          <small>{since(r.match.gameCreation, Date.now())}</small>
-                        </button>
-                      </li>
-                    ))}
-                  </ul>
-                )}
-              </section>
-              <section className="dbox plp" aria-label={t("profile.lpAria")}>
-                <h2>{t("profile.lpTitle")}</h2>
-                {lp !== null && "error" in lp ? <p className="lp-empty">{lp.error}</p> : points && <LpChart points={points} />}
-              </section>
-            </div>
           </div>
+        </div>
+        <div className="pf-ranks">
+          <RankCard label={t("profile.solo")} entry={profile.solo} index={0} />
+          <RankCard label={t("profile.flex")} entry={profile.flex} index={1} />
+        </div>
+        {first ? (
+          <p>{t("tiles.loading")}</p>
+        ) : data.tiles.length === 0 ? (
+          <p role="status">{t("tiles.notEnough", { n: MIN_GAMES })}</p>
+        ) : (
+          <Figures tiles={data.tiles} ids={METRICS} />
         )}
+      </section>
+      <div className="pf-bar">
+        <div className="pills" role="group" aria-label={t("history.filter.queue")}>
+          {QUEUE_KEYS.map((q) => (
+            <button key={q} type="button" aria-pressed={queue === q} onClick={() => setQueue(q)}>
+              {t(QUEUE_LABEL[q])}
+            </button>
+          ))}
+        </div>
+        <div className="pills icons" role="group" aria-label={t("dash.role")}>
+          {ROLES.map((r) => {
+            const label = r ? ROLE_LABEL[r] : t("dash.role.all");
+            return (
+              <button key={r ?? "all"} type="button" aria-pressed={role === r} aria-label={label} {...tip(label)} onClick={() => setRole(r)}>
+                <RoleIcon role={r} />
+              </button>
+            );
+          })}
+        </div>
+        <span role="status">{history.loading ? t("history.loading") : from}</span>
+        <CopyImage
+          card={() => ({
+            title: `${profile.gameName}#${profile.tagLine}`,
+            subtitle: t("profile.level", { level: profile.summonerLevel, source }),
+            image: main && championImage(catalog, main.championId, main.championName),
+            rows: [
+              [t("profile.solo"), profile.solo ? `${rankLabel(profile.solo.tier, profile.solo.division)} \u00b7 ${profile.solo.lp} LP` : t("rank.unranked")],
+              [t("profile.flex"), profile.flex ? `${rankLabel(profile.flex.tier, profile.flex.division)} \u00b7 ${profile.flex.lp} LP` : t("rank.unranked")],
+              ...profile.topChampions.slice(0, 3).map((c): [string, string] => [
+                championName(catalog, c.championId, c.championName),
+                `${t("rank.wins", { n: c.wins })} - ${t("rank.losses", { n: c.games - c.wins })}`,
+              ]),
+            ],
+          })}
+        />
       </div>
-      <div className="pside">
-        <RankCard label={t("profile.solo")} entry={profile.solo} index={0} />
-        <RankCard label={t("profile.flex")} entry={profile.flex} index={1} />
-        <DashChampions {...data.champions} source={games} catalog={catalog} mastery={mastery} onAll={() => onTab("champions")} />
-        <section className="dbox pwith" aria-label={t("profile.together")}>
-          <h2>{t("profile.together")}</h2>
-          {data.together.length === 0 ? (
-            <p className="dbox-empty">{t("profile.together.none")}</p>
-          ) : (
-            <ul>
-              {data.together.map((p) => (
-                <li key={p.puuid}>
-                  <button type="button" onClick={() => onSearch({ gameName: p.gameName, tagLine: p.tagLine })}>
-                    <span>
-                      {p.gameName}
-                      <small>#{p.tagLine}</small>
-                    </span>
-                    <small>{t("profile.together.games", { n: p.games })}</small>
-                    <strong className={`mono ${p.wins * 2 >= p.games && toned(p.games) ? "up" : ""}`}>{pct(p.wins / p.games)}</strong>
-                  </button>
-                </li>
-              ))}
-            </ul>
-          )}
-        </section>
-        <DashLanes roles={data.roles} source={games} />
-        <PingCard matches={data.matches} puuid={puuid} />
-        {note}
-      </div>
+      {tab === "champions" ? (
+        <ProfileChampions
+          puuid={puuid}
+          matches={data.matches}
+          scores={history.scores}
+          seasonQueue={QUEUE_IDS[queue]?.length === 1 ? QUEUE_IDS[queue]![0]! : null}
+          seasonAllowed={role === null && (queue === "all" || queue === "solo" || queue === "flex")}
+          catalog={catalog}
+          onOpen={(m) => onMatch({ match: m, puuid, scores: history.scores.find((x) => x.matchId === m.matchId)?.players })}
+        />
+      ) : (
+        <div className="pf-cols">
+          {lines}
+          <div className="pf-side">
+            <DashChampions {...data.champions} source={games} catalog={catalog} mastery={mastery} onAll={() => onTab("champions")} />
+            <section className="dbox plp" aria-label={t("profile.lpAria")}>
+              <h2>{t("profile.lpTitle")}</h2>
+              {lp !== null && "error" in lp ? <p className="lp-empty">{lp.error}</p> : points && <LpChart points={points} />}
+            </section>
+            <section className="dbox prec" aria-label={t("profile.records")}>
+              <h2>{t("profile.records")}</h2>
+              {data.records.length === 0 ? (
+                <p className="dbox-empty">{t("history.filter.none")}</p>
+              ) : (
+                <ul>
+                  {data.records.map((r) => (
+                    <li key={r.id}>
+                      <button type="button" onClick={() => onMatch({ match: r.match, puuid, scores: history.scores.find((x) => x.matchId === r.match.matchId)?.players })}>
+                        <span>{t(RECORD[r.id])}</span>
+                        <small>{since(r.match.gameCreation, Date.now())}</small>
+                        <strong className="mono">{r.id === "damage" ? thousands(r.value) : one.format(r.value)}</strong>
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </section>
+            <section className="dbox pwith" aria-label={t("profile.together")}>
+              <h2>{t("profile.together")}</h2>
+              {data.together.length === 0 ? (
+                <p className="dbox-empty">{t("profile.together.none")}</p>
+              ) : (
+                <ul>
+                  {data.together.map((p) => (
+                    <li key={p.puuid}>
+                      <button type="button" onClick={() => onSearch({ gameName: p.gameName, tagLine: p.tagLine })}>
+                        <span>
+                          {p.gameName}
+                          <small>#{p.tagLine}</small>
+                        </span>
+                        <small>{t("profile.together.games", { n: p.games })}</small>
+                        <strong className={`mono ${p.wins * 2 >= p.games && toned(p.games) ? "up" : ""}`}>{pct(p.wins / p.games)}</strong>
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </section>
+            <DashLanes roles={data.roles} source={games} />
+            <PingCard matches={data.matches} puuid={puuid} />
+            {note}
+          </div>
+        </div>
+      )}
     </div>
   );
 }

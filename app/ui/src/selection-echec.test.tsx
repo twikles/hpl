@@ -16,7 +16,7 @@ describe("Sélection : demande refusée", () => {
       </BridgeContext.Provider>,
     );
     await screen.findByRole("heading", { name: "Ahri" });
-    await userEvent.click(within(screen.getByRole("group", { name: "Rôle" })).getByRole("button", { name: "JGL" }));
+    await userEvent.click(within(screen.getByRole("group", { name: "Rôle" })).getByRole("button", { name: "Jungle" }));
     expect(await screen.findByText("La demande a échoué, réessaie.")).toBeInTheDocument();
   });
 });

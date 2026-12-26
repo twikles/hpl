@@ -1,12 +1,11 @@
 import { render, screen, within } from "@testing-library/react";
-import userEvent from "@testing-library/user-event";
 import { describe, expect, it } from "vitest";
 import App from "../App";
 import { BridgeContext } from "../bridge";
 import { sampleLiveGame, sampleState } from "../fixtures";
 import type { LiveGame } from "../generated/LiveGame";
 import type { Role } from "../generated/Role";
-import { fakeBridge } from "../testing";
+import { fakeBridge, openScreen } from "../testing";
 
 const ROLES: Role[] = ["support", "mid", "top", "adc", "jungle"];
 
@@ -18,7 +17,7 @@ async function open(game: LiveGame) {
       <App />
     </BridgeContext.Provider>,
   );
-  await userEvent.click(await screen.findByRole("button", { name: "En cours" }));
+  await openScreen("En cours");
   return screen.findByRole("region", { name: "Ton équipe" });
 }
 

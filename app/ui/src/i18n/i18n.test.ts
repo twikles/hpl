@@ -9,7 +9,7 @@ const sources = Object.entries(
   ([path]) =>
     !/\.test\.tsx?$/.test(path) &&
     !/(^\.\/|\/(i18n|generated)\/)/.test(path) &&
-    !/\/(fixtures|demo|testing|test-setup|main-styles)\.tsx?$/.test(path),
+    !/\/(fixtures|demo|testing|test-setup|main-styles|scene\/styles)\.tsx?$/.test(path),
 );
 
 const ACCENT = /[àâäçéèêëîïôöùûüÿœæ«»]/i;

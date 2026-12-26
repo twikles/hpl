@@ -7,7 +7,7 @@ import { METRICS, SECTIONS } from "../components/studio/metrics";
 import { sampleCatalog, sampleState, sampleStudio } from "../fixtures";
 import type { StudioMetric } from "../generated/StudioMetric";
 import type { StudioResponse } from "../generated/StudioResponse";
-import { choose, fakeBridge, type FakeBridge } from "../testing";
+import { choose, fakeBridge, type FakeBridge, openScreen } from "../testing";
 
 const names = sampleCatalog().championNames;
 const mk = () => {
@@ -22,7 +22,7 @@ async function open(bridge: FakeBridge) {
       <App />
     </BridgeContext.Provider>,
   );
-  await userEvent.click(await screen.findByRole("button", { name: "Data Studio" }));
+  await openScreen("Data Studio");
   return screen.findByRole("navigation", { name: "Mesures" });
 }
 const metric = async (name: string) => userEvent.click(within(screen.getByRole("navigation", { name: "Mesures" })).getByRole("button", { name }));

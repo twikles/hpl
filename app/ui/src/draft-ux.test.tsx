@@ -7,7 +7,7 @@ import Settings from "./screens/Settings";
 import { BridgeContext } from "./bridge";
 import { sampleBans, sampleCatalog, sampleDraft, sampleProfile, sampleSettings, sampleState, sampleTierlist, tierEntry } from "./fixtures";
 import type { AppState } from "./generated/AppState";
-import { fakeBridge, type FakeBridge } from "./testing";
+import { fakeBridge, type FakeBridge, buildTab } from "./testing";
 import css from "./theme-source";
 
 const mid = (id: number, winRate: number, pickRate: number, games = 900) => tierEntry(id, "mid", { winRate, pickRate, games, score: winRate });
@@ -182,8 +182,8 @@ describe("lisibilité", () => {
   it("une case vide ne reprend pas le style d'un écran vide", async () => {
     show(picking());
     await screen.findByRole("list", { name: "Équipe adverse" });
-    expect(document.querySelector(".sx-card.empty")).toBeNull();
-    expect(document.querySelector(".sx-card.blank")).not.toBeNull();
+    expect(document.querySelector(".dr-team li.empty")).toBeNull();
+    expect(document.querySelector(".dr-team li.blank")).not.toBeNull();
   });
 
   it("les colonnes gardent leurs textes cachés ; les pourcentages ne se chevauchent pas", () => {
@@ -194,6 +194,9 @@ describe("lisibilité", () => {
 
   it("les fragments ont leur icône", async () => {
     show(sampleState({ draft: sampleDraft() }));
+    await screen.findByRole("tab", { name: "Arbre de runes" });
+    expect(document.querySelectorAll(".bp-page .shard img")).toHaveLength(3);
+    await buildTab("Arbre de runes");
     await screen.findByText("Fragments");
     expect(document.querySelectorAll(".sx-shards .on img")).toHaveLength(3);
   });

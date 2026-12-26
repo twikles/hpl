@@ -5,7 +5,7 @@ import App from "../App";
 import { BridgeContext } from "../bridge";
 import { sampleLiveGame, sampleState } from "../fixtures";
 import type { LiveGame } from "../generated/LiveGame";
-import { fakeBridge, type FakeBridge } from "../testing";
+import { fakeBridge, type FakeBridge, openScreen } from "../testing";
 import { REFRESH_MS } from "./Live";
 
 const mk = () => {
@@ -20,7 +20,7 @@ async function open(bridge: FakeBridge) {
       <App />
     </BridgeContext.Provider>,
   );
-  await userEvent.click(await screen.findByRole("button", { name: "En cours" }));
+  await openScreen("En cours");
 }
 
 afterEach(() => vi.useRealTimers());
@@ -126,7 +126,7 @@ describe("Partie en cours", () => {
     const bridge = mk();
     await open(bridge);
     await screen.findByRole("region", { name: "Ton équipe" });
-    await userEvent.click(screen.getByRole("button", { name: "Tableau de bord" }));
+    await openScreen("Accueil");
     const n = bridge.getLiveGame.mock.calls.length;
     await act(async () => void vi.advanceTimersByTime(REFRESH_MS * 3));
     expect(bridge.getLiveGame.mock.calls.length).toBe(n);

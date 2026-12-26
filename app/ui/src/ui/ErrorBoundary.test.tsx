@@ -6,7 +6,7 @@ import App from "../App";
 import { BridgeContext } from "../bridge";
 import { sampleState } from "../fixtures";
 import { t } from "../i18n";
-import { fakeBridge } from "../testing";
+import { fakeBridge, openScreen } from "../testing";
 import { watchUiErrors } from "../ui-errors";
 import ErrorBoundary, { windowKind } from "./ErrorBoundary";
 
@@ -177,7 +177,7 @@ describe("dans l'application", () => {
       </BridgeContext.Provider>,
     );
     expect(await screen.findByText(t("ux.crash.page"))).toBeInTheDocument();
-    await userEvent.click(screen.getByRole("button", { name: t("tab.ladder") }));
+    await openScreen(t("tab.ladder"));
     await waitFor(() => expect(screen.queryByText(t("ux.crash.page"))).toBeNull());
     await act(async () => {});
   });

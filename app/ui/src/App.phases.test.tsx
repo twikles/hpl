@@ -1,11 +1,11 @@
-import { act, within, render, screen } from "@testing-library/react";
+import { act, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it } from "vitest";
 import App from "./App";
 import { BridgeContext } from "./bridge";
 import { sampleState } from "./fixtures";
 import type { AppState } from "./generated/AppState";
-import { fakeBridge, type FakeBridge } from "./testing";
+import { fakeBridge, type FakeBridge, openMyProfile, openScreen, shownScreen } from "./testing";
 
 const idle = (over: Partial<AppState> = {}) =>
   sampleState({ lcu: "connected", phase: "idle", queueId: null, selection: null, stats: null, ...over });
@@ -20,13 +20,11 @@ function setup(initial: AppState = idle()): FakeBridge {
   return bridge;
 }
 
-// L'écran courant est marqué dans le menu, ou sur la roue des réglages en haut.
-const current = () => document.querySelector('.sidebar [aria-current="page"], header [aria-current="page"]')?.getAttribute("aria-label");
+// L'écran courant est marqué dans la barre du haut, ou sur la roue des réglages.
+const current = shownScreen;
 const go = (bridge: FakeBridge, over: Partial<AppState>) => act(() => bridge.emit(idle(over)));
 
-/** Le profil s'ouvre par le rappel du compte, sous « Tableau de bord ». */
-const openProfile = async () =>
-  userEvent.click(await within(screen.getByRole("navigation", { name: "Navigation" })).findByRole("button", { name: /^Ouvrir le profil de/ }));
+const openProfile = openMyProfile;
 
 describe("bascule automatique", () => {
   it("ouvre sur l'Accueil, passe à la Sélection en champSelect puis revient", async () => {
@@ -37,7 +35,7 @@ describe("bascule automatique", () => {
       go(bridge, { phase });
       seen.push(current());
     }
-    expect(seen).toEqual(["Tableau de bord", "Tableau de bord", "Tableau de bord"]);
+    expect(seen).toEqual(["Accueil", "Accueil", "Accueil"]);
     go(bridge, { phase: "champSelect", lcu: "champ_select" });
     expect(current()).toBe("Sélection");
     go(bridge, { phase: "inProgress" });
@@ -67,7 +65,7 @@ describe("bascule automatique", () => {
 
   it("un état déjà en sélection au lancement ouvre la Sélection", async () => {
     setup(idle({ phase: "champSelect", lcu: "champ_select" }));
-    expect(await screen.findByRole("button", { name: "Sélection", current: "page" })).toBeInTheDocument();
+    expect(await screen.findByRole("button", { name: /^Sélection/, current: "page" })).toBeInTheDocument();
   });
 
   it("ne déplace pas quelqu'un qui est sur Réglages quand la sélection se termine, mais entre en sélection de force", async () => {
@@ -93,7 +91,7 @@ describe("bascule automatique", () => {
   it("une phase inconnue ne bouge rien", async () => {
     const bridge = setup();
     go(bridge, { phase: { other: "GameStart" } });
-    expect(current()).toBe("Tableau de bord");
+    expect(current()).toBe("Accueil");
   });
 
   it("une phase inconnue pendant la sélection n'en sort pas, puis idle ramène à l'Accueil", async () => {
@@ -104,14 +102,14 @@ describe("bascule automatique", () => {
     go(bridge, { phase: "champSelect", lcu: "champ_select" });
     expect(current()).toBe("Sélection");
     go(bridge, { phase: "idle" });
-    expect(current()).toBe("Tableau de bord");
+    expect(current()).toBe("Accueil");
   });
 
   it("retour arrière rapide champSelect, idle, champSelect", async () => {
     const bridge = setup();
     go(bridge, { phase: "champSelect", lcu: "champ_select" });
     go(bridge, { phase: "idle" });
-    expect(current()).toBe("Tableau de bord");
+    expect(current()).toBe("Accueil");
     go(bridge, { phase: "champSelect", lcu: "champ_select" });
     expect(current()).toBe("Sélection");
   });
@@ -140,12 +138,12 @@ describe("bascule automatique", () => {
     expect(current()).toBe("Récap");
   });
 
-  it.each(["Historique", "Tier list & Builds", "En cours"])(
+  it.each(["Historique", "Tier list", "En cours"])(
     "la fin de partie ne vole pas l'écran %s",
     async (name) => {
       const bridge = setup();
       go(bridge, { phase: "inProgress" });
-      await userEvent.click(screen.getByRole("button", { name }));
+      await openScreen(name);
       go(bridge, { phase: "endOfGame" });
       expect(current()).toBe(name);
     },
@@ -156,7 +154,7 @@ describe("bascule automatique", () => {
     for (const queueId of [1090, 1100, 1160, 1220]) {
       go(bridge, { phase: "inProgress", queueId });
       go(bridge, { phase: "endOfGame", queueId });
-      expect(current()).toBe("Tableau de bord");
+      expect(current()).toBe("Accueil");
     }
     go(bridge, { phase: "inProgress", queueId: 420 });
     go(bridge, { phase: "endOfGame", queueId: 420 });

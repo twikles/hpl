@@ -1,5 +1,3 @@
-import { tip } from "../../ui/Tips";
-import { signClass, signed } from "../../format";
 import useAutoLoad from "./useAutoLoad";
 import type { Catalog } from "../../generated/Catalog";
 import type { LpGame } from "../../generated/LpGame";
@@ -7,10 +5,8 @@ import type { LpPoint } from "../../generated/LpPoint";
 import type { MatchScores } from "../../generated/MatchScores";
 import type { MatchSummary } from "../../generated/MatchSummary";
 import { t } from "../../i18n";
-import { csPerMin, duration, kdaRatio, queueName, since } from "../../profile-format";
-import { matchLp } from "../home/dash/dash-data";
-import { ChampFace, Items, ScoreRing, SpellsRunes } from "../match/parts";
-import { scoreOf } from "./score-format";
+import { MatchLine } from "../../scene/Matches";
+import { since } from "../../profile-format";
 import { AUTO_LOAD_MAX } from "./usePlayerHistory";
 
 interface Props {
@@ -36,7 +32,7 @@ export default function ProfileHistory(props: Props) {
   const end = useAutoLoad(hasMore && !loading && !error && loaded < AUTO_LOAD_MAX, onMore);
 
   return (
-    <section className="dbox phist" aria-label={t("profile.games")}>
+    <section className="phist" aria-label={t("profile.games")}>
       <div className="phist-scroll">
         {matches.length === 0 && !loading && !error && <p className="dbox-empty">{t("history.filter.none")}</p>}
         {matches.length > 0 && (
@@ -44,48 +40,9 @@ export default function ProfileHistory(props: Props) {
             {matches.map((m) => {
               const p = m.participants.find((x) => x.puuid === puuid);
               if (!p) return null;
-              // Partie annulée : quelques minutes de jeu ne disent rien.
-              const score = m.remake ? undefined : scoreOf(scores, m.matchId, puuid);
-              const lp = points ? matchLp(m, puuid, points, lpGames) : null;
-              const outcome = m.remake ? "remake" : p.win ? "win" : "loss";
               return (
                 <li key={m.matchId}>
-                  <button type="button" className={`pmatch ${outcome}`} onClick={() => onOpen(m)}>
-                    <span className="pmatch-when">
-                      <span className="pmatch-result">
-                        <strong>{m.remake ? t("match.remake") : p.win ? t("match.win") : t("match.loss")}</strong>{" "}
-                      <span className="pmatch-time">{duration(m.durationS)}</span>
-                      </span>
-                      <small>{queueName(m.queueId)}</small>
-                      <small>
-                        {since(m.gameCreation, Date.now())}
-                        {lp !== null && (
-                          <b className={signClass(lp.delta, "up", "down")} {...tip(lp.approx ? t("lp.approx") : undefined)}>
-                            {" "}
-                            {lp.approx && "≈ "}
-                            {signed(lp.delta)} LP
-                          </b>
-                        )}
-                      </small>
-                    </span>
-                    <ChampFace p={p} catalog={catalog} size={38} level />
-                    <span className="pmatch-kda mono">
-                      {p.kills} / {p.deaths} / {p.assists}
-                      <small className="pmatch-ratio">
-                        {p.deaths === 0 ? kdaRatio(p.kills, p.deaths, p.assists) : t("ladder.kda", { n: kdaRatio(p.kills, p.deaths, p.assists) })}
-                      </small>
-                    </span>
-                    <span className="pmatch-cs mono">
-                      {p.cs} CS
-                      {!m.remake && <small>{csPerMin(p.cs, m.durationS)}/min</small>}
-                    </span>
-                    <SpellsRunes p={p} catalog={catalog} />
-                    <Items items={p.items} catalog={catalog} />
-                    <span className="pmatch-score">
-                      {score && <ScoreRing score={score} size={32} />}
-                      {score?.badge && <span className={`score-badge ${score.badge}`}>{t(score.badge === "mvp" ? "score.mvp" : "score.ace")}</span>}
-                    </span>
-                  </button>
+                  <MatchLine match={m} me={p} scores={scores} lp={points ?? []} lpGames={lpGames} catalog={catalog} when={since(m.gameCreation, Date.now())} onOpen={() => onOpen(m)} />
                 </li>
               );
             })}
