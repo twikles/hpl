@@ -7,8 +7,8 @@ use axum::response::{IntoResponse, Response};
 use axum::routing::get;
 use axum::{Json, Router};
 use hpl_shared::{
-    BanSuggestions, Bracket, ChampionRotation, DuoPair, DuoResponse, HomeResponse, PatchChanges,
-    Role, Tier, TierListResponse, TierRange,
+    BanSuggestions, Bracket, ChampionRotation, DamageMixes, DuoPair, DuoResponse, HomeResponse,
+    PatchChanges, Role, Tier, TierListResponse, TierRange,
 };
 
 use super::stats::{CrawlSnapshot, HomeCached};
@@ -29,6 +29,7 @@ pub fn routes() -> Router<AppDeps> {
         .route("/tierlist", get(tierlist))
         .route("/duo", get(duo))
         .route("/bans", get(bans))
+        .route("/damage-mix", get(damage_mix))
         .route("/home", get(home))
         .route("/patch-changes", get(patch_changes))
         .route("/rotation", get(rotation))
@@ -339,6 +340,25 @@ async fn bans(
         .await
         .map_err(IntoResponse::into_response)?;
     let out = out.ok_or_else(bad)?;
+    Ok(Json((*out).clone()))
+}
+
+/// `GET /v1/damage-mix`: average damage by type of each champion (stored games
+/// only, no Riot call). Empty until enough games are in; unknown to apps up to 1.5.
+async fn damage_mix(State(deps): State<AppDeps>) -> Result<Json<DamageMixes>, Response> {
+    let repo = deps.repo.clone();
+    let out = deps
+        .stats
+        .champions
+        .damage
+        .get_or_compute(String::new(), move || {
+            Ok::<_, ApiError>(Some(DamageMixes {
+                champions: repo.damage_mixes()?,
+            }))
+        })
+        .await
+        .map_err(IntoResponse::into_response)?
+        .ok_or_else(|| ApiError::Unavailable.into_response())?;
     Ok(Json((*out).clone()))
 }
 

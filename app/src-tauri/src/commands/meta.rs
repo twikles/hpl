@@ -5,8 +5,8 @@ use hpl_lcu::counters::{advice, pickable_champions};
 use hpl_lcu::{discover_credentials, LcuClient};
 use hpl_shared::{
     Ability, ChampionDetails, ChampionPlayers, ChampionRotation, ChampionSouls, ChampionStats,
-    ChampionSummary, ChampionSynergies, ChampionTrend, CounterAdvice, CurrentPick, DeviceList,
-    DeviceState, DuoResponse, HomeResponse, LadderResponse, LiveGame, MatchupsResponse,
+    ChampionSummary, ChampionSynergies, ChampionTrend, CounterAdvice, CurrentPick, DamageMixes,
+    DeviceList, DeviceState, DuoResponse, HomeResponse, LadderResponse, LiveGame, MatchupsResponse,
     PatchChanges, ProBuilds, ProList, ProfileErrorKind, RankAverages, SeasonImport, SeasonStats,
     StudioOverview, StudioResponse, TierListResponse,
 };
@@ -138,6 +138,12 @@ pub async fn get_leaderboard(
             pro.unwrap_or(false),
         )
         .await
+}
+
+/// Dégâts moyens de chaque champion, par type.
+#[tauri::command]
+pub async fn get_damage_mix(core: State<'_, Core>) -> Result<DamageMixes, ProfileErrorKind> {
+    core.meta.damage_mix().await
 }
 
 /// Rotation gratuite de la semaine (le serveur appelle Riot au plus une fois par jour).

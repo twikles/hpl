@@ -12,6 +12,7 @@ mod averages_rows;
 mod champion_figures;
 mod crawl;
 mod crawl_stats;
+mod damage;
 mod devices;
 mod forget;
 mod inactive;

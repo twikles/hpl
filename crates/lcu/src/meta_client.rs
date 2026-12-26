@@ -8,9 +8,9 @@
 use crate::region;
 use hpl_shared::{
     Bracket, ChampionDetails, ChampionPlayers, ChampionRotation, ChampionSouls, ChampionStats,
-    ChampionSynergies, ChampionTrend, CountersResponse, DeviceList, DeviceState, DuoResponse,
-    HomeResponse, LadderResponse, LiveGame, MatchupsResponse, PatchChanges, ProBuilds, ProList,
-    ProfileErrorKind, RankAverages, Region, Role, SeasonImport, SeasonStats, Settings,
+    ChampionSynergies, ChampionTrend, CountersResponse, DamageMixes, DeviceList, DeviceState,
+    DuoResponse, HomeResponse, LadderResponse, LiveGame, MatchupsResponse, PatchChanges, ProBuilds,
+    ProList, ProfileErrorKind, RankAverages, Region, Role, SeasonImport, SeasonStats, Settings,
     StudioMetric, StudioOverview, StudioResponse, Tier, TierListResponse, API_KEY_HEADER,
 };
 use serde::de::DeserializeOwned;
@@ -192,7 +192,7 @@ impl MetaClient {
                         | ["v1", "modes", _, "tierlist"]
                         | ["v1", "modes", _, "champion", _]
                         | ["v1", "live", _, "loading"]
-                        | ["v1", "bans"]
+                        | ["v1", "damage-mix"]
                         | ["v1", "pros"]
                         | ["v1", "pros", "builds", _]
                 )
@@ -718,6 +718,11 @@ impl MetaClient {
             &[("role", role), ("tier", tier), ("max", max)],
         )
         .await
+    }
+
+    /// Damage by type of each champion; `NotFound` on an older server.
+    pub async fn damage_mix(&self) -> Result<DamageMixes, ProfileErrorKind> {
+        self.get(&["v1", "damage-mix"], &[]).await
     }
 
     /// Free champion rotation (the server calls Riot at most once a day).

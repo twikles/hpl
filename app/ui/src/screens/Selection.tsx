@@ -19,6 +19,7 @@ import RoleIcon from "../components/tierlist/RoleIcon";
 import BuildPanel from "../scene/BuildPanel";
 import { TeamColumn, TeamsBoard, TeamsRadar } from "../scene/Draft";
 import { useScene } from "../scene/store";
+import { useDamageMixes } from "../scene/DamageMix";
 import { useDraftData } from "../components/selection/useDraftData";
 import type { Ability } from "../generated/Ability";
 import type { BuildChoice } from "../generated/BuildChoice";
@@ -85,6 +86,7 @@ export default function Selection({ state, player, catalog, onChampion }: TabPro
   const tier = state?.bracket ?? null;
   const max = state?.bracketMax ?? null;
   const { entries, loading, error: listError, retry: retryList, axesOf } = useDraftData(draft, tier, max);
+  const mixes = useDamageMixes(draft !== null);
   const champion = inSelect ? (state.selection?.championId ?? null) : null;
   // Changement de build : les runes et les objets arrivent en fondu.
   const build = `${champion}:${state?.role ?? ""}:${state?.buildChoice.runes}:${state?.buildChoice.core}`;
@@ -252,7 +254,7 @@ export default function Selection({ state, player, catalog, onChampion }: TabPro
   return (
     <main className={draft ? "dr" : "dr alone"}>
       <h1 className="sr-only">{t("tab.selection")}</h1>
-      {draft && <TeamColumn draft={draft} side="mine" catalog={catalog} entries={entries} quiet={choosing} />}
+      {draft && <TeamColumn draft={draft} side="mine" catalog={catalog} entries={entries} mixes={mixes} quiet={choosing} />}
       <div className="dr-mid">
         {refused && (
           <p className="page-warn" role="alert">
@@ -346,7 +348,7 @@ export default function Selection({ state, player, catalog, onChampion }: TabPro
           </>
         )}
       </div>
-      {draft && <TeamColumn draft={draft} side="theirs" catalog={catalog} entries={entries} quiet={choosing} versus={choosing ? null : opponent} onVersus={choosing || !selection?.locked ? undefined : setPicked} />}
+      {draft && <TeamColumn draft={draft} side="theirs" catalog={catalog} entries={entries} mixes={mixes} quiet={choosing} versus={choosing ? null : opponent} onVersus={choosing || !selection?.locked ? undefined : setPicked} />}
     </main>
   );
 }

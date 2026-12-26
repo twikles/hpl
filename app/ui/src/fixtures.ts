@@ -24,6 +24,7 @@ import type { HomeResponse } from "./generated/HomeResponse";
 import type { MatchScores } from "./generated/MatchScores";
 import type { LiveGame } from "./generated/LiveGame";
 import type { ChampionRotation } from "./generated/ChampionRotation";
+import type { DamageMixes } from "./generated/DamageMixes";
 import type { PatchChanges } from "./generated/PatchChanges";
 import type { LadderEntry } from "./generated/LadderEntry";
 import type { LadderResponse } from "./generated/LadderResponse";
@@ -676,6 +677,14 @@ export const sampleRotation = (over: Partial<ChampionRotation> = {}): ChampionRo
   freeChampionIdsForNewPlayers: [266, 64],
   maxNewPlayerLevel: 10,
   ...over,
+});
+
+/** Dégâts inventés des dix champions de `sampleDraft`. */
+export const sampleDamageMix = (): DamageMixes => ({
+  champions: [
+    [266, 17800, 900, 600], [64, 13900, 2600, 900], [103, 1400, 16900, 5200], [222, 21500, 700, 300], [412, 1500, 6300, 500],
+    [122, 15200, 300, 4100], [245, 2100, 17600, 900], [238, 20800, 600, 300], [51, 22300, 900, 400], [99, 900, 20100, 700],
+  ].map(([championId, physical, magic, raw]) => ({ championId: championId!, physical: physical!, magic: magic!, raw: raw! })),
 });
 
 export const samplePatchChanges = (over: Partial<PatchChanges> = {}): PatchChanges => ({

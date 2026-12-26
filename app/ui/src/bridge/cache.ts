@@ -12,6 +12,7 @@ const KEPT = {
   getDuo: FRESH,
   getDuoPairs: FRESH,
   getLeaderboard: FRESH,
+  getDamageMix: FRESH,
   getRotation: FRESH,
   getPatchChanges: FRESH,
   getChampionStats: FRESH,

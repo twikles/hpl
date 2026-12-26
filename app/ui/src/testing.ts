@@ -86,6 +86,7 @@ export type FakeBridge = Bridge & {
     typeof vi.fn<(role: string | null, tier: string | null, max: string | null, patch: string | null, offMeta?: boolean, days?: number | null) => Promise<TierListResponse>>
   >;
   getLeaderboard: ReturnType<typeof vi.fn<(queue: string | null, role: string | null, region: string | null) => Promise<LadderResponse>>>;
+  getDamageMix: ReturnType<typeof vi.fn<Bridge["getDamageMix"]>>;
   getRotation: ReturnType<typeof vi.fn<() => Promise<ChampionRotation>>>;
   requestSeasonImport: ReturnType<typeof vi.fn<(puuid: string) => Promise<SeasonImport>>>;
   cancelSeasonImport: ReturnType<typeof vi.fn<(puuid: string) => Promise<SeasonImport>>>;
@@ -247,6 +248,7 @@ export function fakeBridge(
     refreshProfile: vi.fn((gameName: string, tagLine: string): Promise<PlayerProfile> => fake.getProfile(gameName, tagLine)),
     getPlayerMastery: vi.fn(() => Promise.reject("server")),
     getHome: vi.fn(() => Promise.resolve(sampleHome())),
+    getDamageMix: vi.fn(() => Promise.reject("not_found")),
     getRotation: vi.fn(() => Promise.resolve(sampleRotation())),
     getPatchChanges: vi.fn(() => Promise.resolve(samplePatchChanges())),
     requestSeasonImport: vi.fn(() => Promise.reject("not_found")),

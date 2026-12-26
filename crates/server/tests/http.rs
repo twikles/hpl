@@ -2559,6 +2559,34 @@ fn seed_record(repo: &Repo, patch: &str, champ: u32, role: Role, n: usize, wins:
     }
 }
 
+#[tokio::test]
+async fn damage_mix_is_empty_then_gives_the_champions_played_enough() {
+    use hpl_server::studio::{GameFigures, PlayerFigures};
+    let app = app_with("26.10.1", &[], 1, |_| {}).await;
+    let (st, v) = get(&app, "/v1/damage-mix", None).await;
+    assert_eq!((st, v), (StatusCode::OK, json!({"champions": []})));
+    let app = app_with("26.10.1", &[], 1, |r| {
+        for i in 0..20 {
+            let game = GameFigures {
+                duration_s: 1800,
+                players: vec![PlayerFigures {
+                    champion_id: 103,
+                    role: Role::Mid,
+                    blue: None,
+                    values: vec![],
+                    damage: Some([1400, 16_900, 5200]),
+                }],
+            };
+            r.insert_match_with_studio(&format!("D{i}"), "26.10", Tier::Gold, 1, &[], &[], &game)
+                .unwrap();
+        }
+    })
+    .await;
+    let (_, v) = get(&app, "/v1/damage-mix", None).await;
+    let mix = json!({"championId": 103, "physical": 1400, "magic": 16_900, "raw": 5200});
+    assert_eq!(v, json!({"champions": [mix]}));
+}
+
 /// 250 matches in all: three mid laners with enough games, one with too few,
 /// one top laner and a lone jungler.
 fn seed_bans(repo: &Repo) {

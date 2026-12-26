@@ -202,6 +202,26 @@ async fn rotation_and_patch_changes_routes() {
 }
 
 #[tokio::test]
+async fn damage_mix_route_and_an_older_server() {
+    let server = MockServer::start().await;
+    Mock::given(method("GET"))
+        .and(path("/v1/damage-mix"))
+        .respond_with(ResponseTemplate::new(200).set_body_json(serde_json::json!({
+            "champions": [{"championId": 103, "physical": 1, "magic": 2, "raw": 3}]
+        })))
+        .mount(&server)
+        .await;
+    let got = client(&server.uri(), "").damage_mix().await.unwrap();
+    assert_eq!(
+        (got.champions[0].champion_id, got.champions[0].raw),
+        (103, 3)
+    );
+    let old = MockServer::start().await;
+    let err = client(&old.uri(), "").damage_mix().await.unwrap_err();
+    assert_eq!(err, hpl_shared::ProfileErrorKind::NotFound);
+}
+
+#[tokio::test]
 async fn live_game_reads_the_game_and_maps_not_in_game_to_not_found() {
     let server = MockServer::start().await;
     let game = serde_json::json!({

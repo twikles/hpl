@@ -25,7 +25,7 @@ import {
   sampleLadder,
   sampleLiveGame,
   samplePatchChanges,
-  sampleRotation,
+  sampleRotation, sampleDamageMix,
   sampleTierlist,
   sampleLabels,
   sampleLp, sampleMatchRanks, sampleTimeline,
@@ -475,6 +475,7 @@ const demo: Bridge = {
   getMatchRanks: () => wait(400, sampleMatchRanks()),
   getEarlyDeaths: (_puuid, matches) => wait(400, { games: matches.map((matchId, i) => ({ matchId, deaths: i % 5 === 2 ? 0 : 1 + (i % 3) })), pending: false }),
   getHome: () => wait(300, sampleHome()),
+  getDamageMix: () => wait(200, sampleDamageMix()),
   getRotation: () => wait(300, sampleRotation()),
   getPatchChanges: () => wait(300, samplePatchChanges()),
   // `?season=none` : serveur sans import de saison.

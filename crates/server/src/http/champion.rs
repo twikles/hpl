@@ -10,8 +10,8 @@ use axum::routing::get;
 use axum::{Json, Router};
 use hpl_shared::{
     BanSuggestions, Bracket, ChampionDetails, ChampionPlayers, ChampionSouls, ChampionSynergies,
-    ChampionTrend, CountersResponse, DayPoint, DuoResponse, MatchupsResponse, RankAverages, Role,
-    SoulGames, SoulRecord, Synergy, TierRange,
+    ChampionTrend, CountersResponse, DamageMixes, DayPoint, DuoResponse, MatchupsResponse,
+    RankAverages, Role, SoulGames, SoulRecord, Synergy, TierRange,
 };
 
 use super::meta::{known_patches, parse_range, previous_of};
@@ -36,6 +36,7 @@ pub struct ChampionCaches {
     pub synergies: TtlCache<ChampionSynergies>,
     pub duos: TtlCache<DuoResponse>,
     pub bans: TtlCache<BanSuggestions>,
+    pub damage: TtlCache<DamageMixes>,
     pub souls: TtlCache<ChampionSouls>,
     pub players: TtlCache<ChampionPlayers>,
 }
