@@ -55,38 +55,44 @@ export function gamesOf(matches: readonly MatchSummary[], puuid: string, scores?
   return out;
 }
 
-/** Valeur d'une partie ; `null` quand le dénominateur manque (équipe sans kill, sans dégâts) ou que la part dépasse 100 %. */
-export function perGame(id: MetricId, g: Game): number | null {
+/**
+ * Ce qu'une partie apporte : `[numérateur, dénominateur]` ; `null` quand le dénominateur manque
+ * (équipe sans kill, sans dégâts) ou que la part dépasse 100 %.
+ */
+function part(id: MetricId, g: Game): readonly [number, number] | null {
+  const within = (n: number, of: number) => (of > 0 && n <= of ? ([n, of] as const) : null);
+  const minutes = g.durationS / 60;
   switch (id) {
     case "score":
-      return g.score;
+      return g.score === null ? null : [g.score, 1];
     case "kda":
-      return (g.kills + g.assists) / Math.max(1, g.deaths);
+      return [g.kills + g.assists, g.deaths];
     case "kp":
-      return g.teamKills > 0 && g.kills + g.assists <= g.teamKills ? (g.kills + g.assists) / g.teamKills : null;
+      return within(g.kills + g.assists, g.teamKills);
     case "csMin":
-      return (g.cs * 60) / g.durationS;
+      return [g.cs, minutes];
     case "dmgMin":
-      return (g.damage * 60) / g.durationS;
+      return [g.damage, minutes];
     case "dmgShare":
-      return g.teamDamage > 0 && g.damage <= g.teamDamage ? g.damage / g.teamDamage : null;
+      return within(g.damage, g.teamDamage);
     case "goldMin":
-      return (g.gold * 60) / g.durationS;
+      return [g.gold, minutes];
     case "visionMin":
-      return g.vision === null ? null : (g.vision * 60) / g.durationS;
+      return g.vision === null ? null : [g.vision, minutes];
   }
 }
 
-/** Moyenne sur des parties ; le KDA est celui des totaux (une partie sans mort ne l'emporte pas). */
+/** Total sur total, comme le tableau par champion et Progrès : une partie courte pèse sa durée. */
 export function average(id: MetricId, games: readonly Game[]): number | null {
-  if (id === "kda") {
-    if (games.length === 0) return null;
-    const sum = (f: (g: Game) => number) => games.reduce((s, g) => s + f(g), 0);
-    return (sum((g) => g.kills) + sum((g) => g.assists)) / Math.max(1, sum((g) => g.deaths));
-  }
-  const vals = games.map((g) => perGame(id, g)).filter((v): v is number => v !== null);
-  return vals.length === 0 ? null : vals.reduce((s, v) => s + v, 0) / vals.length;
+  const parts = games.map((g) => part(id, g)).filter((p) => p !== null);
+  if (parts.length === 0) return null;
+  const by = parts.reduce((s, p) => s + p[1], 0);
+  // Sans mort, le KDA se rapporte à une mort.
+  return parts.reduce((s, p) => s + p[0], 0) / (id === "kda" ? Math.max(1, by) : by);
 }
+
+/** Valeur d'une seule partie. */
+export const perGame = (id: MetricId, g: Game): number | null => average(id, [g]);
 
 export interface Tile {
   id: MetricId;

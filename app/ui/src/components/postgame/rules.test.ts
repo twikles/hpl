@@ -191,6 +191,13 @@ describe("contre ta moyenne sur ce champion", () => {
     expect(table.rows.find((r) => r.id === "vision")).toMatchObject({ above: null, good: null });
   });
 
+  it("moyenne par minute : total sur total", () => {
+    const current = game({ cs: 180 }, { matchId: "EUW1_200" });
+    const long = ten(() => ({ cs: 180 })).map((m, i) => (i < 5 ? { ...m, durationS: 3600 } : { ...m, durationS: 1200 }));
+    // 3 et 9 par minute : 4,5 au total, pas 6.
+    expect(championAverages(current, long, ME_PUUID)!.rows.find((r) => r.id === "cs")!.average).toBeCloseTo(4.5);
+  });
+
   it("moins de trois parties sur le champion : rien", () => {
     const current = game({}, { matchId: "EUW1_200" });
     expect(championAverages(current, [current, ...ten(() => ({ championId: 1 }))], ME_PUUID)).toBeNull();

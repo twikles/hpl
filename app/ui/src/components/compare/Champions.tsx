@@ -14,6 +14,7 @@ import type { TierListResponse } from "../../generated/TierListResponse";
 import { t, numberFormat } from "../../i18n";
 import { useScene } from "../../scene/store";
 import Versus, { type VersusSide } from "../../scene/Versus";
+import { sameItems } from "../build/builds";
 import { championName } from "../../profile-format";
 import { Items, Rune, Spells } from "../champion/Icons";
 import { centeredOf } from "../home/dash/dash-data";
@@ -129,10 +130,17 @@ export default function Champions({ catalog, bracket, bracketMax, picks, onPicks
     const s = sides[i].stats.data;
     return s ? f(s) : DASH;
   };
+  // Le build par défaut porte les chiffres « rune clé + premier objet » : ni ceux de la rune, ni ceux des trois objets.
+  const ofRune = (i: 0 | 1, id: number | undefined) => {
+    const d = sides[i].details.data;
+    return (d?.primaryPerks?.length ? d.primaryPerks : d?.perks)?.find((p) => p.value === id);
+  };
+  const ofCore = (s: ChampionStats) => s.coreVariants?.find((v) => sameItems(v.value, s.coreItems.value));
+  const noted = (r: { games: number; winRate: number } | undefined) => (r ? { note: note(r) } : {});
   const build = [
-    row("keystone", t("compare.build.keystone"), stat((s) => ({ value: null, text: <Rune id={s.runes.value.perkIds[0] ?? 0} catalog={catalog} on />, note: note(s.runes) }))),
+    row("keystone", t("compare.build.keystone"), (i) => stat((s) => ({ value: null, text: <Rune id={s.runes.value.perkIds[0] ?? 0} catalog={catalog} on />, ...noted(ofRune(i, s.runes.value.perkIds[0])) }))(i)),
     row("spells", t("compare.build.spells"), stat((s) => ({ value: null, text: <Spells ids={s.spells.value} catalog={catalog} />, note: note(s.spells) }))),
-    row("core", t("compare.build.core"), stat((s) => ({ value: null, text: <Items ids={s.coreItems.value} catalog={catalog} arrows />, note: note(s.coreItems) }))),
+    row("core", t("compare.build.core"), stat((s) => ({ value: null, text: <Items ids={s.coreItems.value} catalog={catalog} arrows />, ...noted(ofCore(s)) }))),
   ];
 
   const duel = duels.data?.matchups.find((m) => m.opponentId === b?.id);

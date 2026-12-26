@@ -214,7 +214,7 @@ async fn duo(
                 .filter(|p| p.games >= crate::matchups::MIN_PAIR_GAMES)
                 .filter_map(|p| {
                     let win_rate = p.wins as f64 / p.games as f64;
-                    let base = (a.get(&p.first)? + b.get(&p.second)?) / 2.0;
+                    let base = pair_base(*a.get(&p.first)?, *b.get(&p.second)?);
                     Some(DuoPair {
                         first: p.first,
                         second: p.second,
@@ -277,6 +277,12 @@ async fn duo(
 /// On 89 000 stored games (December 2026) the spread seen between pairs of 50
 /// games or more is almost all noise, which puts it at 1 000 or more.
 const DUO_PRIOR_GAMES: f64 = 1000.0;
+
+/// Win rate to expect from a pair that adds nothing: the edges of both
+/// champions over 50 % add up (slope measured on the stored pairs: 1.00).
+fn pair_base(first: f64, second: f64) -> f64 {
+    first + second - 0.5
+}
 
 /// Best first, the synergy drawn towards 0 by `n / (n + k)` for the order only.
 fn sort_duos(pairs: &mut [DuoPair]) {
@@ -638,5 +644,17 @@ mod period_tests {
             parse_days(&query(&[("days", "7"), ("patch", "26.9")])),
             Err(())
         );
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::pair_base;
+
+    #[test]
+    fn a_pair_is_measured_against_both_edges_added() {
+        // 65 % together, 56.5 % and 51.5 % apart: +7 points, not +11.
+        assert!((0.65 - pair_base(0.565, 0.515) - 0.07).abs() < 1e-9);
+        assert!((pair_base(0.5, 0.5) - 0.5).abs() < 1e-9);
     }
 }

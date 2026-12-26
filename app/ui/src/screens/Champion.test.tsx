@@ -241,9 +241,9 @@ describe("Page champion : carte de build et duels", () => {
     b.getChampionDetails.mockResolvedValue(sampleDetails({ itemSlots: slots }));
     await openChampion(b, "Ahri");
     const build = await screen.findByRole("region", { name: "Build du patch" });
-    expect(await within(build).findByRole("group", { name: "4e et 5e" })).toBeInTheDocument();
+    expect(await within(build).findByRole("group", { name: "5e" })).toBeInTheDocument();
     // Un pourcentage ne va pas sans son effectif.
-    const late = within(build).getByRole("group", { name: "4e et 5e" });
+    const late = within(build).getByRole("group", { name: "4e" });
     within(late).getAllByRole("button")[0]!.focus();
     expect(await within(late).findByRole("tooltip")).toHaveTextContent(/\d\s%.*\d+ parties/);
   });
@@ -251,7 +251,7 @@ describe("Page champion : carte de build et duels", () => {
   it("se passe de ces options avec un ancien serveur", async () => {
     await openChampion(built(), "Ahri");
     const build = await screen.findByRole("region", { name: "Build du patch" });
-    expect(within(build).queryByRole("group", { name: "4e et 5e" })).toBeNull();
+    expect(within(build).queryByRole("group", { name: "4e" })).toBeNull();
     expect(screen.queryByText("Objet 4")).toBeNull();
   });
 

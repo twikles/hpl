@@ -18,7 +18,7 @@ struct Purchase {
 }
 
 /// Objets légendaires retenus par partie, dans l'ordre d'achat.
-const LEGENDARY_SLOTS: usize = 5;
+const LEGENDARY_SLOTS: usize = 6;
 
 fn ids(v: &Value, key: &str) -> Option<Vec<u32>> {
     v.as_array()?
