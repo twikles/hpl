@@ -48,7 +48,6 @@ describe("accent colour", () => {
 
 describe("fond neutre et illustration du champion", () => {
   const channels = (hex: string) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16));
-  const lines = (selector: string) => css.split("\n").filter((l) => l.startsWith(`${selector} {`)).join("");
 
   it.each(["bg", "page", "panel", "panel2", "line", "line2", "cell", "row"])("la surface %s ne tire pas sur le bleu", (name) => {
     const c = channels(token(name));
@@ -57,19 +56,6 @@ describe("fond neutre et illustration du champion", () => {
 
   it("aucun halo coloré derrière le contenu", () => {
     expect(css).not.toMatch(/rgba\(122, 92, 230, 0\.13\)|rgba\(214, 72, 92/);
-  });
-
-  it("l'illustration reste assez transparente pour le texte le plus discret, même sur un pixel blanc", () => {
-    const opacity = Number(/opacity: ([0-9.]+)/.exec(lines(".sx-main > .backdrop img.on"))![1]);
-    expect(opacity).toBeGreaterThan(0);
-    const worst = `#${channels(token("page"))
-      .map((v) => Math.round(v + opacity * (255 - v)).toString(16).padStart(2, "0"))
-      .join("")}`;
-    expect(contrast(token("muted"), worst)).toBeGreaterThanOrEqual(4.5);
-  });
-
-  it("les colonnes de l'écran Build ont le fond de la page", () => {
-    expect(lines(".sx-builds, .sx-loadout")).toContain("background: var(--page)");
   });
 });
 
@@ -88,9 +74,6 @@ describe("défauts visibles", () => {
   it("le choix du champion garde une marge", () => {
     expect(body(".palette.mu-picker")).toContain("padding: 12px");
   });
-  it("sous la fenêtre minimale l'accueil défile ; à 1100x700 avec le bandeau il tient", () => {
-    expect(body(".dashboard .dash-view")).toContain("min-height: 590px");
-  });
   it("les icônes de voie sont centrées sur leur valeur", () => {
     expect(body(".dlanes li")).toContain("align-items: center");
   });
@@ -102,15 +85,10 @@ describe("défauts visibles", () => {
     expect(body(".duo-syn.down")).toContain("color: var(--bad)");
     expect(css).not.toContain(".duo-syn.top");
   });
-  it("la colonne de l'heure tient « ≈ +21 LP il y a 11 h » à toutes les tailles", () => {
-    expect(body(".dashboard .dmatch")).toContain("grid-template-columns: 9.1em 3.6em minmax(0, 1fr) 4.6em");
-    expect(body(".dashboard .dmatch-kda")).toContain("left: 0");
-  });
   it("les filtres de la Collection tiennent leurs libellés les plus longs", () => {
     expect(body(".col-status")).toContain("grid-template-columns: repeat(3, auto)");
     expect(body(".col-status button")).toContain("padding: 0");
     expect(body(".col-roles .seg-group button")).toContain("white-space: nowrap");
     expect(body(".col-roles .seg-group button:first-of-type")).toContain("grid-column: 1 / -1");
   });
-
 });

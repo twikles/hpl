@@ -8,7 +8,6 @@ button[aria-disabled="true"]:active { scale: none; }
 
 /* Survols manquants. L'onglet déjà choisi ne réagit pas. */
 .head-tabs button:hover:not([aria-pressed="true"]) { border-color: var(--field-line); color: var(--text); }
-.tl-tabs button:hover:not([aria-selected="true"], [aria-pressed="true"]) { background: var(--acc-06); border-color: var(--line2); color: var(--text); }
 .st-segment button:hover:not([aria-pressed="true"]) { background: var(--acc-06); color: var(--text); }
 .dpills button:hover:not([aria-pressed="true"]) { background: var(--acc-06); color: var(--text); }
 .st-btn { transition: background-color var(--d-fast) ease-out, border-color var(--d-fast) ease-out, color var(--d-fast) ease-out, filter var(--d-fast) ease-out, opacity var(--d-fast) ease-out, scale var(--d-fast) ease-out; }

@@ -23,7 +23,6 @@
 /* Sélection : survol et appui des choix. Partie en cours : nom cliquable de 24 px,
    sans déplacer la carte. */
 .sx-spells button:active:not(:disabled) { scale: 0.98; }
-.sx-pick { transition: border-color var(--d-fast) ease-out, background-color var(--d-fast) ease-out, scale var(--d-fast) ease-out; }
 /* Réglages : sous-parties et « Avancé » à 24 px, sans déplacer leurs voisins. */
 .st-nav li button { min-height: 24px; margin-block: -0.5px; }
 .st-advanced h2 button { min-height: 24px; margin-block: -2px; }

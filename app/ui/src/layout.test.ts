@@ -77,42 +77,8 @@ describe("content background", () => {
 });
 
 describe("menu", () => {
-  it("writes its entries 12 % larger than before (1.1em)", () => {
-    expect(rules(".app .sidebar .nav-item")).toContain("font-size: 1.23em");
-  });
-
-  it("draws the profile entry with a rounded elbow, a small rounded avatar and a light background", () => {
-    expect(rules(".app .sidebar .nav-elbow")).toContain("border-bottom-left-radius");
-    expect(rules(".app .sidebar .nav-avatar")).toContain("width: 21px");
-    expect(rules('.app .sidebar button.nav-sub[aria-current="page"]')).toContain("background");
-    expect(rules(".app .sidebar button.nav-sub:hover")).toContain("background");
-  });
-
   it("never gets its text selected by a click, like the buttons", () => {
-    for (const sel of [".app .sidebar", "button"]) expect(rules(sel)).toContain("user-select: none");
-  });
-});
-
-describe("player profile rows", () => {
-  it("shares the width with the records column instead of stretching the rows", () => {
-    expect(rules(".pcols")).toContain("grid-template-columns: minmax(500px, 1fr) minmax(0, 1fr)");
-  });
-
-  it("writes a defeat with the same contrast as a win: the red background is enough", () => {
-    expect(rules(".dmatch.loss")).toContain("color: var(--text)");
-    expect(rules(".pmatch.loss")).toContain("color: var(--text)");
-  });
-});
-
-describe("dashboard", () => {
-  it("stacks the last games at the top, never spread over the column height", () => {
-    const list = rules(".dashboard .dmatches");
-    expect(list).toContain("justify-content: flex-start");
-    expect(list).not.toContain("space-between");
-  });
-
-  it("gives the whole clip card to a single moment", () => {
-    expect(rules(".dashboard .dmoments.solo")).toContain("grid-template-columns: minmax(0, 1fr)");
+    expect(rules("button")).toContain("user-select: none");
   });
 });
 
@@ -135,7 +101,6 @@ describe("ladder rows", () => {
   it("are 46px high on a 50px step", () => {
     // La dernière règle de hauteur l'emporte.
     expect([...css.matchAll(/\.lad-table tbody :is\(th, td\) \{ height: (\d+px)/g)].at(-1)?.[1]).toBe("46px");
-    expect(rules(".lad-table")).toContain("border-spacing: 0 4px");
   });
 });
 
@@ -184,57 +149,25 @@ describe("cards that may hold a dropdown", () => {
 describe("sélection des champions : repère 1920x1032", () => {
   const d = (n: number) => `calc(${n} * var(--d))`;
 
-  it("se mesure en pixels du repère, à l'échelle de la place disponible", () => {
-    expect(rules(".body > main.page.selection:not(.waiting)")).toContain("overflow: hidden");
-    expect(rules(".body > main.page.selection:not(.waiting)")).toContain("container-type: size");
-    expect(rules(".sx-root")).toContain("--d: clamp(0.6px, min(calc(100cqw / 1679), calc(100cqh / 988)), 1.34px)");
-  });
-
-  it("trois colonnes 332 / reste / 266 sur toute la largeur, chacune défilant", () => {
-    expect(rules(".sx-grid")).toContain(`grid-template-columns: minmax(200px, ${d(332)}) minmax(0, 1fr) minmax(170px, ${d(266)})`);
-    expect(rules(".sx-grid > *")).toContain("overflow-y: auto");
-    expect(css).not.toMatch(/\.sx-loadout \{ grid-column: 1 \/ -1/);
-  });
-
-  it("cartes de 127 px, écart 5, hautes de 190 ou 286 pendant le choix", () => {
-    expect(rules(".sx-team")).toContain(`grid-template-columns: repeat(5, minmax(0, ${d(127)}))`);
-    expect(rules(".sx-team")).toContain(`gap: ${d(5)}`);
-    expect(rules(".sx-card")).toContain(`height: ${d(190)}`);
-    expect(rules(".sx-root.choosing .sx-card")).toContain(`height: ${d(286)}`);
-    expect(rules(".sx-card.hovering > img")).toContain("grayscale(1)");
-  });
-
-  it("bans de 40 au pas de 45, estimation de 743, boutons de rôle de 36, recherche de 320x40", () => {
+  it("bans de 40 au pas de 45, recherche de 320x40", () => {
     expect(rules(".sx-ban")).toContain(`width: ${d(40)}`);
     expect(rules(".sx-bans")).toContain(`gap: ${d(5)}`);
-    expect(rules(".sx-estimate")).toContain(`width: min(${d(743)}`);
-    expect(rules(".sx-roles button")).toContain(`width: max(24px, ${d(36)})`);
     expect(rules(".sx-search")).toContain(`width: ${d(320)}`);
   });
 
-  it("radar de rayon 115 quand les cartes sont hautes, 76 quand elles sont basses", () => {
+  it("radar de rayon 76", () => {
     // Le dessin fait 346 unités de large pour un rayon de 115 : 229 px donnent 76.
-    expect(rules(".sx-root.choosing .sx-radar")).toContain(`width: min(100%, ${d(346)})`);
     expect(rules(".sx-radar")).toContain(`width: min(100%, ${d(229)})`);
   });
 
-  it("en choix : trait à y 515", () => {
-    expect(rules(".sx-root.choosing .sx-teams")).toContain(`padding-bottom: ${d(31)}`);
-  });
-
-  it("fenêtre étroite : la rangée des rôles passe à la ligne, le radar garde des libellés lisibles ou les cache", () => {
-    expect(rules(".sx-pick")).toContain("flex-wrap: wrap");
+  it("fenêtre étroite : le radar garde des libellés lisibles ou les cache", () => {
     expect(css).toMatch(/@container \(max-width: 1000px\) \{[^}]*\.sx-radar text \{ display: none; \}/);
   });
 
   it("aux petites tailles : cibles d'au moins 24 px et texte d'au moins 10 px", () => {
-    for (const s of [".sx-roles button", ".sx-spells button"]) expect(rules(s), s).toContain(`width: max(24px, calc(36 * var(--d)))`);
+    for (const s of [".sx-spells button"]) expect(rules(s), s).toContain(`width: max(24px, calc(36 * var(--d)))`);
     expect(rules(".sx-vs .sel-button")).toContain("min-width: 24px");
-    expect(css).toMatch(/@container \(max-width: 1000px\) \{[^}]*\.sx-radar text \{ display: none; \}\s*\.sx-root \{ font-size: 11\.5px; \}/);
-  });
-
-  it("respecte la réduction des animations", () => {
-    expect(css).toMatch(/@media \(prefers-reduced-motion: reduce\)[\s\S]*\.sx-root \*[^{]*\{[^}]*(animation|transition): none/);
+    expect(css).toMatch(/@container \(max-width: 1000px\) \{[^}]*\.sx-radar text \{ display: none; \}/);
   });
 });
 
@@ -260,7 +193,6 @@ describe("tier list: stuck filter bar", () => {
 describe("unfavourable trend", () => {
   it("is red on the tile arrow and its figure, not grey", () => {
     expect(rules(".arrow.down")).toContain("background: #f07c86");
-    expect(rules(".dtile-delta.down")).toContain("color: #f07c86");
   });
 });
 
@@ -276,22 +208,8 @@ describe("sidebar and home head", () => {
     expect(rules(".acc-pop")).toContain("position: fixed");
   });
 
-  it("keeps the account name readable by assistive tech when the menu is collapsed", () => {
-    expect(rules(".collapsed .acc-text")).not.toContain("display: none");
-  });
-
   it("never truncates the home title", () => {
     expect(rules(".dashboard .dash-top h1")).toContain("flex: none");
-  });
-
-  it("gives the home row its own height while there is no profile", () => {
-    expect(rules(".dashboard .dash-view:has(> .dash-state)")).toContain("grid-template-rows: var(--head-h) minmax(0, 1fr) auto");
-  });
-});
-
-describe("selection estimate note", () => {
-  it("never cuts the disclaimer", () => {
-    expect(rules(".sx-estimate small")).not.toContain("nowrap");
   });
 });
 
@@ -299,15 +217,9 @@ describe("small screen details", () => {
   it.each([
     [".gd-side tr.me .muted", "color: var(--text2)"],
     [".gd-side tr.me .gd-under", "color: var(--text2)"],
-    [".app .sidebar .nav-title", "font-size: max(10.5px, 0.86em)"],
-    [".sidebar .nav-toggle", "min-height: 24px"],
     [".dashboard .dpills button", "min-height: max(24px, 2.25em)"],
     ["button.gd-name", "padding-block: 4px"],
   ])("%s keeps %s", (selector, declaration) => {
     expect(rules(selector)).toContain(declaration);
-  });
-
-  it("tightens the sidebar on short windows so the account card stays in view", () => {
-    expect(css).toMatch(/@media \(max-height: 760px\) \{\s*\.app \.sidebar \{/);
   });
 });

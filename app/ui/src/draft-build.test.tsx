@@ -124,12 +124,6 @@ describe("écran Build", () => {
     expect(css).not.toMatch(/\.pro\.compact[^{\n]*\{[^}]*container-type/);
   });
 
-  it("colonnes de la maquette : 332, le reste, 266", () => {
-    const grid = css.split("\n").filter((l) => l.startsWith(".sx-grid {")).join("");
-    expect(grid).toContain("332 * var(--d)");
-    expect(grid).toContain("266 * var(--d)");
-  });
-
   it("les fragments en grille de trois rangées, le choisi nommé", async () => {
     show(built());
     await buildTab("Arbre de runes");

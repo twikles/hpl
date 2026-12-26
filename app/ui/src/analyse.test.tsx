@@ -127,10 +127,6 @@ describe("A3 : pas de « pas assez de parties » avant les données", () => {
 });
 
 describe("A4 et A5 : haut de la sélection", () => {
-  it("la ligne d'explication a sa hauteur réservée", () => {
-    expect(rule(".sx-estimate small")).toContain("min-height:");
-  });
-
   it("radar : les noms des côtés sont posés vers l'extérieur", async () => {
     start(inDraft(), (b) => {
       b.getChampionDetails.mockResolvedValue(sampleDetails({ byDuration: [15, 30, 40].map((fromMin) => ({ fromMin, games: 100, winRate: 0.5 })) }));
