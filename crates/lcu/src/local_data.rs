@@ -6,8 +6,14 @@ use std::path::{Path, PathBuf};
 use hpl_shared::Settings;
 use serde_json::{Map, Value};
 
-/// Préfixes des fichiers des magasins locaux (notes, amis, collection).
-const STORES: [&str; 4] = ["notes.", "friends.", "collection.", "settings.corrupt-"];
+/// Préfixes des fichiers des magasins locaux (notes, amis, collection, palier « Auto »).
+const STORES: [&str; 5] = [
+    "notes.",
+    "friends.",
+    "collection.",
+    "own-tier.",
+    "settings.corrupt-",
+];
 
 /// Argument WebView2 qui coupe l'accélération matérielle.
 const NO_GPU: &str = "--disable-gpu";
@@ -215,6 +221,7 @@ mod tests {
             "friends.json",
             "friends.json.tmp",
             "collection.json",
+            "own-tier.json",
             "settings.json",
             "autre.txt",
             "notes-perso.txt",
