@@ -9,11 +9,12 @@ const MIN_OTHERS = 3;
 const SAME = 0.05;
 export type AverageId = "cs" | "damage" | "deaths" | "vision";
 
-const VALUES: Record<AverageId, (p: MatchParticipant, m: MatchSummary) => number | null> = {
-  cs: (p, m) => p.cs / (m.durationS / 60),
-  damage: (p, m) => p.damage / (m.durationS / 60),
-  deaths: (p) => p.deaths,
-  vision: (p) => (hasExtended(p) ? p.visionScore : null),
+/** Ce qu'une partie apporte : `[numérateur, dénominateur]`, minutes pour ce qui se compte par minute. */
+const VALUES: Record<AverageId, (p: MatchParticipant, m: MatchSummary) => readonly [number, number] | null> = {
+  cs: (p, m) => [p.cs, m.durationS / 60],
+  damage: (p, m) => [p.damage, m.durationS / 60],
+  deaths: (p) => [p.deaths, 1],
+  vision: (p) => (hasExtended(p) ? [p.visionScore, 1] : null),
 };
 
 export function championAverages(current: MatchSummary, history: readonly MatchSummary[], puuid: string) {
@@ -26,10 +27,12 @@ export function championAverages(current: MatchSummary, history: readonly MatchS
   });
   if (MIN_OTHERS > others.length) return null;
   const rows = (Object.keys(VALUES) as AverageId[]).flatMap((id) => {
-    const mine = VALUES[id](me, current);
-    const known = others.flatMap((o) => VALUES[id](o.p, o.match) ?? []);
-    if (mine === null || MIN_OTHERS > known.length) return [];
-    const average = known.reduce((n, v) => n + v, 0) / known.length;
+    const own = VALUES[id](me, current);
+    const known = others.map((o) => VALUES[id](o.p, o.match)).filter((v) => v !== null);
+    if (own === null || MIN_OTHERS > known.length) return [];
+    const mine = own[0] / own[1];
+    // Total sur total, comme partout ailleurs dans le profil.
+    const average = known.reduce((n, v) => n + v[0], 0) / known.reduce((n, v) => n + v[1], 0);
     const above = SAME * average >= Math.abs(mine - average) ? null : mine > average;
     // Pour les morts, moins vaut mieux.
     const good = above === null ? null : above !== (id === "deaths");

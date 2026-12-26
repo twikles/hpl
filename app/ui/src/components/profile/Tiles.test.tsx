@@ -6,6 +6,7 @@ import type { HistoryPage } from "../../generated/HistoryPage";
 import { fakeBridge } from "../../testing";
 import Figures from "../../scene/Figures";
 import { useRecentWindow } from "./useRecentWindow";
+import { championTable } from "./profile-data";
 import { average, buildTiles, gamesOf, perGame, type Game, type MetricId } from "./tiles-format";
 
 const game = (over: Partial<Game> = {}): Game => ({
@@ -31,6 +32,17 @@ describe("calcul des tuiles", () => {
     expect(perGame("csMin", g)).toBeCloseTo(10);
     expect(perGame("dmgMin", g)).toBeCloseTo(1000);
     expect(perGame("kda", g)).toBeCloseTo(5);
+  });
+
+  it("des parties de durées différentes : total sur total, le même chiffre que le tableau par champion", () => {
+    const short = { ...sampleMatch(0), matchId: "EUW1_1", durationS: 900 };
+    const long = { ...sampleMatch(0), matchId: "EUW1_2", durationS: 2700 };
+    const withCs = (m: typeof short, cs: number) => ({ ...m, remake: false, participants: m.participants.map((p) => (p.puuid === ME_PUUID ? { ...p, cs } : p)) });
+    const matches = [withCs(short, 60), withCs(long, 360)];
+    const games = gamesOf(matches, ME_PUUID);
+    expect(average("csMin", games)).toBeCloseTo(7);
+    expect(average("csMin", games)).toBeCloseTo(championTable(matches, undefined, ME_PUUID).all.csMin);
+    expect(average("kp", [game({ kills: 1, assists: 1, teamKills: 4 }), game({ kills: 6, assists: 6, teamKills: 36 })])).toBeCloseTo(14 / 40);
   });
 
   it("or/min et vision/min ; vision inconnue sur une partie stockée sans données de vision", () => {
