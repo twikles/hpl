@@ -11,10 +11,9 @@ tr.is-clickable { cursor: pointer; }
 /* Changement de filtre : l'ancien résultat reste, grisé. Le délai évite un clignotement
    quand la réponse arrive tout de suite. */
 :is(.tl-box, .apex-box, .studio-box, .lad-list, .cp-band, .lad-podium, .kept)[aria-busy] { transition: opacity var(--d-fast) ease-out var(--d-fast); }
-:is(.tl-box, .apex-box, .studio-box, .lad-list, .cp-band, .kept)[aria-busy="true"], .ladder:has(.lad-list[aria-busy="true"]) .lad-podium { opacity: 0.55; }
+:is(.tl-box, .apex-box, .studio-box, .lad-list, .cp-band, .kept)[aria-busy="true"] { opacity: 0.55; }
 
 /* Recherche d'adversaire : même entrée que les autres panneaux. */
-.cp-finder { animation: rise var(--d-open) var(--ease) backwards; }
 
 /* Skin suivant : l'image arrive en fondu. */
 .sv-art img { animation: fade-in var(--d-open) ease-out backwards; }
@@ -35,8 +34,8 @@ tr.is-clickable { cursor: pointer; }
 .lad-region > .muted { padding: 0 6px; }
 
 /* Lisibilité : plus rien sous 10 px, et 11 px là où la place le permet. */
-.tl-delta, .tl-lane small, .c-games, .lad-zone, .cp-band dt, .studio-nav p, .pro-flag, .lad-probadge, .lad-table .lad-player small { font-size: 11px; }
-.tl-help, .cp-cards small, .cp-cards small.cp-step, .cp-verdict, .cp-roles small, .cp-kit span { font-size: 10px; }
+.tl-delta, .tl-lane small, .c-games, .lad-zone, .pro-flag, .lad-probadge, .lad-table .lad-player small { font-size: 11px; }
+.tl-help, .cp-verdict, .cp-roles small { font-size: 10px; }
 
 /* Collection : une seule taille de case, listes d'au moins 24 px. */
 .col-check input { width: 16px; height: 16px; }
@@ -53,7 +52,7 @@ tr.is-clickable { cursor: pointer; }
 .collection .col-filters-head, .collection .col-check, .collection .col-toolbar, .collection .col-menu { font-size: max(11px, 1em); }
 .collection .col-tally { font-size: max(11px, 0.93em); }
 .collection .col-own { font-size: max(11px, 0.86em); }
-.tl-tabs button, .mu-chips small { font-size: 11px; }
+.tl-tabs button { font-size: 11px; }
 .tl-sort + .tl-help { margin-left: 0; }
 
 /* Build sous la moyenne de ses parties. */

@@ -1,7 +1,6 @@
 import { tip } from "../ui/Tips";
 import { rowClick } from "../components/tierlist/rowClick";
 import Glider from "../components/Glider";
-import Icon from "../components/Icon";
 import GameIcon from "../components/GameIcon";
 import { useEffect, useState } from "react";
 import { useBridge } from "../bridge";
@@ -23,6 +22,8 @@ import { count, initials, pct, ROLE_LABEL, toned } from "../format";
 import { t, LOCALE, numberFormat } from "../i18n";
 import { isTransient } from "../retry";
 import { profileErrorText, profileIconUrl, tierFr, tierKey } from "../profile-format";
+import { centeredOf } from "../components/home/dash/dash-data";
+import { useScene } from "../scene/store";
 import { LADDER_VIEW, type TabProps } from "../tabs";
 
 /** Places par page du tableau (le serveur renvoie déjà la liste ; la pagination se fait ici). */
@@ -105,6 +106,9 @@ export default function Ladder({ catalog, onSearch, onNavigate, onSettings, ladd
     if (e.gameName && e.tagLine) openPlayer(e.gameName, e.tagLine);
   };
   const data = load.status === "ready" ? load.data : null;
+  // Le premier du classement prête son champion à la teinte de l'écran.
+  const lead = data?.podium[0]?.topChampions[0];
+  useScene(lead === undefined ? null : centeredOf(catalog, lead, ""), "veil");
   const busy = load.status === "ready" && load.key !== wanted;
   // Le serveur ne connaît pas (encore) la voie : un filtre resté actif renverrait un classement vide.
   useEffect(() => {
@@ -127,7 +131,7 @@ export default function Ladder({ catalog, onSearch, onNavigate, onSettings, ladd
 
   return (
     <main className="page ladder" aria-label={t("ladder.title")}>
-      <PageHead icon={<Icon name="trophy" size={22} />} title={t("tab.ladder")}>
+      <PageHead title={t("tab.ladder")}>
         <div className="head-tabs" role="group" aria-label={t("ladder.queues")}>
             <Glider />
           {QUEUES.map((q) => (

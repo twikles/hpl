@@ -7,6 +7,9 @@ import type { RankedEntry } from "../../generated/RankedEntry";
 import type { RiotId } from "../../generated/RiotId";
 import { t, dateFormat, numberFormat, plural } from "../../i18n";
 import { championImage, championName, parseRiotId, profileErrorText, queueName, rankLabel, winRate } from "../../profile-format";
+import { useScene } from "../../scene/store";
+import Versus, { type VersusSide } from "../../scene/Versus";
+import { centeredOf } from "../home/dash/dash-data";
 import GameIcon from "../GameIcon";
 import EmptyBox from "../page/EmptyBox";
 import { average, gamesOf, type Game, type MetricId } from "../profile/tiles-format";
@@ -73,7 +76,7 @@ function Form({ me, pair, onPair }: Omit<Props, "catalog">) {
   );
 
   return (
-    <form className="card cmp-form" onSubmit={submit} noValidate>
+    <form className="cmp-form" onSubmit={submit} noValidate>
       {field("A", a, setA)}
       {field("B", b, setB)}
       <datalist id="cmp-players">
@@ -81,7 +84,7 @@ function Form({ me, pair, onPair }: Omit<Props, "catalog">) {
           <option key={s} value={s} />
         ))}
       </datalist>
-      <button type="submit" className="seg wide">
+      <button type="submit" className="kb main">
         {t("compare.player.go")}
       </button>
       {error && <p role="alert">{error}</p>}
@@ -172,9 +175,21 @@ function Result({ a, b, catalog }: { a: PlayerProfile; b: PlayerProfile; catalog
   const shared = together(histA.matches, histB.matches, a.puuid, b.puuid);
   const more = histories.filter((h) => h.hasMore && h.matches.length < LOADED_MAX);
 
+  // Chaque joueur est montré par son champion le plus joué.
+  const side = (p: PlayerProfile): VersusSide => {
+    const main = p.topChampions[0];
+    return { art: main ? centeredOf(catalog, main.championId, main.championName) : null, name: p.gameName, sub: <small>#{p.tagLine}</small> };
+  };
+  const main = a.topChampions[0];
+  useScene(main ? centeredOf(catalog, main.championId, main.championName) : null, "veil");
+
   return (
     <>
-      <CompareTable label={t("compare.ranks")} names={names} rows={ranks} />
+      <Versus sides={[side(a), side(b)]}>
+        <span className="vs-word" aria-hidden="true">
+          vs
+        </span>
+      </Versus>
       <div className="cmp-filters">
         <Select
           label={t("compare.queue")}
@@ -201,8 +216,13 @@ function Result({ a, b, catalog }: { a: PlayerProfile; b: PlayerProfile; catalog
           </button>
         </p>
       )}
-      <CompareTable label={t("compare.form")} names={names} rows={form} />
-      <CompareTable label={t("compare.champions")} names={names} rows={champions} />
+      <div className="cmp-grid">
+        <CompareTable label={t("compare.form")} names={names} rows={form} />
+        <div>
+          <CompareTable label={t("compare.ranks")} names={names} rows={ranks} />
+          <CompareTable label={t("compare.champions")} names={names} rows={champions} />
+        </div>
+      </div>
       {(!loading || shared.matches.length > 0) && !failed && <Shared shared={shared} names={names} catalog={catalog} />}
       <p className="muted">
         {t("compare.together.window", { a: count(histA.matches.length), nameA: a.gameName, b: count(histB.matches.length), nameB: b.gameName })}
@@ -235,8 +255,8 @@ function Shared({ shared, names, catalog }: { shared: Together; names: [string, 
     );
   };
   return (
-    <section className="card cmp-card" aria-label={t("compare.together")}>
-      <h2 className="label">{t("compare.together")}</h2>
+    <section className="cmp-card" aria-label={t("compare.together")}>
+      <h2>{t("compare.together")}</h2>
       {matches.length === 0 ? (
         <p className="muted">{t("compare.together.none")}</p>
       ) : (

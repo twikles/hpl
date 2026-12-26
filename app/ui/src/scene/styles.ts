@@ -4,3 +4,4 @@ import "@fontsource-variable/mona-sans/wdth.css";
 import "./scene.css";
 import "./screens.css";
 import "./pages.css";
+import "./tools.css";

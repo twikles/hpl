@@ -3,7 +3,6 @@ import { tip } from "../ui/Tips";
 import { useTabKeys } from "../ui/tabs";
 import { useEffect, useRef, useState } from "react";
 import { useBridge } from "../bridge";
-import Glider from "../components/Glider";
 import Icon from "../components/Icon";
 import EmptyBox from "../components/page/EmptyBox";
 import PageHead from "../components/page/PageHead";
@@ -20,6 +19,7 @@ import type { StudioBy } from "../generated/StudioBy";
 import type { StudioResponse } from "../generated/StudioResponse";
 import { t, dateFormat } from "../i18n";
 import { profileErrorText } from "../profile-format";
+import { setScene } from "../scene/store";
 import type { TabProps } from "../tabs";
 
 type Load = { key: string; data: StudioResponse[] | null; err?: unknown };
@@ -76,6 +76,11 @@ export default function Studio({ state, catalog, onChampion }: TabProps) {
     // `key` résume la mesure et les filtres.
   }, [bridge, ready, key, overview]);
 
+  // Sans champion à montrer, l'image s'efface.
+  useEffect(() => {
+    if (overview || by === "tier") setScene({ side: "veil" });
+  }, [overview, by]);
+
   const current = load?.key === key ? load : null;
   // Autre filtre, même mesure : l'ancien tableau reste (grisé) jusqu'à la réponse.
   const usable = load?.data?.some((d) => d.rows.some((r) => r.games >= d.minGames)) && load.key.startsWith(`${id}:${by}:`);
@@ -95,9 +100,8 @@ export default function Studio({ state, catalog, onChampion }: TabProps) {
 
   return (
     <main className="page studio" aria-label={t("tab.studio")}>
-      <PageHead icon={<Icon name="studio" size={22} />} title={t("tab.studio")}>
-        <div className="tl-tabs" role="tablist" aria-label={t("studio.by")}>
-          <Glider />
+      <PageHead title={t("tab.studio")}>
+        <div className="pills" role="tablist" aria-label={t("studio.by")}>
           {(["champion", "tier"] as const).map((v, i) => (
             <button key={v} type="button" role="tab" {...tabKeys(i)} aria-selected={!overview && by === v} onClick={() => (setBy(v), setOverview(false))}>
               {t(v === "champion" ? "studio.byChampion" : "studio.byTier")}
@@ -131,7 +135,7 @@ export default function Studio({ state, catalog, onChampion }: TabProps) {
             </h2>
           </header>
           <section className="studio-bar-filters" aria-label={t("studio.filters")}>
-            <div className="tl-roles" role="group" aria-label={t("tierlist.roles")}>
+            <div className="pills icons" role="group" aria-label={t("tierlist.roles")}>
               {[null, ...ROLE_BUTTONS.map((b) => b.role)].map((r) => {
                 const label = r ? ROLE_LABEL[r] : t("tierlist.allRoles");
                 return (

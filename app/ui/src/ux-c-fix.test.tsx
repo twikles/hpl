@@ -131,7 +131,7 @@ describe("Comparateur", () => {
     const dialog = screen.getByRole("dialog");
     await userEvent.click(dialog.querySelector<HTMLButtonElement>(".mu-picker-list button")!);
     await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
-    expect(document.activeElement).toHaveClass("cmp-face");
+    expect(document.activeElement).toHaveAccessibleName(/^Champion A : (?!à choisir)/);
   });
 });
 

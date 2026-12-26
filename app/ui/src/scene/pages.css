@@ -170,7 +170,6 @@
 
 /* ==== Finitions ==== */
 .app .body > main.page { scrollbar-gutter: stable; }
-.app .page.champion.fiche > .dash-top { max-width: none; }
 /* Deux rangs de quatre : les chiffres restent à gauche de l'image. */
 .pf-hero .figures { display: grid; grid-template-columns: repeat(4, auto); gap: 10px 34px; }
 @media (max-width: 1320px) {
@@ -191,10 +190,9 @@
 .app .tl-grade:is(.g-splus, .g-s) { color: var(--v2); }
 .app .tl-grade:is(.g-a, .g-b) { color: var(--k-text); }
 /* Fiche champion : l'illustration respire en haut, les chiffres viennent dessous. */
-.app .page.champion.fiche .cp-id { margin: clamp(20px, 7vh, 72px) 0 22px; }
+.app .page.champion.fiche .cp-id { margin: clamp(60px, 15vh, 170px) 0 20px; }
 .app .page.champion.fiche .cp-id h2 { font-size: clamp(38px, 4.4vw, 70px); font-weight: 780; font-stretch: 118%; letter-spacing: -0.035em; line-height: 1; }
 .app .page.champion.fiche .cp-id h2 em { color: var(--k-text); font-style: normal; }
-.app .page.matchups > .mu-body { margin-inline: auto; }
 /* L'aperçu des Réglages montre l'overlay tel qu'il est en jeu : ses couleurs et sa police, pas celles de la scène. */
 .app .ov-preview { --acc: #a5b0f0; --acc-20: rgba(165, 176, 240, 0.2); --bg: #0f0f12; --bg-72: rgba(15, 15, 18, 0.72); --cell: #18181c; --line2: #2c2c31; --on-acc: #0f0f12; --panel: #18181c; --text: #e8e6ef; --text2: #bdb9c9; --ui: "Manrope", system-ui, sans-serif; color: var(--text); font-family: var(--ui); }
 .pf > .pf-note { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); align-items: start; gap: 10px; margin: 0 calc(-1 * var(--edge)); padding: 0 var(--edge) 28px; background: color-mix(in oklch, var(--k-bg) 90%, transparent); }

@@ -4,6 +4,8 @@ import type { LadderEntry } from "../../generated/LadderEntry";
 import { count, pct, ROLE_LABEL } from "../../format";
 import { t, numberFormat } from "../../i18n";
 import { profileIconUrl, tierFr, tierKey } from "../../profile-format";
+import Art from "../home/dash/Art";
+import { centeredOf } from "../home/dash/dash-data";
 import { TierGem } from "../profile/RankCard";
 import RoleIcon from "../tierlist/RoleIcon";
 import ChampRow from "./ChampRow";
@@ -31,6 +33,7 @@ export default function Podium({ entries, region, catalog, onOpen }: Props) {
         const icon = e.profileIconId !== null ? profileIconUrl(catalog, e.profileIconId) : undefined;
         return (
           <li key={e.puuid} className={`lad-place p${e.rank} tier-${tierKey(e.tier)}`} value={e.rank}>
+            {e.topChampions[0] !== undefined && <Art src={centeredOf(catalog, e.topChampions[0], "")} className="lad-art" />}
             <div className="lad-head">
               <span className="lad-rank mono" aria-label={t("ladder.place", { n: e.rank })}>
                 {e.rank}

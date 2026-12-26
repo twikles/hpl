@@ -1,4 +1,3 @@
-import Icon from "../components/Icon";
 import { useEffect, useState, type ReactNode } from "react";
 import type { RiotId } from "../generated/RiotId";
 import type { Catalog } from "../generated/Catalog";
@@ -52,7 +51,7 @@ export default function Profile({ player, catalog, onSearch, onBack, onNavigate,
 
   const page = (bar: ReactNode, content: ReactNode, busy?: boolean) => (
     <main className={friend && profile && tab !== "lens" ? "page profile shown" : "page profile"} aria-busy={busy || undefined}>
-      <PageHead icon={<Icon name="player" size={22} />} title={t("profile.title")}>
+      <PageHead title={t("profile.title")}>
         {/* Dans l'en-tête : la bannière du joueur reste en haut de l'écran. */}
         {goBack}
         {bar}
@@ -78,7 +77,6 @@ export default function Profile({ player, catalog, onSearch, onBack, onNavigate,
       null,
       <>
         <EmptyBox
-          pulse
           // Sans Riot ID connu, il y a quelque chose à régler avant de chercher.
           actions={
             !me && (
@@ -90,8 +88,10 @@ export default function Profile({ player, catalog, onSearch, onBack, onNavigate,
         >
           <p>{t("profile.searchPrompt")}</p>
         </EmptyBox>
-        <MyAccounts />
-        <Friends catalog={catalog} onSearch={onSearch} onNavigate={onNavigate} />
+        <div className="pf-home">
+          <Friends catalog={catalog} onSearch={onSearch} onNavigate={onNavigate} />
+          <MyAccounts />
+        </div>
       </>,
     );
   }
@@ -148,8 +148,12 @@ export default function Profile({ player, catalog, onSearch, onBack, onNavigate,
           )
         }
       />
-      {own && tab === "overview" && <MyAccounts />}
-      {own && tab === "overview" && <Friends catalog={catalog} onSearch={onSearch} onNavigate={onNavigate} />}
+      {own && tab === "overview" && (
+        <div className="pf-home">
+          <Friends catalog={catalog} onSearch={onSearch} onNavigate={onNavigate} />
+          <MyAccounts />
+        </div>
+      )}
     </>,
   );
 }
