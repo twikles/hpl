@@ -81,7 +81,7 @@ pub struct FakeLcu {
     pub creds: LcuCredentials,
     pub state: Arc<Mutex<FakeState>>,
     events: broadcast::Sender<Value>,
-    handle: Handle,
+    handle: Handle<SocketAddr>,
 }
 
 #[derive(Clone)]
@@ -184,6 +184,7 @@ impl FakeLcu {
 
         let handle = Handle::new();
         let server = axum_server::from_tcp_rustls(listener, tls)
+            .unwrap()
             .handle(handle.clone())
             .serve(app.into_make_service_with_connect_info::<SocketAddr>());
         tokio::spawn(async move {

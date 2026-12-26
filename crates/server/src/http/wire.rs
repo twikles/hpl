@@ -16,7 +16,7 @@ use tower_http::compression::CompressionLayer;
 use tower_http::CompressionLevel;
 
 /// Smaller answers are sent as they are: the gain would not pay for the work.
-const COMPRESS_ABOVE: u16 = 1024;
+const COMPRESS_ABOVE: u64 = 1024;
 /// Brotli's own default (11) costs far more CPU for a few percent.
 const QUALITY: CompressionLevel = CompressionLevel::Precise(4);
 /// Largest answer that gets a tag; every route stays far below.

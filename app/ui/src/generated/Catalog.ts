@@ -44,4 +44,4 @@ runeTexts: Record<number, string>,
 /**
  * Statistiques de base des champions, telles que Data Dragon les publie.
  */
-championStats: { [key in number]?: BaseStats }, };
+championStats: { [key in number]: BaseStats }, };
