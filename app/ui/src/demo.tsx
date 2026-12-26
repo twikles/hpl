@@ -386,7 +386,8 @@ const demo: Bridge = {
   sendReport: async () => {},
   hasLastCrash: async () => false,
   reportUiError: async () => {},
-  getVersion: async () => "0.1.0",
+  // `?news` : première ouverture après la mise à jour.
+  getVersion: async () => (params.has("news") ? (localStorage.setItem("hpl.whatsnew", "1.9.0"), "1.10.0") : "0.1.0"),
   isWindowVisible: async () => true,
   onWindowVisible: () => () => {},
   checkUpdate: async () => null,
