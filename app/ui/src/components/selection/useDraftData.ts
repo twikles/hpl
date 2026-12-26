@@ -6,14 +6,14 @@ import type { DraftPick } from "../../generated/DraftPick";
 import type { TierEntry } from "../../generated/TierEntry";
 import type { Tier } from "../../generated/Tier";
 import { isTransient, useRetry } from "../../retry";
-import { championAxes, entryOf, type Axes } from "./estimate";
+import { championPhases, entryOf, type Phases } from "./estimate";
 
-/** Tier list du moment et profils des champions choisis, pour les cartes et le radar. */
+/** Tier list du moment et profils des champions choisis, pour les cartes et le profil des équipes. */
 export function useDraftData(draft: Draft | null, tier: Bracket | null, max: Tier | null) {
   const bridge = useBridge();
   // `null` tant que la réponse n'est pas là (squelettes sur les cartes).
   const [fetched, setFetched] = useState<TierEntry[] | null>(null);
-  const [axes, setAxes] = useState<Record<string, Axes | null>>({});
+  const [phases, setPhases] = useState<Record<string, Phases | null>>({});
   // Une demande par champion et par tranche, même si la sélection change souvent.
   const asked = useRef(new Set<string>());
   const active = draft !== null;
@@ -72,11 +72,9 @@ export function useDraftData(draft: Draft | null, tier: Bracket | null, max: Tie
       if (!key || !role || asked.current.has(key)) continue;
       asked.current.add(key);
       setWaiting((n) => n + 1);
-      Promise.all([
-        bridge.getChampionDetails(pick.championId, role, tier, max),
-        bridge.getChampionAverages(pick.championId, role, tier, max),
-      ])
-        .then(([details, averages]) => setAxes((a) => ({ ...a, [key]: championAxes(details, averages) })))
+      bridge
+        .getChampionDetails(pick.championId, role, tier, max)
+        .then((details) => setPhases((a) => ({ ...a, [key]: championPhases(details) })))
         .catch((err: unknown) => {
           console.error("draft_profile", err);
           if (!isTransient(err)) return;
@@ -87,9 +85,9 @@ export function useDraftData(draft: Draft | null, tier: Bracket | null, max: Tie
     }
   });
 
-  const axesOf = (pick: DraftPick) => {
+  const phasesOf = (pick: DraftPick) => {
     const key = keyOf(pick);
-    return key ? (axes[key] ?? null) : null;
+    return key ? (phases[key] ?? null) : null;
   };
   return {
     entries: entries ?? [],
@@ -97,6 +95,6 @@ export function useDraftData(draft: Draft | null, tier: Bracket | null, max: Tie
     /** Ce qui empêche d'avoir une liste à montrer ; `null` sinon. */
     error: entries === null ? listError : null,
     retry: useCallback(() => again(), [again]),
-    axesOf,
+    phasesOf,
   };
 }

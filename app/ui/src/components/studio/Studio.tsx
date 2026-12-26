@@ -1,33 +1,40 @@
-import Info from "../components/page/Info";
-import { tip } from "../ui/Tips";
-import { useTabKeys } from "../ui/tabs";
+import Info from "../page/Info";
+import { tip } from "../../ui/Tips";
+import { useTabKeys } from "../../ui/tabs";
 import { useEffect, useRef, useState } from "react";
-import { useBridge } from "../bridge";
-import Icon from "../components/Icon";
-import EmptyBox from "../components/page/EmptyBox";
-import PageHead from "../components/page/PageHead";
-import { RANK_OPTIONS } from "../components/rank-options";
-import Select from "../components/Select";
-import { METRICS, SECTIONS } from "../components/studio/metrics";
-import Overview from "../components/studio/Overview";
-import StudioTable from "../components/studio/StudioTable";
-import RoleIcon from "../components/tierlist/RoleIcon";
-import { bracketTag, count, ROLE_BUTTONS, ROLE_LABEL } from "../format";
-import type { Bracket } from "../generated/Bracket";
-import type { Role } from "../generated/Role";
-import type { StudioBy } from "../generated/StudioBy";
-import type { StudioResponse } from "../generated/StudioResponse";
-import { t, dateFormat } from "../i18n";
-import { profileErrorText } from "../profile-format";
-import { setScene } from "../scene/store";
-import type { TabProps } from "../tabs";
+import { useBridge } from "../../bridge";
+import Icon from "../Icon";
+import EmptyBox from "../page/EmptyBox";
+import { RANK_OPTIONS } from "../rank-options";
+import Select from "../Select";
+import { METRICS, SECTIONS } from "./metrics";
+import Overview from "./Overview";
+import StudioTable from "./StudioTable";
+import RoleIcon from "../tierlist/RoleIcon";
+import { bracketTag, count, ROLE_BUTTONS, ROLE_LABEL } from "../../format";
+import type { Bracket } from "../../generated/Bracket";
+import type { Role } from "../../generated/Role";
+import type { StudioBy } from "../../generated/StudioBy";
+import type { StudioResponse } from "../../generated/StudioResponse";
+import { t, dateFormat } from "../../i18n";
+import { profileErrorText } from "../../profile-format";
+import type { AppState } from "../../generated/AppState";
+import type { Catalog } from "../../generated/Catalog";
 
 type Load = { key: string; data: StudioResponse[] | null; err?: unknown };
 
 const dayFmt = dateFormat({ day: "2-digit", month: "2-digit" });
 
-/** Une mesure à la fois, par champion ou par rang. */
-export default function Studio({ state, catalog, onChampion }: TabProps) {
+interface Props {
+  state: AppState | null;
+  catalog: Catalog | null;
+  /** Champion de la fiche : sa ligne ressort. */
+  championId: number;
+  onChampion(id: number, role?: Role): void;
+}
+
+/** Dans la fiche champion : une mesure à la fois, par champion ou par rang. */
+export default function Studio({ state, catalog, championId, onChampion }: Props) {
   const bridge = useBridge();
   const [id, setId] = useState("kills");
   const [by, setBy] = useState<StudioBy>("champion");
@@ -76,11 +83,6 @@ export default function Studio({ state, catalog, onChampion }: TabProps) {
     // `key` résume la mesure et les filtres.
   }, [bridge, ready, key, overview]);
 
-  // Sans champion à montrer, l'image s'efface.
-  useEffect(() => {
-    if (overview || by === "tier") setScene({ side: "veil" });
-  }, [overview, by]);
-
   const current = load?.key === key ? load : null;
   // Autre filtre, même mesure : l'ancien tableau reste (grisé) jusqu'à la réponse.
   const usable = load?.data?.some((d) => d.rows.some((r) => r.games >= d.minGames)) && load.key.startsWith(`${id}:${by}:`);
@@ -99,8 +101,7 @@ export default function Studio({ state, catalog, onChampion }: TabProps) {
   const since = data?.flatMap((d) => (d.sinceMs === null ? [] : [d.sinceMs])) ?? [];
 
   return (
-    <main className="page studio" aria-label={t("tab.studio")}>
-      <PageHead title={t("tab.studio")}>
+    <section className="studio" aria-label={t("tab.studio")}>
         <div className="pills" role="tablist" aria-label={t("studio.by")}>
           {(["champion", "tier"] as const).map((v, i) => (
             <button key={v} type="button" role="tab" {...tabKeys(i)} aria-selected={!overview && by === v} onClick={() => (setBy(v), setOverview(false))}>
@@ -111,7 +112,6 @@ export default function Studio({ state, catalog, onChampion }: TabProps) {
             {t("studio.overview")}
           </button>
         </div>
-      </PageHead>
       {overview ? (
         <Overview catalog={catalog} />
       ) : (
@@ -190,12 +190,12 @@ export default function Studio({ state, catalog, onChampion }: TabProps) {
                 onClear={() => {
                   setQuery("");
                   search.current?.focus();
-                }} entry={entry} by={by} data={data} query={query} catalog={catalog} onChampion={(champion) => onChampion(champion, role ?? undefined)} />
+                }} entry={entry} by={by} data={data} query={query} catalog={catalog} championId={championId} onChampion={(champion) => onChampion(champion, role ?? undefined)} />
             </>
           )}
         </div>
       </div>
       )}
-    </main>
+    </section>
   );
 }

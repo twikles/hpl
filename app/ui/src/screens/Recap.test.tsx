@@ -63,8 +63,8 @@ describe("Récap", () => {
     act(() => bridge.emitRecap(sampleRecap()));
     expect(screen.getByText("Victoire")).toBeInTheDocument();
     expect(screen.getByText("Classée solo/duo · 30:35")).toBeInTheDocument();
-    expect(within(stat("Éliminations / morts / assistances")).getByText("8 / 2 / 11")).toBeInTheDocument();
-    expect(within(stat("Éliminations / morts / assistances")).getByText("KDA 9,50")).toBeInTheDocument();
+    expect(within(stat("Kills / morts / assistances")).getByText("8 / 2 / 11")).toBeInTheDocument();
+    expect(within(stat("Kills / morts / assistances")).getByText("KDA 9,50")).toBeInTheDocument();
     expect(within(stat("CS")).getByText("6,3 par minute")).toBeInTheDocument();
     expect(within(stat("Or")).getByText(/13.250/)).toBeInTheDocument();
     expect(within(screen.getByRole("region", { name: "Objets" })).getAllByRole("listitem")).toHaveLength(2);
@@ -82,7 +82,7 @@ describe("Récap", () => {
     bridge.getRecap.mockResolvedValue(sampleRecap({ win: null, gold: null, cs: null, kills: null }));
     setup(bridge);
     expect(await screen.findByText("Résultat inconnu")).toBeInTheDocument();
-    for (const label of ["Or", "CS", "Éliminations / morts / assistances"]) {
+    for (const label of ["Or", "CS", "Kills / morts / assistances"]) {
       expect(within(stat(label)).getByText("\u2014")).toBeInTheDocument();
     }
   });

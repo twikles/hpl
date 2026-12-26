@@ -23,7 +23,6 @@ interface Props {
   /** Lignes déjà filtrées, dans l'ordre du rang. */
   rows: Row[];
   catalog: Catalog | null;
-  hasPrevious: boolean;
   busy?: boolean;
   onChampion(id: number, role: Role): void;
 }
@@ -63,14 +62,13 @@ const Tile = memo(function Tile({ row: r, tall, on, catalog, onPeek, onChampion 
 });
 
 /** Les étagères : une rangée par tier ; le champion survolé passe en scène avec ses chiffres. */
-export default function Board({ rows, catalog, hasPrevious, busy, onChampion }: Props) {
+export default function Board({ rows, catalog, busy, onChampion }: Props) {
   const [at, setAt] = useState<string | null>(null);
   const star = rows.find((r) => keyOf(r) === at) ?? rows[0]!;
   const e = star.entry;
   useScene(centeredOf(catalog, e.championId, ""), "right", at === null ? 0 : 110);
   const shelves = useRef<HTMLDivElement>(null);
   useReorder(shelves, "li", rows.map(keyOf).join());
-  const delta = hasPrevious ? e.winRateDelta : null;
 
   return (
     <div className="bd" aria-busy={busy || undefined}>
@@ -102,15 +100,6 @@ export default function Board({ rows, catalog, hasPrevious, busy, onChampion }: 
               )}
             </p>
             <h2>{star.name}</h2>
-            <p className="star-main">
-              <span className={`star-grade g-${cls(e.grade)}`}>{e.grade}</span>
-              <strong className={toned(e.games) ? undefined : "thin"}>{pct(e.winRate)}</strong>
-              {delta != null && Math.abs(delta) >= 0.0005 && (
-                <small className={toned(e.games) && Math.abs(delta) >= 0.005 ? (delta > 0 ? "up" : "down") : undefined}>
-                  {(delta > 0 ? "+" : "\u2212") + pct(Math.abs(delta))}
-                </small>
-              )}
-            </p>
             <dl className="figures">
               <div>
                 <dt>{t("tierlist.col.pickRate")}</dt>

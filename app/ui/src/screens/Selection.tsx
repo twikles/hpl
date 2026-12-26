@@ -13,11 +13,11 @@ import Loadout from "../components/selection/Loadout";
 import OffRift from "../components/selection/OffRift";
 import Runes from "../components/selection/Runes";
 import { Timer } from "../components/selection/Teams";
-import { teamRadar } from "../components/selection/estimate";
+import { teamPhases } from "../components/selection/estimate";
 import { centeredOf } from "../components/home/dash/dash-data";
 import RoleIcon from "../components/tierlist/RoleIcon";
 import BuildPanel from "../scene/BuildPanel";
-import { TeamColumn, TeamsRadar } from "../scene/Draft";
+import { TeamColumn, TeamsPhases } from "../scene/Draft";
 import { useScene } from "../scene/store";
 import { useDamageMixes } from "../scene/DamageMix";
 import { withBuild } from "../components/build/builds";
@@ -76,7 +76,7 @@ export default function Selection({ state, player, catalog, onChampion }: TabPro
   const draft = inSelect ? state.draft : null;
   const tier = state?.bracket ?? null;
   const max = state?.bracketMax ?? null;
-  const { entries, loading, error: listError, retry: retryList, axesOf } = useDraftData(draft, tier, max);
+  const { entries, loading, error: listError, retry: retryList, phasesOf } = useDraftData(draft, tier, max);
   const mixes = useDamageMixes(draft !== null);
   const champion = inSelect ? (state.selection?.championId ?? null) : null;
   // Changement de build : les runes et les objets arrivent en fondu.
@@ -255,7 +255,7 @@ export default function Selection({ state, player, catalog, onChampion }: TabPro
   const flashKey = settings?.flashKey ?? null;
   const onSwap = () => save({ flashKey: settings?.flashKey === "D" ? "F" : "D" });
   const runes = <Runes state={state} stats={stats} catalog={catalog} onRetry={onImport} />;
-  const radar = draft && <TeamsRadar mine={teamRadar(draft.allies.map(axesOf))} theirs={teamRadar(draft.enemies.map(axesOf))} />;
+  const phases = draft && <TeamsPhases mine={teamPhases(draft.allies.map(phasesOf))} theirs={teamPhases(draft.enemies.map(phasesOf))} />;
 
   return (
     <main className={draft ? "dr" : "dr alone"}>
@@ -293,7 +293,7 @@ export default function Selection({ state, player, catalog, onChampion }: TabPro
             <div className="dr-note">
               <p>{t("selection.choose")}</p>
             </div>
-            {radar}
+            {phases}
             {counters && (
               <div className="pk alone">
                 {foes}
@@ -352,7 +352,7 @@ export default function Selection({ state, player, catalog, onChampion }: TabPro
                     items: stats && <Loadout state={state} stats={stats} details={details} catalog={catalog} />,
                     duel: counters || undefined,
                     pros: selection.championId > 0 && <ProBuilds championId={selection.championId} role={lane} catalog={catalog} compact />,
-                    teams: radar,
+                    teams: phases,
                   }}
                 />
             </div>

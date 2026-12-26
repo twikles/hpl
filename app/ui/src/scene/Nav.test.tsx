@@ -32,9 +32,9 @@ describe("barre du haut", () => {
     await userEvent.click(more());
     await within(nav()).findByRole("button", { name: /^Mon profil : / });
     const menu = [...nav().querySelectorAll(".kn-menu button")].map((b) => b.textContent);
-    expect(menu).toEqual(["Mon profil", "Mon Lens", "Classements", "Comparateur", "Data Studio", "En cours", "Récap"]);
+    expect(menu).toEqual(["Mon profil", "Mon Lens", "Classements", "Comparateur", "En cours", "Récap"]);
     expect(menu).not.toContain("Champion");
-    expect(within(nav()).getAllByRole("group").map((g) => g.querySelectorAll("button").length)).toEqual([2, 3, 2]);
+    expect(within(nav()).getAllByRole("group").map((g) => g.querySelectorAll("button").length)).toEqual([2, 2, 2]);
     expect(within(nav()).getByRole("group", { name: "Statistiques" })).toHaveTextContent("Classements");
     await act(async () => bridge.emit(sampleState({ draft: sampleDraft() })));
     expect(main()).toEqual(["Accueil", "Sélection", "Tier list", "Historique", "Collection"]);

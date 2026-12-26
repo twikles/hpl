@@ -25,7 +25,7 @@ describe("données du détail d'une partie", () => {
     expect(sideTotals(match, 100).vision).toBeNull();
   });
 
-  it("participation aux éliminations de l'équipe", () => {
+  it("participation aux kills de l'équipe", () => {
     const match = m();
     const me = match.participants.find((p) => p.puuid === ME_PUUID)!;
     const kills = sideTotals(match, me.teamId).kills;
@@ -81,7 +81,7 @@ describe("champs étendus", () => {
   });
 });
 
-describe("série d'éliminations", () => {
+describe("série de kills", () => {
   it("la série vient de la série sans mourir, pas du multi-kill ; inconnue : un tiret", () => {
     const match = sampleHistory(0, "puuid-me").matches[0]!;
     match.participants.forEach((p, i) => {

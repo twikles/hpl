@@ -45,10 +45,3 @@ describe("grande fenêtre", () => {
     expect(rule(".app .page.collection > *")).toMatch(/max-width:\s*91em/);
   });
 });
-
-describe("radar de la sélection", () => {
-  it("les deux noms du bas s'écartent l'un de l'autre", () => {
-    expect(rule(".sx-radar text:nth-of-type(3)")).toMatch(/text-anchor:\s*start/);
-    expect(rule(".sx-radar text:nth-of-type(4)")).toMatch(/text-anchor:\s*end/);
-  });
-});

@@ -45,7 +45,7 @@ describe("relecture sur la carte", () => {
     expect(pins()).toHaveLength(10);
     const spots = pins().map(spot);
     for (let i = 0; i < 10; i += 1) for (let j = i + 1; j < 10; j += 1) expect(Math.hypot(spots[i]![0]! - spots[j]![0]!, spots[i]![1]! - spots[j]![1]!)).toBeGreaterThanOrEqual(6.4);
-    expect(screen.getByText("À 3:00, positions à la minute près. Éliminations de la dernière minute : 0.")).toBeInTheDocument();
+    expect(screen.getByText("À 3:00, positions à la minute près. Kills de la dernière minute : 0.")).toBeInTheDocument();
   });
 
   it("suit moi par défaut, le vis-à-vis ou n'importe quel joueur, avec son face à face", async () => {
@@ -105,14 +105,14 @@ describe("relecture sur la carte", () => {
     expect(screen.getByRole("button", { name: "Lecture" })).toBeInTheDocument();
   });
 
-  it("« À retenir » mène à l'instant sur la carte, avec la couche de tout le monde", async () => {
+  it("le conseil mène à l'instant sur la carte, avec la couche de tout le monde", async () => {
     const game = data();
     game.events!.kills.push({ atMs: 1_100_000, killer: foe, victim: me, assists: [], x: 7400, y: 7400 }, { atMs: 800_000, killer: foe, victim: me, assists: [], x: 7400, y: 7400 });
     show(game);
-    const review = screen.getByRole("list", { name: "À retenir de la partie" });
-    expect(within(review).getByText("3 morts sans ward récente.")).toBeInTheDocument();
+    expect(document.querySelectorAll(".pg-takeaway")).toHaveLength(1);
+    expect(screen.getByText("3 morts sans ward récente.")).toBeInTheDocument();
     choose(screen.getByRole("combobox", { name: "Sur la carte" }), "Mes morts");
-    await userEvent.click(within(review).getByRole("button", { name: /^Voir à 6:10/ }));
+    await userEvent.click(screen.getByRole("button", { name: /^Voir à 6:10/ }));
     expect(slider()).toHaveAttribute("aria-valuetext", expect.stringContaining("6:10"));
     expect(pins()).toHaveLength(10);
   });

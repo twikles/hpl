@@ -34,7 +34,7 @@ function breakImages() {
 }
 
 describe("images en panne", () => {
-  it.each(["tierlist", "ladder", "studio", "live"] as const)("%s : aucune image cassée ne reste", async (tab) => {
+  it.each(["tierlist", "ladder", "live"] as const)("%s : aucune image cassée ne reste", async (tab) => {
     await open(tab);
     breakImages();
     expect(remote()).toEqual([]);

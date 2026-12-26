@@ -237,7 +237,7 @@ export default function TierList({ state, catalog, onSettings, onChampion, tierT
               <p role="status">{t("tierlist.noMatch")}</p>
             </EmptyBox>
           ) : view === "board" ? (
-            <Board busy={stale} rows={ranked} catalog={catalog} hasPrevious={data.previousPatch !== null} onChampion={openChampion} />
+            <Board busy={stale} rows={ranked} catalog={catalog} onChampion={openChampion} />
           ) : (
             <TierTable busy={stale} rows={rows} catalog={catalog} sort={sort} onSort={(key, dir) => setSort({ key, dir })} hasPrevious={data.previousPatch !== null} onChampion={openChampion} />
           )}

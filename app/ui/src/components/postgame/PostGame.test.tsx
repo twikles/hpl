@@ -76,12 +76,11 @@ describe("écran d'après-partie", () => {
     expect(screen.getAllByRole("listitem").filter((li) => li.classList.contains("pg-row"))).toHaveLength(10);
   });
 
-  it("chaque moment se choisit au clavier et dit ce qui s'est passé et quoi faire", async () => {
+  it("chaque moment se choisit au clavier et dit ce qui s'est passé", async () => {
     const { bridge } = show();
     const list = await screen.findByRole("group", { name: "Moments de la partie" });
     const [first, second] = within(list).getAllByRole("button");
     expect(first).toHaveAttribute("aria-pressed", "true");
-    expect(screen.getByText("Vers 6 min, pose une ward avant d'avancer dans la rivière.")).toBeInTheDocument();
     expect(screen.getByRole("group", { name: /Carte/ })).toBeInTheDocument();
     second!.focus();
     await userEvent.keyboard("{Enter}");

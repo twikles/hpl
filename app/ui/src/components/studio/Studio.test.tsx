@@ -1,13 +1,13 @@
 import { act, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it } from "vitest";
-import App from "../App";
-import { BridgeContext } from "../bridge";
-import { METRICS, SECTIONS } from "../components/studio/metrics";
-import { sampleCatalog, sampleState, sampleStudio } from "../fixtures";
-import type { StudioMetric } from "../generated/StudioMetric";
-import type { StudioResponse } from "../generated/StudioResponse";
-import { choose, fakeBridge, type FakeBridge, openScreen } from "../testing";
+import App from "../../App";
+import { BridgeContext } from "../../bridge";
+import { METRICS, SECTIONS } from "./metrics";
+import { sampleCatalog, sampleState, sampleStudio, sampleTierlist } from "../../fixtures";
+import type { StudioMetric } from "../../generated/StudioMetric";
+import type { StudioResponse } from "../../generated/StudioResponse";
+import { choose, fakeBridge, type FakeBridge } from "../../testing";
 
 const names = sampleCatalog().championNames;
 const mk = () => {
@@ -16,13 +16,17 @@ const mk = () => {
   return bridge;
 };
 
+/** Rangé dans la fiche champion, à côté de ses builds. */
 async function open(bridge: FakeBridge) {
+  bridge.getTierlist.mockResolvedValue(sampleTierlist());
+  bridge.getCatalog.mockResolvedValue(sampleCatalog());
   render(
     <BridgeContext.Provider value={bridge}>
-      <App />
+      <App initialTab="tierlist" />
     </BridgeContext.Provider>,
   );
-  await openScreen("Data Studio");
+  await userEvent.click((await screen.findAllByRole("button", { name: new RegExp(names[103]!) }))[0]!);
+  await userEvent.click(await screen.findByRole("button", { name: "Data Studio" }));
   return screen.findByRole("navigation", { name: "Mesures" });
 }
 const metric = async (name: string) => userEvent.click(within(screen.getByRole("navigation", { name: "Mesures" })).getByRole("button", { name }));
@@ -95,8 +99,12 @@ describe("Data Studio : tableau", () => {
 
   it("le champion mène à sa page", async () => {
     await open(mk());
-    await userEvent.click(await screen.findByRole("button", { name: `Ouvrir la page de ${names[103]}` }));
-    expect(await screen.findByRole("main", { name: names[103] })).toBeInTheDocument();
+    await screen.findByRole("table");
+    // La ligne du champion de la fiche ressort.
+    expect(rows().map((r) => r.classList.contains("me"))).toEqual([true, false]);
+    await userEvent.click(screen.getByRole("button", { name: `Ouvrir la page de ${names[64]}` }));
+    expect(await screen.findByRole("main", { name: names[64] })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Build" })).toHaveAttribute("aria-pressed", "true");
   });
 
   it("côté bleu et rouge : deux mesures, deux barres par ligne", async () => {
@@ -221,11 +229,7 @@ describe("Data Studio : côtés et période", () => {
         rows: [{ championId: 103, tier: null, games: 500, value: 6, perMinute: null, blue: { games: 260, value: 6.5 }, red: { games: 240, value: 5.5 } }],
       });
     });
-    render(
-      <BridgeContext.Provider value={bridge}>
-        <App initialTab="studio" />
-      </BridgeContext.Provider>,
-    );
+    await open(bridge);
     expect(await screen.findByRole("columnheader", { name: /Côté bleu/ })).toBeInTheDocument();
     expect(screen.getByRole("columnheader", { name: /Côté rouge/ })).toBeInTheDocument();
     expect(screen.getByText("6,50")).toBeInTheDocument();

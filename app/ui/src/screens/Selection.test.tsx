@@ -2,7 +2,7 @@ import { act, cleanup, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import App from "../App";
-import { Radar } from "../components/selection/Teams";
+import { TeamsPhases } from "../scene/Draft";
 import { BridgeContext } from "../bridge";
 import { sampleDetails, sampleDraft, sampleLabels, sampleSettings, sampleState, sampleStats, sampleTierlist, tierEntry } from "../fixtures";
 import type { AppState } from "../generated/AppState";
@@ -227,25 +227,15 @@ describe("Sélection : équipes et estimation", () => {
     expect(side("Équipe adverse")).not.toHaveTextContent("%");
   });
 
-  it("radar affiché avec des données suffisantes, absent sinon", async () => {
-    renderDraft(inDraft(), (b) => {
-      b.getChampionDetails.mockResolvedValue(sampleDetails({ byDuration: [15, 30, 40].map((fromMin) => ({ fromMin, games: 100, winRate: 0.5 })) }));
-      b.getChampionAverages.mockResolvedValue({
-        championId: 1, role: "mid", patch: "26.10", fromPreviousPatch: false, bracket: "DIAMOND", bracketMax: null,
-        games: 800, lowData: false, durationS: 1800, kills: 5, deaths: 5, assists: 5,
-        csPerMin: 7, goldPerMin: 400, damagePerMin: 700, damageTakenPerMin: 600, visionPerMin: 1,
-      });
-    });
-    await buildTab("Équipes");
-    expect(await screen.findByRole("img", { name: /Profil des équipes/ })).toBeInTheDocument();
-    cleanup();
+  it("début, milieu, fin : l'équipe devant, ou la raison quand les données manquent", async () => {
+    const a = { early: 0.5, mid: 0.52, late: 0.5 };
+    const { unmount } = render(<TeamsPhases mine={a} theirs={{ early: 0.53, mid: 0.5, late: 0.502 }} />);
+    expect(screen.getAllByRole("definition").map((d) => d.textContent)).toEqual(["Équipe adverse", "Ton équipe", "Égal"]);
+    unmount();
     renderDraft(inDraft());
     await screen.findByRole("list", { name: "Ton équipe" });
-    expect(screen.queryByRole("img", { name: /Profil des équipes/ })).not.toBeInTheDocument();
-    // L'onglet reste, avec la grille vide et la raison.
     await buildTab("Équipes");
-    expect(document.querySelectorAll(".sx-radar polygon.grid")).toHaveLength(3);
-    expect(screen.getByText("Il faut 3 champions choisis par équipe pour comparer", { selector: ".dr-radar *" })).toBeInTheDocument();
+    expect(screen.getByText("Il faut 3 champions choisis par équipe pour comparer", { selector: ".ph-none" })).toBeInTheDocument();
   });
 
   it("pendant le choix : la moyenne de chaque équipe en tête de colonne, rien d'autre", async () => {
@@ -421,13 +411,6 @@ describe("Sélection : mise en page du repère", () => {
     expect(await screen.findByText("Lecture des équipes…")).toBeInTheDocument();
   });
 
-  it("le radar garde sa grille sans données", () => {
-    const { container } = render(<Radar teams={null} />);
-    const grid = container.querySelector("svg");
-    expect(grid).toHaveAttribute("aria-hidden", "true");
-    expect(grid!.querySelectorAll("polygon.grid")).toHaveLength(3);
-    expect(grid!.querySelectorAll("text")).toHaveLength(5);
-  });
 
   it("l'onglet Sélection n'existe que pendant la sélection, avec son dessin", async () => {
     const bridge = renderDraft(inDraft());

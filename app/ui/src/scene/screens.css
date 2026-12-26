@@ -45,8 +45,8 @@
 .frame:is(:hover, :focus-visible) > img { scale: 1.05; }
 .frame.loss:is(:hover, :focus-visible) > img { filter: grayscale(0.5) brightness(0.8); }
 .frame-top { display: flex; gap: 8px; font-size: 13px; }
-.frame.win strong, .mt.win strong, .star-main .win { color: var(--win); }
-.frame.loss strong, .mt.loss strong, .star-main .loss { color: var(--loss); }
+.frame.win strong, .mt.win strong { color: var(--win); }
+.frame.loss strong, .mt.loss strong { color: var(--loss); }
 .frame-top em { font-style: normal; font-weight: 700; color: var(--k-text); }
 .frame-foot { display: grid; gap: 1px; min-width: 0; }
 .frame-foot .kda { font-size: clamp(19px, 1.65vw, 26px); line-height: 1.2; }
@@ -95,10 +95,6 @@
 .star-lane { display: flex; align-items: center; gap: 7px; color: var(--k-text2); font-size: 14px; }
 .star-lane span { color: var(--k-muted); }
 .star h2 { margin: 0; font-size: clamp(34px, 3.9vw, 62px); font-weight: 780; font-stretch: 115%; letter-spacing: -0.03em; line-height: 1.02; text-wrap: balance; }
-.star-main { display: flex; align-items: baseline; gap: 12px; margin-bottom: 12px; }
-.star-main strong { font-size: 32px; font-weight: 700; font-stretch: 86%; }
-.star-main small { font-size: 15px; font-weight: 600; }
-.star-grade { font-size: 32px; font-weight: 850; font-stretch: 118%; }
 .star-teams { display: grid; gap: 8px; margin-top: 16px; }
 .star-teams > div { display: grid; grid-template-columns: 112px repeat(5, 34px); align-items: center; gap: 6px; }
 .star-teams small { color: var(--k-muted); font-size: 13px; }
@@ -148,7 +144,7 @@
 .shelf-art .role-icon { position: absolute; right: 5px; bottom: 5px; box-sizing: content-box; width: 14px; height: 14px; padding: 4px; border-radius: 6px; background: oklch(0.14 0.02 var(--hue) / 0.88); }
 .shelf-art .tl-off, .star-lane .tl-off { display: inline-block; width: 8px; height: 8px; margin: 0; }
 .shelf-art .tl-off { position: absolute; left: 7px; top: 7px; box-shadow: 0 0 0 3px oklch(0.14 0.02 var(--hue) / 0.88); }
-.shelf .thin b, .star-main .thin { color: var(--k-muted); font-weight: 500; }
+.shelf .thin b { color: var(--k-muted); font-weight: 500; }
 .shelf button:is(.on, :hover) .shelf-art { outline-color: var(--k-acc); }
 .shelf button:focus-visible { outline: 0; }
 .shelf button:focus-visible .shelf-art { outline: 3px solid var(--k-acc); }
@@ -298,15 +294,14 @@
 .bp .perk { flex: none; width: 30px; height: 30px; }
 .dr-note { margin: auto; padding: 26px 32px; display: grid; justify-items: center; gap: 12px; border-radius: var(--facet); background: var(--k-panel); text-align: center; }
 .dr-note h2 { margin: 0; font-size: 20px; }
-.dr-radar { display: grid; justify-items: center; }
-.dr-radar .sx-radar { width: 420px; max-width: 100%; height: auto; }
-.dr-radar .sx-radar text { fill: var(--k-text2); font-size: 13px; }
-.dr-radar .grid { stroke: var(--k-line); fill: none; }
-.dr-radar .mine:is(polygon) { fill: color-mix(in oklch, var(--k-acc) 30%, transparent); stroke: var(--k-acc); stroke-width: 2; }
-.dr-radar .theirs:is(polygon) { fill: color-mix(in oklch, var(--loss) 14%, transparent); stroke: var(--loss); stroke-width: 2; }
-.dr-radar p { display: flex; gap: 22px; }
-.dr-radar span.mine { color: var(--k-acc); }
-.dr-radar span.theirs { color: var(--loss); }
+/* Début, milieu, fin : le nom et la couleur de l'équipe devant. */
+.ph { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin: 0; }
+.ph > div { display: grid; gap: 4px; padding: 18px 20px; border-radius: var(--facet-s); background: var(--k-panel2); }
+.ph dt { color: var(--k-text2); font-size: 13px; }
+.ph dd { margin: 0; font-size: 17px; font-weight: 700; }
+.ph .mine dd { color: var(--k-acc); }
+.ph .theirs dd { color: var(--loss); }
+.ph-none { margin: 0; color: var(--k-text2); }
 
 .sx-others { --it: 46px; display: flex; flex-wrap: wrap; align-items: flex-start; gap: 14px; margin: 0; padding: 0; list-style: none; }
 .sx-others li { display: grid; justify-items: center; gap: 4px; }

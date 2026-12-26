@@ -26,13 +26,13 @@ async function open(initialTab: Tab, state = sampleState({ lcu: "connected", pha
 const main = () => document.querySelector(".body > main")!;
 
 describe("rafraîchir plusieurs fois de suite", () => {
-  it.each<Tab>(["home", "profile", "history", "tierlist", "ladder", "live", "recap", "studio"])("%s : l'écran affiché ne bouge pas", async (tab) => {
+  it.each<Tab>(["home", "profile", "history", "tierlist", "ladder", "live", "recap"])("%s : l'écran affiché ne bouge pas", async (tab) => {
     const bridge = await open(tab);
     const before = main();
     const text = before.textContent;
     // Plus rien ne répond : ce qui est montré doit rester.
     const never = () => new Promise<never>(() => {});
-    for (const m of ["getProfile", "refreshProfile", "getHistory", "getTierlist", "getLeaderboard", "getLiveGame", "getRecap", "getStudio", "getStudioOverview", "getLp"] as const)
+    for (const m of ["getProfile", "refreshProfile", "getHistory", "getTierlist", "getLeaderboard", "getLiveGame", "getRecap", "getLp"] as const)
       (bridge[m] as unknown as ReturnType<typeof vi.fn>).mockImplementation(never);
     for (let i = 0; i < 4; i++) {
       fireEvent.click(button());

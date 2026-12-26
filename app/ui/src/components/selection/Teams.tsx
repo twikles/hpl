@@ -1,12 +1,11 @@
 import { tip } from "../../ui/Tips";
 import { useEffect, useState } from "react";
-import { initials, pct } from "../../format";
+import { initials } from "../../format";
 import type { Catalog } from "../../generated/Catalog";
 import type { Draft } from "../../generated/Draft";
 import { t, type TKey } from "../../i18n";
 import { championImage, championName } from "../../profile-format";
 import GameIcon from "../GameIcon";
-import type { Axes } from "./estimate";
 
 /** Secondes restantes, rafraîchies en continu. */
 export function useRemaining(endsAtMs: number | null): number | null {
@@ -49,60 +48,6 @@ export function Timer({ draft }: { draft: Draft }) {
         </>
       )}
     </div>
-  );
-}
-
-const AXES: readonly { key: keyof Axes; label: TKey }[] = [
-  { key: "early", label: "draft.early" },
-  { key: "mid", label: "draft.midGame" },
-  { key: "late", label: "draft.late" },
-  { key: "dealt", label: "draft.dealt" },
-  { key: "taken", label: "draft.taken" },
-];
-
-/** Rayon du radar : laisse la place aux noms de part et d'autre. */
-const RADIUS = 90;
-const isRate = (key: keyof Axes) => key === "early" || key === "mid" || key === "late";
-
-/** La grille et les axes sont toujours là ; les deux équipes s'y posent dès qu'on a leurs chiffres. */
-export function Radar({ teams }: { teams: { mine: Axes; theirs: Axes } | null }) {
-  // Winrates sur une échelle fixe (40 à 60 %) ; dégâts rapportés à la meilleure équipe.
-  const scale = (team: Axes, other: Axes, key: keyof Axes) =>
-    isRate(key) ? Math.min(1, Math.max(0.05, (team[key] - 0.4) / 0.2)) : team[key] / (Math.max(team[key], other[key]) || 1);
-  const at = (i: number, r: number) => {
-    const angle = (Math.PI * 2 * i) / AXES.length - Math.PI / 2;
-    return [173 + Math.cos(angle) * r * RADIUS, 142 + Math.sin(angle) * r * RADIUS] as const;
-  };
-  const shape = (team: Axes, other: Axes) => AXES.map((a, i) => at(i, scale(team, other, a.key)).join(",")).join(" ");
-  const say = (team: Axes) => AXES.map((a) => `${t(a.label)} ${isRate(a.key) ? pct(team[a.key]) : Math.round(team[a.key])}`).join(", ");
-  return (
-    <svg
-      className="sx-radar"
-      viewBox="-26 0 398 260"
-      {...(teams ? { role: "img", "aria-label": t("draft.radar", { mine: say(teams.mine), theirs: say(teams.theirs) }) } : { "aria-hidden": true })}
-    >
-      {[1, 0.66, 0.33].map((r) => (
-        <polygon key={r} className="grid" points={AXES.map((_, i) => at(i, r).join(",")).join(" ")} />
-      ))}
-      {teams && (
-        <>
-          <polygon className="mine" points={shape(teams.mine, teams.theirs)} />
-          <polygon className="theirs" points={shape(teams.theirs, teams.mine)} />
-        </>
-      )}
-      {AXES.map((a, i) => {
-        // Le sommet du haut a son nom au-dessus, ceux du bas au-dessous, ceux
-        // des côtés vers l'extérieur : le tracé ne passe jamais sur un nom.
-        const [x, y] = at(i, 1);
-        const low = y > 180;
-        const side = low || Math.abs(x - 173) < 1 ? 0 : Math.sign(x - 173);
-        return (
-          <text key={a.key} x={x + side * 9} y={low ? y + 22 : side ? y + 5 : y - 11} textAnchor={side < 0 ? "end" : side > 0 ? "start" : "middle"}>
-            {t(a.label)}
-          </text>
-        );
-      })}
-    </svg>
   );
 }
 

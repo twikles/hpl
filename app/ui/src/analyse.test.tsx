@@ -10,7 +10,6 @@ import MatchDetail from "./components/match/MatchDetail";
 import {
   ladderEntry,
   sampleCatalog,
-  sampleDetails,
   sampleDraft,
   sampleLadder,
   sampleMatch,
@@ -23,7 +22,7 @@ import {
 import type { AppState } from "./generated/AppState";
 import type { TierListResponse } from "./generated/TierListResponse";
 import type { Tab } from "./tabs";
-import { fakeBridge, type FakeBridge, openMyProfile, buildTab } from "./testing";
+import { fakeBridge, type FakeBridge, openMyProfile } from "./testing";
 import css from "./theme-source";
 
 const ids = [266, 64, 103, 222, 412, 122, 245, 238, 51, 99];
@@ -125,25 +124,6 @@ describe("A3 : pas de « pas assez de parties » avant les données", () => {
     await userEvent.click(within(choice).getByRole("button", { name: "Réessayer" }));
     await userEvent.click(within(choice).getByRole("button", { name: "Méta" }));
     expect(await within(choice).findByRole("list", { name: "Champions à choisir" })).toBeInTheDocument();
-  });
-});
-
-describe("A4 et A5 : haut de la sélection", () => {
-  it("radar : les noms des côtés sont posés vers l'extérieur", async () => {
-    start(inDraft(), (b) => {
-      b.getChampionDetails.mockResolvedValue(sampleDetails({ byDuration: [15, 30, 40].map((fromMin) => ({ fromMin, games: 100, winRate: 0.5 })) }));
-      b.getChampionAverages.mockResolvedValue({
-        championId: 1, role: "mid", patch: "26.10", fromPreviousPatch: false, bracket: "DIAMOND", bracketMax: null,
-        games: 800, lowData: false, durationS: 1800, kills: 5, deaths: 5, assists: 5,
-        csPerMin: 7, goldPerMin: 400, damagePerMin: 700, damageTakenPerMin: 600, visionPerMin: 1,
-      });
-    });
-    await buildTab("Équipes");
-    const radar = await screen.findByRole("img", { name: /Profil des équipes/ });
-    const label = (text: string) => within(radar).getByText(text);
-    expect(label("Dégâts subis")).toHaveAttribute("text-anchor", "end");
-    expect(label("Milieu")).toHaveAttribute("text-anchor", "start");
-    expect(label("Début")).toHaveAttribute("text-anchor", "middle");
   });
 });
 

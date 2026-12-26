@@ -116,7 +116,7 @@ describe("détail d'une partie", () => {
     show();
     const cmp = screen.getByRole("list", { name: "Comparaison des équipes" });
     expect(within(cmp).getAllByRole("listitem")).toHaveLength(4);
-    expect(cmp).toHaveTextContent("Éliminations");
+    expect(cmp).toHaveTextContent("Kills");
     expect(cmp).toHaveTextContent("Vision");
   });
 

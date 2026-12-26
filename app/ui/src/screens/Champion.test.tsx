@@ -213,7 +213,7 @@ describe("Page champion : matchups, courbes et tableaux", () => {
     expect(screen.getByRole("list", { name: "Objet 1" })).toBeInTheDocument();
     const stats = screen.getByRole("region", { name: "Moyennes par partie" });
     expect(stats).toHaveTextContent(/CS à 15 min115,5/);
-    expect(stats).toHaveTextContent(/Participation aux éliminations51,0/);
+    expect(stats).toHaveTextContent(/Participation aux kills51,0/);
     // Sans donnée, pas de ligne.
     expect(within(stats).queryByText("Or à 15 min")).toBeNull();
     expect(screen.getByRole("img", { name: /Victoires selon la durée/ })).toBeInTheDocument();

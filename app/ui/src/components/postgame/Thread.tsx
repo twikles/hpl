@@ -8,12 +8,12 @@ import { t, type TKey } from "../../i18n";
 import { duration } from "../../profile-format";
 import { lead } from "../match/GoldCurves";
 import { champOf } from "../match/parts";
-import { takeaways } from "./coach";
+import { takeaway } from "./coach";
 import { moments, zone } from "./moments";
 import ReplayMap, { LAYERS, Legend, type Layer } from "./ReplayMap";
 import ReplayPanel from "./ReplayPanel";
 import { endOf, lastMinute, MINUTE } from "./replay";
-import Takeaways from "./Takeaways";
+import Takeaway from "./Takeaway";
 import TimeBar, { GoldTrack } from "./TimeBar";
 import { words } from "./words";
 
@@ -57,8 +57,8 @@ function Replay({ match, puuid, data, catalog, gold }: Props & { gold: number[] 
   const [big, setBig] = useState(false);
   const moment = found?.find((m) => m.atMs === atMs);
   const figure = useRef<HTMLElement>(null);
-  const review = takeaways({ match, data, me, name: (i) => champOf(match.participants[i]!, catalog) });
-  /** D'« À retenir » à la carte : on s'y rend et on la montre. */
+  const review = takeaway({ match, data, me });
+  /** Du conseil à la carte : on s'y rend et on la montre. */
   const show = (to: number) => {
     seek(to);
     setLayer("all");
@@ -111,7 +111,7 @@ function Replay({ match, puuid, data, catalog, gold }: Props & { gold: number[] 
 
   return (
     <div className={`pg-replay${big ? " big" : ""}`} role="group" aria-label={t("postgame.replay")} tabIndex={0} onKeyDown={onKey}>
-      <Takeaways {...review} onShow={show} />
+      {review && <Takeaway item={review} onShow={show} />}
       <div className="pg-stage">
         <figure className="pg-map" ref={figure}>
           <div className="pg-map-tools">

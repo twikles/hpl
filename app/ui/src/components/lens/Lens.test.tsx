@@ -74,7 +74,7 @@ describe("Lens : mon évolution", () => {
     expect(deaths).toHaveTextContent("2,0");
     expect(deaths).toHaveTextContent("10 parties");
     expect(deaths).toHaveTextContent("−4,0 · mieux");
-    expect(await line("Combat", "Éliminations")).toHaveTextContent("stable");
+    expect(await line("Combat", "Kills")).toHaveTextContent("stable");
   });
 
   it("à l'ouverture, une page de 20 parties suffit pour comparer", async () => {
@@ -362,7 +362,7 @@ describe("Lens : ce qui est montré", () => {
   });
 
   it("face au rang : point le plus fort et le plus faible", async () => {
-    // Au niveau de la moyenne partout, sauf les morts (mieux) et les éliminations (moins).
+    // Au niveau de la moyenne partout, sauf les morts (mieux) et les kills (moins).
     const level = { cs: 210, gold: 12_000, damage: 21_000, damageTaken: 18_000, visionScore: 24 };
     const bridge = bridgeWith(range(0, 10, (i) => lensMatch(i, { me: level })));
     bridge.getChampionAverages.mockResolvedValue(averages({ deaths: 6, kills: 9, assists: 6 }));
@@ -370,7 +370,7 @@ describe("Lens : ce qui est montré", () => {
     await toRank();
     const verdict = await screen.findByTestId("lens-verdict");
     expect(verdict).toHaveTextContent(/Point fort : .+\(.+ contre .+\)/);
-    expect(verdict).toHaveTextContent("Point faible : Éliminations (6,0 contre 9,0)");
+    expect(verdict).toHaveTextContent("Point faible : Kills (6,0 contre 9,0)");
   });
 
   it("trop peu de parties : pas de phrase", async () => {
