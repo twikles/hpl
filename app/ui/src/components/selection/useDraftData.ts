@@ -1,41 +1,21 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { useBridge } from "../../bridge";
 import type { Bracket } from "../../generated/Bracket";
 import type { Draft } from "../../generated/Draft";
-import type { DraftPick } from "../../generated/DraftPick";
 import type { TierEntry } from "../../generated/TierEntry";
 import type { Tier } from "../../generated/Tier";
 import { isTransient, useRetry } from "../../retry";
-import { championPhases, entryOf, type Phases } from "./estimate";
 
-/** Tier list du moment et profils des champions choisis, pour les cartes et le profil des équipes. */
+/** Tier list du moment, pour les cartes et les équipes. */
 export function useDraftData(draft: Draft | null, tier: Bracket | null, max: Tier | null) {
   const bridge = useBridge();
   // `null` tant que la réponse n'est pas là (squelettes sur les cartes).
   const [fetched, setFetched] = useState<TierEntry[] | null>(null);
-  const [phases, setPhases] = useState<Record<string, Phases | null>>({});
-  // Une demande par champion et par tranche, même si la sélection change souvent.
-  const asked = useRef(new Set<string>());
-  const active = draft !== null;
-  // Demandes à refaire : la tier list, et les profils restés sans réponse.
   const [listError, setListError] = useState<unknown>(null);
-  const failed = useRef(new Set<string>());
-  const [failures, setFailures] = useState(0);
-  // Profils demandés sans réponse : tant qu'il y en a, la relance n'est pas finie.
-  const [waiting, setWaiting] = useState(0);
-  const listFailed = listError !== null && isTransient(listError);
-  const [tick, again] = useRetry(listFailed || failures > 0 ? "transient" : fetched === null || waiting > 0 ? "pending" : "done");
+  const active = draft !== null;
+  const [tick, again] = useRetry(listError !== null && isTransient(listError) ? "transient" : fetched === null ? "pending" : "done");
   // La liste gardée sur la machine s'affiche tout de suite, le serveur la remplace.
   const entries = fetched ?? (active ? (bridge.peek?.("getTierlist", null, tier, max, null)?.entries ?? null) : null);
-
-  // Écran rechargé : les profils aussi sont redemandés, les anciens restent affichés.
-  useEffect(() => asked.current.clear(), [bridge]);
-
-  useEffect(() => {
-    for (const key of failed.current) asked.current.delete(key);
-    failed.current.clear();
-    setFailures(0);
-  }, [tick]);
 
   useEffect(() => {
     if (!active) return;
@@ -59,42 +39,11 @@ export function useDraftData(draft: Draft | null, tier: Bracket | null, max: Tie
     };
   }, [bridge, active, tier, max, tick]);
 
-  const roleOf = (pick: DraftPick) => (pick.hovering ? undefined : entryOf(pick, entries ?? [])?.role);
-  const keyOf = (pick: DraftPick) => {
-    const role = roleOf(pick);
-    return role ? `${pick.championId}:${role}:${tier}:${max}` : null;
-  };
-
-  useEffect(() => {
-    for (const pick of draft ? [...draft.allies, ...draft.enemies] : []) {
-      const key = keyOf(pick);
-      const role = roleOf(pick);
-      if (!key || !role || asked.current.has(key)) continue;
-      asked.current.add(key);
-      setWaiting((n) => n + 1);
-      bridge
-        .getChampionDetails(pick.championId, role, tier, max)
-        .then((details) => setPhases((a) => ({ ...a, [key]: championPhases(details) })))
-        .catch((err: unknown) => {
-          console.error("draft_profile", err);
-          if (!isTransient(err)) return;
-          failed.current.add(key);
-          setFailures((n) => n + 1);
-        })
-        .finally(() => setWaiting((n) => n - 1));
-    }
-  });
-
-  const phasesOf = (pick: DraftPick) => {
-    const key = keyOf(pick);
-    return key ? (phases[key] ?? null) : null;
-  };
   return {
     entries: entries ?? [],
     loading: active && entries === null && listError === null,
     /** Ce qui empêche d'avoir une liste à montrer ; `null` sinon. */
     error: entries === null ? listError : null,
     retry: useCallback(() => again(), [again]),
-    phasesOf,
   };
 }

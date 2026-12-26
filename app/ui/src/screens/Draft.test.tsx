@@ -5,7 +5,7 @@ import App from "../App";
 import { BridgeContext } from "../bridge";
 import { sampleCatalog, sampleDraft, sampleSettings, sampleState, sampleTierlist, tierEntry } from "../fixtures";
 import type { AppState } from "../generated/AppState";
-import { fakeBridge, type FakeBridge, buildTab } from "../testing";
+import { fakeBridge, type FakeBridge } from "../testing";
 
 const names = sampleCatalog().championNames;
 const [AHRI, JINX, THRESH, LEE, WUKONG, YASUO, DARIUS] = [103, 222, 412, 64, 62, 157, 122];
@@ -147,16 +147,12 @@ describe("état B : « Ton choix »", () => {
 describe("état C : après mon choix", () => {
   const locked = (over: Partial<AppState> = {}) => sampleState({ draft: sampleDraft(), ...over });
 
-  it("l'adversaire se choisit dans une liste, et le duel suit", async () => {
-    const bridge = start(locked(), (b) =>
-      b.getCounters.mockResolvedValue({ opponentId: DARIUS, role: "mid", picks: [], locked: { championId: AHRI, games: 120, wins: 66, winRate: 0.55, step: "tier" }, ownedChecked: true }),
-    );
-    const vs = await screen.findByRole("combobox", { name: "Adversaire" });
-    await userEvent.click(vs);
-    await userEvent.click(screen.getByRole("option", { name: names[DARIUS]! }));
-    await buildTab("Duel");
-    expect(bridge.getCounters).toHaveBeenLastCalledWith(DARIUS, "mid", "DIAMOND", null, expect.anything());
-    expect(await screen.findByText(new RegExp(`contre ${names[DARIUS]}`))).toBeInTheDocument();
+  it("l'adversaire est écrit : celui du build, sinon celui reconnu en face", async () => {
+    const stats = sampleState().stats!;
+    start(locked({ stats: { ...stats, versus: { championId: DARIUS, games: 412 } } }));
+    const versus = () => document.querySelector(".sx-vs")!.textContent;
+    await vi.waitFor(() => expect(versus()).toBe(`vs ${names[DARIUS]}`));
+    expect(screen.queryByRole("combobox", { name: "Adversaire" })).toBeNull();
   });
 
   it("chrono en m:ss", async () => {
@@ -169,10 +165,8 @@ describe("état D et E", () => {
   it("rôle sans build : un seul message à la place du build", async () => {
     start(sampleState({ draft: sampleDraft(), stats: null, statsError: "no_data" }));
     expect(await screen.findByText("Pas assez de parties.")).toBeInTheDocument();
-    for (const name of ["Runes", "Objets"]) expect(screen.queryByRole("tab", { name })).not.toBeInTheDocument();
+    expect(screen.queryByRole("tab")).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Importer runes, sorts et objets" })).not.toBeInTheDocument();
-    // Les parties des pros restent à portée, comme avant.
-    expect(screen.getByRole("tab", { name: "Pros" })).toBeInTheDocument();
     expect(screen.getByRole("group", { name: "Rôle" })).toBeInTheDocument();
   });
 

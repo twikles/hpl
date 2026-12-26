@@ -2,22 +2,18 @@ import { useEffect, useState } from "react";
 import { ownProfile } from "../player";
 import { useBridge } from "../bridge";
 import Icon from "../components/Icon";
-import Select from "../components/Select";
-import ProBuilds from "../components/pro/ProBuilds";
 import Choice from "../components/selection/Choice";
 import GameIcon from "../components/GameIcon";
 import Counters, { opponentOf, revealed } from "../components/selection/Counters";
 import ImportBar from "../components/selection/ImportBar";
 import { tip } from "../ui/Tips";
-import Loadout from "../components/selection/Loadout";
 import OffRift from "../components/selection/OffRift";
-import Runes from "../components/selection/Runes";
+import NoBuild from "../components/selection/NoBuild";
 import { Timer } from "../components/selection/Teams";
-import { teamPhases } from "../components/selection/estimate";
 import { centeredOf } from "../components/home/dash/dash-data";
 import RoleIcon from "../components/tierlist/RoleIcon";
 import BuildPanel from "../scene/BuildPanel";
-import { TeamColumn, TeamsPhases } from "../scene/Draft";
+import { TeamColumn } from "../scene/Draft";
 import { useScene } from "../scene/store";
 import { useDamageMixes } from "../scene/DamageMix";
 import { withBuild } from "../components/build/builds";
@@ -76,7 +72,7 @@ export default function Selection({ state, player, catalog, onChampion }: TabPro
   const draft = inSelect ? state.draft : null;
   const tier = state?.bracket ?? null;
   const max = state?.bracketMax ?? null;
-  const { entries, loading, error: listError, retry: retryList, phasesOf } = useDraftData(draft, tier, max);
+  const { entries, loading, error: listError, retry: retryList } = useDraftData(draft, tier, max);
   const mixes = useDamageMixes(draft !== null);
   const champion = inSelect ? (state.selection?.championId ?? null) : null;
   // Changement de build : les runes et les objets arrivent en fondu.
@@ -186,16 +182,13 @@ export default function Selection({ state, player, catalog, onChampion }: TabPro
   const opponents = draft && !laneless ? revealed(draft) : [];
   const opponent = draft ? opponentOf(draft, entries, lane, picked) : null;
   const face = (id: number) => <GameIcon src={championImage(catalog, id, "")} fallback={null} />;
-  const versus = selection?.locked && opponents.length > 0 && (
-    <span className="sx-vs">
-      <i aria-hidden="true">{t("draft.vs")}</i>
-      <Select
-        label={t("counters.opponent")}
-        value={opponent === null ? "" : String(opponent)}
-        onChange={(v) => setPicked(Number(v))}
-        options={opponents.map((p) => ({ value: String(p.championId), label: championName(catalog, p.championId, ""), icon: face(p.championId) }))}
-      />
-    </span>
+  // Celui du build affiché ; à défaut, celui reconnu en face.
+  const against = state.stats?.versus?.championId ?? opponent;
+  const versus = selection?.locked && opponents.length > 0 && against !== null && (
+    <p className="sx-vs">
+      {t("draft.vs")} {face(against)}
+      <strong>{championName(catalog, against, "")}</strong>
+    </p>
   );
   // Un seul adversaire déjà reconnu : rien à choisir.
   const foes = opponents.length > (opponent === null ? 0 : 1) && (
@@ -212,7 +205,7 @@ export default function Selection({ state, player, catalog, onChampion }: TabPro
       })}
     </div>
   );
-  const counters = draft && !laneless && (
+  const counters = draft && !laneless && !selection?.locked && (
     <Counters
       draft={draft}
       catalog={catalog}
@@ -223,7 +216,6 @@ export default function Selection({ state, player, catalog, onChampion }: TabPro
       tier={tier}
       max={max}
       recent={mine?.topChampions ?? NO_CHAMPIONS}
-      mine={selection?.locked ? selection.championId : null}
       picked={picked}
       onOpen={onChampion}
     />
@@ -254,8 +246,6 @@ export default function Selection({ state, player, catalog, onChampion }: TabPro
   );
   const flashKey = settings?.flashKey ?? null;
   const onSwap = () => save({ flashKey: settings?.flashKey === "D" ? "F" : "D" });
-  const runes = <Runes state={state} stats={stats} catalog={catalog} onRetry={onImport} />;
-  const phases = draft && <TeamsPhases mine={teamPhases(draft.allies.map(phasesOf))} theirs={teamPhases(draft.enemies.map(phasesOf))} />;
 
   return (
     <main className={draft ? "dr" : "dr alone"}>
@@ -293,7 +283,6 @@ export default function Selection({ state, player, catalog, onChampion }: TabPro
             <div className="dr-note">
               <p>{t("selection.choose")}</p>
             </div>
-            {phases}
             {counters && (
               <div className="pk alone">
                 {foes}
@@ -344,22 +333,15 @@ export default function Selection({ state, player, catalog, onChampion }: TabPro
                         )}
                       </div>
                     ) : (
-                      runes
+                      <NoBuild state={state} onRetry={onImport} />
                     )
                   }
-                  views={{
-                    runes: stats && runes,
-                    items: stats && <Loadout state={state} stats={stats} details={details} catalog={catalog} />,
-                    duel: counters || undefined,
-                    pros: selection.championId > 0 && <ProBuilds championId={selection.championId} role={lane} catalog={catalog} compact />,
-                    teams: phases,
-                  }}
                 />
             </div>
           </>
         )}
       </div>
-      {draft && <TeamColumn draft={draft} side="theirs" catalog={catalog} entries={entries} mixes={mixes} versus={choosing ? null : opponent} onVersus={choosing || !selection?.locked ? undefined : setPicked} />}
+      {draft && <TeamColumn draft={draft} side="theirs" catalog={catalog} entries={entries} mixes={mixes} versus={choosing ? null : against} />}
     </main>
   );
 }

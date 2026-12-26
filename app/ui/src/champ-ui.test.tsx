@@ -5,7 +5,7 @@ import App from "./App";
 import { BridgeContext } from "./bridge";
 import BuildSection from "./components/champion/BuildSection";
 import { sampleCatalog, sampleDraft, sampleKit, sampleSettings, sampleState, sampleStats } from "./fixtures";
-import { fakeBridge, buildTab } from "./testing";
+import { fakeBridge } from "./testing";
 
 const catalog = sampleCatalog();
 /** Deux builds : la liste ne se montre qu'à partir de là. */
@@ -27,7 +27,7 @@ async function selection(state = sampleState({ draft: sampleDraft() })) {
       <App initialTab="selection" />
     </BridgeContext.Provider>,
   );
-  await screen.findByRole("tablist", { name: "Détails du build" });
+  await screen.findByRole("region", { name: "Champion" });
 }
 
 describe("winrates neutres sous 50 parties", () => {
@@ -43,14 +43,5 @@ describe("winrates neutres sous 50 parties", () => {
     expect(document.querySelector(".bcard b")).toHaveClass("thin");
     rerender(<BuildSection stats={{ ...sampleStats(), coreBaseline: 0.4 }} catalog={catalog} />);
     expect(document.querySelector(".bcard b")).toHaveClass("up");
-  });
-});
-
-describe("sélection, runes et compétences", () => {
-  it("arbres et icônes de sorts là aussi", async () => {
-    await selection();
-    await buildTab("Runes");
-    expect(document.querySelectorAll(".sx-tree .tree-row")).toHaveLength(2);
-    expect(await screen.findByText("Fragments")).toBeInTheDocument();
   });
 });

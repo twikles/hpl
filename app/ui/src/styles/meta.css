@@ -95,32 +95,7 @@ tr.is-clickable { cursor: pointer; }
 .pb-detail .cp-item button { display: grid; width: 28px; height: 28px; padding: 0; border: 0; background: none; }
 .pb-detail .cp-item img { width: 28px; height: 28px; border-radius: 5px; }
 .pb-detail .cp-item { position: relative; }
-.pb-facts { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; width: 100%; margin: 0; color: var(--muted); font-size: 11px; }
-.pb-facts strong { color: var(--text); font-size: 12px; }
-
-/* Colonne de la sélection : joueur, runes, deux objets ; échelle de l'écran (--d). */
-.pro.compact .pb-line { min-height: max(44px, calc(56 * var(--d))); padding: 4px 6px 4px 5px; gap: 0 calc(10 * var(--d)); grid-template-columns: minmax(0, 1fr) auto auto; }
-.pro.compact .pb-player { column-gap: 7px; }
-.pb-face { grid-area: face; display: grid; }
-.pb-face > * { grid-area: 1 / 1; }
-.pb-face .pb-res { align-self: end; justify-self: end; width: 13px; height: 13px; margin: 0 -3px -2px 0; font-size: 9px; background: var(--acc); color: var(--on-acc); }
-.pro.compact .pb-row.loss .pb-res { background: var(--loss-bg); color: #eca4ac; }
-.pro.compact .pb-avatar { width: max(26px, calc(34 * var(--d))); height: max(26px, calc(34 * var(--d))); }
-.pro.compact .pb-name { font-size: max(11.5px, calc(15 * var(--d))); }
 /* Runes : la clé, l'arbre secondaire en pastille dessus. */
-.pro.compact .pb-line .pb-runes { display: grid; }
-.pro.compact .pb-line .pb-runes .pro-icon { grid-area: 1 / 1; width: max(22px, calc(30 * var(--d))); height: max(22px, calc(30 * var(--d))); }
-.pro.compact .pb-line .pb-runes .pro-icon + .pro-icon { align-self: end; justify-self: end; width: max(12px, calc(16 * var(--d))); height: max(12px, calc(16 * var(--d))); margin: 0 -4px -3px 0; }
-.pro.compact .pb-line .pb-items .pro-icon { width: max(20px, calc(30 * var(--d))); height: max(20px, calc(30 * var(--d))); }
-.pro.compact .pb-line .pb-items .pro-icon:last-child { margin-left: 0; border-radius: 5px; }
-.pro.compact .pb-detail { gap: 7px; padding: 6px; }
-.pro.compact .pb-page { gap: 6px; }
-.pro.compact .pb-set { gap: 2px; }
-.pro.compact .pb-detail .cp-rune img, .pro.compact .pb-detail .cp-rune > span { width: 18px; height: 18px; }
-.pro.compact .pb-detail .pb-spells { flex-direction: row; }
-.pro.compact .pb-detail .pro-icon { width: 20px; height: 20px; }
-.pro.compact .pb-detail .pb-vs .pro-icon { width: 22px; height: 22px; }
-.pro.compact .pb-detail .cp-item button, .pro.compact .pb-detail .cp-item img { width: 22px; height: 22px; }
 
 /* Source et licence, derrière le « i ». */
 .pb-title { position: relative; display: flex; align-items: center; gap: 2px; }

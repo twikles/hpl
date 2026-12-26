@@ -1,21 +1,21 @@
-import { act, cleanup, render, screen, waitFor, within } from "@testing-library/react";
+import { act, cleanup, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it } from "vitest";
 import App from "../../App";
 import { BridgeContext } from "../../bridge";
 import { sampleCatalog, sampleProBuilds, sampleState } from "../../fixtures";
-import { fakeBridge, type FakeBridge, withTierTable, buildTab, openScreen } from "../../testing";
+import { fakeBridge, type FakeBridge, withTierTable, openScreen } from "../../testing";
 import ProBuilds from "./ProBuilds";
 
 afterEach(cleanup);
 
-function show(prepare?: (b: FakeBridge) => void, compact = false) {
+function show(prepare?: (b: FakeBridge) => void) {
   const bridge = fakeBridge(null);
   bridge.getProBuilds.mockResolvedValue(sampleProBuilds());
   prepare?.(bridge);
   const view = render(
     <BridgeContext.Provider value={bridge}>
-      <ProBuilds championId={103} role="mid" catalog={sampleCatalog()} compact={compact} />
+      <ProBuilds championId={103} role="mid" catalog={sampleCatalog()} />
     </BridgeContext.Provider>,
   );
   return { bridge, view };
@@ -56,35 +56,8 @@ describe("Pro builds", () => {
     expect(row.querySelectorAll(".pb-items .pro-icon")).toHaveLength(7);
   });
 
-  it("colonne de la sélection : joueur et ancienneté, runes, deux objets", async () => {
-    show(undefined, true);
-    await screen.findByText("Exemple Un");
-    const row = rows()[0]!;
-    expect(cells(row)).toEqual(["pb-player", "pb-runes", "pb-items"]);
-    expect(row.querySelector(".pb-player time")).not.toBeNull();
-    expect(row.querySelectorAll(".pb-items .pro-icon")).toHaveLength(2);
-    // Ce qui n'est pas montré reste dit.
-    expect(row.textContent).toContain("KDA 9/2/7");
-    expect(row.textContent).toContain("Victoire");
-  });
-
-  it("les deux objets montrés sont des objets finis quand on en connaît les prix", async () => {
-    const data = sampleProBuilds();
-    data.games = [{ ...data.games[0]!, items: [1001, 3089, 3157] }];
-    const catalog = { ...sampleCatalog(), itemGold: { 1001: 300, 3089: 3600, 3157: 3000 } };
-    const bridge = fakeBridge(null);
-    bridge.getProBuilds.mockResolvedValue(data);
-    render(
-      <BridgeContext.Provider value={bridge}>
-        <ProBuilds championId={103} role="mid" catalog={{ ...catalog, itemIcons: { 1001: "a.png", 3089: "b.png", 3157: "c.png" } }} compact />
-      </BridgeContext.Provider>,
-    );
-    await screen.findByText("Exemple Un");
-    expect([...rows()[0]!.querySelectorAll(".pb-items img")].map((i) => i.getAttribute("src"))).toEqual(["b.png", "c.png"]);
-  });
-
-  it.each([false, true])("compact %s : un clic déplie la page de runes et l'inventaire, un second replie", async (compact) => {
-    show(undefined, compact);
+  it("un clic déplie la page de runes et l'inventaire, un second replie", async () => {
+    show();
     await screen.findByText("Exemple Un");
     const [first, second] = rows();
     const line = first!.querySelector<HTMLButtonElement>(".pb-line")!;
@@ -104,16 +77,6 @@ describe("Pro builds", () => {
     expect(second!.querySelector(".pb-detail")).toBeNull();
   });
 
-  it("le détail compact redonne KDA, adversaire et durée", async () => {
-    show(undefined, true);
-    await screen.findByText("Exemple Un");
-    await userEvent.click(rows()[0]!.querySelector(".pb-line")!);
-    const facts = rows()[0]!.querySelector(".pb-facts")!;
-    expect(facts.textContent).toContain("9/2/7");
-    expect(facts.textContent).toContain("28:30");
-    expect(facts.querySelector(".pro-icon")).not.toBeNull();
-  });
-
   it("l'ancienneté est courte à l'écran et entière pour les lecteurs d'écran", async () => {
     show();
     await screen.findByText("Exemple Un");
@@ -131,8 +94,8 @@ describe("Pro builds", () => {
     expect(view.container.querySelector(".pro-list")!.nextElementSibling).toBeNull();
   });
 
-  it.each([false, true])("compact %s : le bouton « i » donne la source, la licence et les deux adresses", async (compact) => {
-    show(undefined, compact);
+  it("le bouton « i » donne la source, la licence et les deux adresses", async () => {
+    show();
     await screen.findByText("Exemple Un");
     const button = screen.getByRole("button", { name: "Source de la liste" });
     expect(button.getAttribute("aria-expanded")).toBe("false");
@@ -160,8 +123,8 @@ describe("Pro builds", () => {
     expect(screen.getByRole("contentinfo")).toBeTruthy();
   });
 
-  it.each([false, true])("compact %s : équipe, région et patch restent lisibles sans souris", async (compact) => {
-    show(undefined, compact);
+  it("équipe, région et patch restent lisibles sans souris", async () => {
+    show();
     await screen.findByText("Exemple Un");
     expect([...rows()[0]!.querySelectorAll(".sr-only")].map((e) => e.textContent)).toContain("Équipe Lavande · KR · Patch 26.14");
   });
@@ -204,16 +167,6 @@ describe("Pro builds à l'écran", () => {
         <App initialTab={tab as never} />
       </BridgeContext.Provider>,
     );
-
-  it("sélection : onglet Pros du build, pour le champion et la voie", async () => {
-    const bridge = fakeBridge(sampleState());
-    bridge.getProBuilds.mockResolvedValue(sampleProBuilds());
-    app(bridge, "selection");
-    await buildTab("Pros");
-    const column = await screen.findByRole("region", { name: "Champion" });
-    await waitFor(() => expect(within(column).getByText("Exemple Un")).toBeTruthy());
-    expect(bridge.getProBuilds).toHaveBeenCalledWith(103, "mid", null);
-  });
 
   it("page champion : onglets Build / Pro Builds", async () => {
     const bridge = fakeBridge(sampleState({ lcu: "connected", phase: "idle", selection: null, stats: null }));

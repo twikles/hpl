@@ -4,10 +4,10 @@ import userEvent from "@testing-library/user-event";
 import { describe, expect, it } from "vitest";
 import App from "./App";
 import { BridgeContext } from "./bridge";
-import { sampleCatalog, sampleDetails, sampleDraft, sampleProBuilds, sampleSettings, sampleState, sampleStats, sampleTierlist, tierEntry } from "./fixtures";
+import { sampleCatalog, sampleDraft, sampleSettings, sampleState, sampleStats, sampleTierlist, tierEntry } from "./fixtures";
 import type { AppState } from "./generated/AppState";
 import Settings from "./screens/Settings";
-import { fakeBridge, type FakeBridge, buildTab } from "./testing";
+import { fakeBridge, type FakeBridge } from "./testing";
 import css from "./theme-source";
 import screens from "./scene/screens.css?raw";
 
@@ -77,35 +77,15 @@ describe("écran Build", () => {
     expect(screen.queryByText(/les mêmes quel que soit l'adversaire/)).toBeNull();
   });
 
-  it("l'import est dans l'en-tête du panneau, une fois, quel que soit l'onglet", async () => {
-    show(built({ lastImport: null }));
-    await screen.findByRole("tablist", { name: "Détails du build" });
-    expect(document.querySelectorAll(".bp > header button.import")).toHaveLength(1);
-    await buildTab("Runes");
-    expect(document.querySelector(".sx-runes-head h3")).toHaveTextContent(/^Runes$/);
-    expect(document.querySelector(".sx-runes-head button.import")).toBeNull();
+  it("seulement le build : aucun onglet, l'import dit une fois", async () => {
+    const bridge = show(built({ lastImport: null }));
+    const panel = await screen.findByRole("region", { name: "Champion" });
+    expect(screen.queryByRole("tab")).toBeNull();
+    expect(panel.querySelectorAll("button.import")).toHaveLength(1);
     expect(screen.queryByRole("checkbox", { name: "Import auto au verrouillage" })).toBeNull();
-    expect(document.querySelector(".sx-runes-head small")).toHaveClass("sr-only");
-  });
-
-  it("rien qui ne soit sur la maquette : ni contres visibles, ni filtre des pros, ni « build contre » écrit", async () => {
-    show(built({ stats: { ...sampleStats(), versus: { championId: 238, games: 412 } } }), (b) => b.getProBuilds.mockResolvedValue(sampleProBuilds()));
-    expect(await screen.findByText("Build contre Zed, 412 parties")).toHaveClass("sr-only");
-    await buildTab("Pros");
-    await screen.findByRole("list", { name: /pros/i });
-    expect(screen.queryByRole("button", { name: "EUW" })).toBeNull();
-  });
-
-  it("une identité de pro non confirmée reste marquée à l'écran", async () => {
-    const data = sampleProBuilds();
-    data.games = data.games.map((g, i) => ({ ...g, probable: i === 0 }));
-    show(built(), (b) => b.getProBuilds.mockResolvedValue(data));
-    await buildTab("Pros");
-    const list = await screen.findByRole("list", { name: /pros/i });
-    const flags = list.querySelectorAll(".pro-flag");
-    expect(flags).toHaveLength(1);
-    expect(flags[0]).not.toHaveClass("sr-only");
-    expect(flags[0]).toHaveAttribute("data-tip", expect.stringMatching(/.+/));
+    // Ni duel, ni parties de pros à aller chercher.
+    expect(bridge.getCounters).not.toHaveBeenCalled();
+    expect(bridge.getProBuilds).not.toHaveBeenCalled();
   });
 
   it("parts entières, sans minutes", async () => {
@@ -117,28 +97,6 @@ describe("écran Build", () => {
 
   it("aucune colonne ne devient un conteneur : l'échelle --d se mesure sur l'écran entier", () => {
     expect(css).not.toMatch(/\.sx-(builds|center|loadout|grid)[^{\n]*\{[^}]*container-type/);
-  });
-
-  it("le bloc des pros non plus", () => {
-    expect(css).not.toMatch(/\.pro\.compact[^{\n]*\{[^}]*container-type/);
-  });
-
-  it("les fragments en grille de trois rangées, le choisi nommé", async () => {
-    show(built());
-    await buildTab("Runes");
-    await screen.findByText("Fragments");
-    const rows = [...document.querySelectorAll(".sx-shard-row")];
-    expect(rows.map((r) => r.querySelectorAll(":scope > span").length)).toEqual([3, 3, 3]);
-    expect(rows.map((r) => r.querySelectorAll(":scope > span.on .sr-only").length)).toEqual([1, 1, 1]);
-  });
-
-  it("la part vient de tous les objets complétés, pas des listes tronquées par emplacement", async () => {
-    const rated = (value: number, games: number) => ({ value, games, winRate: 0.5 });
-    const details = sampleDetails({ games: 100, itemSlots: [[rated(3001, 10)]], completedItems: [rated(3001, 40), rated(3002, 25)] });
-    show(built(), (b) => b.getChampionDetails.mockResolvedValue(details));
-    await buildTab("Objets");
-    const done = await screen.findByRole("list", { name: "Objets" });
-    expect(within(done).getAllByRole("listitem").map((li) => li.querySelector("small")?.textContent)).toEqual([expect.stringMatching(/^40\s%$/), expect.stringMatching(/^25\s%$/)]);
   });
 });
 
@@ -161,7 +119,7 @@ describe("Réglages : pool de tous les rôles", () => {
 describe("fond de l'écran Build", () => {
   it("l'illustration du champion est derrière toute la fenêtre, une seule fois", async () => {
     show(built());
-    await screen.findByRole("tab", { name: "Build" });
+    await screen.findByRole("region", { name: "Champion" });
     const images = document.querySelectorAll(".scene img");
     expect(images).toHaveLength(1);
     expect(images[0]!.closest("[aria-hidden]")).not.toBeNull();

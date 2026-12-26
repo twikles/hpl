@@ -6,7 +6,7 @@ import GameIcon from "./components/GameIcon";
 import { sampleLabels, sampleState } from "./fixtures";
 import { splashUrl } from "./format";
 import type { AppState } from "./generated/AppState";
-import { fakeBridge, buildTab } from "./testing";
+import { fakeBridge } from "./testing";
 
 function renderApp(state: AppState) {
   const bridge = fakeBridge(state);
@@ -52,9 +52,6 @@ describe("icônes Data Dragon", () => {
     const labels = { ...sampleLabels(), runeIcons: {}, itemIcons: {}, spellIcons: {} };
     renderApp(sampleState({ labels }));
     expect(within(screen.getByRole("group", { name: "Départ" })).getByText("AD")).toBeInTheDocument(); // Anneau de Doran
-    await buildTab("Runes");
-    // Sans image : une pastille par rune, le nom reste lu.
-    expect(screen.getByRole("region", { name: "Runes" }).querySelectorAll(".sx-tree .sx-rune.on .sx-dot").length).toBe(6);
   });
 });
 

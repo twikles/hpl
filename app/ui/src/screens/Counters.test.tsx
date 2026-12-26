@@ -7,7 +7,7 @@ import { sampleCatalog, sampleDraft, sampleSettings, sampleState, sampleTierlist
 import type { AppState } from "../generated/AppState";
 import type { CounterAdvice } from "../generated/CounterAdvice";
 import type { CounterDuel } from "../generated/CounterDuel";
-import { fakeBridge, type FakeBridge, buildTab } from "../testing";
+import { fakeBridge, type FakeBridge } from "../testing";
 
 // Adversaires de `sampleDraft` : 122, 245, 238, 51, 99. Seul 238 joue mid.
 const entries = [
@@ -131,14 +131,6 @@ describe("Sélection : contres", () => {
     const region = await block();
     await userEvent.click(await within(region).findByRole("button", { name: "Réessayer" }));
     expect(bridge.getCounters.mock.calls.length).toBeGreaterThan(1);
-  });
-
-  it("après verrouillage : une seule ligne, mon champion contre le sien", async () => {
-    show(sampleState({ draft: sampleDraft(), queueId: 420 }), (b) => b.getCounters.mockResolvedValue(advice({ locked: duel(103, 812, 425) })));
-    await buildTab("Duel");
-    const region = await block();
-    expect(await within(region).findByText(/contre Zed/)).toHaveTextContent(/52,3\s%.*812 parties/);
-    expect(within(region).queryByRole("list", { name: "Champions proposés" })).not.toBeInTheDocument();
   });
 
   it("masqué en ARAM", async () => {
