@@ -27,10 +27,12 @@ interface Props {
   /** Build choisi parmi ceux du serveur. */
   picked?: number;
   onPick?: (index: number) => void;
+  suite?: number;
+  onPickSuite?: (index: number) => void;
 }
 
 /** Les builds joués au choix et leur panneau : runes, sorts et compétences, objets dans l'ordre d'achat. */
-export default function BuildSection({ stats: base, catalog, onImport, kit = [], details = null, picked = 0, onPick }: Props) {
+export default function BuildSection({ stats: base, catalog, onImport, kit = [], details = null, picked = 0, onPick, suite, onPickSuite }: Props) {
   const builds = buildsOf(base);
   const active = builds[picked] ? picked : 0;
   const stats = withBuild(base, active);
@@ -103,7 +105,7 @@ export default function BuildSection({ stats: base, catalog, onImport, kit = [],
           <h3>{t("build.skills")}</h3>
           <SkillOrder order={stats.skillMaxOrder} kit={kit} label={t("champpage.order")} />
         </div>
-        <BuildPath single={single} stats={stats} details={details} catalog={catalog} />
+        <BuildPath single={single} stats={stats} details={details} catalog={catalog} suite={suite} onPickSuite={onPickSuite} />
       </div>
     </section>
   );

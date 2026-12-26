@@ -1384,6 +1384,7 @@ export const en: Record<keyof typeof fr, string> = {
   "backdrop.failed": "The skins could not be loaded.",
   "news.1181.counter": "French: “Contre” is now “Counter”",
   "news.2000.title": "HPL is now 2.0",
+  "news.2010.items": "Overlay: pick your items",
   "news.1180.role": "Home: your season in every role",
   "news.1180.lane": "In game: your real role",
   "news.1180.search": "History: search for a champion",

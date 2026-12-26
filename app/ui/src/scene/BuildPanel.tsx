@@ -26,6 +26,8 @@ interface Props {
   kit: Ability[];
   flashKey: FlashKey | null;
   onSwap(): void;
+  /** Choix de la suite d'objets (1 = la première), sans toucher aux runes. */
+  onPickItems?(suite: number): void;
   /** Bouton d'import et son résultat. */
   tools?: ReactNode;
   /** À la place du build tant qu'il n'y en a pas : chargement, erreur, rôle sans données. */
@@ -42,7 +44,7 @@ export default function BuildPanel({ tools, empty, stats, ...rest }: Props) {
   );
 }
 
-function Summary({ state, stats, details, catalog, kit, flashKey, onSwap }: Omit<Props, "tools" | "empty" | "stats"> & { stats: ChampionStats }) {
+function Summary({ state, stats, details, catalog, kit, flashKey, onSwap, onPickItems }: Omit<Props, "tools" | "empty" | "stats"> & { stats: ChampionStats }) {
   const { labels } = state;
   const runeIcon = (id: number) => labels?.runeIcons?.[id] ?? catalog?.runeIcons?.[id];
   const runeName = (id: number) => nameOr(labels?.runeNames, id);
@@ -82,7 +84,7 @@ function Summary({ state, stats, details, catalog, kit, flashKey, onSwap }: Omit
           {base.lowData && <span>{t("runes.lowData")}</span>}
         </p>
       )}
-      <BuildPath stats={stats} details={details?.details ?? null} wide={details?.wide} catalog={known} />
+      <BuildPath stats={stats} details={details?.details ?? null} wide={details?.wide} catalog={known} suite={state.buildChoice.core} onPickSuite={onPickItems} />
       <div className="bp-line">
         <Group title={t("runes.title")} className="runes">
           <div className="bp-page">

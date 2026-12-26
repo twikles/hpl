@@ -105,7 +105,29 @@ describe("Page champion", () => {
     expect(core[0]).toHaveAccessibleName("Coiffe de Rabadon");
     await userEvent.click(screen.getByRole("button", { name: "Importer ce build" }));
     await waitFor(() => expect(bridge.importNow).toHaveBeenCalled());
-    expect(bridge.chooseBuild).toHaveBeenCalledWith(1, 1);
+    expect(bridge.chooseBuild).toHaveBeenCalledWith(1, 0);
+  });
+
+  it("en sélection, cliquer une suite d'objets suffit : elle part à l'overlay sans rien importer", async () => {
+    const stats = sampleStats();
+    stats.builds = [
+      { runes: stats.runes.value, core: stats.coreItems.value, games: 400, winRate: 0.56 },
+      { runes: stats.runes.value, core: [3089, 4645, 6655], games: 200, winRate: 0.5 },
+    ];
+    stats.coreVariants = [
+      { value: stats.coreItems.value, games: 400, winRate: 0.56 },
+      { value: [3089, 3157, 4645], games: 200, winRate: 0.5 },
+    ];
+    const bridge = fakeBridge(sampleState({ stats }));
+    bridge.getChampionStats.mockResolvedValue(stats);
+    await openChampion(bridge, "Ahri");
+    const picks = within(await screen.findByRole("region", { name: "Build du patch" })).getAllByRole("button", { name: /^(Choisir|Dans l'overlay)$/ });
+    expect(picks[0]).toHaveAttribute("aria-pressed", "true");
+    await userEvent.click(picks[1]!);
+    // Runes inchangées, deuxième suite d'objets.
+    expect(bridge.chooseBuild).toHaveBeenCalledWith(0, 2);
+    expect(bridge.importNow).not.toHaveBeenCalled();
+    expect(picks[1]).toHaveAttribute("aria-pressed", "true");
   });
 
   it("« Importer ce build » seulement pour le champion en sélection", async () => {
