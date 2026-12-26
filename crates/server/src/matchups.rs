@@ -7,13 +7,17 @@ use crate::tierlist::wilson_lower;
 
 /// Fewest games against an opponent for the duel to be shown.
 pub const MIN_PAIR_GAMES: u64 = 50;
+/// Between these rates a duel is even: the champion page (`verdict` in
+/// `Matchups.tsx`) shows it as neither good nor bad.
+const GOOD_FROM: f64 = 0.52;
+const BAD_TO: f64 = 0.48;
 /// Length of the best and worst lists.
 pub const TOP: usize = 5;
 
 /// `(matchups, best, worst)`: duels with at least [`MIN_PAIR_GAMES`] games
 /// sorted by win rate (best first, ties by games then opponent id). `best`
-/// holds [`TOP`] duels above 50 %, ranked by the lower bound of their win rate,
-/// `worst` [`TOP`] below 50 %, ranked by the lower bound of their loss rate.
+/// holds [`TOP`] duels from 52 %, ranked by the lower bound of their win rate,
+/// `worst` [`TOP`] up to 48 %, ranked by the lower bound of their loss rate.
 pub fn build(duels: &[DuelCount]) -> (Vec<Matchup>, Vec<Matchup>, Vec<Matchup>) {
     ranked(
         duels
@@ -54,11 +58,11 @@ fn ranked(mut all: Vec<Matchup>) -> (Vec<Matchup>, Vec<Matchup>, Vec<Matchup>) {
         list.truncate(TOP);
         list
     };
-    let best = shortlist(|rate| rate > 0.5, &|m| {
+    let best = shortlist(|rate| rate >= GOOD_FROM, &|m| {
         wilson_lower(wins(m), u64::from(m.games))
     });
     // Borne basse des défaites : la plus haute est la pire borne haute du taux.
-    let worst = shortlist(|rate| rate < 0.5, &|m| {
+    let worst = shortlist(|rate| rate <= BAD_TO, &|m| {
         let games = u64::from(m.games);
         wilson_lower(games - wins(m), games)
     });
@@ -171,6 +175,16 @@ mod tests {
         // La liste complète garde l'ordre du taux affiché.
         assert_eq!(ids(&all), [1, 2, 4, 3]);
         assert!((best[1].win_rate - 0.56).abs() < 1e-9);
+    }
+
+    #[test]
+    fn even_duels_leave_their_place_to_clear_ones() {
+        let mut duels: Vec<DuelCount> = (1..=5).map(|i| d(i, 5000, 2590)).collect(); // 51.8 %
+        duels.extend((11..=15).map(|i| d(i, 5000, 2410))); // 48.2 %
+        duels.extend([d(6, 62, 34), d(7, 52, 28), d(16, 62, 28)]);
+        let (all, best, worst) = build(&duels);
+        let ids = |l: &[Matchup]| l.iter().map(|m| m.opponent_id).collect::<Vec<_>>();
+        assert_eq!((all.len(), ids(&best), ids(&worst)), (13, vec![6, 7], vec![16]));
     }
 
     #[test]
