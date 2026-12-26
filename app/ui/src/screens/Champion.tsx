@@ -28,7 +28,7 @@ import type { MatchupsResponse } from "../generated/MatchupsResponse";
 import type { RankAverages } from "../generated/RankAverages";
 import type { Role } from "../generated/Role";
 import type { TierListResponse } from "../generated/TierListResponse";
-import { count, pct, ROLE_BUTTONS, ROLE_LABEL } from "../format";
+import { count, pct, ROLE_BUTTONS, ROLE_LABEL, patchName } from "../format";
 import { t, type TKey } from "../i18n";
 import { championName, profileErrorText } from "../profile-format";
 import { isTransient, useRetry } from "../retry";
@@ -169,7 +169,7 @@ export default function Champion({ state, catalog, championId, championRole, onN
   // Un build gardé ne s'importe pas tant que le serveur n'a pas répondu.
   const imported = state?.selection?.championId === championId && !(state.statsCached && state.loading) ? state.stats : null;
   const samePage =
-    !!imported && imported.championId === championId && imported.role === role && bracket === null && !imported.versus;
+    !!imported && imported.championId === championId && imported.role === (stats?.role ?? role) && (!stats || (imported.bracket === stats.bracket && (imported.bracketMax ?? null) === (stats.bracketMax ?? null))) && !imported.versus;
   // Le build choisi vaut pour ce champion, cette voie et ce rang ; sinon celui de la sélection.
   const page = `${championId}:${role}:${tier}:${max}`;
   const buildAt = chosen?.of === page ? chosen.index : samePage ? (state?.buildChoice.runes ?? 0) : 0;
@@ -191,13 +191,14 @@ export default function Champion({ state, catalog, championId, championRole, onN
   };
   // Build du serveur ; à défaut, celui de la sélection en cours pour ce champion.
   const build = stats ?? (state?.stats?.championId === championId ? state.stats : null);
-  // Chiffre et son unité, plus petite.
+  // Chiffre et son unité, plus petite, avec l'espace de la langue.
   const rate = (v: number) => {
     const text = pct(v);
+    const digits = text.search(/[^\d.,]/);
     return (
       <>
-        {text.slice(0, -1).trimEnd()}
-        <small> %</small>
+        {text.slice(0, digits)}
+        <small>{text.slice(digits)}</small>
       </>
     );
   };
@@ -283,7 +284,8 @@ export default function Champion({ state, catalog, championId, championRole, onN
           <div className="cp-filters">
             <div className="cp-roles" role="group" aria-label={t("champpage.role")}>
               {ROLE_BUTTONS.filter(({ role: r }) => mine.some((e) => e.role === r)).map(({ role: r }) => {
-              const share = shares.get(`${championId}:${r}`);
+              // La même part que la tier list.
+              const share = mine.find((e) => e.role === r)?.laneShare ?? shares.get(`${championId}:${r}`);
               return (
                 <button key={r} type="button" aria-pressed={role === r} {...tip(ROLE_LABEL[r])} onClick={() => setPicked({ champion: championId, role: r })}>
                   <RoleIcon role={r} />
@@ -296,7 +298,7 @@ export default function Champion({ state, catalog, championId, championRole, onN
             <div className="tl-select">
               <Select<Bracket | ""> label={t("tierlist.bracket")} value={tier ?? ""} onChange={(v) => v && setBracket(v)} options={RANK_OPTIONS} />
             </div>
-            <span className="cp-patch">{t("champpage.patchChip", { patch: load.data.patch })}</span>
+            <span className="cp-patch">{t("champpage.patchChip", { patch: patchName(load.data.patch) })}</span>
           </div>
 
           <section aria-busy={(load.status === "ready" && load.key !== wanted) || undefined} className={`cp-band g-${entry?.grade.toLowerCase().replace("+", "plus") ?? "none"}`} aria-label={t("champpage.figures")}>
@@ -320,7 +322,9 @@ export default function Champion({ state, catalog, championId, championRole, onN
             <>
               {build ? (
                 <>
-                  <BuildSection stats={build} catalog={catalog} kit={kit ?? []} details={details ?? null} picked={buildAt} onPick={(index) => setChosen({ of: page, index })} onImport={samePage ? importBuild : undefined} />
+                  {/* Voie trop rare : le serveur donne le build de la voie habituelle. */}
+                  {build.role !== role && <p className="usual-lane">{t("path.usual", { role: ROLE_LABEL[build.role] })}</p>}
+                  <BuildSection stats={build} catalog={catalog} kit={kit ?? []} details={build.role === role ? (details ?? null) : null} picked={buildAt} onPick={(index) => setChosen({ of: page, index })} onImport={samePage ? importBuild : undefined} />
                   {(importFailed === championId || refusals.length > 0) && (
                     <p className="page-warn" role="alert">
                       {[t("runes.importFailed"), ...reasons].join(" ")}

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { count, pct } from "./format";
-import { duration, kdaAverage, kdaRatio, thousands } from "./profile-format";
+import { duration, kdaAverage, kdaRatio } from "./profile-format";
 
 // Espaces exacts (pas de normalisation) : fine insécable U+202F entre les
 // milliers, insécable U+00A0 avant « % » (ICU récent, Node 22).
@@ -18,11 +18,6 @@ describe("espaces insécables", () => {
 
   it("n'emploie jamais d'espace ordinaire dans un nombre", () => {
     for (const s of [count(18402), count(1234567), pct(0.524)]) expect(s).not.toContain(" ");
-  });
-
-  it("thousands colle le k au nombre avec une insécable U+00A0", () => {
-    expect(thousands(14320)).toBe("14,3\u00a0k");
-    expect(thousands(950)).toBe("950");
   });
 
   it("durée et KDA : sans espace insécable à tort, séparateurs exacts", () => {

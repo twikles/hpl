@@ -26,6 +26,37 @@ export interface Season {
 
 const NOTHING: Season = { stats: null, error: "" };
 
+type ChampionLine = SeasonStats["champions"][number];
+
+/** Le même champion lu dans plusieurs files ne fait qu'une ligne. */
+function mergeChampions(lists: readonly (readonly ChampionLine[])[]): ChampionLine[] {
+  const champions = new Map<number, ChampionLine>();
+  for (const c of lists.flat()) {
+    const p = champions.get(c.championId);
+    if (!p) {
+      champions.set(c.championId, c);
+      continue;
+    }
+    const n = p.games + c.games;
+    const mean = (f: (x: ChampionLine) => number) => (f(p) * p.games + f(c) * c.games) / n;
+    const [avgKills, avgDeaths, avgAssists] = [mean((x) => x.avgKills), mean((x) => x.avgDeaths), mean((x) => x.avgAssists)];
+    champions.set(c.championId, {
+      ...p,
+      games: n,
+      wins: p.wins + c.wins,
+      losses: p.losses + c.losses,
+      avgKills,
+      avgDeaths,
+      avgAssists,
+      kda: ((avgKills + avgAssists) * n) / Math.max(1, avgDeaths * n),
+      csPerMin: mean((x) => x.csPerMin),
+    });
+  }
+  return [...champions.values()].sort(most);
+}
+
+const most = (a: { games: number; wins: number }, b: { games: number; wins: number }) => b.games - a.games || b.wins - a.wins;
+
 /**
  * Bilan de plusieurs files réunies (la « Normale » en a deux). Les moyennes sont
  * pondérées par les parties, `csPerMin` compris (approché : les durées manquent).
@@ -37,37 +68,12 @@ function merge(reads: readonly SeasonStats[]): SeasonStats {
   const sum = (f: (s: SeasonStats) => number) => reads.reduce((n, s) => n + f(s), 0);
   const [games, wins] = [sum((s) => s.games), sum((s) => s.wins)];
   const [kills, deaths, assists] = [sum((s) => s.kills), sum((s) => s.deaths), sum((s) => s.assists)];
-  const champions = new Map<number, SeasonStats["champions"][number]>();
   const roles = new Map<string, SeasonStats["roles"][number]>();
-  for (const read of reads) {
-    for (const c of read.champions) {
-      const p = champions.get(c.championId);
-      if (!p) {
-        champions.set(c.championId, c);
-        continue;
-      }
-      const n = p.games + c.games;
-      const mean = (f: (x: typeof c) => number) => (f(p) * p.games + f(c) * c.games) / n;
-      const [avgKills, avgDeaths, avgAssists] = [mean((x) => x.avgKills), mean((x) => x.avgDeaths), mean((x) => x.avgAssists)];
-      champions.set(c.championId, {
-        ...p,
-        games: n,
-        wins: p.wins + c.wins,
-        losses: p.losses + c.losses,
-        avgKills,
-        avgDeaths,
-        avgAssists,
-        kda: ((avgKills + avgAssists) * n) / Math.max(1, avgDeaths * n),
-        csPerMin: mean((x) => x.csPerMin),
-      });
-    }
-    for (const r of read.roles) {
-      const p = roles.get(r.role);
-      roles.set(r.role, { ...r, games: r.games + (p?.games ?? 0), wins: r.wins + (p?.wins ?? 0) });
-    }
+  for (const r of reads.flatMap((read) => read.roles)) {
+    const p = roles.get(r.role);
+    roles.set(r.role, { ...r, games: r.games + (p?.games ?? 0), wins: r.wins + (p?.wins ?? 0), champions: mergeChampions([p?.champions ?? [], r.champions ?? []]) });
   }
   const placed = [...roles.values()].reduce((n, r) => n + r.games, 0);
-  const most = (a: { games: number; wins: number }, b: { games: number; wins: number }) => b.games - a.games || b.wins - a.wins;
   return {
     ...last,
     queue: null,
@@ -78,7 +84,7 @@ function merge(reads: readonly SeasonStats[]): SeasonStats {
     deaths,
     assists,
     kda: (kills + assists) / Math.max(1, deaths),
-    champions: [...champions.values()].sort(most),
+    champions: mergeChampions(reads.map((r) => r.champions)),
     roles: [...roles.values()].map((r) => ({ ...r, share: r.games / Math.max(1, placed) })).sort(most),
   };
 }

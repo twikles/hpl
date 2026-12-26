@@ -62,7 +62,7 @@ describe("Récap", () => {
     expect(await screen.findByText("Aucune partie terminée.")).toBeInTheDocument();
     act(() => bridge.emitRecap(sampleRecap()));
     expect(screen.getByText("Victoire")).toBeInTheDocument();
-    expect(screen.getByText("Classée solo/duo · 30:35")).toBeInTheDocument();
+    expect(screen.getByText("Solo/Duo · 30:35")).toBeInTheDocument();
     expect(within(stat("Kills / morts / assistances")).getByText("8 / 2 / 11")).toBeInTheDocument();
     expect(within(stat("Kills / morts / assistances")).getByText("KDA 9,50")).toBeInTheDocument();
     expect(within(stat("CS")).getByText("6,3 par minute")).toBeInTheDocument();

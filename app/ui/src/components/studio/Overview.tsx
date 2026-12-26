@@ -2,7 +2,7 @@ import Info from "../page/Info";
 import { tip } from "../../ui/Tips";
 import { useEffect, useState } from "react";
 import { useBridge } from "../../bridge";
-import { count, pct } from "../../format";
+import { count, pct, patchName } from "../../format";
 import type { Catalog } from "../../generated/Catalog";
 import type { StudioOverview } from "../../generated/StudioOverview";
 import { t } from "../../i18n";
@@ -118,7 +118,7 @@ export default function Overview({ catalog }: { catalog: Catalog | null }) {
     <div className="studio-content">
       {patches.length > 1 && (
         <div className="studio-bar-filters">
-          <Select id="studio-ovw-patch" label={t("studio.period")} value={patch ?? patches[0]!} onChange={(v) => setPatch(v === patches[0] ? null : v)} options={patches.map((p) => ({ value: p, label: t("champpage.patchChip", { patch: p }) }))} />
+          <Select id="studio-ovw-patch" label={t("studio.period")} value={patch ?? patches[0]!} onChange={(v) => setPatch(v === patches[0] ? null : v)} options={patches.map((p) => ({ value: p, label: t("champpage.patchChip", { patch: patchName(p) }) }))} />
         </div>
       )}
       {!answer ? (
@@ -138,7 +138,7 @@ export default function Overview({ catalog }: { catalog: Catalog | null }) {
         <>
           <p className="studio-note">
             {/* Le patch est déjà dans le menu quand il y a le choix. */}
-            {patches.length <= 1 && `${t("champpage.patchChip", { patch: answer.data.patch })} · `}
+            {patches.length <= 1 && `${t("champpage.patchChip", { patch: patchName(answer.data.patch) })} · `}
             {t("studio.ovw.head", { n: count(answer.data.matches) })}
           </p>
           <Boxes data={answer.data} catalog={catalog} />

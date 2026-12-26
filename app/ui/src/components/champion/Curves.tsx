@@ -1,5 +1,5 @@
 import { useId } from "react";
-import { count, pct } from "../../format";
+import { count, pct, patchName } from "../../format";
 import type { ChampionDetails } from "../../generated/ChampionDetails";
 import { dateFormat, numberFormat, t, type TKey } from "../../i18n";
 
@@ -77,7 +77,7 @@ export function Area({ values, label, ticks, marks = [], width: W = 320 }: Props
 export function Daily({ details }: { details: ChampionDetails }) {
   const days = details.daily;
   if (days.length < 2) return null;
-  const marks = days.flatMap((d, i) => (i > 0 && d.patch !== days[i - 1]!.patch ? [{ at: i, text: d.patch }] : []));
+  const marks = days.flatMap((d, i) => (i > 0 && d.patch !== days[i - 1]!.patch ? [{ at: i, text: patchName(d.patch) }] : []));
   // Au plus quatre dates, la dernière toujours.
   const step = Math.max(1, Math.ceil(days.length / 4));
   const ticks = days.flatMap((d, i) => ((days.length - 1 - i) % step === 0 ? [{ at: i, text: dayFmt.format(d.day) }] : []));

@@ -21,6 +21,9 @@ export const pct = (ratio: number): string => pctFmt.format(ratio);
 /** `18402` → `18 402`. */
 export const count = (n: number): string => intFmt.format(n);
 
+/** Les données de Riot numérotent encore 16.24 le patch que le jeu et ses notes appellent 26.24 : on écrit celui du joueur. */
+export const patchName = (patch: string): string => patch.replace(/^1[5-9](?=\.\d)/, (major) => String(Number(major) + 10));
+
 /** Nom connu, sinon un libellé générique (les labels omettent les ids qu'ils ne savent pas nommer) : jamais un numéro. */
 export function nameOr(names: Record<number, string> | undefined, id: number): string {
   return names?.[id] ?? t("common.unknown");
@@ -169,7 +172,7 @@ export const MIN_TONED_GAMES = 50;
 export const toned = (games: number): boolean => games >= MIN_TONED_GAMES;
 
 /** Écart signé : « +18 », « −18 », « ±0 ». */
-export const signed = (n: number): string => `${n > 0 ? "+" : n < 0 ? "\u2212" : "\u00b1"}${Math.abs(n)}`;
+export const signed = (n: number): string => `${n > 0 ? "+" : n < 0 ? "\u2212" : "\u00b1"}${count(Math.abs(n))}`;
 
 /** Classe d'un écart signé ; aucune (neutre) pour 0. */
 export const signClass = (n: number, up: string, down: string): string | undefined => (n > 0 ? up : n < 0 ? down : undefined);

@@ -7,13 +7,14 @@ use std::collections::HashMap;
 use hpl_shared::{LiveGame, Role, ROLES};
 
 /// Smite outweighs any share of games.
-const SMITE_WEIGHT: f64 = 10.0;
+const SMITE_WEIGHT: f64 = 100.0;
 const SMITE: u32 = 11;
 /// The map of Summoner's Rift: the only one with lanes to guess.
 const RIFT: u32 = 11;
 
 /// The lane of each `(champion, has Smite)` of a team of five, in its order:
-/// the split that fits the games best. `None` without any game to go by.
+/// the most likely split. Shares are multiplied, not added: one certain mid must
+/// not send the next player to a lane his champion never plays. `None` without any game to go by.
 pub fn assign(team: &[(u32, bool)], games: &HashMap<(u32, Role), u64>) -> Option<Vec<Role>> {
     let of = |champion: u32, role: Role| *games.get(&(champion, role)).unwrap_or(&0);
     let total = |champion: u32| ROLES.iter().map(|&r| of(champion, r)).sum::<u64>();
@@ -22,10 +23,8 @@ pub fn assign(team: &[(u32, bool)], games: &HashMap<(u32, Role), u64>) -> Option
     }
     let smite = team.iter().any(|&(_, s)| s);
     let score = |(champion, mine): (u32, bool), role: Role| {
-        let share = match total(champion) {
-            0 => 0.2,
-            n => of(champion, role) as f64 / n as f64,
-        };
+        // One game more in each lane: never impossible, 1 in 5 when unknown.
+        let share = ((of(champion, role) + 1) as f64 / (total(champion) + 5) as f64).ln();
         match (smite, role == Role::Jungle) {
             (true, true) if mine => share + SMITE_WEIGHT,
             (true, false) if mine => share - SMITE_WEIGHT,
@@ -102,6 +101,41 @@ mod tests {
         assert_eq!(
             assign(&team, &g),
             Some(vec![Support, Top, Adc, Mid, Jungle])
+        );
+    }
+
+    /// Figures of patch 16.24. Added, the shares sent Yone to support.
+    #[test]
+    fn nobody_is_sent_to_a_lane_his_champion_never_plays() {
+        let (darius, jarvan, viktor, veigar, yone) = (122, 59, 112, 45, 777);
+        let g = games(&[
+            (yone, Mid, 10326),
+            (yone, Top, 8077),
+            (yone, Adc, 455),
+            (yone, Support, 40),
+            (viktor, Mid, 7281),
+            (viktor, Adc, 1711),
+            (viktor, Top, 286),
+            (viktor, Support, 30),
+            (veigar, Mid, 5432),
+            (veigar, Adc, 1624),
+            (veigar, Support, 473),
+            (veigar, Top, 256),
+            (darius, Top, 9576),
+            (darius, Jungle, 1463),
+            (jarvan, Jungle, 10005),
+            (jarvan, Support, 263),
+        ]);
+        let team = [
+            (darius, false),
+            (jarvan, true),
+            (viktor, false),
+            (veigar, false),
+            (yone, false),
+        ];
+        assert_eq!(
+            assign(&team, &g),
+            Some(vec![Top, Jungle, Adc, Support, Mid])
         );
     }
 

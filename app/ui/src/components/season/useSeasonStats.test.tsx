@@ -159,7 +159,7 @@ describe("useSeasonStats", () => {
     const champ = (championId: number, games: number, wins: number, k: number) => ({
       championId, championName: `C${championId}`, games, wins, losses: games - wins, kda: 0, avgKills: k, avgDeaths: 2, avgAssists: 4, csPerMin: 6,
     });
-    const role = (games: number, wins: number) => ({ role: "mid" as const, games, wins, share: 1 });
+    const role = (games: number, wins: number) => ({ role: "mid" as const, games, wins, share: 1, champions: [] });
     bridge.getSeasonStats.mockImplementation((_p, queue) =>
       Promise.resolve(
         queue === 400
@@ -178,6 +178,6 @@ describe("useSeasonStats", () => {
       [2, 4, 1, 3, 5],
     ]);
     expect(got.champions[0]!.kda).toBe(5);
-    expect(got.roles).toEqual([{ role: "mid", games: 8, wins: 3, share: 1 }]);
+    expect(got.roles).toEqual([{ role: "mid", games: 8, wins: 3, share: 1, champions: [] }]);
   });
 });

@@ -13,7 +13,6 @@ import {
   queueName,
   rankLabel,
   since,
-  thousands,
 } from "./profile-format";
 
 describe("profil : mise en forme", () => {
@@ -40,8 +39,8 @@ describe("profil : mise en forme", () => {
   });
 
   it("queues, durations and elapsed time", () => {
-    expect(queueName(420)).toBe("Classée solo/duo");
-    expect(queueName(440)).toBe("Classée flexible");
+    expect(queueName(420)).toBe("Solo/Duo");
+    expect(queueName(440)).toBe("Flex");
     expect(queueName(123456)).toBe("Partie");
     expect(duration(1835)).toBe("30:35");
     expect(duration(65)).toBe("1:05");
@@ -55,13 +54,11 @@ describe("profil : mise en forme", () => {
     expect(since(Date.UTC(2025, 0, 9, 12), now)).toBe("9 janv. 2025");
   });
 
-  it("KDA, CS per minute and thousands", () => {
+  it("KDA et CS par minute", () => {
     expect(kdaRatio(9, 3, 8)).toBe("5,67");
     expect(kdaRatio(4, 0, 2)).toBe("Parfait");
     expect(kdaAverage(62, 28, 71, 8)).toBe("7,8 / 3,5 / 8,9");
     expect(csPerMin(165, 1835)).toBe("5,4");
-    expect(thousands(14320)).toBe("14,3\u00a0k");
-    expect(thousands(950)).toBe("950");
   });
 
   it("parses Riot IDs like the server", () => {

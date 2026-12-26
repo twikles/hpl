@@ -1,14 +1,15 @@
 //! Commandes de la méta : accueil et tier list (serveur HPL, 0 appel Riot).
 
-use crate::Core;
+use crate::{send, CommandError, Core};
 use hpl_lcu::counters::{advice, pickable_champions};
-use hpl_lcu::{discover_credentials, LcuClient};
+use hpl_lcu::{discover_credentials, Command, LcuClient};
 use hpl_shared::{
     Ability, ChampionDetails, ChampionPlayers, ChampionRotation, ChampionSkin, ChampionSouls,
-    ChampionStats, ChampionSummary, ChampionSynergies, ChampionTrend, CounterAdvice, CurrentPick,
-    DamageMixes, DeviceList, DeviceState, DuoResponse, HomeResponse, LadderResponse, LiveGame,
-    MatchupsResponse, PatchChanges, ProBuilds, ProList, ProfileErrorKind, RankAverages,
-    SeasonImport, SeasonStats, StudioOverview, StudioResponse, TierListResponse,
+    ChampionStats, ChampionSummary, ChampionSynergies, ChampionTrend, ChosenLane, CounterAdvice,
+    CurrentPick, DamageMixes, DeviceList, DeviceState, DuoResponse, HomeResponse, LadderResponse,
+    LcuState, LiveGame, MatchupsResponse, PatchChanges, ProBuilds, ProList, ProfileErrorKind,
+    RankAverages, Role, SeasonImport, SeasonStats, StudioOverview, StudioResponse,
+    TierListResponse,
 };
 use tauri::State;
 
@@ -158,13 +159,56 @@ pub async fn get_patch_changes(core: State<'_, Core>) -> Result<PatchChanges, Pr
     core.meta.patch_changes().await
 }
 
-/// Partie en cours d'un joueur ; `NotFound` s'il n'est pas en partie.
+/// Partie en cours d'un joueur ; `NotFound` s'il n'est pas en partie. Les voies
+/// devinées par le serveur cèdent la place aux vraies dans la partie de ce PC.
 #[tauri::command]
 pub async fn get_live_game(
     core: State<'_, Core>,
     puuid: String,
 ) -> Result<LiveGame, ProfileErrorKind> {
-    core.meta.live_game(&puuid).await
+    let (game, running) = tokio::join!(core.meta.live_game(&puuid), running_game(&core));
+    let mut game = game?;
+    let lanes = core.state.borrow().lanes.clone();
+    let seats = running.map(|g| g.seats).unwrap_or_default();
+    let data = core.static_data.borrow().clone();
+    hpl_lcu::lanes::settle(&mut game, &lanes, &seats, &data);
+    Ok(game)
+}
+
+/// La partie jouée sur ce PC. Rien n'est demandé au jeu quand le client dit
+/// qu'aucune partie ne tourne ; client fermé, on demande.
+async fn running_game(core: &Core) -> Option<hpl_lcu::LiveGame> {
+    let asks = {
+        let state = core.state.borrow();
+        state.lcu == LcuState::Disconnected || CurrentPick::playing(&state.phase)
+    };
+    match &core.running {
+        Some(client) if asks => client.read().await,
+        _ => None,
+    }
+}
+
+/// Ma voie dans la partie en cours, corrigée à la main.
+#[tauri::command]
+pub async fn set_live_role(
+    core: State<'_, Core>,
+    game_id: u64,
+    team_id: u32,
+    champion_id: u32,
+    role: Role,
+) -> Result<(), CommandError> {
+    let lane = ChosenLane {
+        game_id,
+        team_id,
+        champion_id,
+        role,
+    };
+    send(&core, Command::SetLane(lane)).await?;
+    // Relue juste après, la partie doit déjà en tenir compte.
+    let mut state = core.state.clone();
+    let kept = state.wait_for(|s| s.lanes.chosen == Some(lane));
+    let _ = tokio::time::timeout(std::time::Duration::from_secs(1), kept).await;
+    Ok(())
 }
 
 /// Partie en cours d'un ami suivi (cache serveur de 2 min) ; `NotFound` s'il
@@ -199,13 +243,34 @@ pub async fn get_champion_stats(
         .await
 }
 
-/// Le champion importé, pendant la partie seulement : de quoi montrer ses builds
-/// tant que le serveur ne voit pas la partie.
+/// Mon champion et ma voie, pendant la partie seulement : de quoi montrer ses
+/// builds tant que le serveur ne voit pas la partie. D'après la sélection, sinon
+/// le build importé, sinon le jeu lui-même.
 #[tauri::command]
-pub fn get_current_pick(core: State<'_, Core>) -> Option<CurrentPick> {
-    let state = core.state.borrow();
-    let held = state.imported_build.as_ref();
-    CurrentPick::of(&state.phase, held.map(|s| (s.champion_id, s.role)))
+pub async fn get_current_pick(core: State<'_, Core>) -> Result<Option<CurrentPick>, CommandError> {
+    let (phase, held) = {
+        let state = core.state.borrow();
+        let drafted = state.lanes.draft.iter().find(|s| s.me);
+        let held = drafted
+            .and_then(|s| Some((s.champion_id, s.role?)))
+            .or_else(|| {
+                let imported = state.imported_build.as_ref();
+                imported.map(|s| (s.champion_id, s.role))
+            });
+        (state.phase.clone(), held)
+    };
+    if held.is_some() {
+        return Ok(CurrentPick::of(&phase, held));
+    }
+    let Some(game) = running_game(&core).await else {
+        return Ok(None);
+    };
+    let data = core.static_data.borrow().clone();
+    let champion = data.champion_id_by_key(&game.me.champion_key);
+    let role = Role::from_team_position(&game.me.position);
+    Ok(champion
+        .zip(role)
+        .map(|(champion_id, role)| CurrentPick { champion_id, role }))
 }
 
 /// Courbe d'un champion patch par patch ; `NotFound` s'il est inconnu.

@@ -1,10 +1,10 @@
-import { pct } from "../../format";
+import { count, pct } from "../../format";
 import type { MatchParticipant } from "../../generated/MatchParticipant";
 import type { ParticipantExtras } from "../../generated/ParticipantExtras";
 import type { MatchSummary } from "../../generated/MatchSummary";
 import type { PlayerScore } from "../../generated/PlayerScore";
 import { t, type TKey, numberFormat } from "../../i18n";
-import { duration, kdaRatio, thousands } from "../../profile-format";
+import { duration, kdaRatio } from "../../profile-format";
 import { fold } from "../tierlist/format";
 
 /** La partie ouverte dans l'écran de détail : tout vient de l'historique déjà chargé. */
@@ -100,7 +100,7 @@ export function statGroups(m: MatchSummary): StatGroup[] {
     id: string,
     label: TKey,
     value: (p: MatchParticipant) => Raw,
-    format: (n: number, p: MatchParticipant) => string = (n) => thousands(n),
+    format: (n: number, p: MatchParticipant) => string = (n) => count(n),
     lower = false,
   ): StatRow => {
     const raw = players.map(value);
@@ -192,11 +192,11 @@ export function statGroups(m: MatchSummary): StatGroup[] {
       row("takenShare", "game.row.takenShare", (p) => (hasExtended(p) ? share(p.damageTaken, team(p).taken) : null), percent),
     ]),
     group("perMin", "game.cat.perMin", [
-      row("damagePerMin", "game.row.damagePerMin", min((p) => p.damage), (n) => thousands(Math.round(n))),
+      row("damagePerMin", "game.row.damagePerMin", min((p) => p.damage), (n) => count(Math.round(n))),
       row("gpm", "game.row.gpm", min((p) => p.gold), (n) => String(Math.round(n))),
       row("cspm", "game.row.cspm", min((p) => p.cs), decimal),
       row("vpm", "game.row.vpm", min(ext((p) => p.visionScore)), decimal),
-      row("tpm", "game.row.tpm", min(ext((p) => p.damageTaken)), (n) => thousands(Math.round(n))),
+      row("tpm", "game.row.tpm", min(ext((p) => p.damageTaken)), (n) => count(Math.round(n))),
     ]),
   ];
 }

@@ -1,4 +1,3 @@
-import { useState } from "react";
 import Browser from "../components/collection/Browser";
 import Wards from "../components/collection/Wards";
 import type { View } from "../components/collection/format";
@@ -16,9 +15,9 @@ const dateFmt = dateFormat({ dateStyle: "long", timeStyle: "short" });
 const account = ({ riotId }: Data) => (riotId ? `${riotId.gameName}#${riotId.tagLine}` : t("collection.thisAccount"));
 
 /** Skins et champions possédés par le compte connecté au client League. */
-export default function Collection({ state, catalog }: TabProps) {
+export default function Collection({ state, catalog, view: asked = null, onView }: TabProps) {
   const { view, failed, busy, reload } = useCollection(state === null ? null : state.lcu !== "disconnected");
-  const [shown, setShown] = useState<Shown>("skins");
+  const shown: Shown = VIEWS.find((v) => v === asked) ?? "skins";
   const collection = view?.collection ?? null;
   const retry = (
     <button type="button" className="seg wide" onClick={reload}>
@@ -45,7 +44,7 @@ export default function Collection({ state, catalog }: TabProps) {
         {collection && (
           <div className="head-tabs" role="group" aria-label={t("collection.tabs")}>
             {VIEWS.map((v) => (
-              <button key={v} type="button" aria-pressed={shown === v} onClick={() => setShown(v)}>
+              <button key={v} type="button" aria-pressed={shown === v} onClick={() => onView?.(v === "skins" ? null : v)}>
                 {t(`collection.${v}`)}
               </button>
             ))}

@@ -37,6 +37,7 @@ function Field({ label, all, value, options, onChange }: { label: string; all: s
   return (
     <div className="col-field">
       <Select
+        search
         label={label}
         value={value}
         onChange={onChange}

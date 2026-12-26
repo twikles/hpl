@@ -18,6 +18,8 @@ export interface CompareRow {
 
 const best = ({ cells: [a, b], better }: CompareRow): number => {
   if (!better || a.value === null || b.value === null || a.value === b.value) return -1;
+  // Écrits pareil, ils se valent : pas de gagnant à la troisième décimale.
+  if (typeof a.text === "string" && a.text === b.text) return -1;
   return a.value > b.value === (better === "high") ? 0 : 1;
 };
 

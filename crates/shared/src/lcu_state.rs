@@ -216,6 +216,11 @@ pub struct AppState {
     #[serde(skip)]
     #[ts(skip)]
     pub imported_build: Option<ChampionStats>,
+    /// Lanes known for the running game, kept after champ select. Never sent
+    /// to the UI.
+    #[serde(skip)]
+    #[ts(skip)]
+    pub lanes: crate::KnownLanes,
 }
 
 #[cfg(test)]

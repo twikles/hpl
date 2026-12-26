@@ -105,6 +105,7 @@ fn to_game(dto: CurrentGameDto, asked: &str) -> LiveGame {
                 primary_style: p.perks.as_ref().and_then(|k| k.perk_style),
                 sub_style: p.perks.as_ref().and_then(|k| k.perk_sub_style),
                 role: None,
+                role_sure: None,
             })
             .collect(),
     }

@@ -26,6 +26,7 @@ export default function FilterBar({ champions }: Props) {
         options={QUEUE_KEYS.map((q) => ({ value: q, label: t(QUEUE_LABEL[q]) }))}
       />
       <Select
+        search
         label={t("history.filter.champion")}
         value={f.champion}
         onChange={(v) => f.setChampion(v)}

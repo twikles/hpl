@@ -193,7 +193,7 @@ describe("Matchups : accueil", () => {
     popular.getTierlist.mockResolvedValue(sampleTierlist());
     const bridge = await open(popular);
     // Sans champion, la voie ne change rien : pas de filtre.
-    expect(screen.queryByRole("group", { name: "Voie" })).toBeNull();
+    expect(screen.queryByRole("group", { name: "Rôle" })).toBeNull();
     const frequent = await screen.findByRole("list", { name: "Duels fréquents" });
     await userEvent.click(within(frequent).getAllByRole("button", { name: /vs Jinx/ })[0]!);
     expect(await screen.findByRole("button", { name: /^Adversaire : Jinx/ })).toBeInTheDocument();

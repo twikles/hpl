@@ -1,5 +1,6 @@
 //! Core library of the HPL desktop app: League Client (LCU) access.
 
+pub mod builds;
 pub mod champselect;
 pub mod client;
 pub mod collection;
@@ -13,6 +14,7 @@ pub mod focus;
 pub mod friends;
 pub mod gameflow;
 pub mod importer;
+pub mod lanes;
 pub mod live_game;
 pub mod local_data;
 pub mod mastery;

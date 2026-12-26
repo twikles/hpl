@@ -134,8 +134,9 @@ pub struct ChampionDetails {
 impl ChampionDetails {
     /// Objets achetés au rang `slot` (3 : quatrième objet) après `core`, et les
     /// parties sur lesquelles compter leur part : après ce core seul si assez de
-    /// parties y arrivent, sinon chez le champion entier, sans les objets du core.
-    pub fn items_after(&self, core: &[u32], slot: usize) -> (u32, Vec<Rated<u32>>) {
+    /// parties y arrivent, sinon chez le champion entier. Ni les objets du core ni
+    /// ceux de `taken` (pris aux rangs d'avant) ne reviennent.
+    pub fn items_after(&self, core: &[u32], taken: &[u32], slot: usize) -> (u32, Vec<Rated<u32>>) {
         let own = self
             .after_core
             .iter()
@@ -143,7 +144,8 @@ impl ChampionDetails {
             .and_then(|a| a.ranks.get(slot.checked_sub(a.core.len())?))
             .filter(|r| r.games >= MIN_AFTER_CORE);
         if let Some(rank) = own {
-            let items = worth_showing(&rank.items, rank.games);
+            let mut items = worth_showing(&rank.items, rank.games);
+            items.retain(|r| !taken.contains(&r.value));
             if !items.is_empty() {
                 return (rank.games, items);
             }
@@ -152,7 +154,7 @@ impl ChampionDetails {
         let listed = all.iter().map(|r| r.games).sum();
         let games = self.slot_games.get(slot).copied().unwrap_or(listed);
         let mut items = worth_showing(all, games);
-        items.retain(|r| !core.contains(&r.value));
+        items.retain(|r| !core.contains(&r.value) && !taken.contains(&r.value));
         (games, items)
     }
 }
@@ -251,7 +253,7 @@ mod tests {
     }
 
     fn ids(details: &ChampionDetails, core: &[u32]) -> (u32, Vec<u32>) {
-        let (games, items) = details.items_after(core, 3);
+        let (games, items) = details.items_after(core, &[], 3);
         (games, items.iter().map(|r| r.value).collect())
     }
 
@@ -262,7 +264,10 @@ mod tests {
         // Too few games, or another core: the whole champion, own items aside.
         assert_eq!(ids(&details(29), &[3, 1, 2]), (900, vec![7]));
         assert_eq!(ids(&details(40), &[1, 2, 4]), (900, vec![3, 7]));
-        assert_eq!(details(40).items_after(&[1, 2, 3], 5), (0, vec![]));
+        assert_eq!(details(40).items_after(&[1, 2, 3], &[], 5), (0, vec![]));
+        // Its only follower already bought: the whole champion again.
+        let (_, items) = details(40).items_after(&[1, 2, 3], &[8, 3], 3);
+        assert_eq!(items.iter().map(|r| r.value).collect::<Vec<_>>(), [7]);
     }
 
     #[test]

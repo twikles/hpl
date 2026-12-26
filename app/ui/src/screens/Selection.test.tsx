@@ -42,8 +42,8 @@ describe("Sélection", () => {
   it("settings show the patch and the rank bracket actually used", async () => {
     const stats = { ...sampleState().stats!, bracket: "GOLD" as const };
     renderApp(sampleState({ phase: "idle", stats, bracket: "PLATINUM" }), sampleSettings(), "settings");
-    // Stats shown: their bracket (the server's answer).
-    expect(await current("patch 26.24 · EUW · or+")).toBeInTheDocument();
+    // The tier list's bracket; the build in champ select has its own.
+    expect(await current("patch 26.24 · EUW · platine+")).toBeInTheDocument();
     cleanup();
     // No stats yet: the bracket that will be requested.
     renderApp(sampleState({ phase: "idle", stats: null, loading: true, bracket: "ALL" }), sampleSettings(), "settings");
@@ -54,12 +54,6 @@ describe("Sélection", () => {
     const stats = { ...sampleState().stats!, bracket: "SILVER" as const, bracketMax: "GOLD" as const };
     renderApp(sampleState({ phase: "idle", stats, bracket: "SILVER", bracketMax: "GOLD" }), sampleSettings(), "settings");
     expect(await current("· EUW · argent–or")).toBeInTheDocument();
-    cleanup();
-    // A server without bounds answers « silver and above » (no bracketMax,
-    // read as null by the app core): shown as such.
-    const old = { ...stats, bracketMax: null };
-    renderApp(sampleState({ phase: "idle", stats: old, bracket: "SILVER", bracketMax: "GOLD" }), sampleSettings(), "settings");
-    expect(await current("· EUW · argent+")).toBeInTheDocument();
   });
 
   it("shows no-data message and disables import", () => {
@@ -249,7 +243,10 @@ describe("Sélection : builds, sorts et objets", () => {
     expect(list).toHaveLength(3);
     expect(first(list[0]!)).toHaveAccessibleName("Compagnon de Luden");
     expect(list[0]).toHaveTextContent(/56\s%/);
-    expect(list[0]).toHaveTextContent(/42\s% joué/);
+    // Un seul pourcentage : les victoires, et leurs parties à côté ; la part au survol.
+    expect(list[0]).toHaveTextContent(/4\s210 parties/);
+    expect(list[0]!.querySelector(".suite-rate")!.textContent!.match(/%/g)).toHaveLength(1);
+    expect(list[0]!.querySelector(".suite-rate")).toHaveAttribute("data-tip", expect.stringMatching(/42\s% joué/));
     expect(first(list[1]!)).toHaveAccessibleName("Coiffe de Rabadon");
     expect(document.querySelector(".bp [aria-pressed]")).toBeNull();
     expect(screen.queryByText(/Contre /)).toBeNull();
@@ -264,10 +261,10 @@ describe("Sélection : builds, sorts et objets", () => {
     s.versus = { championId: 238, games: 120 };
     renderDraft(inDraft({ stats: s }));
     const [duel, usual] = await rows();
-    expect(duel).toHaveTextContent(/50\s% joué/);
+    expect(duel!.querySelector(".suite-rate")).toHaveAttribute("data-tip", expect.stringMatching(/50\s% joué/));
     expect(duel).toHaveTextContent(/Contre /);
     expect(duel!.querySelector(".suite-foe")).not.toBeNull();
-    expect(usual).toHaveTextContent(/50\s% joué/);
+    expect(usual!.querySelector(".suite-rate")).toHaveAttribute("data-tip", expect.stringMatching(/50\s% joué/));
     expect(usual!.querySelector(".suite-foe")).toBeNull();
   });
 

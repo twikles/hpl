@@ -1,8 +1,9 @@
 // Les phrases d'un moment : titre et explication.
+import { count } from "../../format";
 import type { Catalog } from "../../generated/Catalog";
 import type { MatchSummary } from "../../generated/MatchSummary";
 import { t, type TKey } from "../../i18n";
-import { duration, thousands } from "../../profile-format";
+import { duration } from "../../profile-format";
 import { champOf } from "../match/parts";
 import { zone, type Moment } from "./moments";
 
@@ -18,7 +19,7 @@ export function words(m: Moment, match: MatchSummary, catalog: Catalog | null) {
     }
     case "duelWon": {
       const text = t("postgame.text.duelWon", { champion: champion(m.victim) });
-      const ahead = m.goldAhead != null && m.goldAhead > 0 ? ` ${t("postgame.text.goldAhead", { n: thousands(m.goldAhead) })}` : "";
+      const ahead = m.goldAhead != null && m.goldAhead > 0 ? ` ${t("postgame.text.goldAhead", { n: count(m.goldAhead) })}` : "";
       return { title: t("postgame.title.duelWon", { champion: champion(m.victim) }), text: text + ahead };
     }
     case "fightWon":

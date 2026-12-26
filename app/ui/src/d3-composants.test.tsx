@@ -30,7 +30,7 @@ describe("écarts en points", () => {
 });
 
 describe("duo : la couleur suit le signe", () => {
-  it("synergie négative marquée « down », la position ne compte pas", async () => {
+  it("synergie négative marquée « down », la meilleure synergie d'abord", async () => {
     const bridge = fakeBridge(sampleState({ phase: "idle" }));
     const base = sampleDuo().pairs[0]!;
     bridge.getDuo.mockResolvedValue(
@@ -51,7 +51,7 @@ describe("duo : la couleur suit le signe", () => {
     );
     await screen.findByRole("table");
     const cells = [...container.querySelectorAll(".duo-syn")];
-    expect(cells.map((c) => c.classList.contains("down"))).toEqual([false, true, false, true]);
+    expect(cells.map((c) => c.classList.contains("down"))).toEqual([false, false, true, true]);
     expect(cells.some((c) => c.classList.contains("top"))).toBe(false);
   });
 });

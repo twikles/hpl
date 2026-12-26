@@ -80,7 +80,7 @@ describe("tier list en cartes", () => {
   it("le filtre de voie vaut aussi pour les étagères, sans nouvel appel", async () => {
     const bridge = await open();
     const calls = bridge.getTierlist.mock.calls.length;
-    await userEvent.click(within(screen.getByRole("group", { name: "Voie" })).getByRole("button", { name: "Jungle" }));
+    await userEvent.click(within(screen.getByRole("group", { name: "Rôle" })).getByRole("button", { name: "Jungle" }));
     expect(screen.queryByRole("region", { name: "Tier S+" })).toBeNull();
     expect(shelf("A")).toHaveLength(1);
     expect(bridge.getTierlist.mock.calls.length).toBe(calls);

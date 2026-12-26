@@ -19,8 +19,14 @@ riotId: RiotId | null, championId: number, teamId: number, spell1Id: number, spe
  */
 keystoneId: number | null, primaryStyle: number | null, subStyle: number | null, 
 /**
- * Voie probable, devinée d'après le Châtiment et les voies habituelles du
- * champion (Riot ne la donne pas) : à présenter comme une supposition.
+ * Voie du joueur. Le serveur la devine (Châtiment et voies habituelles du
+ * champion, Riot ne la lui donne pas) ; l'application la remplace par la
+ * vraie dans la partie du joueur, voir `role_sure`.
  * Absente hors Faille, sans données, ou d'un ancien serveur.
  */
-role?: Role, };
+role?: Role, 
+/**
+ * `Some(true)` : lue dans la sélection ou dans le jeu ; sinon devinée, ou
+ * choisie à la main.
+ */
+roleSure?: boolean, };

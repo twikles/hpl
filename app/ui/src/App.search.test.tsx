@@ -147,7 +147,7 @@ describe("catégories", () => {
     const chips = within(palette()!).getByRole("group", { name: "Catégorie" });
     expect(within(chips).getByRole("button", { name: "Tout" })).toHaveAttribute("aria-pressed", "true");
     await user.keyboard("ahr");
-    expect(await list().findByRole("group", { name: "Classés solo/duo" })).toHaveTextContent("Ahrimane#EUW");
+    expect(await list().findByRole("group", { name: "Classés Solo/Duo" })).toHaveTextContent("Ahrimane#EUW");
     expect(list().getByRole("group", { name: "Champions" })).toHaveTextContent("Build");
     await user.click(within(chips).getByRole("button", { name: /Classés 1/ }));
     expect(options()).toHaveLength(1);
@@ -156,7 +156,7 @@ describe("catégories", () => {
     await user.keyboard("{Enter}");
     expect(palette()).toBeInTheDocument();
     expect(options()).toHaveLength(1);
-    expect(list().queryByRole("group", { name: "Classés solo/duo" })).toBeNull();
+    expect(list().queryByRole("group", { name: "Classés Solo/Duo" })).toBeNull();
   });
 
   it("le texte est conservé à la réouverture, la croix l'efface", async () => {

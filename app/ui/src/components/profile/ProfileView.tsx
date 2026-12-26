@@ -3,14 +3,14 @@ import { tip } from "../../ui/Tips";
 import CopyImage from "../CopyImage";
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { useBridge } from "../../bridge";
-import { pct, ROLE_LABEL, toned } from "../../format";
+import { count, pct, ROLE_LABEL, toned } from "../../format";
 import { QUEUE_IDS, QUEUE_KEYS, useFilters } from "../../filters";
 import type { Catalog } from "../../generated/Catalog";
 import type { PlayerProfile } from "../../generated/PlayerProfile";
 import type { RiotId } from "../../generated/RiotId";
 import type { Role } from "../../generated/Role";
 import { t, type TKey, numberFormat } from "../../i18n";
-import { championImage, championName, profileIconUrl, rankLabel, since, thousands, endedAt } from "../../profile-format";
+import { championImage, championName, profileIconUrl, rankLabel, since, endedAt } from "../../profile-format";
 import GameIcon from "../GameIcon";
 import Lens from "../lens/Lens";
 import { QUEUE_LABEL } from "../home/dash/Dashboard";
@@ -19,7 +19,7 @@ import { DashChampions, DashLanes } from "../home/dash/DashSide";
 import { useProfileMastery } from "../home/dash/useMastery";
 import type { OpenMatch } from "../match/match-data";
 import RoleIcon from "../tierlist/RoleIcon";
-import { championResults, recentMatches, roleResults } from "./dashboard-format";
+import { championResults, roleResults, windowOf } from "./dashboard-format";
 import LpChart from "./LpChart";
 import PingCard from "./PingCard";
 import ProfileChampions from "./ProfileChampions";
@@ -31,6 +31,7 @@ import { useScene } from "../../scene/store";
 import { buildTiles, gamesOf, METRICS, MIN_GAMES } from "./tiles-format";
 import { useLp } from "./useLp";
 import { usePlayerHistory } from "./usePlayerHistory";
+import { useSeasonStats } from "../season/useSeasonStats";
 
 const ROLES: readonly (Role | null)[] = [null, "top", "jungle", "mid", "adc", "support"];
 const RECORD: Record<RecordId, TKey> = {
@@ -82,29 +83,45 @@ export default function ProfileView({ profile, catalog, source, note, own, tab, 
   const lp = useLp(puuid);
   const points = lp && "points" in lp ? lp.points : null;
 
+  // Les mêmes parties que l'accueil : les chiffres ne bougent plus quand la liste s'allonge.
+  const { recent, loadMore } = history;
+  const stuck = !recent && history.error !== "";
+  const short = !recent && history.hasMore && !history.loading && !stuck && tab !== "lens";
+  useEffect(() => {
+    if (short) loadMore();
+    // `loadMore` change à chaque rendu et ne fait rien si une page est déjà demandée.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [short]);
+  const seasonStart = useSeasonStats(own ? puuid : undefined, QUEUE_IDS[queue]).stats?.import.seasonStart;
+  const figures = useMemo(() => {
+    const { inQueue, picked } = windowOf(recent?.matches ?? [], puuid, { queues: QUEUE_IDS[queue], role, seasonStart });
+    return {
+      window: picked,
+      tiles: buildTiles(gamesOf(picked, puuid, recent?.scores)),
+      champions: championResults(picked, puuid),
+      roles: roleResults(inQueue, puuid),
+    };
+  }, [recent, puuid, queue, role, seasonStart]);
+
   const data = useMemo(() => {
     // File et voie se filtrent sur les parties déjà chargées : aucun appel de plus.
     const ids: readonly number[] | null = QUEUE_IDS[queue];
     const inQueue = history.matches.filter((m) => ids === null || ids.includes(m.queueId));
     const byRole = role ? inQueue.filter((m) => m.participants.find((p) => p.puuid === puuid)?.role === role) : inQueue;
-    const window = recentMatches(byRole, puuid);
     return {
       matches: byRole,
-      window,
-      tiles: buildTiles(gamesOf(window, puuid, history.scores)),
-      champions: championResults(window, puuid),
-      roles: roleResults(recentMatches(inQueue, puuid), puuid),
       together: playedWith(byRole, puuid),
       records: records(byRole, history.scores, puuid),
     };
   }, [history.matches, history.scores, puuid, queue, role]);
 
-  const main = data.champions.top[0] ?? profile.topChampions[0];
-  const first = history.loading && history.matches.length === 0;
-  const counted = t("dash.countOne", { n: data.window.length });
-  const games = data.window.length > 1 ? t("dash.count", { n: data.window.length }) : counted;
+  const waiting = !recent && !stuck;
+  // Le fond attend de connaître les dernières parties : il ne change pas en cours de route.
+  const main = waiting ? undefined : (figures.champions.top[0] ?? profile.topChampions[0]);
+  const counted = t("dash.countOne", { n: figures.window.length });
+  const games = figures.window.length > 1 ? t("dash.count", { n: figures.window.length }) : counted;
   // Les moyennes portent sur les dernières parties, parfois à cheval sur deux saisons : on le dit.
-  const years = [...new Set(data.window.map((m) => new Date(m.gameCreation).getFullYear()))].sort();
+  const years = [...new Set(figures.window.map((m) => new Date(m.gameCreation).getFullYear()))].sort();
   const from =
     years.length === 0
       ? games
@@ -180,12 +197,14 @@ export default function ProfileView({ profile, catalog, source, note, own, tab, 
           <RankCard label={t("profile.solo")} entry={profile.solo} index={0} />
           <RankCard label={t("profile.flex")} entry={profile.flex} index={1} />
         </div>
-        {first ? (
-          <p>{t("tiles.loading")}</p>
-        ) : data.tiles.length === 0 ? (
+        {waiting ? (
+          <span className="skel hm-skel" aria-hidden="true" />
+        ) : stuck ? (
+          <p>{t("tiles.error")}</p>
+        ) : figures.tiles.length === 0 ? (
           <p role="status">{t("tiles.notEnough", { n: MIN_GAMES })}</p>
         ) : (
-          <Figures tiles={data.tiles} ids={METRICS} />
+          <Figures tiles={figures.tiles} ids={METRICS} />
         )}
       </section>
       <div className="pf-bar">
@@ -206,7 +225,7 @@ export default function ProfileView({ profile, catalog, source, note, own, tab, 
             );
           })}
         </div>
-        <span role="status">{history.loading ? t("history.loading") : from}</span>
+        <span role="status">{waiting ? <span className="sr-only">{t("tiles.loading")}</span> : recent && from}</span>
         <CopyImage
           card={() => ({
             title: `${profile.gameName}#${profile.tagLine}`,
@@ -227,8 +246,8 @@ export default function ProfileView({ profile, catalog, source, note, own, tab, 
         <>
           <ProfileChampions
             puuid={puuid}
-            matches={data.matches}
-            scores={history.scores}
+            matches={figures.window}
+            scores={recent?.scores ?? []}
             seasonQueue={QUEUE_IDS[queue]?.length === 1 ? QUEUE_IDS[queue]![0]! : null}
             seasonAllowed={role === null && (queue === "all" || queue === "solo" || queue === "flex")}
             catalog={catalog}
@@ -240,7 +259,7 @@ export default function ProfileView({ profile, catalog, source, note, own, tab, 
         <div className="pf-cols">
           {lines}
           <div className="pf-side">
-            <DashChampions {...data.champions} source={games} catalog={catalog} mastery={mastery} onAll={() => onTab("champions")} />
+            <DashChampions {...figures.champions} source={games} catalog={catalog} mastery={mastery} onAll={() => onTab("champions")} />
             <section className="dbox plp" aria-label={t("profile.lpAria")}>
               <h2>{t("profile.lpTitle")}</h2>
               {lp !== null && "error" in lp ? <p className="lp-empty">{lp.error}</p> : points && <LpChart points={points} />}
@@ -256,7 +275,7 @@ export default function ProfileView({ profile, catalog, source, note, own, tab, 
                       <button type="button" onClick={() => onMatch({ match: r.match, puuid, scores: history.scores.find((x) => x.matchId === r.match.matchId)?.players })}>
                         <span>{t(RECORD[r.id])}</span>
                         <small>{since(endedAt(r.match), Date.now())}</small>
-                        <strong className="mono">{r.id === "damage" ? thousands(r.value) : one.format(r.value)}</strong>
+                        <strong className="mono">{r.id === "damage" ? count(r.value) : one.format(r.value)}</strong>
                       </button>
                     </li>
                   ))}
@@ -284,7 +303,7 @@ export default function ProfileView({ profile, catalog, source, note, own, tab, 
                 </ul>
               )}
             </section>
-            <DashLanes roles={data.roles} source={games} />
+            <DashLanes roles={figures.roles} source={games} />
             <PingCard matches={data.matches} puuid={puuid} />
             {note}
           </div>

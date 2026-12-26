@@ -49,6 +49,8 @@ export const fr = {
   "path.rank5": "5e",
   "path.rank6": "6e",
   "path.anyCore": "tous cores confondus",
+  "path.allRanks": "tous rangs",
+  "path.usual": "Build {role}",
   "lx.opponent": "Adversaire probable",
 } as const;
 
@@ -102,5 +104,7 @@ export const en: Record<keyof typeof fr, string> = {
   "path.rank5": "5th",
   "path.rank6": "6th",
   "path.anyCore": "any core",
+  "path.allRanks": "all ranks",
+  "path.usual": "{role} build",
   "lx.opponent": "Likely opponent",
 };

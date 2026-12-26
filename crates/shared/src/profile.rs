@@ -394,6 +394,9 @@ pub struct RolePerformance {
     pub wins: u32,
     /// Part des parties jouées à ce rôle, de 0 à 1.
     pub share: f32,
+    /// Champions joués à ce rôle, les plus joués d'abord ; vide sur un serveur plus ancien.
+    #[serde(default)]
+    pub champions: Vec<ChampionPerformance>,
 }
 
 /// Champions et rôles d'un joueur sur ses parties stockées.

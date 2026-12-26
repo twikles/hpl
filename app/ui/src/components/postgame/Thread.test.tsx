@@ -53,7 +53,7 @@ describe("relecture sur la carte", () => {
     toMinute(12);
     expect(screen.getByRole("button", { name: "Moi" })).toHaveAttribute("aria-pressed", "true");
     const table = screen.getByRole("table", { name: "Face à face à cet instant" });
-    expect(plain(within(table).getByRole("row", { name: /^Or/ }))).toContain("5,0 k");
+    expect(plain(within(table).getByRole("row", { name: /^Or/ }))).toContain("5 040");
     expect(within(table).getByRole("row", { name: /^CS/ }).textContent).toContain("84");
     await userEvent.click(screen.getByRole("button", { name: "Adversaire" }));
     expect(pins().find((p) => p.getAttribute("aria-pressed") === "true")).toHaveClass("enemy");

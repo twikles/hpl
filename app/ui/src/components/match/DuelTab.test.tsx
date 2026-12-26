@@ -44,7 +44,7 @@ describe("onglet Duel", () => {
   it("change de rôle sans rien redemander", async () => {
     const { bridge } = show();
     await open();
-    const roles = await screen.findByRole("group", { name: "Voie" });
+    const roles = await screen.findByRole("group", { name: "Rôle" });
     await userEvent.click(within(roles).getByRole("button", { name: "Top" }));
     expect(within(roles).getByRole("button", { name: "Top" })).toHaveAttribute("aria-pressed", "true");
     expect(bridge.getMatchTimeline).toHaveBeenCalledTimes(1);

@@ -36,7 +36,7 @@ describe("Accueil : mon profil", () => {
     expect(await screen.findByRole("heading", { name: /Lavande/ })).toBeInTheDocument();
     expect(bridge.getProfile).toHaveBeenCalledWith("Lavande", "EUW");
     expect(screen.getByText(/Niveau 312 · Client League/)).toBeInTheDocument();
-    const solo = screen.getByRole("region", { name: "Solo/duo" });
+    const solo = screen.getByRole("region", { name: "Solo/Duo" });
     expect(within(solo).getByText("Émeraude II")).toBeInTheDocument();
     expect(solo).toHaveTextContent("64 LP");
     expect(solo).toHaveTextContent("58 V 49 D");
@@ -54,7 +54,7 @@ describe("Accueil : mon profil", () => {
     const bridge = fakeBridge(sampleState({ phase: "idle" }));
     bridge.getProfile.mockResolvedValue(sampleProfile({ solo: null }));
     renderApp(bridge);
-    expect(await screen.findByRole("region", { name: "Solo/duo : non classé" })).toHaveTextContent("Non classé");
+    expect(await screen.findByRole("region", { name: "Solo/Duo : non classé" })).toHaveTextContent("Non classé");
   });
 
   it("uses the linked account even when the client is closed", async () => {
@@ -83,7 +83,7 @@ describe("Accueil : mon profil", () => {
     await openMyProfile();
     await searchPlayer("Mira Belle#0042");
     expect(await screen.findByRole("heading", { name: /Mira Belle/ })).toBeInTheDocument();
-    for (const name of ["Solo/duo", "Flex", "Courbe de LP"]) {
+    for (const name of ["Solo/Duo", "Flex", "Courbe de LP"]) {
       expect(screen.getByRole("region", { name })).toBeInTheDocument();
     }
     expect(await screen.findByRole("img", { name: /Courbe de LP : de Platine I 62 LP à Émeraude II 64 LP/ })).toBeInTheDocument();
@@ -104,13 +104,13 @@ describe("Joueur : recherche", () => {
     expect(champions).toHaveAttribute("aria-pressed", "true");
     await userEvent.click(champions);
     expect(champions).toHaveAttribute("aria-pressed", "false");
-    expect(screen.getByRole("region", { name: "Solo/duo" })).toBeInTheDocument();
+    expect(screen.getByRole("region", { name: "Solo/Duo" })).toBeInTheDocument();
   });
 
   it("opens on a search prompt, not on my profile", async () => {
     await openPlayer();
     expect(await screen.findByText(/Cherche un joueur \(Ctrl K\)/)).toBeInTheDocument();
-    expect(screen.queryByRole("region", { name: "Solo/duo" })).toBeNull();
+    expect(screen.queryByRole("region", { name: "Solo/Duo" })).toBeNull();
   });
 
   it("has no search field of its own: the top search opens a friend, then back to my profile", async () => {
@@ -174,15 +174,15 @@ describe("profil d'un joueur : disposition", () => {
     await open();
     expect(await within(await screen.findByRole("region", { name: "Joueur" })).findByText("KDA")).toBeInTheDocument();
     const games = screen.getByRole("list", { name: "Parties" });
-    expect(within(games).getAllByRole("listitem").length).toBe(20);
+    await waitFor(() => expect(within(games).getAllByRole("listitem").length).toBe(28));
     for (const name of ["Records", "Joué avec", "Champions", "Courbe de LP"]) {
       expect(screen.getByRole("region", { name })).toBeInTheDocument();
     }
   });
 
-  it("charger plus ajoute les parties plus anciennes", async () => {
+  it("les chiffres veulent trente parties : la page suivante arrive seule, une fois", async () => {
     const bridge = await open();
-    await userEvent.click(await screen.findByRole("button", { name: "Charger plus" }));
+    await screen.findByRole("list", { name: "Parties" });
     await waitFor(() => expect(within(screen.getByRole("list", { name: "Parties" })).getAllByRole("listitem").length).toBe(28));
     expect(bridge.getHistory).toHaveBeenLastCalledWith(expect.any(String), 20, null);
     expect(screen.queryByRole("button", { name: "Charger plus" })).toBeNull();

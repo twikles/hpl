@@ -87,8 +87,10 @@ export default function Matchups({ duels, synergies, failed = false, catalog, on
   // Un duel équilibré n'est ni « bon contre » ni « mauvais contre » : il reste dans la liste complète.
   const side = (rows: readonly MatchupsResponse["best"][number][] = []) =>
     rows.map((m) => toCard(m.opponentId, m.games, m.winRate, m.step)).filter((c) => verdict(c.winRate, c.games) !== "even");
-  const good = (allies ? all.filter((c) => c.winRate > 0.5) : side(duels?.best)).filter(match).slice(0, 5);
-  const bad = (allies ? all.filter((c) => c.winRate < 0.5).reverse() : side(duels?.worst)).filter(match).slice(0, 5);
+  // Le serveur choisit les cinq plus sûrs ; affichés du plus fort au moins fort, comme le chiffre qu'on lit.
+  const ranked = (rows: Card[], dir: 1 | -1) => [...rows].sort((a, b) => dir * (b.winRate - a.winRate));
+  const good = ranked((allies ? all.filter((c) => c.winRate > 0.5) : side(duels?.best)).filter(match).slice(0, 5), 1);
+  const bad = ranked((allies ? all.filter((c) => c.winRate < 0.5).reverse() : side(duels?.worst)).filter(match).slice(0, 5), -1);
   const empty = all.length === 0 && good.length === 0 && bad.length === 0;
 
   const card = (c: Card) => {
@@ -100,7 +102,7 @@ export default function Matchups({ duels, synergies, failed = false, catalog, on
             <Art src={portraitOf(catalog, c.id, "")} />
             {!championImage(catalog, c.id, "") && <span aria-hidden="true" />}
             <span className={!toned(c.games) ? "cp-edge" : c.winRate >= 0.5 ? "cp-edge up" : "cp-edge down"}>{edge(c.winRate)}</span>
-            <small>{t("champpage.games", { n: count(c.games) })}</small>
+            <small>{[t("champpage.games", { n: count(c.games) }), note(c)].filter(Boolean).join(" · ")}</small>
             <strong className="cp-who">{who}</strong>
           </span>
           <span className="sr-only">

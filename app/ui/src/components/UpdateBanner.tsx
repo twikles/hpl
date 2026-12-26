@@ -3,16 +3,23 @@ import type { AppState } from "../generated/AppState";
 import { t } from "../i18n";
 import { useBridge, type UpdateInfo } from "../bridge";
 import { useAction } from "../ui/action";
+import { useDismiss } from "../ui/dismiss";
+import { leaving, usePresence } from "../ui/presence";
+import Icon from "./Icon";
 
 type Step = "idle" | "installing" | "error";
 
-/** Partie trouvée, sélection, chargement, partie : le bandeau attend la fin. */
+/** Partie trouvée, sélection, chargement, partie : la pastille attend la fin. */
 const inGame = (s: AppState) => s.lcu === "champ_select" || s.phase === "readyCheck" || s.phase === "champSelect" || s.phase === "inProgress" || typeof s.phase === "object";
 
-/** Lignes des notes de version, sans leur puce. */
-const lines = (notes: string) => notes.split("\n").map((l) => l.replace(/^\s*[-*]\s+/, "").trim()).filter(Boolean);
+/** Lignes des notes de version, sans leur puce ni la ligne qui ne redit que le numéro. */
+const lines = (notes: string) =>
+  notes
+    .split("\n")
+    .map((l) => l.replace(/^\s*(?:[-*]|#+)\s+/, "").trim())
+    .filter((l) => l && !/^(?:hpl\s+)?(?:version\s+)?v?\d+(?:\.\d+)+$/i.test(l));
 
-/** Bandeau d'une version disponible : ce qui change, et redémarrer pour l'installer. */
+/** Pastille d'une version disponible : ce qui change, et redémarrer pour l'installer. */
 export default function UpdateBanner() {
   const bridge = useBridge();
   const [update, setUpdate] = useState<UpdateInfo | null>(null);
@@ -20,6 +27,10 @@ export default function UpdateBanner() {
   const [error, setError] = useState("");
   const [open, setOpen] = useState(false);
   const [busy, setBusy] = useState(false);
+  const toggle = useRef<HTMLButtonElement>(null);
+  const box = useRef<HTMLDivElement>(null);
+  const panel = usePresence(open);
+  useDismiss(open, [toggle, box], () => setOpen(false));
 
   useEffect(() => {
     let alive = true;
@@ -43,7 +54,7 @@ export default function UpdateBanner() {
       }),
     [bridge],
   );
-  // La partie a pu commencer avant que le bandeau n'écoute.
+  // La partie a pu commencer avant que la pastille n'écoute.
   const found = update !== null;
   useEffect(() => {
     if (!found || told.current) return;
@@ -71,26 +82,28 @@ export default function UpdateBanner() {
   const changes = update.notes ? lines(update.notes) : [];
 
   return (
-    <div className="update-bar">
-      <div className="update-row">
-        <strong role="status">{t("update.available", { version: update.version })}</strong>
-        {step === "error" && <span className="update-error">{error}</span>}
-        <span className="spacer" />
-        {changes.length > 0 && (
-          <button type="button" className="update-more" aria-expanded={open} onClick={() => setOpen(!open)}>
-            {t("update.changes")}
+    <div className="hstat">
+      <button ref={toggle} type="button" className="hpill" aria-expanded={open} onClick={() => setOpen(!open)}>
+        <Icon name="download" size={15} />
+        <span aria-hidden="true">{update.version}</span>
+        <span className="sr-only" role="status">
+          {t("update.available", { version: update.version })}
+        </span>
+      </button>
+      {panel.shown && (
+        <div ref={box} className={panel.closing ? "hstat-panel update-panel ui-closing" : "hstat-panel update-panel"} role="dialog" aria-label={t("update.available", { version: update.version })} {...leaving(panel.closing)}>
+          {changes.length > 0 && (
+            <ul>
+              {changes.map((line, i) => (
+                <li key={i}>{line}</li>
+              ))}
+            </ul>
+          )}
+          {step === "error" && <p role="alert">{error}</p>}
+          <button type="button" className="update-btn" disabled={step === "installing"} aria-busy={step === "installing" || undefined} onClick={() => install.run()}>
+            {t(step === "installing" ? "update.downloading" : "update.install")}
           </button>
-        )}
-        <button type="button" className="update-btn" disabled={step === "installing"} aria-busy={step === "installing" || undefined} onClick={() => install.run()}>
-          {t(step === "installing" ? "update.downloading" : "update.install")}
-        </button>
-      </div>
-      {open && changes.length > 0 && (
-        <ul className="update-notes ui-reveal">
-          {changes.map((line, i) => (
-            <li key={i}>{line}</li>
-          ))}
-        </ul>
+        </div>
       )}
     </div>
   );

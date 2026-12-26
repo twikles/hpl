@@ -19,7 +19,7 @@ import { buildRows, sortRows, type SortDir, type SortKey } from "../components/t
 import type { Bracket } from "../generated/Bracket";
 import type { Role } from "../generated/Role";
 import type { TierListResponse } from "../generated/TierListResponse";
-import { count, ROLE_BUTTONS, ROLE_LABEL, bracketTag } from "../format";
+import { count, ROLE_BUTTONS, ROLE_LABEL, bracketTag, patchName } from "../format";
 import { t } from "../i18n";
 import { isTransient, useRetry } from "../retry";
 import { championName, profileErrorText } from "../profile-format";
@@ -187,7 +187,7 @@ export default function TierList({ state, catalog, onSettings, onChampion, tierT
             value={shownPatch}
             onChange={choosePatch}
             disabled={known.length === 0}
-            options={[...(shownPatch === "" ? [{ value: "", label: known.length ? "—" : t("tierlist.patch"), disabled: true }] : []), ...known.map((p) => ({ value: p, label: p }))]}
+            options={[...(shownPatch === "" ? [{ value: "", label: known.length ? "—" : t("tierlist.patch"), disabled: true }] : []), ...known.map((p) => ({ value: p, label: patchName(p) }))]}
           />
         </div>
         {tab === "ranked" && (
@@ -242,7 +242,7 @@ export default function TierList({ state, catalog, onSettings, onChampion, tierT
             <TierTable busy={stale} rows={rows} catalog={catalog} sort={sort} onSort={(key, dir) => setSort({ key, dir })} hasPrevious={data.previousPatch !== null} onChampion={openChampion} />
           )}
           <p className="sr-only">
-            {t("tierlist.sub", { patch: data.patch, n: count(data.matches), bracket: bracketTag(data.bracket, data.bracketMax) })}
+            {t("tierlist.sub", { patch: patchName(data.patch), n: count(data.matches), bracket: bracketTag(data.bracket, data.bracketMax) })}
           </p>
         </>
       )}

@@ -70,8 +70,10 @@ describe("joueurs", () => {
     expect(names("Zoé#FR1", { recent })).toEqual(["recent:Zoé#FR1"]);
   });
 
-  it("puts matching players before champions", () => {
-    expect(names("ann", { recent })).toEqual(["recent:Annabelle#EUW", "Annie"]);
+  it("un champion nommé passe devant, sauf pseudo exact ou Riot ID", () => {
+    expect(names("ann", { recent })).toEqual(["Annie", "recent:Annabelle#EUW"]);
+    expect(names("annabelle", { recent })[0]).toBe("recent:Annabelle#EUW");
+    expect(names("Annabelle#EUW", { recent })[0]).toBe("recent:Annabelle#EUW");
   });
 
   it("offers nothing for an incomplete Riot ID", () => {

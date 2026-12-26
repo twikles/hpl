@@ -12,7 +12,7 @@ async function shown(overlay: boolean, fullscreen: boolean | null) {
   bridge.getGameFullscreen.mockResolvedValue(fullscreen);
   render(
     <BridgeContext.Provider value={bridge}>
-      <FullscreenWarning />
+      <FullscreenWarning onSettings={() => {}} />
     </BridgeContext.Provider>,
   );
   await new Promise((r) => setTimeout(r, 20));

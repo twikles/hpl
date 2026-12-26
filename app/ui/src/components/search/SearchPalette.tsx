@@ -298,7 +298,7 @@ export default function SearchPalette({ catalog, friends, onPlayer, onChampion, 
           </button>
         )}
         <div ref={list} id="palette-list" className="palette-list" role="listbox" aria-label={t("palette.results")}>
-          {(["players", "champions", "ranked"] as const).map((section) => {
+          {[...new Set([...results.map(categoryOf), "players", "champions", "ranked"] as const)].map((section) => {
             const rows = results.map((r, i) => [r, i] as const).filter(([r]) => categoryOf(r) === section);
             if (rows.length === 0) return null;
             return (

@@ -21,7 +21,7 @@ describe("Accueil", () => {
   it("s'ouvre par défaut sur le tableau de bord, sans bouton ni détail du patch", async () => {
     const bridge = home();
     renderHome(bridge);
-    expect(await screen.findByRole("main", { name: "Tableau de bord" })).toBeInTheDocument();
+    expect(await screen.findByRole("main", { name: "Accueil" })).toBeInTheDocument();
     expect(await screen.findByRole("heading", { name: /Lavande/ })).toBeInTheDocument();
     expect(await screen.findByRole("list", { name: "Dernières parties" })).toBeInTheDocument();
     expect(screen.getByRole("list", { name: "Dernières parties" }).children).toHaveLength(8);

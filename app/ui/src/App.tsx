@@ -90,7 +90,8 @@ function Shell({ initialTab, activity }: { initialTab: Tab; activity: Activity }
   const amend = useRef(false);
   const [match, setMatch] = useState<OpenMatch | null>(null);
   // Entrée « Lens » du menu : une demande, consommée par l'écran Joueur.
-  const [lensAsked, setLensAsked] = useState(false);
+  // Onglet intérieur du Profil et de la Collection : une étape comme une autre pour « Précédent ».
+  const [view, setView] = useState<string | null>(null);
   const [ladder, setLadder] = useState(LADDER_VIEW);
   const [tierTab, setTierTab] = useState<TierTab>("ranked");
   // Comptes liés : le compte client est lié à la connexion, d'où la relecture quand l'état du client change.
@@ -148,8 +149,8 @@ function Shell({ initialTab, activity }: { initialTab: Tab; activity: Activity }
   useEffect(() => {
     const record = amend.current ? navHistory.replace : navHistory.push;
     amend.current = false;
-    setHistory((h) => record(h, { tab, championId, championRole, friend, match, opponentId }));
-  }, [tab, championId, championRole, friend, match, opponentId]);
+    setHistory((h) => record(h, { tab, championId, championRole, friend, match, opponentId, view }));
+  }, [tab, championId, championRole, friend, match, opponentId, view]);
   const [reloads, setReloads] = useState(0);
   const shownTab = useRef(tab);
   shownTab.current = tab;
@@ -189,6 +190,7 @@ function Shell({ initialTab, activity }: { initialTab: Tab; activity: Activity }
   const onTab = (t: Tab) => {
     // Changer d'écran referme la partie ouverte : « Historique » montre la liste.
     setMatch(null);
+    setView(null);
     // Entre les vues du Comparateur, le duel affiché reste.
     if (t !== tab && !(t === "matchups" && tab === "compare") && t !== "compare") setOpponentId(null);
     // L'Accueil montre toujours mon profil : l'ami cherché n'y suit pas.
@@ -213,6 +215,7 @@ function Shell({ initialTab, activity }: { initialTab: Tab; activity: Activity }
     setFriend(entry.friend);
     setMatch(entry.match ?? null);
     setOpponentId(entry.opponentId ?? null);
+    setView(entry.view ?? null);
   };
   const renewing = useRef(false);
   // L'écran reste monté : ses lectures repartent, ce qu'il montre attend la réponse.
@@ -326,7 +329,10 @@ function Shell({ initialTab, activity }: { initialTab: Tab; activity: Activity }
     state,
     player,
     catalog,
-    onSearch: (id: RiotId) => setFriend(id),
+    onSearch: (id: RiotId) => {
+      setView(null);
+      setFriend(id);
+    },
     onBack: () => setFriend(null),
     onSettings: openSettings,
     settingsTarget,
@@ -339,8 +345,8 @@ function Shell({ initialTab, activity }: { initialTab: Tab; activity: Activity }
       setLadder({ otp: true, only: id, query: "" });
       onTab("ladder");
     },
-    lensAsked,
-    onLensShown: () => setLensAsked(false),
+    view,
+    onView: setView,
     championId,
     fromSelection: fromSelection && selecting,
     championRole,
@@ -400,12 +406,14 @@ function Shell({ initialTab, activity }: { initialTab: Tab; activity: Activity }
             onProfile={openPlayer}
             onLens={(id) => {
               openPlayer(id);
-              setLensAsked(true);
+              setView("lens");
             }}
           />
         }
         actions={
           <>
+          <FullscreenWarning onSettings={() => openSettings("overlay")} />
+          <UpdateBanner />
           <StatusButton lcu={state?.lcu} onSettings={() => openSettings("server")} />
           <button type="button" className="topbar-btn" aria-label={t("tab.settings")} title={t("tab.settings")} aria-current={tab === "settings" ? "page" : undefined} onClick={() => openSettings()}>
             <Icon name="settings" size={18} />
@@ -439,8 +447,6 @@ function Shell({ initialTab, activity }: { initialTab: Tab; activity: Activity }
           onMatchups={screenProps.onMatchups}
         />
       </Header>
-      <UpdateBanner />
-      <FullscreenWarning />
       <div className="body" ref={body}>
         <ErrorBoundary kind="page" resetKey={`${screenKey}:${reloads}`}>
           <BridgeContext.Provider value={screenBridge}>

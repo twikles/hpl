@@ -1,4 +1,4 @@
-import { useEffect, useState, type ReactNode } from "react";
+import { type ReactNode } from "react";
 import type { RiotId } from "../generated/RiotId";
 import type { Catalog } from "../generated/Catalog";
 import PlayerNoteBox from "../components/notes/PlayerNoteBox";
@@ -21,20 +21,16 @@ interface Props {
   onBack(): void;
   onNavigate(tab: string): void;
   onMatch(match: OpenMatch): void;
-  /** Le menu demande mon Lens. */
-  lensAsked?: boolean;
-  onLensShown?(): void;
+  /** Onglet affiché ; `null` : la vue d'ensemble. */
+  view?: string | null;
+  onView?(view: string | null): void;
 }
 
 /** Écran « Joueur » : profil d'un ami ou d'un joueur trouvé par la recherche du haut (mon profil est à l'Accueil). */
-export default function Profile({ player, catalog, onSearch, onBack, onNavigate, onMatch, lensAsked = false, onLensShown }: Props) {
-  const [tab, setTab] = useState<ProfileTab>("overview");
+export default function Profile({ player, catalog, onSearch, onBack, onNavigate, onMatch, view = null, onView }: Props) {
+  const tab: ProfileTab = view === "champions" || view === "lens" ? view : "overview";
+  const setTab = (next: ProfileTab) => onView?.(next === "overview" ? null : next);
   const { profile, status, me, friend } = player;
-  useEffect(() => {
-    if (!lensAsked) return;
-    setTab("lens");
-    onLensShown?.();
-  }, [lensAsked, onLensShown]);
   // Revenir de la recherche ramène à l'Accueil, où se trouve mon profil.
   const back = () => {
     onBack();

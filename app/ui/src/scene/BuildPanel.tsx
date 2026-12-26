@@ -1,15 +1,15 @@
 import { Fragment, type ReactNode } from "react";
-import { count, nameOr } from "../format";
+import { count, nameOr, patchName } from "../format";
 import type { Ability } from "../generated/Ability";
 import type { AppState } from "../generated/AppState";
 import type { Catalog } from "../generated/Catalog";
-import type { ChampionDetails } from "../generated/ChampionDetails";
 import type { ChampionStats } from "../generated/ChampionStats";
 import type { FlashKey } from "../generated/FlashKey";
 import { t } from "../i18n";
 import { championName, runeTitle } from "../profile-format";
 import Arrow from "../components/build/Arrow";
 import BuildPath from "../components/build/BuildPath";
+import type { BuildDetails } from "../components/build/builds";
 import GameIcon from "../components/GameIcon";
 import { tip } from "../ui/Tips";
 import { Group } from "./Draft";
@@ -21,7 +21,7 @@ interface Props {
   state: AppState;
   /** Stats avec le build choisi appliqué. */
   stats: ChampionStats | null;
-  details: ChampionDetails | null;
+  details: BuildDetails | null;
   catalog: Catalog | null;
   kit: Ability[];
   flashKey: FlashKey | null;
@@ -76,13 +76,13 @@ function Summary({ state, stats, details, catalog, kit, flashKey, onSwap }: Omit
         <p className="bp-flags" role="note">
           {base.fromPreviousPatch && (
             <span>
-              {t("runes.previousPatch")} · {base.patch}
+              {t("runes.previousPatch")} · {patchName(base.patch)}
             </span>
           )}
           {base.lowData && <span>{t("runes.lowData")}</span>}
         </p>
       )}
-      <BuildPath stats={stats} details={details} catalog={known} />
+      <BuildPath stats={stats} details={details?.details ?? null} wide={details?.wide} catalog={known} />
       <div className="bp-line">
         <Group title={t("runes.title")} className="runes">
           <div className="bp-page">

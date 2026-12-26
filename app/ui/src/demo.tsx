@@ -12,6 +12,7 @@ import OverlayEdit from "./overlay/OverlayEdit";
 import demoCollection from "./demo-collection.json";
 import { BridgeContext, type Bridge } from "./bridge";
 import { withUsualSuites } from "./components/build/builds";
+import type { Role } from "./generated/Role";
 import type { Collection } from "./generated/Collection";
 import type { SeasonStats } from "./generated/SeasonStats";
 import type { Tab } from "./tabs";
@@ -299,7 +300,11 @@ const push = (over: Partial<AppState>) => {
 };
 /** Saison en cours d'import : 120 parties sur 480. */
 function demoSeason(queue: number | null): SeasonStats {
-  const mix: [number, string, number, number][] = [[103, "Ahri", 48, 27], [61, "Orianna", 31, 15], [157, "Yasuo", 22, 12], [222, "Jinx", 11, 5], [64, "LeeSin", 8, 3]];
+  type Line = readonly [number, string, number, number];
+  const mix: Line[] = [[103, "Ahri", 44, 25], [61, "Orianna", 29, 14], [157, "Yasuo", 22, 12], [222, "Jinx", 11, 5], [64, "LeeSin", 8, 3], [412, "Thresh", 4, 2], [111, "Nautilus", 2, 1]];
+  const line = ([championId, championName, games, won]: Line) => ({
+    championId, championName, games, wins: won, losses: games - won, kda: 2.8, avgKills: 6.2, avgDeaths: 4.7, avgAssists: 7.1, csPerMin: 7.4,
+  });
   const wins = mix.reduce((n, c) => n + c[3], 0);
   return {
     puuid: "puuid-me",
@@ -312,17 +317,17 @@ function demoSeason(queue: number | null): SeasonStats {
     deaths: 564,
     assists: 852,
     kda: 2.8,
-    champions: mix.map(([championId, championName, games, won]) => ({
-      championId, championName, games, wins: won, losses: games - won, kda: 2.8, avgKills: 6.2, avgDeaths: 4.7, avgAssists: 7.1, csPerMin: 7.4,
-    })),
+    champions: mix.map(line),
     roles: [
-      { role: "mid", games: 101, wins: 54, share: 0.84 },
-      { role: "adc", games: 11, wins: 5, share: 0.09 },
-      { role: "jungle", games: 8, wins: 3, share: 0.07 },
+      { role: "mid", games: 95, wins: 51, share: 0.79, champions: mix.slice(0, 3).map(line) },
+      { role: "adc", games: 11, wins: 5, share: 0.09, champions: mix.slice(3, 4).map(line) },
+      { role: "jungle", games: 8, wins: 3, share: 0.07, champions: mix.slice(4, 5).map(line) },
+      { role: "support", games: 6, wins: 3, share: 0.05, champions: mix.slice(5).map(line) },
     ],
   };
 }
 
+let demoLane: Role | null = null;
 const demo: Bridge = {
   // `?collection=closed|none` : client fermé avec ou sans copie gardée.
   getCollection: () => {
@@ -405,7 +410,7 @@ const demo: Bridge = {
   hasLastCrash: async () => false,
   reportUiError: async () => {},
   // `?news=1.9.0` : première ouverture après une mise à jour depuis cette version.
-  getVersion: async () => (params.has("news") ? (localStorage.setItem("hpl.whatsnew", params.get("news")!), "1.17.0") : "0.1.0"),
+  getVersion: async () => (params.has("news") ? (localStorage.setItem("hpl.whatsnew", params.get("news")!), "1.18.0") : "0.1.0"),
   isWindowVisible: async () => true,
   onWindowVisible: () => () => {},
   checkUpdate: async () => null,
@@ -532,8 +537,16 @@ const demo: Bridge = {
     const game = sampleLiveGame();
     // Moi : Ahri au mid, en face Zed.
     const champions = [266, 64, 103, 222, 412, 122, 61, 238, 51, 99];
-    game.participants.forEach((p, i) => Object.assign(p, { championId: champions[i], role: (["top", "jungle", "mid", "adc", "support"] as const)[i % 5] }));
+    const lanes = ["top", "jungle", "mid", "adc", "support"] as const;
+    // `?live=guess` : aucune voie lue en jeu, la mienne se corrige d'un clic.
+    const roleSure = params.get("live") === "guess" ? undefined : true;
+    game.participants.forEach((p, i) => Object.assign(p, { championId: champions[i], role: lanes[i % 5], roleSure }));
+    const [mine, other] = [game.participants[2]!, game.participants.slice(0, 5).find((p) => p.role === demoLane)];
+    if (demoLane && other) [other.role, mine.role] = [mine.role, demoLane];
     return wait(200, game);
+  },
+  setLiveRole: async (_game, _team, _champion, role) => {
+    demoLane = role;
   },
   getCurrentPick: async () => (params.get("live") === "pick" ? { championId: 103, role: "mid" as const } : null),
   getLeaderboard: () => wait(300, demoLadder()),

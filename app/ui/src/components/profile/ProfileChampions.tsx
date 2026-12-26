@@ -1,12 +1,12 @@
 import { Fragment, useEffect, useId, useState } from "react";
 import { useBridge } from "../../bridge";
-import { initials, pct, toned } from "../../format";
+import { count, initials, pct, toned } from "../../format";
 import type { Catalog } from "../../generated/Catalog";
 import type { MatchScores } from "../../generated/MatchScores";
 import type { MatchSummary } from "../../generated/MatchSummary";
 import type { SeasonStats } from "../../generated/SeasonStats";
 import { t, type TKey, numberFormat } from "../../i18n";
-import { championImage, championName, thousands } from "../../profile-format";
+import { championImage, championName } from "../../profile-format";
 import GameIcon from "../GameIcon";
 import Icon from "../Icon";
 import ChampionGames from "./ChampionGames";
@@ -121,7 +121,7 @@ export default function ProfileChampions({ puuid, matches, scores, seasonQueue, 
         </td>
         <td className="num mono">{two.format(l.kda)}</td>
         <td className="num mono">{num(l.csMin, (v) => one.format(v))}</td>
-        <td className="num mono">{num(l.damageMin, (v) => thousands(Math.round(v)))}</td>
+        <td className="num mono">{num(l.damageMin, (v) => count(Math.round(v)))}</td>
         <td className="num mono">{num(l.goldMin, (v) => String(Math.round(v)))}</td>
         <td className="num mono">{l.score === null ? "—" : Math.round(l.score)}</td>
         <td>

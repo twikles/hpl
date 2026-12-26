@@ -37,24 +37,19 @@
 .suite-rate small { color: var(--k-muted); font-size: 13px; font-variant-numeric: tabular-nums; }
 .suite-foe, .suite-foe img { display: block; width: 24px; height: 24px; border-radius: 50%; }
 
-/* Après le core, rang par rang : l'objet, ses victoires et sa part à ce rang. */
+/* Après le core, rang par rang : l'objet et ses victoires. */
 .suite-next { position: relative; display: flex; align-self: stretch; align-items: center; gap: 12px; margin-left: 26px; }
-.suite-next .suite-head { width: auto; text-align: left; }
+.suite-next .suite-head { width: auto; text-align: left; white-space: nowrap; }
+.suite-head small { margin-left: 4px; font-size: 12px; }
 .next-it { display: flex; align-items: center; gap: 6px; }
-.next-it > span[aria-hidden] { display: grid; min-width: 30px; line-height: 1.2; font-variant-numeric: tabular-nums; white-space: nowrap; }
-.next-it b { font-size: 13px; }
+.next-it b { min-width: 34px; font-size: 14px; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .next-it b.thin { font-weight: 500; }
-.next-it small { color: var(--k-muted); font-size: 12px; }
 .app .bpath .next-it .cp-item, .app .bpath .next-it .cp-item > button { width: 26px; height: 26px; }
-/* Une option par rang (celle de l'overlay), puis deux et trois quand la place le permet. */
-.next-it:not(.main) { display: none; }
+/* Une option par rang (celle de l'overlay), deux quand la place le permet. */
+.next-it ~ .next-it { display: none; }
 :is(.bp-body, .lx-body) > .bpath { container: build / inline-size; }
-@container build (min-width: 800px) { .suites:not([data-ranks="3"]) .next-it:nth-child(-n + 2 of .next-it) { display: flex; } }
-@container build (min-width: 960px) {
-  .next-it:nth-child(-n + 2 of .next-it) { display: flex; }
-  .suites:not([data-ranks="3"]) .next-it { display: flex; }
-}
-@container build (min-width: 1200px) { .next-it:nth-child(n of .next-it) { display: flex; } }
+@container build (min-width: 800px) { .suites:not([data-ranks="3"]) .next-it ~ .next-it { display: flex; } }
+@container build (min-width: 960px) { .next-it ~ .next-it { display: flex; } }
 
 /* Choix du build : objet clé, rune maîtresse en médaillon, victoires et parties. */
 .bcards { display: flex; gap: 8px; min-width: 0; margin: 0; padding: 0; list-style: none; }

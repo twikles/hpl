@@ -29,7 +29,7 @@ const openProfile = openMyProfile;
 describe("bascule automatique", () => {
   it("ouvre sur l'Accueil, passe à la Sélection en champSelect puis revient", async () => {
     const bridge = setup();
-    expect(await screen.findByRole("main", { name: "Tableau de bord" })).toBeInTheDocument();
+    expect(await screen.findByRole("main", { name: "Accueil" })).toBeInTheDocument();
     const seen: (string | null | undefined)[] = [];
     for (const phase of ["lobby", "matchmaking", "readyCheck"] as const) {
       go(bridge, { phase });
@@ -51,7 +51,7 @@ describe("bascule automatique", () => {
 
   it("au lancement de la partie, passe à En cours, aussi après l'écran de chargement du client", async () => {
     const bridge = setup();
-    await screen.findByRole("main", { name: "Tableau de bord" });
+    await screen.findByRole("main", { name: "Accueil" });
     go(bridge, { phase: "champSelect", lcu: "champ_select" });
     go(bridge, { phase: { other: "GameStart" } });
     go(bridge, { phase: "inProgress" });
