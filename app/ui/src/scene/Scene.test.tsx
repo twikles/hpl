@@ -9,6 +9,7 @@ import overlayCss from "../overlay/overlay.css?raw";
 import theme from "../theme.css?raw";
 import pages from "./pages.css?raw";
 import screens from "./screens.css?raw";
+import sceneCss from "./scene.css?raw";
 import { setLite } from "../motion";
 import { applyHue, hueOf, setScene, tintOf, useScene } from "./store";
 
@@ -28,6 +29,11 @@ beforeEach(() => {
 afterEach(() => void vi.restoreAllMocks());
 
 describe("la scène", () => {
+  it("s'effacer est immédiat : sans ses dégradés, l'image en fondu passerait à pleine lumière", () => {
+    expect(sceneCss).toContain('[data-motion="full"] .scene:not(.veil) img { transition: opacity');
+    expect(sceneCss).not.toContain('[data-motion="full"] .scene img { transition');
+  });
+
   it("l'image chargée donne sa teinte à l'interface", () => {
     painted(200, 30, 30);
     render(<Scene />);
