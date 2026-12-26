@@ -1,5 +1,4 @@
-import { useState } from "react";
-import { AnimatePresence, motion } from "motion/react";
+import { memo, useRef, useState } from "react";
 import type { Catalog } from "../generated/Catalog";
 import type { Role } from "../generated/Role";
 import type { TierGrade } from "../generated/TierGrade";
@@ -11,6 +10,7 @@ import { centeredOf, portraitOf } from "../components/home/dash/dash-data";
 import type { Row } from "../components/tierlist/format";
 import RoleIcon from "../components/tierlist/RoleIcon";
 import Pic from "../components/Pic";
+import { useReorder } from "../ui/slide";
 import { tip } from "../ui/Tips";
 import { useScene } from "./store";
 
@@ -28,18 +28,53 @@ interface Props {
   onChampion(id: number, role: Role): void;
 }
 
+const keyOf = (r: Row) => `${r.entry.championId}-${r.entry.role}`;
+
+interface TileProps extends Pick<Props, "catalog" | "onChampion"> {
+  row: Row;
+  tall: boolean;
+  on: boolean;
+  onPeek(key: string): void;
+}
+
+/** Un champion de l'étagère ; mémorisé : en survoler un ne redessine que l'ancien et le nouveau. */
+const Tile = memo(function Tile({ row: r, tall, on, catalog, onPeek, onChampion }: TileProps) {
+  const peek = () => onPeek(keyOf(r));
+  return (
+    <li className={toned(r.entry.games) ? undefined : "thin"}>
+      <button
+        type="button"
+        className={on ? "on" : undefined}
+        aria-label={`${t("tierlist.openChampion", { name: r.name })}, ${ROLE_LABEL[r.entry.role]}, ${t("tierlist.col.winRate")} ${pct(r.entry.winRate)}${r.entry.offMeta ? `, ${t("tierlist.offMeta")}` : ""}`}
+        onMouseEnter={peek}
+        onFocus={peek}
+        onClick={() => onChampion(r.entry.championId, r.entry.role)}
+      >
+        <span className="shelf-art">
+          {tall ? <Art src={portraitOf(catalog, r.entry.championId, "")} lazy /> : <Pic src={championImage(catalog, r.entry.championId, "")} loading="lazy" decoding="async" />}
+          <RoleIcon role={r.entry.role} />
+          {r.entry.offMeta && <i className="tl-off" />}
+        </span>
+        <span className="shelf-name">{r.name}</span>
+        <b>{pct(r.entry.winRate)}</b>
+      </button>
+    </li>
+  );
+});
+
 /** Les étagères : une rangée par tier ; le champion survolé passe en scène avec ses chiffres. */
 export default function Board({ rows, catalog, hasPrevious, busy, onChampion }: Props) {
   const [at, setAt] = useState<string | null>(null);
-  const keyOf = (r: Row) => `${r.entry.championId}-${r.entry.role}`;
   const star = rows.find((r) => keyOf(r) === at) ?? rows[0]!;
   const e = star.entry;
   useScene(centeredOf(catalog, e.championId, ""), "right", at === null ? 0 : 110);
+  const shelves = useRef<HTMLDivElement>(null);
+  useReorder(shelves, "li", rows.map(keyOf).join());
   const delta = hasPrevious ? e.winRateDelta : null;
 
   return (
     <div className="bd" aria-busy={busy || undefined}>
-      <div className="bd-shelves">
+      <div className="bd-shelves" ref={shelves}>
         {GRADES.map((g) => {
           const shelf = rows.filter((r) => r.entry.grade === g);
           if (shelf.length === 0) return null;
@@ -48,26 +83,7 @@ export default function Board({ rows, catalog, hasPrevious, busy, onChampion }: 
               <h2 aria-hidden="true">{g}</h2>
               <ul>
                 {shelf.map((r) => (
-                  <motion.li key={keyOf(r)} className={toned(r.entry.games) ? undefined : "thin"} layout="position" transition={{ duration: 0.38, ease: [0.16, 1, 0.3, 1] }}>
-                    <button
-                      type="button"
-                      className={r === star ? "on" : undefined}
-                      aria-label={`${t("tierlist.openChampion", { name: r.name })}, ${ROLE_LABEL[r.entry.role]}, ${t("tierlist.col.winRate")} ${pct(r.entry.winRate)}${r.entry.offMeta ? `, ${t("tierlist.offMeta")}` : ""}`}
-                      onMouseEnter={() => setAt(keyOf(r))}
-                      onFocus={() => setAt(keyOf(r))}
-                      onClick={() => onChampion(r.entry.championId, r.entry.role)}
-                    >
-                      <span className="shelf-art">
-                        {TALL.has(g) ? <Art src={portraitOf(catalog, r.entry.championId, "")} lazy /> : <Pic src={championImage(catalog, r.entry.championId, "")} loading="lazy" decoding="async" />}
-                        <RoleIcon role={r.entry.role} />
-                        {r.entry.offMeta && <i className="tl-off" />}
-                      </span>
-                      <span className="shelf-name">
-                        {r.name}
-                      </span>
-                      <b>{pct(r.entry.winRate)}</b>
-                    </button>
-                  </motion.li>
+                  <Tile key={keyOf(r)} row={r} tall={TALL.has(g)} on={r === star} catalog={catalog} onPeek={setAt} onChampion={onChampion} />
                 ))}
               </ul>
             </section>
@@ -75,8 +91,7 @@ export default function Board({ rows, catalog, hasPrevious, busy, onChampion }: 
         })}
       </div>
       <aside className="star">
-        <AnimatePresence mode="popLayout" initial={false}>
-          <motion.div key={keyOf(star)} initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }} transition={{ duration: 0.28, ease: [0.16, 1, 0.3, 1] }}>
+        <div key={keyOf(star)}>
             <p className="star-lane">
               <RoleIcon role={e.role} /> {ROLE_LABEL[e.role]}
               {star.roleShare !== null && <span {...tip(t("tierlist.laneShare"))}>{pct(star.roleShare)}</span>}
@@ -110,8 +125,7 @@ export default function Board({ rows, catalog, hasPrevious, busy, onChampion }: 
                 <dd>{count(e.games)}</dd>
               </div>
             </dl>
-          </motion.div>
-        </AnimatePresence>
+          </div>
       </aside>
     </div>
   );

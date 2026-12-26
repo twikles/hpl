@@ -1,5 +1,4 @@
 import { useRef, useState, type KeyboardEvent } from "react";
-import { motion } from "motion/react";
 import { useAccounts } from "../account";
 import Icon, { type IconName } from "../components/Icon";
 import { t, type TKey } from "../i18n";
@@ -7,6 +6,7 @@ import type { RiotId } from "../generated/RiotId";
 import { SECTIONS, TABS, tabLabel, type Tab } from "../tabs";
 import { useDismiss } from "../ui/dismiss";
 import { leaving, usePresence } from "../ui/presence";
+import { SlideMark } from "../ui/slide";
 
 /** Les écrans du quotidien, toujours visibles ; les autres sont dans « Plus ». */
 const MAIN: readonly { id: Tab; label: TKey }[] = [
@@ -61,7 +61,7 @@ export default function Nav({ tab, onTab, onProfile, onLens, selecting = false, 
     const items = [...(menu.current?.querySelectorAll<HTMLButtonElement>("button") ?? [])];
     items[(items.indexOf(document.activeElement as HTMLButtonElement) + step + items.length) % items.length]?.focus();
   };
-  const mark = <motion.i className="kn-mark" layoutId="nav-mark" transition={{ type: "spring", stiffness: 520, damping: 44 }} />;
+  const mark = <SlideMark group="nav" className="kn-mark" />;
   const row = (id: string, icon: IconName, label: string, run: () => void, on: boolean, full?: string) => (
     <button key={id} type="button" aria-label={full} aria-current={on ? "page" : undefined} onClick={pick(run)}>
       <Icon name={icon} size={17} />

@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { useBridge } from "../bridge";
 import { t } from "../i18n";
+import { watchWindow } from "../window-visible";
 
 const EVERY_MS = 30_000;
 
@@ -17,9 +18,12 @@ export default function FullscreenWarning() {
         .then((found) => alive && setShown(found))
         .catch((err: unknown) => console.error("get_game_fullscreen", err));
     look();
-    const timer = setInterval(look, EVERY_MS);
+    // Fenêtre cachée : personne ne lit le bandeau ; relu dès qu'elle revient.
+    const win = watchWindow(bridge, () => win.shown() && void look());
+    const timer = setInterval(() => win.shown() && void look(), EVERY_MS);
     return () => {
       alive = false;
+      win.stop();
       clearInterval(timer);
     };
   }, [bridge]);

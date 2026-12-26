@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
-import { applyHue, hueOf, useSceneSpec } from "./store";
+import { useLite } from "../motion";
+import { applyHue, NEUTRAL, tintOf, useSceneSpec, type hueOf } from "./store";
 
 interface Layer {
   url: string;
@@ -12,31 +13,41 @@ interface Layer {
 
 /** Fond de toute la fenêtre : l'illustration du champion, en fondu d'une image à l'autre. */
 export default function Scene() {
-  const { url, side } = useSceneSpec();
+  const spec = useSceneSpec();
+  const lite = useLite();
+  // Mode léger : l'image reste là où elle est le sujet, pas derrière les listes ; la teinte ne bouge plus.
+  const { side } = spec;
+  const url = lite && side !== "wide" && side !== "center" ? null : spec.url;
   const [layers, setLayers] = useState<Layer[]>([]);
   const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
 
   // L'image demandée en dernier : elle seule donne sa teinte.
   const wanted = useRef(url);
   const show = (at: string, hue: Layer["hue"]) => {
-    if (hue) applyHue(hue);
+    if (hue && !lite) applyHue(hue);
     clearTimeout(timer.current);
     // Le fondu fini, les images du dessous s'en vont.
     timer.current = setTimeout(() => setLayers((ls) => ls.slice(Math.max(0, ls.findIndex((x) => x.url === at)))), 1000);
   };
 
   useEffect(() => {
-    if (!url) return;
+    if (lite) applyHue(NEUTRAL);
+  }, [lite]);
+  useEffect(() => {
+    if (!url) {
+      if (lite) setLayers([]);
+      return;
+    }
     wanted.current = url;
     // Encore montée, l'image ne se recharge pas : elle repasse devant telle quelle.
     const known = layers.find((l) => l.url === url);
     setLayers((ls) => (ls.at(-1)?.url === url ? ls : [...ls.filter((l) => l.url !== url).slice(-1), ls.find((l) => l.url === url) ?? { url, ready: false }]));
     if (known?.ready) show(url, known.hue);
-  }, [url]);
+  }, [url, lite]);
   useEffect(() => () => clearTimeout(timer.current), []);
 
   const onLoad = (l: Layer, img: HTMLImageElement) => {
-    const hue = l.plain ? null : hueOf(img);
+    const hue = l.plain || lite ? null : tintOf(l.url, img);
     setLayers((ls) => ls.map((x) => (x.url === l.url ? { ...x, ready: true, hue } : x)));
     if (l.url === wanted.current) show(l.url, hue);
   };

@@ -1,5 +1,4 @@
-import { useState } from "react";
-import { AnimatePresence, motion } from "motion/react";
+import { memo, useState } from "react";
 import type { Catalog } from "../generated/Catalog";
 import type { LpGame } from "../generated/LpGame";
 import type { LpPoint } from "../generated/LpPoint";
@@ -108,6 +107,21 @@ export function MatchLine({ match: m, me: p, scores, lp, lpGames, catalog, when,
   );
 }
 
+interface RowProps extends Omit<LineProps, "when" | "onPeek" | "onOpen"> {
+  onPeek(id: string): void;
+  onOpen(m: MatchSummary): void;
+}
+
+/** Une ligne de l'historique ; mémorisée : en survoler une ne redessine que l'ancienne et la nouvelle. */
+const Row = memo(function Row({ onPeek, onOpen, ...line }: RowProps) {
+  const m = line.match;
+  return (
+    <li>
+      <MatchLine {...line} when={clock.format(new Date(m.gameCreation))} onPeek={() => onPeek(m.matchId)} onOpen={() => onOpen(m)} />
+    </li>
+  );
+});
+
 /** L'historique, jour par jour ; la partie survolée passe en scène, à droite. */
 export default function Matches({ matches, puuid, scores, lp, lpGames, catalog, onOpen }: Props) {
   const [at, setAt] = useState<string | null>(null);
@@ -143,15 +157,7 @@ export default function Matches({ matches, puuid, scores, lp, lpGames, catalog, 
                 {list.map((m) => {
                   const p = seat(m)!;
                   return (
-                    <li key={m.matchId}>
-                      <MatchLine
-                        {...{ match: m, me: p, scores, lp, lpGames, catalog }}
-                        when={clock.format(new Date(m.gameCreation))}
-                        on={m === star}
-                        onPeek={() => setAt(m.matchId)}
-                        onOpen={() => onOpen(m)}
-                      />
-                    </li>
+                    <Row key={m.matchId} {...{ match: m, me: p, scores, lp, lpGames, catalog, onOpen }} on={m === star} onPeek={setAt} />
                   );
                 })}
               </ul>
@@ -160,8 +166,7 @@ export default function Matches({ matches, puuid, scores, lp, lpGames, catalog, 
         })}
       </div>
       <aside className="star">
-        <AnimatePresence mode="popLayout" initial={false}>
-          <motion.div key={star.matchId} initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }} transition={{ duration: 0.28, ease: [0.16, 1, 0.3, 1] }}>
+        <div key={star.matchId}>
             <p className="star-lane">
               {me.role && (
                 <>
@@ -206,8 +211,7 @@ export default function Matches({ matches, puuid, scores, lp, lpGames, catalog, 
                 </div>
               ))}
             </div>
-          </motion.div>
-        </AnimatePresence>
+          </div>
       </aside>
     </>
   );

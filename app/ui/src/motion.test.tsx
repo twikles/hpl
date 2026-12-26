@@ -43,14 +43,20 @@ describe("niveau d'animation", () => {
     await vi.waitFor(() => expect(level()).toBe("reduced"));
   });
 
-  it("se règle dans Réglages > Application, et agit tout de suite", async () => {
+  it("le mode léger se règle dans Réglages > Général, et agit tout de suite", async () => {
     vi.stubGlobal("matchMedia", () => ({ matches: false, addEventListener() {}, removeEventListener() {} }));
     const bridge = app(idle(), sampleSettings(), "settings");
-    await settingsPage("Général", { advanced: true });
-    await userEvent.click(screen.getByRole("combobox", { name: "Animations" }));
-    await userEvent.click(screen.getByRole("option", { name: "Désactivées" }));
+    await settingsPage("Général");
+    const lite = screen.getByRole("switch", { name: /Mode léger/ });
+    expect(lite).not.toBeChecked();
+    await userEvent.click(lite);
     expect(bridge.setSettings).toHaveBeenLastCalledWith(sampleSettings({ animations: false }));
     await vi.waitFor(() => expect(level()).toBe("reduced"));
+    expect(document.documentElement).toHaveAttribute("data-lite");
+    expect(localStorage.getItem("hpl.lite")).toBe("1");
+    await userEvent.click(lite);
+    await vi.waitFor(() => expect(level()).toBe("full"));
+    expect(document.documentElement).not.toHaveAttribute("data-lite");
   });
 
   it("est en pause pendant une partie et quand la fenêtre est cachée", async () => {

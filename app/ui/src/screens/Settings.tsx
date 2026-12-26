@@ -26,7 +26,7 @@ import { t, LOCALE, applyLanguage } from "../i18n";
 import { parseRiotId } from "../profile-format";
 import { useAction } from "../ui/action";
 import { usePresence } from "../ui/presence";
-import { setAnimationsEnabled } from "../motion";
+import { setLite } from "../motion";
 import { rememberSettingsTab } from "../language-boot";
 import { START_TABS, startTab } from "../start-tabs";
 import type { AppState } from "../generated/AppState";
@@ -491,6 +491,23 @@ export default function Settings({ state, catalog = null, settingsTarget = null,
           </p>
         ),
       },
+      {
+        key: "lite",
+        label: t("settings.lite"),
+        help: t("settings.liteHelp"),
+        htmlFor: "lite",
+        control: (
+          <Switch
+            id="lite"
+            checked={saved.animations === false}
+            onChange={(v) => {
+              setLite(v);
+              apply({ animations: !v });
+            }}
+          />
+        ),
+        keep: true,
+      },
       { ...notice("notifyReadyCheck", "notify-ready", t("settings.notifyReady"), t("settings.notifyReadyHelp")), off: !saved.notifications, advanced: true },
       { ...notice("notifyImportDone", "notify-import", t("settings.notifyImportDone"), t("settings.notifyImportDoneHelp")), off: !saved.notifications, advanced: true },
       { ...notice("notifyImportFailed", "notify-failed", t("settings.notifyImportFailed"), t("settings.notifyImportFailedHelp")), off: !saved.notifications, advanced: true },
@@ -501,28 +518,6 @@ export default function Settings({ state, catalog = null, settingsTarget = null,
         htmlFor: "start-tab",
         control: (
           <Select id="start-tab" label={t("settings.startTab")} value={startTab(saved.startTab) ?? "home"} onChange={(v) => apply({ startTab: v })} options={START_TABS.map((s) => ({ value: s.id, label: t(s.labelKey) }))} />
-        ),
-        advanced: true,
-      },
-      {
-        key: "animations",
-        label: t("settings.animations"),
-        help: t("settings.animationsHelp"),
-        htmlFor: "animations",
-        control: (
-          <Select
-            id="animations"
-            label={t("settings.animations")}
-            value={saved.animations === false ? "off" : "system"}
-            onChange={(v) => {
-              setAnimationsEnabled(v === "system");
-              apply({ animations: v === "system" });
-            }}
-            options={[
-              { value: "system", label: t("settings.animationsSystem") },
-              { value: "off", label: t("settings.animationsOff") },
-            ]}
-          />
         ),
         advanced: true,
       },

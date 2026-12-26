@@ -13,12 +13,10 @@ import FirstRun from "./components/first-run/FirstRun";
 import Header from "./components/Header";
 import UpdateBanner from "./components/UpdateBanner";
 import type { OpenMatch } from "./components/match/match-data";
-import { MotionConfig } from "motion/react";
 import AccountCard from "./components/nav/AccountCard";
 import Nav from "./scene/Nav";
 import Scene from "./scene/Scene";
 import { setScene } from "./scene/store";
-import { useStill } from "./scene/still";
 import StatusButton from "./components/status/StatusButton";
 import { addRecent, sameId } from "./components/search/recent";
 import TopBar from "./components/search/TopBar";
@@ -372,7 +370,6 @@ function Shell({ initialTab, activity }: { initialTab: Tab; activity: Activity }
     onTab("profile");
     setFriend(id);
   };
-  const still = useStill();
   // Les écrans sans image à eux gardent la dernière, presque effacée.
   const staged = tab === "home" || tab === "selection" || tab === "tierlist" || tab === "history" || tab === "champion" || tab === "live" || tab === "recap" || tab === "studio" || (tab === "profile" && friend !== null);
   useEffect(() => {
@@ -382,7 +379,6 @@ function Shell({ initialTab, activity }: { initialTab: Tab; activity: Activity }
   return (
     <AccountsContext.Provider value={accounts}>
     <FiltersProvider resetKey={`${switches}:${friend && !(player.me && sameId(player.me.riotId, friend)) ? `${friend.gameName}#${friend.tagLine}`.toLowerCase() : ""}`}>
-    <MotionConfig reducedMotion={still ? "always" : "user"}>
     <div className="app">
       <Scene />
       {/* La sélection dit elle-même, dans le bloc concerné, ce qui tarde. */}
@@ -447,7 +443,6 @@ function Shell({ initialTab, activity }: { initialTab: Tab; activity: Activity }
         <FirstRun state={state} catalog={catalog} />
       </div>
     </div>
-    </MotionConfig>
     </FiltersProvider>
     </AccountsContext.Provider>
   );
