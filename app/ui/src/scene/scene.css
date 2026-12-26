@@ -63,7 +63,7 @@
   --r-l: 10px;
   --ui: "Mona Sans Variable", system-ui, sans-serif;
 }
-:root[data-motion="full"] { transition: --hue 1.1s var(--out), --chr 1.1s var(--out); }
+/* La teinte change d'un coup : l'animer faisait recalculer et repeindre toute la fenêtre à chaque image. */
 
 /* Le zéro à chasse fixe de Mona Sans est barré : on garde le zéro ordinaire partout. */
 body { font-size: 14px; font-feature-settings: "tnum" 0; }
@@ -75,8 +75,8 @@ body { font-size: 14px; font-feature-settings: "tnum" 0; }
 .scene { position: absolute; inset: 0; z-index: -1; overflow: hidden; background: var(--k-bg); pointer-events: none; }
 .scene img { position: absolute; top: 0; right: 0; height: 100%; object-fit: cover; opacity: 0; }
 .scene img.on { opacity: 1; }
-:root[data-motion="full"] .scene img { scale: 1.035; transform-origin: 60% 30%; transition: opacity 0.6s ease-out, scale 1.4s var(--out); }
-:root[data-motion="full"] .scene img.on { scale: 1; }
+/* Fondu seul : zoomer une image masquée de la taille de la fenêtre saccade. */
+:root[data-motion="full"] .scene img { transition: opacity 0.35s ease-out; }
 .scene::after { content: ""; position: absolute; inset: 0; }
 .scene::after { z-index: 2; }
 .scene.wide img { width: 80%; object-position: 50% 22%; -webkit-mask-image: linear-gradient(90deg, transparent, #000 46%); mask-image: linear-gradient(90deg, transparent, #000 46%); }
