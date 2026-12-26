@@ -43,7 +43,6 @@ pub use devices::{Device, MAX_PENDING};
 pub use forget::ForgetReport;
 pub use ladder::{LadderGames, LadderName, LadderRow};
 pub use matchups_rows::{CounterCount, DuelCount};
-pub use modes::{ModeChoiceRow, ModePickRow};
 pub use otp::ApexCount;
 pub use pairs_rows::{DayCount, PairCount};
 pub use pros::{ProAccount, ProGameRow, ProState};

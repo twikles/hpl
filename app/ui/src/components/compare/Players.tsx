@@ -199,7 +199,6 @@ function Result({ a, b, catalog }: { a: PlayerProfile; b: PlayerProfile; catalog
             { value: "all", label: t("compare.queue.all") },
             { value: "420", label: t("compare.queue.solo") },
             { value: "440", label: t("compare.queue.flex") },
-            { value: "450", label: "ARAM" },
           ]}
         />
         {loading && (

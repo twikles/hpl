@@ -1,4 +1,4 @@
-//! Sommes du Data Studio (`studio_sums`) : une ligne par mesure, patch, voie,
+//! Sommes des Chiffres (`studio_sums`) : une ligne par mesure, patch, voie,
 //! rang et champion, et la date de la plus ancienne partie comptée. Aucun
 //! joueur, aucune ligne par partie.
 

@@ -14,7 +14,6 @@ pub mod ladder;
 pub mod live;
 pub mod matchups;
 pub mod mem;
-pub mod modes;
 pub mod ops;
 pub mod otp;
 pub mod patch_diff;

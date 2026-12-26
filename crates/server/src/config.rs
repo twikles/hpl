@@ -71,9 +71,6 @@ pub struct Config {
     pub season_max_players: u32,
     /// Games kept per followed player, newest first (`SEASON_MAX_MATCHES`).
     pub season_max_games: u32,
-    /// Part of the crawler's Riot calls spent on ARAM and Flex
-    /// (`MODES_SHARE_PERCENT`, 0 = off, 20 at most).
-    pub modes_share_percent: u32,
     /// Where the databases are backed up (`BACKUP_DIR`, default `backups`
     /// beside `DB_PATH`).
     pub backup_dir: String,
@@ -116,7 +113,6 @@ impl std::fmt::Debug for Config {
             .field("season_next_s", &self.season_next_s)
             .field("season_max_players", &self.season_max_players)
             .field("season_max_games", &self.season_max_games)
-            .field("modes_share_percent", &self.modes_share_percent)
             .field("backup_dir", &self.backup_dir)
             .field("backup_keep", &self.backup_keep)
             .field("device_gate", &self.device_gate)
@@ -346,10 +342,6 @@ impl Config {
                 0 => return Err(ConfigError::Invalid("SEASON_MAX_MATCHES")),
                 n => n,
             },
-            modes_share_percent: match number(env, "MODES_SHARE_PERCENT", 10u32)? {
-                n if n > 20 => return Err(ConfigError::Invalid("MODES_SHARE_PERCENT")),
-                n => n,
-            },
         })
     }
 
@@ -469,23 +461,6 @@ mod tests {
         }
         let e = base(&[("SEASON_MAX_MATCHES", "0")]).unwrap_err();
         assert!(matches!(e, ConfigError::Invalid("SEASON_MAX_MATCHES")));
-    }
-
-    #[test]
-    fn modes_share_is_ten_percent_by_default_and_capped_at_twenty() {
-        let base = |v: &str| {
-            Config::from_env_map(&env(&[("RIOT_API_KEY", "k"), ("MODES_SHARE_PERCENT", v)]))
-        };
-        assert_eq!(base("").unwrap().modes_share_percent, 10);
-        assert_eq!(base("0").unwrap().modes_share_percent, 0);
-        assert_eq!(base("20").unwrap().modes_share_percent, 20);
-        for bad in ["21", "-1", "x"] {
-            let e = base(bad).unwrap_err();
-            assert!(
-                matches!(e, ConfigError::Invalid("MODES_SHARE_PERCENT")),
-                "{bad}"
-            );
-        }
     }
 
     #[test]

@@ -7,7 +7,7 @@ Chaque partie garde le rang du joueur exploré dont elle vient (approximation : 
 ### Profils et historique
 
 - `GET /v1/profile/{nom}/{tag}` : compte (account-v1), niveau et icône (summoner-v4), rangs solo/duo et flexible (league-v4), champions les plus joués et winrate sur les 20 dernières parties. Riot ID inconnu : 404 `{"error":"not_found","message":"Joueur introuvable : Nom#TAG"}`.
-- `GET /v1/history/{puuid}?start=0&count=10` : parties récentes, toutes files, avec les dix joueurs (10 par défaut, `count` 20 max). Seules les parties lues pour un profil ou un historique sont gardées en base sous forme compacte (le crawler n'en stocke aucune), 30 jours, purgées par lots. `expect={gameId}` (facultatif, récap de fin de partie) : si la page en cache n'a pas cette partie et date de plus de 20 s, elle est redemandée à Riot.
+- `GET /v1/history/{puuid}?start=0&count=10` : parties récentes, toutes files, avec les dix joueurs (10 par défaut, `count` 20 max). Seules les parties lues pour un profil ou un historique sont gardées en base sous forme compacte (le crawler n'en stocke aucune), 365 jours à partir de la date de la partie (`SUMMARY_KEEP_DAYS`), purgées par lots. `expect={gameId}` (facultatif, récap de fin de partie) : si la page en cache n'a pas cette partie et date de plus de 20 s, elle est redemandée à Riot.
 - `GET /v1/lp/{puuid}` : courbe de LP solo/duo. Un relevé est pris à chaque profil consulté (sauf s'il est identique au précédent de moins de 10 min) et toutes les 30 min pour les joueurs consultés dans les 7 derniers jours (seulement s'il a changé).
 
 ### Moyennes d'un champion
@@ -44,17 +44,6 @@ Stats par champion et par rôle sur **toute la saison**, pour les joueurs qui le
 
 **Côté appli.** Le hook `useSeasonStats(puuid, queues)` (`app/ui/src/components/season/useSeasonStats.ts`) demande l'import, puis relit toutes les 10 s tant qu'il avance (abandon après 5 échecs de suite ou 10 min sans progression). Il rend `{ stats, error }` ; `stats.import` porte la progression (`imported / total`). Le total est provisoire tant que `state` vaut `listing`. Un serveur plus ancien répond par une erreur, affichée dans `error`. Changer de file ne refait que la lecture. Le tableau de bord l'utilise pour le compte actif ; les autres comptes liés sont demandés une fois par lancement (`linked-seasons.ts`), et retirer un compte envoie le `DELETE`.
 
-### ARAM et Flex
-
-- `GET /v1/modes/{aram|flex}/tierlist?role=` : pour le patch courant, parties collectées (`matches`, `sinceMs`) et, par champion, parties, victoires, présence et pentakills. Les champions sous `MIN_GAMES` parties sont omis. `role` ne compte qu'en Flex.
-- `GET /v1/modes/{aram|flex}/champion/{championId}?role=` : les mêmes chiffres pour un champion (`lowData` sous `MIN_GAMES`), puis objets finaux, keystones et sorts d'invocateur d'au moins 30 parties. Les chronologies ne sont pas lues : il n'y a pas d'ordre d'achat.
-
-Une file sans données répond vide, jamais avec des chiffres solo. Files collectées : 450 (ARAM) et 440 (Flex) seulement, ni Arena ni ARAM à augments ; remakes et parties de moins de 5 min exclus. L'échantillon vient des joueurs que le crawler suit (la moitié des joueurs explorés sont Diamant ou plus) : ce n'est pas un tirage au hasard, et il n'y a pas de filtre de rang.
-
-**Coût.** `MODES_SHARE_PERCENT` (défaut `10`, `0` = arrêt, `20` au plus) est la part des appels du crawler donnée à ces deux files, prise sur le solo : sur toute fenêtre de 2 min, au plus cette part des appels réellement faits par le crawler, et au plus 7 appels à 10 % avec `RATE_LIMITS=20:1,100:120` (environ 5 000 par jour). Deux passages ARAM pour un Flex, sur le joueur que le crawl solo vient de lire : une liste (20 parties au plus), puis un appel par partie inconnue ; les parties pas encore lues sont gardées pour les passages suivants, avant toute nouvelle liste. Une partie en erreur serveur ou en délai dépassé n'est pas écartée. À 1 % avec ces limites, aucun appel n'est possible : le serveur le signale au démarrage. `/v1/meta` (porteurs d'une clé seulement) donne dans `modes` la part et les appels par file depuis le démarrage.
-
-**Délai estimé** (calcul au mieux, non mesuré : les joueurs du crawl solo jouent peu en Flex, et un import de saison réduit les appels du crawler) pour 100 parties par champion sur un patch, réglages par défaut et crawler actif en continu : environ 2 jours en ARAM ; en Flex, environ 4 jours pour les champions courants, tous rôles confondus, et bien plus par rôle ou pour les champions rares.
-
 ### Signalements des applications
 `POST /v1/reports` (même clé que le reste) reçoit « Signaler un problème » et les erreurs
 remontées par les applications. Un fichier JSON par signalement dans `reports/` à côté de la base
@@ -66,7 +55,7 @@ le serveur. Bornes : 64 Kio par envoi, 30 par heure, 200 fichiers, 8 Mio, 30 jou
 
 - Parties solo/duo : les agrégats et les builds par partie, pour les patchs gardés (`KEEP_PATCHES`).
 - `apex_games` : pour les parties de joueurs Maître et au-dessus, le **puuid** du joueur avec champion, rôle, résultat et KDA. Effacé à l'oubli d'un joueur (`forget`), par `purge-all` et avec les patchs purgés.
-- ARAM et Flex (`mode_matches`, `mode_picks`, `mode_choices`) : identifiants de parties et totaux par champion, sans aucun puuid. Effacés avec les patchs purgés et par `purge-all`.
+- Anciens chiffres ARAM et Flex (`mode_matches`, `mode_picks`, `mode_choices`), sans aucun puuid : plus rien n'y est ajouté depuis la 1.13.0. Ce qui reste part avec les patchs purgés et par `purge-all`.
 - Profils, historiques, LP et saisons des joueurs consultés : voir les sections ci-dessus.
 
 ### Cache et quota Riot

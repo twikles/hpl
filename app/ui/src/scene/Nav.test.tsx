@@ -32,7 +32,7 @@ describe("barre du haut", () => {
     await userEvent.click(more());
     await within(nav()).findByRole("button", { name: /^Mon profil : / });
     const menu = [...nav().querySelectorAll(".kn-menu button")].map((b) => b.textContent);
-    expect(menu).toEqual(["Mon profil", "Mon Lens", "Classements", "Comparateur", "En cours", "Récap"]);
+    expect(menu).toEqual(["Mon profil", "Mes progrès", "Classements", "Comparateur", "En cours", "Récap"]);
     expect(menu).not.toContain("Champion");
     expect(within(nav()).getAllByRole("group").map((g) => g.querySelectorAll("button").length)).toEqual([2, 2, 2]);
     expect(within(nav()).getByRole("group", { name: "Statistiques" })).toHaveTextContent("Classements");
@@ -71,7 +71,7 @@ describe("barre du haut", () => {
     await userEvent.keyboard("{ArrowUp}");
     expect(press("Récap")).toHaveFocus();
     await userEvent.keyboard("{ArrowDown}{ArrowDown}");
-    expect(press("Mon Lens")).toHaveFocus();
+    expect(press("Mes progrès")).toHaveFocus();
     await userEvent.keyboard("{Escape}");
     expect(more()).toHaveAttribute("aria-expanded", "false");
     expect(more()).toHaveFocus();

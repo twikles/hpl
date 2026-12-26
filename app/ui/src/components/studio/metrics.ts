@@ -1,4 +1,4 @@
-// Registre du Data Studio : une mesure à l'écran = une ligne ici.
+// Registre des Chiffres : une mesure à l'écran = une ligne ici.
 import type { StudioMetric } from "../../generated/StudioMetric";
 import type { TKey } from "../../i18n";
 

@@ -159,7 +159,7 @@ impl Repo {
         self.insert_match_with_studio(match_id, patch, tier, game_creation, builds, banned, &none)
     }
 
-    /// [`Repo::insert_match`] that also adds the game to the Data Studio sums.
+    /// [`Repo::insert_match`] that also adds the game to the Chiffres page sums.
     #[allow(clippy::too_many_arguments)]
     pub fn insert_match_with_studio(
         &self,
@@ -183,7 +183,7 @@ impl Repo {
         )
     }
 
-    /// [`Repo::insert_match`] with what only the crawler has: the Data Studio
+    /// [`Repo::insert_match`] with what only the crawler has: the Chiffres page
     /// figures and the players of the game (kept for those of the apex
     /// ladder). Both are written in the same transaction, and only the first
     /// time the match is stored.

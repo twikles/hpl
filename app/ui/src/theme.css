@@ -1780,7 +1780,7 @@ button.pch-name:hover { color: var(--acc); }
 .lens { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
 .lens button:disabled { opacity: .45; cursor: default; }
 
-/* Data Studio : sommaire à gauche, un seul tableau, un seul défilement (celui de la page). */
+/* Chiffres : sommaire à gauche, un seul tableau, un seul défilement (celui de la page). */
 
 /* Meilleurs joueurs : onglet OTP et page champion. */
 .apex-note { margin: 0; color: var(--text2); font-size: 12px; }
@@ -1795,7 +1795,6 @@ button.pch-name:hover { color: var(--acc); }
 .apex-champ { display: inline-flex; align-items: center; gap: 6px; }
 .apex-champ img { border-radius: 5px; }
 
-/* ARAM et Flex : tier list et page champion. */
 .tierlist > :is(.apex-note, .apex-box) + :is(.apex-note, .apex-box) { margin-top: 8px; }
 .apex-table th[aria-sort] { color: var(--text); }
 .apex-table button.apex-champ { padding: 0; border: 0; background: none; color: inherit; font: inherit; }
@@ -1868,7 +1867,7 @@ button.pch-name:hover { color: var(--acc); }
 .fr-foot { display: flex; justify-content: flex-end; gap: 8px; }
 .fr-foot .fr-skip { margin-right: auto; }
 .fr-body .st-below { align-items: stretch; }
-/* Data Studio : pages d'ensemble. */
+/* Chiffres : pages d'ensemble. */
 /* Fiche champion, tous mes comptes, écart à la moyenne. */
 .gd-vs { display: flex; align-items: center; justify-content: flex-end; gap: 10px; }
 .gd-vs button[aria-pressed="true"] { color: var(--tab-on-text); background: var(--tab-on); }

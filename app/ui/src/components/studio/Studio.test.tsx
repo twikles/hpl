@@ -26,14 +26,14 @@ async function open(bridge: FakeBridge) {
     </BridgeContext.Provider>,
   );
   await userEvent.click((await screen.findAllByRole("button", { name: new RegExp(names[103]!) }))[0]!);
-  await userEvent.click(await screen.findByRole("button", { name: "Data Studio" }));
+  await userEvent.click(await screen.findByRole("button", { name: "Chiffres" }));
   return screen.findByRole("navigation", { name: "Mesures" });
 }
 const metric = async (name: string) => userEvent.click(within(screen.getByRole("navigation", { name: "Mesures" })).getByRole("button", { name }));
 const rows = () => within(screen.getByRole("table")).getAllByRole("row").slice(1);
 const first = () => rows().map((r) => within(r).getByRole("rowheader").textContent);
 
-describe("Data Studio : registre", () => {
+describe("Chiffres : registre", () => {
   it("chaque mesure du serveur y est une fois, avec sa phrase, dans une rubrique du sommaire", () => {
     // `tsc` refuse cette table s'il manque une mesure ou s'il y en a une de trop.
     const all: Record<StudioMetric, true> = {
@@ -49,7 +49,7 @@ describe("Data Studio : registre", () => {
   });
 });
 
-describe("Data Studio : tableau", () => {
+describe("Chiffres : tableau", () => {
   it("place, champion, valeur et parties ; sous le minimum, la ligne est masquée et c'est écrit", async () => {
     const bridge = mk();
     await open(bridge);
@@ -136,7 +136,7 @@ describe("Data Studio : tableau", () => {
   });
 });
 
-describe("Data Studio : états", () => {
+describe("Chiffres : états", () => {
   it("une réponse tardive d'une autre mesure est ignorée", async () => {
     const bridge = mk();
     let late = (_: StudioResponse) => {};
@@ -218,7 +218,7 @@ describe("Data Studio : états", () => {
   });
 });
 
-describe("Data Studio : côtés et période", () => {
+describe("Chiffres : côtés et période", () => {
   it("montre les côtés bleu et rouge en colonnes et permet de choisir le patch", async () => {
     const bridge = fakeBridge(sampleState({ lcu: "connected", phase: "idle", selection: null, stats: null }));
     bridge.getStudio.mockImplementation((metric, by) => {
@@ -238,7 +238,7 @@ describe("Data Studio : côtés et période", () => {
   });
 });
 
-describe("Data Studio : vue d'ensemble", () => {
+describe("Chiffres : vue d'ensemble", () => {
   const hours = Array.from({ length: 24 }, (_, h) => (h === 14 ? 30 : h === 3 ? 10 : 0));
   const overview = {
     patch: "26.10", patches: ["26.10"], matches: 40,

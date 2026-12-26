@@ -189,8 +189,6 @@ impl MetaClient {
                     ["v1", "studio" | "otps"]
                         | ["v1", "studio", "overview"]
                         | ["v1", "champion", _, "players"]
-                        | ["v1", "modes", _, "tierlist"]
-                        | ["v1", "modes", _, "champion", _]
                         | ["v1", "live", _, "loading"]
                         | ["v1", "damage-mix"]
                         | ["v1", "pros"]
@@ -546,7 +544,7 @@ impl MetaClient {
             .await
     }
 
-    /// A Data Studio metric (`GET /v1/studio`); `NotFound` on an older server.
+    /// A Chiffres page metric (`GET /v1/studio`); `NotFound` on an older server.
     pub async fn studio(
         &self,
         metric: &str,
@@ -575,7 +573,7 @@ impl MetaClient {
         .await
     }
 
-    /// The Data Studio's overview of a patch (`GET /v1/studio/overview`);
+    /// The Chiffres overview of a patch (`GET /v1/studio/overview`);
     /// `NotFound` on an older server.
     pub async fn studio_overview(
         &self,

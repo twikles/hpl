@@ -40,7 +40,6 @@ export const QUEUE_LABEL: Record<QueueKey, TKey> = {
   all: "dash.queue.all",
   solo: "dash.queue.solo",
   flex: "dash.queue.flex",
-  aram: "filters.aram",
   normal: "queue.normal",
 };
 const NO_ACCOUNTS: readonly LinkedAccount[] = [];

@@ -101,7 +101,7 @@ describe("pendant la nouvelle demande, pas le « vide » de l'ancienne", () => {
     bridge.getStudio.mockResolvedValue(sampleStudio({ rows: [] }));
     await open(bridge, /Tier list/);
     await userEvent.click((await screen.findAllByRole("button", { name: /Ahri/ }))[0]!);
-    await userEvent.click(await screen.findByRole("button", { name: "Data Studio" }));
+    await userEvent.click(await screen.findByRole("button", { name: "Chiffres" }));
     await screen.findByText(t("studio.pending"));
     bridge.getStudio.mockImplementation(never);
     await userEvent.click(within(screen.getByRole("group", { name: t("tierlist.roles") })).getByRole("button", { name: "Jungle" }));

@@ -1,4 +1,4 @@
-//! Data Studio : des sommes par patch, voie, rang et champion, jamais par
+//! Chiffres (route `/v1/studio`) : des sommes par patch, voie, rang et champion, jamais par
 //! joueur ni par partie.
 
 use serde::{Deserialize, Serialize};
@@ -6,7 +6,7 @@ use ts_rs::TS;
 
 use crate::{Bracket, Role, Tier};
 
-/// Une mesure du Data Studio. Le nom en requête est [`StudioMetric::as_str`].
+/// Une mesure des Chiffres. Le nom en requête est [`StudioMetric::as_str`].
 #[derive(Serialize, Deserialize, Clone, Copy, Debug, PartialEq, Eq, TS)]
 #[serde(rename_all = "snake_case")]
 #[ts(export, export_to = "../../../app/ui/src/generated/")]

@@ -1,13 +1,12 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 
 /** Files proposées par la barre de filtres ; « Normale » regroupe les identifiants 400 et 430. */
-export const QUEUE_KEYS = ["all", "solo", "flex", "aram", "normal"] as const;
+export const QUEUE_KEYS = ["all", "solo", "flex", "normal"] as const;
 export type QueueKey = (typeof QUEUE_KEYS)[number];
 export const QUEUE_IDS: Record<QueueKey, readonly number[] | null> = {
   all: null,
   solo: [420],
   flex: [440],
-  aram: [450],
   normal: [400, 430],
 };
 export type ResultFilter = "all" | "win" | "loss";

@@ -1,4 +1,4 @@
-/* ==== Outils : comparateur, duels, Data Studio, classements ==== */
+/* ==== Outils : comparateur, duels, Chiffres, classements ==== */
 
 /* ---- Un état vide : une phrase et une action, posées sur le fond ---- */
 .app .page .page-empty { max-width: none; min-height: min(42vh, 380px); border: 0; background: none; color: var(--k-text2); font-size: 16px; text-align: center; }
@@ -128,7 +128,7 @@
 .cmp-player img { display: block; width: 38px; height: 38px; border-radius: 8px; }
 .cmp-more { align-self: center; }
 
-/* ---- Data Studio, dans la fiche champion ---- */
+/* ---- Chiffres, dans la fiche champion ---- */
 .studio { display: grid; justify-items: start; gap: 18px; }
 .studio > :not(.pills) { width: 100%; }
 .studio-layout { display: grid; grid-template-columns: 210px minmax(0, 1fr); align-items: start; gap: 34px; }

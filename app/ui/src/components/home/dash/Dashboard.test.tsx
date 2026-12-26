@@ -87,7 +87,7 @@ describe("tableau de bord", () => {
     const calls = b.getHistory.mock.calls.length;
     await userEvent.click(screen.getByRole("button", { name: "Flex" }));
     expect(screen.getByRole("region", { name: "Flex" })).toHaveTextContent("Platine I");
-    await userEvent.click(screen.getByRole("button", { name: "ARAM" }));
+    expect(screen.queryByRole("button", { name: "ARAM" })).toBeNull();
     await userEvent.click(screen.getByRole("button", { name: "Normale" }));
     await userEvent.click(screen.getByRole("button", { name: "Solo" }));
     expect(b.getHistory.mock.calls.length).toBe(calls);

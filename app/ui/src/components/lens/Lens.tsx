@@ -29,8 +29,6 @@ const SECTIONS: readonly { id: string; title: TKey; metrics: readonly MetricId[]
 ];
 const OVERVIEW: readonly MetricId[] = ["winRate", "score", "kda", "kp"];
 const ALL_METRICS: readonly MetricId[] = [...OVERVIEW, ...SECTIONS.flatMap((s) => s.metrics)];
-// L'ARAM n'a pas de poste : Lens ne le propose pas.
-const QUEUES = QUEUE_KEYS.filter((q) => q !== "aram");
 
 const format = (digits: number) => numberFormat({ minimumFractionDigits: digits, maximumFractionDigits: digits });
 const one = format(1);
@@ -103,7 +101,7 @@ function Basis({ n, average = null, before }: { n: number; average?: string | nu
   );
 }
 
-export default function Lens({ puuid, own, solo, matches, scores, loading, error, onRetry, hasMore, onMore, catalog, queue: wantedQueue, onQueue, role, onRole }: Props) {
+export default function Lens({ puuid, own, solo, matches, scores, loading, error, onRetry, hasMore, onMore, catalog, queue, onQueue, role, onRole }: Props) {
   const bridge = useBridge();
   const [wanted, setMode] = useState<"evolution" | "rank">("evolution");
   const [period, setPeriod] = useState<number>(10);
@@ -111,7 +109,6 @@ export default function Lens({ puuid, own, solo, matches, scores, loading, error
   const [averages, setAverages] = useState<Averages | null>(null);
   const [attempt, setAttempt] = useState(0);
 
-  const queue = wantedQueue === "aram" ? "all" : wantedQueue;
   const ids = QUEUE_IDS[queue];
   // Solo contre solo : la comparaison au rang n'a pas de sens sur une autre file.
   const rankAllowed = ids === null || ids.includes(SOLO);
@@ -250,7 +247,7 @@ export default function Lens({ puuid, own, solo, matches, scores, loading, error
           ))}
         </div>
         <div className="dpills" role="group" aria-label={t("history.filter.queue")}>
-          {QUEUES.map((q) => (
+          {QUEUE_KEYS.map((q) => (
             <button key={q} type="button" aria-pressed={queue === q} onClick={() => onQueue(q)}>
               {t(QUEUE_LABEL[q])}
             </button>

@@ -7,7 +7,6 @@ mod guard;
 mod ladder;
 mod live;
 mod meta;
-mod modes;
 mod open;
 mod player;
 mod pros;
@@ -185,7 +184,6 @@ fn routes() -> Router<AppDeps> {
     Router::new()
         .merge(stats::routes())
         .merge(meta::routes())
-        .merge(modes::routes())
         .merge(champion::routes())
         .merge(devices::routes())
         .merge(ladder::routes())

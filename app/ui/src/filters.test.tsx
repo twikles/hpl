@@ -34,19 +34,19 @@ describe("barre de filtres", () => {
     expect(screen.getByLabelText("File")).toHaveAttribute("data-value", "flex");
   });
 
-  it("valeur mémorisée inconnue : défaut", () => {
-    localStorage.setItem("hpl.filters", "n'importe quoi");
+  it.each(["n'importe quoi", "aram"])("valeur mémorisée inconnue ou retirée (%s) : défaut", (kept) => {
+    localStorage.setItem("hpl.filters", kept);
     render(view(0));
     expect(screen.getByLabelText("File")).toHaveAttribute("data-value", "all");
   });
 
   it("un changement de compte vide champion et résultat mais garde la file", async () => {
     const { rerender } = render(view(0));
-    choose(screen.getByLabelText("File"), "aram");
+    choose(screen.getByLabelText("File"), "flex");
     choose(screen.getByLabelText("Champion"), "Ahri");
     rerender(view(1));
     expect(screen.getByLabelText("Champion")).toHaveAttribute("data-value", "");
-    expect(screen.getByLabelText("File")).toHaveAttribute("data-value", "aram");
+    expect(screen.getByLabelText("File")).toHaveAttribute("data-value", "flex");
   });
 
   it("Normale = 400 et 430", () => {

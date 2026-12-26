@@ -1,4 +1,4 @@
-//! Data Studio : ce qu'une partie apporte aux sommes (`db/studio.rs`), lu dans
+//! Chiffres (route `/v1/studio`) : ce qu'une partie apporte aux sommes (`db/studio.rs`), lu dans
 //! la partie et la chronologie que le crawler a déjà. Une donnée absente
 //! n'apporte rien : jamais 0.
 //!

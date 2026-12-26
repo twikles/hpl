@@ -136,11 +136,11 @@ describe("quoi de neuf", () => {
   });
 
   it.each([
-    ["1.10.0", ["Ton bilan et ta note contre ton adversaire", "Rangs remis à zéro : « Auto » garde ton palier", "Les nouveautés à chaque mise à jour"]],
-    ["1.11.0", ["Ton bilan et ta note contre ton adversaire", "Rangs remis à zéro : « Auto » garde ton palier"]],
-  ])("de %s à 1.12.0 : ce qui a changé depuis, en trois lignes au plus", async (from, lines) => {
+    ["1.11.0", ["Nouveaux noms : « Progrès » et « Chiffres »", "Ton bilan et ta note contre ton adversaire", "Rangs remis à zéro : « Auto » garde ton palier"]],
+    ["1.12.0", ["Nouveaux noms : « Progrès » et « Chiffres »"]],
+  ])("de %s à 1.13.0 : ce qui a changé depuis, en trois lignes au plus", async (from, lines) => {
     localStorage.setItem(SEEN, from);
-    setup({}, idle(), "1.12.0");
+    setup({}, idle(), "1.13.0");
     const box = await news();
     expect(within(box).getAllByRole("listitem").map((li) => li.textContent)).toEqual(lines);
   });

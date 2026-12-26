@@ -44,7 +44,7 @@ pub async fn get_home(
     core.meta.home(tier.as_deref(), max.as_deref()).await
 }
 
-/// Une mesure du Data Studio, par champion ou par rang ; `NotFound` sur un
+/// Une mesure des Chiffres, par champion ou par rang ; `NotFound` sur un
 /// serveur antérieur.
 #[tauri::command]
 pub async fn get_studio(
@@ -68,7 +68,7 @@ pub async fn get_studio(
         .await
 }
 
-/// Les pages d'ensemble du Data Studio ; `NotFound` sur un serveur antérieur.
+/// Les pages d'ensemble des Chiffres ; `NotFound` sur un serveur antérieur.
 #[tauri::command]
 pub async fn get_studio_overview(
     core: State<'_, Core>,

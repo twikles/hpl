@@ -482,7 +482,7 @@ fn v13_match_souls(conn: &Connection) -> Result<()> {
     Ok(())
 }
 
-/// Data Studio sums (see `db/studio.rs`), filled from the stored builds for the
+/// Chiffres sums (see `db/studio.rs`), filled from the stored builds for the
 /// figures they hold. Only adds tables: older binaries ignore them.
 fn v14_studio(conn: &Connection) -> Result<()> {
     conn.execute_batch(
@@ -579,7 +579,7 @@ fn v17_pros(conn: &Connection) -> Result<()> {
     Ok(())
 }
 
-/// Side split of the Data Studio sums. `sided_*` counts the games added since
+/// Side split of the Chiffres page sums. `sided_*` counts the games added since
 /// the columns exist (earlier ones have no side kept), `blue_*` those of the
 /// blue side. Columns with a default: a v17 binary still writes and reads.
 fn v18_studio_sides(conn: &Connection) -> Result<()> {
