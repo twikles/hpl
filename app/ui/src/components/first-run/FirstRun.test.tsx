@@ -136,11 +136,11 @@ describe("quoi de neuf", () => {
   });
 
   it.each([
-    ["1.11.0", ["Note de partie : selon ton poste", "4e et 5e objets : selon ton core", "Pourcentages corrigés : builds, duels, duos"]],
-    ["1.15.0", ["Note de partie : selon ton poste"]],
-  ])("de %s à 1.16.0 : ce qui a changé depuis, en trois lignes au plus", async (from, lines) => {
+    ["1.11.0", ["Sécurité renforcée", "Note de partie : selon ton poste", "4e et 5e objets : selon ton core"]],
+    ["1.16.0", ["Sécurité renforcée"]],
+  ])("de %s à 1.17.0 : ce qui a changé depuis, en trois lignes au plus", async (from, lines) => {
     localStorage.setItem(SEEN, from);
-    setup({}, idle(), "1.16.0");
+    setup({}, idle(), "1.17.0");
     const box = await news();
     expect(within(box).getAllByRole("listitem").map((li) => li.textContent)).toEqual(lines);
   });
