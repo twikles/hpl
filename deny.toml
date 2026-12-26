@@ -1,0 +1,14 @@
+# Contrôle des dépendances Rust (.github/workflows/dependances.yml) :
+#   cargo deny check advisories sources
+[graph]
+# L'application est pour Windows, le serveur pour Linux.
+targets = ["x86_64-pc-windows-msvc", "x86_64-unknown-linux-gnu"]
+
+[advisories]
+# Un paquet indirect abandonné n'est pas une faille : seuls les nôtres comptent.
+unmaintained = "workspace"
+yanked = "deny"
+
+[sources]
+unknown-registry = "deny"
+unknown-git = "deny"

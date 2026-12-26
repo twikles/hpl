@@ -4,7 +4,7 @@ members = ["crates/shared", "crates/server", "crates/lcu", "crates/record", "app
 
 [workspace.package]
 edition = "2021"
-version = "1.16.0"
+version = "1.17.0"
 
 [workspace.dependencies]
 serde = { version = "1", features = ["derive"] }
@@ -17,7 +17,7 @@ tracing-subscriber = { version = "0.3", features = ["env-filter"] }
 tracing-appender = "0.2"
 reqwest = { version = "0.12", default-features = false, features = ["rustls-tls", "json"] }
 wiremock = "0.6"
-rusqlite = { version = "0.37", features = ["bundled", "backup"] }
+rusqlite = { version = "0.41", features = ["bundled", "backup", "fallible_uint"] }
 tokio-util = "0.7"
 axum = { version = "0.8", features = ["ws"] }
 tower-http = { version = "0.6", default-features = false, features = ["compression-br", "compression-gzip"] }

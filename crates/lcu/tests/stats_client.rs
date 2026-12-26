@@ -330,6 +330,14 @@ fn server_url_normalization() {
         "http://localhost:8787"
     );
     assert_eq!(normalize_server_url("   "), "");
+    // Over the Internet, the key travels encrypted unless told otherwise.
+    assert_eq!(
+        normalize_server_url("hpl.example.org/api"),
+        "https://hpl.example.org/api"
+    );
+    for local in ["nas", "nas.local", "192.168.1.20", "hpl.example.org:8787"] {
+        assert_eq!(normalize_server_url(local), format!("http://{local}"));
+    }
 }
 
 #[tokio::test]

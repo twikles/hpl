@@ -21,7 +21,7 @@ Stats par champion et par rôle sur **toute la saison**, pour les joueurs qui le
 
 - `POST /v1/season/{puuid}/import` : demande l'import (ou le rafraîchit) et renvoie la progression : `state` (`listing`, `importing`, `complete`, `not_requested`, `full` = plus de place, `disabled`), `seasonStart`, `total`, `imported`, `pending`, `unavailable`, `truncated`, `syncedAt`.
 - `GET /v1/season/{puuid}/import` : la même progression, sans rien demander.
-- `DELETE /v1/season/{puuid}/import` : ne plus suivre ce joueur ; ses lignes sont effacées et la place libérée.
+- `DELETE /v1/season/{puuid}/import` : ne plus suivre ce joueur : plus aucun appel Riot, sa place peut être reprise, et ses lignes sont effacées après 7 jours si personne ne le redemande (une même saison peut servir à plusieurs personnes).
 - `GET /v1/season/{puuid}?queue=420` : bilan des parties déjà importées (annulées exclues) : parties, victoires, défaites, KDA, champions, rôles, et la progression dans `import`. Sans `queue`, seules les files de la Faille comptent (400, 420, 430, 440, 490) ; `queue` accepte les mêmes files que l'historique, sinon 400. Aucun appel Riot.
 
 **Places.** Seul `POST` garde un joueur suivi : une simple lecture ne prolonge rien. Demandé mais jamais lu, il perd sa place après 1 jour ; sinon après 30 jours sans nouvelle demande. Au plus 40 nouveaux joueurs distincts par heure (`state: "throttled"` au-delà), tous appelants confondus ; redemander un joueur suivi ou déjà compté dans l'heure ne coûte rien ; le compteur repart à zéro au redémarrage.
@@ -87,6 +87,8 @@ Valeurs possibles de `crawler.status` dans `/v1/meta` : `"ok"`, `"auth_error"` (
 
 Les variables (`PLATFORM`, `REGIONAL`, `MIN_GAMES`, `RATE_LIMITS`, `ACCESS_KEYS`, `CRAWLER_ENABLED`, …) sont documentées dans `.env.example`. Si `ACCESS_KEYS` n'est pas vide, les requêtes doivent envoyer l'en-tête `x-hpl-key`.
 
+**Adresse d'écoute.** Par défaut, seule la machine du serveur l'atteint (`127.0.0.1`), relais local compris (Tailscale Funnel vers `http://127.0.0.1:8787`). Pour l'ouvrir au réseau : `HPL_BIND=0.0.0.0` dans `.env` sous Docker, `BIND=0.0.0.0` sans Docker, avec une clé dans `ACCESS_KEYS`.
+
 **Régions.** Le serveur sert la région de `PLATFORM` (EUW) et la Corée : `?region=euw|kr` sur toute route `/v1` (absent = EUW). Riot compte ses limites par région : la Corée a son limiteur, sa collecte et sa base (`hpl-kr.db`), et la base EUW n'est pas migrée. `KR_CRAWLER_ENABLED=false` arrête la collecte coréenne, `KR_ENABLED=false` ne la sert plus (réponse 503 `region_unavailable`). `forget` et `purge-all` agissent sur les deux bases.
 
 **Pro Builds.** `GET /v1/pros` et `GET /v1/pros/builds/{champion}?role=&from=euw|kr&limit=` lisent les parties gardées (30 jours) des comptes listés dans `pros/` (source Leaguepedia, à citer). La collecte fait au plus un appel Riot toutes les 12 s par région (10 sur les 100 appels par 2 minutes de la clé) ; elle suit le crawler (`CRAWLER_ENABLED`) et se coupe par `PRO_BUILDS_ENABLED=false`.
@@ -110,7 +112,7 @@ curl.exe http://localhost:8787/v1/meta
 
 - Pas de `chown` sous Docker Desktop : les dossiers Windows partagés avec un conteneur ne gardent pas les propriétaires Unix, le conteneur (uid 10001) peut écrire dans `data`. Voir le dépannage si ce n'est pas le cas.
 - Utilise bien `curl.exe` : dans Windows PowerShell 5, `curl` tout court est un alias d'`Invoke-WebRequest`.
-- Dans l'application HPL, onglet **Réglages**, mets l'adresse `http://localhost:8787` (valeur par défaut). Depuis un autre PC du réseau, utilise l'adresse IP de ce PC (`ipconfig`), par exemple `http://192.168.1.20:8787` ; le pare-feu Windows peut demander d'autoriser Docker.
+- Dans l'application HPL, onglet **Réglages**, mets l'adresse `http://localhost:8787` (valeur par défaut). Depuis un autre PC du réseau, ajoute `HPL_BIND=0.0.0.0` et une clé `ACCESS_KEYS` dans `.env`, puis utilise l'adresse IP de ce PC (`ipconfig`), par exemple `http://192.168.1.20:8787` ; le pare-feu Windows peut demander d'autoriser Docker.
 - Le serveur redémarre avec Docker Desktop (`restart: unless-stopped`) ; Docker Desktop doit donc être lancé au démarrage de Windows (réglage **Start Docker Desktop when you sign in**).
 - Mises à jour : `git pull` puis `docker compose up -d --build` dans `crates\server`.
 
@@ -166,7 +168,7 @@ Un appareil (empreinte de son secret, nom, dates) : `hpl-server device list`, pu
 | Parties des joueurs Maître et au-dessus (`apex_games`, avec puuid) | patch courant et précédent. |
 | File du crawler (puuid, palier) | 14 jours après que le joueur n'est plus listé. |
 | Classements (`ladder_entries`, `ladder_names`) | remplacés à chaque relecture ; un nom sorti des listes est retiré après environ 7 jours. |
-| Lignes de saison | 180 jours sans demande (1 jour si jamais lues), ou à la nouvelle saison. |
+| Lignes de saison | 180 jours sans demande (1 jour si jamais lues), 7 jours après l'arrêt du suivi si personne ne redemande, ou à la nouvelle saison. |
 | Parties des comptes pro | 30 jours. |
 | Signalements d'application | 30 jours (purge au démarrage puis chaque heure). |
 | Sauvegardes | les 7 dernières quotidiennes (`BACKUP_KEEP`). Une donnée purgée y reste donc jusqu'à 7 jours de plus. |
@@ -183,15 +185,15 @@ Le serveur signale dans ses logs (`alerte : …` puis `terminé : …`) : collec
 
 ## Appareils approuvés
 
-`DEVICE_GATE` limite le serveur aux appareils approuvés, sans rien à saisir : chaque application crée un secret au premier lancement (fichier `device-id` de son dossier) et le joint à ses demandes ; le serveur n'en garde que l'empreinte SHA-256, dont les 12 premiers caractères font le « code » de l'appareil.
+`DEVICE_GATE` limite le serveur aux appareils approuvés, sans rien à saisir : chaque application crée un secret au premier lancement (fichier `device-id` de son dossier) et en joint à ses demandes une version propre à chaque serveur (changer l'adresse ou le port du serveur fait donc de chaque PC un nouvel appareil) ; le serveur n'en garde que l'empreinte SHA-256, dont les 12 premiers caractères font le « code » de l'appareil.
 
 | Valeur | Effet |
 |---|---|
 | `off` (défaut) | Rien n'est enregistré ni refusé. |
 | `observe` | Les appareils sont enregistrés « en attente », rien n'est refusé. |
-| `enforce` | Avec `OPEN_ACCESS=true` : sans clé d'accès, seuls les appareils approuvés passent sur `/v1`. |
+| `enforce` | Seuls les appareils approuvés passent sur `/v1`, avec ou sans clé d'accès. La clé reste exigée si `OPEN_ACCESS=false`. |
 
-`/health` reste public. Une clé d'accès valide (`ACCESS_KEYS`) passe toujours, sauf sur un appareil révoqué. En `enforce`, une application trop ancienne pour se présenter est refusée (`401 device_required`) : elle reste capable de se mettre à jour. Inscriptions : 5 nouvelles par heure et par adresse, 30 par jour, 50 en attente au plus (une attente non revue depuis un jour laisse sa place).
+`/health` reste public. En `enforce`, une clé d'accès ne remplace pas l'approbation : approuver aussi les appareils de ceux qui en ont une avant de l'activer. Avec `off` ou `observe`, révoquer un appareil ne bloque rien : retirer la clé de `ACCESS_KEYS`. En `enforce`, une application trop ancienne pour se présenter est refusée (`401 device_required`) : elle reste capable de se mettre à jour. Inscriptions : 5 nouvelles par heure et par adresse, 30 par jour, 50 en attente au plus (une attente non revue depuis un jour laisse sa place).
 
 **Activer, sans risque de se retrouver dehors** :
 

@@ -446,6 +446,15 @@ impl Repo {
         Ok(lines)
     }
 
+    /// Counts `puuid` as last asked for at `asked_ms`, if it was later.
+    pub fn season_release(&self, puuid: &str, asked_ms: i64) -> Result<()> {
+        self.lock().execute(
+            "UPDATE season_players SET requested_at = MIN(requested_at, ?2) WHERE puuid = ?1",
+            params![puuid, asked_ms],
+        )?;
+        Ok(())
+    }
+
     /// Stops following `puuid` and drops its games.
     pub fn season_remove(&self, puuid: &str) -> Result<()> {
         let mut conn = self.lock();

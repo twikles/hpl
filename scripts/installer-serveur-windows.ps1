@@ -4,7 +4,6 @@
 # Relancer la même commande met le serveur à jour (la clé et les données sont conservées).
 
 $ErrorActionPreference = 'Stop'
-$Branche = 'main'
 $Dossier = Join-Path $HOME 'hpl'
 $Serveur = Join-Path $Dossier 'crates\server'
 # Ne pas rester dans le dossier qu'on va remplacer (Windows refuse de le supprimer).
@@ -12,7 +11,7 @@ Set-Location $HOME
 
 function Etape($texte) { Write-Host "`n==> $texte" -ForegroundColor Magenta }
 # Mode automatique (tâche planifiée de mise à jour nocturne) : aucune question,
-# journal dans hpl-maj-auto.log, et rien à faire si main n'a pas bougé.
+# journal dans hpl-maj-auto.log, et rien à faire sans nouvelle version publiée.
 $Auto = $env:HPL_AUTO -eq '1'
 $Journal = Join-Path $HOME 'hpl-maj-auto.log'
 if ($Auto) { Start-Transcript -Path $Journal -Append | Out-Null }
@@ -22,7 +21,6 @@ function Stop-Avec($texte) {
     Read-Host 'Appuie sur Entrée pour fermer'
 }
 $FichierVersion = Join-Path $Dossier '.version-installee'
-$UrlScript = 'https://raw.githubusercontent.com/twikles/hpl/main/scripts/installer-serveur-windows.ps1'
 
 # 1. Docker Desktop
 Etape 'Vérification de Docker Desktop'
@@ -48,23 +46,27 @@ if ($LASTEXITCODE -ne 0) {
 }
 Write-Host 'Docker est prêt.'
 
-# 2. Code source (archive GitHub, pas besoin de Git)
+# 2. Code source de la dernière version publiée (archive GitHub, pas besoin de Git)
 Etape 'Téléchargement de HPL'
 $derniere = $null
 try {
-    $derniere = (Invoke-RestMethod -UseBasicParsing -Headers @{ 'User-Agent' = 'hpl-installer' } "https://api.github.com/repos/twikles/hpl/commits/$Branche").sha
-} catch { Write-Host 'Version en ligne inconnue, mise à jour quand même.' }
-if ($Auto -and $derniere -and (Test-Path $FichierVersion) -and ((Get-Content -Raw $FichierVersion).Trim() -eq $derniere)) {
-    Write-Host "Serveur déjà à jour ($($derniere.Substring(0,7)))."
+    $derniere = (Invoke-RestMethod -UseBasicParsing -Headers @{ 'User-Agent' = 'hpl-installer' } 'https://api.github.com/repos/twikles/hpl/releases/latest').tag_name
+} catch {}
+if ($derniere -notmatch '^v\d+\.\d+\.\d+$') {
+    Stop-Avec "Impossible de connaître la dernière version publiée (GitHub injoignable ?). Rien n'a été changé, réessaie plus tard."
+    return
+}
+if ($Auto -and (Test-Path $FichierVersion) -and ((Get-Content -Raw $FichierVersion).Trim() -eq $derniere)) {
+    Write-Host "Serveur déjà à jour ($derniere)."
     Stop-Transcript | Out-Null
     exit 0
 }
 $tmp = Join-Path $env:TEMP ('hpl-' + [guid]::NewGuid())
 New-Item -ItemType Directory -Path $tmp | Out-Null
 $zip = Join-Path $tmp 'hpl.zip'
-Invoke-WebRequest -UseBasicParsing "https://codeload.github.com/twikles/hpl/zip/refs/heads/$Branche" -OutFile $zip
+Invoke-WebRequest -UseBasicParsing "https://codeload.github.com/twikles/hpl/zip/refs/tags/$derniere" -OutFile $zip
 Expand-Archive -Path $zip -DestinationPath $tmp
-$source = Join-Path $tmp "hpl-$Branche"
+$source = (Get-ChildItem -Directory $tmp | Select-Object -First 1).FullName
 
 # Construire la nouvelle image AVANT de toucher à l'ancien serveur : si la
 # construction échoue (réseau, code cassé), l'ancien serveur continue de tourner.
@@ -160,14 +162,18 @@ Write-Host ("Patch : {0} · parties analysées : {1} · crawler : {2}" -f $meta.
 Write-Host "Dans l'appli HPL, onglet Réglages, l'adresse du serveur est http://localhost:8787."
 if ($cleAcces) { Write-Host "Une clé d'accès est active : mets-la aussi dans Réglages > Clé d'accès (ligne ACCESS_KEYS du fichier .env)." }
 Write-Host "Laisse Docker Desktop ouvert : le serveur collecte des parties en continu."
-if ($derniere) { Set-Content -Path $FichierVersion -Value $derniere }
+Set-Content -Path $FichierVersion -Value $derniere
 
 # 6. Mise à jour automatique : chaque nuit à 5 h (ou dès que le PC est allumé
-# s'il était éteint), le serveur se met à jour si main a changé.
-if ($Auto) { Stop-Transcript | Out-Null; exit 0 }
+# s'il était éteint), le serveur passe à la dernière version publiée. La tâche lance la
+# copie installée de ce script, jamais un script pris en ligne ; elle est réécrite à
+# chaque mise à jour, ce qui remplace aussi celle des anciennes installations.
 Etape 'Mise à jour automatique du serveur'
 try {
-    $action = New-ScheduledTaskAction -Execute 'powershell.exe' -Argument ('-NoProfile -WindowStyle Hidden -ExecutionPolicy Bypass -Command "$env:HPL_AUTO=''1''; irm ' + $UrlScript + ' | iex"')
+    # Lu en UTF-8 : lancé par -File, Windows PowerShell 5 abîmerait les accents.
+    $copie = (Join-Path $Dossier 'scripts\installer-serveur-windows.ps1').Replace("'", "''")
+    $commande = "`$env:HPL_AUTO='1'; iex (Get-Content -Raw -Encoding UTF8 -LiteralPath '$copie')"
+    $action = New-ScheduledTaskAction -Execute 'powershell.exe' -Argument "-NoProfile -WindowStyle Hidden -ExecutionPolicy Bypass -Command `"$commande`""
     $declencheur = New-ScheduledTaskTrigger -Daily -At 5am
     $options = New-ScheduledTaskSettingsSet -StartWhenAvailable -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries
     Register-ScheduledTask -TaskName 'HPL - mise à jour du serveur' -Action $action -Trigger $declencheur -Settings $options -Force | Out-Null
@@ -175,4 +181,5 @@ try {
 } catch {
     Write-Host "Impossible de programmer la mise à jour automatique : $($_.Exception.Message)" -ForegroundColor Yellow
 }
+if ($Auto) { Stop-Transcript | Out-Null; exit 0 }
 Read-Host "`nAppuie sur Entrée pour fermer"

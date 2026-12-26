@@ -32,6 +32,8 @@ jobs:
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
       - name: Dépendances système (Tauri)
         run: |
@@ -69,6 +71,8 @@ jobs:
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 22
@@ -79,11 +83,15 @@ jobs:
         run: |
           npm ci
           npm test
+      - name: Tests du contrôle de signature
+        run: node --test .github/scripts/check-signature.test.mjs
 
   docker:
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
       - name: Image Docker du serveur
         run: docker build -f crates/server/Dockerfile .
 
@@ -98,6 +106,8 @@ jobs:
       release: ${{ steps.v.outputs.release }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
       - id: v
         env:
           GH_TOKEN: ${{ github.token }}
@@ -113,7 +123,7 @@ jobs:
           fi
 
   # Build Windows (lent) : pour publier une version (version-check), sur un tag v*
-  # (installateur en artefact seulement, sans Release) ou à la main.
+  # ou à la main (installateur non signé, en artefact seulement, sans Release).
   # Il tourne en même temps que les tests ; la publication (job publish)
   # attend les deux.
   windows:
@@ -126,6 +136,8 @@ jobs:
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
       - uses: dtolnay/rust-toolchain@d915a31d3cb64096b97269d1c7dd6373c82e7d31 # master au 2026-12-10
         with:
@@ -145,8 +157,12 @@ jobs:
           npm ci
           npm run build
 
+      # Version et dépendances figées par le package-lock.json de ce dossier.
       - name: CLI Tauri
-        run: npm install -g @tauri-apps/cli@2.13.1
+        shell: bash
+        run: |
+          npm ci --ignore-scripts --prefix .github/tauri-cli
+          echo "$GITHUB_WORKSPACE/.github/tauri-cli/node_modules/.bin" >> "$GITHUB_PATH"
 
       # Sur un tag v* (artefact seulement, jamais publié) : la version de l'app
       # est celle du tag, sans le « v ».
@@ -164,29 +180,9 @@ jobs:
           ' "$VERSION"
           echo "Version de l'app : $VERSION"
 
-      # Tant que la clé de signature n'est pas dans les secrets du dépôt,
-      # on ne produit pas d'artefacts de mise à jour (le build reste vert).
-      - name: Artefacts de mise à jour (si clé de signature)
-        shell: bash
-        env:
-          SIGNING_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
-        run: |
-          if [ -z "$SIGNING_KEY" ]; then
-            node -e '
-              const fs = require("fs");
-              const p = "app/src-tauri/tauri.conf.json";
-              const c = JSON.parse(fs.readFileSync(p, "utf8"));
-              c.bundle.createUpdaterArtifacts = false;
-              fs.writeFileSync(p, JSON.stringify(c, null, 2) + "\n");
-            '
-            echo "TAURI_SIGNING_PRIVATE_KEY absent : artefacts de mise à jour ignorés."
-          fi
-
+      # Sans la clé de signature : seul `publish` la reçoit, une fois tout compilé.
       - name: Build de l'installateur NSIS
         uses: tauri-apps/tauri-action@2bdb93444bec41549fade7826d20ae1631b599eb # v1.0.1
-        env:
-          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
-          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD || '' }}
         with:
           projectPath: app/src-tauri
           tauriScript: tauri
@@ -195,9 +191,7 @@ jobs:
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: HPL-windows-installer
-          path: |
-            target/release/bundle/nsis/*.exe
-            target/release/bundle/nsis/*.sig
+          path: target/release/bundle/nsis/*.exe
           if-no-files-found: error
 
   # Clippy du code propre à Windows, à côté de l'installateur pour ne pas le retarder.
@@ -211,6 +205,8 @@ jobs:
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
       - uses: dtolnay/rust-toolchain@d915a31d3cb64096b97269d1c7dd6373c82e7d31 # master au 2026-12-10
         with:
           toolchain: "1.97"
@@ -234,7 +230,8 @@ jobs:
       - name: Clippy Windows
         run: cargo clippy -p hpl-lcu -p hpl-app -p hpl-record --all-targets -- -D warnings
 
-  # Seul job qui publie : tests ET installateur doivent avoir réussi.
+  # Seul job qui signe et publie : tests ET installateur doivent avoir réussi,
+  # puis l'environnement `release` attend une approbation (docs/RELEASE.md).
   publish:
     needs: [linux, ui, docker, version-check, windows, windows-check]
     if: >-
@@ -246,6 +243,7 @@ jobs:
     concurrency:
       group: release-${{ needs.version-check.outputs.tag }}
       cancel-in-progress: false
+    environment: release
     env:
       RELEASE_TAG: ${{ needs.version-check.outputs.tag }}
     runs-on: ubuntu-24.04
@@ -254,6 +252,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          persist-credentials: false
           # Tout l'historique et les tags : pour les notes de version.
           fetch-depth: 0
 
@@ -262,10 +261,30 @@ jobs:
           name: HPL-windows-installer
           path: target/release/bundle/nsis
 
+      - name: CLI Tauri
+        run: npm ci --ignore-scripts --prefix .github/tauri-cli
+
+      # Même signature que celle de `tauri build` : clé, fichier et version.
+      - name: Signature de l'installateur
+        env:
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD || '' }}
+        run: |
+          # Une Release sans mise à jour deviendrait la dernière : les applis
+          # installées ne trouveraient plus latest.json.
+          if [ -z "$TAURI_SIGNING_PRIVATE_KEY" ]; then
+            echo "::error::TAURI_SIGNING_PRIVATE_KEY absent de l'environnement release : rien n'est publié."
+            exit 1
+          fi
+          .github/tauri-cli/node_modules/.bin/tauri signer sign \
+            --app-version "${RELEASE_TAG#v}" target/release/bundle/nsis/*.exe
+      - name: Vérification de la signature
+        run: node .github/scripts/check-signature.mjs target/release/bundle/nsis/*.exe "${RELEASE_TAG#v}"
+
       # Publication (push sur main, nouvelle version) : Release GitHub avec
-      # l'installateur, téléchargeable sans compte. Si la signature existe, on
-      # joint aussi le .sig puis, en dernier, latest.json (updater) : les applis
-      # ne voient la mise à jour qu'une fois l'installateur et sa signature en ligne.
+      # l'installateur, téléchargeable sans compte, et sa signature puis, en
+      # dernier, latest.json (updater) : les applis ne voient la mise à jour
+      # qu'une fois l'installateur et sa signature en ligne.
       - name: Release GitHub
         shell: bash
         env:
@@ -273,32 +292,27 @@ jobs:
         run: |
           cd target/release/bundle/nsis
           EXE=$(ls *.exe | head -n 1)
-          FILES=("$EXE")
-          if [ -f "$EXE.sig" ]; then
-            # GitHub remplace les espaces des noms d'assets par des points.
-            ASSET="${EXE// /.}"
-            # Des notes manquantes ne doivent pas empêcher la publication.
-            NOTES=$(cd "$GITHUB_WORKSPACE" && bash .github/scripts/release-notes.sh "$RELEASE_TAG") || NOTES="HPL $RELEASE_TAG"
-            NOTES="$NOTES" EXE="$EXE" ASSET="$ASSET" TAG="$RELEASE_TAG" REPO="$GITHUB_REPOSITORY" node -e '
-              const fs = require("fs");
-              const e = process.env;
-              const latest = {
-                version: e.TAG.replace(/^v/, ""),
-                notes: e.NOTES,
-                pub_date: new Date().toISOString(),
-                platforms: {
-                  "windows-x86_64": {
-                    signature: fs.readFileSync(e.EXE + ".sig", "utf8").trim(),
-                    url: "https://github.com/" + e.REPO + "/releases/download/" + e.TAG + "/" + e.ASSET,
-                  },
+          FILES=("$EXE" "$EXE.sig")
+          # GitHub remplace les espaces des noms d'assets par des points.
+          ASSET="${EXE// /.}"
+          # Des notes manquantes ne doivent pas empêcher la publication.
+          NOTES=$(cd "$GITHUB_WORKSPACE" && bash .github/scripts/release-notes.sh "$RELEASE_TAG") || NOTES="HPL $RELEASE_TAG"
+          NOTES="$NOTES" EXE="$EXE" ASSET="$ASSET" TAG="$RELEASE_TAG" REPO="$GITHUB_REPOSITORY" node -e '
+            const fs = require("fs");
+            const e = process.env;
+            const latest = {
+              version: e.TAG.replace(/^v/, ""),
+              notes: e.NOTES,
+              pub_date: new Date().toISOString(),
+              platforms: {
+                "windows-x86_64": {
+                  signature: fs.readFileSync(e.EXE + ".sig", "utf8").trim(),
+                  url: "https://github.com/" + e.REPO + "/releases/download/" + e.TAG + "/" + e.ASSET,
                 },
-              };
-              fs.writeFileSync("latest.json", JSON.stringify(latest, null, 2));
-            '
-            FILES+=("$EXE.sig")
-          else
-            echo "Pas de fichier .sig : latest.json non produit."
-          fi
+              },
+            };
+            fs.writeFileSync("latest.json", JSON.stringify(latest, null, 2));
+          '
           # Reprise d'une publication interrompue : on remplace les fichiers.
           if gh release view "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
             gh release upload "$RELEASE_TAG" "${FILES[@]}" --repo "$GITHUB_REPOSITORY" --clobber
@@ -313,6 +327,4 @@ jobs:
           # releases/latest/download/HPL-setup.exe.
           cp "$EXE" HPL-setup.exe
           gh release upload "$RELEASE_TAG" HPL-setup.exe --repo "$GITHUB_REPOSITORY" --clobber
-          if [ -f latest.json ]; then
-            gh release upload "$RELEASE_TAG" latest.json --repo "$GITHUB_REPOSITORY" --clobber
-          fi
+          gh release upload "$RELEASE_TAG" latest.json --repo "$GITHUB_REPOSITORY" --clobber

@@ -7,6 +7,8 @@ updates:
     target-branch: dev
     schedule: { interval: monthly }
     open-pull-requests-limit: 2
+    # Une version toute fraîche attend une semaine (sauf correctif de sécurité).
+    cooldown: { default-days: 7 }
     groups:
       rust: { patterns: ["*"] }
 
@@ -15,13 +17,25 @@ updates:
     target-branch: dev
     schedule: { interval: monthly }
     open-pull-requests-limit: 2
+    # Une version toute fraîche attend une semaine (sauf correctif de sécurité).
+    cooldown: { default-days: 7 }
     groups:
       ui: { patterns: ["*"] }
+
+  # L'outil qui signe et construit l'installateur.
+  - package-ecosystem: npm
+    directory: /.github/tauri-cli
+    target-branch: dev
+    schedule: { interval: monthly }
+    open-pull-requests-limit: 2
+    cooldown: { default-days: 7 }
 
   - package-ecosystem: github-actions
     directory: /
     target-branch: dev
     schedule: { interval: monthly }
     open-pull-requests-limit: 2
+    # Une version toute fraîche attend une semaine (sauf correctif de sécurité).
+    cooldown: { default-days: 7 }
     groups:
       actions: { patterns: ["*"] }

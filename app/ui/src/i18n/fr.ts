@@ -1397,6 +1397,7 @@ export const fr = {
   "backdrop.none": "Aucun champion trouvé.",
   "backdrop.done": "Terminé",
   "backdrop.failed": "Les skins n'ont pas pu être chargés.",
+  "news.1170.security": "Sécurité renforcée",
   "news.1160.score": "Note de partie : selon ton poste",
   "news.1150.next": "4e et 5e objets : selon ton core",
   "news.1150.rates": "Pourcentages corrigés : builds, duels, duos",

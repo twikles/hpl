@@ -4,19 +4,50 @@ HPL se met à jour tout seul : les joueurs installent l'appli une fois depuis la
 Release GitHub, puis l'appli propose les nouvelles versions (vérification au
 démarrage et toutes les 6 heures, bouton « Installer et redémarrer »).
 
-## Une seule fois : ajouter le secret de signature
+## La clé de signature et l'approbation
 
-Dans GitHub : Settings → Secrets and variables → Actions → New repository secret.
+La clé privée `TAURI_SIGNING_PRIVATE_KEY` signe chaque mise à jour. Sa place est
+dans l'environnement GitHub `release` (Settings → Environments), limité à `main`
+et soumis à une approbation, et non dans les secrets du dépôt. Seul le job
+`publish` y a accès, une fois l'installateur compilé. La clé publique
+correspondante est dans `app/src-tauri/tauri.conf.json`
+(`plugins.updater.pubkey`). Ne jamais commiter la clé privée, ni changer cette
+paire de clés : les applis installées refuseraient toutes les mises à jour.
 
-- `TAURI_SIGNING_PRIVATE_KEY` : le contenu de la clé privée de signature.
+`TAURI_SIGNING_PRIVATE_KEY_PASSWORD` est optionnel : la clé actuelle n'a pas de
+mot de passe.
 
-La clé n'a pas de mot de passe : il n'y a pas de second secret à créer
-(`TAURI_SIGNING_PRIVATE_KEY_PASSWORD` est optionnel et laissé vide). La clé
-publique correspondante est déjà dans `app/src-tauri/tauri.conf.json`
-(`plugins.updater.pubkey`). Ne jamais commiter la clé privée.
+Sans la clé, ou si la signature n'est pas celle que les applis attendent, le job
+s'arrête avant de publier.
 
-Sans ce secret, la CI reste verte mais ne produit ni signature ni
-`latest.json` : aucune mise à jour ne peut alors être proposée.
+### Créer l'environnement (une seule fois)
+
+```sh
+gh api -X PUT repos/twikles/hpl/environments/release --input - <<'JSON'
+{
+  "prevent_self_review": false,
+  "reviewers": [{ "type": "User", "id": 169647337 }],
+  "deployment_branch_policy": { "protected_branches": false, "custom_branch_policies": true }
+}
+JSON
+gh api -X POST repos/twikles/hpl/environments/release/deployment-branch-policies -f name=main -f type=branch
+```
+
+Puis déplacer la clé, depuis le fichier d'origine (GitHub ne sait pas relire un
+secret déjà enregistré) :
+
+```sh
+gh secret set TAURI_SIGNING_PRIVATE_KEY --env release --repo twikles/hpl < chemin/de/la/cle
+```
+
+Publier une version, vérifier que les applis la reçoivent, et seulement ensuite
+retirer l'ancien emplacement :
+
+```sh
+gh secret delete TAURI_SIGNING_PRIVATE_KEY --repo twikles/hpl
+```
+
+Tant que l'environnement n'a pas de réviseur, la publication passe sans attendre.
 
 ## À chaque mise à jour
 
@@ -31,15 +62,25 @@ publication.
    publié.
 3. Le job `version-check` voit que la Release `vX.Y.Z` n'existe pas encore
    (ou qu'elle n'a pas de `latest.json`). Le job Windows construit alors
-   l'installateur NSIS et le signe. Il crée la Release `vX.Y.Z` avec
-   l'installateur `.exe` et sa signature `.exe.sig`, puis ajoute `latest.json`
-   en dernier.
-4. Les applis installées lisent
+   l'installateur NSIS, sans le signer.
+4. GitHub demande l'approbation (e-mail, ou page du run : **Review
+   deployments** → `release` → **Approve and deploy**). Vérifier d'abord que le
+   run vient bien du commit attendu sur `main`.
+5. Le job `publish` signe l'installateur, contrôle la signature, puis crée la
+   Release `vX.Y.Z` avec l'installateur `.exe` et sa signature `.exe.sig`, et
+   ajoute `latest.json` en dernier.
+6. Les applis installées lisent
    `https://github.com/twikles/hpl/releases/latest/download/latest.json`
    et proposent la mise à jour si la version est plus récente.
 
+Tant que l'approbation n'est pas donnée ou refusée, le run reste en attente : les
+pushs suivants sur `main` attendent leur tour, et le serveur, qui ne se met à
+jour que sur une CI verte, garde sa version. Sans réponse sous 30 jours, GitHub
+abandonne le run.
+
 Ne pas créer de Release ni de tag à la main sur github.com : un push de tag
-`v*` construit seulement l'installateur (artefact du run), sans rien publier.
+`v*` construit seulement un installateur non signé (artefact du run), sans rien
+publier.
 Deux publications de la même version ne peuvent pas se chevaucher (groupe de
 `concurrency` par version), et un run sur main n'est jamais annulé en cours de
 publication.

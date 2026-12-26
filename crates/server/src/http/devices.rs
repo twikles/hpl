@@ -29,10 +29,6 @@ const PER_SOURCE_PER_HOUR: u32 = 5;
 const PER_DAY: u32 = 30;
 const NAME_MAX: usize = 40;
 
-/// Set on a request whose access key was accepted.
-#[derive(Clone, Copy)]
-pub(super) struct Keyed;
-
 /// Shared by every region: the devices live in the main database.
 pub(super) struct Devices {
     gate: DeviceGate,
@@ -153,8 +149,8 @@ fn refusal(code: &str, message: &str) -> Response {
     error_with_message(StatusCode::UNAUTHORIZED, code, message.to_string())
 }
 
-/// The check itself. A revoked device is refused even with a key; otherwise a
-/// valid access key passes.
+/// The check itself. An access key does not stand in for an approved device:
+/// otherwise a revoked one would only have to stop naming itself.
 pub(super) async fn check(
     State(devices): State<Arc<Devices>>,
     req: Request,
@@ -165,12 +161,8 @@ pub(super) async fn check(
     if devices.gate == DeviceGate::Off || path == "/device" || path.starts_with("/devices") {
         return next.run(req).await;
     }
-    let keyed = req.extensions().get::<Keyed>().is_some();
     let enforced = devices.gate == DeviceGate::Enforce;
     let Some(c) = caller(req.headers()) else {
-        if keyed {
-            return next.run(req).await;
-        }
         devices.old_app_requests.fetch_add(1, Ordering::Relaxed);
         return if enforced {
             refusal(
@@ -197,7 +189,6 @@ pub(super) async fn check(
             "device_revoked",
             "L'accès de cet appareil a été retiré par l'administrateur.",
         ),
-        _ if keyed => next.run(req).await,
         _ => refusal(
             "device_pending",
             "Cet appareil attend l'approbation de l'administrateur.",

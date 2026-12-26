@@ -62,11 +62,11 @@ async fn unsubscribe(
     State(deps): State<AppDeps>,
     Path(puuid): Path<String>,
 ) -> Result<Json<SeasonImport>, Response> {
-    // It drops the player's games: keyless callers do it a few times a day.
+    // It gives up the player's games: keyless callers do it a few times a day.
     if crate::guest::current().is_some_and(|g| valid_puuid(&puuid) && !g.cancels.try_spend()) {
         return Err(super::open::too_many());
     }
-    on_season(&deps, puuid, |s, p, _| s.unsubscribe(p)).await
+    on_season(&deps, puuid, |s, p, now| s.unsubscribe(p, now)).await
 }
 
 async fn stats(

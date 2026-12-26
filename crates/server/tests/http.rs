@@ -302,6 +302,34 @@ async fn health_is_open_without_keys_configured() {
 }
 
 #[tokio::test]
+async fn a_server_without_keys_has_a_pace_too() {
+    let server = MockServer::start().await;
+    let env = [("ANON_SOURCE_PER_MINUTE", "3")];
+    let (app, _) = app_env(&server, "26.10.1", &[], 10, &env, |_| {}).await;
+    for _ in 0..3 {
+        assert_eq!(get(&app, "/v1/meta", None).await.0, StatusCode::OK);
+    }
+    let (st, v) = get(&app, "/v1/meta", None).await;
+    assert_eq!(st, StatusCode::TOO_MANY_REQUESTS);
+    assert_eq!(v["error"], "rate_limited");
+    assert_eq!(get(&app, "/health", None).await.0, StatusCode::OK);
+}
+
+#[tokio::test]
+async fn each_key_has_its_own_generous_pace() {
+    let app = app_with("26.10.1", &["un", "deux"], 10, |_| {}).await;
+    for _ in 0..1200 {
+        let (st, _) = get(&app, "/v1/season/x/import", Some("un")).await;
+        assert_eq!(st, StatusCode::OK);
+    }
+    let (st, v) = get(&app, "/v1/season/x/import", Some("un")).await;
+    assert_eq!(st, StatusCode::TOO_MANY_REQUESTS);
+    assert_eq!(v["error"], "rate_limited");
+    let (st, _) = get(&app, "/v1/season/x/import", Some("deux")).await;
+    assert_eq!(st, StatusCode::OK);
+}
+
+#[tokio::test]
 async fn meta_reports_patch_matches_and_crawler() {
     let app = app_with("26.10.1", &[], 10, |r| seed(r, "26.10", 103, Role::Mid, 4)).await;
     let (st, v) = get(&app, "/v1/meta", None).await;
@@ -1575,8 +1603,12 @@ async fn season_import_can_be_cancelled() {
     assert_eq!(res.status(), StatusCode::BAD_REQUEST);
     let res = delete("/v1/season/abc/import", key).await.unwrap();
     assert_eq!(res.status(), StatusCode::OK);
-    let (_, v) = get(&app, "/v1/season/abc/import", key).await;
+    let body = res.into_body().collect().await.unwrap().to_bytes();
+    let v: Value = serde_json::from_slice(&body).unwrap();
     assert_eq!(v["state"], "not_requested");
+    // Another caller who follows this player still has the import.
+    let (_, v) = get(&app, "/v1/season/abc/import", key).await;
+    assert_eq!(v["state"], "listing");
 }
 
 #[tokio::test]
@@ -1925,9 +1957,9 @@ async fn by_default_only_key_holders_cancel_an_import() {
     assert_eq!(st, StatusCode::TOO_MANY_REQUESTS);
     assert!(repo.season_progress("a").unwrap().is_some());
     let key = [("x-hpl-key", "s")];
-    let (st, ..) = send(&app, "DELETE", "/v1/season/a/import", &key).await;
+    let (st, _, v) = send(&app, "DELETE", "/v1/season/a/import", &key).await;
     assert_eq!(st, StatusCode::OK);
-    assert!(repo.season_progress("a").unwrap().is_none());
+    assert_eq!(v["state"], "not_requested");
 }
 
 #[tokio::test]
@@ -2915,6 +2947,10 @@ async fn duo_answers_for_the_pairs_asked() {
     assert_eq!(st, StatusCode::OK, "{one}");
     assert_eq!(one["pairs"].as_array().map(Vec::len), Some(1));
     assert_eq!(one["pairs"][0]["second"], 11);
+    // Asking for some pairs, or an unknown patch, leaves the others as they were.
+    assert_eq!(get(&app, route, None).await.1, all);
+    let unknown = format!("{route}&patch=1.1");
+    assert_eq!(get(&app, &unknown, None).await.1, all);
     for bad in [
         "only=103",
         "only=103-0",
@@ -3048,8 +3084,17 @@ async fn enforcing_waits_for_the_admin_who_approves_and_revokes() {
     );
     // Too short to be a secret: as none.
     assert_eq!(meta(Some("abc"), None).await.1["error"], "device_required");
-    // A key still passes, /health stays public.
-    assert_eq!(meta(None, Some("secret")).await.0, StatusCode::OK);
+    // A key does not stand in for an approval; /health stays public.
+    let (code, body) = meta(None, Some("secret")).await;
+    assert_eq!(
+        (code, &body["error"]),
+        (StatusCode::UNAUTHORIZED, &json!("device_required"))
+    );
+    let (code, body) = meta(Some(PC), Some("secret")).await;
+    assert_eq!(
+        (code, &body["error"]),
+        (StatusCode::UNAUTHORIZED, &json!("device_pending"))
+    );
     assert_eq!(
         call(&app, "GET", "/health", None, None).await.0,
         StatusCode::OK
@@ -3085,7 +3130,8 @@ async fn enforcing_waits_for_the_admin_who_approves_and_revokes() {
     let (code, list) = act("approve", other.clone(), PC).await;
     assert_eq!(code, StatusCode::OK, "{list}");
     assert_eq!(list["devices"].as_array().unwrap().len(), 2);
-    assert_eq!(list["oldAppRequests"], 2);
+    // Those of key holders count: they too would be left outside.
+    assert_eq!(list["oldAppRequests"], 3);
     assert_eq!(meta(Some(COLLEAGUE), None).await.0, StatusCode::OK);
 
     // An admin device cannot be revoked from the app.
@@ -3100,6 +3146,13 @@ async fn enforcing_waits_for_the_admin_who_approves_and_revokes() {
         assert_eq!(
             (code, &body["error"]),
             (StatusCode::UNAUTHORIZED, &json!("device_revoked"))
+        );
+    }
+    // Nor does another identity, or none, bring it back.
+    for device in [None, Some("fedcba9876543210fedcba9876543210")] {
+        assert_eq!(
+            meta(device, Some("secret")).await.0,
+            StatusCode::UNAUTHORIZED
         );
     }
 }

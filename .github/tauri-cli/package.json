@@ -1,0 +1,8 @@
+{
+  "name": "hpl-tauri-cli",
+  "private": true,
+  "description": "Outil Tauri de la CI, figé par package-lock.json.",
+  "dependencies": {
+    "@tauri-apps/cli": "2.13.1"
+  }
+}
