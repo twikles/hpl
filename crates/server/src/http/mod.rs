@@ -227,7 +227,7 @@ async fn require_key(
         return Ok(if open {
             gates.open.serve(req, next).await
         } else {
-            next.run(req).await
+            gates.open.pace(req, next).await
         });
     }
     let given = req

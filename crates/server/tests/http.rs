@@ -302,6 +302,20 @@ async fn health_is_open_without_keys_configured() {
 }
 
 #[tokio::test]
+async fn a_server_without_keys_has_a_pace_too() {
+    let server = MockServer::start().await;
+    let env = [("ANON_SOURCE_PER_MINUTE", "3")];
+    let (app, _) = app_env(&server, "26.10.1", &[], 10, &env, |_| {}).await;
+    for _ in 0..3 {
+        assert_eq!(get(&app, "/v1/meta", None).await.0, StatusCode::OK);
+    }
+    let (st, v) = get(&app, "/v1/meta", None).await;
+    assert_eq!(st, StatusCode::TOO_MANY_REQUESTS);
+    assert_eq!(v["error"], "rate_limited");
+    assert_eq!(get(&app, "/health", None).await.0, StatusCode::OK);
+}
+
+#[tokio::test]
 async fn meta_reports_patch_matches_and_crawler() {
     let app = app_with("26.10.1", &[], 10, |r| seed(r, "26.10", 103, Role::Mid, 4)).await;
     let (st, v) = get(&app, "/v1/meta", None).await;
