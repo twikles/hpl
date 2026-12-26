@@ -196,3 +196,8 @@
 /* L'aperçu des Réglages montre l'overlay tel qu'il est en jeu : ses couleurs et sa police, pas celles de la scène. */
 .app .ov-preview { --acc: #a5b0f0; --acc-20: rgba(165, 176, 240, 0.2); --bg: #0f0f12; --bg-72: rgba(15, 15, 18, 0.72); --cell: #18181c; --line2: #2c2c31; --on-acc: #0f0f12; --panel: #18181c; --text: #e8e6ef; --text2: #bdb9c9; --ui: "Manrope", system-ui, sans-serif; color: var(--text); font-family: var(--ui); }
 .pf > .pf-note { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); align-items: start; gap: 10px; margin: 0 calc(-1 * var(--edge)); padding: 0 var(--edge) 28px; background: color-mix(in oklch, var(--k-bg) 90%, transparent); }
+/* Duel et détails, sous le récap. */
+.page .gd-tabs { width: max-content; max-width: 100%; gap: 2px; padding: 3px; border: 0; border-radius: 10px; background: color-mix(in oklch, var(--k-panel) 88%, transparent); }
+.page .gd-tabs button { height: 30px; margin: 0; padding: 0 14px; border: 0; border-radius: 7px; color: var(--k-text2); font-size: 13px; font-weight: 550; }
+.page .gd-tabs button[aria-selected="true"] { background: var(--k-acc); color: var(--k-on-acc); font-weight: 700; }
+.collection .col-wards > li { border: 0; border-radius: var(--facet); }
