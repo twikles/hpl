@@ -1764,18 +1764,8 @@ button.pch-name:hover { color: var(--acc); }
 
 /* ---- Amis : classement par rang officiel ---- */
 
-/* Période de la tier list, âmes de dragon, pool de champions. */
+/* Période de la tier list, âmes de dragon. */
 .st-retry { position: absolute; right: 0; top: 24px; }
-.st-pool { display: flex; flex-direction: column; gap: 10px; }
-.st-pool-role { display: grid; grid-template-columns: 70px minmax(0, 1fr) auto; align-items: center; gap: 4px 10px; font-size: 12px; }
-.st-pool-role ul { display: flex; flex-wrap: wrap; gap: 4px; margin: 0; padding: 0; list-style: none; }
-.st-pool-role li { display: inline-flex; align-items: center; gap: 5px; padding: 2px 2px 2px 6px; border: 1px solid var(--line); border-radius: var(--r-s); }
-.st-pool-role li img { border-radius: 4px; }
-.st-pool-role li button { min-width: 22px; height: 22px; border: 0; border-radius: 4px; background: transparent; color: var(--muted); cursor: pointer; }
-.st-pool-role li button:hover { color: var(--text); background: var(--panel2); }
-.st-pool-role form { display: flex; align-items: center; gap: 6px; }
-.st-pool-role form .st-input { width: 150px; }
-.st-pool-role > .st-note { grid-column: 2 / -1; }
 
 /* « Champions joués » étroit (1024 de large) : toutes les colonnes, sans défilement. */
 .pchamps-scroll { container-type: inline-size; }

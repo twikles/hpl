@@ -6,7 +6,6 @@ import App from "./App";
 import { BridgeContext } from "./bridge";
 import { sampleCatalog, sampleDraft, sampleSettings, sampleState, sampleStats, sampleTierlist, tierEntry } from "./fixtures";
 import type { AppState } from "./generated/AppState";
-import Settings from "./screens/Settings";
 import { fakeBridge, type FakeBridge } from "./testing";
 import css from "./theme-source";
 import screens from "./scene/screens.css?raw";
@@ -95,22 +94,6 @@ describe("écran Build", () => {
 
   it("aucune colonne ne devient un conteneur : l'échelle --d se mesure sur l'écran entier", () => {
     expect(css).not.toMatch(/\.sx-(builds|center|loadout|grid)[^{\n]*\{[^}]*container-type/);
-  });
-});
-
-describe("Réglages : pool de tous les rôles", () => {
-  it("s'édite comme les autres", async () => {
-    const bridge = fakeBridge(null, { ...sampleSettings(), poolAny: [238] });
-    render(
-      <BridgeContext.Provider value={bridge}>
-        <Settings catalog={named} />
-      </BridgeContext.Provider>,
-    );
-    const nav = await screen.findByRole("navigation", { name: "Rubriques des réglages" });
-    await userEvent.click(within(nav).getByRole("button", { name: "Sélection" }));
-    const group = await screen.findByRole("group", { name: "Pool tous les rôles" });
-    await userEvent.type(within(group).getByRole("combobox"), "Lux{Enter}");
-    expect(bridge.setSettings).toHaveBeenLastCalledWith(expect.objectContaining({ poolAny: [238, 99] }));
   });
 });
 
