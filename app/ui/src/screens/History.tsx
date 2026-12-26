@@ -1,5 +1,5 @@
 import type { SettingsPage } from "../settings-pages";
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState, type MouseEvent } from "react";
 import Matches from "../scene/Matches";
 import useAutoLoad from "../components/profile/useAutoLoad";
 import { AUTO_LOAD_MAX, usePlayerHistory } from "../components/profile/usePlayerHistory";
@@ -16,7 +16,11 @@ import { QUEUE_IDS, useFilters } from "../filters";
 import EmptyBox from "../components/page/EmptyBox";
 import { sameId } from "../components/search/recent";
 import Skel from "../components/Skeleton";
-import { t } from "../i18n";
+import { LANG, t } from "../i18n";
+import { championName } from "../profile-format";
+import { useBridge } from "../bridge";
+import { useFetched } from "../components/compare/useFetched";
+import type { SeasonStats } from "../generated/SeasonStats";
 import type { AppState } from "../generated/AppState";
 import type { Catalog } from "../generated/Catalog";
 import type { MatchSummary } from "../generated/MatchSummary";
@@ -58,14 +62,19 @@ function Detail({ open, history, keep, player, catalog, state, onSearch, onNavig
   // La ligne cliquée a disparu avec la liste : le focus suit dans le détail.
   const page = useRef<HTMLElement>(null);
   useEffect(() => page.current?.focus(), [rift, open.match.matchId]);
+  // Un double ou triple clic sur la ligne finit ici : il ne doit pas surligner le texte arrivé dessous.
+  const [since] = useState(() => performance.now());
+  const noSelect = (e: MouseEvent) => {
+    if (e.detail > 1 && performance.now() - since < 1000) e.preventDefault();
+  };
   if (!rift)
     return (
-      <main ref={page} tabIndex={-1} className="page history" aria-label={t("tab.history")}>
+      <main ref={page} tabIndex={-1} onMouseDown={noSelect} className="page history" aria-label={t("tab.history")}>
         <MatchDetail key={open.match.matchId} open={open} catalog={catalog} rank={rank} lp={change?.delta ?? null} lpApprox={change?.approx} onPlayer={openPlayer} />
       </main>
     );
   return (
-    <main ref={page} tabIndex={-1} className="page history postgame" aria-label={t("tab.history")}>
+    <main ref={page} tabIndex={-1} onMouseDown={noSelect} className="page history postgame" aria-label={t("tab.history")}>
       <PostGame
         key={open.match.matchId}
         open={open}
@@ -128,6 +137,9 @@ export default function History({ player, catalog, onSearch, onBack, onSettings,
   }, [match]);
 
   const history = usePlayerHistory(puuid ?? "", queue);
+  // Ses champions de la saison : le filtre ne se limite pas aux parties déjà chargées.
+  const bridge = useBridge();
+  const { data: season } = useFetched<SeasonStats | null>(puuid ? () => bridge.getSeasonStats(puuid, queue).catch(() => null) : null, `${puuid} ${queue}`);
   const lp = useLp(puuid);
   // La suite arrive en défilant ; au-delà de la limite ou après une erreur, c'est au bouton.
   const end = useAutoLoad(history.hasMore && !history.loading && !history.error && history.matches.length < AUTO_LOAD_MAX, history.loadMore);
@@ -167,12 +179,14 @@ export default function History({ player, catalog, onSearch, onBack, onSettings,
   const profile = player.profile;
   const current = puuid ? { ...history, puuid } : null;
   const champions = current
-    ? [...new Set(current.matches.flatMap((m) => m.participants.filter((p) => p.puuid === puuid).map((p) => p.championName)))].sort()
+    ? [...new Map([...(season?.champions ?? []), ...current.matches.flatMap((m) => m.participants.filter((p) => p.puuid === puuid))].map((c) => [c.championId, c.championName]))]
+        .map(([id, key]) => ({ id, name: championName(catalog, id, key) }))
+        .sort((a, b) => a.name.localeCompare(b.name, LANG))
     : [];
   const shown = current
     ? current.matches.filter((m) => {
         if (ids && ids.length > 1 && !ids.includes(m.queueId)) return false;
-        if (champion && !m.participants.some((p) => p.puuid === puuid && p.championName === champion)) return false;
+        if (champion && !m.participants.some((p) => p.puuid === puuid && String(p.championId) === champion)) return false;
         if (result === "all") return true;
         return won(m, current.puuid) === (result === "win");
       })
@@ -239,11 +253,12 @@ export default function History({ player, catalog, onSearch, onBack, onSettings,
             </button>
           }
         >
-          <p>{ids && ids.length > 1 && current.hasMore ? t("history.filter.noneMore") : t("history.filter.none")}</p>
+          <p>{current.hasMore ? t("history.filter.noneMore") : t("history.filter.none")}</p>
         </EmptyBox>
       ) : (
         <Matches
           matches={shown}
+          partial={current.hasMore}
           puuid={current.puuid}
           scores={current.scores}
           lp={lp && "points" in lp ? lp.points : []}

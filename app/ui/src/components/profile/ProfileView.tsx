@@ -9,7 +9,7 @@ import type { PlayerProfile } from "../../generated/PlayerProfile";
 import type { RiotId } from "../../generated/RiotId";
 import type { Role } from "../../generated/Role";
 import { t, type TKey, numberFormat } from "../../i18n";
-import { championImage, championName, profileIconUrl, rankLabel, since, thousands } from "../../profile-format";
+import { championImage, championName, profileIconUrl, rankLabel, since, thousands, endedAt } from "../../profile-format";
 import GameIcon from "../GameIcon";
 import Lens from "../lens/Lens";
 import { QUEUE_LABEL } from "../home/dash/Dashboard";
@@ -249,7 +249,7 @@ export default function ProfileView({ profile, catalog, source, note, own, tab, 
                     <li key={r.id}>
                       <button type="button" onClick={() => onMatch({ match: r.match, puuid, scores: history.scores.find((x) => x.matchId === r.match.matchId)?.players })}>
                         <span>{t(RECORD[r.id])}</span>
-                        <small>{since(r.match.gameCreation, Date.now())}</small>
+                        <small>{since(endedAt(r.match), Date.now())}</small>
                         <strong className="mono">{r.id === "damage" ? thousands(r.value) : one.format(r.value)}</strong>
                       </button>
                     </li>

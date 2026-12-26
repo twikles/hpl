@@ -7,7 +7,7 @@ import type { MatchScores } from "../generated/MatchScores";
 import type { MatchSummary } from "../generated/MatchSummary";
 import { count, initials, pct0, ROLE_LABEL, signed } from "../format";
 import { dateFormat, LOCALE, t } from "../i18n";
-import { championImage, championName, csPerMin, duration, kdaRatio } from "../profile-format";
+import { championImage, championName, csPerMin, duration, endedAt, kdaRatio } from "../profile-format";
 import Art from "../components/home/dash/Art";
 import { killParticipation } from "../components/match/match-data";
 import { centeredOf, matchLp } from "../components/home/dash/dash-data";
@@ -20,6 +20,8 @@ import { useScene } from "./store";
 
 interface Props {
   matches: MatchSummary[];
+  /** D'autres parties restent à charger : le dernier jour montré est peut-être incomplet. */
+  partial?: boolean;
   puuid: string;
   scores: readonly MatchScores[];
   lp: readonly LpPoint[];
@@ -117,13 +119,13 @@ const Row = memo(function Row({ onPeek, onOpen, ...line }: RowProps) {
   const m = line.match;
   return (
     <li>
-      <MatchLine {...line} when={clock.format(new Date(m.gameCreation))} onPeek={() => onPeek(m.matchId)} onOpen={() => onOpen(m)} />
+      <MatchLine {...line} when={clock.format(new Date(endedAt(m)))} onPeek={() => onPeek(m.matchId)} onOpen={() => onOpen(m)} />
     </li>
   );
 });
 
 /** L'historique, jour par jour ; la partie survolée passe en scène, à droite. */
-export default function Matches({ matches, puuid, scores, lp, lpGames, catalog, onOpen }: Props) {
+export default function Matches({ matches, partial = false, puuid, scores, lp, lpGames, catalog, onOpen }: Props) {
   const [at, setAt] = useState<string | null>(null);
   const seat = (m: MatchSummary) => m.participants.find((p) => p.puuid === puuid);
   const shown = matches.filter(seat);
@@ -134,7 +136,7 @@ export default function Matches({ matches, puuid, scores, lp, lpGames, catalog, 
 
   const days = new Map<number, MatchSummary[]>();
   for (const m of shown) {
-    const day = midnight(m.gameCreation);
+    const day = midnight(endedAt(m));
     days.set(day, [...(days.get(day) ?? []), m]);
   }
 
@@ -145,13 +147,14 @@ export default function Matches({ matches, puuid, scores, lp, lpGames, catalog, 
   return (
     <>
       <div className="mt-days">
-        {[...days].map(([day, list]) => {
+        {[...days].map(([day, list], i) => {
           const played = list.filter((m) => !m.remake);
           const wins = played.filter((m) => seat(m)!.win).length;
           return (
             <section key={day}>
               <h2>
-                {dayLabel(day)} <small>{t("scene.dayRecord", { w: wins, l: played.length - wins })}</small>
+                {dayLabel(day)}
+                {!(partial && i === days.size - 1) && <small> {t("scene.dayRecord", { w: wins, l: played.length - wins })}</small>}
               </h2>
               <ul>
                 {list.map((m) => {

@@ -6,7 +6,7 @@ import type { MatchScores } from "../../generated/MatchScores";
 import type { MatchSummary } from "../../generated/MatchSummary";
 import { t } from "../../i18n";
 import { MatchLine } from "../../scene/Matches";
-import { since } from "../../profile-format";
+import { since, endedAt } from "../../profile-format";
 import { AUTO_LOAD_MAX } from "./usePlayerHistory";
 
 interface Props {
@@ -42,7 +42,7 @@ export default function ProfileHistory(props: Props) {
               if (!p) return null;
               return (
                 <li key={m.matchId}>
-                  <MatchLine match={m} me={p} scores={scores} lp={points ?? []} lpGames={lpGames} catalog={catalog} when={since(m.gameCreation, Date.now())} onOpen={() => onOpen(m)} />
+                  <MatchLine match={m} me={p} scores={scores} lp={points ?? []} lpGames={lpGames} catalog={catalog} when={since(endedAt(m), Date.now())} onOpen={() => onOpen(m)} />
                 </li>
               );
             })}

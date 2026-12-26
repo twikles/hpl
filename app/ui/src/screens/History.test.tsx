@@ -1,9 +1,9 @@
-import { act, render, screen, within } from "@testing-library/react";
+import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import App from "../App";
 import { BridgeContext } from "../bridge";
-import { sampleHistory, sampleState, withScores } from "../fixtures";
+import { sampleCatalog, sampleHistory, sampleState, withScores } from "../fixtures";
 import { fakeBridge, choose, optionsOf, openScreen } from "../testing";
 
 async function openHistory(bridge = fakeBridge(sampleState())) {
@@ -70,6 +70,9 @@ describe("Historique", () => {
     expect(bridge.getMatchTimeline).toHaveBeenCalledTimes(1);
     // Le focus suit dans le détail ; la flèche du haut ramène à la liste.
     expect(screen.getByRole("main")).toHaveFocus();
+    // Fin d'un triple clic sur la ligne : le titre arrivé dessous n'est pas surligné.
+    expect(fireEvent.mouseDown(screen.getByRole("main"), { detail: 3 })).toBe(false);
+    expect(fireEvent.mouseDown(screen.getByRole("main"), { detail: 1 })).toBe(true);
     const calls = bridge.getHistory.mock.calls.length;
     await userEvent.click(screen.getByRole("button", { name: "Écran précédent" }));
     expect(rows()).toHaveLength(20);
@@ -230,6 +233,21 @@ describe("Historique", () => {
     await screen.findAllByText("Victoire");
     expect(screen.getByLabelText("Résultat")).toHaveAttribute("data-value", "all");
     expect(screen.getByLabelText("Champion")).toHaveAttribute("data-value", "");
+  });
+
+  it("les champions de la saison sont proposés sous leur vrai nom, même absents des parties chargées", async () => {
+    const bridge = fakeBridge(sampleState());
+    bridge.getCatalog.mockResolvedValue({ ...sampleCatalog(), championNames: { ...sampleCatalog().championNames, 36: "Dr. Mundo" } });
+    bridge.getSeasonStats.mockResolvedValue({
+      champions: [{ championId: 36, championName: "DrMundo", games: 9 }],
+    } as never);
+    await openHistory(bridge);
+    await screen.findAllByText("Victoire");
+    await vi.waitFor(() => expect(optionsOf(screen.getByLabelText("Champion")).map((o) => o.textContent)).toContain("Dr. Mundo"));
+    const names = optionsOf(screen.getByLabelText("Champion")).map((o) => o.textContent);
+    expect(names).not.toContain("DrMundo");
+    choose(screen.getByLabelText("Champion"), "Dr. Mundo");
+    expect(screen.getByText(/Aucune partie\. Charges-en plus/)).toBeInTheDocument();
   });
 
   it("« Normale » regroupe 400 et 430 : historique complet filtré côté écran", async () => {

@@ -6,7 +6,7 @@ import { FiltersProvider, QUEUE_IDS } from "./filters";
 
 const view = (key: number) => (
   <FiltersProvider resetKey={key}>
-    <FilterBar champions={["Ahri", "Jinx"]} />
+    <FilterBar champions={[{ id: 103, name: "Ahri" }, { id: 222, name: "Jinx" }]} />
   </FiltersProvider>
 );
 

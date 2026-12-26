@@ -9,6 +9,7 @@
 //   ami au plus une fois par heure ;
 // - rien tant que la fenêtre n'est pas visible.
 // L'état vit hors des composants (par pont) : changer d'écran ne relance rien.
+import { endedAt } from "../../profile-format";
 import { rootOf, type Bridge } from "../../bridge";
 import type { Friend } from "../../generated/Friend";
 import type { LiveGame } from "../../generated/LiveGame";
@@ -109,7 +110,7 @@ function lastGameOf(puuid: string, match: MatchSummary | undefined): LastGame | 
   const me = match?.participants.find((p) => p.puuid === puuid);
   if (!match || !me) return null;
   const { championId, championName, win, kills, deaths, assists } = me;
-  return { championId, championName, win, kills, deaths, assists, remake: match.remake, endedAtMs: match.gameCreation + match.durationS * 1000 };
+  return { championId, championName, win, kills, deaths, assists, remake: match.remake, endedAtMs: endedAt(match) };
 }
 
 async function checkPresence(bridge: Bridge, m: FriendsMemory, friends: Friend[], stop: () => boolean, changed: () => void) {

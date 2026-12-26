@@ -5,7 +5,7 @@ import type { MatchScores } from "../generated/MatchScores";
 import type { MatchSummary } from "../generated/MatchSummary";
 import { ROLE_LABEL, signed } from "../format";
 import { t } from "../i18n";
-import { championName, queueName, since } from "../profile-format";
+import { championName, queueName, since, endedAt } from "../profile-format";
 import Art from "../components/home/dash/Art";
 import { matchLp, portraitOf } from "../components/home/dash/dash-data";
 import { scoreOf } from "../components/profile/score-format";
@@ -60,7 +60,7 @@ export default function Reel({ matches, puuid, scores, lp, lpGames, catalog, onO
                     </span>
                   )}
                 </small>
-                <small>{since(m.gameCreation + m.durationS * 1000, now)}</small>
+                <small>{since(endedAt(m), now)}</small>
               </span>
             </button>
           </li>

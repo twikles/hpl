@@ -7,7 +7,7 @@ import type { MatchSummary } from "../../generated/MatchSummary";
 import type { RankedEntry } from "../../generated/RankedEntry";
 import type { RiotId } from "../../generated/RiotId";
 import { numberFormat, t, type TKey } from "../../i18n";
-import { championName, duration, queueName, since, thousands } from "../../profile-format";
+import { championName, duration, queueName, since, thousands, endedAt } from "../../profile-format";
 import Art from "../home/dash/Art";
 import { centeredOf } from "../home/dash/dash-data";
 import MatchDetail from "../match/MatchDetail";
@@ -155,7 +155,7 @@ export default function PostGame({ open, history, catalog, tier, lp, onPlayer, f
         <div>
           <h1>{t(result)}</h1>
           <p className="pg-meta">
-            {[queueName(match.queueId), duration(match.durationS), since(match.gameCreation, Date.now())].join(" · ")}
+            {[queueName(match.queueId), duration(match.durationS), since(endedAt(match), Date.now())].join(" · ")}
             {lp !== null && ` · ${lpApprox ? "\u2248 " : ""}${signed(lp)} LP`}
           </p>
           <p className="pg-phrase">

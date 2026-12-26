@@ -11,8 +11,8 @@ const QUEUE_LABEL: Record<QueueKey, TKey> = {
 };
 
 interface Props {
-  /** Champions jouables dans la sélection chargée. */
-  champions: readonly string[];
+  /** Champions joués : identifiant et nom affiché. */
+  champions: readonly { id: number; name: string }[];
 }
 
 /** Barre commune file / champion / résultat, lue et écrite dans l'état partagé (`filters.tsx`). */
@@ -30,7 +30,7 @@ export default function FilterBar({ champions }: Props) {
         label={t("history.filter.champion")}
         value={f.champion}
         onChange={(v) => f.setChampion(v)}
-        options={[{ value: "", label: t("history.filter.allChampions") }, ...champions.map((c) => ({ value: c, label: c }))]}
+        options={[{ value: "", label: t("history.filter.allChampions") }, ...champions.map((c) => ({ value: String(c.id), label: c.name }))]}
       />
       <Select<ResultFilter>
         label={t("history.filter.result")}

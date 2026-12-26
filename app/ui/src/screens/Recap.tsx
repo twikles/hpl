@@ -21,7 +21,7 @@ import type { RiotId } from "../generated/RiotId";
 import type { PlayerScore } from "../generated/PlayerScore";
 import type { Recap as RecapData } from "../generated/Recap";
 import { t } from "../i18n";
-import { championImage, championName, csPerMin, duration, kdaRatio, queueName, rankLabel, since } from "../profile-format";
+import { championImage, championName, csPerMin, duration, kdaRatio, queueName, rankLabel, since, endedAt } from "../profile-format";
 import { useScene } from "../scene/store";
 import type { TabProps } from "../tabs";
 
@@ -249,7 +249,7 @@ export default function Recap({ state, catalog, onSearch, onNavigate }: TabProps
               : t("recap.latest", {
                   account: idText(account),
                   queue: queueName(last.match.queueId),
-                  when: since(last.match.gameCreation, Date.now()),
+                  when: since(endedAt(last.match), Date.now()),
                 }),
           )}
       </>

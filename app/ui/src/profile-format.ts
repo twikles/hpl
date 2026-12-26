@@ -120,6 +120,9 @@ const dayFmt = dateFormat({
   month: "short",
 });
 
+/** Fin de la partie : la seule référence des dates affichées (« il y a… », heure, jour). */
+export const endedAt = (m: { gameCreation: number; durationS: number }): number => m.gameCreation + m.durationS * 1000;
+
 /** `il y a 5 min`, `il y a 2 h`, `il y a 3 j`, puis la date (`12 nov.`). */
 export function since(atMs: number, nowMs: number): string {
   const min = Math.floor(Math.max(0, nowMs - atMs) / 60_000);
