@@ -85,15 +85,32 @@ impl StatsClient {
 }
 
 /// Cleans a server address typed by the user: trims spaces and trailing `/`,
-/// and prepends `http://` when no scheme is given (`192.168.1.20:8787`).
-/// An empty address stays empty.
+/// and adds the scheme when none is given: `https://` for a name on the
+/// Internet (`hpl.example.org`), `http://` for a machine of the network or an
+/// address with a port (`192.168.1.20:8787`). An empty address stays empty.
 pub fn normalize_server_url(url: &str) -> String {
     let url = url.trim().trim_end_matches('/');
     if url.is_empty() || url.contains("://") {
         url.to_string()
     } else {
-        format!("http://{url}")
+        let host = url.split('/').next().unwrap_or_default();
+        let scheme = if on_the_internet(host) {
+            "https"
+        } else {
+            "http"
+        };
+        format!("{scheme}://{url}")
     }
+}
+
+/// `host` is a full domain name, without a port.
+fn on_the_internet(host: &str) -> bool {
+    const LOCAL: [&str; 6] = ["local", "lan", "home", "internal", "localhost", "arpa"];
+    host.rsplit_once('.').is_some_and(|(_, last)| {
+        last.len() > 1
+            && last.bytes().all(|b| b.is_ascii_alphabetic())
+            && !LOCAL.contains(&last.to_ascii_lowercase().as_str())
+    })
 }
 
 /// The hpl-server's answer for "no stats for this champion/role".
