@@ -1,8 +1,7 @@
 import Facts from "../../ui/Facts";
-import { tip } from "../../ui/Tips";
 import { useEffect, useState } from "react";
 import { useBridge } from "../../bridge";
-import { count, initials, pct, toned } from "../../format";
+import { count, pct, toned } from "../../format";
 import type { Bracket } from "../../generated/Bracket";
 import type { Catalog } from "../../generated/Catalog";
 import type { ChampionSummary } from "../../generated/ChampionSummary";
@@ -13,11 +12,10 @@ import type { Role } from "../../generated/Role";
 import type { Tier } from "../../generated/Tier";
 import type { TierEntry } from "../../generated/TierEntry";
 import { t, type TKey } from "../../i18n";
-import { championImage, championName } from "../../profile-format";
+import { championName } from "../../profile-format";
 import { isTransient, useRetry } from "../../retry";
 import Art from "../home/dash/Art";
 import { centeredOf } from "../home/dash/dash-data";
-import GameIcon from "../GameIcon";
 import PickCard from "./PickCard";
 import { entryOf } from "./estimate";
 
@@ -46,7 +44,6 @@ interface Props {
   mine: number | null;
   /** Adversaire choisi à la main ; `null` : deviné. */
   picked: number | null;
-  onPick(championId: number): void;
   /** Affiche le build d'un champion : rien n'est sélectionné ni importé. */
   onOpen(championId: number, role: Role): void;
 }
@@ -68,7 +65,7 @@ export function opponentOf(draft: Draft, entries: TierEntry[], lane: Role | null
 type Loaded = { key: string; advice: CounterAdvice | null; err?: unknown };
 
 /** Contres à l'adversaire de voie. La place est réservée dès le début. */
-export default function Counters({ draft, catalog, entries, loading, failed: listFailed, lane, tier, max, recent, mine, picked, onPick, onOpen }: Props) {
+export default function Counters({ draft, catalog, entries, loading, failed: listFailed, lane, tier, max, recent, mine, picked, onOpen }: Props) {
   const bridge = useBridge();
   const enemies = revealed(draft);
   const opponent = opponentOf(draft, entries, lane, picked);
@@ -102,12 +99,6 @@ export default function Counters({ draft, catalog, entries, loading, failed: lis
   const advice = current?.advice ?? null;
   const name = (id: number) => championName(catalog, id, "");
 
-  const face = (id: number) => (
-    <span className="sx-face" aria-hidden="true">
-      <GameIcon src={championImage(catalog, id, "")} fallback={initials(name(id))} />
-    </span>
-  );
-
   const card = (id: number, winRate: number, games: number, mineTag: boolean, step: string) => (
     <li key={id}>
       <PickCard
@@ -116,8 +107,7 @@ export default function Counters({ draft, catalog, entries, loading, failed: lis
         catalog={catalog}
         value={pct(winRate)}
         thin={!toned(games)}
-        badge={mineTag ? t("counters.mine") : undefined}
-        detail={`${t("champpage.games", { n: count(games) })} · ${step}`}
+        detail={[mineTag && t("counters.mine"), t("champpage.games", { n: count(games) }), step].filter(Boolean).join(" · ")}
         onClick={() => lane && onOpen(id, lane)}
       />
     </li>
@@ -134,7 +124,6 @@ export default function Counters({ draft, catalog, entries, loading, failed: lis
     </div>
   );
 
-  let title: string = t("counters.title");
   let body;
   const skeleton = (
     <div className="sx-skel-list" role="status" aria-label={t("common.loading")}>
@@ -148,8 +137,7 @@ export default function Counters({ draft, catalog, entries, loading, failed: lis
   else if (opponent === null && (loading || listFailed)) {
     // Personne à désigner non plus : la panne est déjà dite plus bas.
     if (!loading && mine === null && enemies.length === 0) return null;
-    if (listFailed) title = t("pick.who");
-    body = loading ? skeleton : null;
+    body = loading ? skeleton : note(t("pick.who"));
   } else if (mine !== null) {
     // Verrouillé : il ne reste que mon duel.
     const duel = advice?.locked;
@@ -179,12 +167,9 @@ export default function Counters({ draft, catalog, entries, loading, failed: lis
         note(t("counters.lockedNone", { mine: name(mine), theirs: name(opponent) }))
       );
   } else if (opponent === null) {
-    // « Ton choix » classe déjà tous les champions : rien à répéter ici.
     if (enemies.length === 0) return null;
-    title = t("pick.who");
-    body = null;
+    body = note(t("pick.who"));
   } else if (!current) {
-    title = t("pick.good", { name: name(opponent) });
     body = skeleton;
   } else if (current.err !== undefined) {
     body = note(errorText(current.err), current.err !== "not_found");
@@ -196,8 +181,7 @@ export default function Counters({ draft, catalog, entries, loading, failed: lis
       const d = picks[0]!.duel;
       body = note(t("counters.single", { name: name(d.championId), theirs: name(opponent), winRate: pct(d.winRate), games: count(d.games), step: t(STEPS[d.step]) }));
     } else {
-      title = t("pick.good", { name: name(opponent) });
-      body = (
+        body = (
         <ul className="pk-row" aria-label={t("counters.list")}>
           {picks.slice(0, 4).map((p) => card(p.duel.championId, p.duel.winRate, p.duel.games, p.mine, t(STEPS[p.duel.step])))}
         </ul>
@@ -207,23 +191,7 @@ export default function Counters({ draft, catalog, entries, loading, failed: lis
 
   return (
     <section className={mine === null ? "pk-group" : "sx-counters locked"} aria-label={t("counters.title")}>
-      {mine !== null ? (
-        <h3>{title}</h3>
-      ) : (
-        <header className="pk-title">
-          <h3>{title}</h3>
-          {/* Verrouillé, l'adversaire se choisit dans la liste à côté des rôles. */}
-          {enemies.length > 0 && (
-            <div className="sx-who-vs" role="group" aria-label={t("counters.opponent")}>
-              {enemies.map((p) => (
-                <button key={p.championId} type="button" aria-pressed={opponent === p.championId} aria-label={name(p.championId)} {...tip(name(p.championId))} onClick={() => onPick(p.championId)}>
-                  {face(p.championId)}
-                </button>
-              ))}
-            </div>
-          )}
-        </header>
-      )}
+      {mine !== null && <h3>{t("counters.title")}</h3>}
       {body}
     </section>
   );

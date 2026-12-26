@@ -96,6 +96,7 @@ describe("A2 : liste lente au premier chargement", () => {
       b.getTierlist.mockImplementation(never);
       Object.assign(b, { peek: (method: string): TierListResponse | undefined => (method === "getTierlist" ? list() : undefined) });
     });
+    await userEvent.click(await screen.findByRole("button", { name: "Méta" }));
     const pool = await screen.findByRole("list", { name: "Champions à choisir" });
     expect(within(pool).getAllByRole("listitem").length).toBeGreaterThan(0);
   });
@@ -109,9 +110,9 @@ describe("A2 : liste lente au premier chargement", () => {
 describe("A3 : pas de « pas assez de parties » avant les données", () => {
   it("liste en cours : un squelette", async () => {
     start(picking(), (b) => b.getTierlist.mockImplementation(never));
-    const counters = await screen.findByRole("region", { name: "Contres" });
+    const choice = await screen.findByRole("region", { name: "Ton choix" });
     expect(screen.queryByText(/Pas assez de parties/)).toBeNull();
-    expect(within(counters).getByRole("status", { name: "Chargement" })).toBeInTheDocument();
+    expect(within(choice).getByRole("status", { name: "Chargement" })).toBeInTheDocument();
   });
 
   it("serveur injoignable : l'erreur et Réessayer, pas « aucun champion »", async () => {
@@ -122,6 +123,7 @@ describe("A3 : pas de « pas assez de parties » avant les données", () => {
     expect(screen.queryByText(/Pas assez de parties/)).toBeNull();
     bridge.getTierlist.mockResolvedValue(list());
     await userEvent.click(within(choice).getByRole("button", { name: "Réessayer" }));
+    await userEvent.click(within(choice).getByRole("button", { name: "Méta" }));
     expect(await within(choice).findByRole("list", { name: "Champions à choisir" })).toBeInTheDocument();
   });
 });

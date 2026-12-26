@@ -1,6 +1,6 @@
 // Les builds du champion joué, sur « En cours » : des agrégats connus avant la partie,
 // au choix du joueur. Rien n'y suit la partie et rien n'est choisi d'après elle.
-import { useEffect, useState, type ReactNode } from "react";
+import { Fragment, useEffect, useState, type ReactNode } from "react";
 import { useBridge } from "../../bridge";
 import { completeSkillPath, count, pct, ROLE_LABEL } from "../../format";
 import type { Ability } from "../../generated/Ability";
@@ -13,6 +13,7 @@ import type { Role } from "../../generated/Role";
 import type { Tier } from "../../generated/Tier";
 import { t } from "../../i18n";
 import { championImage, championName } from "../../profile-format";
+import { tip } from "../../ui/Tips";
 import { useTabKeys } from "../../ui/tabs";
 import Arrow from "../build/Arrow";
 import BuildCard, { buildHint } from "../build/BuildCard";
@@ -161,23 +162,17 @@ export default function LiveBuild({ championId, role, opponentId, catalog, tier,
           <BuildPath stats={plan} details={shown.details} catalog={catalog} />
           <section className="lx-skills">
             <h3>{t("build.skills")}</h3>
-            <ol className="lx-order" aria-label={t("champpage.order")}>
-              {own.skillMaxOrder.map((key, i) => {
-                const ability = shown.kit.find((a) => a.key === key);
-                return (
-                  <li key={key}>
-                    {i > 0 && <Arrow />}
-                    <span className="lx-it">
-                      <GameIcon src={ability?.image} fallback={null} />
-                      <kbd>{key}</kbd>
-                    </span>
-                    <span>
-                      <strong>{ability?.name ?? key}</strong>
-                    </span>
-                  </li>
-                );
-              })}
-            </ol>
+            <div className="bp-items" role="img" aria-label={t("champpage.order") + " : " + own.skillMaxOrder.join(", ")}>
+              {own.skillMaxOrder.map((key, i) => (
+                <Fragment key={key}>
+                  {i > 0 && <Arrow />}
+                  <span className="it key-cap" {...tip(shown.kit.find((a) => a.key === key)?.name)}>
+                    <GameIcon src={shown.kit.find((a) => a.key === key)?.image} fallback={null} />
+                    <kbd>{key}</kbd>
+                  </span>
+                </Fragment>
+              ))}
+            </div>
             {path.length > 0 && (
               <ol className="bp-levels" role="img" aria-label={t("skills.aria", { path: path.join(" ") })}>
                 {path.map((k, i) => (

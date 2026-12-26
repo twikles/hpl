@@ -208,7 +208,7 @@ export const fr = {
   "settings.lite": "Mode léger",
   "settings.liteHelp": "Pour les petits PC : sans animations, avec moins d'effets et d'images.",
   "common.slow": "C'est plus long que prévu.",
-  "draft.yourTurn": "À toi de choisir",
+  "draft.yourTurn": "À toi",
   "settings.notificationsHelp": "Uniquement quand la fenêtre est cachée.",
   "settings.logs": "Journaux",
   "settings.logsHelp": "Un fichier dans Téléchargements, à joindre à un signalement.",

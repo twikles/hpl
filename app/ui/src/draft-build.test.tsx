@@ -38,7 +38,7 @@ const built = (over: Partial<AppState> = {}) => sampleState({ draft: sampleDraft
 describe("« Ton choix » en cartes", () => {
   it("même nombreux : des cartes illustrées, un nom et un seul chiffre, le reste en infobulle", async () => {
     show(picking(), (b) => b.getTierlist.mockResolvedValue(sampleTierlist({ entries: many })));
-    await userEvent.click(await screen.findByRole("button", { name: "Tous les champions" }));
+    await userEvent.click(await screen.findByRole("button", { name: "Tous" }));
     const items = within(await screen.findByRole("list", { name: "Champions à choisir" })).getAllByRole("listitem");
     expect(items).toHaveLength(30);
     const card = items[0]!.querySelector("button")!;

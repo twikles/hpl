@@ -157,8 +157,7 @@ describe("En cours : les builds du champion joué", () => {
     expect(path.slice(0, 11)).toEqual(sampleStats().skillPath.value);
     for (const key of path) expect(["Q", "W", "E", "R"]).toContain(key);
     expect(region.querySelector(".bp-levels")).toHaveAccessibleName(new RegExp(path.join(" ")));
-    const order = within(region).getByRole("list", { name: "Ordre à monter" });
-    expect(within(order).getAllByRole("listitem").map((l) => l.querySelector("kbd")!.textContent)).toEqual(sampleStats().skillMaxOrder);
+    expect(within(region).getByRole("img", { name: `Ordre à monter : ${sampleStats().skillMaxOrder.join(", ")}` })).toBeInTheDocument();
   });
 
   it("chemin de compétences absent : l'ordre à monter, sans niveaux inventés", async () => {
@@ -166,7 +165,7 @@ describe("En cours : les builds du champion joué", () => {
     bridge.getChampionStats.mockImplementation(() => Promise.resolve({ ...stats(), skillPath: { value: [], games: 0, winRate: 0 } }));
     await open(bridge);
     const region = await builds();
-    expect(within(region).getByRole("list", { name: "Ordre à monter" })).toBeInTheDocument();
+    expect(within(region).getByRole("img", { name: /^Ordre à monter/ })).toBeInTheDocument();
     expect(region.querySelector(".bp-levels")).toBeNull();
   });
 

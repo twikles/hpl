@@ -38,10 +38,9 @@ const picking = (draft: Parameters<typeof sampleDraft>[0] = {}) => {
 afterEach(() => localStorage.clear());
 
 describe("pendant les bans", () => {
-  it("prépare le choix : « Qui jouer ? », sans conseil de ban ni bascule, bannis écartés", async () => {
+  it("prépare le choix : sans titre ni conseil de ban ni bascule, bannis écartés", async () => {
     show(picking({ bans: [99] }));
     const list = await screen.findByRole("list", { name: "Champions à choisir" });
-    expect(screen.getByRole("heading", { name: /Qui jouer/ })).toBeInTheDocument();
     expect(screen.queryByText(/Qui bannir|Ton ban/)).toBeNull();
     expect(screen.queryByRole("button", { name: /Bannir|Choisir/ })).toBeNull();
     expect(within(list).getByText("Zed")).toBeInTheDocument();
@@ -65,6 +64,7 @@ describe("« Ton choix » : ton bilan récent", () => {
 
   it("écrit victoires et défaites sur la période lue, sans pourcentage", async () => {
     const cards = await mine();
+    await userEvent.click(await within(cards).findByRole("button", { name: "Tes champions" }));
     const group = await within(cards).findByRole("list", { name: "Tes champions" });
     const [card, ...others] = within(group).getAllByRole("button");
     expect(others).toHaveLength(0);
@@ -76,7 +76,7 @@ describe("« Ton choix » : ton bilan récent", () => {
   it("rien d'un autre joueur que moi", async () => {
     const cards = await mine({ gameName: "Autre", tagLine: "EUW" });
     await new Promise((done) => setTimeout(done, 50));
-    expect(within(cards).queryByRole("list", { name: "Tes champions" })).toBeNull();
+    expect(within(cards).queryByRole("button", { name: "Tes champions" })).toBeNull();
     expect(cards.innerHTML).not.toContain("dernières parties");
   });
 });
@@ -122,7 +122,6 @@ describe("lisibilité", () => {
   it("les fragments ont leur icône", async () => {
     show(sampleState({ draft: sampleDraft() }));
     await screen.findByRole("tab", { name: "Runes" });
-    expect(document.querySelectorAll(".bp-page .shard img")).toHaveLength(3);
     await buildTab("Runes");
     await screen.findByText("Fragments");
     expect(document.querySelectorAll(".sx-shards .on img")).toHaveLength(3);

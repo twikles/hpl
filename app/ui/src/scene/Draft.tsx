@@ -9,7 +9,7 @@ import { championName } from "../profile-format";
 import Art from "../components/home/dash/Art";
 import { centeredOf } from "../components/home/dash/dash-data";
 import Info from "../components/page/Info";
-import { entryOf, MIN_CHAMPIONS, teamWinRate, type Axes } from "../components/selection/estimate";
+import { entryOf, teamWinRate, type Axes } from "../components/selection/estimate";
 import { Bans, Radar } from "../components/selection/Teams";
 import DamageMix, { type Mixes } from "./DamageMix";
 import RoleIcon from "../components/tierlist/RoleIcon";
@@ -22,14 +22,12 @@ interface ColumnProps {
   /** Adversaire du duel, et de quoi en changer d'un clic. */
   versus?: number | null;
   onVersus?(championId: number): void;
-  /** Le winrate est déjà dit au centre. */
-  quiet?: boolean;
   /** Types de dégâts des champions ; rien sans eux. */
   mixes?: Mixes | null;
 }
 
 /** Une équipe : cinq bandes illustrées, de haut en bas, comme dans le client. */
-export function TeamColumn({ draft, side, catalog, entries, versus, onVersus, quiet, mixes }: ColumnProps) {
+export function TeamColumn({ draft, side, catalog, entries, versus, onVersus, mixes }: ColumnProps) {
   const picks = side === "mine" ? draft.allies : draft.enemies;
   const rate = teamWinRate(picks, entries);
   const mine = teamWinRate(draft.allies, entries);
@@ -40,7 +38,7 @@ export function TeamColumn({ draft, side, catalog, entries, versus, onVersus, qu
       <header>
         <h2>{t(label)}</h2>
         {!(mine && theirs) && side === "mine" && <span className="sr-only">{t("draft.estimateNone")}</span>}
-        {!quiet && rate && (
+        {rate && (
           <span>
             {pct(rate.winRate)}
             {side === "mine" && <Info text={`${t("draft.estimateTitle")} : ${theirs ? t("draft.estimateNote", { mine: rate.champions, theirs: theirs.champions }) : t("draft.estimateNone")}`} />}
@@ -105,62 +103,6 @@ export function TeamsRadar({ mine, theirs }: { mine: Axes | null; theirs: Axes |
         )}
       </p>
     </div>
-  );
-}
-
-/** Pendant la sélection : une ligne par équipe, une colonne par question ; le plus haut des deux ressort. */
-export function TeamsBoard({ draft, entries, loading, mine, theirs }: { draft: Draft; entries: TierEntry[]; loading: boolean; mine: Axes | null; theirs: Axes | null }) {
-  const [us, them] = [teamWinRate(draft.allies, entries), teamWinRate(draft.enemies, entries)];
-  // Assez de champions mais pas de chiffres : la tier list manque, attendre un choix de plus n'y changerait rien.
-  const missing = (picks: Draft["allies"]) => !loading && picks.filter((p) => p.championId !== 0 && !p.hovering).length >= MIN_CHAMPIONS;
-  // Trop tôt pour comparer : rien à lire, la place va au choix.
-  if (!us && !them) return missing(draft.allies) && missing(draft.enemies) ? <p className="tb-wait">{t("teams.none")}</p> : null;
-  const columns: { label: TKey; note?: TKey; us?: number; them?: number }[] = [
-    { label: "teams.avg", us: us?.winRate, them: them?.winRate },
-    { label: "teams.short", note: "teams.shortNote", us: mine?.early, them: theirs?.early },
-    { label: "teams.medium", note: "teams.mediumNote", us: mine?.mid, them: theirs?.mid },
-    { label: "teams.long", note: "teams.longNote", us: mine?.late, them: theirs?.late },
-  ];
-  // Les équipes connues ont leur chiffre dans chaque colonne ; à l'aveugle, la mienne seule.
-  const shown = columns.filter((c) => (!us || c.us !== undefined) && (!them || c.them !== undefined));
-  const row = (label: TKey, side: "us" | "them") => (
-    <tr className={side}>
-      <th scope="row">{t(label)}</th>
-      {(side === "us" ? us : them) ? (
-        shown.map((c) => {
-          const [value, facing] = side === "us" ? [c.us!, c.them] : [c.them!, c.us];
-          return (
-            <td key={c.label} className={facing !== undefined && value > facing ? "up" : undefined}>
-              {pct(value)}
-            </td>
-          );
-        })
-      ) : (
-        <td className="none" colSpan={shown.length}>
-          {t(missing(side === "us" ? draft.allies : draft.enemies) ? "teams.missing" : "scene.estimateFrom")}
-        </td>
-      )}
-    </tr>
-  );
-  return (
-    <table className="tb">
-      <caption className="sr-only">{t("teams.title")}</caption>
-      <thead>
-        <tr>
-          <td>{t("teams.what")}</td>
-          {shown.map((c) => (
-            <th key={c.label} scope="col">
-              {t(c.label)}
-              {c.note && <small>{t(c.note)}</small>}
-            </th>
-          ))}
-        </tr>
-      </thead>
-      <tbody>
-        {row("draft.mine", "us")}
-        {row("draft.theirs", "them")}
-      </tbody>
-    </table>
   );
 }
 

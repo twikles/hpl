@@ -43,7 +43,7 @@ const advice = (over: Partial<CounterAdvice> = {}): CounterAdvice => ({
 });
 
 const picking = (over: Partial<AppState> = {}) =>
-  sampleState({ draft: sampleDraft(), selection: null, stats: null, labels: null, queueId: 420, role: null, ...over });
+  sampleState({ draft: sampleDraft({ phase: "BAN_PICK" }), selection: null, stats: null, labels: null, queueId: 420, role: null, ...over });
 
 function show(state: AppState, prepare: (b: FakeBridge) => void = () => {}) {
   const bridge = fakeBridge(state, sampleSettings());
@@ -68,7 +68,7 @@ describe("Sélection : contres", () => {
     const bridge = show(picking());
     const list = await rows();
     expect(list).toHaveLength(3);
-    expect(await block()).toHaveTextContent("Contre Zed");
+    expect(screen.getByRole("button", { name: "Contre Zed" })).toHaveAttribute("aria-pressed", "true");
     expect(list[0]).toHaveTextContent("Tes champions");
     expect(list[0]).toHaveTextContent(/54,8\s%/);
     expect(list[0]).toHaveTextContent("62 parties");
@@ -80,7 +80,7 @@ describe("Sélection : contres", () => {
 
   it("l'adversaire se change d'un clic", async () => {
     const bridge = show(picking());
-    const who = within(await block()).getByRole("group", { name: "Adversaire" });
+    const who = await screen.findByRole("group", { name: "Adversaire" });
     expect(await within(who).findByRole("button", { name: "Zed", pressed: true })).toBeInTheDocument();
     await userEvent.click(within(who).getByRole("button", { name: "Lux" }));
     expect(bridge.getCounters).toHaveBeenLastCalledWith(99, "mid", expect.anything(), null, expect.any(Array));
@@ -97,9 +97,9 @@ describe("Sélection : contres", () => {
 
   it("tier list en panne : l'adversaire reste à choisir à la main", async () => {
     const bridge = show(picking(), (b) => b.getTierlist.mockRejectedValue("unreachable"));
-    const region = await block();
-    expect(await within(region).findByRole("heading", { name: "Ton adversaire" })).toBeInTheDocument();
-    await userEvent.click(within(region).getByRole("button", { name: "Lux" }));
+    await userEvent.click(await screen.findByRole("button", { name: "Contre" }));
+    expect(await within(await block()).findByText("Choisis ton adversaire.")).toBeInTheDocument();
+    await userEvent.click(within(screen.getByRole("group", { name: "Adversaire" })).getByRole("button", { name: "Lux" }));
     expect(bridge.getCounters).toHaveBeenLastCalledWith(99, expect.anything(), expect.anything(), null, expect.any(Array));
   });
 

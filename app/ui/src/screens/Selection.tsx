@@ -17,7 +17,7 @@ import { teamRadar } from "../components/selection/estimate";
 import { centeredOf } from "../components/home/dash/dash-data";
 import RoleIcon from "../components/tierlist/RoleIcon";
 import BuildPanel from "../scene/BuildPanel";
-import { TeamColumn, TeamsBoard, TeamsRadar } from "../scene/Draft";
+import { TeamColumn, TeamsRadar } from "../scene/Draft";
 import { useScene } from "../scene/store";
 import { useDamageMixes } from "../scene/DamageMix";
 import { withBuild } from "../components/build/builds";
@@ -197,6 +197,21 @@ export default function Selection({ state, player, catalog, onChampion }: TabPro
       />
     </span>
   );
+  // Un seul adversaire déjà reconnu : rien à choisir.
+  const foes = opponents.length > (opponent === null ? 0 : 1) && (
+    <div className="sx-who-vs" role="group" aria-label={t("counters.opponent")}>
+      {opponents.map((p) => {
+        const who = championName(catalog, p.championId, "");
+        return (
+          <button key={p.championId} type="button" aria-pressed={opponent === p.championId} aria-label={who} {...tip(who)} onClick={() => setPicked(p.championId)}>
+            <span className="sx-face" aria-hidden="true">
+              {face(p.championId)}
+            </span>
+          </button>
+        );
+      })}
+    </div>
+  );
   const counters = draft && !laneless && (
     <Counters
       draft={draft}
@@ -210,7 +225,6 @@ export default function Selection({ state, player, catalog, onChampion }: TabPro
       recent={mine?.topChampions ?? NO_CHAMPIONS}
       mine={selection?.locked ? selection.championId : null}
       picked={picked}
-      onPick={setPicked}
       onOpen={onChampion}
     />
   );
@@ -246,7 +260,7 @@ export default function Selection({ state, player, catalog, onChampion }: TabPro
   return (
     <main className={draft ? "dr" : "dr alone"}>
       <h1 className="sr-only">{t("tab.selection")}</h1>
-      {draft && <TeamColumn draft={draft} side="mine" catalog={catalog} entries={entries} mixes={mixes} quiet={choosing} />}
+      {draft && <TeamColumn draft={draft} side="mine" catalog={catalog} entries={entries} mixes={mixes} />}
       <div className="dr-mid">
         {refused && (
           <p className="page-warn" role="alert">
@@ -266,8 +280,9 @@ export default function Selection({ state, player, catalog, onChampion }: TabPro
             tier={tier}
             max={max}
             hovered={selection?.championId || null}
-            counters={counters}
-            teams={<TeamsBoard draft={draft} entries={entries} loading={loading} mine={teamRadar(draft.allies.map(axesOf))} theirs={teamRadar(draft.enemies.map(axesOf))} />}
+            opponent={opponent}
+            counters={opponents.length > 0 ? counters : null}
+            foes={foes}
             own={mine && { champions: mine.topChampions, games: mine.recent.games }}
             onOpen={onChampion}
           />
@@ -279,7 +294,12 @@ export default function Selection({ state, player, catalog, onChampion }: TabPro
               <p>{t("selection.choose")}</p>
             </div>
             {radar}
-            {counters && <div className="pk alone">{counters}</div>}
+            {counters && (
+              <div className="pk alone">
+                {foes}
+                {counters}
+              </div>
+            )}
           </>
         ) : (
           <>
@@ -339,7 +359,7 @@ export default function Selection({ state, player, catalog, onChampion }: TabPro
           </>
         )}
       </div>
-      {draft && <TeamColumn draft={draft} side="theirs" catalog={catalog} entries={entries} mixes={mixes} quiet={choosing} versus={choosing ? null : opponent} onVersus={choosing || !selection?.locked ? undefined : setPicked} />}
+      {draft && <TeamColumn draft={draft} side="theirs" catalog={catalog} entries={entries} mixes={mixes} versus={choosing ? null : opponent} onVersus={choosing || !selection?.locked ? undefined : setPicked} />}
     </main>
   );
 }

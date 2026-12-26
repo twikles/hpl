@@ -114,10 +114,11 @@ describe("Sélection", () => {
     expect(document.body).not.toHaveTextContent(/#(8112|6655)/);
   });
 
-  it("shows shard names from the core's labels, a generic one otherwise", () => {
+  it("shows shard names from the core's labels, a generic one otherwise", async () => {
     const labels = sampleLabels();
     delete labels.runeNames[5001];
     renderApp(sampleState({ labels }));
+    await buildTab("Runes");
     expect(screen.getByText("Vitesse d'attaque")).toBeInTheDocument();
     expect(screen.getByText("Force adaptative")).toBeInTheDocument();
     expect(screen.getByText("Inconnu")).toBeInTheDocument();
@@ -247,51 +248,11 @@ describe("Sélection : équipes et estimation", () => {
     expect(screen.getByText("Il faut 3 champions choisis par équipe pour comparer", { selector: ".dr-radar *" })).toBeInTheDocument();
   });
 
-  it("stats des deux équipes en haut dès les bans, sans rien ouvrir", async () => {
-    renderDraft(inDraft({ selection: null, stats: null, labels: null, draft: sampleDraft({ phase: "BAN_PICK" }) }), (b) => {
-      b.getChampionDetails.mockResolvedValue(sampleDetails({ byDuration: [15, 30, 40].map((fromMin) => ({ fromMin, games: 100, winRate: 0.5 })) }));
-      b.getChampionAverages.mockResolvedValue({
-        championId: 1, role: "mid", patch: "26.10", fromPreviousPatch: false, bracket: "DIAMOND", bracketMax: null,
-        games: 800, lowData: false, durationS: 1800, kills: 5, deaths: 5, assists: 5,
-        csPerMin: 7, goldPerMin: 400, damagePerMin: 700, damageTakenPerMin: 600, visionPerMin: 1,
-      });
-    });
-    const table = await screen.findByRole("table", { name: "Les deux équipes" });
-    await vi.waitFor(() => expect(within(table).getAllByRole("columnheader")).toHaveLength(4));
-    for (const name of ["Ton équipe", "Équipe adverse"]) {
-      const cells = within(within(table).getByRole("row", { name: new RegExp(`^${name}`) })).getAllByRole("cell");
-      expect(cells).toHaveLength(4);
-      // Début, milieu, fin de partie : les mêmes valeurs que le radar.
-      for (const cell of cells.slice(1)) expect(cell).toHaveTextContent(/50,0\s%/);
-    }
-    expect(screen.getByRole("region", { name: "Ton choix" })).toBeInTheDocument();
-  });
-
-  it("pick à l'aveugle : les chiffres de mon équipe seule, sans gagnant ni chiffre inventé en face", async () => {
-    const blind = sampleDraft({ phase: "BAN_PICK" });
-    blind.enemies = blind.enemies.map((p) => ({ ...p, championId: 0 }));
-    renderDraft(inDraft({ selection: null, stats: null, labels: null, draft: blind }));
-    const table = await screen.findByRole("table", { name: "Les deux équipes" });
-    const mine = within(table).getByRole("row", { name: /^Ton équipe/ });
-    expect(within(mine).getAllByRole("cell")[0]).toHaveTextContent(/\d+,\d\s%/);
-    expect(table.querySelector(".up")).toBeNull();
-    const theirs = within(table).getByRole("row", { name: /^Équipe adverse/ });
-    expect(theirs).toHaveTextContent("dès 3 champions");
-    expect(theirs).not.toHaveTextContent("%");
-  });
-
-  it("moins de trois champions par équipe : ni tableau ni message ; tier list en panne : le dit", async () => {
-    const few = sampleDraft({ phase: "BAN_PICK" });
-    const two = (picks: typeof few.allies) => picks.map((p, i) => (i < 2 ? p : { ...p, championId: 0 }));
-    few.allies = two(few.allies);
-    few.enemies = two(few.enemies);
-    renderDraft(inDraft({ selection: null, stats: null, labels: null, draft: few }));
-    await screen.findByRole("list", { name: "Ton équipe" });
-    expect(document.querySelector(".tb-wait")).toBeNull();
-    expect(screen.queryByRole("table", { name: "Les deux équipes" })).toBeNull();
-    cleanup();
-    renderDraft(inDraft({ selection: null, stats: null, labels: null, draft: sampleDraft({ phase: "BAN_PICK" }) }), (b) => b.getTierlist.mockRejectedValue("unreachable"));
-    expect(await screen.findByText("Stats indisponibles.")).toBeInTheDocument();
+  it("pendant le choix : la moyenne de chaque équipe en tête de colonne, rien d'autre", async () => {
+    renderDraft(inDraft({ selection: null, stats: null, labels: null, draft: sampleDraft({ phase: "BAN_PICK" }) }));
+    for (const name of ["Ton équipe", "Équipe adverse"])
+      expect((await screen.findByRole("list", { name })).closest("section")!.querySelector("header")).toHaveTextContent(/\d+,\d\s%/);
+    expect(screen.queryByRole("table")).toBeNull();
   });
 
   it("équipes visibles avant d'avoir un champion", async () => {
@@ -347,7 +308,7 @@ describe("Sélection : builds, sorts et objets", () => {
     renderDraft(inDraft());
     await screen.findByRole("tab", { name: "Build" });
     expect(screen.queryByRole("list", { name: "Builds" })).not.toBeInTheDocument();
-    expect(document.querySelector(".bp-page .keyrune")).toHaveTextContent("Électrocution");
+    expect(document.querySelector(".bp-page .key")).toHaveTextContent("Électrocution");
     expect(within(screen.getByRole("group", { name: "Core" })).getAllByRole("button")[0]).toHaveAccessibleName("Compagnon de Luden");
   });
 

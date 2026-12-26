@@ -1,6 +1,6 @@
 import { useEffect, useState, type ReactNode } from "react";
 import { useBridge } from "../../bridge";
-import { count, pct, ROLE_LABEL, toned } from "../../format";
+import { count, pct, toned } from "../../format";
 import type { Bracket } from "../../generated/Bracket";
 import type { Catalog } from "../../generated/Catalog";
 import type { ChampionSummary } from "../../generated/ChampionSummary";
@@ -10,7 +10,6 @@ import type { Tier } from "../../generated/Tier";
 import type { TierEntry } from "../../generated/TierEntry";
 import { t, LOCALE } from "../../i18n";
 import { championName } from "../../profile-format";
-import RoleIcon from "../tierlist/RoleIcon";
 import PickCard from "./PickCard";
 import Icon from "../Icon";
 import SlowNote, { useSlow } from "./SlowNote";
@@ -57,21 +56,26 @@ interface Props {
   max: Tier | null;
   /** Champion survolé dans le client. */
   hovered: number | null;
-  /** Les contres, en tête de la liste. */
+  /** Adversaire de ma voie, deviné ou choisi ; `null` : pas encore connu. */
+  opponent: number | null;
+  /** Les contres ; `null` tant qu'aucun adversaire n'est montré. */
   counters: ReactNode;
-  /** Le profil comparé des deux équipes. */
-  teams: ReactNode;
+  /** Pour désigner son adversaire parmi les champions adverses. */
+  foes: ReactNode;
   /** Mes champions des dernières parties lues par le profil, et leur nombre. */
   own?: { champions: ChampionSummary[]; games: number };
   /** Affiche le build : rien n'est survolé ni verrouillé dans le client. */
   onOpen(championId: number, role?: Role): void;
 }
 
-/** Champions par groupe de conseils. */
+/** Champions proposés d'un coup d'œil. */
 const ROW = 4;
 
-/** En haut les deux équipes, en bas qui jouer, dès les bans : on y prépare son choix. */
-export default function Choice({ draft, catalog, entries, loading, error, onRetry, lane, tier, max, hovered, counters, teams, own, onOpen }: Props) {
+/** D'où viennent les champions montrés. */
+type Source = "vs" | "mine" | "best" | "all";
+
+/** Une rangée de champions à la fois, sous l'illustration : contre l'adversaire connu, sinon les plus forts. */
+export default function Choice({ draft, catalog, entries, loading, error, onRetry, lane, tier, max, hovered, opponent, counters, foes, own, onOpen }: Props) {
   const bridge = useBridge();
   const [offMeta, setOffMeta] = useState(false);
   const [query, setQuery] = useState("");
@@ -116,15 +120,20 @@ export default function Choice({ draft, catalog, entries, loading, error, onRetr
   const list = free(offMeta ? (wide ?? []) : entries.filter((e) => !e.offMeta))
     .filter((e) => min === 0 || (levels?.get(e.championId) ?? 0) >= min)
     .filter((e) => !needle || fold(name(e.championId)).includes(needle));
-  const [all, setAll] = useState(false);
-  // Chercher, c'est chercher dans tout le jeu.
-  const pool = all || needle !== "";
+  const inLane = (id: number) => entries.some((e) => e.championId === id && (lane === null || e.role === lane));
+  const played = (own?.champions ?? []).filter((c) => !out.has(c.championId) && inLane(c.championId)).slice(0, ROW);
+  const [asked, setAsked] = useState<Source | null>(null);
+  const sources: [Source, string][] = [];
+  if (counters) sources.push(["vs", opponent === null ? t("pick.against") : t("pick.good", { name: name(opponent) })]);
+  if (played.length > 0) sources.push(["mine", t("pick.mine")]);
+  sources.push(["best", t("pick.best")], ["all", t("pick.all")]);
+  // Le choix du joueur reste tant qu'il a quelque chose à montrer.
+  const source = asked && sources.some(([id]) => id === asked) ? asked : counters && opponent !== null ? "vs" : "best";
+  const pool = source === "all";
   const waiting = pool && offMeta ? wide === null : loading;
   const slow = useSlow(waiting);
   const failed = !(pool && offMeta) && error !== null;
 
-  const inLane = (id: number) => entries.some((e) => e.championId === id && (lane === null || e.role === lane));
-  const played = (own?.champions ?? []).filter((c) => !out.has(c.championId) && inLane(c.championId)).slice(0, ROW);
   const recordOf = (id: number) => {
     const c = own?.champions.find((x) => x.championId === id);
     return own && c ? { of: own.games, w: c.wins, l: c.games - c.wins } : null;
@@ -154,39 +163,41 @@ export default function Choice({ draft, catalog, entries, loading, error, onRetr
 
   return (
     <>
-      {teams}
-      <section className="pk" aria-label={t("choice.title")}>
-        <header className="pk-head">
-          <div>
-            <h2>
-              <span className="sr-only">{t("pick.ask")}</span>
-              {lane && (
-                <span>
-                  <RoleIcon role={lane} /> {ROLE_LABEL[lane]}
-                </span>
-              )}
-            </h2>
+      {hovered !== null && !pool && (
+        <div className="dr-star">
+          <div className="dr-name">
+            <h2 key={hovered}>{name(hovered)}</h2>
           </div>
-          {hovered !== null && (
-            <button type="button" className="kb" onClick={() => onOpen(hovered, lane ?? undefined)}>
-              {t("choice.hovered", { name: name(hovered) })}
-            </button>
-          )}
-          <button
-            type="button"
-            className="kb"
-            onClick={() => {
-              setAll(!pool);
-              setQuery("");
-            }}
-          >
-            {t(pool ? "pick.back" : "pick.all")}
+          <button type="button" className="kb" aria-label={t("choice.hovered", { name: name(hovered) })} onClick={() => onOpen(hovered, lane ?? undefined)}>
+            {t("scene.tab.build")}
           </button>
-          <label className="sx-search">
-            <span className="sr-only">{t("tierlist.searchPlaceholder")}</span>
-            <input type="search" value={query} placeholder={t("scene.search")} onChange={(e) => setQuery(e.target.value)} />
-            <Icon name="search" size={15} />
-          </label>
+        </div>
+      )}
+      <section className={pool ? "pk full" : "pk"} aria-label={t("choice.title")}>
+        <header className="pk-head">
+          <div className="pk-from" role="group" aria-label={t("pick.from")}>
+            {sources.map(([id, label]) => (
+              <button
+                key={id}
+                type="button"
+                aria-pressed={source === id}
+                onClick={() => {
+                  setAsked(id);
+                  setQuery("");
+                }}
+              >
+                {label}
+              </button>
+            ))}
+          </div>
+          {source === "vs" && foes}
+          {pool && (
+            <label className="sx-search">
+              <span className="sr-only">{t("tierlist.searchPlaceholder")}</span>
+              <input type="search" autoFocus value={query} placeholder={t("scene.search")} onChange={(e) => setQuery(e.target.value)} />
+              <Icon name="search" size={15} />
+            </label>
+          )}
         </header>
         {pool && (
           <div className="pk-tools">
@@ -210,45 +221,27 @@ export default function Choice({ draft, catalog, entries, loading, error, onRetr
             </label>
           </div>
         )}
-        <div className={pool ? "pk-body all" : "pk-body"}>
-          {slow && <SlowNote text={t("common.slow")} onRetry={onRetry} />}
-          {pool ? (
+        <div className="pk-body">
+          {slow && source !== "vs" && <SlowNote text={t("common.slow")} onRetry={onRetry} />}
+          {source === "vs" ? (
+            counters
+          ) : source === "mine" ? (
+            <ul className="pk-row" aria-label={t("pick.mine")}>
+              {played.map((c) => {
+                const record = recordOf(c.championId)!;
+                return (
+                  <li key={c.championId}>
+                    <PickCard championId={c.championId} name={name(c.championId)} catalog={catalog} value={t("pick.record", record)} detail={t("uxmeta.mineFull", record)} onClick={() => onOpen(c.championId, lane ?? undefined)} />
+                  </li>
+                );
+              })}
+            </ul>
+          ) : (
             (listed ?? (
-              <ul className="pk-all" aria-label={t("choice.list")}>
-                {list.map(card)}
+              <ul className={pool ? "pk-all" : "pk-row"} aria-label={t("choice.list")}>
+                {(pool ? list : best).map(card)}
               </ul>
             ))
-          ) : (
-            <>
-              {counters}
-              {played.length > 0 && own && (
-                <section className="pk-group">
-                  <header className="pk-title">
-                    <h3>{t("pick.mine")}</h3>
-                  </header>
-                  <ul className="pk-row" aria-label={t("pick.mine")}>
-                    {played.map((c) => {
-                      const record = recordOf(c.championId)!;
-                      return (
-                        <li key={c.championId}>
-                          <PickCard championId={c.championId} name={name(c.championId)} catalog={catalog} value={t("pick.record", record)} detail={t("uxmeta.mineFull", record)} onClick={() => onOpen(c.championId, lane ?? undefined)} />
-                        </li>
-                      );
-                    })}
-                  </ul>
-                </section>
-              )}
-              <section className="pk-group">
-                <header className="pk-title">
-                  <h3>{t("pick.best")}</h3>
-                </header>
-                {listed ?? (
-                  <ul className="pk-row" aria-label={t("choice.list")}>
-                    {best.map(card)}
-                  </ul>
-                )}
-              </section>
-            </>
           )}
         </div>
       </section>

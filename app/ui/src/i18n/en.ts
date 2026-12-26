@@ -190,7 +190,7 @@ export const en: Record<keyof typeof fr, string> = {
   "settings.lite": "Lite mode",
   "settings.liteHelp": "For slower PCs: no animations, fewer effects and images.",
   "common.slow": "This is taking longer than expected.",
-  "draft.yourTurn": "Your turn to pick",
+  "draft.yourTurn": "Your turn",
   "settings.notificationsHelp": "Only when the window is hidden.",
   "settings.logs": "Logs",
   "settings.logsHelp": "One file in Downloads, to attach to a report.",

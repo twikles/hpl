@@ -1,6 +1,6 @@
 import { Fragment, useState, type ReactNode } from "react";
 import { SlideMark } from "../ui/slide";
-import { completeSkillPath, count, nameOr } from "../format";
+import { count, nameOr } from "../format";
 import type { Ability } from "../generated/Ability";
 import type { AppState } from "../generated/AppState";
 import type { Catalog } from "../generated/Catalog";
@@ -87,8 +87,6 @@ function Summary({ state, stats, details, catalog, kit, flashKey, onSwap, onChoo
   const flash = spells.indexOf(FLASH);
   if (flash >= 0 && flashKey && flash !== (flashKey === "D" ? 0 : 1)) spells.reverse();
 
-  const path = completeSkillPath(stats.skillPath.value, stats.skillMaxOrder);
-
   const rune = (id: number, cls: string) => (
     <span key={`${cls}${id}`} className={cls} {...tip(runeTitle(catalog, id, runeName(id)))}>
       <GameIcon src={runeIcon(id)} fallback={null} />
@@ -124,35 +122,10 @@ function Summary({ state, stats, details, catalog, kit, flashKey, onSwap, onChoo
       <div className="bp-line">
         <Group title={t("runes.title")} className="runes">
           <div className="bp-page">
-            <p className="keyrune">
-              {rune(page.perkIds[0]!, "key")}
-              <span aria-hidden="true">{runeName(page.perkIds[0]!)}</span>
-            </p>
-            {[page.perkIds.slice(1, 4), page.perkIds.slice(4)].map((ids, n) => (
-              <ul key={n}>
-                {ids.map((id) => (
-                  <li key={id}>
-                    {rune(id, "perk")}
-                    <span aria-hidden="true">{runeName(id)}</span>
-                  </li>
-                ))}
-                {n === 1 && (
-                  <li>
-                    <span className="shards">
-                      {page.shardIds.map((id, i) => (
-                        <span key={i} className="shard" {...tip(runeName(id))}>
-                          <GameIcon src={runeIcon(id)} fallback={null} />
-                          <span className="sr-only">{runeName(id)}</span>
-                        </span>
-                      ))}
-                    </span>
-                  </li>
-                )}
-              </ul>
-            ))}
+            {rune(page.perkIds[0]!, "key")}
+            {page.perkIds.slice(1).map((id) => rune(id, "perk"))}
           </div>
         </Group>
-        <div className="bp-buy">
           <Group title={t("build.spells")}>
             <div className="bp-items">
               {spells.map((id, i) => (
@@ -185,15 +158,6 @@ function Summary({ state, stats, details, catalog, kit, flashKey, onSwap, onChoo
               })}
             </div>
           </Group>
-          <ol className="bp-levels" role="img" aria-label={t("skills.aria", { path: path.join(" ") })}>
-            {path.map((k, i) => (
-              <li key={i} className={k === "R" ? "r" : k === stats.skillMaxOrder[0] ? "first" : undefined}>
-                <small>{i + 1}</small>
-                {k}
-              </li>
-            ))}
-          </ol>
-        </div>
       </div>
     </>
   );

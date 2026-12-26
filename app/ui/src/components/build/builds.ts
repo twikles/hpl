@@ -16,7 +16,7 @@ export function withBuild(stats: ChampionStats, index: number): ChampionStats {
 }
 
 /** Objets montrés après le core. */
-const LATE = 4;
+const LATE = 3;
 export interface LateItem {
   id: number;
   games: number;
