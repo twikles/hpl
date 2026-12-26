@@ -106,7 +106,7 @@ describe("champions", () => {
     const { user } = setup();
     await user.keyboard("{Control>}k{/Control}");
     await user.keyboard("zzzz");
-    expect(within(palette()!).getByRole("status")).toHaveTextContent("Aucun champion");
+    expect(within(palette()!).getByRole("status")).toHaveTextContent("Rien trouvé");
     await user.keyboard("{Enter}");
     expect(palette()).toBeInTheDocument();
   });

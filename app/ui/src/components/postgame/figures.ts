@@ -1,8 +1,8 @@
 import { onRift } from "./moments";
-// Comparaison à sa moyenne sur le champion, et la phrase de résumé de la bannière.
+// Comparaison à sa moyenne sur le champion.
 import type { MatchParticipant } from "../../generated/MatchParticipant";
 import type { MatchSummary } from "../../generated/MatchSummary";
-import { hasExtended, killParticipation } from "../match/match-data";
+import { hasExtended } from "../match/match-data";
 
 const MIN_OTHERS = 3;
 /** En deçà de cet écart relatif, c'est « comme d'habitude ». */
@@ -38,15 +38,3 @@ export function championAverages(current: MatchSummary, history: readonly MatchS
   return { games: others.length, championId: me.championId, championName: me.championName, rows };
 }
 
-export type Phrase = "fewDeaths" | "laneWon" | "laneWonLost" | "cameBack" | "laneLost" | "deaths" | "everywhere";
-
-/** Le fait le plus net de la partie ; `null` plutôt qu'une phrase creuse. `lane` : écart d'or de voie. */
-export function phrase(match: MatchSummary, puuid: string, lane: number | null): Phrase | null {
-  const me = match.participants.find((p) => p.puuid === puuid);
-  if (!me || match.remake) return null;
-  if (2 >= me.deaths) return "fewDeaths";
-  if (!me.win && me.deaths >= 8) return "deaths";
-  if (lane !== null && lane >= 500) return me.win ? "laneWon" : "laneWonLost";
-  if (lane !== null && -lane >= 500) return me.win ? "cameBack" : "laneLost";
-  return (killParticipation(me, match) ?? 0) >= 0.6 ? "everywhere" : null;
-}

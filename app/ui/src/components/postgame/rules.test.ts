@@ -3,7 +3,7 @@ import { ME_PUUID, sampleHistory, sampleTimeline } from "../../fixtures";
 import type { MatchSummary } from "../../generated/MatchSummary";
 import type { MatchTimeline } from "../../generated/MatchTimeline";
 import type { TimelineEvents } from "../../generated/TimelineEvents";
-import { championAverages, phrase } from "./figures";
+import { championAverages } from "./figures";
 import { mission, missionGames } from "./mission";
 import { moments, zone } from "./moments";
 
@@ -194,19 +194,6 @@ describe("contre ta moyenne sur ce champion", () => {
   it("moins de trois parties sur le champion : rien", () => {
     const current = game({}, { matchId: "EUW1_200" });
     expect(championAverages(current, [current, ...ten(() => ({ championId: 1 }))], ME_PUUID)).toBeNull();
-  });
-});
-
-describe("phrase de résumé", () => {
-  it("sonne juste en victoire comme en défaite, et se tait sans fait net", () => {
-    const even = { deaths: 5, assists: 2 };
-    expect(phrase(game({ win: true, ...even }), ME_PUUID, 900)).toBe("laneWon");
-    expect(phrase(game({ win: false, ...even }), ME_PUUID, 900)).toBe("laneWonLost");
-    expect(phrase(game({ win: true, ...even }), ME_PUUID, -900)).toBe("cameBack");
-    expect(phrase(game({ win: false, ...even }), ME_PUUID, -900)).toBe("laneLost");
-    expect(phrase(game({ win: false, deaths: 11, assists: 2 }), ME_PUUID, 0)).toBe("deaths");
-    expect(phrase(game({ win: true, deaths: 1 }), ME_PUUID, null)).toBe("fewDeaths");
-    expect(phrase(game({ win: true, deaths: 5, kills: 1, assists: 1 }), ME_PUUID, null)).toBeNull();
   });
 });
 

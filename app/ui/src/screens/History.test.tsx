@@ -250,7 +250,7 @@ describe("Historique", () => {
     await openHistory(bridge);
     await screen.findAllByText("Victoire");
     choose(screen.getByLabelText("File"), "normal");
-    expect(await screen.findByText(/charge plus de parties/)).toBeInTheDocument();
+    expect(await screen.findByText(/Aucune partie\. Charges-en plus/)).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Charger plus" })).toBeInTheDocument();
   });
 
@@ -392,7 +392,7 @@ describe("Historique filtré vide", () => {
     await screen.findAllByText("Victoire");
     expect(screen.queryByRole("button", { name: "Effacer les filtres" })).toBeNull();
     choose(screen.getByRole("combobox", { name: "Résultat" }), "Défaites");
-    expect(screen.getByText("Aucune partie chargée ne correspond à ces filtres.")).toBeInTheDocument();
+    expect(screen.getByText("Aucune partie.")).toBeInTheDocument();
     await userEvent.click(screen.getByRole("button", { name: "Effacer les filtres" }));
     expect(rows()).toHaveLength(20);
   });

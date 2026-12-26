@@ -164,9 +164,7 @@ export default function Matchups({ state, catalog, championId, onMatchups, oppon
             )}
             <small className="muted">
               {ROLE_LABEL[duels.role]}
-              {" · "}
-              {/* Élargi : les parties et le patch de la réponse ne décrivent que la tranche courante. */}
-              {widened ? t("matchups.widened", { step: widened }) : t("matchups.context", { games: count(duels.games), patch: duels.patch })}
+              {widened && ` · ${t("matchups.widened", { step: widened })}`}
             </small>
             {duels.fromPreviousPatch && <small className="muted">{t("matchups.previous")}</small>}
           </section>
@@ -174,7 +172,7 @@ export default function Matchups({ state, catalog, championId, onMatchups, oppon
         {chips.length > 0 ? (
           <section className="mu-known">
           <h2>
-            {t("matchups.known")} <small>{t("matchups.knownHint", { name: nameOf(championId) })}</small>
+            {t("matchups.known")}
           </h2>
           <ul className="mu-chips" aria-label={t("matchups.known")}>
             {chips.map((m) => (

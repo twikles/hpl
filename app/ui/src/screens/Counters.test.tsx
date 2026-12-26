@@ -68,7 +68,7 @@ describe("Sélection : contres", () => {
     const bridge = show(picking());
     const list = await rows();
     expect(list).toHaveLength(3);
-    expect(await block()).toHaveTextContent("Bons contre Zed% de victoires dans ce duel");
+    expect(await block()).toHaveTextContent("Bons contre Zed");
     expect(list[0]).toHaveTextContent("Tes champions");
     expect(list[0]).toHaveTextContent(/54,8\s%/);
     expect(list[0]).toHaveTextContent("62 parties");
@@ -116,14 +116,14 @@ describe("Sélection : contres", () => {
   it("un seul contre est un chiffre, pas un conseil", async () => {
     show(picking(), (b) => b.getCounters.mockResolvedValue(advice({ picks: [{ duel: duel(1, 62, 34), mine: false }] })));
     const region = await block();
-    expect(await within(region).findByText(/Un seul duel favorable connu/)).toHaveTextContent(/54,8\s% sur 62 parties/);
+    expect(await within(region).findByText(/.+ : .+ contre .+/)).toHaveTextContent(/54,8\s%.*62 parties/);
     expect(within(region).queryByRole("list", { name: "Champions proposés" })).not.toBeInTheDocument();
     expect(region).not.toHaveTextContent("Bons contre");
   });
 
   it("aucun contre : le dit, sans remplir", async () => {
     show(picking(), (b) => b.getCounters.mockResolvedValue(advice({ picks: [] })));
-    expect(await within(await block()).findByText("Pas assez de parties contre ce champion.")).toBeInTheDocument();
+    expect(await within(await block()).findByText("Pas assez de parties.")).toBeInTheDocument();
   });
 
   it("serveur injoignable : le dit et propose de réessayer", async () => {
@@ -137,7 +137,7 @@ describe("Sélection : contres", () => {
     show(sampleState({ draft: sampleDraft(), queueId: 420 }), (b) => b.getCounters.mockResolvedValue(advice({ locked: duel(103, 812, 425) })));
     await buildTab("Duel");
     const region = await block();
-    expect(await within(region).findByText(/Ahri contre Zed/)).toHaveTextContent(/52,3\s%.*812 parties/);
+    expect(await within(region).findByText(/contre Zed/)).toHaveTextContent(/52,3\s%.*812 parties/);
     expect(within(region).queryByRole("list", { name: "Champions proposés" })).not.toBeInTheDocument();
   });
 

@@ -243,7 +243,6 @@ export default function TierList({ state, catalog, onSettings, onChampion, tierT
           )}
           <p className="sr-only">
             {t("tierlist.sub", { patch: data.patch, n: count(data.matches), bracket: bracketTag(data.bracket, data.bracketMax) })}
-            {data.previousPatch === null && <> {t("tierlist.noPrevious")}</>}
           </p>
         </>
       )}

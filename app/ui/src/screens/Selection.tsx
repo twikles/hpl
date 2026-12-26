@@ -218,7 +218,6 @@ export default function Selection({ state, player, catalog, onChampion }: TabPro
       max={max}
       recent={mine?.topChampions ?? NO_CHAMPIONS}
       mine={selection?.locked ? selection.championId : null}
-      matchup={state.stats?.versus !== undefined}
       picked={picked}
       onPick={setPicked}
       onOpen={onChampion}

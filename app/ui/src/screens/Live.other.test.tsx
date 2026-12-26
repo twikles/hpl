@@ -52,6 +52,6 @@ describe("Partie en cours d'un joueur recherché", () => {
     expect(screen.getByText("Toi")).toBeInTheDocument();
     expect(screen.getByRole("list", { name: "Bans de ton équipe" })).toBeInTheDocument();
     expect(screen.getByText("Adversaire probable")).toBeInTheDocument();
-    await vi.waitFor(() => expect(document.querySelector(".lx-foe")).toHaveTextContent(/^sans doute contre/));
+    await vi.waitFor(() => expect(document.querySelector(".lx-foe")).toHaveTextContent(/vs/));
   });
 });

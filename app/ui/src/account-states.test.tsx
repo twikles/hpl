@@ -24,7 +24,7 @@ describe("état « aucun compte lié »", () => {
     setup(bridge);
     expect(await screen.findByRole("button", { name: /Aucun compte lié/ })).toBeInTheDocument();
     const me = screen.getByRole("region", { name: "Moi" });
-    expect(await within(me).findByText(/Ouvre League of Legends, ou saisis un Riot ID/)).toBeInTheDocument();
+    expect(await within(me).findByText(/Ouvre League ou saisis un Riot ID/)).toBeInTheDocument();
     expect(bridge.getProfile).not.toHaveBeenCalled();
     // « Ajouter » depuis l'Accueil ouvre la saisie dans la carte du compte.
     await userEvent.click(within(me).getByRole("button", { name: "Ajouter" }));

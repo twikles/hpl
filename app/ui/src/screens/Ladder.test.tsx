@@ -87,7 +87,7 @@ describe("Classements", () => {
   it("nom pas encore résolu : affiché sans bloquer, sans lien", async () => {
     await open(mk());
     await screen.findByRole("table");
-    expect(screen.getByText("Nom pas encore connu")).toBeInTheDocument();
+    expect(screen.getByText("Inconnu")).toBeInTheDocument();
   });
 
   it("clic sur un joueur : écran Joueur avec ce Riot ID", async () => {
@@ -101,7 +101,7 @@ describe("Classements", () => {
     const bridge = mk();
     bridge.getLeaderboard.mockResolvedValue(sampleLadder({ podium: [], entries: [], total: 0 } as Partial<LadderResponse>));
     await open(bridge);
-    expect(await screen.findByText(/pas encore chargé/)).toBeInTheDocument();
+    expect(await screen.findByText(/en préparation/)).toBeInTheDocument();
   });
 
   it("serveur injoignable : alerte et nouvel essai", async () => {
@@ -149,10 +149,10 @@ describe("Classements", () => {
     await userEvent.click(screen.getByRole("button", { name: "Flex" }));
     bridge.getLeaderboard.mockResolvedValueOnce(sampleLadder({ queue: "solo", total: 111 }));
     await userEvent.click(screen.getByRole("button", { name: "Solo/duo" }));
-    expect(await screen.findByText(/111 joueurs/)).toBeInTheDocument();
-    late(sampleLadder({ queue: "flex", total: 222 }));
+    await screen.findByRole("table");
+    late(sampleLadder({ queue: "flex", podium: [], entries: [], total: 0 }));
     await new Promise((r) => setTimeout(r, 20));
-    expect(screen.queryByText(/222 joueurs/)).not.toBeInTheDocument();
+    expect(screen.getByRole("table")).toBeInTheDocument();
   });
 });
 
@@ -200,7 +200,7 @@ describe("Classements : région, joueurs pros, voies connues", () => {
     bridge.getLeaderboard.mockResolvedValue(sampleLadder({ region: "kr" }));
     await userEvent.click(within(regions).getByRole("button", { name: /Corée/ }));
     expect(bridge.getLeaderboard).toHaveBeenLastCalledWith("solo", null, "kr");
-    expect(await screen.findByText(/change la région dans les réglages/)).toBeInTheDocument();
+    expect(await screen.findByText(/Profils : change la région dans Réglages/)).toBeInTheDocument();
     expect(within(table()).queryByRole("button", { name: /Ouvrir/ })).toBeNull();
   });
 
@@ -228,8 +228,7 @@ describe("Classements : région, joueurs pros, voies connues", () => {
       sampleLadder({ roleFilterAvailable: true, roleKnown: 12, proAvailable: true, podium: [], entries: [], matched: 0 }),
     );
     await userEvent.click(screen.getByRole("switch", { name: "Pro" }));
-    expect(await screen.findByText("Aucun joueur ne correspond à ces filtres.")).toBeInTheDocument();
+    expect(await screen.findByText("Aucun joueur.")).toBeInTheDocument();
     expect(screen.getByRole("switch", { name: "Pro" })).toBeChecked();
-    expect(screen.getByText(/Voie connue pour 12 joueurs/)).toBeInTheDocument();
   });
 });

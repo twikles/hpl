@@ -13,6 +13,7 @@ import { duelTip, nextTime, whyItMattered } from "./coach";
 import { facing, type Moment } from "./moments";
 import { endOf, inventory, lastMinute, minuteAt } from "./replay";
 import { words } from "./words";
+import { tip } from "../../ui/Tips";
 
 const TABS = ["moments", "feed", "players"] as const;
 const FIGURES = ["gold", "cs", "xp", "damage"] as const;
@@ -51,7 +52,7 @@ export default function ReplayPanel({ match, data, catalog, gold, found, atMs, m
   const mine = facing(match, me);
   const sides = foe === null ? [followed] : [followed, foe];
   const game = { match, data, me, name };
-  const tip = events && followed === me ? duelTip(game, atMs) : null;
+  const advice = events && followed === me ? duelTip(game, atMs) : null;
   const value = (key: (typeof FIGURES)[number], i: number) => data[key]?.[i]?.[minute];
   const feed = [
     ...lastMinute(events?.kills ?? [], atMs).map((k) => ({
@@ -120,7 +121,7 @@ export default function ReplayPanel({ match, data, catalog, gold, found, atMs, m
             </tr>
           </tbody>
         </table>
-        {tip && <p className="pg-tip">{tip}</p>}
+        {advice && <p className="pg-tip">{advice}</p>}
       </div>
 
       <div className="pg-tabs" role="group" aria-label={t("postgame.show")}>
@@ -143,7 +144,7 @@ export default function ReplayPanel({ match, data, catalog, gold, found, atMs, m
                 const why = open ? whyItMattered(game, m) : null;
                 return (
                   <Fragment key={m.atMs}>
-                    <button type="button" className="pg-moment" aria-pressed={open} onClick={() => onSeek(m.atMs)}>
+                    <button type="button" className="pg-moment" aria-pressed={open} {...tip([said.text, why].filter(Boolean).join(" "))} onClick={() => onSeek(m.atMs)}>
                       <span className="muted">{duration(m.atMs / 1000)}</span>
                       <span>
                         <strong>{said.title}</strong>
@@ -152,8 +153,6 @@ export default function ReplayPanel({ match, data, catalog, gold, found, atMs, m
                     </button>
                     {open && (
                       <div className="pg-detail">
-                        <p className="muted">{said.text}</p>
-                        {why && <p>{why}</p>}
                         <p className="pg-advice">{nextTime(game, m)}</p>
                       </div>
                     )}

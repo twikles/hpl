@@ -134,7 +134,7 @@ describe("onglet Avancé : matrice des éliminations", () => {
   it("indisponible : le dit, sans Réessayer", async () => {
     show(sample(), (b) => b.getMatchTimeline.mockRejectedValue("not_found"));
     await tab("Avancé");
-    expect(await screen.findByText("Chronologie indisponible pour cette partie.")).toBeInTheDocument();
+    expect(await screen.findByText("Chronologie indisponible.")).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Réessayer" })).not.toBeInTheDocument();
     expect(screen.queryByRole("grid")).not.toBeInTheDocument();
   });
@@ -150,7 +150,7 @@ describe("onglet Avancé : matrice des éliminations", () => {
   it("chronologie qui ne couvre pas tous les joueurs : indisponible plutôt que des zéros", async () => {
     show(sample(), (b) => b.getMatchTimeline.mockResolvedValue({ kills: [], executions: [], items: [] }));
     await tab("Avancé");
-    expect(await screen.findByText("Chronologie indisponible pour cette partie.")).toBeInTheDocument();
+    expect(await screen.findByText("Chronologie indisponible.")).toBeInTheDocument();
   });
 });
 
@@ -191,7 +191,7 @@ describe("Équipement : achats minutés", () => {
   it("chronologie indisponible : le reste de l'équipement reste là", async () => {
     show(sample(), (b) => b.getMatchTimeline.mockRejectedValue("not_found"));
     await tab("Équipement");
-    expect(await screen.findByText("Chronologie indisponible pour cette partie.")).toBeInTheDocument();
+    expect(await screen.findByText("Chronologie indisponible.")).toBeInTheDocument();
     expect(screen.getByRole("heading", { name: "Objets en fin de partie" })).toBeInTheDocument();
   });
 });
@@ -224,7 +224,6 @@ describe("tableau des scores : rang actuel des joueurs", () => {
   it("rangs partiels : le dit, Réessayer redemande sans vider ce qui est lu", async () => {
     const { bridge } = show();
     await loaded();
-    expect(screen.getByText("Certains rangs n'ont pas pu être lus.")).toBeInTheDocument();
     bridge.getMatchRanks.mockReturnValue(new Promise(() => {}));
     await userEvent.click(screen.getByRole("button", { name: "Réessayer" }));
     await waitFor(() => expect(bridge.getMatchRanks).toHaveBeenCalledTimes(2));
@@ -248,7 +247,7 @@ describe("tableau des scores : rang actuel des joueurs", () => {
         partial: true,
       }),
     );
-    expect(await screen.findByText("Dix rangs au plus sont lus par partie.", {}, { timeout: 3000 })).toBeInTheDocument();
+    await waitFor(() => expect(slots()[0]).toHaveTextContent("Or II"), { timeout: 3000 });
     expect(screen.queryByRole("button", { name: "Réessayer" })).not.toBeInTheDocument();
   });
 });

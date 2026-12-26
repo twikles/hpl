@@ -35,22 +35,17 @@ export function RankSlot({ rank }: { rank: SlotRank }) {
 }
 
 /** Ce que veulent dire les emblèmes, et ce qui manque. */
-export function RankNote({ ranks, queueId, players }: { ranks: OnDemand<MatchRanks>; queueId: number; players: number }) {
+export function RankNote({ ranks, queueId }: { ranks: OnDemand<MatchRanks>; queueId: number }) {
   const { data, error, loading, retry } = ranks;
   const queue = t(rankQueue(queueId) === "flex" ? "game.ranks.flex" : "game.ranks.solo");
-  // Le serveur lit dix joueurs au plus : au-delà, réessayer ne servirait à rien
-  // sauf s'il en manque parmi les dix premiers.
+  // Le serveur lit dix joueurs au plus : seuls eux se redemandent.
   const missing = data?.currentRank.slice(0, 10).some((r) => r === null) ?? false;
   const partial = Boolean(data?.partial);
   const problem = loading
     ? null
     : error
       ? t("game.ranks.failed")
-      : partial && missing
-        ? t("game.ranks.partial")
-        : partial && players > 10
-          ? t("game.ranks.ten")
-          : null;
+      : null;
   return (
     <p className="gd-ranknote muted">
       <Info text={t("game.ranks.note", { queue })} />

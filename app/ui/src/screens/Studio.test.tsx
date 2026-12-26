@@ -157,7 +157,7 @@ describe("Data Studio : états", () => {
     const bridge = mk();
     bridge.getStudio.mockImplementation((m, by) => Promise.resolve(sampleStudio({ metric: m, by, sinceMs: null, rows: [] })));
     await open(bridge);
-    expect(await screen.findByText(/Données en cours/)).toBeInTheDocument();
+    expect(await screen.findByText(/Pas encore de données/)).toBeInTheDocument();
     expect(screen.queryByText(/depuis le/)).not.toBeInTheDocument();
     expect(screen.queryByRole("table")).not.toBeInTheDocument();
   });
@@ -174,7 +174,7 @@ describe("Data Studio : états", () => {
     const bridge = mk();
     bridge.getStudio.mockRejectedValue("not_found");
     await open(bridge);
-    expect(await screen.findByText(/Ce serveur ne propose pas encore le Data Studio/)).toBeInTheDocument();
+    expect(await screen.findByText(/Serveur à mettre à jour/)).toBeInTheDocument();
   });
 
   it("serveur injoignable : Réessayer redemande", async () => {

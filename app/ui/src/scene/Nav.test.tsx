@@ -130,7 +130,7 @@ describe("mon profil", () => {
     start();
     await openMyProfile();
     const card = await screen.findByRole("region", { name: "Amis" });
-    expect(await within(card).findByText(/avec la recherche du haut, puis suis-le depuis son profil/)).toBeInTheDocument();
+    expect(await within(card).findByText(/Aucun ami suivi/)).toBeInTheDocument();
   });
 });
 

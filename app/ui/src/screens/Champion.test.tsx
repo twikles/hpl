@@ -98,7 +98,7 @@ describe("Page champion", () => {
   it("aucune partie pour ce champion : état vide", async () => {
     const b = idle();
     await openChampion(b, "Ahri", () => b.getTierlist.mockResolvedValueOnce(sampleTierlist({ entries: [] })));
-    expect(await screen.findByText(/Pas encore de parties analysées pour ce champion/)).toBeInTheDocument();
+    expect((await screen.findAllByText(/Pas assez de parties/)).length).toBeGreaterThan(0);
   });
 
   it("serveur injoignable : alerte", async () => {
@@ -109,7 +109,7 @@ describe("Page champion", () => {
 
   it("sans champion choisi : invitation à passer par la tier list", async () => {
     start(idle(), "champion");
-    expect(await screen.findByText(/ouvre-en un depuis la tier list/)).toBeInTheDocument();
+    expect(await screen.findByText(/Aucun champion choisi/)).toBeInTheDocument();
   });
 
   it("Barre du haut : la tier list reste l'entrée active pendant la page champion", async () => {
@@ -159,7 +159,7 @@ describe("Page champion : matchups, courbes et tableaux", () => {
     b.getChampionMatchups.mockResolvedValue({ ...duels, best: [] });
     await openChampion(b, "Ahri");
     const sec = await screen.findByRole("region", { name: "Matchups" });
-    expect(await within(sec).findByText("Aucun duel favorable avec assez de parties.")).toBeInTheDocument();
+    expect(await within(sec).findByText("Aucun")).toBeInTheDocument();
     const full = within(sec).getByRole("button", { name: "Liste complète" });
     expect(full.parentElement).toHaveClass("cp-sides");
     expect(full.previousElementSibling).toBeInTheDocument();
@@ -201,7 +201,7 @@ describe("Page champion : matchups, courbes et tableaux", () => {
 
   it("sans donnée : messages, pas de courbe", async () => {
     await openChampion(idle(), "Ahri");
-    expect(await screen.findByText(/Pas encore assez de parties pour comparer/)).toBeInTheDocument();
+    expect((await screen.findAllByText(/Pas assez de parties/)).length).toBeGreaterThan(0);
     expect(screen.queryByRole("region", { name: "30 derniers jours" })).not.toBeInTheDocument();
   });
 });
@@ -266,6 +266,6 @@ describe("duels : des parties mais aucun adversaire à 50", () => {
     const bridge = idle();
     bridge.getChampionMatchups.mockResolvedValue({ championId: 103, role: "mid", patch: "26.10", fromPreviousPatch: false, bracket: "DIAMOND", bracketMax: null, games: 212, matchups: [], best: [], worst: [] });
     await openChampion(bridge, "Ahri");
-    expect(await screen.findByText("212 parties, aucun adversaire n'atteint 50.")).toBeInTheDocument();
+    expect((await screen.findAllByText("Pas assez de parties.")).length).toBeGreaterThan(0);
   });
 });

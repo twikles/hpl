@@ -1,4 +1,3 @@
-import Info from "../components/page/Info";
 import { tip } from "../ui/Tips";
 import CopyImage from "../components/CopyImage";
 import { useEffect, useRef, useState, type ReactNode } from "react";
@@ -253,7 +252,6 @@ export default function Recap({ state, catalog, onSearch, onNavigate }: TabProps
                   when: since(last.match.gameCreation, Date.now()),
                 }),
           )}
-        {!recap && <Info text={t("recap.customAbsent")} />}
       </>
     );
     // ARAM, URF, Arena… : pas d'écran d'après-partie, le détail ordinaire reste.
@@ -402,11 +400,7 @@ export default function Recap({ state, catalog, onSearch, onNavigate }: TabProps
           </ul>
         </section>
       )}
-      {recap.custom ? (
-        <p className="card muted">{t("recap.scoreCustom")}</p>
-      ) : (
-        !recap.remake && <ScoreCard load={score} onRetry={retry} />
-      )}
+      {!recap.custom && !recap.remake && <ScoreCard load={score} onRetry={retry} />}
     </main>
   );
 }

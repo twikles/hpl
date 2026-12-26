@@ -317,7 +317,7 @@ export default function Lens({ puuid, own, solo, matches, scores, loading, error
           </p>
           {compared.length > 0 && (
             <p className="lens-summary" role="status" data-testid="lens-verdict">
-              {verdict || t("lens.nothing", { n: current.length })}
+              {verdict || t("lens.nothing")}
             </p>
           )}
           {mode === "rank" && (
@@ -326,9 +326,7 @@ export default function Lens({ puuid, own, solo, matches, scores, loading, error
                 t("common.loading")
               ) : reference ? (
                 <>
-                  {t("lens.reference", { bracket: bracketTag(reference.bracket, reference.bracketMax), patch: reference.patch, games: count(reference.games), n: current.length })}
-                  {reference.fromPreviousPatch && ` ${t("souls.previousPatch")}`}
-                  {!enough(current.length) && ` ${t("lens.tooFewMine", { min: MIN_SIDE })}`}
+                  {t("lens.reference", { bracket: bracketTag(reference.bracket, reference.bracketMax), games: count(reference.games) })}
                 </>
               ) : answer.data ? (
                 t("lens.lowData", { n: count(answer.data.games) })

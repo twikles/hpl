@@ -41,7 +41,7 @@ describe("« Recharger l'écran » sur mon profil", () => {
     const bridge = await open();
     bridge.refreshProfile.mockRejectedValue("too_soon");
     await reload();
-    expect(await screen.findByText(/moins d'une minute/)).toBeInTheDocument();
+    expect(await screen.findByText(/Déjà à jour/)).toBeInTheDocument();
     expect(screen.queryByRole("alert")).not.toBeInTheDocument();
     expect(screen.getAllByText("Lavande").length).toBeGreaterThan(0);
   });

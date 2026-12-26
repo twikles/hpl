@@ -65,7 +65,7 @@ describe("Réglages : application", () => {
     expect(bridge.setSettings).toHaveBeenLastCalledWith(sampleSettings({ launchAtStartup: false }));
     await userEvent.click(await sw("Réduire dans la zone de notification"));
     expect(bridge.setSettings).toHaveBeenLastCalledWith(sampleSettings({ launchAtStartup: false, closeToTray: false }));
-    await userEvent.click(await sw("Notifications (partie trouvée, import fait)"));
+    await userEvent.click(await sw("Notifications"));
     expect(bridge.setSettings).toHaveBeenLastCalledWith(sampleSettings({ launchAtStartup: false, closeToTray: false, notifications: false }));
     expect(await screen.findByText("Réglages enregistrés.")).toBeInTheDocument();
   });
@@ -94,7 +94,7 @@ describe("Réglages : application", () => {
   it("version et mise à jour", async () => {
     const bridge = renderSettings();
     expect(await screen.findByText("Version 0.1.0")).toBeInTheDocument();
-    const btn = screen.getByRole("button", { name: "Rechercher une mise à jour" });
+    const btn = screen.getByRole("button", { name: "Vérifier" });
     await userEvent.click(btn);
     expect(await screen.findByText("HPL est à jour")).toBeInTheDocument();
     bridge.checkUpdate.mockResolvedValueOnce({ version: "0.3.0", notes: null });
@@ -301,8 +301,8 @@ describe("Réglages : index", () => {
 
 describe("Réglages : sélection des champions", () => {
   it.each([
-    ["Passer devant en sélection des champions", "focusOnSelect"],
-    ["Revenir à League après un pick ou un ban", "focusBackToLeague"],
+    ["Passer devant en sélection", "focusOnSelect"],
+    ["Revenir à League après un choix", "focusBackToLeague"],
     ["Masquer les champions survolés", "hideHovers"],
     ["Toujours prendre le matchup", "alwaysMatchup"],
   ] as const)("« %s » est désactivé par défaut et s'enregistre", async (label, key) => {

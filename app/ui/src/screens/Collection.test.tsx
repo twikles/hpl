@@ -199,7 +199,7 @@ describe("Collection : filtres", () => {
     await tick(/Worlds/);
     expect(names()).toEqual(["Jinx givrée"]);
     await tick(/Héritage/);
-    expect(screen.getByText("Rien ne correspond à ces filtres.")).toBeInTheDocument();
+    expect(screen.getByText("Aucun résultat.")).toBeInTheDocument();
   });
 
   it("compte les filtres actifs et les réinitialise tous", async () => {
@@ -262,7 +262,7 @@ describe("Collection : filtres", () => {
     const bridge = mk();
     bridge.getTierlist.mockRejectedValue("unreachable");
     await ready(bridge);
-    expect(await screen.findByText(/Filtre par poste indisponible/)).toBeInTheDocument();
+    await act(async () => {});
     expect(screen.queryByRole("button", { name: "Support" })).toBeNull();
     expect(names()).toHaveLength(4);
   });
@@ -273,7 +273,7 @@ describe("Collection : états", () => {
     const bridge = fakeBridge(idle("disconnected"));
     bridge.getCollection.mockResolvedValue({ collection: sampleCollection(), issue: "clientClosed" });
     await ready(bridge);
-    const note = screen.getByText(/Client League fermé/);
+    const note = screen.getByText(/.+ · lue le .+/);
     expect(note).toHaveTextContent("Lavande#EUW");
     expect(note).toHaveTextContent("20 décembre 2026");
     const before = bridge.getCollection.mock.calls.length;
@@ -286,7 +286,7 @@ describe("Collection : états", () => {
     const bridge = fakeBridge(idle("disconnected"));
     bridge.getCollection.mockResolvedValue({ collection: null, issue: "clientClosed" });
     await open(bridge);
-    expect(await screen.findByText(/Ouvre le client League/)).toBeInTheDocument();
+    expect(await screen.findByText(/Ouvre League pour lire ta collection/)).toBeInTheDocument();
     expect(screen.queryByRole("searchbox", { name: "Rechercher dans la collection" })).toBeNull();
   });
 
@@ -294,7 +294,7 @@ describe("Collection : états", () => {
     const bridge = fakeBridge(idle("disconnected"));
     bridge.getCollection.mockResolvedValueOnce({ collection: null, issue: "clientClosed" });
     await open(bridge);
-    await screen.findByText(/Ouvre le client League/);
+    await screen.findByText(/Ouvre League pour lire ta collection/);
     act(() => bridge.emit(idle("connected")));
     expect(await screen.findByRole("searchbox", { name: "Rechercher dans la collection" })).toBeInTheDocument();
   });
@@ -303,10 +303,10 @@ describe("Collection : états", () => {
     const bridge = mk();
     bridge.getCollection.mockResolvedValueOnce({ collection: null, issue: "readFailed" });
     await open(bridge);
-    expect(await screen.findByRole("alert")).toHaveTextContent("ne donne pas encore ta collection");
+    expect(await screen.findByRole("alert")).toHaveTextContent("League n'est pas prêt");
     bridge.getCollection.mockRejectedValueOnce("boom");
     await press("Réessayer");
-    await waitFor(() => expect(screen.getByRole("alert")).toHaveTextContent("n'a pas pu être lue"));
+    await waitFor(() => expect(screen.getByRole("alert")).toHaveTextContent("Lecture impossible"));
     await press("Réessayer");
     expect(await screen.findByRole("searchbox", { name: "Rechercher dans la collection" })).toBeInTheDocument();
   });
@@ -363,7 +363,7 @@ describe("onglet Wards", () => {
 
   it("liste non lue : on le dit, sans afficher zéro", async () => {
     await openWards(withCollection(sampleCollection({ wards: null })));
-    expect(screen.getByText(/n'a pas encore été lue/)).toBeInTheDocument();
+    expect(screen.getByText(/Ouvre League, puis actualise/)).toBeInTheDocument();
     expect(screen.queryByText("0 / 0")).not.toBeInTheDocument();
   });
 });

@@ -123,7 +123,6 @@ function Row({ account, current, catalog, busy, onPick, onRemove }: {
         </span>
         <span className="acc-text">
           <span>{name}</span>
-          {account.origin === "client" && <span className="muted">{t("account.fromClient")}</span>}
         </span>
       </button>
       <button ref={cross} type="button" className="acc-remove" aria-label={t("account.remove", { name })} aria-busy={busy || undefined} onClick={() => setAsking(true)}>

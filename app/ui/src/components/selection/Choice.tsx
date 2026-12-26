@@ -166,7 +166,6 @@ export default function Choice({ draft, catalog, entries, loading, error, onRetr
                 </span>
               )}
             </h2>
-            {pool && <p>{t("pick.allWhy")}</p>}
           </div>
           {hovered !== null && (
             <button type="button" className="kb" onClick={() => onOpen(hovered, lane ?? undefined)}>
@@ -226,7 +225,6 @@ export default function Choice({ draft, catalog, entries, loading, error, onRetr
                 <section className="pk-group">
                   <header className="pk-title">
                     <h3>{t("pick.mine")}</h3>
-                    <small>{t("pick.mineWhy", { n: own.games })}</small>
                   </header>
                   <ul className="pk-row" aria-label={t("pick.mine")}>
                     {played.map((c) => {
@@ -243,7 +241,6 @@ export default function Choice({ draft, catalog, entries, loading, error, onRetr
               <section className="pk-group">
                 <header className="pk-title">
                   <h3>{t("pick.best")}</h3>
-                  <small>{t(lane ? "pick.bestWhy" : "pick.bestAny")}</small>
                 </header>
                 {listed ?? (
                   <ul className="pk-row" aria-label={t("choice.list")}>

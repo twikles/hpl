@@ -99,6 +99,6 @@ describe("détail d'une partie : or et expérience", () => {
 
   it("chronologie sans or (gardée avant) : le dit", async () => {
     await advanced({ ...sampleTimeline(), gold: [], xp: [] });
-    expect(await screen.findByText("Pas de courbe pour cette partie.")).toBeInTheDocument();
+    expect(await screen.findByText("Pas de courbe.")).toBeInTheDocument();
   });
 });

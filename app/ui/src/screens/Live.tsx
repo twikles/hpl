@@ -125,11 +125,6 @@ export default function Live({ state, player, catalog, onSearch, onNavigate, onS
           catalog={catalog}
           tier={tier}
           max={max}
-          note={
-            <p role="status" className="lx-note">
-              {t("lx.waiting")}
-            </p>
-          }
         />
       </main>
     );

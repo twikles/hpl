@@ -59,7 +59,7 @@ describe("Récap", () => {
     const bridge = fakeBridge(null);
     bridge.getHistory.mockImplementation((puuid, start) => Promise.resolve({ ...sampleHistory(start, puuid), matches: [] }));
     setup(bridge);
-    expect(await screen.findByText("Le récap s'affiche à la fin d'une partie.")).toBeInTheDocument();
+    expect(await screen.findByText("Aucune partie terminée.")).toBeInTheDocument();
     act(() => bridge.emitRecap(sampleRecap()));
     expect(screen.getByText("Victoire")).toBeInTheDocument();
     expect(screen.getByText("Classée solo/duo · 30:35")).toBeInTheDocument();
@@ -69,12 +69,12 @@ describe("Récap", () => {
     expect(within(stat("Or")).getByText(/13.250/)).toBeInTheDocument();
     expect(within(screen.getByRole("region", { name: "Objets" })).getAllByRole("listitem")).toHaveLength(2);
     act(() => bridge.emitRecap(null));
-    expect(screen.getByText("Le récap s'affiche à la fin d'une partie.")).toBeInTheDocument();
+    expect(screen.getByText("Aucune partie terminée.")).toBeInTheDocument();
   });
 
   it("en fin de partie sans chiffres, le dit sans inventer", async () => {
     setup(fakeBridge(null), { phase: "endOfGame" });
-    expect(await screen.findByText("Les chiffres de la partie ne sont pas encore disponibles.")).toBeInTheDocument();
+    expect(await screen.findByText("Récap pas encore disponible.")).toBeInTheDocument();
   });
 
   it("un chiffre absent reste un tiret, jamais zéro", async () => {
@@ -114,7 +114,7 @@ describe("Récap", () => {
     withScore(bridge, "EUW1_17000000001"); // un autre id qui finit par les mêmes chiffres
     bridge.getRecap.mockResolvedValue(sampleRecap());
     setup(bridge);
-    expect(await screen.findByText(/La note n'est pas encore disponible/)).toBeInTheDocument();
+    expect(await screen.findByText(/Note pas encore disponible/)).toBeInTheDocument();
     expect(bridge.getHistory).toHaveBeenCalledTimes(1);
     withScore(bridge, "EUW1_7000000001");
     await userEvent.click(screen.getByRole("button", { name: "Réessayer" }));
@@ -144,9 +144,9 @@ describe("Récap", () => {
 
   it("partie personnalisée ou d'entraînement : message adapté, aucune demande de note", async () => {
     const bridge = setup(fakeBridge(null), { phase: "endOfGame", queueId: 3140 });
-    expect(await screen.findByText(/pas donné de récap pour cette partie personnalisée/)).toBeInTheDocument();
+    expect(await screen.findByText(/Pas de récap pour cette partie/)).toBeInTheDocument();
     act(() => bridge.emitRecap(sampleRecap({ custom: true })));
-    expect(screen.getByText("Pas de note pour une partie personnalisée ou d'entraînement.")).toBeInTheDocument();
+    expect(screen.queryByRole("heading", { name: "Note" })).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Réessayer" })).not.toBeInTheDocument();
     expect(bridge.getHistory).not.toHaveBeenCalled();
   });
@@ -304,10 +304,9 @@ describe("Récap : compte actif", () => {
 
   it("sans fin de partie : l'historique du compte actif, pas celui du client, et le dit", async () => {
     const { bridge } = show(accounts(main));
-    expect(await screen.findByText(/Dernière partie de l'historique de Principal#EUW/)).toBeInTheDocument();
+    expect(await screen.findByText(/^Principal#EUW · /)).toBeInTheDocument();
     expect(bridge.getProfile).toHaveBeenCalledWith("Principal", "EUW");
     expect(bridge.getProfile).not.toHaveBeenCalledWith("Lavande", "EUW");
-    expect(screen.getByLabelText(/parties personnalisées et d'entraînement n'entrent pas dans l'historique/)).toBeInTheDocument();
   });
 
   it("attend de connaître le compte actif avant de lire quoi que ce soit", async () => {
@@ -322,7 +321,7 @@ describe("Récap : compte actif", () => {
     const bridge = fakeBridge(null);
     bridge.getRecap.mockResolvedValue(sampleRecap());
     show(accounts(second), bridge);
-    expect(await screen.findByText(/La partie qui vient de finir, sur Lavande#EUW/)).toBeInTheDocument();
+    expect(await screen.findByText(/^Lavande#EUW$/)).toBeInTheDocument();
   });
 
   it("partie finie sur un autre compte : le récap reste sur le compte actif, le signale et propose de basculer", async () => {
@@ -330,8 +329,8 @@ describe("Récap : compte actif", () => {
     bridge.getRecap.mockResolvedValue(sampleRecap());
     const value = accounts(main);
     show(value, bridge);
-    expect(await screen.findByText(/a été jouée sur Lavande#EUW, pas sur le compte actif/)).toBeInTheDocument();
-    expect(await screen.findByText(/Dernière partie de l'historique de Principal#EUW/)).toBeInTheDocument();
+    expect(await screen.findByText(/Partie jouée sur Lavande#EUW/)).toBeInTheDocument();
+    expect(await screen.findByText(/^Principal#EUW · /)).toBeInTheDocument();
     expect(bridge.getProfile).not.toHaveBeenCalledWith("Lavande", "EUW");
     await userEvent.click(screen.getByRole("button", { name: "Passer sur Lavande#EUW" }));
     expect(value.switchTo).toHaveBeenCalledWith(second);
@@ -340,10 +339,10 @@ describe("Récap : compte actif", () => {
   it("changer de compte ne ressert pas la dernière partie du précédent", async () => {
     const bridge = fakeBridge(null);
     const { update } = show(accounts(main), bridge);
-    await screen.findByText(/historique de Principal#EUW/);
+    await screen.findByText(/^Principal#EUW · /);
     bridge.getProfile.mockImplementation(() => new Promise(() => {}));
     update(accounts(second));
-    expect(screen.queryByText(/historique de/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/.+ · .+ · .+/)).not.toBeInTheDocument();
     expect(screen.queryByText("Dégâts infligés")).not.toBeInTheDocument();
     expect(document.querySelector(".recap.postgame")).toBeNull();
   });

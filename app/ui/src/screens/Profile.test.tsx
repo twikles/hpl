@@ -71,7 +71,7 @@ describe("Accueil : mon profil", () => {
     const bridge = fakeBridge(sampleState({ lcu: "disconnected", phase: "idle", selection: null }));
     bridge.listAccounts.mockResolvedValue({ accounts: [], active: null });
     renderApp(bridge);
-    expect(await screen.findByText(/Ouvre League of Legends, ou saisis un Riot ID/)).toBeInTheDocument();
+    expect(await screen.findByText(/Ouvre League ou saisis un Riot ID/)).toBeInTheDocument();
     expect(bridge.getProfile).not.toHaveBeenCalled();
     await userEvent.click(screen.getByRole("button", { name: "Ouvrir les Réglages" }));
     expect(await screen.findByLabelText("Mon Riot ID")).toBeInTheDocument();
@@ -109,13 +109,13 @@ describe("Joueur : recherche", () => {
 
   it("opens on a search prompt, not on my profile", async () => {
     await openPlayer();
-    expect(await screen.findByText(/sous la forme Nom#TAG\./)).toBeInTheDocument();
+    expect(await screen.findByText(/Cherche un joueur \(Ctrl K\)/)).toBeInTheDocument();
     expect(screen.queryByRole("region", { name: "Solo/duo" })).toBeNull();
   });
 
   it("has no search field of its own: the top search opens a friend, then back to my profile", async () => {
     const bridge = await openPlayer();
-    await screen.findByText(/sous la forme Nom#TAG\./);
+    await screen.findByText(/Cherche un joueur \(Ctrl K\)/);
     expect(screen.queryByRole("button", { name: "Voir le profil" })).toBeNull();
     expect(screen.queryByPlaceholderText(/Riot ID d'un ami/)).toBeNull();
     await searchPlayer("Mira Belle#0042");
@@ -131,7 +131,7 @@ describe("Joueur : recherche", () => {
     const bridge = await openPlayer();
     bridge.getProfile.mockRejectedValueOnce("not_found");
     await searchPlayer("Personne#EUW");
-    expect(await screen.findByRole("alert")).toHaveTextContent("Aucun joueur avec ce Riot ID sur EUW.");
+    expect(await screen.findByRole("alert")).toHaveTextContent("Joueur introuvable.");
     await userEvent.click(screen.getByRole("button", { name: "Réessayer" }));
     expect(await screen.findByRole("heading", { name: /Personne/ })).toBeInTheDocument();
   });
@@ -259,13 +259,13 @@ describe("Profil : libellé des écarts", () => {
     await openPlayer(few(6));
     await searchPlayer("Mira#EUW");
     await within(await screen.findByRole("region", { name: "Joueur" })).findByText("KDA");
-    expect(screen.queryByText(/vs ta moyenne/)).toBeNull();
+    expect(screen.queryByText(/.+ dernières, vs les .+ d'avant/)).toBeNull();
   });
 
   it("le montre dès qu'un écart est affiché", async () => {
     await openPlayer(few(27));
     await searchPlayer("Mira#EUW");
-    expect((await screen.findAllByText(/vs ta moyenne/)).length).toBeGreaterThan(0);
+    expect((await screen.findAllByText(/.+ dernières, vs les .+ d'avant/)).length).toBeGreaterThan(0);
   });
 });
 
@@ -281,7 +281,7 @@ describe("profil sans joueur cherché", () => {
 
   it("avec mon compte, ne propose rien de plus", async () => {
     renderApp(undefined, "profile");
-    await screen.findByText(/Cherche un joueur avec la recherche du haut/);
+    await screen.findByText(/Cherche un joueur \(Ctrl K\)/);
     expect(screen.queryByRole("button", { name: "Ouvrir les Réglages" })).toBeNull();
   });
 });

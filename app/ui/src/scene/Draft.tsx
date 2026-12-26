@@ -65,7 +65,7 @@ function Seat({ pick: p, index, turn, catalog, entries, versus, onVersus }: { pi
     <li className={cls || undefined} style={{ "--i": index } as CSSProperties}>
       {p.championId !== 0 && <Art key={p.championId} src={centeredOf(catalog, p.championId, "")} />}
       <span className="dr-seat">
-        <strong>{p.championId ? championName(catalog, p.championId, "") : t("draft.empty")}</strong>
+        <strong className={p.championId ? undefined : "sr-only"}>{p.championId ? championName(catalog, p.championId, "") : t("draft.empty")}</strong>
         <small>
           {p.role && (
             <>

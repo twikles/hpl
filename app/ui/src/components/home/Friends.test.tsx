@@ -60,7 +60,7 @@ describe("Amis", () => {
   it("liste vide : explique comment suivre un ami, sans aucun appel", async () => {
     const bridge = mk(0);
     show(bridge);
-    expect(await screen.findByText(/depuis son profil/)).toBeInTheDocument();
+    expect(await screen.findByText(/Aucun ami suivi/)).toBeInTheDocument();
     expect(bridge.getFriendGame).not.toHaveBeenCalled();
     expect(bridge.getProfile).not.toHaveBeenCalled();
   });
@@ -156,7 +156,7 @@ describe("Amis", () => {
     const remove = await screen.findByRole("button", { name: "Retirer Ami1#EUW" });
     await userEvent.setup({ advanceTimers: vi.advanceTimersByTime }).click(remove);
     expect(bridge.removeFriend).toHaveBeenCalledWith("puuid-Ami1");
-    expect(await screen.findByText(/depuis son profil/)).toBeInTheDocument();
+    expect(await screen.findByText(/Aucun ami suivi/)).toBeInTheDocument();
     // Le bouton retiré du DOM ne fait pas perdre le clavier.
     expect(screen.getByRole("region", { name: "Amis" })).toHaveFocus();
   });
@@ -207,7 +207,7 @@ describe("Amis", () => {
     await screen.findByText("Ami1 retiré de tes amis");
     bridge.listFriends.mockResolvedValue([]);
     view.rerender(tree("b"));
-    await screen.findByText(/depuis son profil/);
+    await screen.findByText(/Aucun ami suivi/);
     await user.click(screen.getByRole("button", { name: "Annuler" }));
     expect(await screen.findByRole("button", { name: "Voir le profil de Ami1#EUW" })).toBeInTheDocument();
   });
@@ -239,7 +239,7 @@ describe("Amis", () => {
     const bridge = mk(1);
     bridge.getProfile.mockResolvedValue(sampleProfile({ puuid: "puuid-un-autre" }));
     show(bridge);
-    expect(await screen.findByText(/Profil introuvable/)).toBeInTheDocument();
+    expect(await screen.findByText(/Introuvable/)).toBeInTheDocument();
     expect(bridge.getHistory).not.toHaveBeenCalled();
     expect(localStorage.getItem("hpl.friend.puuid-Ami1")).toBeNull();
   });

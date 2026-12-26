@@ -125,7 +125,7 @@ describe("Lens : mon évolution", () => {
 
   it("aucune partie : état vide", async () => {
     show(bridgeWith([]));
-    expect(await screen.findByText("Aucune partie chargée pour cette file et cette voie.")).toBeInTheDocument();
+    expect(await screen.findByText("Aucune partie.")).toBeInTheDocument();
   });
 
   it("historique en échec : Réessayer", async () => {
@@ -143,8 +143,7 @@ describe("Lens : mon rang", () => {
     bridge.getChampionAverages.mockResolvedValue(averages());
     show(bridge);
     await toRank();
-    const note = await screen.findByText(/Moyenne émeraude–diamant, patch 26\.10 : 1\s650 parties/);
-    expect(note).toHaveTextContent("Toi : 8 parties");
+    await screen.findByText(/Moyenne émeraude–diamant · 1\s650 parties/);
     const deaths = await line("Survie", "Morts");
     expect(deaths).toHaveTextContent("Moyenne du rang : 6,0");
     expect(deaths).toHaveTextContent("−2,0 · mieux");
@@ -163,7 +162,7 @@ describe("Lens : mon rang", () => {
     bridge.getChampionAverages.mockResolvedValue(averages());
     show(bridge);
     await toRank();
-    expect(await screen.findByText(/Toi : 6 parties/)).toBeInTheDocument();
+    expect(await screen.findByText(/Moyenne .+ parties/)).toBeInTheDocument();
     // Le champion le plus joué en flex ne l'emporte pas.
     expect(screen.getByRole("combobox", { name: "Champion et voie" })).toHaveTextContent("Ahri · Mid (6 parties)");
   });
@@ -172,7 +171,7 @@ describe("Lens : mon rang", () => {
     const bridge = show(bridgeWith(range(0, 10, (i) => lensMatch(i, { queueId: 440 }))));
     await userEvent.click(await screen.findByRole("button", { name: "Flex" }));
     expect(await rankButton()).toBeDisabled();
-    expect(screen.getByText(/La comparaison au rang porte sur la file solo\/duo/)).toBeInTheDocument();
+    expect(screen.getByText(/Comparaison en solo\/duo seulement/)).toBeInTheDocument();
     expect(bridge.getChampionAverages).not.toHaveBeenCalled();
   });
 
@@ -182,14 +181,13 @@ describe("Lens : mon rang", () => {
     show(bridge);
     await toRank();
     choose(await screen.findByRole("combobox", { name: "Champion et voie" }), "103:mid");
-    expect(await screen.findByText(/Pas d'écart : il faut au moins 5 de tes parties/)).toBeInTheDocument();
     expect(await line("Survie", "Morts")).not.toHaveTextContent(/mieux|moins bien|stable/);
   });
 
   it("non classé : message, aucun appel", async () => {
     const bridge = show(bridgeWith(range(0, 10)), sampleProfile({ solo: null }));
     await toRank();
-    expect(await screen.findByText("Pas de rang solo/duo : rien à comparer.")).toBeInTheDocument();
+    expect(await screen.findByText("Pas de rang solo/duo.")).toBeInTheDocument();
     expect(screen.queryByRole("combobox", { name: "Champion et voie" })).not.toBeInTheDocument();
     expect(bridge.getChampionAverages).not.toHaveBeenCalled();
   });
@@ -199,14 +197,14 @@ describe("Lens : mon rang", () => {
     bridge.getChampionAverages.mockResolvedValue(averages({ games: 12, lowData: true }));
     show(bridge);
     await toRank();
-    expect(await screen.findByText(/Trop peu de parties dans cette tranche \(12\)/)).toBeInTheDocument();
+    expect(await screen.findByText(/Trop peu de parties/)).toBeInTheDocument();
     expect(await line("Survie", "Morts")).not.toHaveTextContent("Moyenne du rang");
   });
 
   it("moyennes absentes : message", async () => {
     const bridge = show(bridgeWith(range(0, 10)));
     await toRank();
-    expect(await screen.findByText("Pas de moyennes pour ce champion à cette voie dans ta tranche.")).toBeInTheDocument();
+    expect(await screen.findByText("Pas de moyenne pour ce champion.")).toBeInTheDocument();
     expect(bridge.getChampionAverages).toHaveBeenCalledTimes(1);
   });
 
@@ -335,7 +333,7 @@ describe("Lens : ce qui est montré", () => {
     bridge.getChampionAverages.mockResolvedValue(averages());
     show(bridge);
     await toRank();
-    expect(await screen.findByText(/Aucun champion n'a 5 parties solo\/duo ici/)).toBeInTheDocument();
+    expect(await screen.findByText(/Choisis un champion/)).toBeInTheDocument();
     expect(screen.queryByRole("region", { name: "Survie" })).not.toBeInTheDocument();
     expect(bridge.getChampionAverages).not.toHaveBeenCalled();
     choose(screen.getByRole("combobox", { name: "Champion et voie" }), "61:mid");
@@ -360,7 +358,7 @@ describe("Lens : ce qui est montré", () => {
 
   it("rien de net : la phrase le dit", async () => {
     show(bridgeWith(range(0, 20)));
-    expect(await screen.findByTestId("lens-verdict")).toHaveTextContent("Rien ne sort du lot sur 10 parties.");
+    expect(await screen.findByTestId("lens-verdict")).toHaveTextContent("Rien ne sort du lot.");
   });
 
   it("face au rang : point le plus fort et le plus faible", async () => {
@@ -371,8 +369,8 @@ describe("Lens : ce qui est montré", () => {
     show(bridge);
     await toRank();
     const verdict = await screen.findByTestId("lens-verdict");
-    expect(verdict).toHaveTextContent(/Point le plus fort face au rang : .+\(.+ contre .+\)\./);
-    expect(verdict).toHaveTextContent("Point le plus faible : Éliminations (6,0 contre 9,0).");
+    expect(verdict).toHaveTextContent(/Point fort : .+\(.+ contre .+\)/);
+    expect(verdict).toHaveTextContent("Point faible : Éliminations (6,0 contre 9,0)");
   });
 
   it("trop peu de parties : pas de phrase", async () => {

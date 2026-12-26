@@ -60,7 +60,7 @@ describe("état B : « Ton choix »", () => {
 
   it("quatre conseils au plus ; la liste entière du rôle est à un clic, et l'on en revient", async () => {
     start(picking(), (b) => b.getTierlist.mockResolvedValue(sampleTierlist({ entries: Array.from({ length: 7 }, (_, i) => tierEntry(2000 + i, "mid", { score: 9 - i, games: 900 })) })));
-    expect(within(await choice()).getByRole("heading", { name: "Les plus forts du moment" })).toBeInTheDocument();
+    expect(within(await choice()).getByRole("heading", { name: "Les plus forts" })).toBeInTheDocument();
     expect(await named()).toHaveLength(4);
     await openAll();
     expect(await named()).toHaveLength(7);
@@ -83,7 +83,7 @@ describe("état B : « Ton choix »", () => {
     expect(await named()).toHaveLength(1);
     expect(within(await choice()).getByRole("slider", { name: "Maîtrise" })).toBeInTheDocument();
     await userEvent.clear(within(await choice()).getByRole("searchbox"));
-    expect(await screen.findByRole("heading", { name: "Les plus forts du moment" })).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: "Les plus forts" })).toBeInTheDocument();
     expect(within(await choice()).getByRole("searchbox")).toHaveValue("");
   });
 
@@ -105,15 +105,15 @@ describe("état B : « Ton choix »", () => {
     await userEvent.type(within(await choice()).getByRole("searchbox", { name: "Rechercher un champion" }), names[YASUO]!.slice(0, 4));
     expect(await named()).toHaveLength(1);
     await userEvent.type(within(await choice()).getByRole("searchbox"), "zzz");
-    expect(within(await choice()).getByText(/Aucun champion avec ces filtres/)).toBeInTheDocument();
+    expect(within(await choice()).getByText(/Aucun champion/)).toBeInTheDocument();
   });
 
   it("sans tier list : aucun winrate d'équipe, jamais 50 %", async () => {
     start(picking(), (b) => b.getTierlist.mockResolvedValue(sampleTierlist({ entries: [] })));
     const box = await choice();
-    expect(await within(box).findByText("Pas assez de parties pour conseiller un champion.")).toBeInTheDocument();
+    expect(await within(box).findByText("Pas assez de parties.")).toBeInTheDocument();
     await openAll();
-    expect(within(box).getByText(/Aucun champion avec ces filtres/)).toBeInTheDocument();
+    expect(within(box).getByText(/Aucun champion/)).toBeInTheDocument();
     expect(screen.getByText(/Il faut 3 champions choisis par équipe/)).toBeInTheDocument();
     for (const name of ["Ton équipe", "Équipe adverse"]) expect(screen.getByRole("list", { name }).closest("section")).not.toHaveTextContent("%");
   });
@@ -137,7 +137,7 @@ describe("état B : « Ton choix »", () => {
 
   it("en ARAM, pas d'écran de choix", async () => {
     start(picking({ queueId: 450 }));
-    expect(await screen.findByText("Choisis un champion pour voir les runes et le build.")).toBeInTheDocument();
+    expect(await screen.findByText("Choisis un champion.")).toBeInTheDocument();
     expect(screen.queryByRole("region", { name: "Ton choix" })).not.toBeInTheDocument();
   });
 });
@@ -155,7 +155,6 @@ describe("état C : après mon choix", () => {
     await buildTab("Duel");
     expect(bridge.getCounters).toHaveBeenLastCalledWith(DARIUS, "mid", "DIAMOND", null, expect.anything());
     expect(await screen.findByText(new RegExp(`contre ${names[DARIUS]}`))).toBeInTheDocument();
-    expect(screen.getByText("Runes et objets : les mêmes quel que soit l'adversaire.")).toBeInTheDocument();
   });
 
   it("chrono en m:ss", async () => {
@@ -167,8 +166,8 @@ describe("état C : après mon choix", () => {
 describe("état D et E", () => {
   it("rôle sans build : un seul message à la place du build", async () => {
     start(sampleState({ draft: sampleDraft(), stats: null, statsError: "no_data" }));
-    expect(await screen.findByRole("heading", { name: "Pas de build pour ce rôle" })).toBeInTheDocument();
-    expect(screen.getByText("Pas assez de parties sur ce patch pour ce champion à ce rôle.")).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: "Pas de build" })).toBeInTheDocument();
+    expect(screen.getByText("Pas assez de parties.")).toBeInTheDocument();
     for (const name of ["Arbre de runes", "Objets"]) expect(screen.queryByRole("tab", { name })).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Importer runes, sorts et objets" })).not.toBeInTheDocument();
     // Les parties des pros restent à portée, comme avant.
@@ -178,7 +177,7 @@ describe("état D et E", () => {
 
   it("sans libellés, le nom et l'illustration viennent du catalogue", async () => {
     start(sampleState({ draft: sampleDraft(), stats: null, labels: null, statsError: "no_data" }));
-    await screen.findByRole("heading", { name: "Pas de build pour ce rôle" });
+    await screen.findByRole("heading", { name: "Pas de build" });
     expect(await screen.findByRole("heading", { name: names[AHRI]! })).toBeInTheDocument();
     await vi.waitFor(() => expect(document.querySelector(".scene img")).toHaveAttribute("src", expect.stringContaining("/champion/centered/Ahri_0.jpg")));
   });
@@ -256,7 +255,7 @@ describe("curseur de maîtrise", () => {
     const input = await slider();
     await vi.waitFor(() => expect(input).toBeEnabled());
     fireEvent.change(input, { target: { value: "1" } });
-    expect(within(await choice()).getByText(/baisse la maîtrise/)).toBeInTheDocument();
+    expect(within(await choice()).getByText(/Aucun champion/)).toBeInTheDocument();
   });
 
   it("maîtrise illisible : curseur inactif, liste complète", async () => {

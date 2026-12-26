@@ -193,7 +193,7 @@ export default function MatchDetail({ open, catalog, rank, lp, lpApprox = false,
       <div ref={fade} className="gd-panel" role="tabpanel" id="gd-panel" aria-labelledby={`gd-tab-${view}`}>
         {view === "scoreboard" ? (
           <>
-            <RankNote ranks={ranks} queueId={match.queueId} players={match.participants.length} />
+            <RankNote ranks={ranks} queueId={match.queueId} />
             <Scoreboard open={open} catalog={catalog} rankOf={rankOf} onPlayer={onPlayer} />
             <MetPlayers key={match.matchId} open={open} catalog={catalog} />
           </>

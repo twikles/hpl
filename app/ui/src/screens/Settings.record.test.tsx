@@ -66,7 +66,7 @@ describe("enregistrement des parties", () => {
       ["recording", "Enregistrement en cours."],
       ["quota", "Place pleine"],
       ["disk_low", "Disque presque plein"],
-      ["failed", "a échoué pour cette partie"],
+      ["failed", "Capture échouée"],
     ] as const) {
       act(() => tell(status({ state })));
       expect(text()).toContain(expected);
@@ -86,7 +86,7 @@ describe("enregistrement des parties", () => {
     await open({}, (b) =>
       b.listRecordings.mockResolvedValue(Array.from({ length: 13 }, (_, i) => ({ name: `HPL_${i}.mp4`, bytes: 1_000_000_000, modifiedMs: 0 }))),
     );
-    await waitFor(() => expect(screen.getByText("et 3 autres dans le dossier")).toBeTruthy());
+    await waitFor(() => expect(screen.getByText("+ 3 autres")).toBeTruthy());
     expect(screen.getAllByText(/^HPL_\d+\.mp4$/)).toHaveLength(10);
   });
 });

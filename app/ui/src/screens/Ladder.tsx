@@ -18,7 +18,7 @@ import type { LadderResponse } from "../generated/LadderResponse";
 import type { Region } from "../generated/Region";
 import type { Role } from "../generated/Role";
 import { count, initials, pct, ROLE_LABEL, toned } from "../format";
-import { t, LOCALE, numberFormat } from "../i18n";
+import { t, numberFormat } from "../i18n";
 import { isTransient } from "../retry";
 import { profileErrorText, profileIconUrl, tierFr, tierKey } from "../profile-format";
 import { centeredOf } from "../components/home/dash/dash-data";
@@ -171,16 +171,7 @@ export default function Ladder({ catalog, onSearch, onNavigate, onSettings, ladd
                 {t("ladder.pro")}
               </label>
             )}
-            {data && !isEmpty && (
-              <span className="filterbar-info">
-                {t("ladder.updated", {
-                  n: count(data.total),
-                  date: data.updatedAt === null ? "\u2014" : new Date(data.updatedAt).toLocaleString(LOCALE, { dateStyle: "short", timeStyle: "short" }),
-                })}
-              </span>
-            )}
           </section>
-          {data && roles && data.roleKnown > 0 && <p className="muted lad-note">{t("ladder.roleKnown", { n: count(data.roleKnown) })}</p>}
           {elsewhere && data && !isEmpty && <p className="muted lad-note">{t("ladder.otherRegion")}</p>}
 
           {load.status === "failed" ? (

@@ -59,8 +59,7 @@ describe("écran d'après-partie", () => {
     await vi.waitFor(() => expect(bridge.getEarlyDeaths).toHaveBeenCalledTimes(1));
     // Un pas à la fois : chaque rendu programme le suivant.
     for (let i = 0; i < 25; i += 1) await act(() => vi.advanceTimersByTimeAsync(1_000));
-    expect(screen.getByText("Ne meurs pas avant 10 minutes")).toBeInTheDocument();
-    expect(screen.getByText("Arrivé dans 8 de tes 10 dernières parties.")).toBeInTheDocument();
+    expect(screen.getByText("Ne meurs pas avant 10 minutes")).toHaveAttribute("data-tip", "Arrivé dans 8 de tes 10 dernières parties.");
     expect(screen.getByRole("img", { name: /Morts avant 10 minutes sur 10 parties/ }).children).toHaveLength(10);
     expect(bridge.getEarlyDeaths).toHaveBeenLastCalledWith(ME_PUUID, history.map((m) => m.matchId).reverse());
     await act(() => vi.advanceTimersByTimeAsync(120_000));
@@ -101,7 +100,7 @@ describe("écran d'après-partie", () => {
 
   it("chronologie sans événements : le dit sans inventer de moment", async () => {
     show({ ...sampleTimeline(), gold: events().gold });
-    expect(await screen.findByText("Pas de moments pour cette partie.")).toBeInTheDocument();
+    expect(await screen.findByText("Aucun moment.")).toBeInTheDocument();
     expect(screen.queryByRole("group", { name: "Moments de la partie" })).not.toBeInTheDocument();
   });
 
