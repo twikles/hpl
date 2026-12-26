@@ -1397,6 +1397,7 @@ export const fr = {
   "backdrop.none": "Aucun champion trouvé.",
   "backdrop.done": "Terminé",
   "backdrop.failed": "Les skins n'ont pas pu être chargés.",
+  "news.1142.late": "4e et 5e objets : plus de choix",
   "news.1141.tierlist": "Tier list : affichage réparé",
   "news.1140.backdrop": "L'image de l'accueil se choisit",
   "news.1130.skin": "En sélection, le fond montre ton skin",
