@@ -56,6 +56,7 @@ export type FakeBridge = Bridge & {
   importNow: ReturnType<typeof vi.fn<() => Promise<void>>>;
   chooseBuild: ReturnType<typeof vi.fn<Bridge["chooseBuild"]>>;
   setRole: ReturnType<typeof vi.fn<Bridge["setRole"]>>;
+  setOpponent: ReturnType<typeof vi.fn<Bridge["setOpponent"]>>;
   getChampionMastery: ReturnType<typeof vi.fn<Bridge["getChampionMastery"]>>;
   getRecordingStatus: ReturnType<typeof vi.fn<Bridge["getRecordingStatus"]>>;
   onRecording: ReturnType<typeof vi.fn<Bridge["onRecording"]>>;
@@ -214,6 +215,7 @@ export function fakeBridge(
     getState: vi.fn(() => (current ? Promise.resolve(current) : new Promise<AppState>(() => {}))),
     importNow: vi.fn(() => Promise.resolve()),
     setRole: vi.fn(() => Promise.resolve()),
+    setOpponent: vi.fn(() => Promise.resolve()),
     getChampionMastery: vi.fn(() => Promise.resolve([])),
     getRecordingStatus: vi.fn(() => Promise.resolve({ state: "off" as const, usedBytes: 0, maxBytes: 20_000_000_000 })),
     onRecording: vi.fn(() => () => {}),

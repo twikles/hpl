@@ -22,6 +22,8 @@ export interface CoreBridge {
   getState(): Promise<AppState>;
   importNow(): Promise<void>;
   setRole(r: Role): Promise<void>;
+  /** Adversaire de voie, pour cette sélection : le build affiché devient celui joué contre lui. */
+  setOpponent(championId: number): Promise<void>;
   /** Maîtrise du joueur, lue dans le client ; liste vide s'il est fermé. */
   getChampionMastery(): Promise<ChampionMastery[]>;
   /** Affiche une variante du build (0 = recommandé) ; n'importe rien à lui seul. */
@@ -108,6 +110,7 @@ export const coreBridge: CoreBridge = {
   getState: () => invoke<AppState>("get_state"),
   importNow: () => invoke<void>("import_now"),
   setRole: (role) => invoke<void>("set_role", { role }),
+  setOpponent: (championId) => invoke<void>("set_opponent", { championId }),
   getChampionMastery: () => invoke<ChampionMastery[]>("get_champion_mastery"),
   chooseBuild: (runes, coreItems) => invoke<void>("choose_build", { runes, coreItems }),
   getSettings: () => invoke<Settings>("get_settings"),

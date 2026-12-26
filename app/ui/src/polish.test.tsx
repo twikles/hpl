@@ -59,7 +59,7 @@ describe("chargement", () => {
   it("shows skeletons while loading and announces it", () => {
     renderApp(sampleState({ stats: null, loading: true }));
     expect(screen.getByRole("status", { name: "Chargement des stats…" })).toBeInTheDocument();
-    expect(document.querySelectorAll(".skel").length).toBeGreaterThan(5);
+    expect(document.querySelectorAll(".sx-skel .skel").length).toBe(3);
     expect(screen.queryByText("—")).not.toBeInTheDocument();
   });
 

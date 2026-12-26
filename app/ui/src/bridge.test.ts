@@ -28,6 +28,11 @@ describe("pont Tauri : commandes", () => {
     expect(invoke).toHaveBeenCalledWith("set_role", { role: "mid" });
   });
 
+  it("set_opponent envoie { championId }", async () => {
+    await bridge.setOpponent(245);
+    expect(invoke).toHaveBeenCalledWith("set_opponent", { championId: 245 });
+  });
+
   it("get_settings et set_settings envoient { settings }", async () => {
     const settings = { serverUrl: "http://nas" } as never;
     await bridge.getSettings();

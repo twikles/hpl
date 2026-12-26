@@ -152,7 +152,24 @@ describe("état C : après mon choix", () => {
     start(locked({ stats: { ...stats, versus: { championId: DARIUS, games: 412 } } }));
     const versus = () => document.querySelector(".sx-vs")!.textContent;
     await vi.waitFor(() => expect(versus()).toBe(`vs ${names[DARIUS]}`));
-    expect(screen.queryByRole("combobox", { name: "Adversaire" })).toBeNull();
+    expect(screen.queryByRole("group", { name: "Adversaire" })).toBeNull();
+  });
+
+  it("un clic sur « vs » montre l'équipe adverse ; en choisir un le demande au cœur et referme", async () => {
+    const enemies = [DARIUS, LEE, YASUO].map((championId) => ({ championId, role: null, me: false, hovering: false }));
+    const bridge = start(locked({ draft: sampleDraft({ enemies }), opponent: DARIUS }));
+    const versus = await screen.findByRole("button", { name: `vs ${names[DARIUS]}` });
+    await userEvent.click(versus);
+    const foes = within(screen.getByRole("group", { name: "Adversaire" }));
+    expect(foes.getAllByRole("button")).toHaveLength(3);
+    expect(foes.getByRole("button", { pressed: true })).toHaveAccessibleName(names[DARIUS]);
+    await userEvent.keyboard("{Escape}");
+    expect(screen.queryByRole("group", { name: "Adversaire" })).toBeNull();
+    await userEvent.click(versus);
+    await userEvent.click(screen.getByRole("button", { name: names[LEE] }));
+    expect(bridge.setOpponent).toHaveBeenCalledExactlyOnceWith(LEE);
+    expect(screen.queryByRole("group", { name: "Adversaire" })).toBeNull();
+    expect(versus).toHaveFocus();
   });
 
   it("chrono en m:ss", async () => {

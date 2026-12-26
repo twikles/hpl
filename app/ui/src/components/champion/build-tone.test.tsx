@@ -1,8 +1,6 @@
 import { render, screen, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 import { sampleDetails, sampleStats } from "../../fixtures";
-import type { AppState } from "../../generated/AppState";
-import BuildPanel from "../../scene/BuildPanel";
 import { buildTone } from "../build/tone";
 import BuildSection from "./BuildSection";
 
@@ -30,54 +28,6 @@ const stats = (winRate: number, games: number, coreBaseline?: number) => {
   return s;
 };
 
-/** Une liste de builds se montre à partir de deux : le second n'est là que pour ça. */
-const column = (one: ReturnType<typeof stats>) => {
-  const s = { ...one, builds: [one.builds![0]!, { ...one.builds![0]!, games: 10 }] };
-  return render(
-    <BuildPanel
-      state={{ stats: s, labels: null, buildChoice: { runes: 0, core: 0 }, role: "mid", loading: false } as unknown as AppState}
-      stats={s}
-      details={null}
-      catalog={null}
-      kit={[]}
-      flashKey="F"
-      onSwap={() => {}}
-      onChoose={() => {}}
-      empty={null}
-    />,
-  );
-};
-
-describe("colonne des builds", () => {
-  it("un build sous sa moyenne n'est pas vert, et le dit sans la couleur", () => {
-    const { container } = column(stats(0.54, 400, 0.556));
-    const pill = container.querySelector(".bcard b")!;
-    expect(pill).toHaveClass("down");
-    expect(pill).not.toHaveClass("up");
-    expect(pill).toHaveTextContent("▼");
-    expect(screen.getByRole("button", { name: /Sous la moyenne · parmi les parties à trois objets, moyenne 55,6\s%/ })).toBeInTheDocument();
-  });
-
-  it("au-dessus : vert et repère montant", () => {
-    const { container } = column(stats(0.58, 400, 0.556));
-    expect(container.querySelector(".bcard b")).toHaveClass("up");
-    expect(container.querySelector(".bcard b")).toHaveTextContent("▲");
-  });
-
-  it("sans moyenne : neutre, sans repère", () => {
-    const { container } = column(stats(0.61, 400));
-    expect(container.querySelector(".bcard b")!.className).toBe("");
-    expect(container).not.toHaveTextContent(/[▲▼]|trois objets/);
-  });
-
-  it("petit échantillon : neutre et annoncé indicatif dans la bulle", () => {
-    const { container } = column(stats(0.7, 38, 0.556));
-    expect(container.querySelector(".bcard b")!.className).toBe("thin");
-    expect(container).toHaveTextContent(/38 parties/);
-    expect(screen.getAllByRole("button", { name: /indicatif/ })[0]).toHaveAttribute("data-tip", expect.stringContaining("indicatif"));
-  });
-});
-
 describe("page champion", () => {
   const page = (s: ReturnType<typeof stats>) => render(<BuildSection stats={s} catalog={null} />).container.querySelector(".bcard b")!;
 
@@ -96,6 +46,17 @@ describe("choix du build sur la fiche", () => {
     render(<BuildSection stats={stats(0.56, 400)} catalog={null} />);
     expect(document.querySelectorAll(".bcard")).toHaveLength(1);
     expect(document.querySelector("button.bcard")).toBeNull();
+  });
+
+  it("un seul build mais plusieurs suites d'objets : elles se montrent à la place de la carte", () => {
+    const one = { ...stats(0.56, 400), coreVariants: [[6655, 4645, 3089], [6655, 3157, 3089]].map((value) => ({ value, games: 400, winRate: 0.5 })) };
+    const { rerender } = render(<BuildSection stats={one} catalog={null} />);
+    expect(document.querySelector(".bcard")).toBeNull();
+    expect(within(screen.getByRole("list", { name: "Builds" })).getAllByRole("listitem")).toHaveLength(2);
+    // Plusieurs builds : les cartes, et le seul core du build choisi.
+    rerender(<BuildSection stats={{ ...one, builds: [one.builds![0]!, one.builds![0]!] }} catalog={null} />);
+    expect(document.querySelectorAll("button.bcard")).toHaveLength(2);
+    expect(document.querySelector(".suites")).toBeNull();
   });
 });
 

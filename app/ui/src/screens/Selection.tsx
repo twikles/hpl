@@ -4,6 +4,7 @@ import { useBridge } from "../bridge";
 import Icon from "../components/Icon";
 import Choice from "../components/selection/Choice";
 import GameIcon from "../components/GameIcon";
+import Opponent from "../components/selection/Opponent";
 import Counters, { opponentOf, revealed } from "../components/selection/Counters";
 import ImportBar from "../components/selection/ImportBar";
 import { tip } from "../ui/Tips";
@@ -182,13 +183,10 @@ export default function Selection({ state, player, catalog, onChampion }: TabPro
   const opponents = draft && !laneless ? revealed(draft) : [];
   const opponent = draft ? opponentOf(draft, entries, lane, picked) : null;
   const face = (id: number) => <GameIcon src={championImage(catalog, id, "")} fallback={null} />;
-  // Celui du build affiché ; à défaut, celui reconnu en face.
-  const against = state.stats?.versus?.championId ?? opponent;
-  const versus = selection?.locked && opponents.length > 0 && against !== null && (
-    <p className="sx-vs">
-      {t("draft.vs")} {face(against)}
-      <strong>{championName(catalog, against, "")}</strong>
-    </p>
+  // Celui choisi à la main, sinon celui du build affiché, sinon celui reconnu en face.
+  const against = state.opponent ?? state.stats?.versus?.championId ?? opponent;
+  const versus = selection?.locked && opponents.length > 0 && (
+    <Opponent current={against} enemies={opponents} catalog={catalog} onPick={(id) => ask("set_opponent", () => bridge.setOpponent(id))} />
   );
   // Un seul adversaire déjà reconnu : rien à choisir.
   const foes = opponents.length > (opponent === null ? 0 : 1) && (
@@ -320,7 +318,6 @@ export default function Selection({ state, player, catalog, onChampion }: TabPro
                   kit={kit}
                   flashKey={flashKey}
                   onSwap={onSwap}
-                  onChoose={(runesAt, coreAt) => ask("choose_build", () => bridge.chooseBuild(runesAt, coreAt))}
                   tools={stats ? tools : undefined}
                   empty={
                     noBuild ? (

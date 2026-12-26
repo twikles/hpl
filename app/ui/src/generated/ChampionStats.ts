@@ -39,7 +39,10 @@ bracketMax: Tier | null,
  */
 runeVariants: Array<Rated<RunePage>>, 
 /**
- * Cœurs de 3 objets les plus joués (3 au plus), comme `rune_variants`.
+ * Suites de 3 objets (3 au plus), chacune avec les chiffres de ses seules
+ * parties, quel que soit l'ordre d'achat : celle de `core_items` d'abord,
+ * puis les plus jouées. Un ancien serveur compte chaque ordre à part et ne
+ * met pas celle de `core_items` en tête.
  */
 coreVariants: Array<Rated<Array<number>>>, 
 /**

@@ -14,6 +14,7 @@ const few = () => {
   stats.coreItems = { ...stats.coreItems, games: 20 };
   stats.runes = { ...stats.runes, games: 20 };
   stats.coreBaseline = 0.4;
+  stats.coreVariants = [stats.coreItems.value, [3157, 3089, 6655]].map((value) => ({ value, games: 20, winRate: 0.7 }));
   stats.builds = [0.7, 0.2].map((winRate) => ({ runes: stats.runes.value, core: stats.coreItems.value, games: 20, winRate }));
   return stats;
 };
@@ -33,7 +34,7 @@ async function selection(state = sampleState({ draft: sampleDraft() })) {
 describe("winrates neutres sous 50 parties", () => {
   it("la pastille d'un build de la sélection n'est ni verte ni rouge", async () => {
     await selection(sampleState({ draft: sampleDraft(), stats: few() }));
-    const pills = document.querySelectorAll(".bcards b");
+    const pills = document.querySelectorAll(".suites b");
     expect(pills).toHaveLength(2);
     for (const pill of pills) expect(pill.className).toBe("thin");
   });

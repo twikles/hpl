@@ -448,6 +448,7 @@ mod tests {
             queue_id: Some(420),
             selection: None,
             role: None,
+            opponent: None,
             stats: None,
             stats_error: None,
             loading: false,

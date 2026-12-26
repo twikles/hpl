@@ -228,45 +228,67 @@ describe("Sélection : équipes et estimation", () => {
 });
 
 describe("Sélection : builds, sorts et objets", () => {
-  /** Le build le plus joué est aussi `runes` et `coreItems`, comme le serveur l'envoie. */
-  const builds = () => {
+  /** Un ancien serveur : l'ordre d'achat à part, et la suite importée pas en tête. */
+  const suites = () => {
     const s = sampleStats();
-    const page = s.runes.value;
-    s.builds = [
-      { runes: page, core: s.coreItems.value, games: 4210, winRate: 0.561 },
-      { runes: { ...page, perkIds: [8128, 8139, 8138, 8106, 8210, 8237] }, core: [3089, 6655, 4645], games: 900, winRate: 0.49 },
-      { runes: page, core: [3089, 4645, 6655], games: 40, winRate: 0.9 },
+    s.games = 10_000;
+    s.coreVariants = [
+      { value: [3089, 6655, 3157], games: 5000, winRate: 0.49 },
+      { value: s.coreItems.value, games: 4210, winRate: 0.561 },
+      { value: [...s.coreItems.value].reverse(), games: 300, winRate: 0.5 },
+      { value: [3157, 3089, 3135], games: 40, winRate: 0.9 },
     ];
     return s;
   };
-  const rows = async () => within(await screen.findByRole("list", { name: "Builds" })).getAllByRole("button");
+  const rows = async () => within(await screen.findByRole("list", { name: "Builds" })).getAllByRole("listitem");
+  const first = (row: HTMLElement) => within(row).getAllByRole("button")[0];
 
-  it("chaque ligne : objet clé, rune et effectif, sans « variante » ni « Recommandé »", async () => {
-    renderDraft(inDraft({ stats: builds() }));
-    const [first, second, third] = await rows();
-    expect(first).toHaveAccessibleName(/^Électrocution · Compagnon de Luden/);
-    expect(first).toHaveTextContent("Compagnon de Luden");
-    expect(first).toHaveTextContent(/4\s210 parties/);
-    expect(second).toHaveAccessibleName(/Coiffe de Rabadon/);
-    expect(third).toHaveAccessibleName(/^Électrocution · Coiffe de Rabadon/);
-    expect(screen.queryByText(/variante|Recommandé/i)).not.toBeInTheDocument();
-    // Sous 50 parties, le winrate reste neutre.
-    expect(third!.querySelector("b")!.className).toBe("thin");
-  });
-
-  it("le premier est sélectionné ; en choisir un autre le demande au cœur sans rien importer", async () => {
-    const bridge = renderDraft(inDraft({ stats: builds() }));
+  it("trois suites visibles, celle qui s'importe d'abord, sans rien à choisir ni doublon", async () => {
+    renderDraft(inDraft({ stats: suites() }));
     const list = await rows();
-    expect(list[0]).toHaveAttribute("aria-pressed", "true");
-    await userEvent.click(list[1]!);
-    expect(bridge.chooseBuild).toHaveBeenLastCalledWith(1, 1);
-    expect(bridge.importNow).not.toHaveBeenCalled();
+    expect(list).toHaveLength(3);
+    expect(first(list[0]!)).toHaveAccessibleName("Compagnon de Luden");
+    expect(list[0]).toHaveTextContent(/56\s%/);
+    expect(list[0]).toHaveTextContent(/42\s% joué/);
+    expect(first(list[1]!)).toHaveAccessibleName("Coiffe de Rabadon");
+    expect(document.querySelector(".bp [aria-pressed]")).toBeNull();
+    expect(screen.queryByText(/Contre /)).toBeNull();
+    // Sous 50 parties, le taux est discret et dit indicatif.
+    expect(list[2]!.querySelector("b")).toHaveClass("thin");
+    expect(list[2]!.querySelector("[data-tip]")).toHaveAttribute("data-tip", expect.stringContaining("indicatif"));
   });
 
-  it("le build choisi par le cœur est celui affiché", async () => {
-    renderDraft(inDraft({ stats: builds(), buildChoice: { runes: 1, core: 1 } }));
-    expect((await rows())[1]).toHaveAttribute("aria-pressed", "true");
-    expect(within(screen.getByRole("group", { name: "Core" })).getAllByRole("button")[0]).toHaveAccessibleName("Coiffe de Rabadon");
+  it("contre un adversaire : sa suite en tête avec son portrait, sa part comptée sur ses parties", async () => {
+    const s = suites();
+    s.coreVariants = [{ value: s.coreItems.value, games: 60, winRate: 0.55 }, s.coreVariants![0]!];
+    s.versus = { championId: 238, games: 120 };
+    renderDraft(inDraft({ stats: s }));
+    const [duel, usual] = await rows();
+    expect(duel).toHaveTextContent(/50\s% joué/);
+    expect(duel).toHaveTextContent(/Contre /);
+    expect(duel!.querySelector(".suite-foe")).not.toBeNull();
+    expect(usual).toHaveTextContent(/50\s% joué/);
+    expect(usual!.querySelector(".suite-foe")).toBeNull();
+  });
+
+  it("suite importée sans chiffres connus : montrée sans taux inventé", async () => {
+    const s = suites();
+    s.coreVariants = s.coreVariants!.slice(0, 1);
+    renderDraft(inDraft({ stats: s }));
+    const list = await rows();
+    expect(first(list[0]!)).toHaveAccessibleName("Compagnon de Luden");
+    expect(list[0]).not.toHaveTextContent("%");
+  });
+
+  it("build choisi sur la fiche : c'est le sien qui est en tête", async () => {
+    const s = suites();
+    const page = s.runes.value;
+    s.builds = [
+      { runes: page, core: s.coreItems.value, games: 4210, winRate: 0.561 },
+      { runes: page, core: [3089, 6655, 3157], games: 900, winRate: 0.49 },
+    ];
+    renderDraft(inDraft({ stats: s, buildChoice: { runes: 1, core: 1 } }));
+    expect(first((await rows())[0]!)).toHaveAccessibleName("Coiffe de Rabadon");
   });
 
   it("serveur sans builds : pas de liste à une ligne, le build qui sera importé", async () => {

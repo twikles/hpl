@@ -214,6 +214,41 @@ fn builds_of(rows: &[&BuildRow]) -> Vec<BuildOption> {
     out
 }
 
+/// Les suites de trois objets : `first` (celle du build par défaut), puis les
+/// plus jouées, `VARIANTS` au plus. Les mêmes objets dans un autre ordre sont la
+/// même suite, écrite dans son ordre le plus joué. Sous `max(5, 1 %)` parties
+/// une suite est du bruit : elle n'est pas montrée, `first` excepté.
+fn suites_of(rows: &[&BuildRow], first: &[u32]) -> Vec<Rated<Vec<u32>>> {
+    let sorted = |core: &[u32]| {
+        let mut items = core.to_vec();
+        items.sort_unstable();
+        items
+    };
+    let groups = group_by(rows.iter().copied(), |r| core_of(r).map(sorted));
+    let keyed: usize = groups.values().map(Vec::len).sum();
+    let threshold = f64::max(5.0, keyed as f64 * 0.01);
+    let first = sorted(first);
+    let mut suites = most_played(groups);
+    // Tri stable : seule la suite du défaut change de place.
+    suites.sort_by_key(|(items, _)| *items != first);
+    suites
+        .into_iter()
+        .filter(|(items, rows)| *items == first || rows.len() as f64 >= threshold)
+        .take(VARIANTS)
+        .filter_map(|(_, rows)| {
+            let orders = group_by(rows.iter().copied(), |r| core_of(r).map(<[u32]>::to_vec));
+            let (value, _) = most_played(orders).into_iter().next()?;
+            let games = rows.len() as u32;
+            let wins = rows.iter().filter(|r| r.win).count() as u32;
+            Some(Rated {
+                value,
+                games,
+                win_rate: rate(wins, games),
+            })
+        })
+        .collect()
+}
+
 fn join<T: ToString>(items: &[T]) -> String {
     items.iter().map(T::to_string).collect::<Vec<_>>().join(",")
 }
@@ -368,11 +403,7 @@ pub fn aggregate(rows: &[BuildRow], ctx: &AggContext) -> Option<ChampionStats> {
     .unwrap_or_else(empty_rated);
 
     let rune_variants = top_variants(&refs, |r| Some(page_key(r)), page_of);
-    let core_variants = top_variants(
-        &refs,
-        |r| core_of(r).map(join),
-        |r| core_of(r).map(<[u32]>::to_vec).unwrap_or_default(),
-    );
+    let core_variants = suites_of(&refs, &core_items.value);
 
     let core_timings_min = if core_items.value.is_empty() {
         Vec::new()
@@ -613,6 +644,49 @@ mod tests {
     }
 
     #[test]
+    fn a_single_first_item_still_gives_the_three_most_played_suites() {
+        let mut rows = played(8010, [3153, 2, 3], 300, 150);
+        rows.extend(played(8010, [3153, 2, 4], 80, 48));
+        rows.extend(played(8010, [3153, 4, 2], 20, 12)); // same three items
+        rows.extend(played(8010, [3153, 5, 6], 40, 10));
+        rows.extend(played(8010, [3153, 7, 8], 30, 10));
+        let shown = |rows: &[BuildRow]| -> Vec<(Vec<u32>, u32)> {
+            let s = aggregate(rows, &ctx(1000, 0)).unwrap();
+            assert_eq!(s.core_variants[0].value, s.core_items.value);
+            s.core_variants
+                .into_iter()
+                .map(|v| (v.value, v.games))
+                .collect()
+        };
+        assert_eq!(
+            shown(&rows),
+            [
+                (vec![3153, 2, 3], 300),
+                (vec![3153, 2, 4], 100),
+                (vec![3153, 5, 6], 40)
+            ]
+        );
+        // Too few games for another suite: none is made up.
+        let mut thin = played(8010, [3153, 2, 3], 30, 15);
+        thin.extend(played(8010, [3153, 2, 4], 4, 4));
+        assert_eq!(shown(&thin), [(vec![3153, 2, 3], 30)]);
+        // The default build leads even when other runes make another suite
+        // more played.
+        let mut split = played(8010, [1, 2, 3], 60, 30);
+        split.extend(played(8010, [9, 10, 11], 50, 30));
+        split.extend(played(8008, [4, 5, 6], 45, 30));
+        split.extend(played(8021, [4, 5, 6], 44, 30));
+        assert_eq!(
+            shown(&split),
+            [
+                (vec![1, 2, 3], 60),
+                (vec![4, 5, 6], 89),
+                (vec![9, 10, 11], 50)
+            ]
+        );
+    }
+
+    #[test]
     fn without_any_item_the_runes_are_still_the_most_played_keystone() {
         let mut rows = played(8008, [1, 2, 3], 30, 10);
         rows.extend(played(8010, [1, 2, 3], 12, 12));
@@ -626,9 +700,12 @@ mod tests {
 
     #[test]
     fn a_thin_pool_gives_fewer_variants() {
-        let rows = with_core([1, 2, 3], 3, 1);
+        let mut rows = with_core([1, 2, 3], 3, 1);
+        rows.extend(with_core([4, 5, 6], 2, 1));
         let s = aggregate(&rows, &ctx(10, 0)).unwrap();
-        assert!(s.core_variants.is_empty());
+        // The default build alone, with its true count.
+        assert_eq!((s.core_variants.len(), s.core_variants[0].games), (1, 3));
+        assert!(s.rune_variants.len() <= 1);
     }
 
     fn ctx(match_count: u64, ban_count: u64) -> AggContext {

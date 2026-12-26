@@ -9,9 +9,7 @@ import type { FlashKey } from "../generated/FlashKey";
 import { t } from "../i18n";
 import { championName, runeTitle } from "../profile-format";
 import Arrow from "../components/build/Arrow";
-import BuildCard, { buildHint } from "../components/build/BuildCard";
 import BuildPath from "../components/build/BuildPath";
-import { buildsOf } from "../components/build/builds";
 import GameIcon from "../components/GameIcon";
 import { tip } from "../ui/Tips";
 import { Group } from "./Draft";
@@ -28,7 +26,6 @@ interface Props {
   kit: Ability[];
   flashKey: FlashKey | null;
   onSwap(): void;
-  onChoose(runes: number, core: number): void;
   /** Bouton d'import et son résultat. */
   tools?: ReactNode;
   /** À la place du build tant qu'il n'y en a pas : chargement, erreur, rôle sans données. */
@@ -45,12 +42,14 @@ export default function BuildPanel({ tools, empty, stats, ...rest }: Props) {
   );
 }
 
-function Summary({ state, stats, details, catalog, kit, flashKey, onSwap, onChoose }: Omit<Props, "tools" | "empty" | "stats"> & { stats: ChampionStats }) {
-  const { labels, buildChoice } = state;
+function Summary({ state, stats, details, catalog, kit, flashKey, onSwap }: Omit<Props, "tools" | "empty" | "stats"> & { stats: ChampionStats }) {
+  const { labels } = state;
   const runeIcon = (id: number) => labels?.runeIcons?.[id] ?? catalog?.runeIcons?.[id];
   const runeName = (id: number) => nameOr(labels?.runeNames, id);
   // Les libellés de la partie d'abord : le catalogue peut ne pas être encore là.
   const known = {
+    championNames: {},
+    championImages: {},
     ...catalog,
     itemNames: { ...catalog?.itemNames, ...labels?.itemNames },
     itemIcons: { ...catalog?.itemIcons, ...labels?.itemIcons },
@@ -58,8 +57,6 @@ function Summary({ state, stats, details, catalog, kit, flashKey, onSwap, onChoo
     runeIcons: { ...catalog?.runeIcons, ...labels?.runeIcons },
   } as Catalog;
   const base = state.stats!;
-  const builds = buildsOf(base);
-  const picked = builds[buildChoice.runes] ? buildChoice.runes : 0;
   const page = stats.runes.value;
   const spells = [...stats.spells.value];
   const flash = spells.indexOf(FLASH);
@@ -84,17 +81,6 @@ function Summary({ state, stats, details, catalog, kit, flashKey, onSwap, onChoo
           )}
           {base.lowData && <span>{t("runes.lowData")}</span>}
         </p>
-      )}
-      {builds.length > 1 && (
-        <ul className="bcards" aria-label={t("draft.builds")}>
-          {builds.map((b, i) => (
-            <li key={i}>
-              <button type="button" className="bcard" aria-pressed={picked === i} {...buildHint(b, known, base.coreBaseline)} onClick={() => onChoose(i, i)}>
-                <BuildCard build={b} catalog={known} baseline={base.coreBaseline} />
-              </button>
-            </li>
-          ))}
-        </ul>
       )}
       <BuildPath stats={stats} details={details} catalog={known} />
       <div className="bp-line">

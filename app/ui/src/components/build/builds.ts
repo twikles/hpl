@@ -15,6 +15,46 @@ export function withBuild(stats: ChampionStats, index: number): ChampionStats {
   return { ...stats, runes: { value: build.runes, games, winRate }, coreItems: { value: build.core, games, winRate }, coreTimingsMin: [] };
 }
 
+/** Les trois objets sont les mêmes, quel que soit l'ordre d'achat. */
+const sameItems = (a: readonly number[], b: readonly number[]) => a.length === b.length && a.every((id) => b.includes(id));
+
+/** Suites montrées ensemble. */
+const SUITES = 3;
+export interface Suite {
+  core: number[];
+  games: number;
+  winRate: number;
+  /** Part des parties du champion ; contre l'adversaire, des parties contre lui. */
+  share: number;
+  /** Jouée contre l'adversaire. */
+  duel: boolean;
+}
+
+/**
+ * Les suites d'objets les plus jouées, celle qui s'importe (`coreItems`) d'abord.
+ * Sans ses chiffres (0 partie), une suite se montre sans taux. Vide chez un serveur sans suites.
+ */
+export function suitesOf(stats: ChampionStats): Suite[] {
+  const variants = stats.coreVariants ?? [];
+  const own = stats.coreItems.value;
+  if (variants.length === 0 || own.length === 0) return [];
+  const kept = [variants.find((v) => sameItems(v.value, own)) ?? { value: own, games: 0, winRate: 0 }];
+  for (const v of variants) if (!kept.some((k) => sameItems(k.value, v.value))) kept.push(v);
+  return kept.slice(0, SUITES).map(({ value, games, winRate }, i) => {
+    const duel = i === 0 && !!stats.versus;
+    const of = duel ? stats.versus!.games : stats.games;
+    return { core: i === 0 ? own : value, games, winRate, share: of > 0 ? games / of : 0, duel };
+  });
+}
+
+/** Le build contre l'adversaire, suivi des suites habituelles : comme le cœur les donne en Sélection. */
+export function withUsualSuites(duel: ChampionStats, usual: ChampionStats): ChampionStats {
+  const own = duel.coreItems.value;
+  if (own.length === 0) return duel;
+  const first = duel.coreVariants?.find((v) => sameItems(v.value, own)) ?? { value: own, games: 0, winRate: 0 };
+  return { ...duel, coreVariants: [first, ...(usual.coreVariants ?? []).filter((v) => !sameItems(v.value, own))].slice(0, SUITES) };
+}
+
 /** Objets montrés après le core. */
 const LATE = 3;
 export interface LateItem {

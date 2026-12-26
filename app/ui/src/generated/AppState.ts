@@ -43,6 +43,10 @@ draft: Draft | null,
  */
 buildChoice: BuildChoice, 
 /**
+ * Adversaire de voie choisi à la main, oublié à la fin de la sélection.
+ */
+opponent?: number, 
+/**
  * Set for a champion picked off Summoner's Rift; `stats` stays `None`.
  */
 offRift?: OffRift, };

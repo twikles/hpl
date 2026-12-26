@@ -20,6 +20,12 @@ pub async fn set_role(core: State<'_, Core>, role: Role) -> Result<(), CommandEr
     send(&core, Command::SetRole(role)).await
 }
 
+/// Adversaire de voie choisi à la main, pour cette sélection seulement.
+#[tauri::command]
+pub async fn set_opponent(core: State<'_, Core>, champion_id: u32) -> Result<(), CommandError> {
+    send(&core, Command::SetOpponent(champion_id)).await
+}
+
 /// Affiche une variante du build ; l'import reste à la demande.
 #[tauri::command]
 pub async fn choose_build(
