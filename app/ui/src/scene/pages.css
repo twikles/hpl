@@ -5,7 +5,7 @@
 .app main .dash-top h1 { margin: 0; font-size: 32px; font-weight: 760; font-stretch: 112%; letter-spacing: -0.02em; line-height: 1.1; }
 .page .head-tabs { gap: 2px; padding: 3px; border-radius: 10px; background: color-mix(in oklch, var(--k-panel) 88%, transparent); }
 .page .head-tabs button { min-width: 0; min-height: 30px; height: 30px; padding: 0 14px; border: 0; border-radius: 7px; background: none; box-shadow: none; color: var(--k-text2); font-size: 13px; font-weight: 550; }
-.page .head-tabs button::before, .page .head-tabs button::after, .page .head-tabs .glider { content: none; display: none; }
+.page .head-tabs button::before, .page .head-tabs button::after { content: none; display: none; }
 .page .head-tabs button:hover { color: var(--k-text); }
 .page .head-tabs button[aria-pressed="true"] { background: var(--k-acc); color: var(--k-on-acc); font-weight: 700; }
 .page .seg { border: 0; border-radius: 8px; box-shadow: none; background: var(--k-panel2); font-size: 13px; }

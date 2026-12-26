@@ -1,5 +1,4 @@
 import { tip } from "../../ui/Tips";
-import Glider from "../Glider";
 import { useFadeOnChange } from "../../motion";
 import { useTabKeys } from "../../ui/tabs";
 import { useEffect, useRef, useState } from "react";
@@ -186,7 +185,6 @@ export default function MatchDetail({ open, catalog, rank, lp, lpApprox = false,
         </>
       )}
       <div className="gd-tabs" role="tablist" aria-label={t("game.tabs")}>
-            <Glider />
         {shownTabs.map(([id, label], i) => (
           <button
             key={id}

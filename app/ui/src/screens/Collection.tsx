@@ -1,4 +1,3 @@
-import Glider from "../components/Glider";
 import { useState } from "react";
 import Browser from "../components/collection/Browser";
 import Wards from "../components/collection/Wards";
@@ -45,7 +44,6 @@ export default function Collection({ state, catalog }: TabProps) {
       <PageHead title={t("tab.collection")}>
         {collection && (
           <div className="head-tabs" role="group" aria-label={t("collection.tabs")}>
-            <Glider />
             {VIEWS.map((v) => (
               <button key={v} type="button" aria-pressed={shown === v} onClick={() => setShown(v)}>
                 {t(`collection.${v}`)}

@@ -23,7 +23,6 @@ import PageHead from "../components/page/PageHead";
 import Icon from "../components/Icon";
 import { t, LOCALE, applyLanguage } from "../i18n";
 import { parseRiotId } from "../profile-format";
-import Glider from "../components/Glider";
 import { useAction } from "../ui/action";
 import { usePresence } from "../ui/presence";
 import { setAnimationsEnabled } from "../motion";
@@ -820,7 +819,6 @@ export default function Settings({ state, catalog = null, settingsTarget = null,
         help: t("settings.flashHelp"),
         control: (
           <div className="st-segment" role="group" aria-label={t("settings.flash")}>
-            <Glider />
             {(["D", "F"] as FlashKey[]).map((k) => (
               <button key={k} type="button" aria-pressed={saved.flashKey === k} onClick={() => apply({ flashKey: k })}>
                 {k}

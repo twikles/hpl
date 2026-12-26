@@ -1,6 +1,5 @@
 import { tip } from "../ui/Tips";
 import { rowClick } from "../components/tierlist/rowClick";
-import Glider from "../components/Glider";
 import GameIcon from "../components/GameIcon";
 import { useEffect, useState } from "react";
 import { useBridge } from "../bridge";
@@ -133,7 +132,6 @@ export default function Ladder({ catalog, onSearch, onNavigate, onSettings, ladd
     <main className="page ladder" aria-label={t("ladder.title")}>
       <PageHead title={t("tab.ladder")}>
         <div className="head-tabs" role="group" aria-label={t("ladder.queues")}>
-            <Glider />
           {QUEUES.map((q) => (
             <button
               key={q.id}
@@ -159,7 +157,6 @@ export default function Ladder({ catalog, onSearch, onNavigate, onSettings, ladd
           <section className="filterbar">
             {roles && <RoleFilter label={t("ladder.roles")} allLabel={t("ladder.allRoles")} value={role} onChange={setRole} />}
             <div className="seg-group lad-region" role="group" aria-label={t("ladder.region")}>
-              <Glider />
               <span className="muted">{t("ladder.region")}</span>
               {(["euw", "kr"] as const).map((r) => (
                 <button key={r} type="button" aria-pressed={shownRegion === r} onClick={() => setPicked(r)}>

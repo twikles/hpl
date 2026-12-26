@@ -9,7 +9,6 @@
 .page .seg-group { gap: 2px; padding: 3px; border: 0; border-radius: 10px; background: color-mix(in oklch, var(--k-panel) 88%, transparent); }
 .page .seg-group button { min-height: 30px; padding: 0 12px; border-radius: 7px; font-size: 13px; font-weight: 550; }
 .page .seg-group button[aria-pressed="true"] { font-weight: 700; }
-.page .seg-group .glider { display: none; }
 .page .sel-button { min-height: 36px; border: 0; border-radius: 9px; background: var(--k-panel); font-size: 13px; }
 .page .sel-button:hover:not(:disabled) { background: var(--k-panel2); }
 
