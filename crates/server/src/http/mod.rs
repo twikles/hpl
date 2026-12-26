@@ -218,7 +218,7 @@ struct Gates {
 /// still sends) goes through the gate of [`open`]; otherwise it is a 401.
 async fn require_key(
     State((deps, gates)): State<(AppDeps, Arc<Gates>)>,
-    mut req: Request,
+    req: Request,
     next: Next,
 ) -> Result<Response, ApiError> {
     let open = deps.cfg.open_access;
@@ -257,7 +257,6 @@ async fn require_key(
             .iter()
             .fold(false, |acc, a| constant_time_eq(a.as_bytes(), given) | acc);
     if ok {
-        req.extensions_mut().insert(devices::Keyed);
         return Ok(next.run(req).await);
     }
     if let Some(s) = source.as_deref().filter(|_| !blocked) {

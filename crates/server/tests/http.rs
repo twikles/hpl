@@ -3048,8 +3048,17 @@ async fn enforcing_waits_for_the_admin_who_approves_and_revokes() {
     );
     // Too short to be a secret: as none.
     assert_eq!(meta(Some("abc"), None).await.1["error"], "device_required");
-    // A key still passes, /health stays public.
-    assert_eq!(meta(None, Some("secret")).await.0, StatusCode::OK);
+    // A key does not stand in for an approval; /health stays public.
+    let (code, body) = meta(None, Some("secret")).await;
+    assert_eq!(
+        (code, &body["error"]),
+        (StatusCode::UNAUTHORIZED, &json!("device_required"))
+    );
+    let (code, body) = meta(Some(PC), Some("secret")).await;
+    assert_eq!(
+        (code, &body["error"]),
+        (StatusCode::UNAUTHORIZED, &json!("device_pending"))
+    );
     assert_eq!(
         call(&app, "GET", "/health", None, None).await.0,
         StatusCode::OK
@@ -3085,7 +3094,8 @@ async fn enforcing_waits_for_the_admin_who_approves_and_revokes() {
     let (code, list) = act("approve", other.clone(), PC).await;
     assert_eq!(code, StatusCode::OK, "{list}");
     assert_eq!(list["devices"].as_array().unwrap().len(), 2);
-    assert_eq!(list["oldAppRequests"], 2);
+    // Those of key holders count: they too would be left outside.
+    assert_eq!(list["oldAppRequests"], 3);
     assert_eq!(meta(Some(COLLEAGUE), None).await.0, StatusCode::OK);
 
     // An admin device cannot be revoked from the app.
@@ -3100,6 +3110,13 @@ async fn enforcing_waits_for_the_admin_who_approves_and_revokes() {
         assert_eq!(
             (code, &body["error"]),
             (StatusCode::UNAUTHORIZED, &json!("device_revoked"))
+        );
+    }
+    // Nor does another identity, or none, bring it back.
+    for device in [None, Some("fedcba9876543210fedcba9876543210")] {
+        assert_eq!(
+            meta(device, Some("secret")).await.0,
+            StatusCode::UNAUTHORIZED
         );
     }
 }

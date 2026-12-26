@@ -189,9 +189,9 @@ Le serveur signale dans ses logs (`alerte : …` puis `terminé : …`) : collec
 |---|---|
 | `off` (défaut) | Rien n'est enregistré ni refusé. |
 | `observe` | Les appareils sont enregistrés « en attente », rien n'est refusé. |
-| `enforce` | Avec `OPEN_ACCESS=true` : sans clé d'accès, seuls les appareils approuvés passent sur `/v1`. |
+| `enforce` | Seuls les appareils approuvés passent sur `/v1`, avec ou sans clé d'accès. La clé reste exigée si `OPEN_ACCESS=false`. |
 
-`/health` reste public. Une clé d'accès valide (`ACCESS_KEYS`) passe toujours, sauf sur un appareil révoqué. En `enforce`, une application trop ancienne pour se présenter est refusée (`401 device_required`) : elle reste capable de se mettre à jour. Inscriptions : 5 nouvelles par heure et par adresse, 30 par jour, 50 en attente au plus (une attente non revue depuis un jour laisse sa place).
+`/health` reste public. En `enforce`, une clé d'accès ne remplace pas l'approbation : approuver aussi les appareils de ceux qui en ont une avant de l'activer. Avec `off` ou `observe`, révoquer un appareil ne bloque rien : retirer la clé de `ACCESS_KEYS`. En `enforce`, une application trop ancienne pour se présenter est refusée (`401 device_required`) : elle reste capable de se mettre à jour. Inscriptions : 5 nouvelles par heure et par adresse, 30 par jour, 50 en attente au plus (une attente non revue depuis un jour laisse sa place).
 
 **Activer, sans risque de se retrouver dehors** :
 
