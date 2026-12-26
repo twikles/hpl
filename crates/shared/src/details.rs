@@ -198,7 +198,7 @@ pub struct DuoPair {
     pub second: u32,
     pub games: u32,
     pub win_rate: f64,
-    /// Winrate ensemble moins la moyenne des winrates de chacun dans son rôle.
+    /// Winrate ensemble moins celui attendu : les écarts à 50 % des deux, additionnés.
     pub synergy: f64,
 }
 
