@@ -300,8 +300,8 @@ impl MatchSummary {
     }
 }
 
-/// Axes d'une note de performance, de 0 à 100 (50 = une partie typique du
-/// rôle, 100 = le double). `None` quand la partie ne contient pas la donnée
+/// Axes d'une note de performance, de 0 à 100 (50 = la médiane du
+/// poste, 100 = le double). `None` quand la partie ne contient pas la donnée
 /// (anciens corps sans vision ni objectifs). Formule propre à HPL : voir
 /// `hpl-server/src/player/score.rs`.
 #[derive(Serialize, Deserialize, Clone, Copy, Debug, Default, PartialEq, TS)]

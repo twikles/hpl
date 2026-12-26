@@ -28,7 +28,7 @@
 | Counter-picks and draft help | Profile and LP history | Matchups and synergies |
 | One-click import into the client | Per-game performance score | Leaderboards and pro builds |
 
-The performance score is computed from that game alone: it is neither a ranking nor an estimate of a player's skill. HPL does not play for you, does not read game memory, injects nothing into the game and does not reveal hidden players.
+The performance score is computed from that game alone, against the usual figures of the role: it is neither a ranking nor an estimate of a player's skill. HPL does not play for you, does not read game memory, injects nothing into the game and does not reveal hidden players.
 
 <table>
 <tr>
