@@ -52,6 +52,18 @@ export default function Scene() {
     if (l.url === wanted.current) show(l.url, hue);
   };
 
+  const onError = (l: Layer) => {
+    if (!l.plain) return setLayers((ls) => ls.map((x) => (x.url === l.url ? { ...x, plain: true } : x)));
+    // Pas d'image pour ce skin : celle du champion.
+    const base = l.url.replace(/_[1-9]\d*\.jpg$/, "_0.jpg");
+    const known = layers.find((x) => x.url === base);
+    const instead = base !== l.url && wanted.current === l.url;
+    setLayers((ls) => [...ls.filter((x) => x.url !== l.url && !(instead && x.url === base)), ...(instead ? [known ?? { url: base, ready: false }] : [])]);
+    if (!instead) return;
+    wanted.current = base;
+    if (known?.ready) show(base, known.hue);
+  };
+
   return (
     <div className={`scene ${side}`} aria-hidden="true">
       {layers.map((l) => (
@@ -63,7 +75,7 @@ export default function Scene() {
           draggable={false}
           className={l.ready ? "on" : undefined}
           onLoad={(e) => onLoad(l, e.currentTarget)}
-          onError={() => setLayers((ls) => (l.plain ? ls.filter((x) => x.url !== l.url) : ls.map((x) => (x.url === l.url ? { ...x, plain: true } : x))))}
+          onError={() => onError(l)}
         />
       ))}
     </div>

@@ -82,6 +82,8 @@ const demoLabels = () => {
 };
 const demoDraft = () => {
   const draft = sampleDraft({ endsAtMs: Date.now() + Number(params.get("left") ?? 24) * 1000 });
+  // `?skin=14` : skin choisi.
+  if (params.has("skin")) draft.mySkin = Number(params.get("skin"));
   // `?foe=0` : aucun ennemi verrouillé.
   return params.get("foe") === "0" ? { ...draft, enemies: draft.enemies.map((p) => ({ ...p, championId: 0 })) } : draft;
 };

@@ -1369,6 +1369,7 @@ export const en: Record<keyof typeof fr, string> = {
   "welcome.done": "Finish",
   "news.title": "What's new",
   "news.close": "Got it",
+  "news.1130.skin": "In champ select, the background shows your skin",
   "news.1130.names": "New names: “Progress” and “Numbers”",
   "news.1120.duel": "Your record and note against your opponent",
   "news.1120.rank": "Rank reset: “Auto” keeps your tier",

@@ -20,6 +20,11 @@ enemyBans?: Array<number>,
  */
 myTurn?: boolean, 
 /**
+ * Numéro du skin choisi par le joueur pour son champion (celui du skin
+ * d'origine pour un chroma) ; absent avec l'apparence de base ou inconnu.
+ */
+mySkin?: number, 
+/**
  * Phase du minuteur du client (`BAN_PICK`, `FINALIZATION`, `GAME_STARTING`…).
  */
 phase: string, 

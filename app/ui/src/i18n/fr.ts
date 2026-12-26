@@ -1389,6 +1389,7 @@ export const fr = {
   "welcome.done": "Terminer",
   "news.title": "Nouveautés",
   "news.close": "Compris",
+  "news.1130.skin": "En sélection, le fond montre ton skin",
   "news.1130.names": "Nouveaux noms : « Progrès » et « Chiffres »",
   "news.1120.duel": "Ton bilan et ta note contre ton adversaire",
   "news.1120.rank": "Rangs remis à zéro : « Auto » garde ton palier",

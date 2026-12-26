@@ -44,6 +44,11 @@ pub struct Draft {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[ts(optional)]
     pub my_turn: Option<bool>,
+    /// Numéro du skin choisi par le joueur pour son champion (celui du skin
+    /// d'origine pour un chroma) ; absent avec l'apparence de base ou inconnu.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub my_skin: Option<u32>,
     /// Phase du minuteur du client (`BAN_PICK`, `FINALIZATION`, `GAME_STARTING`…).
     pub phase: String,
     /// Fin de la phase (ms depuis l'époque) ; `None` si le client ne le dit pas.
