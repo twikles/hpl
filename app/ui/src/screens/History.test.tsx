@@ -29,7 +29,7 @@ describe("Historique", () => {
     expect(first).toHaveTextContent("Solo/Duo");
     // L'heure sur la ligne, le jour en titre de groupe.
     expect(first.querySelector("time")).toHaveTextContent(/^\d{2}:\d{2}$/);
-    expect(first.closest("section")!.querySelector("h2")).toHaveTextContent(/^(Aujourd'hui|Hier) \d+ V · \d+ D$/i);
+    expect(first.closest("section")!.querySelector("h2")).toHaveTextContent(/^(Aujourd['’]hui|Hier) \d+ V · \d+ D$/i);
     expect(first).toHaveTextContent("5,67 KDA");
     expect(first).toHaveTextContent("217 CS");
     // Défaite (2e partie) et partie annulée (7e) : pas de couleur rouge, style atténué.
