@@ -33,7 +33,7 @@ regions.
 - Post-game review of your own game: timeline moments, comparison with your lane opponent and with
   your own average, and one goal for the next game.
 - Champion data computed from matches collected through the API: tier lists, builds, runes,
-  counters, matchups, synergies, duos, ban suggestions, patch changes, ARAM and Flex figures,
+  counters, matchups, synergies, duos, patch changes, ARAM and Flex figures,
   free champion rotation, apex leaderboards and the Master-and-above players of a champion.
 - Pro builds: recent ranked games of professional players listed by Leaguepedia.
 - Current game (Spectator-V5): champions, visible Riot IDs, summoner spells, runes, bans and
@@ -41,7 +41,7 @@ regions.
   other players of a running game.
 - Followed friends (list kept on the player's PC) and whether they are in a game; personal notes,
   also kept on the PC.
-- Champion select: statistics for your own pick and ban, counter-picks and ban suggestions.
+- Champion select: statistics for your own pick, and counter-picks.
 - Champion select, draft estimate: for each team, the average win rate of the champions already
   picked, and a chart of their early, mid and late game win rates and damage dealt and taken. It
   compares champions only (no player data) and is labelled as an estimate, not a chance of winning.

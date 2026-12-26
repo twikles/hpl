@@ -22,7 +22,7 @@ interface Props {
   onTab(t: Tab): void;
   onProfile(id: RiotId): void;
   onLens(id: RiotId): void;
-  /** Une sélection des champions est en cours. */
+  /** Une sélection des champions est en cours : son onglet n'existe qu'à ce moment. */
   selecting?: boolean;
   /** Le profil affiché est le mien. */
   onMyProfile?: boolean;
@@ -70,10 +70,10 @@ export default function Nav({ tab, onTab, onProfile, onLens, selecting = false, 
 
   return (
     <nav className="kn" aria-label={t("nav.label")} onKeyDown={along}>
-      {MAIN.map((m) => (
+      {MAIN.filter((m) => selecting || m.id !== "selection").map((m) => (
         <button key={m.id} type="button" className="kn-tab" aria-current={current === m.id ? "page" : undefined} onClick={() => onTab(m.id)}>
           {t(m.label)}
-          {selecting && m.id === "selection" && <span className="kn-live" role="img" aria-label={t("nav.selecting")} />}
+          {m.id === "selection" && <span className="kn-live" role="img" aria-label={t("nav.selecting")} />}
           {current === m.id && mark}
         </button>
       ))}

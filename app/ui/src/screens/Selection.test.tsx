@@ -6,7 +6,7 @@ import { Radar } from "../components/selection/Teams";
 import { BridgeContext } from "../bridge";
 import { sampleDetails, sampleDraft, sampleLabels, sampleSettings, sampleState, sampleStats, sampleTierlist, tierEntry } from "../fixtures";
 import type { AppState } from "../generated/AppState";
-import { fakeBridge, type FakeBridge, settingsPage, openScreen, buildTab } from "../testing";
+import { fakeBridge, type FakeBridge, settingsPage, buildTab } from "../testing";
 
 function renderApp(state: AppState | null, settings = sampleSettings(), initialTab: "selection" | "settings" = "selection") {
   const bridge = fakeBridge(state, settings);
@@ -99,13 +99,6 @@ describe("Sélection", () => {
     expect(within(roles).getByRole("button", { name: "Mid" })).toHaveAttribute("aria-pressed", "true");
     await userEvent.click(within(roles).getByRole("button", { name: "Jungle" }));
     expect(bridge.setRole).toHaveBeenCalledWith("jungle");
-  });
-
-  it("shows the disconnected and waiting messages", () => {
-    const bridge = renderApp(sampleState({ lcu: "disconnected", selection: null, stats: null }));
-    expect(screen.getByText("Lance League of Legends : HPL se connecte tout seul.")).toBeInTheDocument();
-    act(() => bridge.emit(sampleState({ lcu: "connected", selection: null, stats: null })));
-    expect(screen.getByText("En attente d'une sélection de champion…")).toBeInTheDocument();
   });
 
   it("unnamed runes and items: a generic label, never « #id »", async () => {
@@ -258,23 +251,50 @@ describe("Sélection : équipes et estimation", () => {
     expect(screen.getByText("Il faut 3 champions choisis par équipe pour comparer", { selector: ".dr-radar *" })).toBeInTheDocument();
   });
 
-  it("radar à portée pendant le ban et le choix", async () => {
-    for (const banning of [true, false]) {
-      renderDraft(inDraft({ selection: null, stats: null, labels: null, draft: sampleDraft({ phase: "BAN_PICK", banning }) }), (b) => {
-        b.getChampionDetails.mockResolvedValue(sampleDetails({ byDuration: [15, 30, 40].map((fromMin) => ({ fromMin, games: 100, winRate: 0.5 })) }));
-        b.getChampionAverages.mockResolvedValue({
-          championId: 1, role: "mid", patch: "26.10", fromPreviousPatch: false, bracket: "DIAMOND", bracketMax: null,
-          games: 800, lowData: false, durationS: 1800, kills: 5, deaths: 5, assists: 5,
-          csPerMin: 7, goldPerMin: 400, damagePerMin: 700, damageTakenPerMin: 600, visionPerMin: 1,
-        });
+  it("stats des deux équipes en haut dès les bans, sans rien ouvrir", async () => {
+    renderDraft(inDraft({ selection: null, stats: null, labels: null, draft: sampleDraft({ phase: "BAN_PICK" }) }), (b) => {
+      b.getChampionDetails.mockResolvedValue(sampleDetails({ byDuration: [15, 30, 40].map((fromMin) => ({ fromMin, games: 100, winRate: 0.5 })) }));
+      b.getChampionAverages.mockResolvedValue({
+        championId: 1, role: "mid", patch: "26.10", fromPreviousPatch: false, bracket: "DIAMOND", bracketMax: null,
+        games: 800, lowData: false, durationS: 1800, kills: 5, deaths: 5, assists: 5,
+        csPerMin: 7, goldPerMin: 400, damagePerMin: 700, damageTakenPerMin: 600, visionPerMin: 1,
       });
-      await userEvent.click(await screen.findByRole("button", { name: "Équipes" }));
-      expect(await screen.findByRole("img", { name: /Profil des équipes/ })).toBeInTheDocument();
-      expect(screen.queryByRole("heading", { name: "Tous les champions" })).toBeNull();
-      await userEvent.click(screen.getByRole("button", { name: "Ton choix" }));
-      expect(await screen.findByRole("heading", { name: "Tous les champions" })).toBeInTheDocument();
-      cleanup();
+    });
+    const table = await screen.findByRole("table", { name: "Les deux équipes" });
+    await vi.waitFor(() => expect(within(table).getAllByRole("columnheader")).toHaveLength(4));
+    for (const name of ["Ton équipe", "Équipe adverse"]) {
+      const cells = within(within(table).getByRole("row", { name: new RegExp(`^${name}`) })).getAllByRole("cell");
+      expect(cells).toHaveLength(4);
+      // Début, milieu, fin de partie : les mêmes valeurs que le radar.
+      for (const cell of cells.slice(1)) expect(cell).toHaveTextContent(/50,0\s%/);
     }
+    expect(screen.getByRole("region", { name: "Ton choix" })).toBeInTheDocument();
+  });
+
+  it("pick à l'aveugle : les chiffres de mon équipe seule, sans gagnant ni chiffre inventé en face", async () => {
+    const blind = sampleDraft({ phase: "BAN_PICK" });
+    blind.enemies = blind.enemies.map((p) => ({ ...p, championId: 0 }));
+    renderDraft(inDraft({ selection: null, stats: null, labels: null, draft: blind }));
+    const table = await screen.findByRole("table", { name: "Les deux équipes" });
+    const mine = within(table).getByRole("row", { name: /^Ton équipe/ });
+    expect(within(mine).getAllByRole("cell")[0]).toHaveTextContent(/\d+,\d\s%/);
+    expect(table.querySelector(".up")).toBeNull();
+    const theirs = within(table).getByRole("row", { name: /^Équipe adverse/ });
+    expect(theirs).toHaveTextContent("dès 3 champions");
+    expect(theirs).not.toHaveTextContent("%");
+  });
+
+  it("moins de trois champions par équipe : une phrase, ni tableau ni chiffre ; tier list en panne : le dit", async () => {
+    const few = sampleDraft({ phase: "BAN_PICK" });
+    const two = (picks: typeof few.allies) => picks.map((p, i) => (i < 2 ? p : { ...p, championId: 0 }));
+    few.allies = two(few.allies);
+    few.enemies = two(few.enemies);
+    renderDraft(inDraft({ selection: null, stats: null, labels: null, draft: few }));
+    expect(await screen.findByText(/dès qu'elle a 3 champions/)).toBeInTheDocument();
+    expect(screen.queryByRole("table", { name: "Les deux équipes" })).toBeNull();
+    cleanup();
+    renderDraft(inDraft({ selection: null, stats: null, labels: null, draft: sampleDraft({ phase: "BAN_PICK" }) }), (b) => b.getTierlist.mockRejectedValue("unreachable"));
+    expect(await screen.findByText("Stats des équipes indisponibles pour le moment.")).toBeInTheDocument();
   });
 
   it("équipes visibles avant d'avoir un champion", async () => {
@@ -393,6 +413,7 @@ describe("Sélection : places réservées et serveur absent", () => {
 });
 
 describe("Sélection et En cours : repères hors partie", () => {
+  const over = () => sampleState({ lcu: "connected", phase: "idle", selection: null, stats: null, labels: null });
   beforeEach(() => localStorage.clear());
 
   it("le menu signale la sélection en cours", async () => {
@@ -400,27 +421,36 @@ describe("Sélection et En cours : repères hors partie", () => {
     expect(await screen.findByRole("img", { name: "Sélection en cours" })).toBeInTheDocument();
   });
 
-  it("la page champion ouverte depuis la Sélection reste dans « Sélection » et y revient", async () => {
-    const bridge = renderDraft(inDraft());
-    await screen.findByRole("tab", { name: "L'essentiel" });
-    act(() => bridge.emit(sampleState({ lcu: "connected", phase: "idle", selection: null, stats: null, labels: null })));
+  it("la page champion ouverte depuis la Sélection y revient, jusqu'à la fin de la sélection", async () => {
+    const bridge = renderDraft(inDraft({ selection: null, stats: null, labels: null, draft: sampleDraft({ phase: "BAN_PICK" }) }), (b) =>
+      b.getTierlist.mockResolvedValue(sampleTierlist({ entries: [tierEntry(4, "mid", { games: 900 })] })),
+    );
     const menu = within(screen.getByRole("navigation", { name: "Navigation" }));
-    await userEvent.click(menu.getByRole("button", { name: "Sélection" }));
-    await userEvent.click(await screen.findByRole("button", { name: "Revoir la dernière sélection : Ahri" }));
-    expect(menu.getByRole("button", { name: "Sélection" })).toHaveAttribute("aria-current", "page");
+    const open = async () => userEvent.click(within(await screen.findByRole("list", { name: "Champions à choisir" })).getAllByRole("button")[0]!);
+    await open();
+    const back = await screen.findByRole("button", { name: "Retour à la sélection" });
+    expect(menu.getByRole("button", { name: /^Sélection/ })).toHaveAttribute("aria-current", "page");
     expect(menu.getByRole("button", { name: "Tier list" })).not.toHaveAttribute("aria-current");
-    await userEvent.click(await screen.findByRole("button", { name: "Retour à la sélection" }));
-    expect(await screen.findByRole("button", { name: "Revoir la dernière sélection : Ahri" })).toBeInTheDocument();
+    await userEvent.click(back);
+    await open();
+    await screen.findByRole("button", { name: "Retour à la sélection" });
+    act(() => bridge.emit(over()));
+    // La page lue reste ; plus rien ne mène à la Sélection, ni bouton, ni onglet, ni « Précédent ».
+    expect(menu.getByRole("button", { name: "Tier list" })).toHaveAttribute("aria-current", "page");
+    expect(screen.queryByRole("button", { name: /sélection/i })).toBeNull();
+    expect(screen.getByRole("button", { name: /précédent/i })).toHaveAttribute("aria-disabled", "true");
   });
 
-  it("hors sélection : la dernière sélection et la tier list sont à portée", async () => {
-    const bridge = renderDraft(inDraft());
-    await screen.findByRole("tab", { name: "L'essentiel" });
-    act(() => bridge.emit(sampleState({ lcu: "connected", phase: "idle", selection: null, stats: null, labels: null })));
-    await openScreen("Sélection");
-    expect(await screen.findByRole("button", { name: "Revoir la dernière sélection : Ahri" })).toBeInTheDocument();
-    await userEvent.click(screen.getByRole("button", { name: "Ouvrir la tier list" }));
-    expect(await screen.findByRole("main", { name: /Tier list/ })).toBeInTheDocument();
+  it.each([
+    ["champion choisi", { selection: null }],
+    ["ARAM", { queueId: 450 }],
+  ])("sélection finie pendant qu'on est dessus (%s) : l'Accueil, sans l'onglet", async (_, state) => {
+    const bridge = renderDraft(inDraft(state));
+    const nav = within(screen.getByRole("navigation", { name: "Navigation" }));
+    expect(await nav.findByRole("button", { name: /^Sélection/ })).toHaveAttribute("aria-current", "page");
+    act(() => bridge.emit(over()));
+    expect(nav.queryByRole("button", { name: /^Sélection/ })).toBeNull();
+    expect(nav.getByRole("button", { name: "Accueil" })).toHaveAttribute("aria-current", "page");
   });
 });
 
@@ -438,10 +468,9 @@ describe("Sélection : mise en page du repère", () => {
     expect(screen.getByText("Choisis un champion pour voir les runes et le build.")).toBeInTheDocument();
   });
 
-  it("en sélection sans équipes lues, ne dit pas « En attente d'une sélection »", async () => {
+  it("en sélection sans équipes lues : le dit", async () => {
     renderApp(sampleState({ lcu: "champ_select", selection: null, stats: null, labels: null }));
     expect(await screen.findByText("Sélection en cours : lecture des équipes…")).toBeInTheDocument();
-    expect(screen.queryByText("En attente d'une sélection de champion…")).not.toBeInTheDocument();
   });
 
   it("le radar garde sa grille sans données", () => {
@@ -458,6 +487,6 @@ describe("Sélection : mise en page du repère", () => {
     expect(within(await nav.findByRole("button", { name: /^Sélection/ })).getByRole("img", { name: "Sélection en cours" })).toBeInTheDocument();
     act(() => bridge.emit(sampleState({ lcu: "connected", phase: "idle", selection: null, stats: null })));
     expect(screen.queryByRole("img", { name: "Sélection en cours" })).not.toBeInTheDocument();
-    expect(nav.getByRole("button", { name: "Sélection" })).toBeInTheDocument();
+    expect(nav.queryByRole("button", { name: "Sélection" })).toBeNull();
   });
 });

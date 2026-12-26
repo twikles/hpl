@@ -103,7 +103,6 @@ export type FakeBridge = Bridge & {
   getOtps: ReturnType<typeof vi.fn<Bridge["getOtps"]>>;
   getPros: ReturnType<typeof vi.fn<Bridge["getPros"]>>;
   getProBuilds: ReturnType<typeof vi.fn<Bridge["getProBuilds"]>>;
-  getBanSuggestions: ReturnType<typeof vi.fn<Bridge["getBanSuggestions"]>>;
   getDuo: ReturnType<typeof vi.fn<Bridge["getDuo"]>>;
   getDuoPairs: ReturnType<typeof vi.fn<Bridge["getDuoPairs"]>>;
   getChampionKit: ReturnType<typeof vi.fn<Bridge["getChampionKit"]>>;
@@ -266,7 +265,6 @@ export function fakeBridge(
     getOtps: vi.fn(() => Promise.reject("not_found")),
     getPros: vi.fn(() => Promise.reject("not_found")),
     getProBuilds: vi.fn(() => Promise.reject("not_found")),
-    getBanSuggestions: vi.fn(() => Promise.reject("not_found")),
     getDuo: vi.fn(() => Promise.reject("not_found")),
     getDuoPairs: vi.fn(() => Promise.reject("not_found")),
     getChampionKit: vi.fn(() => Promise.resolve([])),

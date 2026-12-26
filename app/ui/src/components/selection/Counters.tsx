@@ -1,7 +1,7 @@
 import { tip } from "../../ui/Tips";
 import { useEffect, useState } from "react";
 import { useBridge } from "../../bridge";
-import { count, initials, pct, ROLE_LABEL, toned } from "../../format";
+import { count, initials, pct, toned } from "../../format";
 import type { Bracket } from "../../generated/Bracket";
 import type { Catalog } from "../../generated/Catalog";
 import type { ChampionSummary } from "../../generated/ChampionSummary";
@@ -17,7 +17,7 @@ import { isTransient, useRetry } from "../../retry";
 import Art from "../home/dash/Art";
 import { centeredOf } from "../home/dash/dash-data";
 import GameIcon from "../GameIcon";
-import ChampionCard from "./ChampionCard";
+import PickCard from "./PickCard";
 import { entryOf } from "./estimate";
 
 const STEPS: Record<CounterStep, TKey> = {
@@ -111,13 +111,13 @@ export default function Counters({ draft, catalog, entries, loading, failed: lis
 
   const card = (id: number, winRate: number, games: number, mineTag: boolean, step: string) => (
     <li key={id}>
-      <ChampionCard
+      <PickCard
         championId={id}
         name={name(id)}
         catalog={catalog}
-        head={<span className={toned(games) ? "sx-pick-rate" : "sx-pick-rate thin"}>{pct(winRate)}</span>}
+        value={pct(winRate)}
+        thin={!toned(games)}
         badge={mineTag ? t("counters.mine") : undefined}
-        wide
         detail={`${t("champpage.games", { n: count(games) })} · ${step}`}
         onClick={() => lane && onOpen(id, lane)}
       />
@@ -147,6 +147,9 @@ export default function Counters({ draft, catalog, entries, loading, failed: lis
   if (lane === null) body = note(t("counters.noLane"));
   // Sans tier list, l'adversaire ne se devine pas : rien à conclure.
   else if (opponent === null && (loading || listFailed)) {
+    // Personne à désigner non plus : la panne est déjà dite plus bas.
+    if (!loading && mine === null && enemies.length === 0) return null;
+    if (listFailed) title = t("pick.who");
     body = loading ? skeleton : null;
   } else if (mine !== null) {
     // Verrouillé : il ne reste que mon duel.
@@ -179,9 +182,10 @@ export default function Counters({ draft, catalog, entries, loading, failed: lis
   } else if (opponent === null) {
     // « Ton choix » classe déjà tous les champions : rien à répéter ici.
     if (enemies.length === 0) return null;
-    body = note(t("counters.pickOpponent"));
+    title = t("pick.who");
+    body = null;
   } else if (!current) {
-    title = t("counters.against", { name: name(opponent), role: ROLE_LABEL[lane] });
+    title = t("pick.good", { name: name(opponent) });
     body = skeleton;
   } else if (current.err !== undefined) {
     body = note(errorText(current.err), current.err !== "not_found");
@@ -193,28 +197,35 @@ export default function Counters({ draft, catalog, entries, loading, failed: lis
       const d = picks[0]!.duel;
       body = note(t("counters.single", { name: name(d.championId), theirs: name(opponent), winRate: pct(d.winRate), games: count(d.games), step: t(STEPS[d.step]) }));
     } else {
-      title = t("counters.against", { name: name(opponent), role: ROLE_LABEL[lane] });
+      title = t("pick.good", { name: name(opponent) });
       body = (
-        <ul className="sx-cards sx-clist" aria-label={t("counters.list")}>
-          {picks.map((p) => card(p.duel.championId, p.duel.winRate, p.duel.games, p.mine, t(STEPS[p.duel.step])))}
+        <ul className="pk-row" aria-label={t("counters.list")}>
+          {picks.slice(0, 4).map((p) => card(p.duel.championId, p.duel.winRate, p.duel.games, p.mine, t(STEPS[p.duel.step])))}
         </ul>
       );
     }
   }
 
   return (
-    <section className={mine === null ? "sx-counters" : "sx-counters locked"} aria-label={t("counters.title")}>
-      <h3>{title}</h3>
-      {/* Verrouillé, l'adversaire se choisit dans la liste à côté des rôles. */}
-      {mine === null && enemies.length > 0 && (
-        <div className="sx-who-vs" role="group" aria-label={t("counters.opponent")}>
-          <span aria-hidden="true">{t("counters.opponent")}</span>
-          {enemies.map((p) => (
-            <button key={p.championId} type="button" aria-pressed={opponent === p.championId} aria-label={name(p.championId)} {...tip(name(p.championId))} onClick={() => onPick(p.championId)}>
-              {face(p.championId)}
-            </button>
-          ))}
-        </div>
+    <section className={mine === null ? "pk-group" : "sx-counters locked"} aria-label={t("counters.title")}>
+      {mine !== null ? (
+        <h3>{title}</h3>
+      ) : (
+        <header className="pk-title">
+          <h3>{title}</h3>
+          {opponent !== null && <small>{t("pick.goodWhy")}</small>}
+          {/* Verrouillé, l'adversaire se choisit dans la liste à côté des rôles. */}
+          {enemies.length > 0 && (
+            <div className="sx-who-vs" role="group" aria-label={t("counters.opponent")}>
+              {opponent !== null && <span aria-hidden="true">{t("counters.opponent")}</span>}
+              {enemies.map((p) => (
+                <button key={p.championId} type="button" aria-pressed={opponent === p.championId} aria-label={name(p.championId)} {...tip(name(p.championId))} onClick={() => onPick(p.championId)}>
+                  {face(p.championId)}
+                </button>
+              ))}
+            </div>
+          )}
+        </header>
       )}
       {body}
       {mine !== null && opponent !== null && !matchup && <small className="sx-cwarn">{t("counters.sameBuild")}</small>}

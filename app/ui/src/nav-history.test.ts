@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { back, canBack, canForward, current, forward, HISTORY_MAX, push, start, type NavEntry } from "./nav-history";
+import { back, canBack, canForward, current, drop, forward, HISTORY_MAX, push, start, type NavEntry } from "./nav-history";
 
 const at = (tab: NavEntry["tab"], over: Partial<NavEntry> = {}): NavEntry => ({ tab, championId: null, friend: null, ...over });
 
@@ -15,6 +15,15 @@ describe("historique de navigation", () => {
     expect([canBack(h), canForward(h)]).toEqual([false, true]);
     h = forward(forward(h));
     expect(current(h)).toEqual(at("champion", { championId: 103 }));
+  });
+
+  it("oublie un écran disparu : ni avant, ni arrière, ni doublon", () => {
+    let h = start(at("home"));
+    for (const e of [at("selection"), at("home"), at("tierlist"), at("selection"), at("history")]) h = push(h, e);
+    h = drop(back(h), "selection");
+    expect(h.entries.map((e) => e.tab)).toEqual(["home", "tierlist", "history"]);
+    expect(current(h).tab).toBe("tierlist");
+    expect(current(drop(start(at("selection")), "selection")).tab).toBe("home");
   });
 
   it("ignores a push of the screen already shown (Riot ID case included)", () => {

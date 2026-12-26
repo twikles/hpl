@@ -1,8 +1,9 @@
 // Les builds du champion joué, sur « En cours » : des agrégats connus avant la partie,
 // au choix du joueur. Rien n'y suit la partie et rien n'est choisi d'après elle.
-import { useEffect, useState } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { useBridge } from "../../bridge";
-import { count, nameOr, pct, ROLE_LABEL } from "../../format";
+import { motion } from "motion/react";
+import { completeSkillPath, count, nameOr, pct, ROLE_LABEL } from "../../format";
 import type { Ability } from "../../generated/Ability";
 import type { Bracket } from "../../generated/Bracket";
 import type { Catalog } from "../../generated/Catalog";
@@ -13,10 +14,12 @@ import type { Role } from "../../generated/Role";
 import type { Tier } from "../../generated/Tier";
 import { t } from "../../i18n";
 import { championImage, championName } from "../../profile-format";
+import { tip } from "../../ui/Tips";
 import { useTabKeys } from "../../ui/tabs";
 import { enough } from "../champion/enough";
-import { Items, SkillOrder } from "../champion/Icons";
+import { ItemIcon } from "../champion/Icons";
 import GameIcon from "../GameIcon";
+import RoleIcon from "../tierlist/RoleIcon";
 
 interface Props {
   championId: number;
@@ -27,6 +30,8 @@ interface Props {
   catalog: Catalog | null;
   tier: Bracket | null;
   max: Tier | null;
+  /** Une ligne sous le nom : partie pas encore visible, actualisation ratée. */
+  note?: ReactNode;
 }
 
 interface Data {
@@ -41,15 +46,13 @@ interface Data {
   kit: Ability[];
 }
 
-const SKILLS = ["Q", "W", "E", "R"] as const;
-
 const optional = <T,>(asked: Promise<T>): Promise<T | null> =>
   asked.catch((err: unknown) => {
     if (err !== "not_found") console.error("builds en cours", err);
     return null;
   });
 
-export default function LiveBuild({ championId, role, opponentId, catalog, tier, max }: Props) {
+export default function LiveBuild({ championId, role, opponentId, catalog, tier, max, note }: Props) {
   const bridge = useBridge();
   const of = `${championId}:${role}`;
   const [data, setData] = useState<Data | null>(null);
@@ -113,20 +116,23 @@ export default function LiveBuild({ championId, role, opponentId, catalog, tier,
   if (!shown) {
     body =
       failure?.of === of ? (
-        <div className="lv-message">
+        <div className="lx-message">
           {failure.missing ? (
             <p role="status">{t("livebuild.none")}</p>
           ) : (
             <>
               <p role="alert">{t("livebuild.failed")}</p>
-              <button type="button" className="seg wide" onClick={() => setAttempt((n) => n + 1)}>
+              <button type="button" className="kb" onClick={() => setAttempt((n) => n + 1)}>
                 {t("common.retry")}
               </button>
             </>
           )}
         </div>
       ) : (
-        <div className="lv-message" role="status" aria-label={t("live.loading")} />
+        <div className="lx-message" role="status" aria-label={t("live.loading")}>
+          <span className="skel block" />
+          <span className="skel block" />
+        </div>
       );
   } else {
     const against = versus !== null && active === variants.length;
@@ -136,112 +142,147 @@ export default function LiveBuild({ championId, role, opponentId, catalog, tier,
     const late = ([["livebuild.fourth", 3, 2], ["livebuild.fifth", 4, 3]] as const).map(([label, slot, most]) => ({
       label,
       rows: enough(shown.details?.itemSlots[slot] ?? [], shown.details?.games ?? 0)
-        .filter((r) => !core.includes(r.value))
+        .filter((r) => !core.includes(r.value) && r.value !== own.boots?.value)
         .slice(0, most),
     }));
-    const path = own.skillPath.value;
+    // Sans chemin connu, aucun niveau : compléter à partir de rien l'inventerait.
+    const path = own.skillPath.value.length > 0 ? completeSkillPath(own.skillPath.value, own.skillMaxOrder) : [];
+    const starts = [...new Set(own.startItems.value)].map((id) => ({ id, n: own.startItems.value.filter((x) => x === id).length }));
+    const orders = ["lx.maxFirst", "lx.maxSecond", "lx.maxLast"] as const;
+    const group = (name: string, items: ReactNode, cls?: string) => (
+      <div role="group" aria-label={name} className={cls}>
+        <h3>{name}</h3>
+        <div>{items}</div>
+      </div>
+    );
+    // La rune maîtresse distingue les builds ; la même sur deux builds, c'est le premier objet.
+    const rune = (v: (typeof variants)[number]) => nameOr(catalog?.runeNames, v.runes.perkIds[0]!);
+    const first = (v: (typeof variants)[number]) => (v.core[0] === undefined ? "" : nameOr(catalog?.itemNames, v.core[0]));
+    const label = (v: (typeof variants)[number]) => (variants.filter((x) => x.runes.perkIds[0] === v.runes.perkIds[0]).length > 1 && first(v) ? first(v) : rune(v));
+    const mark = (i: number) => active === i && <motion.i layoutId="lx-mark" transition={{ type: "spring", stiffness: 520, damping: 44 }} />;
     body = (
       <>
-        <div className="lv-tabs" role="tablist" aria-label={t("livebuild.builds")}>
-          {variants.map((v, i) => (
-            <button type="button" role="tab" key={i} id={`lv-tab-${i}`} aria-controls="lv-panel" aria-selected={active === i} {...tabKeys(i)} onClick={() => setPicked(i)}>
-              <strong>
-                {nameOr(catalog?.runeNames, v.runes.perkIds[0]!)}
-                {v.core[0] !== undefined && ` · ${nameOr(catalog?.itemNames, v.core[0])}`}
-              </strong>
-              <span>
-                <small className="lv-unit">{t("fiche.colWin")}</small> {pct(v.winRate)}
-              </span>
-            </button>
-          ))}
-          {versus && (
-            <button type="button" role="tab" id={`lv-tab-${variants.length}`} aria-controls="lv-panel" aria-selected={against} {...tabKeys(variants.length)} onClick={() => setPicked(variants.length)}>
-              <strong>{t("livebuild.versus", { name: championName(catalog, versus.versus!.championId, "") })}</strong>
-              <span>{t("champpage.games", { n: count(versus.versus!.games) })}</span>
-            </button>
-          )}
-        </div>
-        <div className="lv-panel" role="tabpanel" id="lv-panel" aria-labelledby={`lv-tab-${active}`}>
-          <div className="lv-items">
-            <div role="group" aria-label={t("fiche.start")}>
-              <h2>{t("fiche.start")}</h2>
-              <Items ids={own.startItems.value} catalog={catalog} />
-            </div>
-            {own.boots && (
-              <div role="group" aria-label={t("champpage.boots")}>
-                <h2>{t("champpage.boots")}</h2>
-                <Items ids={[own.boots.value]} catalog={catalog} />
-              </div>
-            )}
-            <div role="group" aria-label={t("livebuild.core")} className="lv-core">
-              <h2>{t("livebuild.core")}</h2>
-              <Items ids={core} catalog={catalog} arrows />
-            </div>
-            {late.map(
-              ({ label, rows }) =>
-                rows.length > 0 && (
-                  <div key={label} role="group" aria-label={t(label)} className="lv-late">
-                    <h2>{t(label)}</h2>
-                    <Items ids={rows.map((r) => r.value)} catalog={catalog} />
-                  </div>
-                ),
+        <header>
+          <div className="bp-tabs" role="tablist" aria-label={t("livebuild.builds")}>
+            {variants.map((v, i) => (
+              <button type="button" role="tab" key={i} id={`lv-tab-${i}`} aria-controls="lv-panel" aria-selected={active === i} {...tabKeys(i)} {...tip([rune(v), first(v), t("champpage.games", { n: count(v.games) })].filter(Boolean).join(" · "))} onClick={() => setPicked(i)}>
+                <strong>{i === 0 ? t("lx.first") : variants.length === 2 ? t("lx.second") : t(i === 1 ? "lx.rank2" : "lx.rank3")}</strong>
+                <small>
+                  <span>{label(v)}</span>
+                  <b>{` · ${t("lx.wins", { rate: pct(v.winRate) })}`}</b>
+                </small>
+                {mark(i)}
+              </button>
+            ))}
+            {versus && (
+              <button type="button" role="tab" id={`lv-tab-${variants.length}`} aria-controls="lv-panel" aria-selected={against} {...tabKeys(variants.length)} onClick={() => setPicked(variants.length)}>
+                <strong>{t("livebuild.versus", { name: championName(catalog, versus.versus!.championId, "") })}</strong>
+                <small>{t("champpage.games", { n: count(versus.versus!.games) })}</small>
+                {mark(variants.length)}
+              </button>
             )}
           </div>
-          <div className="lv-skills">
-            <SkillOrder order={own.skillMaxOrder} kit={shown.kit} label={t("champpage.order")} />
+        </header>
+        <div className="lx-body" role="tabpanel" id="lv-panel" aria-labelledby={`lv-tab-${active}`}>
+          <section className="lx-buy">
+            <h2>{t("lx.buy")}</h2>
+            <div>
+              {group(
+                t("lx.start"),
+                starts.map(({ id, n }) => (
+                  <span key={id} className="lx-it">
+                    <ItemIcon id={id} catalog={catalog} />
+                    {n > 1 && <kbd>{t("lx.times", { n })}</kbd>}
+                  </span>
+                )),
+              )}
+              {own.boots && group(t("lx.boots"), <ItemIcon id={own.boots.value} catalog={catalog} />)}
+              {group(
+                t("lx.core"),
+                core.map((id, i) => (
+                  <span key={`${id}-${i}`} className="lx-step">
+                    <ItemIcon id={id} catalog={catalog} />
+                    <span>
+                      <b>{i + 1}</b> {nameOr(catalog?.itemNames, id)}
+                    </span>
+                  </span>
+                )),
+                "core",
+              )}
+              {late.map(
+                ({ label, rows }, n) =>
+                  rows.length > 0 && (
+                    <div key={label} role="group" aria-label={t(label)} className="late">
+                      <h3>{t(n === 0 ? "lx.fourth" : "lx.fifth")}</h3>
+                      <div>
+                        {rows.map((r) => (
+                          <ItemIcon key={r.value} id={r.value} catalog={catalog} />
+                        ))}
+                      </div>
+                    </div>
+                  ),
+              )}
+            </div>
+          </section>
+          <section className="lx-skills">
+            <h2>
+              {t("lx.level")} <small>{t("lx.ult")}</small>
+            </h2>
+            <ol className="lx-order" aria-label={t("champpage.order")}>
+              {own.skillMaxOrder.map((key, i) => {
+                const ability = shown.kit.find((a) => a.key === key);
+                return (
+                  <li key={key}>
+                    <span className="lx-it">
+                      <GameIcon src={ability?.image} fallback={null} />
+                      <kbd>{key}</kbd>
+                    </span>
+                    <span>
+                      <strong>{ability?.name ?? key}</strong>
+                      <small>{t(orders[i] ?? "lx.maxLast")}</small>
+                    </span>
+                  </li>
+                );
+              })}
+            </ol>
             {path.length > 0 && (
-              <table aria-label={t("livebuild.skills")}>
-                <thead>
-                  <tr>
-                    <td />
-                    {path.map((_, level) => (
-                      <th key={level} scope="col">
-                        <span className="sr-only">{t("livebuild.level", { n: level + 1 })}</span>
-                        <span aria-hidden="true">{level + 1}</span>
-                      </th>
-                    ))}
-                  </tr>
-                </thead>
-                <tbody>
-                  {SKILLS.map((key) => (
-                    <tr key={key}>
-                      <th scope="row">{key}</th>
-                      {path.map((skill, level) => (
-                        <td key={level} className={skill === key ? "on" : undefined}>
-                          {skill === key ? level + 1 : ""}
-                        </td>
-                      ))}
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
+              <ol className="bp-levels" role="img" aria-label={t("skills.aria", { path: path.join(" ") })}>
+                {path.map((k, i) => (
+                  <li key={i} className={k === "R" ? "r" : k === own.skillMaxOrder[0] ? "first" : undefined}>
+                    <small>{i + 1}</small>
+                    {k}
+                  </li>
+                ))}
+              </ol>
             )}
-          </div>
+          </section>
         </div>
       </>
     );
   }
 
   return (
-    <section className="lv-build" aria-label={t("livebuild.builds")}>
-      <div className="lv-duel">
-        {icon(championId)}
-        <strong>{name}</strong>
-        {lane && <span className="muted">{ROLE_LABEL[lane]}</span>}
+    <section className="lx-game" aria-label={t("livebuild.builds")}>
+      <div className="lx-hero">
+        {lane && (
+          <p className="star-lane">
+            <RoleIcon role={lane} /> {ROLE_LABEL[lane]}
+          </p>
+        )}
+        <h2>{name}</h2>
         {foe !== null && (
-          <>
-            <b>{t("livebuild.vs")}</b>
-            {icon(foe)}
-            <strong>{championName(catalog, foe, "")}</strong>
+          <p className="lx-foe">
+            {t("lx.against")} {icon(foe)} <strong>{championName(catalog, foe, "")}</strong>
             {shown?.duel && (
-              <span className="lv-rate">
-                <small className="lv-unit">{t("fiche.colWin")}</small> {pct(shown.duel.winRate)} <span className="muted">· {t("champpage.games", { n: count(shown.duel.games) })}</span>
+              <span>
+                {t("lx.duel", { name, rate: pct(shown.duel.winRate) })} <small>{t("champpage.games", { n: count(shown.duel.games) })}</small>
               </span>
             )}
-          </>
+          </p>
         )}
+        {note}
       </div>
-      {body}
+      <div className="bp lx-panel">{body}</div>
     </section>
   );
 }

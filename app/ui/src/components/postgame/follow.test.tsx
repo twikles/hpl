@@ -201,24 +201,25 @@ describe("après-partie", () => {
   });
 });
 
-function selection(over: Partial<AppState>, account = sampleAccount()) {
+function waiting(over: Partial<AppState>, account = sampleAccount()) {
   const bridge = fakeBridge(sampleState({ lcu: "connected", phase: "idle", selection: null, stats: null, labels: null, ...over }), sampleSettings(), {
     accounts: { accounts: [account], active: account.riotId },
   });
   render(
     <BridgeContext.Provider value={bridge}>
-      <App initialTab="selection" />
+      <App initialTab="live" />
     </BridgeContext.Provider>,
   );
   return bridge;
 }
 
-describe("rappel à l'attente de sélection", () => {
+describe("rappel sur « En cours », avant la partie", () => {
+  const IDLE = /pas en partie/;
   const line = "Ta mission : Reste sous 7 morts";
 
   it("la mission du compte actif est rappelée", async () => {
     saveMission(MINE, "deaths", Date.now() - DAY);
-    selection({});
+    waiting({});
     expect(await screen.findByText(line)).toBeInTheDocument();
   });
 
@@ -226,29 +227,27 @@ describe("rappel à l'attente de sélection", () => {
     recap(history(9));
     cleanup();
     saveMission(MINE, "deaths", Date.now() + DAY);
-    selection({}, sampleAccount("Lavande", { puuid: "uuid-du-client" }));
+    waiting({}, sampleAccount("Lavande", { puuid: "uuid-du-client" }));
     expect(await screen.findByText(line)).toBeInTheDocument();
   });
 
   it("périmée : rien", async () => {
     saveMission(MINE, "deaths", Date.now() - 15 * DAY);
-    selection({});
-    await screen.findByText("En attente d'une sélection de champion…");
+    waiting({});
+    await screen.findByText(IDLE);
     expect(screen.queryByText(line)).not.toBeInTheDocument();
   });
 
   it("un autre compte ne la voit pas", async () => {
     saveMission(OTHER, "deaths", Date.now());
-    selection({});
-    await screen.findByText("En attente d'une sélection de champion…");
+    waiting({});
+    await screen.findByText(IDLE);
     expect(screen.queryByText(line)).not.toBeInTheDocument();
   });
 
   it("rien pendant la partie", async () => {
     saveMission(MINE, "deaths", Date.now());
-    selection({ phase: "inProgress" });
-    // La partie a commencé : la Sélection laisse place à « En cours ».
-    await screen.findByRole("button", { name: "En cours", current: "page" });
+    waiting({ phase: "inProgress" });
     await new Promise((resolve) => setTimeout(resolve, 50));
     expect(screen.queryByText(line)).not.toBeInTheDocument();
   });

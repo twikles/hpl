@@ -188,8 +188,8 @@
   .pf-hero .figures { width: max-content; margin-left: -12px; padding: 6px 12px; border-radius: 8px; background: linear-gradient(90deg, transparent, oklch(from var(--k-bg) l c h / 0.72) 45%); }
 }
 /* Un même niveau garde la même couleur partout. */
-.app :is(.tl-grade, .sx-grade):is(.g-splus, .g-s) { color: var(--v2); }
-.app :is(.tl-grade, .sx-grade):is(.g-a, .g-b) { color: var(--k-text); }
+.app .tl-grade:is(.g-splus, .g-s) { color: var(--v2); }
+.app .tl-grade:is(.g-a, .g-b) { color: var(--k-text); }
 /* Fiche champion : l'illustration respire en haut, les chiffres viennent dessous. */
 .app .page.champion.fiche .cp-id { margin: clamp(20px, 7vh, 72px) 0 22px; }
 .app .page.champion.fiche .cp-id h2 { font-size: clamp(38px, 4.4vw, 70px); font-weight: 780; font-stretch: 118%; letter-spacing: -0.035em; line-height: 1; }

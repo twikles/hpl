@@ -31,11 +31,11 @@ describe("Partie en cours", () => {
     await open(bridge);
     const blue = await screen.findByRole("region", { name: "Ton équipe" });
     expect(bridge.getLiveGame).toHaveBeenCalledWith("puuid-me");
-    expect(within(blue).getAllByRole("listitem")).toHaveLength(5);
+    expect(within(within(blue).getByRole("list", { name: "Ton équipe" })).getAllByRole("listitem")).toHaveLength(5);
     for (const side of [blue, screen.getByRole("region", { name: "En face" })]) expect(side).not.toHaveTextContent(/Émeraude|maîtrise|Non classé/);
-    expect(within(blue).getByText(/Bannis : Aatrox/)).toBeInTheDocument();
+    expect(within(blue).getByText("Aatrox banni")).toBeInTheDocument();
     const red = screen.getByRole("region", { name: "En face" });
-    expect(within(red).getByText(/Bannis : Lee Sin/)).toBeInTheDocument();
+    expect(within(red).getByText("Lee Sin banni")).toBeInTheDocument();
     expect(screen.getByText(/12:05/)).toBeInTheDocument();
   });
 
@@ -44,6 +44,8 @@ describe("Partie en cours", () => {
     const red = await screen.findByRole("region", { name: "En face" });
     expect(within(red).getByText("Bot")).toBeInTheDocument();
     expect(within(red).getByText("Joueur masqué")).toBeInTheDocument();
+    // Ni profil à ouvrir ni note : rien ne les fait reconnaître.
+    for (const text of ["Bot", "Joueur masqué"]) expect(within(red).getByText(text).closest("li")!.querySelector("button")).toBeNull();
   });
 
   it("pas en partie (not_found) : message calme, pas d'alerte", async () => {
@@ -135,8 +137,9 @@ describe("Partie en cours", () => {
   it("bans sans champion (id 0) écartés", async () => {
     await open(mk());
     const blue = await screen.findByRole("region", { name: "Ton équipe" });
-    // Un ban à 0 (pas de ban) ne laisse ni « #0 » ni virgule orpheline.
-    expect(blue.querySelector(".live-bans")).toHaveTextContent(/^Bannis : Aatrox$/);
+    // Un ban à 0 (pas de ban) ne laisse ni « #0 » ni champion inconnu : une case vide, dite telle.
+    const bans = within(within(blue).getByRole("list", { name: "Bans de ton équipe" })).getAllByRole("listitem").map((li) => li.textContent);
+    expect(bans).toEqual(["Aatrox banni", ...Array(4).fill("Pas de ban")]);
   });
 
   it("actualisation automatique en échec : la partie reste, avec une mention, sans alerte", async () => {

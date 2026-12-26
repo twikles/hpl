@@ -24,26 +24,17 @@ const mine = () => screen.findByRole("list", { name: "Mes champions récents" })
 beforeEach(() => localStorage.clear());
 
 describe("hors partie : mes champions récents", () => {
-  it.each(["Sélection", "En cours"])("%s : un clic ouvre la page Champion, sans appel de plus", async (tab) => {
+  it("En cours : un clic ouvre la page Champion, sans appel de plus", async () => {
     const bridge = mk();
     show(bridge);
     await profileRead();
     const calls = bridge.getProfile.mock.calls.length;
-    await nav(tab);
+    await nav("En cours");
     const list = await mine();
     expect(list).toHaveTextContent("Ahri");
     expect(bridge.getProfile.mock.calls.length).toBe(calls);
     await userEvent.click(within(list).getByRole("button", { name: /Ahri/ }));
     expect(await screen.findByRole("main", { name: "Ahri" })).toBeInTheDocument();
-  });
-
-  it("sans champion connu : la phrase seule", async () => {
-    const bridge = mk();
-    bridge.getProfile.mockImplementation(never);
-    show(bridge);
-    await nav("Sélection");
-    expect(screen.getByText("En attente d'une sélection de champion…")).toBeInTheDocument();
-    expect(screen.queryByRole("list", { name: "Mes champions récents" })).toBeNull();
   });
 });
 

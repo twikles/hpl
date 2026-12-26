@@ -24,6 +24,7 @@ import type { PlayerScore } from "../generated/PlayerScore";
 import type { Recap as RecapData } from "../generated/Recap";
 import { t } from "../i18n";
 import { championImage, championName, csPerMin, duration, kdaRatio, queueName, rankLabel, since } from "../profile-format";
+import { useScene } from "../scene/store";
 import type { TabProps } from "../tabs";
 
 const DASH = "\u2014";
@@ -214,6 +215,10 @@ export default function Recap({ state, catalog, onSearch, onNavigate }: TabProps
   const key = skip ? null : `${wanted ? idText(wanted).toLowerCase() : ""}|${gameId ?? "last"}`;
   const { open: last, recent, id, score, retry } = useGame(bridge, wanted, gameId, key);
   const account = wanted ?? id;
+  // La même grande image que la partie ouverte depuis l'historique.
+  const seat = last?.match.participants.find((p) => p.puuid === last.puuid);
+  const star = seat?.championId ?? recap?.championId ?? null;
+  useScene(star === null ? null : centeredOf(catalog, star, seat?.championName ?? ""), star === null ? "veil" : "wide");
   const head = <PageHead icon={<Icon name="recap" size={22} />} title={t("recap.title")} />;
 
   const linked = elsewhere && accounts?.state?.accounts.some((a) => sameId(a.riotId, elsewhere));

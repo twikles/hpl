@@ -9,6 +9,7 @@ import type { AppState } from "./generated/AppState";
 import Settings from "./screens/Settings";
 import { fakeBridge, type FakeBridge, buildTab } from "./testing";
 import css from "./theme-source";
+import screens from "./scene/screens.css?raw";
 
 const catalog = sampleCatalog();
 const named = { ...catalog, championNames: { ...catalog.championNames, 238: "Zed", 99: "Lux" } };
@@ -35,23 +36,23 @@ const many = Array.from({ length: 30 }, (_, i) => tierEntry(1000 + i, "mid", { w
 const built = (over: Partial<AppState> = {}) => sampleState({ draft: sampleDraft(), queueId: 420, ...over });
 
 describe("« Ton choix » en cartes", () => {
-  it("même nombreux : des cartes illustrées, rang et winrate au-dessus, rien en dessous", async () => {
+  it("même nombreux : des cartes illustrées, un nom et un seul chiffre, le reste en infobulle", async () => {
     show(picking(), (b) => b.getTierlist.mockResolvedValue(sampleTierlist({ entries: many })));
+    await userEvent.click(await screen.findByRole("button", { name: "Tous les champions" }));
     const items = within(await screen.findByRole("list", { name: "Champions à choisir" })).getAllByRole("listitem");
     expect(items).toHaveLength(30);
     const card = items[0]!.querySelector("button")!;
-    const parts = [...card.children].map((c) => c.className.split(" ")[0]);
-    expect(parts).toEqual(["sx-pick-head", "sx-adv-art", "sr-only"]);
-    expect(card.querySelector(".sx-pick-head .sx-grade")).not.toBeNull();
-    expect(card.querySelector(".sx-pick-rate")).toHaveTextContent(/52,0\s%/);
+    expect([...card.children].filter((c) => c.tagName !== "IMG").map((c) => c.tagName)).toEqual(["STRONG", "B", "SPAN"]);
+    expect(card.querySelector("b")).toHaveTextContent(/^52,0\s%$/);
+    expect(card).toHaveAttribute("data-tip", expect.stringContaining("Tier "));
     expect(card).toHaveAttribute("data-tip", expect.stringContaining("900"));
-    expect(items[1]!.querySelector(".sx-pick-rate")).toHaveClass("thin");
+    expect(items[1]!.querySelector("b")).toHaveClass("thin");
   });
 });
 
 describe("longue liste", () => {
   it("défile dans sa zone, pas avec tout l'écran : les textes cachés y restent", () => {
-    expect(css.split("\n").find((l) => l.startsWith(".sx-scroll {"))).toContain("position: relative");
+    expect(screens.split("\n").find((l) => l.startsWith(".pk-body {"))).toContain("position: relative");
   });
 });
 

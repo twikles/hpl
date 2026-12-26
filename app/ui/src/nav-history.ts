@@ -49,6 +49,19 @@ export function replace(h: NavHistory, entry: NavEntry): NavHistory {
   return { ...h, entries: h.entries.map((e, i) => (i === h.index ? entry : e)) };
 }
 
+/** Oublie les étapes d'un écran qui n'existe plus ; l'étape courante devient la précédente restante. */
+export function drop(h: NavHistory, tab: Tab): NavHistory {
+  if (!h.entries.some((e) => e.tab === tab)) return h;
+  const entries: NavEntry[] = [];
+  let index = 0;
+  h.entries.forEach((e, i) => {
+    const last = entries.at(-1);
+    if (e.tab !== tab && !(last && sameEntry(last, e))) entries.push(e);
+    if (i === h.index) index = Math.max(0, entries.length - 1);
+  });
+  return entries.length > 0 ? { entries, index } : start({ tab: "home", championId: null, friend: null });
+}
+
 /** Ajoute un écran (et oublie les « suivants ») ; sans effet s'il est déjà affiché. */
 export function push(h: NavHistory, entry: NavEntry): NavHistory {
   if (sameEntry(current(h), entry)) return h;

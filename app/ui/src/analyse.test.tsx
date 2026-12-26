@@ -177,18 +177,6 @@ describe("A7 : fragments de la fiche champion", () => {
   });
 });
 
-describe("A8 : « Revoir la dernière sélection » garde le rôle", () => {
-  it("ouvre la fiche sur la voie de la sélection, pas la plus jouée", async () => {
-    start(inDraft({ role: "top" }));
-    await screen.findByRole("list", { name: "Ton équipe" });
-    expect(JSON.parse(localStorage.getItem("hpl.lastSelection")!)).toMatchObject({ role: "top" });
-    cleanup();
-    const bridge = start(idle());
-    await userEvent.click(await screen.findByRole("button", { name: /Revoir la dernière sélection/ }));
-    await vi.waitFor(() => expect(bridge.getChampionStats).toHaveBeenCalledWith(expect.any(Number), "top", "DIAMOND", null));
-  });
-});
-
 describe("A9 : classement, podium et tableau alignés", () => {
   it("la même largeur, même sans colonnes de parties", async () => {
     start(idle(), (b) => b.getLeaderboard.mockResolvedValue(sampleLadder({ entries: [ladderEntry(4, { mainRole: null, kda: null, topChampions: [] })] })), "ladder");

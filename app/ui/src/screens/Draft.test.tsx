@@ -42,6 +42,8 @@ function start(state: AppState, prepare: (b: FakeBridge) => void = () => {}) {
 }
 const choice = () => screen.findByRole("region", { name: "Ton choix" });
 const rows = async () => within(await within(await choice()).findByRole("list", { name: "Champions à choisir" })).getAllByRole("button");
+/** La liste entière est derrière un bouton, avec ses filtres. */
+const openAll = async () => userEvent.click(within(await choice()).getByRole("button", { name: "Tous les champions" }));
 const named = async () => (await rows()).map((r) => r.textContent ?? "");
 
 describe("état B : « Ton choix »", () => {
@@ -49,16 +51,40 @@ describe("état B : « Ton choix »", () => {
     start(picking());
     const list = await named();
     expect(list).toHaveLength(3);
-    expect(list[0]).toMatch(new RegExp(`S.*53,0\\s%.*${names[AHRI]}.*900`));
+    expect(list[0]).toMatch(new RegExp(`${names[AHRI]}.*53,0\\s%.*Tier S.*900 parties`));
     expect(list[1]).toContain(names[WUKONG]!);
     expect(list[2]).toContain(names[YASUO]!);
     // Pas de colonnes de build avant mon choix.
     expect(screen.queryByRole("region", { name: "Sorts et objets" })).not.toBeInTheDocument();
   });
 
-  it("la liste des champions du rôle a son titre, sous les contres", async () => {
+  it("quatre conseils au plus ; la liste entière du rôle est à un clic, et l'on en revient", async () => {
+    start(picking(), (b) => b.getTierlist.mockResolvedValue(sampleTierlist({ entries: Array.from({ length: 7 }, (_, i) => tierEntry(2000 + i, "mid", { score: 9 - i, games: 900 })) })));
+    expect(within(await choice()).getByRole("heading", { name: "Les plus forts du moment" })).toBeInTheDocument();
+    expect(await named()).toHaveLength(4);
+    await openAll();
+    expect(await named()).toHaveLength(7);
+    await userEvent.click(within(await choice()).getByRole("button", { name: "Retour aux conseils" }));
+    expect(await named()).toHaveLength(4);
+  });
+
+  it("les filtres de la liste entière ne changent pas les conseils", async () => {
     start(picking());
-    expect(within(await choice()).getByRole("heading", { name: "Tous les champions" })).toBeInTheDocument();
+    await openAll();
+    await userEvent.click(within(await choice()).getByRole("switch", { name: "Hors-méta" }));
+    expect(await named()).toHaveLength(4);
+    await userEvent.click(within(await choice()).getByRole("button", { name: "Retour aux conseils" }));
+    expect(await named()).toHaveLength(3);
+  });
+
+  it("chercher ouvre la liste entière ; vider la recherche la referme", async () => {
+    start(picking());
+    await userEvent.type(within(await choice()).getByRole("searchbox"), names[YASUO]!.slice(0, 4));
+    expect(await named()).toHaveLength(1);
+    expect(within(await choice()).getByRole("slider", { name: "Maîtrise" })).toBeInTheDocument();
+    await userEvent.clear(within(await choice()).getByRole("searchbox"));
+    expect(await screen.findByRole("heading", { name: "Les plus forts du moment" })).toBeInTheDocument();
+    expect(within(await choice()).getByRole("searchbox")).toHaveValue("");
   });
 
   it("un clic montre le build dans HPL sans rien toucher dans le client", async () => {
@@ -71,6 +97,7 @@ describe("état B : « Ton choix »", () => {
 
   it("hors-méta et recherche", async () => {
     const bridge = start(picking());
+    await openAll();
     await rows();
     await userEvent.click(within(await choice()).getByRole("switch", { name: "Hors-méta" }));
     expect(bridge.getTierlist).toHaveBeenLastCalledWith(null, "DIAMOND", null, null, true);
@@ -84,7 +111,9 @@ describe("état B : « Ton choix »", () => {
   it("sans tier list : aucun winrate d'équipe, jamais 50 %", async () => {
     start(picking(), (b) => b.getTierlist.mockResolvedValue(sampleTierlist({ entries: [] })));
     const box = await choice();
-    expect(await within(box).findByText(/Aucun champion avec ces filtres/)).toBeInTheDocument();
+    expect(await within(box).findByText("Pas assez de parties pour conseiller un champion.")).toBeInTheDocument();
+    await openAll();
+    expect(within(box).getByText(/Aucun champion avec ces filtres/)).toBeInTheDocument();
     expect(screen.getByText(/Il faut 3 champions choisis par équipe/)).toBeInTheDocument();
     for (const name of ["Ton équipe", "Équipe adverse"]) expect(screen.getByRole("list", { name }).closest("section")).not.toHaveTextContent("%");
   });
@@ -207,6 +236,7 @@ describe("curseur de maîtrise", () => {
 
   it("vaut « Toutes » au départ, puis ne garde que les champions assez maîtrisés", async () => {
     start(picking(), mastery);
+    await openAll();
     await rows();
     const input = await slider();
     await vi.waitFor(() => expect(input).toBeEnabled());
@@ -221,6 +251,7 @@ describe("curseur de maîtrise", () => {
 
   it("aucun champion à ce niveau : la phrase propose de baisser la maîtrise", async () => {
     start(picking(), (b) => b.getChampionMastery.mockResolvedValue([{ championId: LEE, level: 9, points: 9 }]));
+    await openAll();
     await rows();
     const input = await slider();
     await vi.waitFor(() => expect(input).toBeEnabled());
@@ -230,6 +261,7 @@ describe("curseur de maîtrise", () => {
 
   it("maîtrise illisible : curseur inactif, liste complète", async () => {
     start(picking(), (b) => b.getChampionMastery.mockRejectedValue(new Error("client fermé")));
+    await openAll();
     expect(await named()).toHaveLength(3);
     expect(await slider()).toBeDisabled();
   });

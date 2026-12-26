@@ -7,10 +7,10 @@
 
 use crate::region;
 use hpl_shared::{
-    BanSuggestions, Bracket, ChampionDetails, ChampionPlayers, ChampionRotation, ChampionSouls,
-    ChampionStats, ChampionSynergies, ChampionTrend, CountersResponse, DeviceList, DeviceState,
-    DuoResponse, HomeResponse, LadderResponse, LiveGame, MatchupsResponse, PatchChanges, ProBuilds,
-    ProList, ProfileErrorKind, RankAverages, Region, Role, SeasonImport, SeasonStats, Settings,
+    Bracket, ChampionDetails, ChampionPlayers, ChampionRotation, ChampionSouls, ChampionStats,
+    ChampionSynergies, ChampionTrend, CountersResponse, DeviceList, DeviceState, DuoResponse,
+    HomeResponse, LadderResponse, LiveGame, MatchupsResponse, PatchChanges, ProBuilds, ProList,
+    ProfileErrorKind, RankAverages, Region, Role, SeasonImport, SeasonStats, Settings,
     StudioMetric, StudioOverview, StudioResponse, Tier, TierListResponse, API_KEY_HEADER,
 };
 use serde::de::DeserializeOwned;
@@ -258,29 +258,6 @@ impl MetaClient {
             reqwest::Method::POST,
             &["v1", "devices", code, action],
             &[],
-        )
-        .await
-    }
-
-    /// Ban suggestions for `roles` (all lanes when empty); `NotFound` on an
-    /// older server.
-    pub async fn bans(
-        &self,
-        roles: &[Role],
-        tier: Option<&str>,
-        max: Option<&str>,
-    ) -> Result<BanSuggestions, ProfileErrorKind> {
-        // Same checks as the champion calls; the champion itself is not used.
-        champion_filters(1, None, tier, max)?;
-        let roles: Vec<String> = roles
-            .iter()
-            .filter_map(|r| serde_json::to_value(r).ok()?.as_str().map(str::to_string))
-            .collect();
-        let roles = roles.join(",");
-        let roles = (!roles.is_empty()).then_some(roles.as_str());
-        self.get(
-            &["v1", "bans"],
-            &[("roles", roles), ("tier", tier), ("max", max)],
         )
         .await
     }
