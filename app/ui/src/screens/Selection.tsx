@@ -186,7 +186,7 @@ export default function Selection({ state, player, catalog, onChampion }: TabPro
   // Celui choisi à la main, sinon celui du build affiché, sinon celui reconnu en face.
   const against = state.opponent ?? state.stats?.versus?.championId ?? opponent;
   const versus = selection?.locked && opponents.length > 0 && (
-    <Opponent current={against} enemies={opponents} catalog={catalog} onPick={(id) => ask("set_opponent", () => bridge.setOpponent(id))} />
+    <Opponent mine={selection.championId} current={against} enemies={opponents} catalog={catalog} onPick={(id) => ask("set_opponent", () => bridge.setOpponent(id))} />
   );
   // Un seul adversaire déjà reconnu : rien à choisir.
   const foes = opponents.length > (opponent === null ? 0 : 1) && (
