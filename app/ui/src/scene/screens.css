@@ -368,6 +368,7 @@
   /* Vignettes étroites : le nom passe sur deux lignes au lieu d'être coupé. */
   .shelf .shelf-name { font-stretch: 86%; line-height: 1.15; white-space: normal; }
   .shelf.tall button { grid-template-columns: minmax(0, 1fr); gap: 2px; }
+  .shelf.tall .shelf-art { margin-bottom: 4px; }
   .star-teams > div { grid-template-columns: 104px repeat(5, 28px); }
   .star-teams span { height: 28px; }
   .dr { --d: 0.86px; }
