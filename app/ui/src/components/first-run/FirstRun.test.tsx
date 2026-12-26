@@ -8,6 +8,7 @@ import { sampleSettings, sampleState } from "../../fixtures";
 import type { AppState } from "../../generated/AppState";
 import type { Settings } from "../../generated/Settings";
 import { fakeBridge, type FakeBridge } from "../../testing";
+import tauriConf from "../../../../src-tauri/tauri.conf.json?raw";
 import { NOTES, notesSince } from "./news";
 
 const SEEN = "hpl.whatsnew";
@@ -34,7 +35,7 @@ function setup(over: Partial<Settings> = {}, state: AppState = idle(), version =
 }
 
 const guide = () => screen.findByRole("dialog", { name: "Bienvenue dans HPL" });
-const news = () => screen.findByRole("dialog", { name: "Quoi de neuf" });
+const news = () => screen.findByRole("dialog", { name: "Nouveautés" });
 const written = (bridge: FakeBridge) => bridge.setSettings.mock.calls.at(-1)?.[0];
 const settle = () => act(() => new Promise<void>((r) => setTimeout(r, 20)));
 const click = (name: string | RegExp) => userEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name }));
@@ -122,7 +123,7 @@ describe("quoi de neuf", () => {
     localStorage.setItem(SEEN, "0.1.0");
     setup();
     const box = await news();
-    expect(within(box).getByRole("heading", { name: `Version ${latest}` })).toBeInTheDocument();
+    expect(within(box).getByText(latest)).toBeInTheDocument();
     expect(within(box).getAllByRole("listitem").length).toBeGreaterThan(0);
     await click("Compris");
     await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
@@ -132,6 +133,26 @@ describe("quoi de neuf", () => {
   it("s'affiche aussi à qui vient d'une version sans ce suivi", async () => {
     setup();
     expect(await news()).toBeInTheDocument();
+  });
+
+  it.each([
+    ["1.9.0", ["Les nouveautés à chaque mise à jour", "Change ton adversaire d'un clic", "3 builds d'un coup d'œil"]],
+    ["1.10.0", ["Les nouveautés à chaque mise à jour"]],
+  ])("de %s à 1.11.0 : ce qui a changé depuis, en trois lignes au plus", async (from, lines) => {
+    localStorage.setItem(SEEN, from);
+    setup({}, idle(), "1.11.0");
+    const box = await news();
+    expect(within(box).getAllByRole("listitem").map((li) => li.textContent)).toEqual(lines);
+  });
+
+  it("la version qui sera publiée a sa note, courte", () => {
+    const { version } = JSON.parse(tauriConf) as { version: string };
+    // Manquante : ajouter la version en tête de NOTES, dans news.ts.
+    expect(NOTES.map((n) => n.version)).toContain(version);
+    for (const { lines } of NOTES) {
+      expect(lines.length).toBeGreaterThan(0);
+      expect(lines.length).toBeLessThanOrEqual(3);
+    }
   });
 
   it("ne revient pas pour la même version", async () => {

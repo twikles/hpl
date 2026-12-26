@@ -6,11 +6,7 @@ import "./whats-new.css";
 
 /** Un petit dessin par nouveauté : on comprend avant de lire. */
 const ICONS: Record<NoteIcon, ReactNode> = {
-  opponent: (
-    <>
-      <path d="M4 7h11M12 4l3 3-3 3M16 13H5M8 10l-3 3 3 3" />
-    </>
-  ),
+  opponent: <path d="M4 7h11M12 4l3 3-3 3M16 13H5M8 10l-3 3 3 3" />,
   builds: (
     <>
       <rect x="3" y="3.5" width="3.4" height="3.4" rx="1" />
@@ -19,8 +15,11 @@ const ICONS: Record<NoteIcon, ReactNode> = {
       <path d="M9.5 5.2H17M9.5 10H17M9.5 14.8H17" />
     </>
   ),
-  other: <path d="M10 3v14M3 10h14" />,
+  news: <path d="M10 2.8 11.9 8.1 17.2 10l-5.3 1.9L10 17.2l-1.9-5.3L2.8 10l5.3-1.9Z" />,
 };
+
+/** Au-delà, on ne lit plus ; les plus récentes d'abord. */
+const LINES = 3;
 
 export default function WhatsNew({ notes, onClose }: { notes: Note[]; onClose(): void }) {
   const { closing, leave } = useLeave();
@@ -31,7 +30,7 @@ export default function WhatsNew({ notes, onClose }: { notes: Note[]; onClose():
       <ul className="wn-list">
         {notes
           .flatMap((n) => n.lines)
-          .slice(0, 3)
+          .slice(0, LINES)
           .map(({ icon, text }) => (
             <li key={text}>
               <span className="wn-icon" aria-hidden="true">
