@@ -115,6 +115,29 @@ async fn sends_the_upper_bound_as_max() {
 }
 
 #[tokio::test]
+async fn names_the_opponent_chosen_by_the_player() {
+    let server = MockServer::start().await;
+    Mock::given(method("GET"))
+        .and(path("/v1/stats/103"))
+        .respond_with(ResponseTemplate::new(200).set_body_json(stats(103, Role::Mid)))
+        .mount(&server)
+        .await;
+    let client = client(server.uri(), "");
+    for (enemies, chosen) in [(vec![238, 99], false), (vec![245], true)] {
+        client
+            .versus(103, Role::Mid, Bracket::Gold.into(), enemies, chosen)
+            .await
+            .unwrap();
+    }
+    let reqs = server.received_requests().await.unwrap();
+    assert_eq!(reqs[0].url.query(), Some("role=mid&tier=GOLD&vs=238%2C99"));
+    assert_eq!(
+        reqs[1].url.query(),
+        Some("role=mid&tier=GOLD&vs=245&chosen=1")
+    );
+}
+
+#[tokio::test]
 async fn no_role_means_only_tier_and_trailing_slash_is_ok() {
     let server = MockServer::start().await;
     Mock::given(method("GET"))

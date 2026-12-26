@@ -240,7 +240,13 @@
 /* Un bandeau en plus : le panneau rétrécit et défile, il ne sort pas de la fenêtre. */
 .dr-build { display: flex; flex: 0 1 auto; flex-direction: column; min-height: 0; }
 .bp { display: flex; flex-direction: column; min-height: 0; border-radius: 14px; background: var(--k-panel); }
-.sx-vs { display: flex; align-items: center; gap: 8px; margin: 0; color: var(--k-text2); }
+.sx-foe { position: relative; }
+.sx-vs { display: flex; align-items: center; gap: 8px; margin: 0; padding: 5px 10px; border: 0; border-radius: 9px; background: var(--k-panel2); color: var(--k-text2); }
+.sx-foes { position: absolute; z-index: 5; bottom: calc(100% + 8px); left: 50%; display: flex; gap: 6px; padding: 8px; border: 1px solid var(--k-line); border-radius: 12px; background: var(--k-panel2); box-shadow: 0 14px 40px rgb(0 0 0 / 0.6); translate: -50%; }
+.sx-foes button { padding: 0; border: 2px solid transparent; border-radius: 10px; background: none; }
+.sx-foes button[aria-pressed="true"] { border-color: var(--k-acc); }
+.sx-foes img { display: block; width: 40px; height: 40px; border-radius: 8px; opacity: 0.6; }
+.sx-foes button:is([aria-pressed="true"], :hover, :focus-visible) img { opacity: 1; }
 .sx-vs img { width: 26px; height: 26px; border-radius: 6px; }
 .sx-vs strong { color: var(--k-text); font-weight: 600; }
 /* L'import, sous le build : bouton ou « Tout est importé ». */

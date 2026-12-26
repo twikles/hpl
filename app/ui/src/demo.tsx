@@ -349,6 +349,11 @@ const demo: Bridge = {
         r();
       }, 900),
     ),
+  setOpponent: async (opponent) => {
+    const stats = sampleStats();
+    push({ opponent });
+    setTimeout(() => push({ stats: { ...stats, versus: { championId: opponent, games: 120 }, startItems: { ...stats.startItems, value: [1055, 2003] }, coreItems: { ...stats.coreItems, value: [3157, 6655, 3089] } } }), 300);
+  },
   setRole: async (role) => {
     // Comme le cœur : stats rechargées au changement de rôle.
     const stats = state.stats;

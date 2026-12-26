@@ -27,15 +27,17 @@ pub trait StatsSource: Send + Sync {
     ) -> impl Future<Output = Result<ChampionStats, StatsError>> + Send;
 
     /// The same stats, with the build played against the lane opponent among
-    /// `enemies` when the server has enough games of it.
+    /// `enemies` when the server has enough games of it. `chosen`: the only
+    /// one listed was named by the player, whatever his usual lane.
     fn versus(
         &self,
         champion_id: u32,
         role: Role,
         bracket: TierRange,
         enemies: Vec<u32>,
+        chosen: bool,
     ) -> impl Future<Output = Result<ChampionStats, StatsError>> + Send {
-        let _ = (champion_id, role, bracket, enemies);
+        let _ = (champion_id, role, bracket, enemies, chosen);
         std::future::ready(Err(StatsError(StatsErrorKind::NoData)))
     }
 }
@@ -122,7 +124,7 @@ impl StatsSource for StatsClient {
         role: Option<Role>,
         bracket: TierRange,
     ) -> Result<ChampionStats, StatsError> {
-        self.fetch(champion_id, role, bracket, &[]).await
+        self.fetch(champion_id, role, bracket, &[], false).await
     }
 
     async fn versus(
@@ -131,8 +133,10 @@ impl StatsSource for StatsClient {
         role: Role,
         bracket: TierRange,
         enemies: Vec<u32>,
+        chosen: bool,
     ) -> Result<ChampionStats, StatsError> {
-        self.fetch(champion_id, Some(role), bracket, &enemies).await
+        self.fetch(champion_id, Some(role), bracket, &enemies, chosen)
+            .await
     }
 }
 
@@ -143,6 +147,7 @@ impl StatsClient {
         role: Option<Role>,
         bracket: TierRange,
         enemies: &[u32],
+        chosen: bool,
     ) -> Result<ChampionStats, StatsError> {
         let (base, key, region) = self.snapshot();
         let mut req = self.http.get(format!("{base}/v1/stats/{champion_id}"));
@@ -153,6 +158,9 @@ impl StatsClient {
         if !enemies.is_empty() {
             let ids: Vec<String> = enemies.iter().map(u32::to_string).collect();
             req = req.query(&[("vs", ids.join(","))]);
+            if chosen {
+                req = req.query(&[("chosen", "1")]);
+            }
         }
         // Upper bound (Auto); a server without bounds ignores it and answers
         // `bracket` and above, which `bracketMax` (absent) then reflects.

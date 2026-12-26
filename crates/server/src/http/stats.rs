@@ -131,14 +131,16 @@ impl StatsService {
 
     /// Puts in `stats` the build played against the lane opponent among
     /// `enemies` (the one whose usual lane is ours), when enough games exist.
+    /// `chosen`: the player named him himself, his usual lane does not matter.
     pub async fn against(
         &self,
         stats: ChampionStats,
         enemies: Vec<u32>,
+        chosen: bool,
         bracket: TierRange,
     ) -> Result<ChampionStats, ApiError> {
         let repo = self.repo.clone();
-        tokio::task::spawn_blocking(move || versus(&repo, stats, &enemies, bracket)).await?
+        tokio::task::spawn_blocking(move || versus(&repo, stats, &enemies, chosen, bracket)).await?
     }
 }
 
@@ -146,10 +148,14 @@ fn versus(
     repo: &Repo,
     mut stats: ChampionStats,
     enemies: &[u32],
+    chosen: bool,
     bracket: TierRange,
 ) -> Result<ChampionStats, ApiError> {
     let mut opponent: Option<(u32, u32)> = None;
-    for &enemy in enemies {
+    if let (true, [enemy]) = (chosen, enemies) {
+        opponent = Some((*enemy, 0));
+    }
+    for &enemy in enemies.iter().filter(|_| !chosen) {
         let lanes = repo.role_counts(&stats.patch, enemy, bracket)?;
         if let Some(&(role, games)) = lanes.iter().max_by_key(|(_, games)| *games) {
             if role == stats.role && opponent.is_none_or(|(_, most)| games > most) {
@@ -376,11 +382,13 @@ async fn stats(
             ids.ok_or_else(|| ApiError::BadRequest.into_response())?
         }
     };
+    // The one enemy named by the player (`chosen=1`, absent from older clients).
+    let chosen = q.get("chosen").is_some_and(|v| v == "1") && enemies.len() == 1;
     match deps.stats.get(champion_id, role, bracket).await {
         // Without a role there is no lane opponent to speak of.
         Ok(Some(s)) if role.is_some() && !enemies.is_empty() => deps
             .stats
-            .against(s, enemies, bracket)
+            .against(s, enemies, chosen, bracket)
             .await
             .map(Json)
             .map_err(IntoResponse::into_response),

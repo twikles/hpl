@@ -102,6 +102,9 @@ pub enum Command {
     /// Shows (and imports from then on) another variant of the current build.
     /// Choosing alone imports nothing.
     ChooseBuild(BuildChoice),
+    /// Lane opponent named by the player, until champ select ends: the build
+    /// against him replaces the one shown.
+    SetOpponent(u32),
 }
 
 /// The stats with the chosen build in place of the default one. `choice.runes`
@@ -221,6 +224,7 @@ where
         fetch_tx,
         versus_tx,
         versus_asked: None,
+        import_outdated: false,
         import_tx,
     };
     tokio::spawn(orch.run(
@@ -236,6 +240,7 @@ fn initial_state(bracket: TierRange) -> AppState {
         queue_id: None,
         selection: None,
         role: None,
+        opponent: None,
         stats: None,
         stats_error: None,
         stats_cached: false,
@@ -277,8 +282,10 @@ struct Attempt {
     choice: BuildChoice,
 }
 
-/// The answer about a matchup, with `(generation, enemies)` as asked.
-type Versus = ((u64, Vec<u32>), Result<ChampionStats, StatsError>);
+/// What a matchup was asked for: `(generation, enemies, chosen by hand)`.
+type MatchupKey = (u64, Vec<u32>, bool);
+/// The answer about a matchup, with its question.
+type Versus = (MatchupKey, Result<ChampionStats, StatsError>);
 
 struct Orchestrator<S, I, R> {
     /// Derniers builds reçus, servis quand le serveur ne répond pas.
@@ -342,7 +349,9 @@ struct Orchestrator<S, I, R> {
     fetch_tx: mpsc::UnboundedSender<Fetched>,
     versus_tx: mpsc::UnboundedSender<Versus>,
     /// Last matchup asked, so that each is asked once.
-    versus_asked: Option<(u64, Vec<u32>)>,
+    versus_asked: Option<MatchupKey>,
+    /// The import in progress is of a build no longer shown.
+    import_outdated: bool,
     import_tx: mpsc::UnboundedSender<ImportResult>,
 }
 
@@ -514,6 +523,7 @@ where
         self.assigned = None;
         self.assigned_deadline = None;
         self.app.draft = None;
+        self.app.opponent = None;
     }
 
     /// Derives the selection from the stored session. A champion assigned
@@ -563,19 +573,20 @@ where
     /// (setting « toujours prendre le matchup »); the server says which of
     /// them is in my lane. Only after the usual build is shown.
     fn maybe_versus(&mut self) {
-        // A variant picked by the player is not replaced under their hand.
-        if !self.settings().always_matchup
-            || self.app.stats_cached
-            || self.app.build_choice != BuildChoice::default()
-        {
+        let pick = self.app.opponent;
+        // A variant picked by the player is not replaced under their hand,
+        // unless they name the opponent themselves.
+        let auto =
+            self.settings().always_matchup && self.app.build_choice == BuildChoice::default();
+        if self.app.stats_cached || (pick.is_none() && !auto) {
             return;
         }
-        let Some((champion, Some(role))) = self.target else {
+        let (Some((champion, role)), Some(shown)) = (self.target, self.app.stats.as_ref()) else {
             return;
         };
-        if self.app.stats.is_none() {
+        let Some(role) = role.or(pick.map(|_| shown.role)) else {
             return;
-        }
+        };
         let mut enemies: Vec<u32> = self
             .app
             .draft
@@ -585,7 +596,10 @@ where
             .map(|p| p.champion_id)
             .collect();
         enemies.sort_unstable();
-        let asked = (self.generation, enemies);
+        if let Some(pick) = pick {
+            enemies = vec![pick];
+        }
+        let asked = (self.generation, enemies, pick.is_some());
         if asked.1.is_empty() || self.versus_asked.as_ref() == Some(&asked) {
             return;
         }
@@ -595,7 +609,7 @@ where
         let tx = self.versus_tx.clone();
         tokio::spawn(async move {
             let result = source
-                .versus(champion, role, bracket, asked.1.clone())
+                .versus(champion, role, bracket, asked.1.clone(), asked.2)
                 .await;
             let _ = tx.send((asked, result));
         });
@@ -605,9 +619,15 @@ where
         // Stale (selection or enemies moved on) or refused: what is shown stays.
         if asked.0 != self.generation
             || self.versus_asked.as_ref() != Some(&asked)
-            || self.app.build_choice != BuildChoice::default()
+            || (!asked.2 && self.app.build_choice != BuildChoice::default())
         {
             return;
+        }
+        if asked.2 && result.is_err() {
+            // The name must not promise a build that did not come; it can be
+            // picked again.
+            self.app.opponent = None;
+            self.versus_asked = None;
         }
         let (Ok(stats), Some(shown)) = (result, self.app.stats.as_ref()) else {
             return;
@@ -621,6 +641,7 @@ where
         }
         // Another opponent (or none any more): that build is imported again.
         self.imported = None;
+        self.import_outdated = self.importing;
         self.app.last_import = None;
         self.show(stats, false);
     }
@@ -642,6 +663,17 @@ where
                     self.import_now_queued = true;
                 } else {
                     self.import_now();
+                }
+            }
+            Command::SetOpponent(champion) => {
+                let picked = |d: &hpl_shared::Draft| {
+                    d.enemies
+                        .iter()
+                        .any(|p| p.champion_id == champion && !p.hovering)
+                };
+                if champion != 0 && self.app.draft.as_ref().is_some_and(picked) {
+                    self.app.opponent = Some(champion);
+                    self.maybe_versus();
                 }
             }
             Command::Refresh => self.refetch(),
@@ -937,6 +969,7 @@ where
         let importer = (self.importer_for)(client);
         let tx = self.import_tx.clone();
         self.importing = true;
+        self.import_outdated = false;
         self.importing_for = champion;
         tokio::spawn(async move {
             let started = Instant::now();
@@ -997,9 +1030,11 @@ where
         self.importing = false;
         let attempt = self.attempt.take();
         // A slow import may end after the champion changed: its result says
-        // nothing about the one now shown.
+        // nothing about the one now shown; same for the build of another opponent.
         let shown = self.app.selection.as_ref().map(|s| s.champion_id);
-        if shown.is_none_or(|c| c == self.importing_for) {
+        if shown.is_none_or(|c| c == self.importing_for)
+            && !std::mem::take(&mut self.import_outdated)
+        {
             self.app.last_import = Some(LastImport {
                 at_ms: now_ms(),
                 result: result.clone(),
@@ -1146,15 +1181,27 @@ mod tests {
             role: Role,
             _bracket: TierRange,
             enemies: Vec<u32>,
+            chosen: bool,
         ) -> Result<ChampionStats, StatsError> {
             self.versus.lock().unwrap().push(enemies.clone());
             tokio::time::sleep(Duration::from_millis(50)).await;
+            if enemies == [666] {
+                return Err(StatsError(StatsErrorKind::Unreachable));
+            }
             let mut stats = stats_for(champion_id, role);
             if enemies.contains(&238) {
                 stats.start_items = rated(vec![1054]);
                 stats.versus = Some(hpl_shared::Versus {
                     champion_id: 238,
                     games: 40,
+                });
+            }
+            // Named by the player: his usual lane does not matter.
+            if chosen && enemies == [245] {
+                stats.start_items = rated(vec![1055]);
+                stats.versus = Some(hpl_shared::Versus {
+                    champion_id: 245,
+                    games: 30,
                 });
             }
             Ok(stats)
@@ -1509,6 +1556,63 @@ mod tests {
                 assert_eq!(stats.versus, None);
                 assert_eq!(h.rec.imports().len(), 1);
             }
+        }
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn the_opponent_named_by_the_player_gives_the_build() {
+        for auto_import in [false, true] {
+            let h = H::new(auto_import);
+            h.connect().await;
+            let mut session = session_with_enemy((238, true));
+            session["theirTeam"] = json!([
+                {"cellId": 5, "championId": 238}, {"cellId": 6, "championId": 245},
+                {"cellId": 7, "championId": 99}, {"cellId": 8, "championId": 666}
+            ]);
+            h.send(LcuEvent::Session(Some(session))).await;
+            settle().await;
+            let before = h.rec.imports().len();
+            assert!(h.stats.versus.lock().unwrap().is_empty());
+
+            // Not an enemy: ignored.
+            h.command(Command::SetOpponent(1)).await;
+            settle().await;
+            assert_eq!(h.now().opponent, None);
+
+            h.command(Command::SetOpponent(245)).await;
+            settle().await;
+            let now = h.now();
+            let shown = now.stats.unwrap();
+            assert_eq!(now.opponent, Some(245));
+            assert_eq!(shown.versus.map(|v| v.champion_id), Some(245));
+            assert_eq!(shown.start_items.value, [1055]);
+            // Written again only by the automatic import; else to import.
+            assert_eq!(h.rec.imports().len(), before + usize::from(auto_import));
+            assert_eq!(now.last_import.is_some(), auto_import);
+
+            // Too few games against this one: the usual build, his name kept.
+            h.command(Command::SetOpponent(99)).await;
+            settle().await;
+            assert_eq!(h.now().opponent, Some(99));
+            assert_eq!(h.now().stats.unwrap().versus, None);
+
+            // Server unreachable: what is shown stays, the pick is dropped.
+            h.command(Command::SetOpponent(666)).await;
+            settle().await;
+            assert_eq!(h.now().opponent, None);
+            assert!(h.now().stats.is_some());
+
+            // The role changes: still against him. Forgotten with champ select.
+            h.command(Command::SetOpponent(245)).await;
+            settle().await;
+            h.command(Command::SetRole(Role::Top)).await;
+            settle().await;
+            let stats = h.now().stats.unwrap();
+            assert_eq!(stats.role, Role::Top);
+            assert_eq!(stats.versus.map(|v| v.champion_id), Some(245));
+            h.send(LcuEvent::Session(None)).await;
+            settle().await;
+            assert_eq!(h.now().opponent, None);
         }
     }
 
@@ -1988,6 +2092,28 @@ mod tests {
         h.session(222, false).await;
         tokio::time::sleep(Duration::from_millis(3_000)).await;
         assert_eq!(h.now().last_import, None);
+    }
+
+    /// Without automatic import, the build written before the opponent was
+    /// named is not said to be the one now shown.
+    #[tokio::test(start_paused = true)]
+    async fn a_late_import_result_is_not_shown_for_another_opponent() {
+        let h = H::new(false);
+        h.connect().await;
+        h.send(LcuEvent::Session(Some(session_with_enemy((238, true)))))
+            .await;
+        settle().await;
+        h.rec.delay_ms.store(2_000, Ordering::SeqCst);
+        h.command(Command::ImportNow).await;
+        h.command(Command::SetOpponent(238)).await;
+        tokio::time::sleep(Duration::from_millis(3_000)).await;
+        let now = h.now();
+        assert_eq!(now.stats.unwrap().versus.map(|v| v.champion_id), Some(238));
+        assert_eq!(now.last_import, None);
+        // Imported by hand: now it is.
+        h.command(Command::ImportNow).await;
+        tokio::time::sleep(Duration::from_millis(3_000)).await;
+        assert!(h.now().last_import.is_some());
     }
 
     /// Names not loaded yet: nothing made of a raw id is written in the client.

@@ -2862,6 +2862,39 @@ async fn stats_give_the_build_against_the_lane_opponent() {
     }
 }
 
+#[tokio::test]
+async fn the_opponent_named_by_the_player_need_not_be_in_his_usual_lane() {
+    let app = app_with("26.10.1", &[], 10, |r| {
+        seed_matchups(r);
+        // 238 is mostly a jungler here.
+        for i in 0..60usize {
+            let mut b = build("26.10", 238, Role::Jungle, i);
+            b.match_id = format!("jungle-{i}");
+            r.insert_match(
+                &b.match_id.clone(),
+                "26.10",
+                Tier::Diamond,
+                1_700_000_000_000,
+                &[b],
+                &[],
+            )
+            .unwrap();
+        }
+    })
+    .await;
+    let (_, v) = get(&app, "/v1/stats/103?role=mid&vs=238", None).await;
+    assert!(v.get("versus").is_none_or(Value::is_null));
+    let (st, v) = get(&app, "/v1/stats/103?role=mid&vs=238&chosen=1", None).await;
+    assert_eq!(st, StatusCode::OK, "{v}");
+    assert_eq!(v["versus"]["championId"], 238);
+    assert_eq!(v["startItems"]["value"], json!([1054]));
+    // Too few games, or several names: the usual rule.
+    for q in ["vs=99", "vs=222", "vs=222,238"] {
+        let (_, v) = get(&app, &format!("/v1/stats/103?role=mid&{q}&chosen=1"), None).await;
+        assert!(v.get("versus").is_none_or(Value::is_null), "{q}");
+    }
+}
+
 /// Champion 64 in jungle: two games on the blue side, one on the red side, the
 /// last one on the previous patch.
 fn seed_sides(r: &Repo) {

@@ -203,6 +203,10 @@ pub struct AppState {
     /// Build choisi à l'écran pour le champion en cours.
     #[serde(default)]
     pub build_choice: BuildChoice,
+    /// Adversaire de voie choisi à la main, oublié à la fin de la sélection.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub opponent: Option<u32>,
     /// Set for a champion picked off Summoner's Rift; `stats` stays `None`.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[ts(optional)]
