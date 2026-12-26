@@ -235,7 +235,7 @@ describe("Sélection : builds, sorts et objets", () => {
     return s;
   };
   const rows = async () => within(await screen.findByRole("list", { name: "Builds" })).getAllByRole("listitem");
-  const first = (row: HTMLElement) => within(row).getAllByRole("button")[0];
+  const first = (row: HTMLElement) => within(row).getAllByRole("button").filter((b) => !b.classList.contains("suite-pick"))[0];
 
   it("trois suites visibles, celle qui s'importe d'abord, la première choisie, sans doublon", async () => {
     renderDraft(inDraft({ stats: suites() }));
@@ -248,7 +248,7 @@ describe("Sélection : builds, sorts et objets", () => {
     expect(list[0]!.querySelector(".suite-rate")!.textContent!.match(/%/g)).toHaveLength(1);
     expect(list[0]!.querySelector(".suite-rate")).toHaveAttribute("data-tip", expect.stringMatching(/42\s% joué/));
     expect(first(list[1]!)).toHaveAccessibleName("Coiffe de Rabadon");
-    expect(within(list[0]!).getByRole("button", { name: "Dans l'overlay" })).toHaveAttribute("aria-pressed", "true");
+    expect(within(list[0]!).getByRole("button", { name: "Build 1 : Dans l'overlay" })).toHaveAttribute("aria-pressed", "true");
     expect(screen.queryByText(/Contre /)).toBeNull();
     // Sous 50 parties, le taux est discret et dit indicatif.
     expect(list[2]!.querySelector("b")).toHaveClass("thin");
@@ -414,8 +414,10 @@ it("choisir une suite d'objets la signale au cœur sans toucher aux runes ni imp
       <App />
     </BridgeContext.Provider>,
   );
-  const picks = await screen.findAllByRole("button", { name: /^(Choisir|Dans l'overlay)$/ });
-  await userEvent.click(picks[1]!);
+  const picks = await screen.findAllByRole("button", { name: /(Choisir|Dans l'overlay)$/ });
+  // Un clic n'importe où sur la ligne suffit.
+  await userEvent.click(picks[1]!.closest("li")!);
+  expect(bridge.chooseBuild).toHaveBeenCalledTimes(1);
   expect(bridge.chooseBuild).toHaveBeenCalledWith(0, 2);
   expect(bridge.importNow).not.toHaveBeenCalled();
 });

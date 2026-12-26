@@ -121,7 +121,7 @@ describe("Page champion", () => {
     const bridge = fakeBridge(sampleState({ stats }));
     bridge.getChampionStats.mockResolvedValue(stats);
     await openChampion(bridge, "Ahri");
-    const picks = within(await screen.findByRole("region", { name: "Build du patch" })).getAllByRole("button", { name: /^(Choisir|Dans l'overlay)$/ });
+    const picks = within(await screen.findByRole("region", { name: "Build du patch" })).getAllByRole("button", { name: /(Choisir|Dans l'overlay)$/ });
     expect(picks[0]).toHaveAttribute("aria-pressed", "true");
     await userEvent.click(picks[1]!);
     // Runes inchangées, deuxième suite d'objets.
