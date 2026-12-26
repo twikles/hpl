@@ -1,5 +1,5 @@
 import { Fragment, type ReactNode } from "react";
-import { count, nameOr } from "../format";
+import { count, nameOr, patchName } from "../format";
 import type { Ability } from "../generated/Ability";
 import type { AppState } from "../generated/AppState";
 import type { Catalog } from "../generated/Catalog";
@@ -76,7 +76,7 @@ function Summary({ state, stats, details, catalog, kit, flashKey, onSwap }: Omit
         <p className="bp-flags" role="note">
           {base.fromPreviousPatch && (
             <span>
-              {t("runes.previousPatch")} · {base.patch}
+              {t("runes.previousPatch")} · {patchName(base.patch)}
             </span>
           )}
           {base.lowData && <span>{t("runes.lowData")}</span>}

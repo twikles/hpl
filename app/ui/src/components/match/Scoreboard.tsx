@@ -1,12 +1,12 @@
 import Facts from "../../ui/Facts";
 import { tip } from "../../ui/Tips";
 import type { CSSProperties } from "react";
-import { pct } from "../../format";
+import { count, pct } from "../../format";
 import type { Catalog } from "../../generated/Catalog";
 import type { MatchParticipant } from "../../generated/MatchParticipant";
 import type { RiotId } from "../../generated/RiotId";
 import { t, type TKey } from "../../i18n";
-import { championImage, championName, kdaRatio, thousands } from "../../profile-format";
+import { championImage, championName, kdaRatio } from "../../profile-format";
 import { RankSlot, type SlotRank } from "./Ranks";
 import GameIcon from "../GameIcon";
 import { killParticipation, sideTotals, type OpenMatch } from "./match-data";
@@ -90,12 +90,12 @@ function Side({ team, open, catalog, onPlayer, rankOf }: Props & { team: number 
         </td>
         <td className="mono gd-two">
           <span>{p.cs}</span>
-          <small>{thousands(p.gold)}</small>
+          <small>{count(p.gold)}</small>
         </td>
         <td className="mono">
           <span className="gd-dmg">
-            <span>{thousands(p.damage)}</span>
-            <span className="gd-bar" aria-hidden="true" {...tip(t("game.average", { n: thousands(Math.round(average)) }))}>
+            <span>{count(p.damage)}</span>
+            <span className="gd-bar" aria-hidden="true" {...tip(t("game.average", { n: count(Math.round(average)) }))}>
               <span className="fill" style={{ "--v": p.damage / maxDamage } as CSSProperties} />
               <span className="tick" style={{ left: `${(100 * average) / maxDamage}%` }} />
             </span>
@@ -136,7 +136,7 @@ function Side({ team, open, catalog, onPlayer, rankOf }: Props & { team: number 
           </span>
         )}
         <span className="gd-totals mono">
-          <Facts of={[`${totals.kills} / ${totals.deaths} / ${totals.assists}`, `${t("match.gold")} ${thousands(totals.gold)}`]} />
+          <Facts of={[`${totals.kills} / ${totals.deaths} / ${totals.assists}`, `${t("match.gold")} ${count(totals.gold)}`]} />
         </span>
       </div>
       <table>
@@ -174,8 +174,8 @@ export function Compare({ open }: { open: OpenMatch }) {
   const tone = (team: number) => (open.match.remake ? undefined : won(team));
   const cells: [TKey, string, string][] = [
     ["game.compare.kills", String(blue.kills), String(red.kills)],
-    ["game.compare.gold", thousands(blue.gold), thousands(red.gold)],
-    ["game.compare.damage", thousands(blue.damage), thousands(red.damage)],
+    ["game.compare.gold", count(blue.gold), count(red.gold)],
+    ["game.compare.damage", count(blue.damage), count(red.damage)],
   ];
   // La vision manque sur les parties anciennes : la case disparaît plutôt que d'afficher 0.
   if (blue.vision !== null && red.vision !== null) cells.push(["game.compare.vision", String(blue.vision), String(red.vision)]);
@@ -197,10 +197,12 @@ export function Compare({ open }: { open: OpenMatch }) {
 }
 
 export default function Scoreboard(props: Props) {
+  // L'équipe du joueur d'abord, comme dans l'écran de fin.
+  const mine = props.open.match.participants.find((p) => p.puuid === props.open.puuid)?.teamId ?? 100;
   return (
     <>
-      <Side {...props} team={100} />
-      <Side {...props} team={200} />
+      <Side {...props} team={mine} />
+      <Side {...props} team={mine === 100 ? 200 : 100} />
     </>
   );
 }

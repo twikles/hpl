@@ -71,4 +71,3 @@ html.ov-root #root {
 .ov-path li.ov-ult { background: var(--acc); color: var(--on-acc); }
 .ov-preview { display: inline-block; margin: 0; padding: 10px; border-radius: 10px; background: linear-gradient(135deg, #24384a, #3b2f4a 55%, #1f3d2e); }
 .ov-preview .ov { margin: 0; }
-.fs-warning { margin: 0; padding: 6px 14px; background: rgba(240, 165, 90, 0.16); border-bottom: 1px solid rgba(240, 165, 90, 0.45); font-size: 12px; text-align: center; }

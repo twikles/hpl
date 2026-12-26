@@ -11,7 +11,7 @@ import { METRICS, SECTIONS } from "./metrics";
 import Overview from "./Overview";
 import StudioTable from "./StudioTable";
 import RoleIcon from "../tierlist/RoleIcon";
-import { bracketTag, count, ROLE_BUTTONS, ROLE_LABEL } from "../../format";
+import { bracketTag, count, ROLE_BUTTONS, ROLE_LABEL, patchName } from "../../format";
 import type { Bracket } from "../../generated/Bracket";
 import type { Role } from "../../generated/Role";
 import type { StudioBy } from "../../generated/StudioBy";
@@ -150,7 +150,7 @@ export default function Studio({ state, catalog, championId, onChampion }: Props
             </div>
             {patches.length > 1 && (
               <div className="tl-select">
-                <Select label={t("studio.period")} value={patch ?? patches[0]!} onChange={(v) => setPatch(v === patches[0] ? null : v)} options={patches.map((p) => ({ value: p, label: t("champpage.patchChip", { patch: p }) }))} />
+                <Select label={t("studio.period")} value={patch ?? patches[0]!} onChange={(v) => setPatch(v === patches[0] ? null : v)} options={patches.map((p) => ({ value: p, label: t("champpage.patchChip", { patch: patchName(p) }) }))} />
               </div>
             )}
             {by === "champion" && (
@@ -178,7 +178,7 @@ export default function Studio({ state, catalog, championId, onChampion }: Props
             <>
               <p className="sr-only">
                 {[
-                  t("champpage.patchChip", { patch: head.patch }),
+                  t("champpage.patchChip", { patch: patchName(head.patch) }),
                   bracketTag(head.bracket, head.bracketMax),
                   ...(since.length ? [t("studio.since", { date: dayFmt.format(Math.min(...since)) })] : []),
                   t("studio.min", { n: count(head.minGames) }),

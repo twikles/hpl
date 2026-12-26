@@ -49,7 +49,7 @@ describe("tableau de bord", () => {
     const b = idle();
     b.getHistory.mockImplementation((puuid, start) => Promise.resolve(scored(sampleHistory(start, puuid))));
     show(b);
-    expect(screen.getByRole("heading", { level: 1, name: "Tableau de bord" })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { level: 1, name: "Accueil" })).toBeInTheDocument();
     const list = await tiles();
     // Quatre sous mon rang, quatre dans la saison.
     expect(list.querySelectorAll("dt")).toHaveLength(4);
@@ -198,7 +198,7 @@ describe("tableau de bord", () => {
     await tiles();
     expect(screen.queryByRole("region", { name: "Amis" })).toBeNull();
     expect(screen.queryByRole("region", { name: "Forme et LP" })).toBeNull();
-    expect(screen.getByRole("region", { name: "Solo/duo" })).not.toHaveTextContent("Flex");
+    expect(screen.getByRole("region", { name: "Solo/Duo" })).not.toHaveTextContent("Flex");
   });
 
   it("la liste d'amis reste sur l'écran Joueur", async () => {
@@ -321,7 +321,7 @@ describe("saison sur le tableau de bord", () => {
       const champions = n
         ? [{ championId: 103, championName: "Ahri", games: n, wins: n / 2, losses: n / 2, kda: 3, avgKills: 6, avgDeaths: 4, avgAssists: 6, csPerMin: 7 }]
         : [];
-      const roles = n ? [{ role: "mid" as const, games: n, wins: n / 2, share: 1 }] : [];
+      const roles = n ? [{ role: "mid" as const, games: n, wins: n / 2, share: 1, champions }] : [];
       return Promise.resolve({ puuid, queue, import: step, games: n, wins: n / 2, losses: n / 2, kills: 0, deaths: 0, assists: 0, kda: 3, champions, roles });
     });
     return b;
@@ -370,12 +370,39 @@ describe("saison sur le tableau de bord", () => {
     expect(await within(await perf()).findByText("27 dernières parties · Saison indisponible")).toBeInTheDocument();
   });
 
-  it("un rôle choisi : les champions reviennent aux dernières parties, les rôles restent sur la saison", async () => {
-    show(withSeason({}, 480));
+  it("un rôle choisi : champions et chiffres de la saison à ce rôle, même sans partie récente", async () => {
+    const b = withSeason({}, 480);
+    const base = b.getSeasonStats.getMockImplementation()!;
+    const thresh = { championId: 412, championName: "Thresh", games: 35, wins: 21, losses: 14, kda: 4, avgKills: 1, avgDeaths: 4, avgAssists: 15, csPerMin: 1 };
+    b.getSeasonStats.mockImplementation(async (p, q) => {
+      const s = await base(p, q);
+      return { ...s, roles: [...s.roles, { role: "support", games: 35, wins: 21, share: 0.07, champions: [thresh] }] };
+    });
+    show(b);
+    await within(await perf()).findByText("Saison (Faille) · 480 parties");
+    await userEvent.click(within(screen.getByRole("group", { name: "Rôle" })).getByRole("button", { name: "Support" }));
+    expect(within(await perf()).getByText("Saison (Faille) · 35 parties", { selector: "small" })).toBeInTheDocument();
+    expect(within(await screen.findByRole("list", { name: "Champions" })).getAllByRole("listitem")).toHaveLength(1);
+    const top = document.querySelector<HTMLElement>(".hm-who .figures")!;
+    expect(top).toHaveTextContent(/Parties35/);
+    expect(top).toHaveTextContent(/Winrate60,0/);
+    expect(top).toHaveTextContent(/KDA4,00/);
+    expect(screen.getAllByText("Aucune partie récente.")).toHaveLength(1);
+    expect(await lanes()).toHaveAttribute("aria-description", "Saison (Faille) · 480 parties");
+  });
+
+  it("serveur plus ancien : sans champions par rôle, les dernières parties, et c'est dit", async () => {
+    const b = withSeason({}, 480);
+    const base = b.getSeasonStats.getMockImplementation()!;
+    b.getSeasonStats.mockImplementation(async (p, q) => {
+      const s = await base(p, q);
+      return { ...s, roles: s.roles.map((r) => ({ ...r, role: "top" as const, champions: [] })) };
+    });
+    show(b);
     await within(await perf()).findByText("Saison (Faille) · 480 parties");
     await userEvent.click(within(screen.getByRole("group", { name: "Rôle" })).getByRole("button", { name: "Top" }));
-    expect(within(await perf()).getByText("0 sur les 27 dernières parties", { selector: "small" })).toBeInTheDocument();
-    expect(await lanes()).toHaveAttribute("aria-description", "Saison (Faille) · 480 parties");
+    expect(count()).toHaveTextContent("0 sur les 27 dernières parties");
+    expect(document.getElementById("hm-why")).toHaveTextContent("Dernières parties");
   });
 
   const source = () => screen.findByRole("group", { name: "Champions et rôles" });
@@ -407,14 +434,6 @@ describe("saison sur le tableau de bord", () => {
     expect(option).toHaveAccessibleDescription("Saison indisponible");
     expect(within(toggle).getByRole("button", { name: "Dernières parties" })).toHaveAttribute("aria-pressed", "true");
     expect(count()).toHaveTextContent("27 dernières parties");
-  });
-
-  it("un rôle choisi impose les dernières parties aux champions, et c'est dit", async () => {
-    show(withSeason({}, 480));
-    await within(await perf()).findByText("Saison (Faille) · 480 parties");
-    await userEvent.click(within(screen.getByRole("group", { name: "Rôle" })).getByRole("button", { name: "Top" }));
-    expect(screen.getAllByText("Dernières parties").length).toBeGreaterThan(0);
-    expect(count()).toHaveTextContent("0 sur les 27 dernières parties");
   });
 
   it("demande aussi la saison des autres comptes liés", async () => {

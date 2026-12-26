@@ -299,7 +299,11 @@ const push = (over: Partial<AppState>) => {
 };
 /** Saison en cours d'import : 120 parties sur 480. */
 function demoSeason(queue: number | null): SeasonStats {
-  const mix: [number, string, number, number][] = [[103, "Ahri", 48, 27], [61, "Orianna", 31, 15], [157, "Yasuo", 22, 12], [222, "Jinx", 11, 5], [64, "LeeSin", 8, 3]];
+  type Line = readonly [number, string, number, number];
+  const mix: Line[] = [[103, "Ahri", 44, 25], [61, "Orianna", 29, 14], [157, "Yasuo", 22, 12], [222, "Jinx", 11, 5], [64, "LeeSin", 8, 3], [412, "Thresh", 4, 2], [111, "Nautilus", 2, 1]];
+  const line = ([championId, championName, games, won]: Line) => ({
+    championId, championName, games, wins: won, losses: games - won, kda: 2.8, avgKills: 6.2, avgDeaths: 4.7, avgAssists: 7.1, csPerMin: 7.4,
+  });
   const wins = mix.reduce((n, c) => n + c[3], 0);
   return {
     puuid: "puuid-me",
@@ -312,13 +316,12 @@ function demoSeason(queue: number | null): SeasonStats {
     deaths: 564,
     assists: 852,
     kda: 2.8,
-    champions: mix.map(([championId, championName, games, won]) => ({
-      championId, championName, games, wins: won, losses: games - won, kda: 2.8, avgKills: 6.2, avgDeaths: 4.7, avgAssists: 7.1, csPerMin: 7.4,
-    })),
+    champions: mix.map(line),
     roles: [
-      { role: "mid", games: 101, wins: 54, share: 0.84 },
-      { role: "adc", games: 11, wins: 5, share: 0.09 },
-      { role: "jungle", games: 8, wins: 3, share: 0.07 },
+      { role: "mid", games: 95, wins: 51, share: 0.79, champions: mix.slice(0, 3).map(line) },
+      { role: "adc", games: 11, wins: 5, share: 0.09, champions: mix.slice(3, 4).map(line) },
+      { role: "jungle", games: 8, wins: 3, share: 0.07, champions: mix.slice(4, 5).map(line) },
+      { role: "support", games: 6, wins: 3, share: 0.05, champions: mix.slice(5).map(line) },
     ],
   };
 }
@@ -405,7 +408,7 @@ const demo: Bridge = {
   hasLastCrash: async () => false,
   reportUiError: async () => {},
   // `?news=1.9.0` : première ouverture après une mise à jour depuis cette version.
-  getVersion: async () => (params.has("news") ? (localStorage.setItem("hpl.whatsnew", params.get("news")!), "1.16.0") : "0.1.0"),
+  getVersion: async () => (params.has("news") ? (localStorage.setItem("hpl.whatsnew", params.get("news")!), "1.18.0") : "0.1.0"),
   isWindowVisible: async () => true,
   onWindowVisible: () => () => {},
   checkUpdate: async () => null,

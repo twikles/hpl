@@ -18,7 +18,7 @@ import { Row, Switch, type RowDef } from "../components/settings/Rows";
 import { clipRows, useRecordingRows } from "../components/settings/Recording";
 import { OverlayOpacity, OverlayScale, useOverlayMove } from "../components/settings/OverlayMove";
 import { OverlayPanel } from "../overlay/Overlay";
-import { bracketTag } from "../format";
+import { bracketTag, patchName } from "../format";
 import PageHead from "../components/page/PageHead";
 import Icon from "../components/Icon";
 import { t, LOCALE, applyLanguage } from "../i18n";
@@ -52,7 +52,7 @@ function current(state: AppState | null | undefined): string {
   // pour le palier maximum (`null` = sans borne).
   const bracket = state?.stats ? state.stats.bracket : state?.bracket;
   const bracketMax = state?.stats ? state.stats.bracketMax : state?.bracketMax;
-  return t("settings.currentValue", { patch, bracket: bracket ? bracketTag(bracket, bracketMax) : "—" });
+  return t("settings.currentValue", { patch: patchName(patch), bracket: bracket ? bracketTag(bracket, bracketMax) : "—" });
 }
 
 const ALERT_TEXT: Record<ServerAlert, string> = {

@@ -47,7 +47,7 @@ describe("Classements : onglet OTP", () => {
     expect(bridge.getOtps).toHaveBeenCalledWith(100);
     expect(screen.getByLabelText(SAID)).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "OTP" })).toHaveAttribute("aria-pressed", "true");
-    expect(screen.getByRole("button", { name: "Solo/duo" })).toHaveAttribute("aria-pressed", "false");
+    expect(screen.getByRole("button", { name: "Solo/Duo" })).toHaveAttribute("aria-pressed", "false");
     const [first, second] = lines(table);
     expect(first).toHaveTextContent(/^4.*Exemple#EUW.*Challenger.*1\s412 LP.*77,5\s%.*31 sur 40.*3,40.*61,3\s%.*31 parties/);
     expect(first).toHaveTextContent(names[103]!);
@@ -90,11 +90,11 @@ describe("Classements : onglet OTP", () => {
     expect(await screen.findByText(/Serveur à mettre à jour/)).toBeInTheDocument();
   });
 
-  it("Solo/duo ne change pas et ne montre rien d'OTP", async () => {
+  it("Solo/Duo ne change pas et ne montre rien d'OTP", async () => {
     const bridge = mk();
     await otpTab(bridge);
     await screen.findByRole("table", { name: "OTP" });
-    await userEvent.click(screen.getByRole("button", { name: "Solo/duo" }));
+    await userEvent.click(screen.getByRole("button", { name: "Solo/Duo" }));
     expect(await screen.findByRole("list", { name: "Podium" })).toBeInTheDocument();
     expect(screen.queryByRole("table", { name: "OTP" })).not.toBeInTheDocument();
     expect(screen.queryByLabelText(SAID)).not.toBeInTheDocument();

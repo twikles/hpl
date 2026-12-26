@@ -3,13 +3,13 @@ import { tip } from "../../ui/Tips";
 import { useFadeOnChange } from "../../motion";
 import { useTabKeys } from "../../ui/tabs";
 import { useState } from "react";
-import { pct, signClass, signed } from "../../format";
+import { count, pct, signClass, signed } from "../../format";
 import type { Catalog } from "../../generated/Catalog";
 import type { MatchTimeline } from "../../generated/MatchTimeline";
 import type { RankedEntry } from "../../generated/RankedEntry";
 import type { RiotId } from "../../generated/RiotId";
 import { numberFormat, t, type TKey } from "../../i18n";
-import { csPerMin, duration, kdaRatio, queueName, rankLabel, since, thousands, tierKey, endedAt } from "../../profile-format";
+import { csPerMin, duration, kdaRatio, queueName, rankLabel, since, tierKey, endedAt } from "../../profile-format";
 import { useBridge } from "../../bridge";
 import { duelRoles } from "./duel";
 import DuelTab from "./DuelTab";
@@ -95,7 +95,7 @@ export default function MatchDetail({ open, catalog, rank, lp, lpApprox = false,
     ["game.band.kda", `${p.kills} / ${p.deaths} / ${p.assists}`, `${kdaRatio(p.kills, p.deaths, p.assists)} KDA`],
     ["game.band.kp", kp === null ? UNKNOWN : pct(kp)],
     ["game.band.cs", String(p.cs), match.remake ? undefined : t("recap.perMin", { n: csPerMin(p.cs, match.durationS) })],
-    ["game.band.damage", thousands(p.damage), teamDamage > 0 ? t("game.band.share", { pct: pct(p.damage / teamDamage) }) : undefined],
+    ["game.band.damage", count(p.damage), teamDamage > 0 ? t("game.band.share", { pct: pct(p.damage / teamDamage) }) : undefined],
     ["game.band.vision", hasExtended(p) ? String(p.visionScore) : UNKNOWN],
   ];
   const against = compared && past.data ? vsAverage(match, past.data.matches, puuid, past.data.scores) : null;
@@ -199,7 +199,7 @@ export default function MatchDetail({ open, catalog, rank, lp, lpApprox = false,
             <MetPlayers key={match.matchId} open={open} catalog={catalog} />
           </>
         ) : view === "duel" ? (
-          <DuelTab open={open} catalog={catalog} timeline={timeline} tier={tier ?? rank?.tier ?? null} />
+          <DuelTab open={open} catalog={catalog} timeline={timeline} tier={tier ?? rank?.tier ?? null} quiet={bare} />
         ) : view === "loadout" ? (
           <Loadout open={open} catalog={catalog} timeline={timeline} />
         ) : view === "details" ? (

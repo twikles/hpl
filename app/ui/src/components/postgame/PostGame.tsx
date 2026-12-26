@@ -1,6 +1,6 @@
 // L'écran d'après-partie : bannière, scores, fil de la partie, mission, moyenne.
 import Facts from "../../ui/Facts";
-import { signed } from "../../format";
+import { count, signed } from "../../format";
 import { useEffect, useState, type ReactNode } from "react";
 import { useBridge } from "../../bridge";
 import type { Catalog } from "../../generated/Catalog";
@@ -8,7 +8,7 @@ import type { MatchSummary } from "../../generated/MatchSummary";
 import type { RankedEntry } from "../../generated/RankedEntry";
 import type { RiotId } from "../../generated/RiotId";
 import { numberFormat, t, type TKey } from "../../i18n";
-import { championName, duration, queueName, since, thousands, endedAt } from "../../profile-format";
+import { championName, duration, queueName, since, endedAt } from "../../profile-format";
 import Art from "../home/dash/Art";
 import { centeredOf } from "../home/dash/dash-data";
 import MatchDetail from "../match/MatchDetail";
@@ -112,7 +112,7 @@ function Mission({ history, puuid, ids, current, past, keep }: { history: readon
 
 function Averages({ open, history, catalog }: Pick<Props, "open" | "history" | "catalog">) {
   const found = championAverages(open.match, history, open.puuid);
-  const show = (id: AverageId, v: number) => (id === "damage" ? thousands(Math.round(v)) : one.format(v));
+  const show = (id: AverageId, v: number) => (id === "damage" ? count(Math.round(v)) : one.format(v));
   return (
     <section>
       <Head title="postgame.average" aside={found ? t("postgame.on", { champion: championName(catalog, found.championId, found.championName) }) : undefined} />

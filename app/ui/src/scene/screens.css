@@ -88,7 +88,8 @@
 .hm-state { max-width: 640px; padding: 9vh var(--edge) 20px; }
 
 /* ==== Scène de droite, partagée par la tier list et l'historique ==== */
-.star { position: sticky; top: 0; align-self: start; display: flex; flex-direction: column; justify-content: flex-end; height: calc(100vh - var(--bar) - var(--head, 0px)); padding: 0 0 clamp(18px, 4vh, 40px); pointer-events: none; }
+/* Posée au bas de la zone visible, quels que soient les filtres et les bandeaux au-dessus. */
+.star { position: sticky; bottom: 0; align-self: end; padding: 0 0 clamp(18px, 4vh, 40px); pointer-events: none; }
 .star > div { display: grid; justify-items: start; gap: 6px; }
 .star-lane { display: flex; align-items: center; gap: 7px; color: var(--k-text2); font-size: 14px; }
 .star-lane span { color: var(--k-muted); }
@@ -127,7 +128,7 @@
 .tl .tl-table thead th { background: color-mix(in oklch, var(--k-bg) 92%, transparent); }
 .tl .tl-box { border: 0; background: none; padding-bottom: 32px; }
 
-.bd { --head: 112px; display: grid; grid-template-columns: minmax(0, 62fr) minmax(0, 34fr); gap: 4%; }
+.bd { min-height: 68vh; display: grid; grid-template-columns: minmax(0, 62fr) minmax(0, 34fr); gap: 4%; }
 .bd[aria-busy="true"] { opacity: 0.6; }
 .bd-shelves { padding-bottom: 36px; }
 .shelf { display: grid; grid-template-columns: 78px minmax(0, 1fr); align-items: start; padding: 11px 0; }
@@ -156,7 +157,7 @@
 .hs-who { color: var(--k-muted); }
 .hs-filters { margin: 0; }
 .hs .history-filters { display: flex; gap: 10px; }
-.hs-body { --head: 112px; display: grid; grid-template-columns: minmax(0, 62fr) minmax(0, 34fr); column-gap: 4%; }
+.hs-body { min-height: 68vh; align-content: start; display: grid; grid-template-columns: minmax(0, 62fr) minmax(0, 34fr); column-gap: 4%; }
 .hs-body > :not(.star, .mt-days, .more-row) { grid-column: 1; }
 .mt-days section { margin-bottom: 20px; }
 .mt-days h2 { display: flex; align-items: baseline; gap: 12px; margin: 0 0 8px; font-size: 16px; font-weight: 700; }
@@ -185,7 +186,7 @@
 .mt-items { display: flex; gap: 4px; justify-content: flex-end; }
 .mt-items > span:not(.sr-only) { display: grid; flex: none; place-items: center; width: 32px; height: 32px; overflow: hidden; border-radius: 6px; background: oklch(0.14 0.02 var(--hue) / 0.6); font-size: 10px; }
 .mt-items img { width: 100%; height: 100%; }
-.hs .more-row { display: flex; justify-content: center; padding: 4px 0 32px; }
+.hs .more-row { grid-column: 1; display: flex; justify-content: center; padding: 4px 0 32px; }
 
 /* ==== Sélection ==== */
 /* `--d` : l'unité des blocs de détail repris de l'ancien écran. */
@@ -372,8 +373,6 @@ input.sx-duel::placeholder { color: var(--k-text2); opacity: 1; }
 @keyframes k-fade { from { opacity: 0; } }
 @keyframes k-reveal { from { opacity: 0; scale: 1.12; } }
 @keyframes k-beat { 50% { opacity: 0.55; } }
-/* Sous cette largeur les filtres de la tier list passent sur deux lignes : le panneau tient compte de la seconde. */
-@media (max-width: 1420px) { .bd { --head: 178px; } }
 
 /* ==== Sélection : choisir ==== */
 
@@ -464,5 +463,3 @@ input.sx-duel::placeholder { color: var(--k-text2); opacity: 1; }
 .lx .dr-team ul:has(form.note) li:has(form.note) { min-height: 220px; }
 .lx form.note textarea { flex: 1; min-height: 0; }
 
-/* Le bandeau plein écran, dans le ton de l'interface. */
-.app .fs-warning { flex: none; margin: 0 var(--edge) 6px; padding: 8px 16px; border: 0; border-radius: 9px; background: color-mix(in oklch, var(--warn) 16%, var(--k-panel)); color: var(--warn); font-size: 13px; font-weight: 550; text-align: center; }

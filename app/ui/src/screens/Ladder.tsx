@@ -204,7 +204,9 @@ export default function Ladder({ catalog, onSearch, onNavigate, onSettings, ladd
                         <th scope="col">{t("ladder.col.player")}</th>
                         {lanes && <th scope="col">{t("ladder.col.role")}</th>}
                         <th scope="col">{t("ladder.col.tier")}</th>
-                        <th scope="col">{t("ladder.col.winRate")}</th>
+                        <th scope="col" className="num" {...tip(t("history.filter.wins"))}>{t("ladder.col.wins")}</th>
+                        <th scope="col" className="num" {...tip(t("history.filter.losses"))}>{t("ladder.col.losses")}</th>
+                        <th scope="col" className="num">{t("ladder.col.winRate")}</th>
                         {kdas && <th scope="col" className="num">{t("ladder.col.kda")}</th>}
                         {champs && <th scope="col">{t("page.col.champions")}</th>}
                       </tr>
@@ -249,10 +251,9 @@ export default function Ladder({ catalog, onSearch, onNavigate, onSettings, ladd
                                 <strong className="mono">{count(e.lp)} LP</strong>
                               </span>
                             </td>
-                            <td className="mono">
-                              <span className="lad-record">
-                                {t("rank.wins", { n: e.wins })} {t("rank.losses", { n: e.losses })}
-                              </span>
+                            <td className="num mono">{count(e.wins)}</td>
+                            <td className="num mono">{count(e.losses)}</td>
+                            <td className="num mono">
                               <span className={`wr-pill ${toned(e.games) ? wrTone(e.winRate) : ""}`}>{pct(e.winRate)}</span>
                             </td>
                             {kdas && <td className="num mono">{typeof e.kda === "number" ? ratio.format(e.kda) : "\u2014"}</td>}

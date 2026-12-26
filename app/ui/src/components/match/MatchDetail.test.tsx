@@ -29,7 +29,7 @@ describe("détail d'une partie", () => {
     const head = screen.getByRole("region", { name: "Résumé de la partie" });
     expect(within(head).getByRole("heading", { level: 1 })).toHaveTextContent("Lavande");
     expect(head).toHaveTextContent("Victoire");
-    expect(head).toHaveTextContent("Classée solo/duo");
+    expect(head).toHaveTextContent("Solo/Duo");
     expect(head).toHaveTextContent("+18");
     expect(within(head).getByText("Note 60 sur 100")).toBeInTheDocument();
   });
@@ -84,7 +84,7 @@ describe("détail d'une partie", () => {
   it("onglets au clavier ; le tableau des scores est ouvert d'abord", async () => {
     show();
     const tabs = screen.getAllByRole("tab");
-    expect(tabs.map((t) => t.textContent)).toEqual(["Tableau des scores", "Duel", "Équipement", "Détails", "Avancé"]);
+    expect(tabs.map((t) => t.textContent)).toEqual(["Tableau des scores", "Duel", "Équipement", "Stats", "Avancé"]);
     expect(tabs[0]).toHaveAttribute("aria-selected", "true");
     tabs[0]!.focus();
     await userEvent.keyboard("{ArrowRight}");
@@ -150,7 +150,7 @@ describe("détail d'une partie", () => {
 
   it("détails : matrice filtrable, ma colonne surlignée", async () => {
     show();
-    await userEvent.click(screen.getByRole("tab", { name: "Détails" }));
+    await userEvent.click(screen.getByRole("tab", { name: "Stats" }));
     const table = screen.getByRole("table", { name: "Toutes les stats" });
     expect(within(table).getAllByRole("columnheader", { name: /#/ })).toHaveLength(10);
     expect(table.querySelectorAll("thead th.mine")).toHaveLength(1);
@@ -189,7 +189,7 @@ describe("détail d'une partie : équipement et statistiques complètes", () => 
 
   it("compte au moins 53 stats, avec la vraie plus longue série", async () => {
     show();
-    await userEvent.click(screen.getByRole("tab", { name: "Détails" }));
+    await userEvent.click(screen.getByRole("tab", { name: "Stats" }));
     expect(Number(screen.getByText(/\d+ stats/).textContent!.split(" ")[0])).toBeGreaterThanOrEqual(53);
     const table = screen.getByRole("table", { name: "Toutes les stats" });
     for (const name of ["Plus longue série", "Plus gros enchaînement"]) expect(within(table).getByRole("rowheader", { name })).toBeInTheDocument();
@@ -198,7 +198,7 @@ describe("détail d'une partie : équipement et statistiques complètes", () => 
   it("met des tirets quand la partie n'a pas ces chiffres", async () => {
     const old = page().matches[0]!;
     show({ participants: old.participants.map((p) => ({ ...p, extras: null, largestKillingSpree: null })) });
-    await userEvent.click(screen.getByRole("tab", { name: "Détails" }));
+    await userEvent.click(screen.getByRole("tab", { name: "Stats" }));
     const row = within(screen.getByRole("table", { name: "Toutes les stats" })).getByRole("rowheader", { name: "Plus longue série" }).closest("tr")!;
     expect(row.textContent).toBe("Plus longue série" + "—".repeat(10));
     await userEvent.click(screen.getByRole("tab", { name: "Équipement" }));

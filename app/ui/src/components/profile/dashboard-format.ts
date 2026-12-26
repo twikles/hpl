@@ -15,6 +15,23 @@ export function recentMatches(matches: readonly MatchSummary[], puuid: string, l
     .slice(0, limit);
 }
 
+/**
+ * Les dernières parties sur lesquelles l'accueil et le profil calculent les mêmes chiffres :
+ * la saison en cours si on la connaît, la file, les `WINDOW` premières, puis la voie.
+ */
+export function windowOf(matches: readonly MatchSummary[], puuid: string, { queues, role, seasonStart }: { queues: readonly number[] | null; role: Role | null; seasonStart?: number }) {
+  const played = recentMatches(matches, puuid, Infinity).filter((m) => !seasonStart || m.gameCreation >= seasonStart);
+  const all = queues === null ? played : played.filter((m) => queues.includes(m.queueId));
+  const inQueue = all.slice(0, WINDOW);
+  const last = inQueue.at(-1);
+  return {
+    inQueue,
+    /** Jusqu'où on a regardé, toutes files. */
+    scanned: last && all.length > WINDOW ? played.indexOf(last) + 1 : played.length,
+    picked: role ? inQueue.filter((m) => m.participants.find((p) => p.puuid === puuid)?.role === role) : inQueue,
+  };
+}
+
 function mine(matches: readonly MatchSummary[], puuid: string) {
   return recentMatches(matches, puuid, Infinity).map((m) => ({ m, p: m.participants.find((p) => p.puuid === puuid)! }));
 }

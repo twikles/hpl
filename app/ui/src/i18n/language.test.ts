@@ -51,7 +51,7 @@ describe("langue de l'interface", () => {
     expect(format.pct(0.524)).toBe("52.4%");
     expect(format.count(18402)).toBe("18,402");
     expect(format.ROLE_LABEL.mid).toBe("Mid");
-    expect(profile.queueName(420)).toBe("Ranked Solo/Duo");
+    expect(profile.queueName(420)).toBe("Solo/Duo");
     expect(i18n.dateFormat({ month: "long", timeZone: "UTC" }).format(0)).toBe("January");
     expect(i18n.plural(0)).toBe(true);
     expect(i18n.plural(1)).toBe(false);

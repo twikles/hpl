@@ -23,7 +23,7 @@ const down = (base: FakeBridge) => {
 };
 
 async function visit() {
-  await screen.findByRole("main", { name: "Tableau de bord" });
+  await screen.findByRole("main", { name: "Accueil" });
   await nav(/Tier list/);
   await screen.findByRole("table");
   await userEvent.click((await screen.findAllByRole("button", { name: "Ouvrir la page de Ahri" }))[0]!);

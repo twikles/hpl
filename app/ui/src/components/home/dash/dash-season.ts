@@ -23,6 +23,23 @@ export const seasonChampions = (s: SeasonStats): { top: ChampionResult[]; rest: 
   rest: s.champions.slice(3),
 });
 
+/**
+ * La saison à une seule voie. `null` quand un serveur plus ancien compte ces parties
+ * sans donner leurs champions.
+ */
+export function seasonAt(s: SeasonStats, role: Role): SeasonStats | null {
+  const at = s.roles.find((r) => r.role === role);
+  const champions = at?.champions ?? [];
+  if (at && at.games > 0 && champions.length === 0) return null;
+  return { ...s, games: at?.games ?? 0, wins: at?.wins ?? 0, losses: (at?.games ?? 0) - (at?.wins ?? 0), champions };
+}
+
+/** KDA et sbires par minute d'un bilan, moyennes de ses champions pondérées par leurs parties. */
+export function seasonFigures({ games, wins, champions }: SeasonStats) {
+  const mean = (f: (c: SeasonStats["champions"][number]) => number) => champions.reduce((n, c) => n + f(c) * c.games, 0) / Math.max(1, games);
+  return { games, winRate: wins / Math.max(1, games), kda: mean((c) => c.avgKills + c.avgAssists) / Math.max(1 / Math.max(1, games), mean((c) => c.avgDeaths)), csMin: mean((c) => c.csPerMin) };
+}
+
 /** Toujours les cinq rôles, de Top à Support. */
 export const seasonRoles = (s: SeasonStats): RoleResult[] =>
   ROLE_ORDER.map((role) => {

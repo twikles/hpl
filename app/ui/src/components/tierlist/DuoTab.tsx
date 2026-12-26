@@ -6,12 +6,15 @@ import { count, pct, ROLE_BUTTONS, ROLE_LABEL } from "../../format";
 import type { Catalog } from "../../generated/Catalog";
 import type { DuoResponse } from "../../generated/DuoResponse";
 import type { Role } from "../../generated/Role";
-import { t } from "../../i18n";
+import { t, type TKey } from "../../i18n";
 import { isTransient, useRetry } from "../../retry";
 import { championImage, championName, profileErrorText } from "../../profile-format";
 import { deltaPoints } from "../home/format";
 import RoleIcon from "./RoleIcon";
+import SortMark from "./SortMark";
 import Pic from "../Pic";
+
+type SortKey = "synergy" | "winRate" | "games";
 
 interface Props {
   tier: string;
@@ -66,6 +69,20 @@ export default function DuoTab({ tier, max, patch, catalog, onChampion }: Props)
       />
     </div>
   );
+  const [sort, setSort] = useState<{ key: SortKey; dir: "asc" | "desc" }>({ key: "synergy", dir: "desc" });
+  const pairs = [...(shown?.pairs ?? [])].sort((a, b) => (sort.dir === "desc" ? 1 : -1) * (b[sort.key] - a[sort.key]) || b.games - a.games);
+  const head = (key: SortKey, cls: string, label: TKey) => {
+    const active = sort.key === key;
+    const dir = active ? sort.dir : "desc";
+    return (
+      <th scope="col" className={cls} aria-sort={active ? (dir === "asc" ? "ascending" : "descending") : "none"}>
+        <button type="button" className="tl-sort" onClick={() => setSort({ key, dir: active && dir === "desc" ? "asc" : "desc" })}>
+          {t(label)}
+          <SortMark dir={dir} />
+        </button>
+      </th>
+    );
+  };
   const champion = (id: number) => {
     const name = championName(catalog, id, "");
     const img = championImage(catalog, id, "");
@@ -110,19 +127,13 @@ export default function DuoTab({ tier, max, patch, catalog, onChampion }: Props)
                 <th scope="col" className="c-champ">
                   {t("duo.pair")}
                 </th>
-                <th scope="col" className="c-wr">
-                  {t("duo.synergy")}
-                </th>
-                <th scope="col" className="c-pick">
-                  {t("tierlist.col.winRate")}
-                </th>
-                <th scope="col" className="c-games">
-                  {t("tierlist.col.games")}
-                </th>
+                {head("synergy", "c-wr", "duo.synergy")}
+                {head("winRate", "c-pick", "tierlist.col.winRate")}
+                {head("games", "c-games", "tierlist.col.games")}
               </tr>
             </thead>
             <tbody>
-              {shown.pairs.map((p, i) => (
+              {pairs.map((p, i) => (
                 <tr key={`${p.first}-${p.second}`}>
                   <td className="c-rank">{i + 1}</td>
                   <th scope="row" className="c-champ">

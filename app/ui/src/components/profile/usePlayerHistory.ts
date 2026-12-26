@@ -5,9 +5,13 @@ import type { HistoryPage } from "../../generated/HistoryPage";
 import type { MatchScores } from "../../generated/MatchScores";
 import type { MatchSummary } from "../../generated/MatchSummary";
 import { profileErrorText } from "../../profile-format";
+import { gamesOf, WINDOW } from "./tiles-format";
 
 /** Au-delà, les parties plus anciennes ne se chargent qu'à la demande (bouton). */
 export const AUTO_LOAD_MAX = 100;
+
+/** Pages lues au plus pour les chiffres, comme `useRecentWindow`. */
+const WINDOW_PAGES = 2;
 
 interface State {
   /** Joueur et file des parties gardées. */
@@ -17,9 +21,16 @@ interface State {
   hasMore: boolean;
   loading: boolean;
   error: string;
+  /** Pages d'affilée déjà lues. */
+  pages: number;
+  /**
+   * Les parties dont se tirent les chiffres : les mêmes que `useRecentWindow` sur l'accueil,
+   * figées dès qu'elles suffisent. Charger la suite ne les fait plus bouger ; `null` d'ici là.
+   */
+  recent: Read | null;
 }
 
-type Read = Pick<State, "matches" | "scores">;
+type Read = { matches: MatchSummary[]; scores: MatchScores[] };
 
 /** Ajoute une page aux parties gardées ; une partie revue prend les notes de la dernière lecture. */
 function merged(s: Read, page: HistoryPage): Read {
@@ -30,7 +41,7 @@ function merged(s: Read, page: HistoryPage): Read {
   };
 }
 
-const empty = (key: string): State => ({ key, matches: [], scores: [], hasMore: false, loading: true, error: "" });
+const empty = (key: string): State => ({ key, matches: [], scores: [], hasMore: false, loading: true, error: "", pages: 0, recent: null });
 
 /** Historique d'un joueur, page par page ; `queue` `null` = toutes files. Sans joueur, rien n'est demandé. */
 export function usePlayerHistory(puuid: string, queue: number | null = null) {
@@ -51,7 +62,14 @@ export function usePlayerHistory(puuid: string, queue: number | null = null) {
         .then((page: HistoryPage) => {
           if (run.current.id !== id) return;
           run.current.busy = false;
-          setState((s) => ({ key: s.key, ...merged(s, page), hasMore: start === 0 && s.matches.length > page.matches.length ? s.hasMore : page.hasMore, loading: false, error: "" }));
+          setState((s) => {
+            const read = merged(s, page);
+            const hasMore = start === 0 && s.matches.length > page.matches.length ? s.hasMore : page.hasMore;
+            const pages = start === 0 ? Math.max(1, s.pages) : s.pages + 1;
+            const enough = !hasMore || pages >= WINDOW_PAGES || gamesOf(read.matches, puuid).length >= WINDOW;
+            const recent = s.recent ? (start === 0 ? merged(s.recent, page) : s.recent) : enough ? read : null;
+            return { key: s.key, ...read, hasMore, loading: false, error: "", pages, recent };
+          });
         })
         .catch((err: unknown) => {
           console.error("get_history", err);
@@ -84,7 +102,7 @@ export function usePlayerHistory(puuid: string, queue: number | null = null) {
       .getHistory(puuid, 0, queue)
       .then((page: HistoryPage) => {
         if (run.current.id !== id) return;
-        setState((s) => ({ ...s, ...merged(s, page), hasMore: s.matches.length ? s.hasMore : page.hasMore, error: "" }));
+        setState((s) => ({ ...s, ...merged(s, page), recent: s.recent && merged(s.recent, page), hasMore: s.matches.length ? s.hasMore : page.hasMore, error: "" }));
       })
       .catch((err: unknown) => console.error("get_history", err));
   }, [bridge, puuid, queue, played]);

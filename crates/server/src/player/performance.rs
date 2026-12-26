@@ -34,31 +34,21 @@ pub struct GameLine {
     pub duration_s: u32,
 }
 
-/// Champions and roles of `lines` (all counted), sorted by games, then wins,
-/// then name / role order, so the result is stable.
-pub fn breakdown(
-    lines: impl Iterator<Item = GameLine>,
-) -> (u32, Vec<ChampionPerformance>, Vec<RolePerformance>) {
-    let mut champs: HashMap<u32, Acc> = HashMap::new();
-    let mut roles: HashMap<Role, (u32, u32)> = HashMap::new();
-    let mut games = 0;
-    for p in lines {
-        games += 1;
-        let a = champs.entry(p.champion_id).or_default();
-        a.name = p.champion_name;
-        a.games += 1;
-        a.wins += u32::from(p.win);
-        a.kills += p.kills;
-        a.deaths += p.deaths;
-        a.assists += p.assists;
-        a.cs += p.cs;
-        a.seconds += p.duration_s;
-        if let Some(r) = p.role {
-            let e = roles.entry(r).or_default();
-            e.0 += 1;
-            e.1 += u32::from(p.win);
-        }
+impl Acc {
+    fn add(&mut self, p: &GameLine) {
+        self.name.clone_from(&p.champion_name);
+        self.games += 1;
+        self.wins += u32::from(p.win);
+        self.kills += p.kills;
+        self.deaths += p.deaths;
+        self.assists += p.assists;
+        self.cs += p.cs;
+        self.seconds += p.duration_s;
     }
+}
+
+/// Most played first, then wins, then name, so the result is stable.
+fn ranked(champs: HashMap<u32, Acc>) -> Vec<ChampionPerformance> {
     let mut champions: Vec<ChampionPerformance> = champs
         .into_iter()
         .map(|(id, a)| ChampionPerformance {
@@ -84,6 +74,26 @@ pub fn breakdown(
             .then(b.wins.cmp(&a.wins))
             .then(a.champion_name.cmp(&b.champion_name))
     });
+    champions
+}
+
+/// Champions and roles of `lines` (all counted), sorted by games, then wins,
+/// then name / role order, so the result is stable. Each role lists its own
+/// champions.
+pub fn breakdown(
+    lines: impl Iterator<Item = GameLine>,
+) -> (u32, Vec<ChampionPerformance>, Vec<RolePerformance>) {
+    let mut champs: HashMap<u32, Acc> = HashMap::new();
+    let mut roles: HashMap<Role, HashMap<u32, Acc>> = HashMap::new();
+    let mut games = 0;
+    for p in lines {
+        games += 1;
+        champs.entry(p.champion_id).or_default().add(&p);
+        if let Some(r) = p.role {
+            let at = roles.entry(r).or_default();
+            at.entry(p.champion_id).or_default().add(&p);
+        }
+    }
     let order = |r: Role| {
         hpl_shared::ROLES
             .iter()
@@ -92,15 +102,17 @@ pub fn breakdown(
     };
     let mut roles: Vec<RolePerformance> = roles
         .into_iter()
-        .map(|(role, (g, w))| RolePerformance {
-            role,
-            games: g,
-            wins: w,
-            share: if games == 0 {
-                0.0
-            } else {
-                g as f32 / games as f32
-            },
+        .map(|(role, champs)| {
+            let champions = ranked(champs);
+            let at: u32 = champions.iter().map(|c| c.games).sum();
+            RolePerformance {
+                role,
+                games: at,
+                wins: champions.iter().map(|c| c.wins).sum(),
+                // A role is only listed for a game counted above.
+                share: at as f32 / games as f32,
+                champions,
+            }
         })
         .collect();
     roles.sort_by(|a, b| {
@@ -109,7 +121,7 @@ pub fn breakdown(
             .then(b.wins.cmp(&a.wins))
             .then(order(a.role).cmp(&order(b.role)))
     });
-    (games, champions, roles)
+    (games, ranked(champs), roles)
 }
 
 /// `matches` newest first; remakes, matches of another queue than `queue`
@@ -189,6 +201,24 @@ mod tests {
             game("C", 450, true, (64, "LeeSin"), 10, 0, 5),
             game("D", 420, true, (64, "LeeSin"), 1, 1, 1),
         ]
+    }
+
+    #[test]
+    fn each_role_lists_its_own_champions() {
+        let mut games = sample();
+        // One of the two Ahri games was played as a support.
+        games[1].participants[0].role = Some(hpl_shared::Role::Support);
+        let p = performance("puuid-0", &games, None, 100);
+        assert_eq!(p.roles.len(), 2);
+        for r in &p.roles {
+            assert_eq!(r.games, r.champions.iter().map(|c| c.games).sum::<u32>());
+            assert_eq!(r.wins, r.champions.iter().map(|c| c.wins).sum::<u32>());
+        }
+        let support = &p.roles[1];
+        assert_eq!(support.role, hpl_shared::Role::Support);
+        assert_eq!((support.games, support.wins), (1, 0));
+        assert_eq!(support.champions[0].champion_name, "Ahri");
+        assert!((support.champions[0].kda - 1.0).abs() < 1e-5);
     }
 
     #[test]

@@ -132,5 +132,9 @@ export function searchResults({ query, catalog, recent, friends = [], ladder = [
     if (!squash(`${id.gameName}#${id.tagLine}`).includes(needle) || players.some((p) => sameId(p.id, id))) continue;
     ranked.push({ kind: "player", source: "ladder", id, entry });
   }
-  return [...players, ...(duel ? [duel] : []), ...champions, ...ranked];
+  const named = [...(duel ? [duel] : []), ...champions];
+  // Un champion nommé passe devant les joueurs dont le pseudo contient ces lettres, sauf Riot ID ou pseudo exact.
+  const exact = typed !== null || players.some((p) => squash(p.id.gameName) === needle);
+  const first = !exact && roster.some((c) => (championScore(c.name, needle) ?? 9) <= 1);
+  return first ? [...named, ...players, ...ranked] : [...players, ...named, ...ranked];
 }

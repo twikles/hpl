@@ -3,9 +3,9 @@ import { Fragment, useState } from "react";
 import type { Catalog } from "../../generated/Catalog";
 import type { MatchSummary } from "../../generated/MatchSummary";
 import type { MatchTimeline } from "../../generated/MatchTimeline";
-import { initials, nameOr } from "../../format";
+import { count, initials, nameOr } from "../../format";
 import { t, type TKey } from "../../i18n";
-import { championImage, duration, thousands } from "../../profile-format";
+import { championImage, duration } from "../../profile-format";
 import GameIcon from "../GameIcon";
 import { signed } from "../match/GoldCurves";
 import { champOf, Pic } from "../match/parts";
@@ -102,7 +102,7 @@ export default function ReplayPanel({ match, data, catalog, gold, found, atMs, m
               <tr key={key}>
                 <th scope="row">{t(`duel.${key}` as TKey)}</th>
                 {sides.map((i) => (
-                  <td key={i}>{thousands(value(key, i) ?? 0)}</td>
+                  <td key={i}>{count(value(key, i) ?? 0)}</td>
                 ))}
               </tr>
             ))}
@@ -180,7 +180,7 @@ export default function ReplayPanel({ match, data, catalog, gold, found, atMs, m
                       <button type="button" aria-pressed={followed === i} onClick={() => onFollow(i)}>
                         {face(i)}
                         <span>{i === me ? t("postgame.pinYou", { champion: name(i) }) : name(i)}</span>
-                        <b>{thousands(data.gold?.[i]?.[minute] ?? 0)}</b>
+                        <b>{count(data.gold?.[i]?.[minute] ?? 0)}</b>
                       </button>
                     </li>
                   ),

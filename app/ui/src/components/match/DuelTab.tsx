@@ -17,8 +17,14 @@ import type { OnDemand } from "./useOnDemand";
 
 const one = numberFormat({ maximumFractionDigits: 1 });
 const two = numberFormat({ maximumFractionDigits: 2 });
-/** Écart qui remplit une demi-barre. */
-const SCALE: Record<GapId, number> = { gold: 4000, cs: 50, xp: 2000, damage: 8000, vision: 20 };
+/** Écart qui remplit une demi-barre : à la fin, les écarts sont plus grands. */
+const SCALE: Record<GapId, { lane: number; end: number }> = {
+  gold: { lane: 4000, end: 10_000 },
+  cs: { lane: 50, end: 150 },
+  xp: { lane: 2000, end: 10_000 },
+  damage: { lane: 8000, end: 30_000 },
+  vision: { lane: 20, end: 40 },
+};
 const MOMENTS = ["at10", "at15", "end"] as const;
 type Moment = (typeof MOMENTS)[number];
 const momentLabel = (m: Moment) => (m === "end" ? t("curves.end") : t("curves.at", { n: m === "at10" ? 10 : 15 }));
@@ -29,6 +35,8 @@ interface Props {
   timeline: OnDemand<MatchTimeline>;
   /** Palier solo du joueur, pour la moyenne du champion ; `null` : tous rangs. */
   tier: string | null;
+  /** Dans l'écran de fin, le conseil est déjà en tête : pas un second, calculé autrement. */
+  quiet?: boolean;
 }
 
 function figures(p: Point): string {
@@ -41,7 +49,7 @@ function figures(p: Point): string {
 
 function Bar({ row, moment }: { row: GapRow; moment: Moment }) {
   const value = row[moment];
-  const width = value === null ? 0 : Math.min(50, (Math.abs(value) / SCALE[row.id]) * 50);
+  const width = value === null ? 0 : Math.min(50, (Math.abs(value) / SCALE[row.id][moment === "end" ? "end" : "lane"]) * 50);
   return (
     <li>
       <span>{t(`duel.${row.id}` as TKey)}</span>
@@ -114,7 +122,7 @@ function Takeaways({ open, tier }: Pick<Props, "open" | "tier">) {
 }
 
 /** Le duel contre le vis-à-vis, voie par voie, puis ce qui ressort de sa partie. */
-export default function DuelTab({ open, catalog, timeline, tier }: Props) {
+export default function DuelTab({ open, catalog, timeline, tier, quiet = false }: Props) {
   const { match, puuid } = open;
   const roles = duelRoles(match, puuid);
   const own = match.participants.find((p) => p.puuid === puuid)?.role;
@@ -175,7 +183,7 @@ export default function DuelTab({ open, catalog, timeline, tier }: Props) {
           }
         </TimelineGate>
       </div>
-      <Takeaways open={open} tier={tier} />
+      {!quiet && <Takeaways open={open} tier={tier} />}
     </div>
   );
 }

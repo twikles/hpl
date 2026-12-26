@@ -64,11 +64,11 @@ export default function BuildSection({ stats: base, catalog, onImport, kit = [],
               <li key={i}>
                 {builds.length === 1 ? (
                   <div className="bcard">
-                    <BuildCard build={b} catalog={catalog} baseline={base.coreBaseline} />
+                    <BuildCard build={b} all={builds} catalog={catalog} baseline={base.coreBaseline} />
                   </div>
                 ) : (
                   <button type="button" className="bcard" aria-pressed={active === i} {...buildHint(b, catalog, base.coreBaseline)} onClick={() => onPick?.(i)}>
-                    <BuildCard build={b} catalog={catalog} baseline={base.coreBaseline} />
+                    <BuildCard build={b} all={builds} catalog={catalog} baseline={base.coreBaseline} />
                   </button>
                 )}
               </li>

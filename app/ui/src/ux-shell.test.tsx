@@ -126,6 +126,7 @@ describe("mise à jour", () => {
     bridge.getUpdateStatus.mockResolvedValue({ version: "9.0.0", notes: null });
     bridge.installUpdate.mockImplementation(never);
     wrap(bridge, <UpdateBanner />);
+    await userEvent.click(await screen.findByRole("button", { name: /9\.0\.0/ }));
     const install = await screen.findByRole("button", { name: /Redémarrer|Installer/ });
     act(() => {
       fireEvent.click(install);

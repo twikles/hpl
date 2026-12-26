@@ -15,9 +15,9 @@ interface Layer {
 export default function Scene() {
   const spec = useSceneSpec();
   const lite = useLite();
-  // Mode léger : l'image reste là où elle est le sujet, pas derrière les listes ; la teinte ne bouge plus.
+  // Mode léger : l'image reste là où elle est le sujet, pas voilée derrière une page de lecture ; la teinte ne bouge plus.
   const { side } = spec;
-  const url = lite && side !== "wide" && side !== "center" ? null : spec.url;
+  const url = lite && side === "veil" ? null : spec.url;
   const [layers, setLayers] = useState<Layer[]>([]);
   const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
 
