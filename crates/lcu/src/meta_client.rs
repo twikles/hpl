@@ -544,7 +544,7 @@ impl MetaClient {
             .await
     }
 
-    /// A Chiffres page metric (`GET /v1/studio`); `NotFound` on an older server.
+    /// A Data Studio metric (`GET /v1/studio`); `NotFound` on an older server.
     pub async fn studio(
         &self,
         metric: &str,
@@ -573,7 +573,7 @@ impl MetaClient {
         .await
     }
 
-    /// The Chiffres overview of a patch (`GET /v1/studio/overview`);
+    /// The Data Studio's overview of a patch (`GET /v1/studio/overview`);
     /// `NotFound` on an older server.
     pub async fn studio_overview(
         &self,

@@ -85,7 +85,7 @@ function Boxes({ data, catalog }: { data: StudioOverview; catalog: Catalog | nul
   );
 }
 
-/** Les pages d'ensemble des Chiffres. */
+/** Les pages d'ensemble du Data Studio. */
 export default function Overview({ catalog }: { catalog: Catalog | null }) {
   const bridge = useBridge();
   const [patch, setPatch] = useState<string | null>(null);

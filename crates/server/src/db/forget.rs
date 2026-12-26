@@ -125,7 +125,7 @@ impl Repo {
                 "ladder_names",
                 "season_players",
                 "season_games",
-                // Chiffres sums: derived from Riot data, no player in them.
+                // Data Studio sums: derived from Riot data, no player in them.
                 "studio_sums",
                 "studio_since",
                 "damage_sums",

@@ -136,8 +136,8 @@ describe("quoi de neuf", () => {
   });
 
   it.each([
-    ["1.11.0", ["En sélection, le fond montre ton skin", "Nouveaux noms : « Progrès » et « Chiffres »", "Ton bilan et ta note contre ton adversaire"]],
-    ["1.12.0", ["En sélection, le fond montre ton skin", "Nouveaux noms : « Progrès » et « Chiffres »"]],
+    ["1.11.0", ["En sélection, le fond montre ton skin", "« Lens » devient « Progrès »", "Ton bilan et ta note contre ton adversaire"]],
+    ["1.12.0", ["En sélection, le fond montre ton skin", "« Lens » devient « Progrès »"]],
   ])("de %s à 1.13.0 : ce qui a changé depuis, en trois lignes au plus", async (from, lines) => {
     localStorage.setItem(SEEN, from);
     setup({}, idle(), "1.13.0");

@@ -1,4 +1,4 @@
-//! `GET /v1/studio`: a metric of the Chiffres page, by champion or by rank.
+//! `GET /v1/studio`: a metric of the Data Studio, by champion or by rank.
 
 use std::collections::HashMap;
 

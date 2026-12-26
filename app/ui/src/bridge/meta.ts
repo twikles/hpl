@@ -53,9 +53,9 @@ export interface MetaBridge {
   getPros(): Promise<ProList>;
   /** Parties des pros sur un champion ; `from` nul = les deux régions. */
   getProBuilds(championId: number, role: string | null, from: Region | null): Promise<ProBuilds>;
-  /** Pages d'ensemble des Chiffres ; « not_found » sur un serveur antérieur. */
+  /** Pages d'ensemble du Data Studio ; « not_found » sur un serveur antérieur. */
   getStudioOverview(patch: string | null): Promise<StudioOverview>;
-  /** Une mesure des Chiffres ; « not_found » sur un serveur antérieur. */
+  /** Une mesure du Data Studio ; « not_found » sur un serveur antérieur. */
   getStudio(metric: StudioMetric, by: StudioBy, role: string | null, tier: string | null, max: string | null, patch?: string | null): Promise<StudioResponse>;
   getChampionSynergies(championId: number, role: string | null, tier: string | null, max: string | null): Promise<ChampionSynergies>;
   /** Paires de deux rôles alliés (`GET /v1/duo`). */

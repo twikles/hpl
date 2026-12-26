@@ -1780,7 +1780,7 @@ button.pch-name:hover { color: var(--acc); }
 .lens { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
 .lens button:disabled { opacity: .45; cursor: default; }
 
-/* Chiffres : sommaire à gauche, un seul tableau, un seul défilement (celui de la page). */
+/* Data Studio : sommaire à gauche, un seul tableau, un seul défilement (celui de la page). */
 
 /* Meilleurs joueurs : onglet OTP et page champion. */
 .apex-note { margin: 0; color: var(--text2); font-size: 12px; }
@@ -1867,7 +1867,7 @@ button.pch-name:hover { color: var(--acc); }
 .fr-foot { display: flex; justify-content: flex-end; gap: 8px; }
 .fr-foot .fr-skip { margin-right: auto; }
 .fr-body .st-below { align-items: stretch; }
-/* Chiffres : pages d'ensemble. */
+/* Data Studio : pages d'ensemble. */
 /* Fiche champion, tous mes comptes, écart à la moyenne. */
 .gd-vs { display: flex; align-items: center; justify-content: flex-end; gap: 10px; }
 .gd-vs button[aria-pressed="true"] { color: var(--tab-on-text); background: var(--tab-on); }
