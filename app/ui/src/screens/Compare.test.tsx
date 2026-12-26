@@ -3,7 +3,7 @@ import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it } from "vitest";
 import App from "../App";
 import { BridgeContext } from "../bridge";
-import { sampleAverages, sampleCatalog, sampleHistory, sampleProfile, sampleState, sampleTierlist } from "../fixtures";
+import { sampleAverages, sampleCatalog, sampleDetails, sampleHistory, sampleProfile, sampleState, sampleStats, sampleTierlist } from "../fixtures";
 import { fakeBridge, type FakeBridge, openScreen } from "../testing";
 
 const mk = () => {
@@ -86,6 +86,27 @@ describe("Comparateur de champions", () => {
     await pick("A", "Ahri");
     await pick("B", "Orianna");
     expect(await screen.findByText(/Face à face en Mid : Ahri gagne 53,0 % de ses duels contre Orianna \(120 parties\)/)).toBeInTheDocument();
+  });
+
+  it("la rune clé et le core portent leurs propres chiffres, pas ceux du build", async () => {
+    const bridge = mk();
+    const s = sampleStats();
+    const rated = { games: 1612, winRate: 0.558 };
+    const stats = { ...s, runes: { ...s.runes, ...rated }, coreItems: { ...s.coreItems, ...rated } };
+    bridge.getChampionStats.mockImplementation((id) =>
+      Promise.resolve({ ...stats, championId: id, coreVariants: id === 103 ? [{ value: [...s.coreItems.value].reverse(), games: 974, winRate: 0.534 }] : [] }),
+    );
+    bridge.getChampionDetails.mockResolvedValue(sampleDetails({ primaryPerks: [{ value: s.runes.value.perkIds[0]!, games: 3723, winRate: 0.499 }] }));
+    await open(bridge);
+    await pick("A", "Ahri");
+    await pick("B", "Orianna");
+    const rune = await screen.findByRole("row", { name: /^Rune clé/ });
+    await waitFor(() => expect(rune).toHaveTextContent(/49,9\s%/));
+    expect(rune).not.toHaveTextContent(/55,8/);
+    const core = screen.getByRole("row", { name: /^Core/ });
+    expect(core).toHaveTextContent(/53,4\s%/);
+    // Un ancien serveur sans la suite : pas de chiffre plutôt que celui d'un autre groupe.
+    expect(core).not.toHaveTextContent(/55,8/);
   });
 
   it("garde les choix quand on revient sur l'écran", async () => {

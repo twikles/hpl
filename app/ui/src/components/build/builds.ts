@@ -17,7 +17,7 @@ export function withBuild(stats: ChampionStats, index: number): ChampionStats {
 }
 
 /** Les trois objets sont les mêmes, quel que soit l'ordre d'achat. */
-const sameItems = (a: readonly number[], b: readonly number[]) => a.length === b.length && a.every((id) => b.includes(id));
+export const sameItems = (a: readonly number[], b: readonly number[]) => a.length === b.length && a.every((id) => b.includes(id));
 
 /** Suites montrées ensemble. */
 const SUITES = 3;
