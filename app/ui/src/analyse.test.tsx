@@ -23,7 +23,7 @@ import {
 import type { AppState } from "./generated/AppState";
 import type { TierListResponse } from "./generated/TierListResponse";
 import type { Tab } from "./tabs";
-import { fakeBridge, type FakeBridge } from "./testing";
+import { fakeBridge, type FakeBridge, openMyProfile, buildTab } from "./testing";
 import css from "./theme-source";
 
 const ids = [266, 64, 103, 222, 412, 122, 245, 238, 51, 99];
@@ -58,20 +58,27 @@ afterEach(() => {
   localStorage.clear();
 });
 
+/** Le bandeau d'une équipe : son titre, son winrate moyen et ses cinq places. */
+const team = (list: HTMLElement) => list.closest("section")!;
+
 describe("A1 : pas de fausse répartition", () => {
   it("deux moyennes indépendantes, sans barre partagée", async () => {
     start(inDraft());
-    const est = await screen.findByRole("region", { name: "Estimation" });
-    expect(await within(est).findByText(/53,0\s%/)).toBeInTheDocument();
-    expect(within(est).getByText(/49,0\s%/)).toBeInTheDocument();
-    expect(est.querySelector(".sx-bar")).toBeNull();
+    const mine = team(await screen.findByRole("list", { name: "Ton équipe" }));
+    const theirs = team(screen.getByRole("list", { name: "Équipe adverse" }));
+    expect(await within(mine).findByText(/53,0\s%/)).toBeInTheDocument();
+    expect(within(theirs).getByText(/49,0\s%/)).toBeInTheDocument();
+    expect(document.querySelector(".sx-bar")).toBeNull();
   });
 
-  it("« — » seulement du côté sans données", async () => {
+  it("raison à la place du chiffre seulement du côté sans données", async () => {
     start(inDraft(), (b) => b.getTierlist.mockResolvedValue(sampleTierlist({ entries: list().entries.slice(0, 5) })));
-    const est = await screen.findByRole("region", { name: "Estimation" });
-    expect(await within(est).findByText(/53,0\s%/)).toBeInTheDocument();
-    expect(within(est).getByText("\u2014")).toBeInTheDocument();
+    const mine = team(await screen.findByRole("list", { name: "Ton équipe" }));
+    const theirs = team(screen.getByRole("list", { name: "Équipe adverse" }));
+    expect(await within(mine).findByText(/53,0\s%/)).toBeInTheDocument();
+    expect(within(mine).queryByText("dès 3 champions")).toBeNull();
+    expect(within(theirs).getByText("dès 3 champions")).toBeInTheDocument();
+    expect(theirs).not.toHaveTextContent("%");
   });
 });
 
@@ -135,6 +142,7 @@ describe("A4 et A5 : haut de la sélection", () => {
         csPerMin: 7, goldPerMin: 400, damagePerMin: 700, damageTakenPerMin: 600, visionPerMin: 1,
       });
     });
+    await buildTab("Équipes");
     const radar = await screen.findByRole("img", { name: /Profil des équipes/ });
     const label = (text: string) => within(radar).getByText(text);
     expect(label("Dégâts subis")).toHaveAttribute("text-anchor", "end");
@@ -146,12 +154,11 @@ describe("A4 et A5 : haut de la sélection", () => {
 describe("A6 : l'import n'est dit qu'une fois", () => {
   const imported = (items: "ok" | "error") => sampleState({ lastImport: { atMs: Date.now(), result: { runes: "ok", spells: "ok", items } } });
 
-  it("tout importé : un badge par bloc, ni bouton ni puces", async () => {
+  it("tout importé : dit une fois, ni bouton ni puces", async () => {
     start(imported("ok"));
-    expect(await screen.findByRole("list", { name: "Build principal" })).toBeInTheDocument();
+    expect(await screen.findAllByText("Tout est importé")).toHaveLength(1);
     expect(screen.queryByRole("button", { name: "Importer runes, sorts et objets" })).toBeNull();
     expect(document.querySelector(".sx-import .part")).toBeNull();
-    expect(screen.getAllByText("Importé")).toHaveLength(3);
   });
 
   it("une partie a échoué : le bouton reste", async () => {
@@ -226,7 +233,7 @@ describe("A12 : titre du profil", () => {
     expect(screen.getByRole("heading", { level: 1, name: "Profil" })).toBeInTheDocument();
     cleanup();
     start(idle());
-    await userEvent.click(await screen.findByRole("button", { name: "Ouvrir le profil de Lavande#EUW" }));
+    await openMyProfile();
     expect(await screen.findByRole("heading", { level: 1, name: "Profil" })).toBeInTheDocument();
   });
 });
@@ -236,9 +243,6 @@ describe("A13 : premier affichage du tableau de bord", () => {
     start(idle(), (b) => b.getHistory.mockImplementation(never), "home");
     await screen.findByText("Calcul des statistiques…");
     expect(screen.getAllByText("Calcul des statistiques…")).toHaveLength(1);
-    for (const block of [".dtiles", ".dspot", ".dmoments", ".dstrong", ".dmatches", ".dperf", ".dlanes"]) {
-      expect(document.querySelector(`${block} .skel`), block).not.toBeNull();
-    }
-    expect(rule(".dspot > .dbox-empty")).toContain("align-self: stretch");
+    for (const block of [".hm-skel", ".hm-reel-skel"]) expect(document.querySelector(`${block}.skel`), block).not.toBeNull();
   });
 });

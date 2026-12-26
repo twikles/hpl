@@ -1,5 +1,4 @@
 // Registre des onglets : un écran = un fichier + une ligne ici.
-import type { Theme } from "./theme-choice";
 import type { SettingsPage } from "./settings-pages";
 import type { Role } from "./generated/Role";
 import type { ComponentType } from "react";
@@ -55,9 +54,6 @@ export interface TabProps {
   /** Onglet de la tier list, gardé d'un écran à l'autre. */
   tierTab?: TierTab;
   onTierTab?(tab: TierTab): void;
-  /** Affichage sombre ou clair (Réglages). */
-  theme?: Theme;
-  onTheme?(theme: Theme): void;
   /** Ouvre l'onglet OTP des Classements sur ce champion. */
   onOtps?(championId: number): void;
   /** Le menu a demandé mon Lens : le profil l'ouvre puis le dit. */
@@ -84,7 +80,7 @@ export interface TabProps {
   onMatch(match: OpenMatch | null): void;
 }
 
-/** Sections du menu latéral, dans l'ordre ; une section sans écran livré n'apparaît pas. */
+/** Familles d'écrans, dans l'ordre. */
 export const SECTIONS = [
   { id: "hpl", labelKey: "nav.section.hpl" },
   { id: "game", labelKey: "nav.section.game" },
@@ -95,7 +91,7 @@ export type SectionId = (typeof SECTIONS)[number]["id"];
 
 export interface TabDef {
   id: string;
-  /** Section du menu latéral. */
+  /** Famille de l'écran. */
   section: SectionId;
   /** Icône du menu (seule visible quand il est replié) et de l'en-tête de l'écran. */
   icon: IconName;

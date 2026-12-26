@@ -2,7 +2,7 @@ import { render, screen } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 import { sampleStats } from "../../fixtures";
 import type { AppState } from "../../generated/AppState";
-import Builds from "../selection/Builds";
+import BuildPanel from "../../scene/BuildPanel";
 import BuildSection, { buildTone } from "./BuildSection";
 
 describe("couleur d'un build", () => {
@@ -29,21 +29,29 @@ const stats = (winRate: number, games: number, coreBaseline?: number) => {
   return s;
 };
 
-const column = (s: ReturnType<typeof stats>) =>
-  render(
-    <Builds
+/** Une liste de builds se montre à partir de deux : le second n'est là que pour ça. */
+const column = (one: ReturnType<typeof stats>) => {
+  const s = { ...one, builds: [one.builds![0]!, { ...one.builds![0]!, games: 10 }] };
+  return render(
+    <BuildPanel
       state={{ stats: s, labels: null, buildChoice: { runes: 0, core: 0 }, role: "mid", loading: false } as unknown as AppState}
-      selection={null}
+      stats={s}
+      details={null}
       catalog={null}
-      onRole={() => {}}
+      kit={[]}
+      flashKey="F"
+      onSwap={() => {}}
       onChoose={() => {}}
+      empty={null}
+      views={{}}
     />,
   );
+};
 
 describe("colonne des builds", () => {
   it("un build sous sa moyenne n'est pas vert, et le dit sans la couleur", () => {
     const { container } = column(stats(0.54, 400, 0.556));
-    const pill = container.querySelector(".sx-pill")!;
+    const pill = container.querySelector(".bp-builds b")!;
     expect(pill).toHaveClass("down");
     expect(pill).not.toHaveClass("up");
     expect(pill).toHaveTextContent("▼");
@@ -52,19 +60,19 @@ describe("colonne des builds", () => {
 
   it("au-dessus : vert et repère montant", () => {
     const { container } = column(stats(0.58, 400, 0.556));
-    expect(container.querySelector(".sx-pill")).toHaveClass("up");
-    expect(container.querySelector(".sx-pill")).toHaveTextContent("▲");
+    expect(container.querySelector(".bp-builds b")).toHaveClass("up");
+    expect(container.querySelector(".bp-builds b")).toHaveTextContent("▲");
   });
 
   it("sans moyenne : neutre, sans repère", () => {
     const { container } = column(stats(0.61, 400));
-    expect(container.querySelector(".sx-pill")!.className).toBe("sx-pill");
+    expect(container.querySelector(".bp-builds b")!.className).toBe("");
     expect(container).not.toHaveTextContent(/[▲▼]|trois objets/);
   });
 
   it("petit échantillon : neutre et annoncé indicatif", () => {
     const { container } = column(stats(0.7, 38, 0.556));
-    expect(container.querySelector(".sx-pill")!.className).toBe("sx-pill");
+    expect(container.querySelector(".bp-builds b")!.className).toBe("");
     expect(container).toHaveTextContent(/38 parties · indicatif/);
   });
 });

@@ -29,7 +29,7 @@ describe("cadrage des champions", () => {
     expect(card(true)).toBe(`${art}/centered/Ahri_0.jpg`);
   });
 
-  it("cartes d'équipe : portrait", async () => {
+  it("bandes d'équipe, plus larges que hautes : splash centrée", async () => {
     render(
       <BridgeContext.Provider value={fakeBridge(sampleState({ draft: sampleDraft() }), sampleSettings())}>
         <App initialTab="selection" />
@@ -37,9 +37,9 @@ describe("cadrage des champions", () => {
     );
     const team = await screen.findByRole("list", { name: "Ton équipe" });
     await within(team).findAllByRole("listitem");
-    const sources = await screen.findByRole("list", { name: "Ton équipe" }).then((l) => [...l.querySelectorAll(".sx-card > img")].map((i) => i.getAttribute("src")!));
+    const sources = await screen.findByRole("list", { name: "Ton équipe" }).then((l) => [...l.querySelectorAll("li > img")].map((i) => i.getAttribute("src")!));
     expect(sources.length).toBeGreaterThan(0);
-    for (const src of sources) expect(src).toContain("/champion/loading/");
+    for (const src of sources) expect(src).toContain("/champion/centered/");
   });
 
   it("le point de cadrage reste en haut des portraits", () => {

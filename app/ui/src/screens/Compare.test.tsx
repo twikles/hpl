@@ -4,7 +4,7 @@ import { beforeEach, describe, expect, it } from "vitest";
 import App from "../App";
 import { BridgeContext } from "../bridge";
 import { sampleAverages, sampleCatalog, sampleHistory, sampleProfile, sampleState, sampleTierlist } from "../fixtures";
-import { fakeBridge, type FakeBridge } from "../testing";
+import { fakeBridge, type FakeBridge, openScreen } from "../testing";
 
 const mk = () => {
   const bridge = fakeBridge(sampleState({ phase: "idle", selection: null, stats: null }));
@@ -20,7 +20,7 @@ async function open(bridge: FakeBridge = mk()) {
       <App />
     </BridgeContext.Provider>,
   );
-  await userEvent.click(await screen.findByRole("button", { name: "Comparateur" }));
+  await openScreen("Comparateur");
   return bridge;
 }
 
@@ -90,8 +90,8 @@ describe("Comparateur de champions", () => {
   it("garde les choix quand on revient sur l'écran", async () => {
     await open();
     await pick("A", "Ahri");
-    await userEvent.click(screen.getByRole("button", { name: "Matchups" }));
-    await userEvent.click(screen.getByRole("button", { name: "Comparateur" }));
+    await openScreen("Matchups");
+    await openScreen("Comparateur");
     expect(screen.getByRole("button", { name: "Champion A : Ahri" })).toBeInTheDocument();
   });
 });

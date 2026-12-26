@@ -2,13 +2,13 @@ import type { MatchRanks } from "./generated/MatchRanks";
 import type { MatchTimeline } from "./generated/MatchTimeline";
 import type { ChampionSummary } from "./generated/ChampionSummary";
 import type { CounterAdvice } from "./generated/CounterAdvice";
-import { fireEvent, screen, within } from "@testing-library/react";
+import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import type { ChampionTrend } from "./generated/ChampionTrend";
 import type { MatchupsResponse } from "./generated/MatchupsResponse";
 import type { RankAverages } from "./generated/RankAverages";
 // Outils de test : un faux Bridge piloté à la main.
-import { vi } from "vitest";
+import { beforeEach, vi } from "vitest";
 import type { Bridge, UpdateInfo } from "./bridge";
 import type { Friend } from "./generated/Friend";
 import type { AccountsState } from "./generated/AccountsState";
@@ -337,3 +337,42 @@ export async function settingsPage(name: string, { advanced = false } = {}) {
   await userEvent.click(within(nav).getByRole("button", { name }));
   if (advanced) await userEvent.click(screen.getByRole("button", { name: "Avancé" }));
 }
+
+// ---- Barre du haut : cinq écrans toujours visibles, les autres sous « Plus » ----
+const navBar = () => screen.getByRole("navigation", { name: "Navigation" });
+const inMenu = (el: HTMLElement) => el.closest(".kn-menu") !== null;
+
+/** L'entrée d'un écran, le menu « Plus » ouvert au besoin. */
+export async function navItem(name: string | RegExp): Promise<HTMLElement> {
+  const entry = () => within(navBar()).queryAllByRole("button", { name }).find((b) => !b.hasAttribute("aria-expanded"));
+  if (!entry()) await userEvent.click(within(navBar()).getAllByRole("button").find((b) => b.hasAttribute("aria-expanded"))!);
+  return waitFor(() => entry() ?? Promise.reject(new Error(`pas d'entrée ${String(name)}`)));
+}
+
+/** Ouvre un écran par la barre du haut. */
+export async function openScreen(name: string | RegExp): Promise<void> {
+  await screen.findByRole("navigation", { name: "Navigation" });
+  await userEvent.click(await navItem(name));
+}
+
+/** Ouvre mon profil par le menu « Plus » : son entrée n'existe qu'une fois le compte connu. */
+export async function openMyProfile(): Promise<void> {
+  const nav = await screen.findByRole("navigation", { name: "Navigation" });
+  const more = within(nav).getAllByRole("button").find((b) => b.hasAttribute("aria-expanded"))!;
+  if (more.getAttribute("aria-expanded") === "false") await userEvent.click(more);
+  await userEvent.click(await within(nav).findByRole("button", { name: /^Mon profil : / }));
+}
+
+/** Écran marqué comme courant dans la barre du haut (réglages compris). */
+export const shownScreen = () => {
+  const el = [...document.querySelectorAll<HTMLElement>('header [aria-current="page"]')].find((b) => !inMenu(b));
+  return el?.getAttribute("aria-label") ?? el?.textContent;
+};
+
+/** Ouvre un onglet du build de la Sélection (« Arbre de runes », « Objets », « Duel »…). */
+export async function buildTab(name: string): Promise<void> {
+  await userEvent.click(await screen.findByRole("tab", { name }));
+}
+
+/** La tier list s'ouvre en étagères : ces tests lisent son tableau, choix gardé d'une visite à l'autre. */
+export const withTierTable = () => beforeEach(() => localStorage.setItem("hpl.tierView", "table"));

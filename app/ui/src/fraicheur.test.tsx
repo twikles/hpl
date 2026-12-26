@@ -6,7 +6,7 @@ import { sampleProfile, sampleState } from "./fixtures";
 import { fakeBridge } from "./testing";
 
 const idle = (over = {}) => sampleState({ lcu: "connected", phase: "idle", queueId: null, selection: null, stats: null, ...over });
-const rank = () => [...document.querySelectorAll(".drank strong, .acc-rank")].map((e) => e.textContent);
+const rank = () => [...document.querySelectorAll(".hm-rank strong b, .acc-rank")].map((e) => e.textContent);
 const tick = (ms: number) => act(() => vi.advanceTimersByTimeAsync(ms));
 
 describe("après une partie", () => {

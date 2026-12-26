@@ -1,7 +1,6 @@
 import type { SettingsPage } from "../settings-pages";
-import Icon from "../components/Icon";
 import { useEffect, useRef } from "react";
-import MatchRow from "../components/profile/MatchRow";
+import Matches from "../scene/Matches";
 import useAutoLoad from "../components/profile/useAutoLoad";
 import { AUTO_LOAD_MAX, usePlayerHistory } from "../components/profile/usePlayerHistory";
 import MatchDetail from "../components/match/MatchDetail";
@@ -9,13 +8,13 @@ import { inGame, onRift } from "../components/postgame/moments";
 import MatchCopy from "../components/postgame/MatchCopy";
 import PostGame from "../components/postgame/PostGame";
 import type { OpenMatch } from "../components/match/match-data";
-import { matchLp } from "../components/home/dash/dash-data";
+import { centeredOf, matchLp } from "../components/home/dash/dash-data";
+import { useScene } from "../scene/store";
 import { useLp } from "../components/profile/useLp";
 import FilterBar from "../components/filters/FilterBar";
 import { QUEUE_IDS, useFilters } from "../filters";
 import EmptyBox from "../components/page/EmptyBox";
 import { sameId } from "../components/search/recent";
-import PageHead from "../components/page/PageHead";
 import Skel from "../components/Skeleton";
 import { t } from "../i18n";
 import type { AppState } from "../generated/AppState";
@@ -53,6 +52,8 @@ function Detail({ open, history, keep, player, catalog, state, onSearch, onNavig
     onSearch(id);
     onNavigate("profile");
   };
+  const seat = open.match.participants.find((p) => p.puuid === open.puuid);
+  useScene(seat ? centeredOf(catalog, seat.championId, seat.championName) : null, "wide");
   const rift = onRift(queueId);
   const back = useRef<HTMLButtonElement>(null);
   useEffect(() => back.current?.focus(), [rift, open.match.matchId]);
@@ -128,6 +129,7 @@ export default function History({ player, catalog, onSearch, onBack, onSettings,
   }, [match]);
 
   const history = usePlayerHistory(puuid ?? "", queue);
+  const lp = useLp(puuid);
   // La suite arrive en défilant ; au-delà de la limite ou après une erreur, c'est au bouton.
   const end = useAutoLoad(history.hasMore && !history.loading && !history.error && history.matches.length < AUTO_LOAD_MAX, history.loadMore);
 
@@ -241,19 +243,15 @@ export default function History({ player, catalog, onSearch, onBack, onSettings,
           <p>{ids && ids.length > 1 && current.hasMore ? t("history.filter.noneMore") : t("history.filter.none")}</p>
         </EmptyBox>
       ) : (
-        <ul className="matches">
-          {shown.map((m, i) => (
-            <MatchRow
-              key={m.matchId}
-              match={m}
-              puuid={current.puuid}
-              catalog={catalog}
-              index={i}
-              scores={current.scores.find((x) => x.matchId === m.matchId)?.players}
-              onOpen={() => onMatch({ match: m, puuid: current.puuid, scores: current.scores.find((x) => x.matchId === m.matchId)?.players })}
-            />
-          ))}
-        </ul>
+        <Matches
+          matches={shown}
+          puuid={current.puuid}
+          scores={current.scores}
+          lp={lp && "points" in lp ? lp.points : []}
+          lpGames={lp && "points" in lp ? lp.games : undefined}
+          catalog={catalog}
+          onOpen={(m) => onMatch({ match: m, puuid: current.puuid, scores: current.scores.find((x) => x.matchId === m.matchId)?.players })}
+        />
       );
     body = (
       <>
@@ -286,21 +284,22 @@ export default function History({ player, catalog, onSearch, onBack, onSettings,
   }
 
   return (
-    <main className="page history">
-      <PageHead icon={<Icon name="history" size={22} />} title={t("tab.history")}>
+    <main className="hs">
+      <header className="tl-head">
+        <h1>{t("tab.history")}</h1>
         {profile && player.status === "ready" && (
-          <span className="history-who">
-            <span className="mono">
-              {profile.gameName}#{profile.tagLine}
-            </span>
+          <span className="hs-who">
+            {profile.gameName}#{profile.tagLine}
           </span>
         )}
-      </PageHead>
-      <div className="filterbar">
         {search}
-        {player.status === "ready" && <FilterBar champions={champions} />}
-      </div>
-      <div className="history-body">{body}</div>
+      </header>
+      {player.status === "ready" && (
+        <div className="hs-filters">
+          <FilterBar champions={champions} />
+        </div>
+      )}
+      <div className="hs-body">{body}</div>
     </main>
   );
 }

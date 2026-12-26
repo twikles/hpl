@@ -1,11 +1,11 @@
-import { fireEvent, render, screen, within } from "@testing-library/react";
+import { fireEvent, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import App from "./App";
 import { BridgeContext } from "./bridge";
 import CopyImage from "./components/CopyImage";
 import { sampleState, sampleStats } from "./fixtures";
-import { fakeBridge } from "./testing";
+import { fakeBridge, openMyProfile } from "./testing";
 
 const written: string[] = [];
 const write = vi.fn(async (items: { data: Record<string, Promise<Blob>> }[]) => void (await items[0]!.data["image/png"]));
@@ -84,7 +84,7 @@ describe("les trois écrans la proposent", () => {
 
   it("profil", async () => {
     app("home");
-    await userEvent.click(await within(screen.getByRole("navigation", { name: "Navigation" })).findByRole("button", { name: /^Ouvrir le profil de/ }));
+    await openMyProfile();
     expect(await button()).toBeInTheDocument();
   });
 

@@ -4,13 +4,13 @@ import { describe, expect, it } from "vitest";
 import App from "./App";
 import { BridgeContext } from "./bridge";
 import { sampleState } from "./fixtures";
-import { fakeBridge } from "./testing";
+import { fakeBridge, openScreen, withTierTable } from "./testing";
 
 const wait = () => act(() => new Promise<void>((r) => setTimeout(r, 100)));
 const pressed = () => [...document.querySelectorAll<HTMLButtonElement>(".cp-roles button[aria-pressed='true']")].map((b) => b.dataset.tip);
 const name = () => document.querySelector("main.champion h2 em")?.textContent;
 const side = async (label: RegExp) => {
-  await userEvent.click([...document.querySelectorAll<HTMLButtonElement>(".sidebar button.nav-item")].find((b) => label.test(b.getAttribute("aria-label") ?? ""))!);
+  await openScreen(label);
   await wait();
 };
 
@@ -27,6 +27,8 @@ const row = async (i: number) => {
   fireEvent.click(within(await screen.findByRole("table")).getAllByRole("row")[i + 1]!);
   await wait();
 };
+
+withTierTable();
 
 describe("voie de la fiche champion", () => {
   it("la ligne de la tier list ouvre sa propre voie", async () => {

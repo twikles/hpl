@@ -4,7 +4,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import App from "./App";
 import { BridgeContext } from "./bridge";
 import { sampleCatalog, sampleState } from "./fixtures";
-import { fakeBridge, sampleAccount, type FakeBridge } from "./testing";
+import { fakeBridge, sampleAccount, type FakeBridge, withTierTable } from "./testing";
 
 const idle = (over = {}) => sampleState({ lcu: "connected", phase: "idle", selection: null, stats: null, ...over });
 const open = (bridge: FakeBridge, tab?: "tierlist" | "matchups") =>
@@ -16,6 +16,8 @@ const open = (bridge: FakeBridge, tab?: "tierlist" | "matchups") =>
 const tick = (ms: number) => act(() => vi.advanceTimersByTimeAsync(ms));
 
 afterEach(() => vi.useRealTimers());
+
+withTierTable();
 
 describe("petits défauts", () => {
   it("le catalogue est relu quand le patch change", async () => {

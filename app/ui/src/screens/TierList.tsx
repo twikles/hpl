@@ -3,14 +3,14 @@ import { tip } from "../ui/Tips";
 import { useTabKeys } from "../ui/tabs";
 import { useFadeOnChange } from "../motion";
 import useHeight from "../components/tierlist/useHeight";
-import Glider from "../components/Glider";
 import Select from "../components/Select";
 import { RANK_OPTIONS } from "../components/rank-options";
 import Icon from "../components/Icon";
 import { useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import { useBridge } from "../bridge";
 import EmptyBox from "../components/page/EmptyBox";
-import PageHead from "../components/page/PageHead";
+import Board from "../scene/Board";
+import { setScene } from "../scene/store";
 import DuoTab from "../components/tierlist/DuoTab";
 import RoleIcon from "../components/tierlist/RoleIcon";
 import TierTable from "../components/tierlist/TierTable";
@@ -43,6 +43,12 @@ export default function TierList({ state, catalog, onSettings, onChampion, tierT
   const [query, setQuery] = useState("");
   const [sort, setSort] = useState<{ key: SortKey; dir: SortDir }>(DEFAULT_SORT);
   const [offMeta, setOffMeta] = useState(false);
+  // Étagères ou tableau : gardé sur cette machine.
+  const [view, setView] = useState<View>(() => (localStorage.getItem(VIEW_KEY) === "table" ? "table" : "board"));
+  const chooseView = (v: View) => {
+    localStorage.setItem(VIEW_KEY, v);
+    setView(v);
+  };
   const ready = state !== null;
   const tier = bracket ?? state?.bracket ?? null;
   const max = bracket ? null : (state?.bracketMax ?? null);
@@ -118,9 +124,17 @@ export default function TierList({ state, catalog, onSettings, onChampion, tierT
     setQuery("");
     searchBox.current?.focus();
   };
+  // Les tableaux ont besoin de toute la largeur : l'image s'efface.
+  const flat = tab === "duo" || view === "table";
+  useEffect(() => {
+    if (flat) setScene({ side: "veil" });
+    else setScene({ side: "right" });
+  }, [flat]);
+  // Les étagères suivent toujours le rang.
+  const ranked = useMemo(() => sortRows(rows, "rank", "asc"), [rows]);
   const tabKeys = useTabKeys(TABS.length, TABS.indexOf(tab), (i) => switchTab(TABS[i]!));
   // Changement de voie ou de filtre : le tableau entier en fondu, pas de lignes qui volent.
-  const fade = useFadeOnChange<HTMLElement>(`${role}:${data?.bracket}:${data?.patch}:${offMeta}`, "table");
+  const fade = useFadeOnChange<HTMLElement>(`${role}:${data?.bracket}:${data?.patch}:${offMeta}`, ".bd-shelves, table");
 
   // La barre passe sur deux lignes selon la largeur : l'en-tête se colle sous sa hauteur réelle.
   const [barRef, barHeight] = useHeight<HTMLElement>();
@@ -128,10 +142,10 @@ export default function TierList({ state, catalog, onSettings, onChampion, tierT
   const names = query.trim() ? [...new Set(rows.map((r) => r.name))].slice(0, 8) : [];
 
   return (
-    <main ref={fade} className="page tierlist" aria-label={t("tierlist.title")} style={barHeight ? ({ "--tl-bar-h": `${barHeight}px` } as CSSProperties) : undefined}>
-      <PageHead icon={<Icon name="tierlist" size={22} />} title={t("tab.tierlist")}>
-        <div className="tl-tabs" role="tablist" aria-label={t("tierlist.title")}>
-            <Glider />
+    <main ref={fade} className={flat ? "tl flat" : "tl"} aria-label={t("tierlist.title")} style={barHeight ? ({ "--tl-bar-h": `${barHeight}px` } as CSSProperties) : undefined}>
+      <header className="tl-head">
+        <h1>{t("scene.tierlist")}</h1>
+        <div className="pills" role="tablist" aria-label={t("tierlist.title")}>
           <button type="button" role="tab" {...tabKeys(0)} aria-selected={tab === "ranked"} onClick={() => switchTab("ranked")}>
             {t("tierlist.tab.ranked")}
           </button>
@@ -139,11 +153,20 @@ export default function TierList({ state, catalog, onSettings, onChampion, tierT
             {t("tierlist.tab.duo")}
           </button>
         </div>
-      </PageHead>
-      <section ref={barRef} className="tl-bar" aria-label={t("tierlist.filters")}>
+        {tab === "ranked" && (
+          <div className="pills" role="group" aria-label={t("scene.view")}>
+            {(["board", "table"] as const).map((v) => (
+              <button key={v} type="button" aria-pressed={view === v} onClick={() => chooseView(v)}>
+                {t(`scene.view.${v}`)}
+              </button>
+            ))}
+          </div>
+        )}
+      </header>
+      <section ref={barRef} className="tl-filters" aria-label={t("tierlist.filters")}>
         {tab === "ranked" && (
           <>
-            <div className="tl-roles" role="group" aria-label={t("tierlist.roles")}>
+            <div className="pills icons" role="group" aria-label={t("tierlist.roles")}>
               {[null, ...ROLE_BUTTONS.map((b) => b.role)].map((r) => {
                 const label = r ? ROLE_LABEL[r] : t("tierlist.allRoles");
                 return (
@@ -153,7 +176,6 @@ export default function TierList({ state, catalog, onSettings, onChampion, tierT
                 );
               })}
             </div>
-            <span className="tl-sep" aria-hidden="true" />
           </>
         )}
         <div className="tl-select">
@@ -170,7 +192,6 @@ export default function TierList({ state, catalog, onSettings, onChampion, tierT
         </div>
         {tab === "ranked" && (
           <>
-            <span className="tl-sep" aria-hidden="true" />
             <label className="tl-switch" {...tip(t("tierlist.offMetaWhy"))}>
               <input type="checkbox" role="switch" checked={offMeta} onChange={(e) => setOffMeta(e.target.checked)} aria-description={t("tierlist.offMetaWhy")} />
               {t("tierlist.offMeta")}
@@ -215,6 +236,8 @@ export default function TierList({ state, catalog, onSettings, onChampion, tierT
             <EmptyBox actions={query && <ClearSearch onClear={clearSearch} />}>
               <p role="status">{t("tierlist.noMatch")}</p>
             </EmptyBox>
+          ) : view === "board" ? (
+            <Board busy={stale} rows={ranked} catalog={catalog} hasPrevious={data.previousPatch !== null} onChampion={openChampion} />
           ) : (
             <TierTable busy={stale} rows={rows} catalog={catalog} sort={sort} onSort={(key, dir) => setSort({ key, dir })} hasPrevious={data.previousPatch !== null} onChampion={openChampion} />
           )}
@@ -227,6 +250,9 @@ export default function TierList({ state, catalog, onSettings, onChampion, tierT
     </main>
   );
 }
+
+type View = "board" | "table";
+const VIEW_KEY = "hpl.tierView";
 
 /** Le tri par tier : même ordre que le rang, la flèche sur la colonne Tier. */
 const DEFAULT_SORT: { key: SortKey; dir: SortDir } = { key: "grade", dir: "desc" };

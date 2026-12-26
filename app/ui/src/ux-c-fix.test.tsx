@@ -10,7 +10,7 @@ import RoleFilter from "./components/page/RoleFilter";
 import { sampleChampionPlayers, sampleDuo, sampleLadder, sampleState, sampleStudio, sampleTierlist } from "./fixtures";
 import { t } from "./i18n";
 import css from "./styles/meta.css?raw";
-import { fakeBridge, type FakeBridge } from "./testing";
+import { fakeBridge, type FakeBridge, openScreen } from "./testing";
 
 beforeEach(() => {
   localStorage.clear();
@@ -26,7 +26,7 @@ async function open(bridge: FakeBridge, tab: RegExp) {
       <App />
     </BridgeContext.Provider>,
   );
-  await userEvent.click(await screen.findByRole("button", { name: tab }));
+  await openScreen(tab);
 }
 
 /** Choisit une option d'une liste dessinée. */

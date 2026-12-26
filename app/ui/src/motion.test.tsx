@@ -129,10 +129,12 @@ describe("chargement de plus de 10 s", () => {
 });
 
 describe("repères qui glissent et mise en évidence", () => {
-  it("le menu et les segments ont un repère mobile", async () => {
+  it("la barre du haut a un repère, sous l'écran courant", async () => {
     app(idle());
     await screen.findByRole("navigation");
-    expect(screen.getByRole("navigation").querySelector(":scope > .glider")).toHaveAttribute("aria-hidden", "true");
+    const marks = screen.getByRole("navigation").querySelectorAll(".kn-mark");
+    expect(marks).toHaveLength(1);
+    expect(marks[0]!.closest("button")).toHaveAttribute("aria-current", "page");
   });
 
   it("« à toi de jouer » est signalé sur ma carte", async () => {

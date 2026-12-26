@@ -4,7 +4,7 @@ import { describe, expect, it } from "vitest";
 import App from "../App";
 import { BridgeContext } from "../bridge";
 import { sampleCatalog, sampleChampionPlayers, sampleState } from "../fixtures";
-import { fakeBridge, type FakeBridge } from "../testing";
+import { fakeBridge, type FakeBridge, openScreen, withTierTable } from "../testing";
 
 const names = sampleCatalog().championNames;
 const SAID = /D'après les parties collectées par HPL, triés par rang officiel/;
@@ -25,7 +25,7 @@ async function start(bridge: FakeBridge) {
 }
 const otpTab = async (bridge: FakeBridge) => {
   await start(bridge);
-  await userEvent.click(screen.getByRole("button", { name: "Classements" }));
+  await openScreen("Classements");
   await userEvent.click(await screen.findByRole("button", { name: "OTP" }));
 };
 const championPage = async (bridge: FakeBridge) => {
@@ -36,6 +36,8 @@ const championPage = async (bridge: FakeBridge) => {
   return screen.findByRole("region", { name: "Meilleurs joueurs" });
 };
 const lines = (table: HTMLElement) => within(table).getAllByRole("row").slice(1);
+
+withTierTable();
 
 describe("Classements : onglet OTP", () => {
   it("place officielle, palier, champion et part, parties, KDA, victoires, avec la mention", async () => {

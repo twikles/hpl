@@ -133,7 +133,7 @@ function Row({ account, current, catalog, busy, onPick, onRemove }: {
   );
 }
 
-/** Carte du compte actif en bas du menu : rang, bascule, ajout et retrait de comptes liés. */
+/** Carte du compte actif dans la barre du haut : rang, bascule, ajout et retrait de comptes liés. */
 export default function AccountCard({ catalog }: { catalog: Catalog | null }) {
   const accounts = useAccounts();
   const { rank, load } = useSoloRank(accounts?.active.riotId, accounts?.active.account?.puuid, accounts?.revision ?? 0);
@@ -151,15 +151,15 @@ export default function AccountCard({ catalog }: { catalog: Catalog | null }) {
     if (open) box.current?.querySelector<HTMLElement>("button, input")?.focus();
   }, [open]);
 
-  // Placée au-dessus de la carte, et recalculée si la fenêtre ou le menu bouge.
+  // Placée sous la carte, et recalculée si la fenêtre ou le menu bouge.
   useLayoutEffect(() => {
     if (!open) return;
     const place = () => {
       const card = toggle.current?.getBoundingClientRect();
       if (!card || !box.current) return;
-      box.current.style.left = `${Math.max(card.left, 8)}px`;
-      box.current.style.bottom = `${window.innerHeight - card.top + 8}px`;
-      box.current.style.maxHeight = `${Math.max(card.top - 16, 0)}px`;
+      box.current.style.right = `${Math.max(window.innerWidth - card.right, 8)}px`;
+      box.current.style.top = `${card.bottom + 8}px`;
+      box.current.style.maxHeight = `${Math.max(window.innerHeight - card.bottom - 16, 0)}px`;
     };
     place();
     window.addEventListener("resize", place);

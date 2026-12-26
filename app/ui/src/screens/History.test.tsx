@@ -4,7 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import App from "../App";
 import { BridgeContext } from "../bridge";
 import { sampleHistory, sampleState, withScores } from "../fixtures";
-import { fakeBridge, choose, optionsOf } from "../testing";
+import { fakeBridge, choose, optionsOf, openScreen } from "../testing";
 
 async function openHistory(bridge = fakeBridge(sampleState())) {
   render(
@@ -12,7 +12,7 @@ async function openHistory(bridge = fakeBridge(sampleState())) {
       <App initialTab="selection" />
     </BridgeContext.Provider>,
   );
-  await userEvent.click(screen.getByRole("button", { name: "Historique" }));
+  await openScreen("Historique");
   return bridge;
 }
 
@@ -26,12 +26,14 @@ describe("Historique", () => {
     expect(rows()).toHaveLength(20);
     const first = rows()[0]!;
     expect(first).toHaveTextContent("Victoire");
-    expect(first).toHaveTextContent("Classée solo/duo");
-    expect(first).toHaveTextContent("il y a 2 h");
+    expect(first).toHaveTextContent("Solo/Duo");
+    // L'heure sur la ligne, le jour en titre de groupe.
+    expect(first.querySelector("time")).toHaveTextContent(/^\d{2}:\d{2}$/);
+    expect(first.closest("section")!.querySelector("h2")).toHaveTextContent(/^(Aujourd'hui|Hier) \d+ V · \d+ D$/i);
     expect(first).toHaveTextContent("5,67 KDA");
     expect(first).toHaveTextContent("217 CS");
     // Défaite (2e partie) et partie annulée (7e) : pas de couleur rouge, style atténué.
-    expect(rows()[1]!.closest("li")).toHaveClass("loss");
+    expect(rows()[1]).toHaveClass("loss");
     expect(rows()[6]).toHaveTextContent("Annulée");
   });
 
@@ -178,7 +180,7 @@ describe("Historique", () => {
     expect(screen.queryByLabelText("Riot ID d'un ami")).toBeNull();
     await userEvent.keyboard("{Control>}k{/Control}");
     await userEvent.keyboard("Mira#0042{enter}");
-    await userEvent.click(within(screen.getByRole("navigation", { name: "Navigation" })).getByRole("button", { name: "Historique" }));
+    await openScreen("Historique");
     await screen.findByText("Mira#0042");
     expect(bridge.getHistory).toHaveBeenLastCalledWith("puuid-Mira", 0, null);
   });
@@ -209,7 +211,7 @@ describe("Historique", () => {
     const losses = rows();
     expect(losses.length).toBeGreaterThan(0);
     expect(losses.length).toBeLessThan(all);
-    for (const r of losses) expect(r.closest("li")).toHaveClass("loss");
+    for (const r of losses) expect(r).toHaveClass("loss");
     choose(screen.getByLabelText("Résultat"), "win");
     for (const r of rows()) expect(r).toHaveTextContent("Victoire");
     const options = optionsOf(screen.getByLabelText("Champion"));
@@ -260,7 +262,7 @@ describe("Historique", () => {
     choose(screen.getByLabelText("Champion"), options[1]!);
     await userEvent.keyboard("{Control>}k{/Control}");
     await userEvent.keyboard("Ami#EUW{Enter}");
-    await userEvent.click(within(screen.getByRole("navigation", { name: "Navigation" })).getByRole("button", { name: "Historique" }));
+    await openScreen("Historique");
     await vi.waitFor(() => expect(bridge.getProfile).toHaveBeenCalledWith("Ami", "EUW"));
     await vi.waitFor(() => expect(bridge.getHistory).toHaveBeenCalledWith("puuid-Ami", 0, null));
     await vi.waitFor(() => expect(screen.getByLabelText("Résultat")).toHaveAttribute("data-value", "all"));
@@ -275,11 +277,11 @@ describe("Historique", () => {
       </BridgeContext.Provider>,
     );
     await userEvent.click(await screen.findByRole("button", { name: "ARAM" }));
-    await userEvent.click(screen.getByRole("button", { name: "Historique" }));
+    await openScreen("Historique");
     expect(await screen.findByLabelText("File")).toHaveAttribute("data-value", "aram");
     await vi.waitFor(() => expect(bridge.getHistory).toHaveBeenCalledWith("puuid-me", 0, 450));
     choose(screen.getByLabelText("File"), "flex");
-    await userEvent.click(screen.getByRole("button", { name: "Tableau de bord" }));
+    await openScreen("Accueil");
     expect(await screen.findByRole("button", { name: "Flex" })).toHaveAttribute("aria-pressed", "true");
     expect(localStorage.getItem("hpl.filters")).toBe("flex");
   });

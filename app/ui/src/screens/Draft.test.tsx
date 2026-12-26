@@ -5,7 +5,7 @@ import App from "../App";
 import { BridgeContext } from "../bridge";
 import { sampleCatalog, sampleDraft, sampleSettings, sampleState, sampleTierlist, tierEntry } from "../fixtures";
 import type { AppState } from "../generated/AppState";
-import { fakeBridge, type FakeBridge } from "../testing";
+import { fakeBridge, type FakeBridge, buildTab } from "../testing";
 
 const names = sampleCatalog().championNames;
 const [AHRI, JINX, THRESH, LEE, WUKONG, YASUO, DARIUS] = [103, 222, 412, 64, 62, 157, 122];
@@ -81,13 +81,12 @@ describe("état B : « Ton choix »", () => {
     expect(within(await choice()).getByText(/Aucun champion avec ces filtres/)).toBeInTheDocument();
   });
 
-  it("sans tier list : « — », jamais 50 %", async () => {
+  it("sans tier list : aucun winrate d'équipe, jamais 50 %", async () => {
     start(picking(), (b) => b.getTierlist.mockResolvedValue(sampleTierlist({ entries: [] })));
     const box = await choice();
     expect(await within(box).findByText(/Aucun champion avec ces filtres/)).toBeInTheDocument();
-    const estimate = screen.getByRole("region", { name: "Estimation" });
-    expect(estimate).toHaveTextContent("—");
-    expect(estimate).not.toHaveTextContent("%");
+    expect(screen.getByText(/Il faut 3 champions choisis par équipe/)).toBeInTheDocument();
+    for (const name of ["Ton équipe", "Équipe adverse"]) expect(screen.getByRole("list", { name }).closest("section")).not.toHaveTextContent("%");
   });
 
   it("champion survolé : toujours l'écran de choix, avec son build à portée", async () => {
@@ -97,17 +96,19 @@ describe("état B : « Ton choix »", () => {
     expect(screen.getByRole("button", { name: `Voir le build de ${names[AHRI]}` })).toBeInTheDocument();
   });
 
-  it("une fois le champion verrouillé : les trois colonnes, plus de liste", async () => {
+  it("une fois le champion verrouillé : le build entre les deux équipes, plus de liste", async () => {
     const bridge = start(picking());
     await choice();
     act(() => bridge.emit(sampleState({ draft: sampleDraft() })));
-    expect(await screen.findByRole("region", { name: "Sorts et objets" })).toBeInTheDocument();
+    expect(await screen.findByRole("region", { name: "Champion" })).toBeInTheDocument();
+    expect(screen.getByRole("list", { name: "Ton équipe" })).toBeInTheDocument();
+    expect(screen.getByRole("list", { name: "Équipe adverse" })).toBeInTheDocument();
     expect(screen.queryByRole("region", { name: "Ton choix" })).not.toBeInTheDocument();
   });
 
   it("en ARAM, pas d'écran de choix", async () => {
     start(picking({ queueId: 450 }));
-    expect(await screen.findByRole("region", { name: "Sorts et objets" })).toBeInTheDocument();
+    expect(await screen.findByText("Choisis un champion pour voir les runes et le build.")).toBeInTheDocument();
     expect(screen.queryByRole("region", { name: "Ton choix" })).not.toBeInTheDocument();
   });
 });
@@ -122,6 +123,7 @@ describe("état C : après mon choix", () => {
     const vs = await screen.findByRole("combobox", { name: "Adversaire" });
     await userEvent.click(vs);
     await userEvent.click(screen.getByRole("option", { name: names[DARIUS]! }));
+    await buildTab("Duel");
     expect(bridge.getCounters).toHaveBeenLastCalledWith(DARIUS, "mid", "DIAMOND", null, expect.anything());
     expect(await screen.findByText(new RegExp(`contre ${names[DARIUS]}`))).toBeInTheDocument();
     expect(screen.getByText("Runes et objets : les mêmes quel que soit l'adversaire.")).toBeInTheDocument();
@@ -134,20 +136,22 @@ describe("état C : après mon choix", () => {
 });
 
 describe("état D et E", () => {
-  it("rôle sans build : un seul message à la place du centre et de la droite", async () => {
+  it("rôle sans build : un seul message à la place du build", async () => {
     start(sampleState({ draft: sampleDraft(), stats: null, statsError: "no_data" }));
     expect(await screen.findByRole("heading", { name: "Pas de build pour ce rôle" })).toBeInTheDocument();
     expect(screen.getByText("Pas assez de parties sur ce patch pour ce champion à ce rôle.")).toBeInTheDocument();
-    expect(screen.queryByRole("region", { name: "Sorts et objets" })).not.toBeInTheDocument();
-    expect(screen.getByRole("region", { name: "Champion" })).toBeInTheDocument();
+    for (const name of ["Arbre de runes", "Objets"]) expect(screen.queryByRole("tab", { name })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Importer runes, sorts et objets" })).not.toBeInTheDocument();
+    // Les parties des pros restent à portée, comme avant.
+    expect(screen.getByRole("tab", { name: "Pros" })).toBeInTheDocument();
+    expect(screen.getByRole("group", { name: "Rôle" })).toBeInTheDocument();
   });
 
-  it("sans libellés, le portrait vient du catalogue", async () => {
-    const images = sampleCatalog().championImages;
+  it("sans libellés, le nom et l'illustration viennent du catalogue", async () => {
     start(sampleState({ draft: sampleDraft(), stats: null, labels: null, statsError: "no_data" }));
-    const column = await screen.findByRole("region", { name: "Champion" });
     await screen.findByRole("heading", { name: "Pas de build pour ce rôle" });
-    await vi.waitFor(() => expect(column.querySelector(".sx-pick img")).toHaveAttribute("src", images[AHRI]));
+    expect(await screen.findByRole("heading", { name: names[AHRI]! })).toBeInTheDocument();
+    await vi.waitFor(() => expect(document.querySelector(".scene img")).toHaveAttribute("src", expect.stringContaining("/champion/centered/Ahri_0.jpg")));
   });
 
   it("lancement : « Lancement de la partie » à la place du chrono", async () => {

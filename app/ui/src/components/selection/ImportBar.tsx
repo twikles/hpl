@@ -15,10 +15,12 @@ function LastImportLine({ last }: { last: LastImport }) {
     return () => clearInterval(timer);
   }, []);
   const r = last.result;
+  const whole = complete(last);
   return (
     <div className="last" role="status">
       <span className="sr-only">{t("runes.lastImport", { ago: ago(last.atMs, now) })}</span>
-      <span className="sr-only">{t("runes.importSummary", { runes: mark(r.runes), spells: mark(r.spells), items: mark(r.items) })}</span>
+      {/* Tout est passé : la mention unique suffit. Sinon, ce qui est posé et ce qui manque. */}
+      <span className={whole ? "sr-only" : "import-parts"}>{t("runes.importSummary", { runes: mark(r.runes), spells: mark(r.spells), items: mark(r.items) })}</span>
       {r.runesError && <span className="import-why">{t("runes.why", { reason: r.runesError })}</span>}
       {r.spellsError && <span className="import-why">{t("runes.whySpells", { reason: r.spellsError })}</span>}
       {r.itemsError && <span className="import-why">{t("runes.whyItems", { reason: r.itemsError })}</span>}

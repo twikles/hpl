@@ -5,7 +5,7 @@ import App from "./App";
 import { BridgeContext } from "./bridge";
 import { sampleState, sampleTierlist } from "./fixtures";
 import type { TierListResponse } from "./generated/TierListResponse";
-import { fakeBridge, type FakeBridge, choose } from "./testing";
+import { fakeBridge, type FakeBridge, choose, openScreen, withTierTable } from "./testing";
 
 beforeEach(() => {
   localStorage.clear();
@@ -20,8 +20,10 @@ async function open(bridge: FakeBridge, tab?: RegExp) {
       <App initialTab={tab ? undefined : "champion"} />
     </BridgeContext.Provider>,
   );
-  if (tab) await userEvent.click(await screen.findByRole("button", { name: tab }));
+  if (tab) await openScreen(tab);
 }
+
+withTierTable();
 
 describe("tableaux", () => {
   it("un clic sur une cellule ouvre le champion, une fois ; l'en-tête n'ouvre rien", async () => {

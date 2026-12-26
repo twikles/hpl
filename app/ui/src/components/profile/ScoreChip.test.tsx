@@ -1,8 +1,16 @@
 import { render, screen } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 import { ME_PUUID, sampleCatalog, sampleHistory, withScores } from "../../fixtures";
-import MatchRow from "./MatchRow";
+import { MatchLine } from "../../scene/Matches";
+import type { MatchScores } from "../../generated/MatchScores";
+import type { MatchSummary } from "../../generated/MatchSummary";
 import { scoreOf } from "./score-format";
+
+const line = (match: MatchSummary, scores: MatchScores[]) => (
+  <li>
+    <MatchLine match={match} me={match.participants.find((p) => p.puuid === ME_PUUID)!} scores={scores} lp={[]} catalog={sampleCatalog()} when="" onOpen={() => {}} />
+  </li>
+);
 
 describe("note par partie", () => {
   it("scoreOf : note du joueur, null sinon ou sans notes", () => {
@@ -17,14 +25,14 @@ describe("note par partie", () => {
     const m = h.matches[0]!;
     const { rerender } = render(
       <ul>
-        <MatchRow match={m} puuid={ME_PUUID} catalog={sampleCatalog()} index={0} onOpen={() => {}} scores={h.scores[0]!.players} />
+        {line(m, h.scores)}
       </ul>,
     );
     expect(screen.getByText("Note 60 sur 100")).toBeInTheDocument();
     expect(screen.getByText("MVP")).toBeInTheDocument();
     rerender(
       <ul>
-        <MatchRow match={m} puuid={ME_PUUID} catalog={sampleCatalog()} index={0} onOpen={() => {}} />
+        {line(m, [])}
       </ul>,
     );
     expect(screen.queryByText("MVP")).not.toBeInTheDocument();
@@ -36,7 +44,7 @@ describe("note par partie", () => {
     const players = h.scores[0]!.players.map((p) => (p.puuid === ME_PUUID ? { ...p, badge: "ace" as const } : p));
     render(
       <ul>
-        <MatchRow match={h.matches[0]!} puuid={ME_PUUID} catalog={sampleCatalog()} index={0} onOpen={() => {}} scores={players} />
+        {line(h.matches[0]!, [{ ...h.scores[0]!, players }])}
       </ul>,
     );
     expect(screen.getByText("ACE")).toBeInTheDocument();

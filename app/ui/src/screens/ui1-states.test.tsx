@@ -3,9 +3,9 @@ import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it } from "vitest";
 import App from "../App";
 import { BridgeContext } from "../bridge";
-import MatchRow from "../components/profile/MatchRow";
+import { MatchLine } from "../scene/Matches";
 import { ME_PUUID, sampleHistory, sampleLiveGame, sampleState } from "../fixtures";
-import { fakeBridge, type FakeBridge } from "../testing";
+import { fakeBridge, type FakeBridge, openScreen } from "../testing";
 
 const mk = () => fakeBridge(sampleState({ lcu: "connected", phase: "idle", selection: null, stats: null }));
 const never = () => new Promise<never>(() => {});
@@ -16,9 +16,9 @@ const show = (bridge: FakeBridge) =>
     </BridgeContext.Provider>,
   );
 const nav = async (name: string | RegExp) =>
-  userEvent.click(await within(screen.getByRole("navigation", { name: "Navigation" })).findByRole("button", { name }));
+  openScreen(name);
 /** Le tableau de bord a lu mon profil avant qu'on change d'écran. */
-const profileRead = () => screen.findByRole("list", { name: "Statistiques récentes" });
+const profileRead = () => screen.findByRole("heading", { level: 1, name: /Lavande/ });
 const mine = () => screen.findByRole("list", { name: "Mes champions récents" });
 
 beforeEach(() => localStorage.clear());
@@ -77,7 +77,7 @@ describe("En cours", () => {
   it("objet inconnu d'une partie : un libellé, pas son numéro", () => {
     const match = sampleHistory(0, ME_PUUID).matches[0]!;
     match.participants = match.participants.map((p) => ({ ...p, items: [123456, 0, 0, 0, 0, 0, 0] }));
-    const { container } = render(<MatchRow match={match} puuid={ME_PUUID} catalog={null} index={0} onOpen={() => {}} />);
+    const { container } = render(<MatchLine match={match} me={match.participants.find((p) => p.puuid === ME_PUUID)!} scores={[]} lp={[]} catalog={null} when="" onOpen={() => {}} />);
     expect(container.querySelector('[data-tip="Objet inconnu"]')).not.toBeNull();
     expect(container.innerHTML).not.toContain("#123456");
   });

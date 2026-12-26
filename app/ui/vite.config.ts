@@ -14,6 +14,6 @@ export default defineConfig({
     environment: "jsdom",
     setupFiles: ["./src/test-setup.ts"],
     // La feuille de style est lue par les tests du thème ; les autres restent vides.
-    css: { include: [/theme\.css/, /styles\//] },
+    css: { include: [/theme\.css/, /styles\//, /(overlay|pages|screens)\.css\?raw/] },
   },
 });

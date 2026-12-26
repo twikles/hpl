@@ -4,10 +4,10 @@ import { BridgeContext } from "./bridge";
 import ChampionPicker from "./components/matchups/ChampionPicker";
 import { deltaPoints } from "./components/home/format";
 import LpChart from "./components/profile/LpChart";
-import MatchRow from "./components/profile/MatchRow";
+import { MatchLine } from "./scene/Matches";
+import Figures from "./scene/Figures";
 import MatchDetail from "./components/match/MatchDetail";
 import ProfileHistory from "./components/profile/ProfileHistory";
-import TileGrid from "./components/profile/Tiles";
 import DuoTab from "./components/tierlist/DuoTab";
 import { ME_PUUID, sampleCatalog, sampleDuo, sampleHistory, sampleLp, sampleState, withScores } from "./fixtures";
 import { fakeBridge } from "./testing";
@@ -62,13 +62,13 @@ describe("partie annulée", () => {
     const m = { ...h.matches[0]!, durationS: 200, remake: true };
     const { container } = render(
       <ul>
-        <MatchRow match={m} puuid={ME_PUUID} catalog={sampleCatalog()} index={0} onOpen={() => {}} scores={h.scores[0]!.players} />
+        <li><MatchLine match={m} me={m.participants.find((p) => p.puuid === ME_PUUID)!} scores={h.scores} lp={[]} catalog={sampleCatalog()} when="" onOpen={() => {}} /></li>
       </ul>,
     );
-    expect(container.querySelector(".match")).toHaveClass("remake");
+    expect(container.querySelector(".match-sum")).toHaveClass("remake");
     expect(screen.queryByText(/Note \d+ sur 100/)).toBeNull();
     expect(screen.queryByText("MVP")).toBeNull();
-    expect(container.querySelector(".m-cs")!.textContent).toMatch(/^\d+ CS$/);
+    expect(container.querySelector<HTMLElement>(".mt-kda")!.dataset.tip).toMatch(/ · \d+ CS$/);
   });
 });
 
@@ -114,13 +114,11 @@ describe("courbe de LP à la largeur réelle", () => {
   });
 });
 
-describe("tuiles : un écart qui s'écrit zéro n'a pas de signe", () => {
+describe("mesures : un écart qui s'écrit zéro n'est pas annoncé", () => {
   it.each(["csMin", "visionMin", "kda", "goldMin"] as const)("%s", (id) => {
     for (const delta of [-0.001, 0.001]) {
-      const { container, unmount } = render(<TileGrid tiles={[{ id, value: 1, delta, priorCount: 20, series: [1, 1, 1] }]} />);
-      const shown = [...container.querySelectorAll(".dtile-delta")].map((e) => e.firstChild!.textContent);
-      expect(shown).toHaveLength(1);
-      expect(shown[0]).toMatch(/^0([.,]0+)?$/);
+      const { container, unmount } = render(<Figures ids={[id]} tiles={[{ id, value: 1, delta, priorCount: 20, series: [1, 1, 1] }]} />);
+      expect(container.querySelector("dd")!.textContent).toMatch(/^1([.,]0+)?$/);
       unmount();
     }
   });
@@ -138,8 +136,8 @@ describe("partie annulée, liste du profil et détail", () => {
     const { container } = render(
       <ProfileHistory matches={[match]} loaded={1} scores={badged} puuid={ME_PUUID} catalog={sampleCatalog()} points={null} lpGames={undefined} loading={false} error="" hasMore={false} onMore={() => {}} onRetry={() => {}} onOpen={() => {}} />,
     );
-    expect(container.querySelector(".pmatch-cs")!.textContent).toMatch(/^\d+ CS$/);
-    expect(container.querySelector(".pmatch-score")!.textContent).toBe("");
+    expect(container.querySelector<HTMLElement>(".mt-kda")!.dataset.tip).toMatch(/ · \d+ CS$/);
+    expect(container.querySelector(".mt-score")!.textContent).toBe("");
   });
 
   it("détail : ni CS par minute ni note", () => {

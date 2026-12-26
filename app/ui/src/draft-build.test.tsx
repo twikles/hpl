@@ -7,7 +7,7 @@ import { BridgeContext } from "./bridge";
 import { sampleCatalog, sampleDetails, sampleDraft, sampleProBuilds, sampleSettings, sampleState, sampleStats, sampleTierlist, tierEntry } from "./fixtures";
 import type { AppState } from "./generated/AppState";
 import Settings from "./screens/Settings";
-import { fakeBridge, type FakeBridge } from "./testing";
+import { fakeBridge, type FakeBridge, buildTab } from "./testing";
 import css from "./theme-source";
 
 const catalog = sampleCatalog();
@@ -55,12 +55,19 @@ describe("longue liste", () => {
   });
 });
 
+/** Une liste de builds n'a de sens qu'à partir de deux. */
+const two = () => {
+  const stats = sampleStats();
+  const one = { runes: stats.runes.value, core: stats.coreItems.value, games: 400, winRate: 0.53 };
+  return { ...stats, builds: [one, { ...one, core: [...one.core].reverse() }] };
+};
+
 describe("écran Build", () => {
-  it("la colonne gauche va droit aux builds, sans rangée de chiffres", async () => {
-    show(built());
+  it("le panneau va droit aux builds, sans rangée de chiffres ; l'état du champion n'est que lu", async () => {
+    show(built({ stats: two() }));
     await screen.findByRole("list", { name: "Builds" });
     expect(document.querySelector(".sx-figures")).toBeNull();
-    expect(document.querySelector(".sx-who")).toHaveClass("sr-only");
+    expect(screen.getByText("rôle assigné : Mid").closest("p")).toHaveClass("sr-only");
   });
 
   it("dit contre qui le build est calculé, et ne prétend plus le contraire", async () => {
@@ -69,11 +76,13 @@ describe("écran Build", () => {
     expect(screen.queryByText(/les mêmes quel que soit l'adversaire/)).toBeNull();
   });
 
-  it("l'en-tête des runes ne porte que le titre, la marque et, s'il reste à faire, l'import", async () => {
+  it("l'import est dans l'en-tête du panneau, une fois, quel que soit l'onglet", async () => {
     show(built({ lastImport: null }));
-    await screen.findByText("Fragments");
+    await screen.findByRole("tablist", { name: "Détails du build" });
+    expect(document.querySelectorAll(".bp > header button.import")).toHaveLength(1);
+    await buildTab("Arbre de runes");
     expect(document.querySelector(".sx-runes-head h3")).toHaveTextContent(/^Runes$/);
-    expect(document.querySelector(".sx-runes-head button.import")).not.toBeNull();
+    expect(document.querySelector(".sx-runes-head button.import")).toBeNull();
     expect(screen.queryByRole("checkbox", { name: "Import auto au verrouillage" })).toBeNull();
     expect(document.querySelector(".sx-runes-head small")).toHaveClass("sr-only");
   });
@@ -81,6 +90,7 @@ describe("écran Build", () => {
   it("rien qui ne soit sur la maquette : ni contres visibles, ni filtre des pros, ni « build contre » écrit", async () => {
     show(built({ stats: { ...sampleStats(), versus: { championId: 238, games: 412 } } }), (b) => b.getProBuilds.mockResolvedValue(sampleProBuilds()));
     expect(await screen.findByText("Build contre Zed, 412 parties")).toHaveClass("sr-only");
+    await buildTab("Pros");
     await screen.findByRole("list", { name: /pros/i });
     expect(screen.queryByRole("button", { name: "EUW" })).toBeNull();
   });
@@ -89,6 +99,7 @@ describe("écran Build", () => {
     const data = sampleProBuilds();
     data.games = data.games.map((g, i) => ({ ...g, probable: i === 0 }));
     show(built(), (b) => b.getProBuilds.mockResolvedValue(data));
+    await buildTab("Pros");
     const list = await screen.findByRole("list", { name: /pros/i });
     const flags = list.querySelectorAll(".pro-flag");
     expect(flags).toHaveLength(1);
@@ -97,9 +108,9 @@ describe("écran Build", () => {
   });
 
   it("parts entières, et ni bottes ni minutes", async () => {
-    show(built());
+    show(built({ stats: two() }));
     const builds = await screen.findByRole("list", { name: "Builds" });
-    expect(builds.querySelector(".sx-pill")!.textContent).toMatch(/^\d+\s?%$/);
+    expect(builds.querySelector("button > b")!.textContent).toMatch(/^\d+\s?%$/);
     expect(screen.queryByText("Bottes")).toBeNull();
     expect(screen.queryByText(/\d+ min/)).toBeNull();
   });
@@ -120,6 +131,7 @@ describe("écran Build", () => {
 
   it("les fragments en grille de trois rangées, le choisi nommé", async () => {
     show(built());
+    await buildTab("Arbre de runes");
     await screen.findByText("Fragments");
     const rows = [...document.querySelectorAll(".sx-shard-row")];
     expect(rows.map((r) => r.querySelectorAll(":scope > span").length)).toEqual([3, 3, 3]);
@@ -130,6 +142,7 @@ describe("écran Build", () => {
     const rated = (value: number, games: number) => ({ value, games, wins: games / 2, winRate: 0.5 });
     const itemSlots = [[1, 2, 3, 4, 5, 6].map((n) => rated(3000 + n, 100 - n))];
     show(built(), (b) => b.getChampionDetails.mockResolvedValue(sampleDetails({ itemSlots })));
+    await buildTab("Objets");
     const done = await screen.findByRole("list", { name: "Objets complétés" });
     expect(within(done).getAllByRole("listitem")).toHaveLength(3);
     expect(within(screen.getByRole("list", { name: "Situationnels" })).getAllByRole("listitem")).toHaveLength(3);
@@ -139,6 +152,7 @@ describe("écran Build", () => {
     const rated = (value: number, games: number) => ({ value, games, winRate: 0.5 });
     const details = sampleDetails({ games: 100, itemSlots: [[rated(3001, 10)]], completedItems: [rated(3001, 40), rated(3002, 25)] });
     show(built(), (b) => b.getChampionDetails.mockResolvedValue(details));
+    await buildTab("Objets");
     const done = await screen.findByRole("list", { name: "Objets complétés" });
     expect(within(done).getAllByRole("listitem").map((li) => li.querySelector("small")?.textContent)).toEqual([expect.stringMatching(/^40\s%$/), expect.stringMatching(/^25\s%$/)]);
   });
@@ -161,12 +175,12 @@ describe("Réglages : pool de tous les rôles", () => {
 });
 
 describe("fond de l'écran Build", () => {
-  it("l'illustration du champion est derrière le contenu central, plus derrière toute la fenêtre", async () => {
+  it("l'illustration du champion est derrière toute la fenêtre, une seule fois", async () => {
     show(built());
-    await screen.findByRole("list", { name: "Builds" });
-    const images = document.querySelectorAll(".backdrop img");
+    await screen.findByRole("tab", { name: "L'essentiel" });
+    const images = document.querySelectorAll(".scene img");
     expect(images).toHaveLength(1);
-    expect(images[0]!.closest(".sx-main")).not.toBeNull();
-    expect(images[0]).toHaveAttribute("src", expect.stringContaining("/champion/splash/"));
+    expect(images[0]!.closest("[aria-hidden]")).not.toBeNull();
+    expect(images[0]).toHaveAttribute("src", expect.stringContaining("/champion/centered/"));
   });
 });

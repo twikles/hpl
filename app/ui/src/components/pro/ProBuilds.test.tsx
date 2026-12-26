@@ -4,7 +4,7 @@ import { afterEach, describe, expect, it } from "vitest";
 import App from "../../App";
 import { BridgeContext } from "../../bridge";
 import { sampleCatalog, sampleProBuilds, sampleState } from "../../fixtures";
-import { fakeBridge, type FakeBridge } from "../../testing";
+import { fakeBridge, type FakeBridge, withTierTable, buildTab, openScreen } from "../../testing";
 import ProBuilds from "./ProBuilds";
 
 afterEach(cleanup);
@@ -21,6 +21,8 @@ function show(prepare?: (b: FakeBridge) => void, compact = false) {
   return { bridge, view };
 }
 const rows = () => within(screen.getByRole("list", { name: "Parties de pros" })).getAllByRole("listitem");
+
+withTierTable();
 
 describe("Pro builds", () => {
   it("liste les parties : joueur, résultat en lettre et en toutes lettres, compte probable signalé", async () => {
@@ -203,10 +205,11 @@ describe("Pro builds à l'écran", () => {
       </BridgeContext.Provider>,
     );
 
-  it("sélection : bloc dans la colonne des builds, pour le champion et la voie", async () => {
+  it("sélection : onglet Pros du build, pour le champion et la voie", async () => {
     const bridge = fakeBridge(sampleState());
     bridge.getProBuilds.mockResolvedValue(sampleProBuilds());
     app(bridge, "selection");
+    await buildTab("Pros");
     const column = await screen.findByRole("region", { name: "Champion" });
     await waitFor(() => expect(within(column).getByText("Exemple Un")).toBeTruthy());
     expect(bridge.getProBuilds).toHaveBeenCalledWith(103, "mid", null);
@@ -216,7 +219,7 @@ describe("Pro builds à l'écran", () => {
     const bridge = fakeBridge(sampleState({ lcu: "connected", phase: "idle", selection: null, stats: null }));
     bridge.getProBuilds.mockResolvedValue(sampleProBuilds());
     app(bridge);
-    await userEvent.click(await screen.findByRole("button", { name: /Tier list/ }));
+    await openScreen(/Tier list/);
     await screen.findByRole("table");
     await userEvent.click((await screen.findAllByRole("button", { name: "Ouvrir la page de Ahri" }))[0]!);
     const filter = await screen.findByRole("group", { name: "Contenu" });

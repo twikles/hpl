@@ -54,7 +54,8 @@ export function sideTotals(m: MatchSummary, teamId: number) {
   };
 }
 
-const share = (part: number, whole: number) => (whole > 0 ? part / whole : null);
+/** Part d'un tout ; `null` sans total, ou si la part le dépasse (données incohérentes). */
+const share = (part: number, whole: number) => (whole > 0 && part <= whole ? part / whole : null);
 
 /** (éliminations + assistances) / éliminations de l'équipe ; `null` si l'équipe n'en a aucune. */
 export const killParticipation = (p: MatchParticipant, m: MatchSummary): number | null =>

@@ -5,7 +5,7 @@ import App from "../App";
 import { BridgeContext } from "../bridge";
 import { sampleCollection, sampleState } from "../fixtures";
 import type { CollectionView } from "../generated/CollectionView";
-import { fakeBridge, type FakeBridge, choose, optionsOf } from "../testing";
+import { fakeBridge, type FakeBridge, choose, optionsOf, openScreen } from "../testing";
 
 const idle = (lcu: "connected" | "disconnected" = "connected") =>
   sampleState({ lcu, phase: "idle", selection: null, stats: null, labels: null });
@@ -17,7 +17,7 @@ async function open(bridge: FakeBridge = mk()) {
       <App />
     </BridgeContext.Provider>,
   );
-  await userEvent.click(await screen.findByRole("button", { name: "Collection" }));
+  await openScreen("Collection");
 }
 const ready = async (bridge?: FakeBridge) => {
   await open(bridge);

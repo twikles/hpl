@@ -10,7 +10,6 @@ import { rankLabel } from "../../profile-format";
 import { HistoryProvider } from "../profile/history-source";
 import ProfileSkeleton from "../profile/ProfileSkeleton";
 import Dashboard from "./dash/Dashboard";
-import DashTop from "./dash/DashTop";
 
 interface Props {
   player: PlayerView;
@@ -86,9 +85,9 @@ function Offline({ player, active }: { player: PlayerView; active: ActiveAccount
 export default function MeSection({ player, active, catalog, meta, onSettings, onNavigate, onSearch, onMatch }: Props) {
   const state = (card: ReactNode) => (
     <>
-      <DashTop />
-      <div className="dash-state">{card}</div>
-      <div className="dash-r3 short">{meta}</div>
+      <h1 className="sr-only">{t("tab.home")}</h1>
+      <div className="hm-state">{card}</div>
+      <div className="hm-state-foot">{meta}</div>
     </>
   );
   if (active.riotId === null || player.status === "no_id") return state(<NoAccount onSettings={onSettings} />);

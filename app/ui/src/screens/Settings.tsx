@@ -1,4 +1,3 @@
-import type { Theme } from "../theme-choice";
 import Legal from "../components/Legal";
 import type { ServerAlert } from "../generated/ServerAlert";
 import type { SettingsPage } from "../settings-pages";
@@ -129,11 +128,9 @@ interface Props {
   settingsTarget?: { page: SettingsPage } | null;
   /** Page ouverte : retenue pour la retrouver si l'écran est remonté. */
   onSettingsPage?(page: SettingsPage): void;
-  theme?: Theme;
-  onTheme?(theme: Theme): void;
 }
 
-export default function Settings({ state, catalog = null, settingsTarget = null, onSettingsPage, theme = "dark", onTheme }: Props) {
+export default function Settings({ state, catalog = null, settingsTarget = null, onSettingsPage }: Props) {
   const bridge = useBridge();
   const [saved, setSaved] = useState<SettingsT | null>(null);
   // Référence à jour entre deux rendus : deux bascules rapides s'additionnent.
@@ -444,25 +441,6 @@ export default function Settings({ state, catalog = null, settingsTarget = null,
       toggle("launchAtStartup", "startup", t("settings.startup"), t("settings.startupHelp")),
       toggle("closeToTray", "close-to-tray", t("settings.closeToTray"), t("settings.closeToTrayHelp")),
       toggle("notifications", "notifications", t("notify.setting"), t("settings.notificationsHelp")),
-      {
-        key: "theme",
-        advanced: true,
-        label: t("settings.theme"),
-        help: t("settings.themeHelp"),
-        htmlFor: "theme",
-        control: (
-          <Select
-            id="theme"
-            label={t("settings.theme")}
-            value={theme}
-            onChange={(v) => onTheme?.(v === "light" ? "light" : "dark")}
-            options={[
-              { value: "dark", label: t("settings.themeDark") },
-              { value: "light", label: t("settings.themeLight") },
-            ]}
-          />
-        ),
-      },
       {
         key: "language",
         label: t("settings.language"),

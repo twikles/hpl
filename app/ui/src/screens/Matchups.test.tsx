@@ -5,7 +5,7 @@ import App from "../App";
 import { BridgeContext } from "../bridge";
 import { sampleCatalog, sampleState, sampleTierlist } from "../fixtures";
 import type { MatchupsResponse } from "../generated/MatchupsResponse";
-import { fakeBridge, type FakeBridge } from "../testing";
+import { fakeBridge, type FakeBridge, openScreen } from "../testing";
 
 const response = (over: Partial<MatchupsResponse> = {}): MatchupsResponse => ({
   championId: 103,
@@ -39,7 +39,7 @@ async function open(bridge: FakeBridge = mk()) {
       <App />
     </BridgeContext.Provider>,
   );
-  await userEvent.click(await screen.findByRole("button", { name: "Matchups" }));
+  await openScreen("Matchups");
   return bridge;
 }
 

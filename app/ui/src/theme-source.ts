@@ -1,6 +1,5 @@
 // Toutes les feuilles de l'application, dans leur ordre de chargement (main-styles.ts).
-// Le thème clair et les tests lisent cette source : une feuille absente d'ici garde
-// ses couleurs sombres.
+// Lue par les tests des styles.
 import theme from "./theme.css?raw";
 import controls from "./styles/controls.css?raw";
 import shell from "./styles/shell.css?raw";

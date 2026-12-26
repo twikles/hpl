@@ -26,6 +26,11 @@ async function open(tab: Tab) {
 function breakImages() {
   expect(remote().length).toBeGreaterThan(0);
   remote().forEach((img) => fireEvent.error(img));
+  // L'illustration de fond est retentée une fois, sans lecture de sa couleur.
+  remote().forEach((img) => {
+    expect(img.closest(".scene")).not.toBeNull();
+    fireEvent.error(img);
+  });
 }
 
 describe("images en panne", () => {

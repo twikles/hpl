@@ -55,7 +55,7 @@ export function gamesOf(matches: readonly MatchSummary[], puuid: string, scores?
   return out;
 }
 
-/** Valeur d'une partie ; `null` quand le dénominateur manque (équipe sans kill, sans dégâts). */
+/** Valeur d'une partie ; `null` quand le dénominateur manque (équipe sans kill, sans dégâts) ou que la part dépasse 100 %. */
 export function perGame(id: MetricId, g: Game): number | null {
   switch (id) {
     case "score":
@@ -63,13 +63,13 @@ export function perGame(id: MetricId, g: Game): number | null {
     case "kda":
       return (g.kills + g.assists) / Math.max(1, g.deaths);
     case "kp":
-      return g.teamKills > 0 ? (g.kills + g.assists) / g.teamKills : null;
+      return g.teamKills > 0 && g.kills + g.assists <= g.teamKills ? (g.kills + g.assists) / g.teamKills : null;
     case "csMin":
       return (g.cs * 60) / g.durationS;
     case "dmgMin":
       return (g.damage * 60) / g.durationS;
     case "dmgShare":
-      return g.teamDamage > 0 ? g.damage / g.teamDamage : null;
+      return g.teamDamage > 0 && g.damage <= g.teamDamage ? g.damage / g.teamDamage : null;
     case "goldMin":
       return (g.gold * 60) / g.durationS;
     case "visionMin":

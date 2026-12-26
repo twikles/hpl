@@ -1,23 +1,20 @@
-import Info from "../../page/Info";
 import { tip } from "../../../ui/Tips";
-import type { CSSProperties } from "react";
 import { useMemo, useState, type ReactNode } from "react";
 import { useAccounts, useActiveAccount } from "../../../account";
 import { useBridge } from "../../../bridge";
 import { QUEUE_IDS, QUEUE_KEYS, useFilters, type QueueKey } from "../../../filters";
-import { ROLE_LABEL } from "../../../format";
+import { count, pct, ROLE_LABEL } from "../../../format";
 import { useFadeOnChange } from "../../../motion";
 import type { Catalog } from "../../../generated/Catalog";
 import type { PlayerProfile } from "../../../generated/PlayerProfile";
 import type { RiotId } from "../../../generated/RiotId";
 import type { LinkedAccount } from "../../../generated/LinkedAccount";
 import type { Role } from "../../../generated/Role";
-import { t, type TKey } from "../../../i18n";
-import { championName, profileIconUrl } from "../../../profile-format";
+import { dateFormat, numberFormat, plural, t, type TKey } from "../../../i18n";
+import { championImage, championName, entryGames, queueName, rankLabel, tierKey, winRate } from "../../../profile-format";
 import GameIcon from "../../GameIcon";
 import type { OpenMatch } from "../../match/match-data";
 import { bestMoments, championResults, recentMatches, roleResults, strongPoint } from "../../profile/dashboard-format";
-import TileGrid from "../../profile/Tiles";
 import { buildTiles, gamesOf, MIN_GAMES, WINDOW } from "../../profile/tiles-format";
 import { useLp } from "../../profile/useLp";
 import { useRecentWindow } from "../../profile/useRecentWindow";
@@ -27,13 +24,16 @@ import RoleIcon from "../../tierlist/RoleIcon";
 import Art from "./Art";
 import { inSeason, regionLabel, seasonYear, centeredOf } from "./dash-data";
 import { championsLine, recentSource, seasonChampions, seasonReason, seasonRoles, seasonSource, usableSeason } from "./dash-season";
-import { SideSkeleton, TilesSkeleton } from "./DashSkeleton";
-import DashMoments from "./DashMoments";
-import DashSpotlight from "./DashSpotlight";
-import { DashChampions, DashLanes, DashMatches, DashRank } from "./DashSide";
-import { StrongTile } from "./DashTiles";
+import Figures from "../../../scene/Figures";
+import Reel from "../../../scene/Reel";
+import { useScene } from "../../../scene/store";
+import { TierGem } from "../../profile/RankCard";
+import Icon from "../../Icon";
+import type { MatchSummary } from "../../../generated/MatchSummary";
+import type { MetricId } from "../../profile/tiles-format";
+import { useFriendsWatch } from "../useFriendsWatch";
+import { liveSlide } from "./live-slot";
 import { useClientMastery } from "./useMastery";
-import DashTop from "./DashTop";
 
 export const QUEUE_LABEL: Record<QueueKey, TKey> = {
   all: "dash.queue.all",
@@ -59,15 +59,65 @@ interface Props {
   onMatch(match: OpenMatch): void;
 }
 
-/** Rangées de la colonne de droite : les parties n'occupent que leur part, le vide passe en bas. */
-function rightRows(games: number): CSSProperties {
-  const mine = (420 * Math.max(1, games)) / 6;
-  const rows = [105.5, 19, mine, 208.5, 79.5, 420 - mine].map((n) => `minmax(0, ${n}fr)`).join(" ");
-  return { "--rows": rows } as CSSProperties;
+const FIRST: readonly MetricId[] = ["kda", "score", "kp", "csMin"];
+const REST: readonly MetricId[] = ["dmgMin", "dmgShare", "goldMin", "visionMin"];
+const AXIS: Record<string, TKey> = {
+  combat: "dash.axis.combat",
+  survival: "dash.axis.survival",
+  vision: "dash.axis.vision",
+  objectives: "dash.axis.objectives",
+  farm: "dash.axis.farm",
+};
+const KIND: Record<string, TKey> = {
+  penta: "dash.moment.penta",
+  quadra: "dash.moment.quadra",
+  triple: "dash.moment.triple",
+  firstBlood: "dash.moment.firstBlood",
+};
+const one = numberFormat({ minimumFractionDigits: 1, maximumFractionDigits: 1 });
+const day = dateFormat({ day: "numeric", month: "long" });
+/** Cadres de la pellicule. */
+const FRAMES = 8;
+
+/** Mes amis en partie : le reste du temps, rien n'occupe l'écran. */
+function LiveFriends({ catalog, onSearch, onNavigate }: Pick<Props, "catalog" | "onSearch" | "onNavigate">) {
+  const { playing } = useFriendsWatch();
+  const live = playing.flatMap(({ friend, game }) => liveSlide(game, friend.puuid, friend.riotId) ?? []);
+  return (
+    <>
+      <p className="sr-only" aria-live="polite">
+        {live.length > 0 ? t("friends.playingNames", { names: playing.map((p) => p.friend.riotId.gameName).join(", ") }) : ""}
+      </p>
+      {live.length > 0 && (
+        <ul className="hm-live">
+          {live.slice(0, 3).map((s) => (
+            <li key={s.key}>
+              <button
+                type="button"
+                aria-label={t("friends.watchFor", { name: `${s.friend!.gameName}#${s.friend!.tagLine}` })}
+                onClick={() => {
+                  onSearch(s.friend!);
+                  onNavigate("live");
+                }}
+              >
+                <GameIcon src={championImage(catalog, s.lead.championId, "")} fallback={null} />
+                <span>
+                  <strong>{s.lead.name}</strong>
+                  <small>
+                    {t("dash.spot.live")} · {championName(catalog, s.lead.championId, "")}
+                  </small>
+                </span>
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
+    </>
+  );
 }
 
 /** Tableau de bord : l'historique déjà demandé, le profil, la méta, et la saison importée pour les champions et les rôles. */
-export default function Dashboard({ profile, catalog, source, meta, onNavigate, onSearch, onMatch }: Props) {
+export default function Dashboard({ profile, catalog, source: from, meta, onNavigate, onSearch, onMatch }: Props) {
   const { queue, setQueue } = useFilters();
   const [role, setRole] = useState<Role | null>(null);
   // La saison par défaut dès qu'elle est utilisable.
@@ -78,6 +128,7 @@ export default function Dashboard({ profile, catalog, source, meta, onNavigate, 
   const account = useActiveAccount().account;
   const puuid = profile.puuid;
   const ready = history.status === "ready" ? history : null;
+  const failed = history.status === "failed";
 
   const season = useSeasonStats(puuid, QUEUE_IDS[queue]);
   const seasonStart = season.stats?.import.seasonStart;
@@ -118,137 +169,228 @@ export default function Dashboard({ profile, catalog, source, meta, onNavigate, 
   const year = seasonYear(season.stats?.import.seasonStart);
   // Période, file ou poste changés : les chiffres reviennent en fondu, les images restent.
   const filtered = `${queue}:${role}:${!!shown}`;
-  const tilesFade = useFadeOnChange<HTMLElement>(filtered, ".dtiles");
-  const sideFade = useFadeOnChange<HTMLDivElement>(filtered);
+  const figuresFade = useFadeOnChange<HTMLElement>(filtered, ".figures");
+  const seasonFade = useFadeOnChange<HTMLElement>(filtered, ".hm-cols");
+
+  // La scène montre mon champion principal, ou celui de la partie survolée.
+  const [peek, setPeek] = useState<MatchSummary | null>(null);
+  const peeked = peek?.participants.find((p) => p.puuid === puuid);
+  const star = peeked ?? main;
+  useScene(star ? centeredOf(catalog, star.championId, championName(null, star.championId, star.championName)) : null, "wide", peeked ? 140 : 0);
+
+  const flex = queue === "flex";
+  const entry = flex ? profile.flex : profile.solo;
+  const queueLabel = t(flex ? "profile.flex" : "profile.solo");
+  const games = entry ? entryGames(entry) : 0;
+  const all = [...champions.top, ...champions.rest];
+  const lanes = shown ? seasonRoles(shown) : data.roles;
+  const lanesTotal = Math.max(1, ...lanes.map((r) => r.games));
+  // Les chiffres du haut portent toujours sur les dernières parties, combien, et sur combien de lues.
+  const recent = recentSource(data.count, data.scanned);
+  const source = championsLine(season, fullChampions, queue, recent);
+  const masteryOf = (id: number, name: string) => {
+    const m = mastery?.get(id);
+    return m ? `${name} · ${t("dash.mastery", { level: m.level, points: count(m.points) })}` : name;
+  };
+
   return (
     <>
-      <DashTop>
-        <div className="dpills" role="group" aria-label={t("history.filter.queue")}>
-          {QUEUE_KEYS.map((q) => (
-            <button key={q} type="button" aria-pressed={queue === q} onClick={() => setQueue(q)}>
-              {t(QUEUE_LABEL[q])}
+      <section className="hm-stage" ref={figuresFade} aria-label={t("profile.player")}>
+        <LiveFriends catalog={catalog} onSearch={onSearch} onNavigate={onNavigate} />
+        <div className="hm-who">
+          <h1>
+            <button
+              type="button"
+              aria-label={t("nav.openProfile", { name: `${profile.gameName}#${profile.tagLine}` })}
+              onClick={() => {
+                onSearch({ gameName: profile.gameName, tagLine: profile.tagLine });
+                onNavigate("profile");
+              }}
+            >
+              {profile.gameName}
             </button>
-          ))}
+          </h1>
+          <p className="hm-tag">
+            #{profile.tagLine}
+            {region && region !== profile.tagLine && ` · ${region}`} · {t("scene.level", { n: profile.summonerLevel })}
+            <span className="sr-only">{source && t("profile.level", { level: profile.summonerLevel, source: from })}</span>
+          </p>
+          <section className={`hm-rank ${entry ? `tier-${tierKey(entry.tier)}` : "unranked"}`} aria-label={entry ? queueLabel : t("rank.unrankedAria", { label: queueLabel })}>
+            <TierGem tier={entry?.tier ?? null} />
+            <p>
+              <strong>
+                {entry ? rankLabel(entry.tier, entry.division) : t("rank.unranked")}
+                {entry && <b>{entry.lp} LP</b>}
+              </strong>
+              <small>
+                {queueLabel} ·{" "}
+                {entry ? `${t("rank.wins", { n: entry.wins })} ${t("rank.losses", { n: entry.losses })} · ${pct(winRate(entry.wins, games))}` : t("rank.noPlacement")}
+              </small>
+            </p>
+          </section>
+          {history.status === "failed" ? (
+            <div className="hm-note">
+              <p role="alert">{t("tiles.error")}</p>
+              <button type="button" className="kb" onClick={history.reload}>
+                {t("common.retry")}
+              </button>
+            </div>
+          ) : !ready ? (
+            <span className="skel hm-skel" aria-hidden="true" />
+          ) : data.tiles.length === 0 ? (
+            <p className="hm-note" role="status">
+              {t("tiles.notEnough", { n: MIN_GAMES })}
+            </p>
+          ) : (
+            <Figures tiles={data.tiles} ids={FIRST} />
+          )}
         </div>
-        <span className="dsource">
-          <span role="group" aria-label={t("dash.source.label")}>
+
+        <div className="hm-reel">
+          <header>
+            <h2 {...tip(ready ? recent : undefined)}>
+              {t("home.me.lastGames")}
+              {ready && <span className="sr-only"> : {recent}</span>}
+            </h2>
+            <div className="pills" role="group" aria-label={t("history.filter.queue")}>
+              {QUEUE_KEYS.map((q) => (
+                <button key={q} type="button" aria-pressed={queue === q} onClick={() => setQueue(q)}>
+                  {t(QUEUE_LABEL[q])}
+                </button>
+              ))}
+            </div>
+            <div className="pills icons" role="group" aria-label={t("dash.role")}>
+              {ROLES.map((r) => {
+                const label = r ? ROLE_LABEL[r] : t("dash.role.all");
+                return (
+                  <button key={r ?? "all"} type="button" aria-pressed={role === r} aria-label={label} {...tip(label)} onClick={() => setRole(r)}>
+                    <RoleIcon role={r} />
+                  </button>
+                );
+              })}
+            </div>
+            <button type="button" className="kb quiet" onClick={() => onNavigate("history")}>
+              {t("scene.all")}
+              <Icon name="chevronRight" size={13} />
+            </button>
+          </header>
+          {failed ? (
+            <p className="hm-note">{t("scene.noMatches")}</p>
+          ) : !ready ? (
+            <span className="skel hm-reel-skel" aria-hidden="true" />
+          ) : data.matches.length === 0 ? (
+            <p className="hm-note">{t("history.empty")}</p>
+          ) : (
+            <Reel
+              matches={data.matches.slice(0, FRAMES)}
+              puuid={puuid}
+              scores={ready.scores}
+              lp={lp && "points" in lp ? lp.points : []}
+              lpGames={lp && "points" in lp ? lp.games : undefined}
+              catalog={catalog}
+              onPeek={setPeek}
+              onOpen={(m) => onMatch({ match: m, puuid, scores: ready.scores.find((x) => x.matchId === m.matchId)?.players })}
+            />
+          )}
+        </div>
+      </section>
+
+      <section className="hm-season" ref={seasonFade} aria-labelledby="hm-season">
+        <header>
+          <h2 id="hm-season">{shown && year !== null ? t("dash.season", { year }) : t("scene.yourChampions")}</h2>
+          <div className="pills" role="group" aria-label={t("dash.source.label")}>
+            <button type="button" aria-pressed={!!shown} disabled={!full} aria-describedby={reason ? "hm-why" : undefined} onClick={() => setWantSeason(true)}>
+              {t("dash.source.seasonOption")}
+            </button>
             <button type="button" aria-pressed={!shown} onClick={() => setWantSeason(false)}>
               {t("dash.source.recent")}
             </button>
-            <button type="button" aria-pressed={!!shown} disabled={!full} aria-describedby={reason ? "dsource-why" : undefined} onClick={() => setWantSeason(true)}>
-              {t("dash.source.seasonOption")}
-            </button>
-          </span>
-          {reason && <small id="dsource-why">{reason}</small>}
-        </span>
-        <span className="dash-count" role="status">
-          {!ready ? t("tiles.loading") : fullChampions ? seasonSource(fullChampions, queue) : recentSource(data.count, data.scanned)}
-        </span>
-        {year !== null && <span className="dash-season">{t("dash.season", { year })}</span>}
-      </DashTop>
-      <div className="dash-grid">
-        <div className="dash-left">
-          <section ref={tilesFade} className="dbox dhero" aria-label={t("profile.player")}>
-            {main && <Art className="dbox-art" src={centeredOf(catalog, main.championId, championName(null, main.championId, main.championName))} />}
-            <div className="dhero-id">
-              <span className="dhero-av">
-                {region && <span className="dhero-region">{region}</span>}
-                <GameIcon src={profileIconUrl(catalog, profile.profileIconId)} fallback={<span className="dnoimg">{profile.gameName.slice(0, 1)}</span>} />
-                <span className="dhero-level" {...tip(t("profile.levelTitle"))}>
-                  {profile.summonerLevel}
-                </span>
-              </span>
-              <h2>
-                {profile.gameName}
-                <span>#{profile.tagLine}</span>
-              </h2>
-              <span className="sr-only">{t("profile.level", { level: profile.summonerLevel, source })}</span>
-            </div>
-            <div className="droles">
-              <div role="group" aria-label={t("dash.role")}>
-                {ROLES.map((r) => {
-                  const label = r ? ROLE_LABEL[r] : t("dash.role.all");
+          </div>
+          <small role="status">{ready || (failed && fullChampions) ? source : failed ? t("scene.noMatches") : t("tiles.loading")}</small>
+          {reason && <small id="hm-why">{reason}</small>}
+        </header>
+        {/* La saison importée se lit même sans les dernières parties. */}
+        {(ready || (failed && fullChampions)) && (
+          <div className="hm-cols">
+            <div className="hm-champs">
+              <ul className="hm-top" aria-label={t("dash.champions")}>
+                {champions.top.map((c) => {
+                  const name = championName(catalog, c.championId, c.championName);
                   return (
-                    <button key={r ?? "all"} type="button" aria-pressed={role === r} aria-label={label} {...tip(label)} onClick={() => setRole(r)}>
-                      <RoleIcon role={r} />
-                    </button>
+                    <li key={c.championId} {...tip(masteryOf(c.championId, name))}>
+                      <Art src={centeredOf(catalog, c.championId, c.championName)} lazy />
+                      <span>
+                        <strong>{name}</strong>
+                        <b>{pct(winRate(c.wins, c.games))}</b>
+                        <small>
+                          {t("rank.wins", { n: c.wins })} {t("rank.losses", { n: c.losses })} · {one.format(c.avgKills)} / {one.format(c.avgDeaths)} / {one.format(c.avgAssists)}
+                        </small>
+                      </span>
+                    </li>
                   );
                 })}
-              </div>
-              {/* Sans écart sur aucune tuile, la comparaison à la moyenne n'annoncerait rien. */}
-              {(fullChampions || data.tiles.some((x) => x.delta !== null)) && (
-                <Info text={[fullChampions && t("dash.tilesRecent"), data.tiles.some((x) => x.delta !== null) && t("dash.vsAverage")].filter(Boolean).join(" · ")} />
-              )}
+              </ul>
+              {all.length === 0 && <p className="hm-note">{t("history.empty")}</p>}
             </div>
-            {history.status === "failed" ? (
-              <div className="dhero-note">
-                <p role="alert">{t("tiles.error")}</p>
-                <button type="button" className="seg" onClick={history.reload}>
-                  {t("common.retry")}
-                </button>
-              </div>
-            ) : !ready ? (
-              <TilesSkeleton />
-            ) : data.tiles.length === 0 ? (
-              <p className="dhero-note" role="status">
-                {t("tiles.notEnough", { n: MIN_GAMES })}
-              </p>
-            ) : (
-              <TileGrid tiles={data.tiles} />
-            )}
-          </section>
-          <div className="dash-r2">
-            <DashSpotlight
-              matches={data.matches}
-              puuid={puuid}
-              region={region}
-              loading={history.status === "loading"}
-              catalog={catalog}
-              onSearch={onSearch}
-              onNavigate={onNavigate}
-            />
-            <DashMoments matches={data.matches} loading={history.status === "loading"} moments={data.moments} catalog={catalog} onAll={() => onNavigate("history")} />
+            <ul className="hm-lanes" aria-label={t("dash.lanes")} aria-description={shown ? seasonSource(shown, queue) : recentSource(data.windowCount, data.scanned)}>
+              {lanes.map((r) => (
+                <li key={r.role} className={r.games === 0 ? "none" : undefined}>
+                  <RoleIcon role={r.role} />
+                  <span>{ROLE_LABEL[r.role]}</span>
+                  <i aria-hidden="true">
+                    <i style={{ transform: `scaleX(${r.games / lanesTotal})` }} />
+                  </i>
+                  <b>{r.winRate === null ? "—" : pct(r.winRate)}</b>
+                  <small>
+                    {r.games} {t(plural(r.games) ? "games.many" : "games.one")}
+                  </small>
+                </li>
+              ))}
+            </ul>
           </div>
-          <div className="dash-r3">
-            {meta}
-            <StrongTile loading={history.status === "loading"} point={data.strong} />
+        )}
+        {ready && (
+          <div className="hm-more">
+              <Figures tiles={data.tiles} ids={REST} />
+              {data.strong && <p className="hm-strong" {...tip(t("dash.strong.games", { n: data.strong.games }))}>{t("scene.strong", { axis: t(AXIS[data.strong.axis]!), n: data.strong.value })}</p>}
+              {champions.rest.length > 0 && (
+                <ul className="hm-rest">
+                  {champions.rest.slice(0, 6).map((c) => {
+                    const name = championName(catalog, c.championId, c.championName);
+                    return (
+                      <li key={c.championId} {...tip(masteryOf(c.championId, name))}>
+                        <GameIcon src={championImage(catalog, c.championId, c.championName)} fallback={null} />
+                        <span>{name}</span>
+                        <b>{pct(winRate(c.wins, c.games))}</b>
+                      </li>
+                    );
+                  })}
+                </ul>
+              )}
           </div>
-        </div>
-        <div ref={sideFade} className="dash-right" style={rightRows(ready ? Math.min(6, data.matches.length) : 6)}>
-          <DashRank
-            profile={profile}
-            flex={queue === "flex"}
-            onOpen={() => {
-              onSearch({ gameName: profile.gameName, tagLine: profile.tagLine });
-              onNavigate("profile");
-            }}
-          />
-          {ready ? (
-            <>
-              <DashMatches
-                matches={data.matches}
-                scores={ready.scores}
-                puuid={puuid}
-                lp={lp && "points" in lp ? lp.points : []}
-                lpGames={lp && "points" in lp ? lp.games : undefined}
-                catalog={catalog}
-                onOpen={(m) => onMatch({ match: m, puuid, scores: ready.scores.find((x) => x.matchId === m.matchId)?.players })}
-                onAll={() => onNavigate("history")}
-              />
-              <DashChampions
-                {...champions}
-                mastery={mastery}
-                source={championsLine(season, fullChampions, queue, recentSource(data.count, data.scanned))}
-                catalog={catalog}
-                onAll={() => onNavigate("history")}
-              />
-              <DashLanes roles={shown ? seasonRoles(shown) : data.roles} source={shown ? seasonSource(shown, queue) : recentSource(data.windowCount, data.scanned)} />
-            </>
-          ) : (
-            history.status === "failed" ? <p className="dbox dbox-empty dwait">{t("tiles.error")}</p> : <SideSkeleton />
+        )}
+        <footer>
+          {data.moments.length > 0 && (
+            <ul className="hm-moments" aria-label={t("dash.moments")}>
+              {data.moments.slice(0, 3).map((m) => (
+                <li key={`${m.matchId}-${m.kind}`}>
+                  <GameIcon src={championImage(catalog, m.championId, m.championName)} fallback={null} />
+                  <span>
+                    <strong>
+                      {t(KIND[m.kind]!)}
+                      {m.count > 1 && ` ×${m.count}`}
+                    </strong>
+                    <small>
+                      {championName(catalog, m.championId, m.championName)} · {queueName(m.queueId)} · {day.format(new Date(m.at))}
+                    </small>
+                  </span>
+                </li>
+              ))}
+            </ul>
           )}
-        </div>
-      </div>
+          {meta}
+        </footer>
+      </section>
     </>
   );
 }
