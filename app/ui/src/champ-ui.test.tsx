@@ -35,16 +35,16 @@ async function selection(state = sampleState({ draft: sampleDraft() })) {
 describe("winrates neutres sous 50 parties", () => {
   it("la pastille d'un build de la sélection n'est ni verte ni rouge", async () => {
     await selection(sampleState({ draft: sampleDraft(), stats: few() }));
-    const pills = document.querySelectorAll(".bp-builds b");
+    const pills = document.querySelectorAll(".bcards b");
     expect(pills).toHaveLength(2);
-    for (const pill of pills) expect(pill.className).toBe("");
+    for (const pill of pills) expect(pill.className).toBe("thin");
   });
 
   it("celle de la page champion non plus", () => {
     const { rerender } = render(<BuildSection stats={few()} catalog={catalog} />);
-    expect(document.querySelector(".cp-pill")).toHaveClass("plain");
+    expect(document.querySelector(".bcard b")).toHaveClass("thin");
     rerender(<BuildSection stats={{ ...sampleStats(), coreBaseline: 0.4 }} catalog={catalog} />);
-    expect(document.querySelector(".cp-pill")).not.toHaveClass("plain");
+    expect(document.querySelector(".bcard b")).toHaveClass("up");
   });
 });
 

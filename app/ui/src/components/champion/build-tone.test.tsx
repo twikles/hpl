@@ -1,9 +1,10 @@
-import { render, screen } from "@testing-library/react";
+import { render, screen, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
-import { sampleStats } from "../../fixtures";
+import { sampleDetails, sampleStats } from "../../fixtures";
 import type { AppState } from "../../generated/AppState";
 import BuildPanel from "../../scene/BuildPanel";
-import BuildSection, { buildTone } from "./BuildSection";
+import { buildTone } from "../build/tone";
+import BuildSection from "./BuildSection";
 
 describe("couleur d'un build", () => {
   it("se lit par rapport à la moyenne des parties à trois objets, pas à 50 %", () => {
@@ -51,7 +52,7 @@ const column = (one: ReturnType<typeof stats>) => {
 describe("colonne des builds", () => {
   it("un build sous sa moyenne n'est pas vert, et le dit sans la couleur", () => {
     const { container } = column(stats(0.54, 400, 0.556));
-    const pill = container.querySelector(".bp-builds b")!;
+    const pill = container.querySelector(".bcard b")!;
     expect(pill).toHaveClass("down");
     expect(pill).not.toHaveClass("up");
     expect(pill).toHaveTextContent("▼");
@@ -60,43 +61,51 @@ describe("colonne des builds", () => {
 
   it("au-dessus : vert et repère montant", () => {
     const { container } = column(stats(0.58, 400, 0.556));
-    expect(container.querySelector(".bp-builds b")).toHaveClass("up");
-    expect(container.querySelector(".bp-builds b")).toHaveTextContent("▲");
+    expect(container.querySelector(".bcard b")).toHaveClass("up");
+    expect(container.querySelector(".bcard b")).toHaveTextContent("▲");
   });
 
   it("sans moyenne : neutre, sans repère", () => {
     const { container } = column(stats(0.61, 400));
-    expect(container.querySelector(".bp-builds b")!.className).toBe("");
+    expect(container.querySelector(".bcard b")!.className).toBe("");
     expect(container).not.toHaveTextContent(/[▲▼]|trois objets/);
   });
 
-  it("petit échantillon : neutre et annoncé indicatif", () => {
+  it("petit échantillon : neutre et annoncé indicatif dans la bulle", () => {
     const { container } = column(stats(0.7, 38, 0.556));
-    expect(container.querySelector(".bp-builds b")!.className).toBe("");
-    expect(container).toHaveTextContent(/38 parties · indicatif/);
+    expect(container.querySelector(".bcard b")!.className).toBe("thin");
+    expect(container).toHaveTextContent(/38 parties/);
+    expect(screen.getAllByRole("button", { name: /indicatif/ })[0]).toHaveAttribute("data-tip", expect.stringContaining("indicatif"));
   });
 });
 
 describe("page champion", () => {
-  const page = (s: ReturnType<typeof stats>) => render(<BuildSection stats={s} catalog={null} />).container.querySelector(".cp-pill")!;
+  const page = (s: ReturnType<typeof stats>) => render(<BuildSection stats={s} catalog={null} />).container.querySelector(".bcard b")!;
 
   it.each([
-    [0.58, 400, 0.556, "cp-pill"],
-    [0.54, 400, 0.556, "cp-pill down"],
-    [0.61, 400, undefined, "cp-pill plain"],
-    [0.7, 38, 0.556, "cp-pill plain"],
+    [0.58, 400, 0.556, "up"],
+    [0.54, 400, 0.556, "down"],
+    [0.61, 400, undefined, ""],
+    [0.7, 38, 0.556, "thin"],
   ])("%s sur %s parties, moyenne %s : %s", (rate, games, base, classes) => {
     expect(page(stats(rate, games, base)).className).toBe(classes);
   });
 });
 
+describe("choix du build sur la fiche", () => {
+  it("un seul build : montré, sans bouton", () => {
+    render(<BuildSection stats={stats(0.56, 400)} catalog={null} />);
+    expect(document.querySelectorAll(".bcard")).toHaveLength(1);
+    expect(document.querySelector("button.bcard")).toBeNull();
+  });
+});
+
 describe("4e et 5e objets", () => {
-  it("un objet déjà dans les trois premiers n'est pas proposé ensuite", () => {
+  it("un objet déjà dans les trois premiers n'est pas reproposé, ni deux fois le même", () => {
     const s = sampleStats();
     const row = (value: number) => ({ value, games: 50, winRate: 0.5 });
     const slots = [[], [], [], [row(3089), row(3157), row(3116)], [row(6655), row(3157)]];
-    render(<BuildSection stats={s} catalog={null} slots={slots} />);
-    expect(screen.getByRole("group", { name: "Options pour le 4e objet" }).children).toHaveLength(2);
-    expect(screen.getByRole("group", { name: "Options pour le 5e objet" }).children).toHaveLength(1);
+    render(<BuildSection stats={s} catalog={null} details={sampleDetails({ games: 100, itemSlots: slots })} />);
+    expect(within(screen.getByRole("group", { name: "4e et 5e" })).getAllByRole("button")).toHaveLength(2);
   });
 });

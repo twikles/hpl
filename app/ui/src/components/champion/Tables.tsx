@@ -55,7 +55,7 @@ export function Choices({ details, catalog, kit }: { details: ChampionDetails; c
   return (
     <div className="fx-pairs">
       {spells.length > 0 && (
-        <Box title={t("fiche.spells")}>
+        <Box title={t("build.spells")}>
           <ul className="fx-choices">
             {spells.map((r) => (
               <Choice key={r.value.join()} row={r} games={games}>
@@ -68,7 +68,7 @@ export function Choices({ details, catalog, kit }: { details: ChampionDetails; c
         </Box>
       )}
       {orders.length > 0 && (
-        <Box title={t("champpage.skillOrder")}>
+        <Box title={t("build.skills")}>
           <ul className="fx-choices orders">
             {orders.map((r) => (
               <Choice key={r.value.join()} row={r} games={games}>

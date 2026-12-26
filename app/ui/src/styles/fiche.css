@@ -34,13 +34,12 @@
 .fiche .cp-band .tl-grade { width: auto; height: auto; font-size: 30px; font-weight: 850; font-stretch: 118%; line-height: 1.12; }
 
 /* Onglet du build et panneau. */
-.fx-build-head { display: flex; align-items: flex-end; justify-content: space-between; gap: 12px; }
-.fx-build-tab { display: flex; align-items: center; gap: calc(10 * var(--u)); padding: 0 0 10px; }
-.fx-build-name { display: flex; flex-direction: column; font-size: max(14px, calc(15 * var(--u))); }
-.fx-build-name small { color: var(--muted); font-size: var(--fs); }
-.fx-build-head .cp-import { margin: 0 0 6px; }
-.fiche .fx-build-tab .cp-item > button, .fiche .fx-build-tab .cp-item { width: calc(34 * var(--u)); height: calc(34 * var(--u)); }
-.fx-panel { display: grid; grid-template-columns: 24fr 25fr 9fr 42fr; align-items: center; gap: calc(12 * var(--u)); min-height: calc(205 * var(--u)); padding: calc(12 * var(--u)) calc(26 * var(--u)); border-radius: var(--facet); background: var(--k-panel); }
+.fx-build-head { display: flex; align-items: center; margin-bottom: 10px; justify-content: space-between; gap: 12px; }
+.fx-build-head .bcards { flex: 1; }
+.fx-build-head .bcards > * { max-width: 250px; }
+.fx-build-head .cp-import { flex: none; margin: 0; }
+.fx-panel { display: grid; grid-template-columns: auto auto auto; justify-content: space-between; align-items: center; gap: calc(12 * var(--u)); min-height: calc(205 * var(--u)); padding: calc(12 * var(--u)) calc(26 * var(--u)); border-radius: var(--facet); background: var(--k-panel); }
+.fx-panel .bpath { --it: calc(38 * var(--u)); --core: calc(50 * var(--u)); }
 .fx-panel h3 { margin: 0 0 calc(8 * var(--u)); color: var(--k-text2); font-size: 13px; font-weight: 500; }
 .fx-panel h3:not(:first-child) { margin-top: calc(18 * var(--u)); }
 .fx-mid { display: flex; flex-direction: column; align-items: center; text-align: center; }
@@ -53,15 +52,7 @@
 .fx-tree.sub .cp-rune, .fx-tree.shards .cp-rune { width: calc(22 * var(--u)); height: calc(22 * var(--u)); }
 .fx-tree.sub, .fx-tree.shards { gap: calc(6 * var(--u)); }
 .fx-tree.shards { margin-top: calc(14 * var(--u)); }
-.fiche .fx-panel .cp-spell, .fiche .fx-panel .cp-item, .fiche .fx-panel .cp-item > button { width: calc(34 * var(--u)); height: calc(34 * var(--u)); }
-.fiche .fx-panel .fx-path .cp-item, .fiche .fx-panel .fx-path .cp-item > button { width: calc(40 * var(--u)); height: calc(40 * var(--u)); }
-.fiche .fx-mid .cp-items { flex-wrap: nowrap; gap: calc(6 * var(--u)); justify-content: center; }
-.fiche .fx-mid.narrow .cp-step { gap: 0; }
-.fx-panel .fx-path-title { text-align: center; }
-.fx-path { display: flex; align-items: center; justify-content: center; gap: calc(12 * var(--u)); }
-.fx-path > .cp-items { flex-wrap: nowrap; gap: calc(12 * var(--u)); }
-.fx-path .cp-step { gap: calc(12 * var(--u)); }
-.fx-late { display: flex; flex-direction: column; gap: calc(8 * var(--u)); }
+.fiche .fx-panel .cp-spell { width: calc(34 * var(--u)); height: calc(34 * var(--u)); }
 .fx-skills { display: flex; align-items: center; justify-content: center; gap: calc(6 * var(--u)); margin: 0; padding: 0 0 6px; list-style: none; }
 .fx-skills li { display: flex; align-items: center; gap: calc(6 * var(--u)); }
 .fx-ability { position: relative; display: grid; place-items: center; width: calc(31 * var(--u)); height: calc(31 * var(--u)); border-radius: 5px; background: var(--panel2); }

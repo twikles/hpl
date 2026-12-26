@@ -20,8 +20,6 @@ export const fr = {
   "lens.nothing": "Rien ne sort du lot.",
   "livebuild.builds": "Builds",
   "livebuild.versus": "Contre {name}",
-  "livebuild.fourth": "4e objet",
-  "livebuild.fifth": "5e objet",
   "livebuild.none": "Pas de données.",
   "livebuild.failed": "Builds indisponibles.",
 } as const;
@@ -46,8 +44,6 @@ export const en: Record<keyof typeof fr, string> = {
   "lens.nothing": "Nothing stands out.",
   "livebuild.builds": "Builds",
   "livebuild.versus": "Against {name}",
-  "livebuild.fourth": "4th item",
-  "livebuild.fifth": "5th item",
   "livebuild.none": "No data.",
   "livebuild.failed": "Builds unavailable.",
 };

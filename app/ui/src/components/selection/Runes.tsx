@@ -24,7 +24,7 @@ function Skills({ stats, kit }: { stats: ChampionStats; kit: Ability[] }) {
   return (
     <div className="sx-skills">
       <header className="sx-head">
-        <h3>{t("draft.skillOrder")}</h3>
+        <h3>{t("build.skills")}</h3>
         <small>{t("champpage.games", { n: count(stats.skillPath.games) })}</small>
       </header>
       <p className="sx-order">

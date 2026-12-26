@@ -1346,7 +1346,6 @@ button.gd-name:hover { color: var(--acc); }
 /* Sous les deux arbres, en trois lignes. */
 .cp-items { display: inline-flex; align-items: center; flex-wrap: wrap; gap: 4px; }
 .cp-step { display: inline-flex; align-items: center; gap: 4px; }
-.cp-chev { color: var(--muted); font-size: 16px; }
 .cp-item { position: relative; display: inline-block; }
 .cp-item > button { display: grid; place-items: center; padding: 0; border: 1px solid var(--line); border-radius: 5px; background: var(--panel2); color: var(--text2); font-size: 9px; overflow: hidden; cursor: help; }
 .cp-item img, .cp-spell img { width: 100%; height: 100%; display: block; }

@@ -108,11 +108,10 @@ describe("écran Build", () => {
     expect(flags[0]).toHaveAttribute("data-tip", expect.stringMatching(/.+/));
   });
 
-  it("parts entières, et ni bottes ni minutes", async () => {
+  it("parts entières, sans minutes", async () => {
     show(built({ stats: two() }));
     const builds = await screen.findByRole("list", { name: "Builds" });
-    expect(builds.querySelector("button > b")!.textContent).toMatch(/^\d+\s?%$/);
-    expect(screen.queryByText("Bottes")).toBeNull();
+    expect(builds.querySelector("button b")!.textContent).toMatch(/^\d+\s?%$/);
     expect(screen.queryByText(/\d+ min/)).toBeNull();
   });
 

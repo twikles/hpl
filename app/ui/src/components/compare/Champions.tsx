@@ -132,7 +132,7 @@ export default function Champions({ catalog, bracket, bracketMax, picks, onPicks
   const build = [
     row("keystone", t("compare.build.keystone"), stat((s) => ({ value: null, text: <Rune id={s.runes.value.perkIds[0] ?? 0} catalog={catalog} on />, note: note(s.runes) }))),
     row("spells", t("compare.build.spells"), stat((s) => ({ value: null, text: <Spells ids={s.spells.value} catalog={catalog} />, note: note(s.spells) }))),
-    row("core", t("compare.build.core"), stat((s) => ({ value: null, text: <Items ids={s.coreItems.value} catalog={catalog} />, note: note(s.coreItems) }))),
+    row("core", t("compare.build.core"), stat((s) => ({ value: null, text: <Items ids={s.coreItems.value} catalog={catalog} arrows />, note: note(s.coreItems) }))),
   ];
 
   const duel = duels.data?.matchups.find((m) => m.opponentId === b?.id);

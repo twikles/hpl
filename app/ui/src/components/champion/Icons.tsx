@@ -1,4 +1,3 @@
-import Icon from "../Icon";
 import { tip } from "../../ui/Tips";
 import { useId, useState } from "react";
 import { count, initials, nameOr } from "../../format";
@@ -6,11 +5,12 @@ import type { Ability } from "../../generated/Ability";
 import type { Catalog } from "../../generated/Catalog";
 import { t } from "../../i18n";
 import { runeTitle } from "../../profile-format";
+import Arrow from "../build/Arrow";
 import GameIcon from "../GameIcon";
 import Pic from "../Pic";
 
-/** Objet avec sa bulle (nom, prix, description) au survol et au clavier. */
-export function ItemIcon({ id, catalog }: { id: number; catalog: Catalog | null }) {
+/** Objet avec sa bulle (nom, prix, `note`, description) au survol et au clavier. */
+export function ItemIcon({ id, catalog, note }: { id: number; catalog: Catalog | null; note?: string }) {
   const [open, setOpen] = useState(false);
   const tip = useId();
   const name = nameOr(catalog?.itemNames, id);
@@ -26,6 +26,7 @@ export function ItemIcon({ id, catalog }: { id: number; catalog: Catalog | null 
         <span className="cp-tip" role="tooltip" id={tip}>
           <strong>{name}</strong>
           {gold !== undefined && <span className="cp-gold">{t("champpage.gold", { n: count(gold) })}</span>}
+          {note && <span>{note}</span>}
           {text && <span className="cp-tip-text">{text}</span>}
           {parts.length > 0 && <span className="cp-tip-text">{t("champpage.recipe", { parts: parts.join(" + ") })}</span>}
         </span>
@@ -34,17 +35,13 @@ export function ItemIcon({ id, catalog }: { id: number; catalog: Catalog | null 
   );
 }
 
-/** Suite d'objets ; `arrows` les sépare par des chevrons (ordre d'achat). */
+/** Suite d'objets ; `arrows` les sépare par des flèches (ordre d'achat). */
 export function Items({ ids, catalog, arrows = false }: { ids: readonly number[]; catalog: Catalog | null; arrows?: boolean }) {
   return (
     <span className={arrows ? "cp-items path" : "cp-items"}>
       {ids.map((id, i) => (
         <span key={`${id}-${i}`} className="cp-step">
-          {arrows && i > 0 && (
-            <span className="cp-chev" aria-hidden="true">
-              <Icon name="chevronRight" size={11} />
-            </span>
-          )}
+          {arrows && i > 0 && <Arrow />}
           <ItemIcon id={id} catalog={catalog} />
         </span>
       ))}
@@ -74,7 +71,7 @@ export function Rune({ id, catalog, on }: { id: number; catalog: Catalog | null;
   );
 }
 
-/** Ordre à monter : icône et lettre de chaque compétence, séparées par des chevrons. */
+/** Ordre à monter : icône et lettre de chaque compétence, séparées par des flèches. */
 export function SkillOrder({ order, kit, label }: { order: readonly string[]; kit: readonly Ability[]; label: string }) {
   return (
     <ol className="fx-skills" aria-label={label}>
@@ -82,11 +79,7 @@ export function SkillOrder({ order, kit, label }: { order: readonly string[]; ki
         const ability = kit.find((a) => a.key === key);
         return (
           <li key={key}>
-            {i > 0 && (
-              <span className="cp-chev" aria-hidden="true">
-                <Icon name="chevronRight" size={11} />
-              </span>
-            )}
+            {i > 0 && <Arrow />}
             <span className="fx-ability" {...tip(ability?.name)}>
               <Pic src={ability?.image} />
               <strong>{key}</strong>

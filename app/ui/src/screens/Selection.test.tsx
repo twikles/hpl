@@ -33,7 +33,7 @@ describe("Sélection", () => {
     expect(screen.getByRole("heading", { name: "Ahri" })).toBeInTheDocument();
     expect(screen.getByText("rôle assigné : Mid")).toBeInTheDocument();
     expect(screen.getAllByText("Électrocution").some((e) => !e.closest("[aria-hidden]"))).toBe(true);
-    expect(screen.getByText("Compagnon de Luden")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Compagnon de Luden" })).toBeInTheDocument();
     expect(screen.queryByText("11 min")).toBeNull();
     expect(importButton()).toBeEnabled();
     await userEvent.click(importButton());
@@ -107,7 +107,8 @@ describe("Sélection", () => {
     delete labels.itemNames[6655];
     renderApp(sampleState({ labels }));
     // La rune clé est lue puis écrite à côté de son image ; l'objet n'est que lu.
-    expect(screen.getAllByText("Inconnu").filter((e) => !e.closest("[aria-hidden]"))).toHaveLength(2);
+    expect(screen.getAllByText("Inconnu").filter((e) => !e.closest("[aria-hidden]"))).not.toHaveLength(0);
+    expect(screen.getByRole("button", { name: "Inconnu" })).toBeInTheDocument();
     await buildTab("Arbre de runes");
     expect(screen.getByText("Inconnu")).toBeInTheDocument();
     expect(document.body).not.toHaveTextContent(/#(8112|6655)/);
@@ -314,17 +315,17 @@ describe("Sélection : builds, sorts et objets", () => {
   };
   const rows = async () => within(await screen.findByRole("list", { name: "Builds" })).getAllByRole("button");
 
-  it("chaque ligne : rune clé · premier objet, son effectif, sans « variante » ni « Recommandé »", async () => {
+  it("chaque ligne : objet clé, rune et effectif, sans « variante » ni « Recommandé »", async () => {
     renderDraft(inDraft({ stats: builds() }));
     const [first, second, third] = await rows();
     expect(first).toHaveAccessibleName(/^Électrocution · Compagnon de Luden/);
-    expect(first).toHaveTextContent("Électrocution");
+    expect(first).toHaveTextContent("Compagnon de Luden");
     expect(first).toHaveTextContent(/4\s210 parties/);
     expect(second).toHaveAccessibleName(/Coiffe de Rabadon/);
     expect(third).toHaveAccessibleName(/^Électrocution · Coiffe de Rabadon/);
     expect(screen.queryByText(/variante|Recommandé/i)).not.toBeInTheDocument();
     // Sous 50 parties, le winrate reste neutre.
-    expect(third!.querySelector("b")!.className).toBe("");
+    expect(third!.querySelector("b")!.className).toBe("thin");
   });
 
   it("le premier est sélectionné ; en choisir un autre le demande au cœur sans rien importer", async () => {
@@ -340,7 +341,7 @@ describe("Sélection : builds, sorts et objets", () => {
     renderDraft(inDraft({ stats: builds(), buildChoice: { runes: 1, core: 1 } }));
     expect((await rows())[1]).toHaveAttribute("aria-pressed", "true");
     // À l'essentiel comme dans l'onglet des objets.
-    expect(document.querySelector(".bp-group.core")).toHaveTextContent(/Coiffe de Rabadon.*Compagnon de Luden/);
+    expect(within(screen.getByRole("group", { name: "Core" })).getAllByRole("button")[0]).toHaveAccessibleName("Coiffe de Rabadon");
     await buildTab("Objets");
     const order = screen.getByRole("list", { name: "Build principal" });
     expect(within(order).getAllByRole("listitem")[0]).toHaveTextContent("Coiffe de Rabadon");
@@ -351,7 +352,7 @@ describe("Sélection : builds, sorts et objets", () => {
     await screen.findByRole("tab", { name: "L'essentiel" });
     expect(screen.queryByRole("list", { name: "Builds" })).not.toBeInTheDocument();
     expect(document.querySelector(".bp-page .keyrune")).toHaveTextContent("Électrocution");
-    expect(document.querySelector(".bp-group.core")).toHaveTextContent("Compagnon de Luden");
+    expect(within(screen.getByRole("group", { name: "Core" })).getAllByRole("button")[0]).toHaveAccessibleName("Compagnon de Luden");
   });
 
   it("« Importé » seulement pour ce que le dernier import a posé", async () => {

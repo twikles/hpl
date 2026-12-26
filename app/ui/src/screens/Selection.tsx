@@ -20,11 +20,10 @@ import BuildPanel from "../scene/BuildPanel";
 import { TeamColumn, TeamsBoard, TeamsRadar } from "../scene/Draft";
 import { useScene } from "../scene/store";
 import { useDamageMixes } from "../scene/DamageMix";
+import { withBuild } from "../components/build/builds";
 import { useDraftData } from "../components/selection/useDraftData";
 import type { Ability } from "../generated/Ability";
-import type { BuildChoice } from "../generated/BuildChoice";
 import type { ChampionDetails } from "../generated/ChampionDetails";
-import type { ChampionStats } from "../generated/ChampionStats";
 import type { ChampionSummary } from "../generated/ChampionSummary";
 import type { Settings } from "../generated/Settings";
 import { ROLE_BUTTONS, ROLE_LABEL, splashUrl } from "../format";
@@ -33,14 +32,6 @@ import { useFadeOnChange } from "../motion";
 import { championImage, championName } from "../profile-format";
 import { isTransient, useRetry } from "../retry";
 import type { TabProps } from "../tabs";
-
-/** Même règle que le cœur : le premier build est déjà `runes` et `coreItems`. */
-function chosen(stats: ChampionStats, choice: BuildChoice): ChampionStats {
-  const build = choice.runes > 0 ? stats.builds?.[choice.runes] : undefined;
-  if (!build) return stats;
-  const { games, winRate } = build;
-  return { ...stats, runes: { value: build.runes, games, winRate }, coreItems: { value: build.core, games, winRate }, coreTimingsMin: [] };
-}
 
 /** Files sans voie : ARAM et variantes, URF, modes tournants, Arena. */
 const LANELESS = new Set([100, 450, 720, 900, 920, 1020, 1300, 1400, 1700, 1710, 1900, 2400]);
@@ -181,7 +172,7 @@ export default function Selection({ state, player, catalog, onChampion }: TabPro
     ask("set_settings", () => bridge.setSettings(next), () => setSettings(settings));
   };
 
-  const stats = state.stats ? chosen(state.stats, state.buildChoice) : null;
+  const stats = state.stats ? withBuild(state.stats, state.buildChoice.runes) : null;
   const selection = state.selection;
   const done = state.lastImport?.result;
   const imported = done?.runes === "ok" && done.spells === "ok" && done.items === "ok";
