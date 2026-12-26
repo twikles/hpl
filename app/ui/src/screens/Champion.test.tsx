@@ -175,8 +175,8 @@ describe("Page champion : matchups, courbes et tableaux", () => {
   it("bon contre et mauvais contre, écart en points, puis la liste complète", async () => {
     await openChampion(served(), "Ahri");
     const sec = await screen.findByRole("region", { name: "Matchups" });
-    expect(await within(sec).findByRole("list", { name: "Counter" })).toHaveTextContent(/\+6,0\spt/);
-    expect(within(sec).getByRole("list", { name: "Countré par" })).toHaveTextContent(/\u22125,0\spt/);
+    expect(await within(sec).findByRole("list", { name: "Il counter" })).toHaveTextContent(/\+6,0\spt/);
+    expect(within(sec).getByRole("list", { name: "Ses counters" })).toHaveTextContent(/\u22125,0\spt/);
     await userEvent.click(within(sec).getByRole("button", { name: "Liste complète" }));
     expect(within(within(sec).getByRole("list", { name: "Tous les matchups" })).getAllByRole("listitem")).toHaveLength(2);
   });
@@ -277,7 +277,7 @@ describe("Page champion : carte de build et duels", () => {
       worst: [],
     });
     await openChampion(b, "Ahri");
-    const good = await screen.findByRole("list", { name: "Counter" });
+    const good = await screen.findByRole("list", { name: "Il counter" });
     const card = within(good).getByRole("button");
     expect(card).toHaveTextContent("80 parties");
     expect(card.querySelector(".cp-card-name, .cp-lane-tag")).toBeNull();
