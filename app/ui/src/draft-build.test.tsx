@@ -56,11 +56,9 @@ describe("longue liste", () => {
   });
 });
 
-/** Une liste de builds n'a de sens qu'à partir de deux. */
 const two = () => {
   const stats = sampleStats();
-  const one = { runes: stats.runes.value, core: stats.coreItems.value, games: 400, winRate: 0.53 };
-  return { ...stats, builds: [one, { ...one, core: [...one.core].reverse() }] };
+  return { ...stats, coreVariants: [stats.coreItems.value, [3157, 3089, 3135]].map((value) => ({ value, games: 400, winRate: 0.53 })) };
 };
 
 describe("écran Build", () => {
@@ -91,7 +89,7 @@ describe("écran Build", () => {
   it("parts entières, sans minutes", async () => {
     show(built({ stats: two() }));
     const builds = await screen.findByRole("list", { name: "Builds" });
-    expect(builds.querySelector("button b")!.textContent).toMatch(/^\d+\s?%$/);
+    expect(builds.querySelector("b")!.textContent).toMatch(/^\d+\s?% victoires$/);
     expect(screen.queryByText(/\d+ min/)).toBeNull();
   });
 

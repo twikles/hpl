@@ -32,15 +32,15 @@ const game = (over: Partial<LiveGame> = {}, roles = true): LiveGame => {
 
 const stats = (): ChampionStats => ({
   ...sampleStats(),
-  builds: [
-    // Dans le désordre : le plus joué passe devant.
-    { runes: sampleStats().runes.value, core: [3089, 3157, 3135], games: 100, winRate: 0.49 },
-    { runes: sampleStats().runes.value, core: [6655, 4645, 3089], games: 900, winRate: 0.56 },
+  coreVariants: [
+    { value: [6655, 4645, 3089], games: 900, winRate: 0.56 },
+    { value: [3089, 3157, 3135], games: 100, winRate: 0.49 },
   ],
 });
 const against = (): ChampionStats => ({
   ...sampleStats(),
   coreItems: { value: [3157, 3089, 3135], games: 80, winRate: 0.55 },
+  coreVariants: [{ value: [3157, 3089, 3135], games: 80, winRate: 0.55 }],
   startItems: { value: [1055, 2003], games: 90, winRate: 0.5 },
   versus: { championId: FOE, games: 120 },
 });
@@ -86,6 +86,7 @@ async function open(bridge: FakeBridge) {
 const builds = () => screen.findByRole("region", { name: "Builds" });
 const [START, CORE] = ["Départ", "Core"];
 const group = (name: string) => within(screen.getByRole("region", { name: "Builds" })).getByRole("group", { name });
+const suites = () => within(screen.getByRole("region", { name: "Builds" })).getAllByRole("listitem").filter((li) => li.closest(".suites"));
 const names = (name: string) => within(group(name)).getAllByRole("button").map((b) => b.getAttribute("aria-label"));
 
 afterEach(() => vi.useRealTimers());
@@ -103,48 +104,34 @@ describe("En cours : les builds du champion joué", () => {
     expect(duel).toHaveTextContent("390 parties");
   });
 
-  it("onglets du plus joué au moins joué, le premier choisi, puis « Contre X »", async () => {
+  it("contre X d'abord, avec son portrait, puis les plus jouées ; rien à choisir", async () => {
     const bridge = mk();
     await open(bridge);
     await builds();
-    const tabs = screen.getAllByRole("tab");
-    expect(tabs).toHaveLength(3);
-    // Chaque build porte le nom de son objet clé.
-    expect(tabs[0]).toHaveTextContent(item(6655));
-    expect(tabs[1]).toHaveTextContent(item(3089));
-    expect(tabs[0]).toHaveTextContent(/56\s%/);
-    expect(tabs[0]).toHaveAttribute("aria-selected", "true");
-    expect(tabs[2]).toHaveTextContent(`Contre ${catalog.championNames[FOE]}`);
-    expect(tabs[2]).toHaveTextContent("120 parties");
+    const list = suites();
+    // La suite habituelle aux mêmes objets que « contre X » n'est pas répétée.
+    expect(list.map((r) => within(r).getAllByRole("button")[0]!.getAttribute("aria-label"))).toEqual([item(3157), item(6655)]);
+    expect(list[0]).toHaveTextContent(`Contre ${catalog.championNames[FOE]}`);
+    expect(list[0]).toHaveTextContent("80 parties");
+    expect(list[1]).toHaveTextContent(/56\s%/);
+    expect(screen.queryByRole("tab")).toBeNull();
+    expect(names(START)).toEqual([item(1055), item(2003)]);
     expect(bridge.getChampionStats).toHaveBeenCalledWith(103, "mid", expect.anything(), null, FOE);
   });
 
-  it("sans matchup assez joué (pas de versus) : pas d'onglet « Contre X »", async () => {
+  it("sans matchup assez joué (pas de versus) : les suites habituelles seulement", async () => {
     const bridge = mk();
     bridge.getChampionStats.mockResolvedValue(stats());
     await open(bridge);
     await builds();
-    expect(screen.getAllByRole("tab")).toHaveLength(2);
+    expect(suites()).toHaveLength(2);
     expect(screen.queryByText(/Contre /)).not.toBeInTheDocument();
   });
 
-  it("après le core : ni doublon, ni objet déjà pris, ni objet rare ; les plus achetés d'abord", async () => {
+  it("après le core : ni doublon, ni objet déjà montré dans une suite, ni objet rare ; les plus achetés d'abord", async () => {
     await open(mk());
     await builds();
-    expect(names("4e et 5e")).toEqual([item(3157), item(3135), item(3165)]);
-  });
-
-  it("changer d'onglet change le cœur, pas le départ ni les compétences ; « Contre X » a les siens", async () => {
-    await open(mk());
-    await builds();
-    const start = names(START);
-    expect(names(CORE)).toEqual([item(6655), item(4645), item(3089)]);
-    const [, second, versus] = screen.getAllByRole("tab");
-    await userEvent.click(second!);
-    expect(names(CORE)).toEqual([item(3089), item(3157), item(3135)]);
-    expect(names(START)).toEqual(start);
-    await userEvent.click(versus!);
-    expect(names(START)).toEqual([item(1055), item(2003)]);
+    expect(names("4e et 5e")).toEqual([item(3165)]);
   });
 
   it("compétences : une par niveau, de 1 à 18, et l'ordre à monter en toutes lettres", async () => {
@@ -169,38 +156,25 @@ describe("En cours : les builds du champion joué", () => {
     expect(region.querySelector(".bp-levels")).toBeNull();
   });
 
-  it("trois builds : chaque onglet a son nom", async () => {
-    const bridge = mk();
-    const three = stats();
-    three.builds = [...three.builds, { ...three.builds[0]!, core: [3089, 3135, 3157], games: 50 }];
-    bridge.getChampionStats.mockResolvedValue(three);
-    await open(bridge);
-    await builds();
-    expect(screen.getAllByRole("tab").map((x) => x.querySelector("strong")!.textContent)).toEqual([item(6655), item(3089), item(3089)]);
-  });
-
   it("core dans l'ordre d'achat ; les bottes ne reviennent pas dans les objets au choix", async () => {
     const bridge = mk();
     const boots = stats().boots!.value;
     bridge.getChampionDetails.mockResolvedValue(sampleDetails({ games: 1000, itemSlots: [[], [], [], rows([[boots, 500], [3157, 300]]), rows([[boots, 400], [3165, 200]])] }));
     await open(bridge);
     await builds();
-    expect(names(CORE)).toEqual([item(6655), item(4645), item(3089)]);
-    expect(names("4e et 5e")).toEqual([item(3157), item(3165)]);
+    expect(names(CORE).slice(3)).toEqual([item(6655), item(4645), item(3089)]);
+    expect(names("4e et 5e")).toEqual([item(3165)]);
   });
 
-  it("onglets au clavier ; le choix survit à l'actualisation, sans redemander les builds", async () => {
+  it("l'actualisation ne redemande pas les builds", async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true });
     const bridge = mk();
     await open(bridge);
     await builds();
-    screen.getAllByRole("tab")[0]!.focus();
-    await userEvent.keyboard("{ArrowRight}");
-    expect(screen.getAllByRole("tab")[1]).toHaveAttribute("aria-selected", "true");
     const asked = bridge.getChampionStats.mock.calls.length;
     await act(async () => void vi.advanceTimersByTime(REFRESH_MS));
     await vi.waitFor(() => expect(bridge.getLiveGame).toHaveBeenCalledTimes(2));
-    expect(screen.getAllByRole("tab")[1]).toHaveAttribute("aria-selected", "true");
+    expect(suites()).toHaveLength(2);
     expect(bridge.getChampionStats.mock.calls.length).toBe(asked);
   });
 
@@ -244,13 +218,14 @@ describe("En cours : les builds du champion joué", () => {
     expect(screen.getByRole("region", { name: "Ton équipe" })).toBeInTheDocument();
     bridge.getChampionStats.mockResolvedValue(stats());
     await userEvent.click(await within(region).findByRole("button", { name: "Réessayer" }));
-    expect(await screen.findAllByRole("tab")).toHaveLength(2);
+    await screen.findByRole("group", { name: "Core" });
+    expect(suites()).toHaveLength(2);
   });
 
   it("les pourcentages disent ce qu'ils mesurent", async () => {
     await open(mk());
     const region = await builds();
-    expect(screen.getAllByRole("tab")[0]).toHaveTextContent(/56\s%/);
+    expect(suites()[1]).toHaveTextContent(/56\s%/);
     expect(region.querySelector(".lx-foe")).toHaveTextContent(/52,8\s%/);
   });
 

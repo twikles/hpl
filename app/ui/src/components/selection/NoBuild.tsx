@@ -7,7 +7,7 @@ export default function NoBuild({ state, onRetry }: { state: AppState; onRetry()
   if (state.loading && !state.statsError)
     return (
       <div className="sx-skel" role="status" aria-label={t("runes.loading")}>
-        {Array.from({ length: 6 }, (_, i) => (
+        {Array.from({ length: 3 }, (_, i) => (
           <span key={i} className="skel" />
         ))}
       </div>

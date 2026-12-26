@@ -43,6 +43,8 @@ export const fr = {
   "path.start": "Départ",
   "path.boots": "Bottes",
   "path.core": "Core",
+  "path.wins": "victoires",
+  "path.share": "{share} joué",
   "path.late": "4e et 5e",
   "lx.opponent": "Adversaire probable",
 } as const;
@@ -91,6 +93,8 @@ export const en: Record<keyof typeof fr, string> = {
   "path.start": "Start",
   "path.boots": "Boots",
   "path.core": "Core",
+  "path.wins": "wins",
+  "path.share": "{share} played",
   "path.late": "4th and 5th",
   "lx.opponent": "Likely opponent",
 };

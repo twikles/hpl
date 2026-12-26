@@ -131,6 +131,39 @@ pub fn chosen(stats: &ChampionStats, choice: BuildChoice) -> ChampionStats {
     out
 }
 
+/// Item suites shown at once.
+const SUITES: usize = 3;
+
+/// The suite played against the opponent first, then the usual ones: naming an
+/// opponent must not hide what is played otherwise. Each keeps the figures of
+/// its own games; none known (an old server) is 0 game.
+fn with_usual_suites(mut duel: ChampionStats, usual: &[Rated<Vec<u32>>]) -> ChampionStats {
+    if duel.core_items.value.is_empty() {
+        return duel;
+    }
+    let sorted = |core: &[u32]| {
+        let mut items = core.to_vec();
+        items.sort_unstable();
+        items
+    };
+    let own = sorted(&duel.core_items.value);
+    let first = duel
+        .core_variants
+        .iter()
+        .find(|v| sorted(&v.value) == own)
+        .map_or((0, 0.0), |v| (v.games, v.win_rate));
+    let others = usual.iter().filter(|v| sorted(&v.value) != own);
+    duel.core_variants = std::iter::once(Rated {
+        value: duel.core_items.value.clone(),
+        games: first.0,
+        win_rate: first.1,
+    })
+    .chain(others.cloned())
+    .take(SUITES)
+    .collect();
+    duel
+}
+
 /// The variant chosen on `old`, found again in `new` by its content (their
 /// order follows the games, so the rank may move). The usual build otherwise.
 fn same_choice(
@@ -224,6 +257,7 @@ where
         fetch_tx,
         versus_tx,
         versus_asked: None,
+        usual_suites: Vec::new(),
         import_outdated: false,
         import_tx,
     };
@@ -350,6 +384,8 @@ struct Orchestrator<S, I, R> {
     versus_tx: mpsc::UnboundedSender<Versus>,
     /// Last matchup asked, so that each is asked once.
     versus_asked: Option<MatchupKey>,
+    /// Item suites of the usual build, kept while one against an opponent shows.
+    usual_suites: Vec<Rated<Vec<u32>>>,
     /// The import in progress is of a build no longer shown.
     import_outdated: bool,
     import_tx: mpsc::UnboundedSender<ImportResult>,
@@ -891,7 +927,12 @@ where
         }
     }
 
-    fn show(&mut self, stats: ChampionStats, cached: bool) {
+    fn show(&mut self, mut stats: ChampionStats, cached: bool) {
+        if stats.versus.is_some() {
+            stats = with_usual_suites(stats, &self.usual_suites);
+        } else {
+            self.usual_suites = stats.core_variants.clone();
+        }
         self.app.build_choice = same_choice(self.app.stats.as_ref(), &stats, self.app.build_choice);
         self.app.labels = Some(self.data.labels_for(stats.champion_id, Some(&stats)));
         self.app.patch = Some(stats.patch.clone());
@@ -1114,7 +1155,7 @@ mod tests {
             bracket: Bracket::Diamond,
             bracket_max: None,
             rune_variants: vec![],
-            core_variants: vec![],
+            core_variants: vec![rated(vec![6655])],
             builds: Vec::new(),
             role_share: vec![],
             versus: None,
@@ -1199,6 +1240,7 @@ mod tests {
             // Named by the player: his usual lane does not matter.
             if chosen && enemies == [245] {
                 stats.start_items = rated(vec![1055]);
+                stats.core_items = rated(vec![3157]);
                 stats.versus = Some(hpl_shared::Versus {
                     champion_id: 245,
                     games: 30,
@@ -1559,6 +1601,34 @@ mod tests {
         }
     }
 
+    #[test]
+    fn the_usual_suites_follow_the_one_against_the_opponent() {
+        let suite = |value: [u32; 3], games| Rated {
+            value: value.to_vec(),
+            games,
+            win_rate: 0.5,
+        };
+        let mut duel = stats_for(103, Role::Mid);
+        duel.core_items.value = vec![1, 2, 3];
+        duel.core_variants = vec![suite([4, 5, 6], 40), suite([1, 2, 3], 30)];
+        let usual = [
+            suite([4, 5, 6], 900),
+            suite([3, 1, 2], 500), // the same suite, bought in another order
+            suite([7, 8, 9], 100),
+        ];
+        let shown = with_usual_suites(duel.clone(), &usual).core_variants;
+        let expected = [
+            suite([1, 2, 3], 30),
+            suite([4, 5, 6], 900),
+            suite([7, 8, 9], 100),
+        ];
+        assert_eq!(shown, expected);
+        // An old server may not say how often it was played.
+        duel.core_variants.clear();
+        let shown = with_usual_suites(duel, &[]).core_variants;
+        assert_eq!((shown.len(), shown[0].games), (1, 0));
+    }
+
     #[tokio::test(start_paused = true)]
     async fn the_opponent_named_by_the_player_gives_the_build() {
         for auto_import in [false, true] {
@@ -1586,6 +1656,8 @@ mod tests {
             assert_eq!(now.opponent, Some(245));
             assert_eq!(shown.versus.map(|v| v.champion_id), Some(245));
             assert_eq!(shown.start_items.value, [1055]);
+            let suites: Vec<_> = shown.core_variants.iter().map(|v| &v.value[..]).collect();
+            assert_eq!(suites, [[3157].as_slice(), &[6655]]);
             // Written again only by the automatic import; else to import.
             assert_eq!(h.rec.imports().len(), before + usize::from(auto_import));
             assert_eq!(now.last_import.is_some(), auto_import);

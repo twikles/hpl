@@ -318,7 +318,6 @@ export default function Selection({ state, player, catalog, onChampion }: TabPro
                   kit={kit}
                   flashKey={flashKey}
                   onSwap={onSwap}
-                  onChoose={(runesAt, coreAt) => ask("choose_build", () => bridge.chooseBuild(runesAt, coreAt))}
                   tools={stats ? tools : undefined}
                   empty={
                     noBuild ? (

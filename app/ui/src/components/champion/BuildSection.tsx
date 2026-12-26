@@ -6,7 +6,7 @@ import type { ChampionStats } from "../../generated/ChampionStats";
 import { t } from "../../i18n";
 import BuildCard, { buildHint } from "../build/BuildCard";
 import BuildPath from "../build/BuildPath";
-import { buildsOf, withBuild } from "../build/builds";
+import { buildsOf, suitesOf, withBuild } from "../build/builds";
 import { Rune, SkillOrder, Spells } from "./Icons";
 
 /** Fragments proposés par le jeu, ligne par ligne (Data Dragon ne les publie pas). */
@@ -34,6 +34,9 @@ export default function BuildSection({ stats: base, catalog, onImport, kit = [],
   const builds = buildsOf(base);
   const active = builds[picked] ? picked : 0;
   const stats = withBuild(base, active);
+  // Un seul build : ses suites d'objets disent déjà tout ce que dirait la carte.
+  const single = builds.length > 1;
+  const suites = !single && suitesOf(stats).length > 0;
   const page = stats.runes.value;
   const taken = new Set(page.perkIds);
   const tree = (id: number) => catalog?.runeTrees?.find((s) => s.id === id);
@@ -54,22 +57,24 @@ export default function BuildSection({ stats: base, catalog, onImport, kit = [],
 
   return (
     <section className="cp-build" aria-label={t("champpage.build")}>
-      <div className="fx-build-head">
-        <ul className="bcards" aria-label={t("draft.builds")}>
-          {builds.map((b, i) => (
-            <li key={i}>
-              {builds.length === 1 ? (
-                <div className="bcard">
-                  <BuildCard build={b} catalog={catalog} baseline={base.coreBaseline} />
-                </div>
-              ) : (
-                <button type="button" className="bcard" aria-pressed={active === i} {...buildHint(b, catalog, base.coreBaseline)} onClick={() => onPick?.(i)}>
-                  <BuildCard build={b} catalog={catalog} baseline={base.coreBaseline} />
-                </button>
-              )}
-            </li>
-          ))}
-        </ul>
+      <div className="fx-build-head" hidden={suites && !onImport}>
+        {!suites && (
+          <ul className="bcards" aria-label={t("draft.builds")}>
+            {builds.map((b, i) => (
+              <li key={i}>
+                {builds.length === 1 ? (
+                  <div className="bcard">
+                    <BuildCard build={b} catalog={catalog} baseline={base.coreBaseline} />
+                  </div>
+                ) : (
+                  <button type="button" className="bcard" aria-pressed={active === i} {...buildHint(b, catalog, base.coreBaseline)} onClick={() => onPick?.(i)}>
+                    <BuildCard build={b} catalog={catalog} baseline={base.coreBaseline} />
+                  </button>
+                )}
+              </li>
+            ))}
+          </ul>
+        )}
         {onImport && (
           <button type="button" className="cp-import" onClick={onImport}>
             {t("champpage.import")}
@@ -98,7 +103,7 @@ export default function BuildSection({ stats: base, catalog, onImport, kit = [],
           <h3>{t("build.skills")}</h3>
           <SkillOrder order={stats.skillMaxOrder} kit={kit} label={t("champpage.order")} />
         </div>
-        <BuildPath stats={stats} details={details} catalog={catalog} />
+        <BuildPath single={single} stats={stats} details={details} catalog={catalog} />
       </div>
     </section>
   );

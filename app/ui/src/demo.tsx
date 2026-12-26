@@ -11,6 +11,7 @@ import App from "./App";
 import OverlayEdit from "./overlay/OverlayEdit";
 import demoCollection from "./demo-collection.json";
 import { BridgeContext, type Bridge } from "./bridge";
+import { withUsualSuites } from "./components/build/builds";
 import type { Collection } from "./generated/Collection";
 import type { SeasonStats } from "./generated/SeasonStats";
 import type { Tab } from "./tabs";
@@ -54,7 +55,19 @@ const demoStats = () => {
     { runes: page, core: [3089, 4645, 6655], games: 38, winRate: 0.612 },
   ];
   s.coreBaseline = 0.53;
+  s.coreVariants = [
+    { value: s.coreItems.value, games: 4210, winRate: 0.531 },
+    { value: [6655, 3157, 3089], games: 2280, winRate: 0.524 },
+    { value: [6655, 4645, 3157], games: 1130, winRate: 0.542 },
+  ];
   return s;
+};
+/** Le même build, contre un adversaire : sa suite d'abord, puis les habituelles. */
+const demoDuel = (championId: number) => {
+  const s = demoStats();
+  const core = { value: [3157, 6655, 3089], games: 46, winRate: 0.548 };
+  const duel = { ...s, versus: { championId, games: 120 }, startItems: { ...s.startItems, value: [1055, 2003] }, coreItems: core, coreVariants: [core], builds: [] };
+  return withUsualSuites(duel, s);
 };
 // Les libellés des fixtures portent une version d'images inexistante sur le CDN.
 const demoLabels = () => {
@@ -62,7 +75,11 @@ const demoLabels = () => {
   labels.runeNames[8128] = "Moisson noire";
   return labels;
 };
-const demoDraft = () => sampleDraft({ endsAtMs: Date.now() + Number(params.get("left") ?? 24) * 1000 });
+const demoDraft = () => {
+  const draft = sampleDraft({ endsAtMs: Date.now() + Number(params.get("left") ?? 24) * 1000 });
+  // `?foe=0` : aucun ennemi verrouillé.
+  return params.get("foe") === "0" ? { ...draft, enemies: draft.enemies.map((p) => ({ ...p, championId: 0 })) } : draft;
+};
 const states: Record<string, AppState> = {
   selection: sampleState({
     draft: demoDraft(),
@@ -350,9 +367,8 @@ const demo: Bridge = {
       }, 900),
     ),
   setOpponent: async (opponent) => {
-    const stats = sampleStats();
     push({ opponent });
-    setTimeout(() => push({ stats: { ...stats, versus: { championId: opponent, games: 120 }, startItems: { ...stats.startItems, value: [1055, 2003] }, coreItems: { ...stats.coreItems, value: [3157, 6655, 3089] } } }), 300);
+    setTimeout(() => push({ stats: demoDuel(opponent) }), 300);
   },
   setRole: async (role) => {
     // Comme le cœur : stats rechargées au changement de rôle.
@@ -503,14 +519,9 @@ const demo: Bridge = {
   getCurrentPick: async () => (params.get("live") === "pick" ? { championId: 103, role: "mid" as const } : null),
   getLeaderboard: () => wait(300, demoLadder()),
   getChampionStats: (_id, _role, _tier, _max, vs) => {
-    const stats = { ...sampleStats(), coreBaseline: 0.53 };
-    const { runes, coreItems } = stats;
-    stats.builds = [
-      { runes: runes.value, core: coreItems.value, games: coreItems.games, winRate: coreItems.winRate },
-      { runes: { ...runes.value, perkIds: [8005, ...runes.value.perkIds.slice(1)] }, core: [4645, 3089, 3157], games: 1980, winRate: 0.517 },
-    ];
-    if (!vs) return wait(200, stats);
-    return wait(200, { ...stats, versus: { championId: vs, games: 120 }, coreItems: { value: [3157, 6655, 3089], games: 90, winRate: 0.55 }, startItems: { value: [1055, 2003], games: 90, winRate: 0.5 } });
+    const stats = vs ? demoDuel(vs) : demoStats();
+    // `?one` : un champion au premier objet obligé, un seul build.
+    return wait(200, params.has("one") ? { ...stats, builds: stats.builds.slice(0, 1) } : stats);
   },
   getChampionDetails: (id) => {
     const details = demoDetails();
