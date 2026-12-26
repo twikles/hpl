@@ -2160,7 +2160,7 @@ button.pch-name:hover { color: var(--acc); }
 .st-pool-role li img { border-radius: 4px; }
 .st-pool-role li button { min-width: 22px; height: 22px; border: 0; border-radius: 4px; background: transparent; color: var(--muted); cursor: pointer; }
 .st-pool-role li button:hover { color: var(--text); background: var(--panel2); }
-.st-pool-role form { display: flex; gap: 6px; }
+.st-pool-role form { display: flex; align-items: center; gap: 6px; }
 .st-pool-role form .st-input { width: 150px; }
 .st-pool-role > .st-note { grid-column: 2 / -1; }
 

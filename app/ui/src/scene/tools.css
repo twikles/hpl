@@ -146,7 +146,7 @@
 .studio .tl-search svg { position: absolute; right: 10px; pointer-events: none; }
 .studio-note { margin: 0; color: var(--k-text2); font-size: 14px; }
 .studio-split { --head: 150px; display: grid; grid-template-columns: minmax(0, 1fr) clamp(240px, 27vw, 480px); gap: 4%; }
-.studio-split .studio-box { background: linear-gradient(90deg, transparent, color-mix(in oklch, var(--k-bg) 86%, transparent) 35% 92%, transparent); }
+.studio-split .studio-box { margin-right: -32px; padding-right: 32px; background: linear-gradient(90deg, transparent, color-mix(in oklch, var(--k-bg) 86%, transparent) 35% calc(100% - 32px), transparent); }
 .studio-box { min-width: 0; padding-bottom: 32px; }
 .studio-box table { width: 100%; border-collapse: collapse; font-size: 14px; }
 .studio-box :is(th, td) { height: 48px; padding: 3px 12px; border-top: 1px solid var(--line); font-weight: 550; text-align: left; }
