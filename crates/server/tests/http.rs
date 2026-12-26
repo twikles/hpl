@@ -2929,6 +2929,10 @@ async fn duo_answers_for_the_pairs_asked() {
     assert_eq!(st, StatusCode::OK, "{one}");
     assert_eq!(one["pairs"].as_array().map(Vec::len), Some(1));
     assert_eq!(one["pairs"][0]["second"], 11);
+    // Asking for some pairs, or an unknown patch, leaves the others as they were.
+    assert_eq!(get(&app, route, None).await.1, all);
+    let unknown = format!("{route}&patch=1.1");
+    assert_eq!(get(&app, &unknown, None).await.1, all);
     for bad in [
         "only=103",
         "only=103-0",

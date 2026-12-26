@@ -157,7 +157,19 @@ async fn duo(
         return Err(bad());
     }
     let range = parse_range(&q)?;
-    let wanted = q.get("patch").cloned();
+    // A patch without data is as none asked: it has no place in the cache key.
+    let wanted = match q.get("patch").cloned() {
+        None => None,
+        Some(p) => {
+            let repo = deps.repo.clone();
+            tokio::task::spawn_blocking(move || known_patches(&repo))
+                .await
+                .map_err(|e| ApiError::Task(e).into_response())?
+                .map_err(IntoResponse::into_response)?
+                .contains(&p)
+                .then_some(p)
+        }
+    };
     // `only=103-64,…`: these pairs, wherever they stand in the list.
     let only = match q.get("only") {
         None => Vec::new(),
@@ -178,7 +190,7 @@ async fn duo(
         .await
         .ok()
         .filter(|p| !p.is_empty());
-    let key = format!("{current:?}|{wanted:?}|{first:?}|{second:?}|{range:?}|{only:?}");
+    let key = format!("{current:?}|{wanted:?}|{first:?}|{second:?}|{range:?}");
     let repo = deps.repo.clone();
     let min_games = u64::from(deps.cfg.min_games);
     let compute = move || {
@@ -225,9 +237,6 @@ async fn duo(
                 (patch, pairs) = (previous, older);
             }
         }
-        // After the choice of the patch, which counts them all.
-        pairs.retain(|p| only.is_empty() || only.contains(&(p.first, p.second)));
-        pairs.truncate(DUO_MAX);
         Ok::<_, ApiError>(Some(DuoResponse {
             patch,
             bracket: range.min,
@@ -244,8 +253,23 @@ async fn duo(
         .get_or_compute(key, compute)
         .await
         .map_err(IntoResponse::into_response)?;
-    let out = out.ok_or_else(bad)?;
-    Ok(Json((*out).clone()))
+    let all = out.ok_or_else(bad)?;
+    // Taken out of the cached answer, which serves every `only`.
+    let asked = |p: &&DuoPair| only.is_empty() || only.contains(&(p.first, p.second));
+    Ok(Json(DuoResponse {
+        patch: all.patch.clone(),
+        pairs: all
+            .pairs
+            .iter()
+            .filter(asked)
+            .take(DUO_MAX)
+            .cloned()
+            .collect(),
+        bracket: all.bracket,
+        bracket_max: all.bracket_max,
+        first,
+        second,
+    }))
 }
 
 /// Games at which a pair's measured synergy weighs half in the ranking: the
