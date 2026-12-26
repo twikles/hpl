@@ -136,11 +136,11 @@ describe("quoi de neuf", () => {
   });
 
   it.each([
-    ["1.11.0", ["L'image de l'accueil se choisit", "En sélection, le fond montre ton skin", "« Lens » devient « Progrès »"]],
-    ["1.13.0", ["L'image de l'accueil se choisit"]],
-  ])("de %s à 1.14.0 : ce qui a changé depuis, en trois lignes au plus", async (from, lines) => {
+    ["1.11.0", ["Tier list : affichage réparé", "L'image de l'accueil se choisit", "En sélection, le fond montre ton skin"]],
+    ["1.14.0", ["Tier list : affichage réparé"]],
+  ])("de %s à 1.14.1 : ce qui a changé depuis, en trois lignes au plus", async (from, lines) => {
     localStorage.setItem(SEEN, from);
-    setup({}, idle(), "1.14.0");
+    setup({}, idle(), "1.14.1");
     const box = await news();
     expect(within(box).getAllByRole("listitem").map((li) => li.textContent)).toEqual(lines);
   });

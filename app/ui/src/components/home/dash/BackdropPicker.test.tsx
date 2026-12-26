@@ -49,7 +49,7 @@ describe("image d'accueil", () => {
     const bridge = start();
     const box = await open();
     await userEvent.type(within(box).getByRole("searchbox"), "ORI");
-    const names = [...box.querySelectorAll(".bd-side li")].map((li) => li.textContent);
+    const names = [...box.querySelectorAll(".hbg-side li")].map((li) => li.textContent);
     expect(names).toEqual(["Orianna"]);
     await userEvent.click(within(box).getByRole("button", { name: "Orianna" }));
     await waitFor(() => expect(bridge.getChampionSkins).toHaveBeenLastCalledWith(61));
@@ -65,7 +65,7 @@ describe("image d'accueil", () => {
     const box = await open();
     expect(within(box).getByRole("searchbox")).toHaveFocus();
     await userEvent.tab();
-    const rows = [...box.querySelectorAll<HTMLElement>(".bd-side li button")];
+    const rows = [...box.querySelectorAll<HTMLElement>(".hbg-side li button")];
     expect(rows.filter((b) => b.tabIndex === 0)).toHaveLength(1);
     const at = rows.indexOf(document.activeElement as HTMLElement);
     expect(rows[at]).toHaveTextContent("Ahri");

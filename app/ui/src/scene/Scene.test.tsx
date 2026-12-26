@@ -10,6 +10,8 @@ import theme from "../theme.css?raw";
 import pages from "./pages.css?raw";
 import screens from "./screens.css?raw";
 import sceneCss from "./scene.css?raw";
+import tools from "./tools.css?raw";
+import windows from "./windows.css?raw";
 import { setLite } from "../motion";
 import { applyHue, hueOf, setScene, tintOf, useScene } from "./store";
 
@@ -165,6 +167,24 @@ describe("la scène", () => {
     );
     await waitFor(() => expect(images()).toHaveLength(1));
     expect(images()[0]!.src).toMatch(/2\.jpg$/);
+  });
+});
+
+describe("deux écrans ne partagent pas une classe par accident", () => {
+  // La fenêtre du fond d'accueil avait repris celle des étagères : la tier list prenait sa taille.
+  it("une classe nue n'est mise en page que dans une feuille", () => {
+    const owners = new Map<string, Set<string>>();
+    for (const [file, css] of Object.entries({ screens, pages, tools, windows, scene: sceneCss })) {
+      // Une feuille absente de `css.include` (vite.config.ts) arrive vide : rien ne serait vérifié.
+      expect(css.length, file).toBeGreaterThan(1000);
+      for (const [, selectors, body] of css.replace(/\/\*[^]*?\*\//g, "").matchAll(/([^{}]+)\{([^{}]*)\}/g)) {
+        if (!/(^|[;\s])display:/.test(body!)) continue;
+        for (const sel of selectors!.split(",").map((x) => x.trim())) {
+          if (/^\.[\w-]+$/.test(sel)) owners.set(sel, (owners.get(sel) ?? new Set()).add(file));
+        }
+      }
+    }
+    expect([...owners].filter(([, files]) => files.size > 1).map(([sel, files]) => `${sel} : ${[...files].join(", ")}`)).toEqual([]);
   });
 });
 
