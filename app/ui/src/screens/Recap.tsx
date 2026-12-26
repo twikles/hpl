@@ -1,7 +1,6 @@
 import Info from "../components/page/Info";
 import { tip } from "../ui/Tips";
 import CopyImage from "../components/CopyImage";
-import Icon from "../components/Icon";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { useAccounts } from "../account";
 import { useBridge, type Bridge } from "../bridge";
@@ -219,7 +218,7 @@ export default function Recap({ state, catalog, onSearch, onNavigate }: TabProps
   const seat = last?.match.participants.find((p) => p.puuid === last.puuid);
   const star = seat?.championId ?? recap?.championId ?? null;
   useScene(star === null ? null : centeredOf(catalog, star, seat?.championName ?? ""), star === null ? "veil" : "wide");
-  const head = <PageHead icon={<Icon name="recap" size={22} />} title={t("recap.title")} />;
+  const head = <PageHead title={t("recap.title")} />;
 
   const linked = elsewhere && accounts?.state?.accounts.some((a) => sameId(a.riotId, elsewhere));
   const other = elsewhere && (
@@ -260,7 +259,7 @@ export default function Recap({ state, catalog, onSearch, onNavigate }: TabProps
     if (!onRift(last.match.queueId))
       return (
         <main className="page recap detail" aria-label={t("recap.title")}>
-          <PageHead icon={<Icon name="recap" size={22} />} title={t("recap.title")}>
+          <PageHead title={t("recap.title")}>
             {copy}
           </PageHead>
           {other}
@@ -320,7 +319,7 @@ export default function Recap({ state, catalog, onSearch, onNavigate }: TabProps
 
   return (
     <main className="page recap" aria-label={t("recap.title")}>
-      <PageHead icon={<Icon name="recap" size={22} />} title={t("recap.title")}>
+      <PageHead title={t("recap.title")}>
         {catalog && recap.championId !== null && (
           <CopyImage
             card={() => ({

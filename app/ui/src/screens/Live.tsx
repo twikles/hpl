@@ -1,4 +1,3 @@
-import Icon from "../components/Icon";
 import { ownProfile } from "../player";
 import EmptyBox from "../components/page/EmptyBox";
 import PageHead from "../components/page/PageHead";
@@ -213,7 +212,7 @@ export default function Live({ state, player, catalog, onSearch, onNavigate, onS
   }
   return (
     <main className="page live" aria-label={t("live.title")}>
-      <PageHead icon={<Icon name="live" size={22} />} title={t("live.title")} />
+      <PageHead title={t("live.title")} />
       {body}
     </main>
   );

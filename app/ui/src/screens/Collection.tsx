@@ -4,7 +4,6 @@ import Browser from "../components/collection/Browser";
 import Wards from "../components/collection/Wards";
 import type { View } from "../components/collection/format";
 import { useCollection } from "../components/collection/useCollection";
-import Icon from "../components/Icon";
 import EmptyBox from "../components/page/EmptyBox";
 import PageHead from "../components/page/PageHead";
 import type { Collection as Data } from "../generated/Collection";
@@ -43,7 +42,7 @@ export default function Collection({ state, catalog }: TabProps) {
 
   return (
     <main className="page collection" aria-label={t("tab.collection")}>
-      <PageHead icon={<Icon name="collection" size={22} />} title={t("tab.collection")}>
+      <PageHead title={t("tab.collection")}>
         {collection && (
           <div className="head-tabs" role="group" aria-label={t("collection.tabs")}>
             <Glider />

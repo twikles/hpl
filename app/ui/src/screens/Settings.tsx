@@ -314,7 +314,7 @@ export default function Settings({ state, catalog = null, settingsTarget = null,
   if (!saved) {
     return (
       <main className="page settings" aria-label={t("settings.title")}>
-        <PageHead icon={<Icon name="settings" size={22} />} title={t("settings.title")} />
+        <PageHead title={t("settings.title")} />
         <EmptyBox pulse={!loadFailed}>
           <p>{loadFailed ? t("settings.loadFailed") : t("settings.loading")}</p>
           {loadFailed && (
@@ -931,7 +931,7 @@ export default function Settings({ state, catalog = null, settingsTarget = null,
 
   return (
     <main className="page settings" aria-label={t("settings.title")}>
-      <PageHead icon={<Icon name="settings" size={22} />} title={t("settings.title")} />
+      <PageHead title={t("settings.title")} />
       <div className="st-layout">
         <nav className="st-nav" aria-label={t("settings.sections")}>
           <input type="search" className="st-input" aria-label={t("settings.search")} placeholder={t("settings.search")} value={query} onChange={(e) => setQuery(e.target.value)} />
