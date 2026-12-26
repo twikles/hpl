@@ -158,7 +158,7 @@ Server defaults.
 | Builds and match figures (with match ids) | Current and previous patch; totals without a player id longer |
 | Games of Master-and-above players (with PUUID) | Current and previous patch |
 | LP history and recently viewed players | 365 days after the last view |
-| Season statistics | 180 days without a request (1 day if never read), or until a new season |
+| Season statistics | 180 days without a request (1 day if never read), 7 days after the follow is dropped if nobody asks again, or until a new season |
 | Crawl queue (PUUID, rank tier) | 14 days after the player is no longer listed |
 | Leaderboard entries and names | Replaced at each refresh; names removed about 7 days after leaving the lists |
 | Professional players' games | 30 days |

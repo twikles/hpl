@@ -51,6 +51,9 @@ pub const SET_ASIDE_FOR: Duration = Duration::from_secs(6 * 3600);
 const FAILURE_STREAK: u32 = 3;
 /// Not requested for this long: its games are deleted.
 pub const DROP_AFTER: Duration = Duration::from_secs(180 * 86_400);
+/// Given up by a caller: deleted after this long, unless someone asks again.
+/// Any key holder can name any player, so nothing is deleted at once.
+pub const RELEASED_FOR: Duration = Duration::from_secs(7 * 86_400);
 /// Refusals of one match (not an outage) before it is left aside.
 pub const MAX_ATTEMPTS: u32 = 3;
 /// Overlap between two passes (games in progress during the previous one).
@@ -183,9 +186,11 @@ impl Season {
         }
     }
 
-    /// Stops following `puuid` and drops its games.
-    pub fn unsubscribe(&self, puuid: &str) -> Result<SeasonImport, DbError> {
-        self.repo.season_remove(puuid)?;
+    /// Stops following `puuid`: no more calls, its place can be taken, and its
+    /// games go after [`RELEASED_FOR`] if nobody asks for them again.
+    pub fn unsubscribe(&self, puuid: &str, now_ms: i64) -> Result<SeasonImport, DbError> {
+        self.repo
+            .season_release(puuid, before(now_ms, DROP_AFTER - RELEASED_FOR))?;
         Ok(self.not_followed(if self.settings.max_players == 0 {
             SeasonImportState::Disabled
         } else {

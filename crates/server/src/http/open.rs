@@ -40,6 +40,24 @@ impl Gate {
         }
     }
 
+    /// Counts the request; `false` past the share of its source or the total.
+    fn admits(&self, req: &Request) -> bool {
+        let source = guard::source(req.headers()).unwrap_or_default();
+        let now = Instant::now();
+        // The source first: one that is over its share uses none of the total.
+        self.sources.allow(&source, now) && self.total.allow("", now)
+    }
+
+    /// A server without any access key: every feature, at the same pace as
+    /// keyless callers elsewhere.
+    pub async fn pace(&self, req: Request, next: Next) -> Response {
+        if self.admits(&req) {
+            next.run(req).await
+        } else {
+            too_many()
+        }
+    }
+
     pub async fn serve(&self, req: Request, next: Next) -> Response {
         if req
             .uri()
@@ -48,10 +66,7 @@ impl Gate {
         {
             return bad_request("Requête trop longue.");
         }
-        let source = guard::source(req.headers()).unwrap_or_default();
-        let now = Instant::now();
-        // The source first: one that is over its share uses none of the total.
-        if !(self.sources.allow(&source, now) && self.total.allow("", now)) {
+        if !self.admits(&req) {
             return too_many();
         }
         let Ok(Ok(_turn)) = tokio::time::timeout(TURN_WAIT, self.running.acquire()).await else {

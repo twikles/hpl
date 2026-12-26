@@ -43,15 +43,19 @@ fn base() -> Repo {
 fn work<T>(repo: &Repo, read: impl Fn() -> super::Result<T>) -> u64 {
     let ticks = Arc::new(AtomicU64::new(0));
     let seen = ticks.clone();
-    repo.lock().progress_handler(
-        100,
-        Some(move || {
-            seen.fetch_add(100, Ordering::Relaxed);
-            false
-        }),
-    );
+    repo.lock()
+        .progress_handler(
+            100,
+            Some(move || {
+                seen.fetch_add(100, Ordering::Relaxed);
+                false
+            }),
+        )
+        .unwrap();
     read().unwrap();
-    repo.lock().progress_handler(0, None::<fn() -> bool>);
+    repo.lock()
+        .progress_handler(0, None::<fn() -> bool>)
+        .unwrap();
     ticks.load(Ordering::Relaxed)
 }
 

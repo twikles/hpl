@@ -20,6 +20,7 @@ export const NOTES: Note[] = [
       { icon: "opponent", text: "news.1180.search" },
     ],
   },
+  { version: "1.17.0", lines: [{ icon: "fix", text: "news.1170.security" }] },
   { version: "1.16.0", lines: [{ icon: "rank", text: "news.1160.score" }] },
   {
     version: "1.15.0",

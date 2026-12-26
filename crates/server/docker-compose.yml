@@ -12,5 +12,10 @@ services:
     dns:
       - 1.1.1.1
       - 8.8.8.8
+    # Le serveur n'a besoin d'aucun droit particulier.
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    # Ce PC seulement. Pour les autres appareils du réseau : HPL_BIND=0.0.0.0
+    # dans .env, avec une clé dans ACCESS_KEYS.
     ports:
-      - "8787:8787"
+      - "${HPL_BIND:-127.0.0.1}:8787:8787"

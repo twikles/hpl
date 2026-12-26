@@ -1405,6 +1405,7 @@ export const fr = {
   "news.1180.role": "Accueil : ta saison à chaque rôle",
   "news.1180.lane": "En partie : ton vrai rôle",
   "news.1180.search": "Historique : cherche un champion",
+  "news.1170.security": "Sécurité renforcée",
   "news.1160.score": "Note de partie : selon ton poste",
   "news.1150.next": "4e et 5e objets : selon ton core",
   "news.1150.rates": "Pourcentages corrigés : builds, duels, duos",

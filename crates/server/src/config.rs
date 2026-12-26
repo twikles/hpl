@@ -1,4 +1,5 @@
 use std::collections::HashMap;
+use std::net::IpAddr;
 use std::str::FromStr;
 
 use hpl_shared::DeviceGate;
@@ -41,6 +42,8 @@ pub struct Config {
     /// Its own database (`KR_DB_PATH`, default `-kr` beside `DB_PATH`).
     pub kr_db_path: String,
     pub port: u16,
+    /// Address listened on (`BIND`): this machine only, unless told otherwise.
+    pub bind: IpAddr,
     /// Collection of pro players' games (`PRO_BUILDS_ENABLED`, default true;
     /// never without the region's crawler).
     pub pro_builds_enabled: bool,
@@ -96,6 +99,7 @@ impl std::fmt::Debug for Config {
             .field("pro_builds_enabled", &self.pro_builds_enabled)
             .field("pro_candidates", &self.pro_candidates)
             .field("port", &self.port)
+            .field("bind", &self.bind)
             .field(
                 "access_keys",
                 &format_args!("[{} clé(s)]", self.access_keys.len()),
@@ -315,6 +319,7 @@ impl Config {
             regional: text(env, "REGIONAL", "europe"),
             db_path,
             port: number(env, "PORT", 8787)?,
+            bind: number(env, "BIND", IpAddr::from([127, 0, 0, 1]))?,
             access_keys,
             min_games: number(env, "MIN_GAMES", 100)?,
             rate_limits: parse_limits(&text(env, "RATE_LIMITS", "20:1,100:120"))?,
@@ -388,6 +393,7 @@ mod tests {
         assert_eq!(c.regional, "europe");
         assert_eq!(c.db_path, "/data/hpl.db");
         assert_eq!(c.port, 8787);
+        assert!(c.bind.is_loopback());
         assert_eq!(c.min_games, 100);
         assert!(c.crawler_enabled);
         assert_eq!(c.max_pages_per_division, 10);
@@ -407,6 +413,17 @@ mod tests {
             ]
         );
         assert!(c.access_keys.is_empty());
+    }
+
+    #[test]
+    fn the_address_listened_on_is_opened_on_purpose() {
+        let bind = |v| Config::from_env_map(&env(&[("RIOT_API_KEY", "k"), ("BIND", v)]));
+        assert!(bind("").unwrap().bind.is_loopback());
+        assert!(bind("0.0.0.0").unwrap().bind.is_unspecified());
+        assert!(matches!(
+            bind("partout").unwrap_err(),
+            ConfigError::Invalid("BIND")
+        ));
     }
 
     #[test]

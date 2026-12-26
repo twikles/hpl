@@ -1385,6 +1385,7 @@ export const en: Record<keyof typeof fr, string> = {
   "news.1180.role": "Home: your season in every role",
   "news.1180.lane": "In game: your real role",
   "news.1180.search": "History: search for a champion",
+  "news.1170.security": "Stronger security",
   "news.1160.score": "Match score: based on your role",
   "news.1150.next": "4th and 5th items: based on your core",
   "news.1150.rates": "Percentages fixed: builds, matchups, duos",
