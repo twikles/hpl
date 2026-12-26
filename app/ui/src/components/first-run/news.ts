@@ -12,6 +12,13 @@ export interface Note {
 
 /** La plus récente en tête. */
 export const NOTES: Note[] = [
+  {
+    version: "1.15.0",
+    lines: [
+      { icon: "builds", text: "news.1150.next" },
+      { icon: "fix", text: "news.1150.rates" },
+    ],
+  },
   { version: "1.14.2", lines: [{ icon: "builds", text: "news.1142.late" }] },
   { version: "1.14.1", lines: [{ icon: "fix", text: "news.1141.tierlist" }] },
   { version: "1.14.0", lines: [{ icon: "picture", text: "news.1140.backdrop" }] },
