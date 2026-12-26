@@ -122,7 +122,6 @@ const Labels = ({ title, legend = false }: { title: string; legend?: boolean }) 
 /** « Objets » : les ensembles de 2 à 5, puis une ligne par emplacement. */
 export function Objects({ details, catalog }: { details: ChampionDetails; catalog: Catalog | null }) {
   const [size, setSize] = useState(3);
-  const games = details.games;
   // Un ancien serveur n'a ni les ensembles de 4 ni ceux de 5.
   const sets: [number, readonly Rated<number[]>[]][] = [
     [2, details.itemPairs],
@@ -130,14 +129,13 @@ export function Objects({ details, catalog }: { details: ChampionDetails; catalo
     [4, details.itemQuads ?? []],
     [5, details.itemQuints ?? []],
   ];
-  const offered = sets.map(([n, rows]) => [n, enough(rows, games).slice(0, COLUMNS)] as const).filter(([, rows]) => rows.length > 0);
+  // Ni les parties trop courtes, ni celles gardées sans leurs 4e et 5e objets.
+  const reached = (n: number) => slotGames(details, n - 1);
+  const offered = sets.map(([n, rows]) => [n, enough(rows, reached(n)).slice(0, COLUMNS)] as const).filter(([, rows]) => rows.length > 0);
   const [shown, rows] = offered.find(([n]) => n === size) ?? offered[0] ?? [0, []];
   // La part d'un objet se compte sur les parties arrivées à ce rang.
-  const slots = details.itemSlots.map((slot, i) => {
-    const reached = slotGames(details, i);
-    return { reached, rows: enough(slot, reached).slice(0, COLUMNS) };
-  });
-  if (offered.length === 0 && slots.every((s) => s.rows.length === 0)) return null;
+  const slots = details.itemSlots.map((slot, i) => enough(slot, reached(i + 1)).slice(0, COLUMNS));
+  if (offered.length === 0 && slots.every((s) => s.length === 0)) return null;
   return (
     <Box title={t("fiche.items")} cls="fx-objects">
       {offered.length > 0 && (
@@ -153,7 +151,7 @@ export function Objects({ details, catalog }: { details: ChampionDetails; catalo
             <Labels title={t("fiche.sets")} legend />
             <ul className="fx-choices items" aria-label={t("champpage.itemSets")}>
               {rows.map((r) => (
-                <Choice key={r.value.join()} row={r} games={games}>
+                <Choice key={r.value.join()} row={r} games={reached(shown)}>
                   <span className="fx-stack">
                     {r.value.map((id, i) => (
                       <ItemIcon key={`${id}-${i}`} id={id} catalog={catalog} />
@@ -165,13 +163,13 @@ export function Objects({ details, catalog }: { details: ChampionDetails; catalo
           </div>
         </>
       )}
-      {slots.map(({ reached, rows }, i) =>
-        rows.length === 0 ? null : (
+      {slots.map((slot, i) =>
+        slot.length === 0 ? null : (
           <div key={i} className="fx-row framed">
             <Labels title={t("fiche.itemSlot", { n: i + 1 })} />
             <ul className="fx-choices items" aria-label={t("fiche.itemSlot", { n: i + 1 })}>
-              {rows.map((r) => (
-                <Choice key={r.value} row={r} games={reached}>
+              {slot.map((r) => (
+                <Choice key={r.value} row={r} games={reached(i + 1)}>
                   <ItemIcon id={r.value} catalog={catalog} />
                 </Choice>
               ))}
