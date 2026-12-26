@@ -75,7 +75,7 @@ export default function LiveTeam({ game, side, foe, ...rest }: Props & { side: "
           <Player key={p.puuid || `bot-${i}`} p={p} foe={foe !== undefined && p.puuid === foe} {...rest} />
         ))}
       </ul>
-      {bans.length > 0 && <Bans ids={bans} label={side === "mine" ? "draft.bansMine" : "draft.bansTheirs"} cls={side} catalog={catalog} />}
+      {bans.length > 0 && <Bans ids={bans} label={side === "theirs" ? "draft.bansTheirs" : other ? "lx.theirBans" : "draft.bansMine"} cls={side} catalog={catalog} />}
     </section>
   );
 }

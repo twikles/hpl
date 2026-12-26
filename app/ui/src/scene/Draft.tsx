@@ -110,27 +110,34 @@ export function TeamsRadar({ mine, theirs }: { mine: Axes | null; theirs: Axes |
 /** Pendant la sélection : une ligne par équipe, une colonne par question ; le plus haut des deux ressort. */
 export function TeamsBoard({ draft, entries, loading, mine, theirs }: { draft: Draft; entries: TierEntry[]; loading: boolean; mine: Axes | null; theirs: Axes | null }) {
   const [us, them] = [teamWinRate(draft.allies, entries), teamWinRate(draft.enemies, entries)];
-  if (!us || !them) {
-    const chosen = (picks: Draft["allies"]) => picks.filter((p) => p.championId !== 0 && !p.hovering).length;
-    // Assez de champions mais pas de chiffres : la tier list manque, attendre un choix de plus n'y changerait rien.
-    const missing = !loading && Math.min(chosen(draft.allies), chosen(draft.enemies)) >= MIN_CHAMPIONS;
-    return <p className="tb-wait">{t(missing ? "teams.none" : "teams.wait")}</p>;
-  }
+  // Assez de champions mais pas de chiffres : la tier list manque, attendre un choix de plus n'y changerait rien.
+  const missing = (picks: Draft["allies"]) => !loading && picks.filter((p) => p.championId !== 0 && !p.hovering).length >= MIN_CHAMPIONS;
+  if (!us && !them) return <p className="tb-wait">{t(missing(draft.allies) && missing(draft.enemies) ? "teams.none" : "teams.wait")}</p>;
   const columns: { label: TKey; note?: TKey; us?: number; them?: number }[] = [
-    { label: "teams.avg", us: us.winRate, them: them.winRate },
+    { label: "teams.avg", us: us?.winRate, them: them?.winRate },
     { label: "teams.short", note: "teams.shortNote", us: mine?.early, them: theirs?.early },
     { label: "teams.medium", note: "teams.mediumNote", us: mine?.mid, them: theirs?.mid },
     { label: "teams.long", note: "teams.longNote", us: mine?.late, them: theirs?.late },
   ];
-  const shown = columns.filter((c) => c.us !== undefined && c.them !== undefined);
+  // Les équipes connues ont leur chiffre dans chaque colonne ; à l'aveugle, la mienne seule.
+  const shown = columns.filter((c) => (!us || c.us !== undefined) && (!them || c.them !== undefined));
   const row = (label: TKey, side: "us" | "them") => (
     <tr className={side}>
       <th scope="row">{t(label)}</th>
-      {shown.map((c) => (
-        <td key={c.label} className={c[side]! > c[side === "us" ? "them" : "us"]! ? "up" : undefined}>
-          {pct(c[side]!)}
+      {(side === "us" ? us : them) ? (
+        shown.map((c) => {
+          const [value, facing] = side === "us" ? [c.us!, c.them] : [c.them!, c.us];
+          return (
+            <td key={c.label} className={facing !== undefined && value > facing ? "up" : undefined}>
+              {pct(value)}
+            </td>
+          );
+        })
+      ) : (
+        <td className="none" colSpan={shown.length}>
+          {t(missing(side === "us" ? draft.allies : draft.enemies) ? "teams.missing" : "scene.estimateFrom")}
         </td>
-      ))}
+      )}
     </tr>
   );
   return (

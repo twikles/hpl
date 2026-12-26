@@ -5,7 +5,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import App from "./App";
 import Settings from "./screens/Settings";
 import { BridgeContext } from "./bridge";
-import { sampleBans, sampleCatalog, sampleDraft, sampleProfile, sampleSettings, sampleState, sampleTierlist, tierEntry } from "./fixtures";
+import { sampleCatalog, sampleDraft, sampleProfile, sampleSettings, sampleState, sampleTierlist, tierEntry } from "./fixtures";
 import type { AppState } from "./generated/AppState";
 import { fakeBridge, type FakeBridge, buildTab } from "./testing";
 import css from "./theme-source";
@@ -39,87 +39,14 @@ const rule = (selector: string) => css.split("\n").filter((l) => l.startsWith(`$
 afterEach(() => localStorage.clear());
 
 describe("pendant les bans", () => {
-  const sugg = (championId: number, gain: number) => ({ championId, games: 900, winRate: 0.53, pickRate: 0.1, gain });
-  const answer = (...entries: ReturnType<typeof sugg>[]) => (b: FakeBridge) => b.getBanSuggestions.mockResolvedValue(sampleBans({ entries }));
-  const three = answer(sugg(238, 0.012), sugg(99, 0.004), sugg(4, -0.002));
-  const banning = (draft: Parameters<typeof sampleDraft>[0] = {}, banList: number[] = []) => {
-    const state = picking({ banning: true, ...draft });
-    return { state, banList };
-  };
-  function open(prepare: (b: FakeBridge) => void, { state, banList } = banning()) {
-    return show(state, (b) => {
-      b.getSettings.mockResolvedValue({ ...sampleSettings(), banList });
-      prepare(b);
-    });
-  }
-  const list = () => screen.findByRole("list", { name: "Bans proposés" });
-  const names = async () => within(await list()).getAllByRole("listitem").map((li) => li.querySelector("strong")!.textContent);
-
-  it("montre les bans du serveur pour ma voie, avec victoires et présence nommées", async () => {
-    const bridge = open(three);
-    expect(await names()).toEqual(["Zed", "Lux", "Twisted Fate"]);
-    for (const li of within(await list()).getAllByRole("listitem")) {
-      expect([...li.querySelectorAll(".pk-fig")].map((f) => f.textContent!.replace(/\s/g, ""))).toEqual(["Victoires53,0%", "Présence10%"]);
-      expect(li).toHaveTextContent(/53,0\s% de victoires, présent dans 10\s% des parties de ta voie/);
-    }
-    expect(screen.getByText("Ils gagnent souvent et tu les croises souvent.")).toBeInTheDocument();
-    expect(bridge.getBanSuggestions).toHaveBeenCalledWith(["mid"], expect.anything(), null);
-    expect(screen.queryByRole("region", { name: "Contres" })).toBeNull();
-  });
-
-  it("ni les champions bannis ni ceux que vise un allié, et jamais un choix unique", async () => {
-    const pick = banning({ bans: [238] });
-    pick.state.draft!.allies[0] = { ...pick.state.draft!.allies[0]!, championId: 99, hovering: true };
-    open(three, pick);
-    expect(await screen.findByText(/Pas assez de parties pour conseiller un ban/)).toBeInTheDocument();
-    expect(screen.queryByRole("list", { name: "Bans proposés" })).toBeNull();
-  });
-
-  it("un banni suggéré qui perd plus qu'il ne gagne : la phrase « ils gagnent souvent » s'efface", async () => {
-    open(answer(sugg(238, 0.012), { ...sugg(99, -0.004), winRate: 0.46 }));
-    expect(await names()).toEqual(["Zed", "Lux"]);
-    expect(screen.queryByText(/Ils gagnent souvent/)).toBeNull();
-  });
-
-  it("ma liste de bans passe en tête, sans doublon", async () => {
-    open(three, banning({ bans: [1] }, [1, 4, 2]));
-    expect(await names()).toEqual(["Twisted Fate", expect.any(String), "Zed", "Lux"]);
-    expect(within(await list()).getAllByText("Ta liste")).toHaveLength(2);
-  });
-
-  it("serveur ancien : le dit, ma liste reste", async () => {
-    open((b) => b.getBanSuggestions.mockRejectedValue("not_found"), banning({}, [238, 99]));
-    expect(await screen.findByText("Le serveur ne propose pas encore les bans.")).toBeInTheDocument();
-    expect(await names()).toEqual(["Zed", "Lux"]);
-  });
-
-  it("serveur injoignable : réessayer", async () => {
-    const bridge = open((b) => b.getBanSuggestions.mockRejectedValue("unreachable"));
-    await userEvent.click(await screen.findByRole("button", { name: "Réessayer" }));
-    expect(bridge.getBanSuggestions.mock.calls.length).toBeGreaterThan(1);
-  });
-
-  it("la recherche trouve n'importe quel champion, la carte ouvre sa fiche", async () => {
-    open(three);
-    await list();
-    await userEvent.type(screen.getByRole("searchbox"), "lux");
-    expect(await names()).toEqual(["Lux"]);
-    await userEvent.click(within(await list()).getByRole("button"));
-    expect(await screen.findByRole("button", { name: "Retour à la sélection" })).toBeInTheDocument();
-  });
-
-  it("« Ton choix » reste à un clic", async () => {
-    open(three);
-    await list();
-    await userEvent.click(screen.getByRole("button", { name: "Choisir" }));
-    expect(await screen.findByRole("list", { name: "Champions à choisir" })).toBeInTheDocument();
-  });
-
-  it("hors bans, pas de bascule", async () => {
-    const bridge = show(picking());
-    await screen.findByRole("list", { name: "Champions à choisir" });
-    expect(screen.queryByRole("button", { name: "Bannir" })).toBeNull();
-    expect(bridge.getBanSuggestions).not.toHaveBeenCalled();
+  it("prépare le choix : « Qui jouer ? », sans conseil de ban ni bascule, bannis écartés", async () => {
+    show(picking({ bans: [99] }));
+    const list = await screen.findByRole("list", { name: "Champions à choisir" });
+    expect(screen.getByRole("heading", { name: /Qui jouer/ })).toBeInTheDocument();
+    expect(screen.queryByText(/Qui bannir|Ton ban/)).toBeNull();
+    expect(screen.queryByRole("button", { name: /Bannir|Choisir/ })).toBeNull();
+    expect(within(list).getByText("Zed")).toBeInTheDocument();
+    expect(within(list).queryByText("Lux")).toBeNull();
   });
 });
 
@@ -156,24 +83,17 @@ describe("« Ton choix » : ton bilan récent", () => {
   });
 });
 
-describe("Réglages : liste de bans", () => {
-  it("s'ajoute et se retire", async () => {
-    const bridge = fakeBridge(sampleState(), { ...sampleSettings(), banList: [238] });
-    const catalog = sampleCatalog();
-    bridge.getCatalog.mockResolvedValue({ ...catalog, championNames: { ...catalog.championNames, 238: "Zed", 99: "Lux" } });
+describe("Réglages", () => {
+  it("plus de liste de bans", async () => {
     render(
-      <BridgeContext.Provider value={bridge}>
-        <Settings catalog={{ ...catalog, championNames: { ...catalog.championNames, 238: "Zed", 99: "Lux" } }} />
+      <BridgeContext.Provider value={fakeBridge(sampleState(), sampleSettings())}>
+        <Settings catalog={sampleCatalog()} />
       </BridgeContext.Provider>,
     );
     const nav = await screen.findByRole("navigation", { name: "Rubriques des réglages" });
     await userEvent.click(within(nav).getByRole("button", { name: "Sélection des champions" }));
-    const group = await screen.findByRole("group", { name: "Champions à bannir" });
-    await userEvent.type(within(group).getByRole("combobox"), "Lux");
-    await userEvent.click(within(group).getByRole("button", { name: "Ajouter" }));
-    expect(bridge.setSettings).toHaveBeenLastCalledWith(expect.objectContaining({ banList: [238, 99] }));
-    await userEvent.click(within(group).getByRole("button", { name: "Retirer Zed" }));
-    expect(bridge.setSettings).toHaveBeenLastCalledWith(expect.objectContaining({ banList: [99] }));
+    expect((await screen.findAllByRole("combobox")).length).toBeGreaterThan(0);
+    expect(document.body).not.toHaveTextContent(/liste de bans|à bannir/i);
   });
 });
 

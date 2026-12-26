@@ -313,9 +313,8 @@ pub struct RankAverages {
 }
 
 /// Un champion proposé au bannissement.
-#[derive(Serialize, Deserialize, Clone, Debug, PartialEq, TS)]
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
 #[serde(rename_all = "camelCase")]
-#[ts(export, export_to = "../../../app/ui/src/generated/")]
 pub struct BanSuggestion {
     pub champion_id: u32,
     /// Parties du champion sur les voies demandées.
@@ -329,9 +328,9 @@ pub struct BanSuggestion {
 }
 
 /// Réponse de `GET /v1/bans` : les meilleurs bans pour les voies du joueur.
-#[derive(Serialize, Deserialize, Clone, Debug, Default, PartialEq, TS)]
+/// L'application ne le demande plus ; gardé pour les versions 1.1 et antérieures.
+#[derive(Serialize, Deserialize, Clone, Debug, Default, PartialEq)]
 #[serde(rename_all = "camelCase", default)]
-#[ts(export, export_to = "../../../app/ui/src/generated/")]
 pub struct BanSuggestions {
     pub patch: String,
     pub roles: Vec<Role>,

@@ -1,7 +1,5 @@
 import type { ChampionPlayers } from "../generated/ChampionPlayers";
 import type { ProBuilds } from "../generated/ProBuilds";
-import type { BanSuggestions } from "../generated/BanSuggestions";
-import type { Role } from "../generated/Role";
 import type { ProList } from "../generated/ProList";
 import type { Region } from "../generated/Region";
 import type { StudioBy } from "../generated/StudioBy";
@@ -57,8 +55,6 @@ export interface MetaBridge {
   getPros(): Promise<ProList>;
   /** Parties des pros sur un champion ; `from` nul = les deux régions. */
   getProBuilds(championId: number, role: string | null, from: Region | null): Promise<ProBuilds>;
-  /** Bans proposés pour ces voies (toutes si vide) ; `not_found` sur un ancien serveur. */
-  getBanSuggestions(roles: Role[], tier: string | null, max: string | null): Promise<BanSuggestions>;
   /** Pages d'ensemble du Data Studio ; « not_found » sur un serveur antérieur. */
   getStudioOverview(patch: string | null): Promise<StudioOverview>;
   /** Une mesure du Data Studio ; « not_found » sur un serveur antérieur. */
@@ -108,7 +104,6 @@ export const metaBridge: MetaBridge = {
   getOtps: (limit) => invoke<ChampionPlayers>("get_otps", { limit }),
   getPros: () => invoke<ProList>("get_pros"),
   getProBuilds: (championId, role, from) => invoke<ProBuilds>("get_pro_builds", { championId, role, from }),
-  getBanSuggestions: (roles, tier, max) => invoke<BanSuggestions>("get_ban_suggestions", { roles, tier, max }),
   getStudioOverview: (patch) => invoke<StudioOverview>("get_studio_overview", { patch }),
   getStudio: (metric, by, role, tier, max, patch = null) => invoke<StudioResponse>("get_studio", { metric, by, role, tier, max, patch }),
   getChampionSynergies: (championId, role, tier, max) => invoke<ChampionSynergies>("get_champion_synergies", { championId, role, tier, max }),

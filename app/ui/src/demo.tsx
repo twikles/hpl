@@ -19,7 +19,7 @@ import {
   sampleDetails,
   sampleDuo,
   sampleKit,
-  sampleSouls, sampleStudio, sampleStudioOverview, sampleChampionPlayers, sampleProBuilds, sampleBans, sampleProList, sampleSynergies,
+  sampleSouls, sampleStudio, sampleStudioOverview, sampleChampionPlayers, sampleProBuilds, sampleProList, sampleSynergies,
   sampleHistory,
   sampleHome,
   sampleLadder,
@@ -74,11 +74,11 @@ const states: Record<string, AppState> = {
   nodata: sampleState({ stats: null, statsError: "no_data", draft: demoDraft() }),
   early: sampleState({
     selection: null, stats: null, labels: null,
-    draft: sampleDraft({ phase: "BAN_PICK", banning: true, endsAtMs: Date.now() + 27000, allies: sampleDraft().allies.map((p, i) => ({ ...p, championId: i === 1 ? 64 : 0, hovering: i === 1 })), enemies: sampleDraft().enemies.map((p) => ({ ...p, championId: 0 })) }),
+    draft: sampleDraft({ phase: "BAN_PICK", endsAtMs: Date.now() + 27000, allies: sampleDraft().allies.map((p, i) => ({ ...p, championId: i === 1 ? 64 : 0, hovering: i === 1 })), enemies: sampleDraft().enemies.map((p) => ({ ...p, championId: 0 })) }),
   }),
   picking: sampleState({ selection: null, stats: null, labels: null, draft: sampleDraft({ phase: "BAN_PICK", myTurn: true, endsAtMs: Date.now() + 27000, allies: sampleDraft().allies.map((p) => (p.me ? { ...p, championId: 0 } : p)) }) }),
-  // Les états de la maquette du ban et du choix ; à voir avec `&mid=1`.
-  ban0: sampleState({ selection: null, stats: null, labels: null, draft: sampleDraft({ phase: "BAN_PICK", banning: true, endsAtMs: Date.now() + 27000, allyBans: [157, 555], enemyBans: [875], bans: [157, 555, 875], allies: sampleDraft().allies.map((p) => ({ ...p, championId: 0 })), enemies: sampleDraft().enemies.map((p) => ({ ...p, championId: 0 })) }) }),
+  // Les états du choix, au début et en cours ; à voir avec `&mid=1`.
+  ban0: sampleState({ selection: null, stats: null, labels: null, draft: sampleDraft({ phase: "BAN_PICK", endsAtMs: Date.now() + 27000, allyBans: [157, 555], enemyBans: [875], bans: [157, 555, 875], allies: sampleDraft().allies.map((p) => ({ ...p, championId: 0 })), enemies: sampleDraft().enemies.map((p) => ({ ...p, championId: 0 })) }) }),
   pick1: sampleState({ selection: null, stats: null, labels: null, draft: sampleDraft({ phase: "BAN_PICK", myTurn: true, endsAtMs: Date.now() + 27000, allies: sampleDraft().allies.map((p, i) => ({ ...p, championId: i < 2 ? p.championId : 0 })), enemies: sampleDraft().enemies.map((p, i) => ({ ...p, championId: i === 0 || i === 2 ? p.championId : 0 })) }) }),
   disconnected: sampleState({ lcu: "disconnected", selection: null, stats: null, labels: null }),
   waiting: sampleState({ lcu: "connected", selection: null, stats: null, labels: null }),
@@ -535,16 +535,6 @@ const demo: Bridge = {
   getOtps: () => wait(200, sampleChampionPlayers({ championId: null })),
   getPros: () => wait(200, sampleProList()),
   // `?pro=empty|old` : collecte en cours ou serveur trop ancien.
-  getBanSuggestions: (roles) =>
-    params.has("mid") ? wait(250, sampleBans({ roles, entries: [[105, 0.561, 0.141], [238, 0.538, 0.172], [134, 0.541, 0.118], [7, 0.529, 0.126], [55, 0.534, 0.094], [1, 0.538, 0.061]].map(([championId, winRate, pickRate], i) => ({ championId: championId!, games: 900 - i * 60, winRate: winRate!, pickRate: pickRate!, gain: (winRate! - 0.5) * pickRate! })) })) :
-    wait(
-      250,
-      sampleBans({
-        ...(roles.length ? { roles } : {}),
-        // Des champions connus du catalogue de démonstration, deux au-dessus de 1 %.
-        entries: sampleBans().entries.map((e, i) => ({ ...e, championId: [238, 103, 99, 61, 105, 245, 134, 1][i]!, gain: [0.0142, 0.0108, 0.0071, 0.0052, 0.0031, 0.0018, 0.0004, -0.0012][i]! })),
-      }),
-    ),
   getProBuilds: (championId) => {
     const [a, b] = sampleProBuilds().games as [ProBuild, ProBuild];
     const full = [3089, 3020, 3157, 6655, 4645, 3135];

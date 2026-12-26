@@ -289,6 +289,7 @@ fn parse_roles(q: &HashMap<String, String>) -> Result<Vec<Role>, ()> {
 
 /// `GET /v1/bans?roles=&tier=&max=`: the current patch, or the one before while
 /// the new one cannot give two choices.
+/// Kept for apps up to 1.1; newer ones no longer ask.
 async fn bans(
     State(deps): State<AppDeps>,
     Query(q): Query<HashMap<String, String>>,

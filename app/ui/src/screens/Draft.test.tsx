@@ -77,15 +77,12 @@ describe("état B : « Ton choix »", () => {
     expect(await named()).toHaveLength(3);
   });
 
-  it("chercher ouvre la liste entière ; un changement de phase la referme", async () => {
-    const bridge = start(picking());
+  it("chercher ouvre la liste entière ; vider la recherche la referme", async () => {
+    start(picking());
     await userEvent.type(within(await choice()).getByRole("searchbox"), names[YASUO]!.slice(0, 4));
     expect(await named()).toHaveLength(1);
     expect(within(await choice()).getByRole("slider", { name: "Maîtrise" })).toBeInTheDocument();
-    const next = picking();
-    act(() => bridge.emit({ ...next, draft: { ...next.draft!, banning: true } }));
-    expect(await screen.findByRole("heading", { name: /Qui bannir/ })).toBeInTheDocument();
-    act(() => bridge.emit(picking()));
+    await userEvent.clear(within(await choice()).getByRole("searchbox"));
     expect(await screen.findByRole("heading", { name: "Les plus forts du moment" })).toBeInTheDocument();
     expect(within(await choice()).getByRole("searchbox")).toHaveValue("");
   });

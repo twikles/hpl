@@ -334,8 +334,6 @@
 .body > main.dr-idle { display: flex; flex-direction: column; align-items: flex-start; gap: 16px; padding: 13vh var(--edge) 30px; }
 .dr-idle h1 { margin: 0; font-size: clamp(40px, 4.8vw, 76px); font-weight: 780; font-stretch: 118%; letter-spacing: -0.03em; line-height: 1; }
 .dr-idle > p { max-width: 46ch; color: var(--k-text2); font-size: 17px; line-height: 1.5; }
-.dr-idle > div { display: flex; gap: 10px; }
-.dr-idle .recent-champs { width: 100%; margin: auto 0 0; padding: 0; border: 0; background: none; }
 
 /* ==== Petite fenêtre (1100 × 700) ==== */
 @media (max-width: 1320px) {
@@ -417,7 +415,7 @@
 /* Sous cette largeur les filtres de la tier list passent sur deux lignes : le panneau tient compte de la seconde. */
 @media (max-width: 1420px) { .bd { --head: 178px; } }
 
-/* ==== Sélection : bannir et choisir ==== */
+/* ==== Sélection : choisir ==== */
 .tb-wait { flex: none; margin: 12px 0 0; padding: 9px 16px; border-radius: 10px; background: color-mix(in oklch, var(--k-panel) 80%, transparent); color: var(--k-text2); font-size: 13.5px; text-align: center; }
 .tb { flex: none; width: 100%; margin-top: 12px; border-collapse: separate; border-spacing: 0; padding: 8px 16px 10px; border-radius: 14px; background: color-mix(in oklch, var(--k-panel) 94%, transparent); font-size: 13px; }
 .tb :is(th, td) { padding: 4px 8px; text-align: center; }
@@ -426,6 +424,7 @@
 .tb thead small { display: block; color: var(--k-muted); font-size: 11.5px; font-weight: 500; }
 .tb tbody th { padding-left: 0; font-size: 15px; font-weight: 700; text-align: left; }
 .tb tbody td { color: var(--k-text2); font-size: 17px; font-weight: 500; font-stretch: 88%; font-variant-numeric: tabular-nums; }
+.tb tbody td.none { color: var(--k-text2); font-size: 13.5px; font-stretch: 100%; }
 .tb .us th { color: var(--k-acc); }
 .tb .them th { color: var(--loss); }
 .tb td.up { font-weight: 800; }
@@ -433,16 +432,13 @@
 .tb .them td.up { color: var(--loss); }
 
 .pk { display: flex; flex: 1; flex-direction: column; min-height: 0; margin-top: 10px; padding: 14px 16px 0; border-radius: 14px; background: color-mix(in oklch, var(--k-panel) 94%, transparent); }
-.pk-head { display: flex; flex: none; align-items: center; gap: 10px; min-height: 42px; margin-bottom: 12px; }
-.pk-head > div:first-child { margin-right: auto; }
+.pk-head { display: flex; flex: none; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 8px 10px; min-height: 42px; margin-bottom: 12px; }
+.pk-head > div:first-child { flex: 1 1 230px; }
 .pk-head h2 { display: flex; align-items: center; gap: 12px; margin: 0; font-size: 22px; font-weight: 750; font-stretch: 108%; letter-spacing: -0.01em; white-space: nowrap; }
 .pk-head h2 > span { display: flex; align-items: center; gap: 6px; color: var(--k-text2); font-size: 14px; font-weight: 550; font-stretch: 100%; letter-spacing: 0; }
 .pk-head p { margin: 2px 0 0; color: var(--k-text2); font-size: 13.5px; }
 .pk-head .kb { height: 36px; padding: 0 14px; font-size: 13px; }
 .pk .sx-search { width: 170px; min-width: 0; height: 36px; border-radius: 9px; }
-.pk-head:has(+ .bans) { margin-bottom: 2px; }
-.pk-body.bans { gap: 10px; }
-.pk-why { flex: none; margin: 0; color: var(--k-text2); font-size: 13.5px; }
 .pk-card b.thin { color: var(--k-text2); font-weight: 500; }
 .pk.alone { flex: 0 1 auto; padding-bottom: 14px; }
 .pk-tools { display: flex; flex: none; align-items: center; gap: 28px; margin-bottom: 12px; }
@@ -459,21 +455,13 @@
 .pk-title .sx-face, .pk-title .sx-face img { display: block; width: 26px; height: 26px; border-radius: 6px; }
 .pk-row { flex: 1; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; min-height: 0; margin: 0; padding: 0; list-style: none; }
 .pk li { min-width: 0; min-height: 0; }
-.pk-card, .pk-bans button { position: relative; width: 100%; height: 100%; overflow: hidden; border: 0; border-radius: var(--facet); background: var(--k-panel2); color: var(--k-text); text-align: left; isolation: isolate; }
+.pk-card { position: relative; width: 100%; height: 100%; overflow: hidden; border: 0; border-radius: var(--facet); background: var(--k-panel2); color: var(--k-text); text-align: left; isolation: isolate; }
 .pk-card { display: flex; align-items: flex-end; justify-content: space-between; gap: 8px; padding: 8px 12px; }
-.pk-card > img, .pk-bans img { position: absolute; inset: 0; z-index: -2; width: 100%; height: 100%; object-fit: cover; object-position: 50% 20%; }
-.pk-card::before, .pk-bans button::before { content: ""; position: absolute; inset: 0; z-index: -1; background: linear-gradient(180deg, transparent 25%, oklch(0.12 0.02 var(--hue) / 0.94) 88%); }
+.pk-card > img { position: absolute; inset: 0; z-index: -2; width: 100%; height: 100%; object-fit: cover; object-position: 50% 20%; }
+.pk-card::before { content: ""; position: absolute; inset: 0; z-index: -1; background: linear-gradient(180deg, transparent 25%, oklch(0.12 0.02 var(--hue) / 0.94) 88%); }
 .pk-card strong { overflow: hidden; font-size: 14.5px; font-weight: 650; text-overflow: ellipsis; white-space: nowrap; }
 .pk-card b { flex: none; font-size: 17px; font-weight: 750; font-stretch: 88%; font-variant-numeric: tabular-nums; }
-.pk em { position: absolute; top: 7px; left: 7px; padding: 2px 7px; border-radius: 6px; background: var(--k-acc); color: var(--k-on-acc); font-size: 11.5px; font-style: normal; font-weight: 700; }
-.pk :is(.pk-card, .pk-bans button):is(:hover, :focus-visible) { outline: 2px solid var(--k-acc); outline-offset: -2px; }
-.pk-bans { flex: 1; display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 10px; min-height: 0; margin: 0; padding: 0; list-style: none; }
-.pk-bans button { display: flex; flex-direction: column; justify-content: flex-end; gap: 3px; padding: 14px; }
-.pk-bans button::before { background: linear-gradient(180deg, transparent 40%, oklch(0.12 0.02 var(--hue) / 0.95) 78%); }
-.pk-bans img { object-position: 50% 0; }
-.pk-bans strong { margin-bottom: 6px; font-size: 19px; font-weight: 750; line-height: 1.1; }
-.pk-fig { display: flex; align-items: baseline; justify-content: space-between; color: var(--k-text2); font-size: 13px; }
-.pk-fig b { color: var(--k-text); font-size: 17px; font-weight: 750; font-stretch: 88%; font-variant-numeric: tabular-nums; }
+.pk .pk-card:is(:hover, :focus-visible) { outline: 2px solid var(--k-acc); outline-offset: -2px; }
 .pk-all { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); grid-auto-rows: 104px; gap: 8px; margin: 0; padding: 0; list-style: none; }
 
 /* ==== En cours ==== */
@@ -491,6 +479,14 @@
 .lx-panel { flex: 0 1 auto; }
 .lx-panel > header { min-height: 58px; }
 .lx-panel .bp-tabs button { display: grid; align-content: center; justify-items: start; gap: 1px; padding: 0 16px; }
+.lx-panel .bp-tabs { min-width: 0; }
+.lx-panel .bp-tabs button { flex: 0 1 auto; min-width: 0; }
+.lx-panel .bp-tabs button:not(:has(small span)) { flex: none; }
+.lx-panel .bp-tabs :is(strong, small) { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* À l'étroit, le nom se coupe, jamais le chiffre. */
+.lx-panel .bp-tabs small:has(span) { display: flex; }
+.lx-panel .bp-tabs small span { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.lx-panel .bp-tabs small b { flex: none; font-weight: inherit; white-space: pre; }
 .lx-panel .bp-tabs i { inset-inline: 16px; }
 .lx-panel .bp-tabs strong { font-size: 14.5px; }
 .lx-panel .bp-tabs small { color: var(--k-text2); font-size: 12.5px; font-weight: 500; }
@@ -529,10 +525,11 @@
   .lx-step { width: 88px; }
 }
 @container (max-width: 700px) {
-  .lx-body { --it: 34px; }
+  .lx-body { --it: 32px; }
   .lx-buy .core { --it: 44px; }
   .lx-buy > div { gap: 12px 10px; }
-  .lx-step { width: 72px; }
+  .lx-buy .core > div { gap: 4px; }
+  .lx-step { width: 81px; }
   .lx-step > span:last-child { font-size: 12px; }
   .lx-panel .bp-tabs button { padding: 0 10px; }
   .lx-panel .bp-tabs i { inset-inline: 10px; }
@@ -546,9 +543,6 @@
   .lx-order { margin-bottom: 12px; }
 }
 @media (max-width: 1240px) {
-  .pk-bans button { padding: 12px; }
-  .pk-bans strong { font-size: 17px; }
-  .pk-fig { flex-direction: column; font-size: 12.5px; line-height: 1.25; }
   .pk-card { padding: 8px 10px; }
   .pk-card strong { font-size: 13.5px; }
   .pk-card b { font-size: 15px; }

@@ -24,17 +24,20 @@ const press = (name: string) => within(nav()).getByRole("button", { name });
 beforeEach(() => localStorage.clear());
 
 describe("barre du haut", () => {
-  it("chaque écran du registre a une entrée, une seule : cinq visibles, le reste sous « Plus »", async () => {
-    start();
+  it("chaque écran du registre a une entrée, une seule ; la Sélection seulement pendant une sélection", async () => {
+    const bridge = idle();
+    start(bridge);
     const main = () => [...nav().querySelectorAll(":scope > .kn-tab")].map((b) => b.textContent);
-    expect(main()).toEqual(["Accueil", "Sélection", "Tier list", "Historique", "Collection"]);
+    expect(main()).toEqual(["Accueil", "Tier list", "Historique", "Collection"]);
     await userEvent.click(more());
     await within(nav()).findByRole("button", { name: /^Mon profil : / });
     const menu = [...nav().querySelectorAll(".kn-menu button")].map((b) => b.textContent);
     expect(menu).toEqual(["Mon profil", "Mon Lens", "Classements", "Matchups", "Comparateur", "Data Studio", "En cours", "Récap"]);
+    expect(menu).not.toContain("Champion");
+    await act(async () => bridge.emit(sampleState({ draft: sampleDraft() })));
+    expect(main()).toEqual(["Accueil", "Sélection", "Tier list", "Historique", "Collection"]);
     // Profil et Lens mis à part, le compte est celui du registre.
     expect(main().length + menu.length - 2).toBe(TABS.filter((d) => !("hidden" in d && d.hidden)).length);
-    expect(menu).not.toContain("Champion");
   });
 
   it("marque l'écran courant ; un écran du menu prend la place de « Plus »", async () => {
@@ -51,11 +54,11 @@ describe("barre du haut", () => {
   it("se parcourt aux flèches gauche et droite, en boucle, et s'active avec Entrée", async () => {
     start();
     press("Accueil").focus();
-    await userEvent.keyboard("{ArrowRight}{ArrowRight}");
+    await userEvent.keyboard("{ArrowRight}");
     expect(press("Tier list")).toHaveFocus();
-    await userEvent.keyboard("{ArrowLeft}{ArrowLeft}{ArrowLeft}");
+    await userEvent.keyboard("{ArrowLeft}{ArrowLeft}");
     expect(more()).toHaveFocus();
-    await userEvent.keyboard("{ArrowRight}{ArrowRight}{ArrowRight}{ArrowRight}{Enter}");
+    await userEvent.keyboard("{ArrowRight}{ArrowRight}{ArrowRight}{Enter}");
     expect(shownScreen()).toBe("Historique");
   });
 
@@ -70,6 +73,11 @@ describe("barre du haut", () => {
     await userEvent.keyboard("{Escape}");
     expect(more()).toHaveAttribute("aria-expanded", "false");
     expect(more()).toHaveFocus();
+  });
+
+  it("la Sélection n'est plus un onglet d'ouverture ; un ancien réglage retombe sur l'Accueil", () => {
+    expect(START_TABS.map((s) => s.id)).not.toContain("selection");
+    expect(startTab("selection")).toBeUndefined();
   });
 
   it("la pastille de sélection suit le client", async () => {

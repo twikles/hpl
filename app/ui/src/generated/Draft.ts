@@ -20,11 +20,6 @@ enemyBans?: Array<number>,
  */
 myTurn?: boolean, 
 /**
- * `Some(true)` tant qu'un bannissement est en cours, quel qu'en soit
- * l'auteur.
- */
-banning?: boolean, 
-/**
  * Phase du minuteur du client (`BAN_PICK`, `FINALIZATION`, `GAME_STARTING`…).
  */
 phase: string, 

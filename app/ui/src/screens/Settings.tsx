@@ -10,7 +10,6 @@ import type { Region } from "../generated/Region";
 import type { UpdateInfo } from "../bridge";
 import { useBridge } from "../bridge";
 import EmptyBox from "../components/page/EmptyBox";
-import ChampionListEditor, { ChampionOptions } from "../components/settings/ChampionListEditor";
 import ChampionPoolEditor, { EMPTY_POOL_INPUTS, POOL_MAX } from "../components/settings/ChampionPoolEditor";
 import ReportDialog from "../components/status/ReportDialog";
 import AccountsList from "../components/settings/AccountsList";
@@ -65,7 +64,7 @@ const ALERT_TEXT: Record<ServerAlert, string> = {
   unknown: t("settings.alert.other"),
 };
 
-type CardId = "app" | "server" | "accounts" | "help" | "danger" | "import" | "stats" | "pool" | "bans" | "overlay" | "record";
+type CardId = "app" | "server" | "accounts" | "help" | "danger" | "import" | "stats" | "pool" | "overlay" | "record";
 type Draft = Pick<SettingsT, "serverUrl" | "accessKey" | "myRiotId">;
 
 const PAGES = [
@@ -73,7 +72,7 @@ const PAGES = [
   { id: "server", icon: "live", group: "settings.group.hpl", title: "settings.page.server", cards: ["server"] },
   { id: "accounts", icon: "player", group: "settings.group.hpl", title: "settings.page.accounts", cards: ["accounts"] },
   { id: "help", icon: "search", group: "settings.group.hpl", title: "settings.page.help", cards: ["help", "danger"] },
-  { id: "draft", icon: "swords", group: "settings.group.league", title: "settings.page.draft", cards: ["import", "stats", "pool", "bans"] },
+  { id: "draft", icon: "swords", group: "settings.group.league", title: "settings.page.draft", cards: ["import", "stats", "pool"] },
   { id: "overlay", icon: "eye", group: "settings.group.league", title: "settings.page.overlay", cards: ["overlay"] },
   { id: "record", icon: "collection", group: "settings.group.league", title: "settings.page.record", cards: ["record"] },
 ] as const;
@@ -89,7 +88,6 @@ const CARDS = {
   import: { title: "settings.autoImport", short: "settings.short.import" },
   stats: { title: "settings.card.stats", short: "settings.card.stats" },
   pool: { title: "settings.card.pool", short: "settings.short.pool" },
-  bans: { title: "settings.card.bans", short: "settings.short.bans" },
   record: { title: "settings.card.record", short: "settings.short.record" },
 } as const;
 
@@ -146,7 +144,6 @@ export default function Settings({ state, catalog = null, settingsTarget = null,
   const writes = useRef(0);
   const lastWrite = useRef<Partial<Record<keyof SettingsT, number>>>({});
   const [poolInputs, setPoolInputs] = useState(EMPTY_POOL_INPUTS);
-  const [banInput, setBanInput] = useState("");
   const [anyInput, setAnyInput] = useState("");
   const [page, setPage] = useState<SettingsPage>(settingsTarget?.page ?? "general");
   const [advancedOpen, setAdvancedOpen] = useState(false);
@@ -852,34 +849,6 @@ export default function Settings({ state, catalog = null, settingsTarget = null,
               </p>
             )}
           </>
-        ),
-      },
-    ],
-    bans: [
-      {
-        key: "bans",
-        label: t("settings.banList"),
-        help: t("settings.banListHelp", { n: POOL_MAX }),
-        control: null,
-        below: (
-          <div className="st-pool">
-            <ChampionOptions catalog={catalog} />
-            <ChampionListEditor
-              title={t("settings.short.bans")}
-              groupLabel={t("settings.banListGroup")}
-              addLabel={t("settings.banListAdd")}
-              ids={saved.banList}
-              catalog={catalog}
-              input={banInput}
-              onInput={setBanInput}
-              onChange={(banList) => apply({ banList })}
-            />
-            {failed.banList && (
-              <p className="st-note warn" role="alert">
-                {t("settings.poolFailed")}
-              </p>
-            )}
-          </div>
         ),
       },
     ],

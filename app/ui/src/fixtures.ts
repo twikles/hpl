@@ -38,7 +38,6 @@ import type { StudioOverview } from "./generated/StudioOverview";
 import type { StudioResponse } from "./generated/StudioResponse";
 import type { ChampionPlayers } from "./generated/ChampionPlayers";
 import type { ProBuilds } from "./generated/ProBuilds";
-import type { BanSuggestions } from "./generated/BanSuggestions";
 import type { ProList } from "./generated/ProList";
 
 const DDRAGON = "https://ddragon.leagueoflegends.com";
@@ -205,7 +204,6 @@ export const sampleSettings = (over: Partial<Settings> = {}): Settings => ({
   updateMode: "auto",
   overlayEnabled: false,
   championPool: { top: [], jungle: [], mid: [], adc: [], support: [] },
-  banList: [],
   focusOnSelect: false,
   focusBackToLeague: false,
   hideHovers: false,
@@ -940,19 +938,6 @@ export const sampleDuo = (over: Partial<DuoResponse> = {}): DuoResponse => ({
     { first: 103, second: 64, games: 420, winRate: 0.561, synergy: 0.034 },
     { first: 61, second: 64, games: 80, winRate: 0.49, synergy: -0.012 },
   ],
-  ...over,
-});
-
-/** Bans proposés inventés, du gain le plus fort au plus faible. */
-export const sampleBans = (over: Partial<BanSuggestions> = {}): BanSuggestions => ({
-  patch: "26.24",
-  roles: ["mid"],
-  minGames: 50,
-  entries: [157, 238, 55, 91, 7, 105, 84, 245].map((championId, i) => {
-    const winRate = 0.56 - i * 0.008;
-    const pickRate = 0.14 - i * 0.01;
-    return { championId, games: 900 - i * 60, winRate, pickRate, gain: (winRate - 0.5) * pickRate };
-  }),
   ...over,
 });
 

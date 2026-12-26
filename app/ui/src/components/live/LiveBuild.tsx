@@ -145,7 +145,8 @@ export default function LiveBuild({ championId, role, opponentId, catalog, tier,
         .filter((r) => !core.includes(r.value) && r.value !== own.boots?.value)
         .slice(0, most),
     }));
-    const path = completeSkillPath(own.skillPath.value, own.skillMaxOrder);
+    // Sans chemin connu, aucun niveau : compléter à partir de rien l'inventerait.
+    const path = own.skillPath.value.length > 0 ? completeSkillPath(own.skillPath.value, own.skillMaxOrder) : [];
     const starts = [...new Set(own.startItems.value)].map((id) => ({ id, n: own.startItems.value.filter((x) => x === id).length }));
     const orders = ["lx.maxFirst", "lx.maxSecond", "lx.maxLast"] as const;
     const group = (name: string, items: ReactNode, cls?: string) => (
@@ -165,9 +166,10 @@ export default function LiveBuild({ championId, role, opponentId, catalog, tier,
           <div className="bp-tabs" role="tablist" aria-label={t("livebuild.builds")}>
             {variants.map((v, i) => (
               <button type="button" role="tab" key={i} id={`lv-tab-${i}`} aria-controls="lv-panel" aria-selected={active === i} {...tabKeys(i)} {...tip([rune(v), first(v), t("champpage.games", { n: count(v.games) })].filter(Boolean).join(" · "))} onClick={() => setPicked(i)}>
-                <strong>{t(i === 0 ? "lx.first" : "lx.second")}</strong>
+                <strong>{i === 0 ? t("lx.first") : variants.length === 2 ? t("lx.second") : t(i === 1 ? "lx.rank2" : "lx.rank3")}</strong>
                 <small>
-                  {label(v)} · {t("lx.wins", { rate: pct(v.winRate) })}
+                  <span>{label(v)}</span>
+                  <b>{` · ${t("lx.wins", { rate: pct(v.winRate) })}`}</b>
                 </small>
                 {mark(i)}
               </button>

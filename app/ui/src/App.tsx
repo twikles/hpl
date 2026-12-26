@@ -186,8 +186,8 @@ function Shell({ initialTab, activity }: { initialTab: Tab; activity: Activity }
 
   // Bascule automatique : entrer en sélection de champion ouvre la Sélection (même
   // depuis un autre écran : c'est le moment où l'import et les stats comptent) ;
-  // en sortir ramène à l'Accueil seulement si on est encore sur la Sélection, pour
-  // ne pas arracher quelqu'un qui est parti lire son Profil ou ses Réglages.
+  // en sortir fait disparaître son onglet et ramène à l'Accueil seulement si on
+  // est encore dessus, pour ne pas arracher quelqu'un qui est parti lire son Profil ou ses Réglages.
   const onTab = (t: Tab) => {
     // Changer d'écran referme la partie ouverte : « Historique » montre la liste.
     setMatch(null);
@@ -261,10 +261,23 @@ function Shell({ initialTab, activity }: { initialTab: Tab; activity: Activity }
     const was = wasChampSelect.current;
     wasChampSelect.current = inChampSelect;
     if (inChampSelect && !was) onTab("selection");
-    else if (!inChampSelect && was && tab === "selection" && state?.phase !== "inProgress") onTab("home");
     // Seul le changement de phase déclenche la bascule ; `onTab` et `tab` sont ceux de ce rendu.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [inChampSelect]);
+  // La Sélection n'existe que pendant une sélection : après, ni onglet, ni étape
+  // d'historique, ni écran. En cours et Récap, plus bas, passent devant l'Accueil.
+  // Une phase inconnue ne dit rien : on garde ce qu'on savait.
+  const known = state !== null && (state.lcu === "champ_select" || inChampSelect !== null);
+  const lastKnown = useRef(false);
+  if (known) lastKnown.current = state.lcu === "champ_select" || inChampSelect === true;
+  const selecting = lastKnown.current;
+  const gone = known && !selecting;
+  useEffect(() => {
+    if (!gone) return;
+    setHistory((h) => navHistory.drop(h, "selection"));
+    if (tab === "selection") onTab("home");
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [gone, tab]);
   // La partie commence : « En cours » s'ouvre, depuis les mêmes écrans
   // automatiques (Accueil, Sélection), jamais depuis un écran choisi.
   const inPlay = state === null || typeof state.phase !== "string" ? null : state.phase === "inProgress";
@@ -323,7 +336,7 @@ function Shell({ initialTab, activity }: { initialTab: Tab; activity: Activity }
     lensAsked,
     onLensShown: () => setLensAsked(false),
     championId,
-    fromSelection,
+    fromSelection: fromSelection && selecting,
     championRole,
     onChampion: (id: number, role?: Role) => {
       if (tab !== "champion") setFromSelection(tab === "selection");
@@ -376,9 +389,9 @@ function Shell({ initialTab, activity }: { initialTab: Tab; activity: Activity }
       <Header
         nav={
           <Nav
-            tab={tab === "champion" && fromSelection ? "selection" : tab}
+            tab={tab === "champion" && fromSelection && selecting ? "selection" : tab}
             onTab={onTab}
-            selecting={state?.lcu === "champ_select"}
+            selecting={selecting}
             onMyProfile={tab === "profile" && (!friend || Boolean(player.me && sameId(player.me.riotId, friend)))}
             onProfile={openPlayer}
             onLens={(id) => {

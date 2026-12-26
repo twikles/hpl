@@ -4,11 +4,11 @@ use crate::Core;
 use hpl_lcu::counters::{advice, pickable_champions};
 use hpl_lcu::{discover_credentials, LcuClient};
 use hpl_shared::{
-    Ability, BanSuggestions, ChampionDetails, ChampionPlayers, ChampionRotation, ChampionSouls,
-    ChampionStats, ChampionSummary, ChampionSynergies, ChampionTrend, CounterAdvice, CurrentPick,
-    DeviceList, DeviceState, DuoResponse, HomeResponse, LadderResponse, LiveGame, MatchupsResponse,
-    PatchChanges, ProBuilds, ProList, ProfileErrorKind, RankAverages, Role, SeasonImport,
-    SeasonStats, StudioOverview, StudioResponse, TierListResponse,
+    Ability, ChampionDetails, ChampionPlayers, ChampionRotation, ChampionSouls, ChampionStats,
+    ChampionSummary, ChampionSynergies, ChampionTrend, CounterAdvice, CurrentPick, DeviceList,
+    DeviceState, DuoResponse, HomeResponse, LadderResponse, LiveGame, MatchupsResponse,
+    PatchChanges, ProBuilds, ProList, ProfileErrorKind, RankAverages, SeasonImport, SeasonStats,
+    StudioOverview, StudioResponse, TierListResponse,
 };
 use tauri::State;
 
@@ -426,19 +426,6 @@ pub async fn get_champion_kit(
         tracing::debug!("champion kit failed: {e}");
         ProfileErrorKind::Unreachable
     })
-}
-
-/// Bans proposés pour les voies du joueur (toutes si la liste est vide).
-#[tauri::command]
-pub async fn get_ban_suggestions(
-    core: State<'_, Core>,
-    roles: Vec<Role>,
-    tier: Option<String>,
-    max: Option<String>,
-) -> Result<BanSuggestions, ProfileErrorKind> {
-    core.meta
-        .bans(&roles, tier.as_deref(), max.as_deref())
-        .await
 }
 
 /// Les pros suivis par le serveur ; la source à citer vient avec.

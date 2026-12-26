@@ -143,10 +143,6 @@ pub struct Settings {
     /// partent jamais au serveur.
     #[serde(default)]
     pub champion_pool: ChampionPool,
-    /// Champions toujours proposés quand c'est au joueur de bannir. Sans zéro ni
-    /// doublon, [`POOL_MAX`] au plus ; gardés sur ce PC.
-    #[serde(default)]
-    pub ban_list: BanList,
     /// La fenêtre de HPL passe devant quand la sélection commence.
     #[serde(default)]
     pub focus_on_select: bool,
@@ -162,7 +158,7 @@ pub struct Settings {
     pub always_matchup: bool,
     /// Pool « tous les rôles » : sert au rôle dont le pool est vide.
     #[serde(default)]
-    pub pool_any: BanList,
+    pub pool_any: ChampionList,
     /// Accélération matérielle de la fenêtre ; lue au démarrage seulement.
     /// Absent des réglages anciens (= oui).
     #[serde(default = "default_true")]
@@ -251,14 +247,14 @@ fn pool_ids(ids: Vec<u32>) -> Vec<u32> {
     kept
 }
 
-/// Liste de bans, nettoyée à la lecture comme un pool.
+/// Liste de champions sans rôle, nettoyée à la lecture comme un pool.
 #[derive(Serialize, Clone, Debug, Default, PartialEq, Eq, TS)]
 #[ts(export, export_to = "../../../app/ui/src/generated/")]
-pub struct BanList(pub Vec<u32>);
+pub struct ChampionList(pub Vec<u32>);
 
-impl<'de> Deserialize<'de> for BanList {
+impl<'de> Deserialize<'de> for ChampionList {
     fn deserialize<D: serde::Deserializer<'de>>(d: D) -> Result<Self, D::Error> {
-        Vec::<u32>::deserialize(d).map(|ids| BanList(pool_ids(ids)))
+        Vec::<u32>::deserialize(d).map(|ids| ChampionList(pool_ids(ids)))
     }
 }
 
@@ -461,7 +457,6 @@ impl std::fmt::Debug for Settings {
             .field("accounts", &self.accounts.len())
             .field("active_account", &self.active_account)
             .field("champion_pool", &self.champion_pool)
-            .field("ban_list", &self.ban_list)
             .field("focus_on_select", &self.focus_on_select)
             .field("focus_back_to_league", &self.focus_back_to_league)
             .field("hide_hovers", &self.hide_hovers)
@@ -530,12 +525,11 @@ impl Default for Settings {
             animations: true,
             send_errors_opt_in: false,
             champion_pool: ChampionPool::default(),
-            ban_list: BanList::default(),
             focus_on_select: false,
             focus_back_to_league: false,
             hide_hovers: false,
             always_matchup: false,
-            pool_any: BanList::default(),
+            pool_any: ChampionList::default(),
             overlay_details: false,
             overlay_solid: false,
             overlay_opacity: 0,
@@ -667,19 +661,16 @@ mod tests {
     }
 
     #[test]
-    fn the_ban_list_is_empty_in_old_settings_and_cleaned_like_a_pool() {
+    fn the_removed_ban_list_of_an_old_file_is_ignored() {
         let old = r#""serverUrl":"u","accessKey":"k","autoImport":true,"flashKey":"F","launchAtStartup":true"#;
-        let s: Settings = serde_json::from_str(&format!("{{{old}}}")).unwrap();
-        assert!(s.ban_list.0.is_empty());
-        let s: Settings = serde_json::from_str(&format!(
-            r#"{{{old},"banList":[157,0,157,238,1,2,3,4,5,6,7,8,9,10]}}"#
-        ))
-        .unwrap();
-        assert_eq!(
-            s.ban_list.0,
-            [157, 238, 1, 2, 3, 4, 5, 6, 7, 8],
-            "order kept"
-        );
+        for list in ["[157,0,157,238]", "\"broken\""] {
+            let s: Settings = serde_json::from_str(&format!(
+                r#"{{{old},"banList":{list},"poolAny":[103,0,103,1]}}"#
+            ))
+            .unwrap();
+            assert_eq!(s.pool_any.0, [103, 1], "cleaned, order kept");
+            assert!(!serde_json::to_string(&s).unwrap().contains("banList"));
+        }
     }
 
     #[test]

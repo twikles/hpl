@@ -10,7 +10,6 @@ import type { Tier } from "../../generated/Tier";
 import type { TierEntry } from "../../generated/TierEntry";
 import { t, LOCALE } from "../../i18n";
 import { championName } from "../../profile-format";
-import BanAdvice from "./BanAdvice";
 import RoleIcon from "../tierlist/RoleIcon";
 import PickCard from "./PickCard";
 import Icon from "../Icon";
@@ -62,8 +61,6 @@ interface Props {
   counters: ReactNode;
   /** Le profil comparé des deux équipes. */
   teams: ReactNode;
-  /** Liste de bans des réglages. */
-  banList: number[];
   /** Mes champions des dernières parties lues par le profil, et leur nombre. */
   own?: { champions: ChampionSummary[]; games: number };
   /** Affiche le build : rien n'est survolé ni verrouillé dans le client. */
@@ -73,8 +70,8 @@ interface Props {
 /** Champions par groupe de conseils. */
 const ROW = 4;
 
-/** En haut les deux équipes, en bas la question du moment : qui bannir, puis qui jouer. */
-export default function Choice({ draft, catalog, entries, loading, error, onRetry, lane, tier, max, hovered, counters, teams, banList, own, onOpen }: Props) {
+/** En haut les deux équipes, en bas qui jouer, dès les bans : on y prépare son choix. */
+export default function Choice({ draft, catalog, entries, loading, error, onRetry, lane, tier, max, hovered, counters, teams, own, onOpen }: Props) {
   const bridge = useBridge();
   const [offMeta, setOffMeta] = useState(false);
   const [query, setQuery] = useState("");
@@ -119,18 +116,9 @@ export default function Choice({ draft, catalog, entries, loading, error, onRetr
   const list = free(offMeta ? (wide ?? []) : entries.filter((e) => !e.offMeta))
     .filter((e) => min === 0 || (levels?.get(e.championId) ?? 0) >= min)
     .filter((e) => !needle || fold(name(e.championId)).includes(needle));
-  // Pendant les bans, la question est « qui bannir » ; mon choix reste à un clic.
-  const banning = draft.banning === true;
-  const [view, setView] = useState<"bans" | "picks">("bans");
   const [all, setAll] = useState(false);
-  useEffect(() => {
-    setView("bans");
-    setAll(false);
-    setQuery("");
-  }, [banning]);
-  const bans = banning && view === "bans";
   // Chercher, c'est chercher dans tout le jeu.
-  const pool = !bans && (all || needle !== "");
+  const pool = all || needle !== "";
   const waiting = pool && offMeta ? wide === null : loading;
   const slow = useSlow(waiting);
   const failed = !(pool && offMeta) && error !== null;
@@ -140,11 +128,6 @@ export default function Choice({ draft, catalog, entries, loading, error, onRetr
   const recordOf = (id: number) => {
     const c = own?.champions.find((x) => x.championId === id);
     return own && c ? { of: own.games, w: c.wins, l: c.games - c.wins } : null;
-  };
-  const swap = (to: "bans" | "picks") => {
-    setView(to);
-    setAll(false);
-    setQuery("");
   };
   const card = (e: TierEntry) => {
     const record = recordOf(e.championId);
@@ -172,11 +155,11 @@ export default function Choice({ draft, catalog, entries, loading, error, onRetr
   return (
     <>
       {teams}
-      <section className="pk" aria-label={t(bans ? "bans.title" : "choice.title")}>
+      <section className="pk" aria-label={t("choice.title")}>
         <header className="pk-head">
           <div>
             <h2>
-              {t(bans ? "pick.askBan" : "pick.ask")}
+              {t("pick.ask")}
               {lane && (
                 <span>
                   <RoleIcon role={lane} /> {ROLE_LABEL[lane]}
@@ -185,33 +168,21 @@ export default function Choice({ draft, catalog, entries, loading, error, onRetr
             </h2>
             {pool && <p>{t("pick.allWhy")}</p>}
           </div>
-          {banning && (
-            <div className="pills" role="group" aria-label={t("choice.view")}>
-              <button type="button" aria-pressed={bans} onClick={() => swap("bans")}>
-                {t("pick.toBan")}
-              </button>
-              <button type="button" aria-pressed={!bans} onClick={() => swap("picks")}>
-                {t("pick.toPick")}
-              </button>
-            </div>
-          )}
-          {!bans && hovered !== null && (
+          {hovered !== null && (
             <button type="button" className="kb" onClick={() => onOpen(hovered, lane ?? undefined)}>
               {t("choice.hovered", { name: name(hovered) })}
             </button>
           )}
-          {!bans && (
-            <button
-              type="button"
-              className="kb"
-              onClick={() => {
-                setAll(!pool);
-                setQuery("");
-              }}
-            >
-              {t(pool ? "pick.back" : "pick.all")}
-            </button>
-          )}
+          <button
+            type="button"
+            className="kb"
+            onClick={() => {
+              setAll(!pool);
+              setQuery("");
+            }}
+          >
+            {t(pool ? "pick.back" : "pick.all")}
+          </button>
           <label className="sx-search">
             <span className="sr-only">{t("tierlist.searchPlaceholder")}</span>
             <input type="search" value={query} placeholder={t("scene.search")} onChange={(e) => setQuery(e.target.value)} />
@@ -240,11 +211,9 @@ export default function Choice({ draft, catalog, entries, loading, error, onRetr
             </label>
           </div>
         )}
-        <div className={bans ? "pk-body bans" : pool ? "pk-body all" : "pk-body"}>
-          {slow && !bans && <SlowNote text={t("common.slow")} onRetry={onRetry} />}
-          {bans ? (
-            <BanAdvice draft={draft} catalog={catalog} lane={lane} tier={tier} max={max} banList={banList} query={query} onOpen={onOpen} />
-          ) : pool ? (
+        <div className={pool ? "pk-body all" : "pk-body"}>
+          {slow && <SlowNote text={t("common.slow")} onRetry={onRetry} />}
+          {pool ? (
             (listed ?? (
               <ul className="pk-all" aria-label={t("choice.list")}>
                 {list.map(card)}

@@ -9,7 +9,7 @@ import { fakeBridge, openScreen, withTierTable } from "./testing";
 const wait = () => act(() => new Promise<void>((r) => setTimeout(r, 100)));
 const pressed = () => [...document.querySelectorAll<HTMLButtonElement>(".cp-roles button[aria-pressed='true']")].map((b) => b.dataset.tip);
 const name = () => document.querySelector("main.champion h2 em")?.textContent;
-const side = async (label: RegExp) => {
+const side = async (label: string) => {
   await openScreen(label);
   await wait();
 };
@@ -41,27 +41,19 @@ describe("voie de la fiche champion", () => {
   it("« Précédent » rend à chaque champion sa voie", async () => {
     open();
     await row(3);
-    localStorage.setItem("hpl.lastSelection", JSON.stringify({ id: 266, name: "Aatrox", role: "top" }));
-    await side(/lection/);
-    await userEvent.click(screen.getByRole("button", { name: /Aatrox/ }));
-    await wait();
-    expect(pressed()).toEqual(["Top"]);
+    await side("Tier list");
+    await row(1);
+    const [other, lane] = [name(), pressed()];
+    expect(other).not.toBe("Ahri");
     const back = () => userEvent.click(screen.getByRole("button", { name: /précédent/i }));
     await back();
     await back();
     await wait();
     expect(name()).toBe("Ahri");
     expect(pressed()).toEqual(["Support"]);
-    localStorage.clear();
-  });
-
-  it("une voie que le champion ne joue pas laisse place à sa plus jouée", async () => {
-    open();
-    localStorage.setItem("hpl.lastSelection", JSON.stringify({ id: 266, name: "Aatrox", role: "support" }));
-    await side(/lection/);
-    await userEvent.click(screen.getByRole("button", { name: /Aatrox/ }));
+    await userEvent.click(screen.getByRole("button", { name: /suivant/i }));
+    await userEvent.click(screen.getByRole("button", { name: /suivant/i }));
     await wait();
-    expect(pressed()).toEqual(["Top"]);
-    localStorage.clear();
+    expect([name(), pressed()]).toEqual([other, lane]);
   });
 });

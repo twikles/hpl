@@ -1,6 +1,5 @@
 import { useEffect, useState } from "react";
 import { ownProfile } from "../player";
-import { useActiveAccount } from "../account";
 import { useBridge } from "../bridge";
 import Icon from "../components/Icon";
 import Select from "../components/Select";
@@ -12,8 +11,6 @@ import ImportBar from "../components/selection/ImportBar";
 import { tip } from "../ui/Tips";
 import Loadout from "../components/selection/Loadout";
 import OffRift from "../components/selection/OffRift";
-import { storedMission } from "../components/postgame/mission";
-import { inGame } from "../components/postgame/moments";
 import Runes from "../components/selection/Runes";
 import { Timer } from "../components/selection/Teams";
 import { teamRadar } from "../components/selection/estimate";
@@ -23,8 +20,6 @@ import BuildPanel from "../scene/BuildPanel";
 import { TeamColumn, TeamsBoard, TeamsRadar } from "../scene/Draft";
 import { useScene } from "../scene/store";
 import { useDraftData } from "../components/selection/useDraftData";
-import RecentChampions from "./RecentChampions";
-import type { Role } from "../generated/Role";
 import type { Ability } from "../generated/Ability";
 import type { BuildChoice } from "../generated/BuildChoice";
 import type { ChampionDetails } from "../generated/ChampionDetails";
@@ -32,7 +27,7 @@ import type { ChampionStats } from "../generated/ChampionStats";
 import type { ChampionSummary } from "../generated/ChampionSummary";
 import type { Settings } from "../generated/Settings";
 import { ROLE_BUTTONS, ROLE_LABEL, splashUrl } from "../format";
-import { t, type TKey } from "../i18n";
+import { t } from "../i18n";
 import { useFadeOnChange } from "../motion";
 import { championImage, championName } from "../profile-format";
 import { isTransient, useRetry } from "../retry";
@@ -52,20 +47,18 @@ const NO_CHAMPIONS: ChampionSummary[] = [];
 
 const LAST_KEY = "hpl.lastSelection";
 
-function readLast(): { id: number; name: string; role?: Role } | null {
+/** Mon dernier champion, en scène tant que rien n'est choisi. */
+function readLast(): number | null {
   try {
-    const v = JSON.parse(localStorage.getItem(LAST_KEY) ?? "null") as { id?: unknown; name?: unknown; role?: unknown } | null;
-    const role = typeof v?.role === "string" && v.role in ROLE_LABEL ? (v.role as Role) : undefined;
-    return v && typeof v.id === "number" && typeof v.name === "string" ? { id: v.id, name: v.name, role } : null;
+    const last = JSON.parse(localStorage.getItem(LAST_KEY) ?? "null") as { id?: unknown } | null;
+    return typeof last?.id === "number" ? last.id : null;
   } catch {
     return null;
   }
 }
 
-export default function Selection({ state, player, catalog, onNavigate, onChampion }: TabProps) {
+export default function Selection({ state, player, catalog, onChampion }: TabProps) {
   const bridge = useBridge();
-  // Mon compte, même quand le profil chargé est celui d'un ami.
-  const myId = useActiveAccount().riotId ?? player.me?.riotId;
   const [settings, setSettings] = useState<Settings | null>(null);
   const [refused, setRefused] = useState(false);
   const [importing, setImporting] = useState(false);
@@ -97,7 +90,7 @@ export default function Selection({ state, player, catalog, onNavigate, onChampi
   const build = `${champion}:${state?.role ?? ""}:${state?.buildChoice.runes}:${state?.buildChoice.core}`;
   const buildFade = useFadeOnChange<HTMLDivElement>(build, ".bp-line");
   // En scène : le champion choisi, sinon mon champion principal pendant l'attente.
-  const waiting = ownProfile(player)?.topChampions[0]?.championId ?? readLast()?.id ?? null;
+  const waiting = ownProfile(player)?.topChampions[0]?.championId ?? readLast();
   const onStage = champion || waiting;
   useScene(onStage ? (centeredOf(catalog, onStage, "") ?? (champion ? (splashUrl(state?.labels)?.replace("/splash/", "/centered/") ?? null) : null)) : null, inSelect ? "center" : "wide");
   const role = state?.role ?? state?.stats?.role ?? null;
@@ -142,39 +135,18 @@ export default function Selection({ state, player, catalog, onNavigate, onChampi
     };
   }, [bridge, champion, role, tier, max, detailsTick]);
 
-  const lastName = state?.labels?.championName;
-  // La voie jouée, pour que « Revoir » ne retombe pas sur la plus fréquente.
-  const lastRole = state?.role ?? state?.selection?.role ?? state?.stats?.role;
   useEffect(() => {
-    if (champion !== null && lastName) localStorage.setItem(LAST_KEY, JSON.stringify({ id: champion, name: lastName, role: lastRole }));
-  }, [champion, lastName, lastRole]);
+    if (champion !== null) localStorage.setItem(LAST_KEY, JSON.stringify({ id: champion }));
+  }, [champion]);
 
-  const idle = (text: string, outOfGame = true) => {
-    const last = readLast();
-    const goal = outOfGame && !inGame(state?.phase) && myId ? storedMission(myId) : null;
+  // Sélection ouverte mais ni équipes ni champion encore lus.
+  if (!inSelect || (!state.selection && !draft))
     return (
       <main className="dr-idle">
         <h1>{t("tab.selection")}</h1>
-        <p role="status">{text}</p>
-        {goal && <p className="sx-mission">{t("selection.mission", { goal: t(`postgame.mission.${goal}` as TKey) })}</p>}
-        <div>
-          <button type="button" className="kb main" onClick={() => onNavigate("tierlist")}>
-            {t("selection.openTierlist")}
-          </button>
-          {last && (
-            <button type="button" className="kb" onClick={() => onChampion(last.id, last.role)}>
-              {t("selection.last", { name: last.name })}
-            </button>
-          )}
-        </div>
-        {outOfGame && <RecentChampions champions={ownProfile(player)?.topChampions} catalog={catalog} onChampion={onChampion} />}
+        <p role="status">{t("selection.reading")}</p>
       </main>
     );
-  };
-  if (!state || state.lcu === "disconnected") return idle(t("selection.launch"));
-  if (!inSelect) return idle(t("selection.waiting"));
-  // Sélection ouverte mais ni équipes ni champion encore lus.
-  if (!state.selection && !draft) return idle(t("selection.reading"), false);
 
   // Le profil chargé peut être celui d'un ami : seul le mien est « toi ».
   const mine = ownProfile(player);
@@ -303,7 +275,6 @@ export default function Selection({ state, player, catalog, onNavigate, onChampi
             counters={counters}
             teams={<TeamsBoard draft={draft} entries={entries} loading={loading} mine={teamRadar(draft.allies.map(axesOf))} theirs={teamRadar(draft.enemies.map(axesOf))} />}
             own={mine && { champions: mine.topChampions, games: mine.recent.games }}
-            banList={settings?.banList ?? []}
             onOpen={onChampion}
           />
         ) : state.offRift ? (

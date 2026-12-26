@@ -164,6 +164,25 @@ describe("En cours : les builds du champion joué", () => {
     expect(within(order).getAllByRole("listitem").map((l) => l.querySelector("small")!.textContent)).toEqual(["en premier", "ensuite", "en dernier"]);
   });
 
+  it("chemin de compétences absent : l'ordre à monter, sans niveaux inventés", async () => {
+    const bridge = mk();
+    bridge.getChampionStats.mockImplementation(() => Promise.resolve({ ...stats(), skillPath: { value: [], games: 0, winRate: 0 } }));
+    await open(bridge);
+    const region = await builds();
+    expect(within(region).getByRole("list", { name: "Ordre à monter" })).toBeInTheDocument();
+    expect(region.querySelector(".bp-levels")).toBeNull();
+  });
+
+  it("trois builds : chaque onglet a son nom", async () => {
+    const bridge = mk();
+    const three = stats();
+    three.builds = [...three.builds, { ...three.builds[0]!, core: [3089, 3135, 3157], games: 50 }];
+    bridge.getChampionStats.mockResolvedValue(three);
+    await open(bridge);
+    await builds();
+    expect(screen.getAllByRole("tab").map((x) => x.querySelector("strong")!.textContent)).toEqual(["Le plus joué", "2e plus joué", "3e plus joué"]);
+  });
+
   it("objets nommés dans l'ordre d'achat ; les bottes ne reviennent pas dans les objets au choix", async () => {
     const bridge = mk();
     const boots = stats().boots!.value;

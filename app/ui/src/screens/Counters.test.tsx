@@ -103,6 +103,16 @@ describe("Sélection : contres", () => {
     expect(bridge.getCounters).toHaveBeenLastCalledWith(99, expect.anything(), expect.anything(), null, expect.any(Array));
   });
 
+  it("tier list en panne et personne en face : pas de question sans réponse possible", async () => {
+    const draft = sampleDraft({ phase: "BAN_PICK" });
+    draft.allies = draft.allies.map((p) => (p.me ? { ...p, championId: 0 } : p));
+    draft.enemies = draft.enemies.map((p) => ({ ...p, championId: 0 }));
+    show(picking({ draft }), (b) => b.getTierlist.mockRejectedValue("unreachable"));
+    expect(await screen.findByRole("alert")).toHaveTextContent("Serveur de stats injoignable");
+    expect(screen.queryByText("Contre qui joues-tu ?")).toBeNull();
+    expect(screen.queryByRole("region", { name: "Contres" })).toBeNull();
+  });
+
   it("un seul contre est un chiffre, pas un conseil", async () => {
     show(picking(), (b) => b.getCounters.mockResolvedValue(advice({ picks: [{ duel: duel(1, 62, 34), mine: false }] })));
     const region = await block();

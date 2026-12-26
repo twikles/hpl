@@ -147,6 +147,8 @@ export default function Counters({ draft, catalog, entries, loading, failed: lis
   if (lane === null) body = note(t("counters.noLane"));
   // Sans tier list, l'adversaire ne se devine pas : rien à conclure.
   else if (opponent === null && (loading || listFailed)) {
+    // Personne à désigner non plus : la panne est déjà dite plus bas.
+    if (!loading && mine === null && enemies.length === 0) return null;
     if (listFailed) title = t("pick.who");
     body = loading ? skeleton : null;
   } else if (mine !== null) {

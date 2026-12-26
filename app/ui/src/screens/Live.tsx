@@ -13,10 +13,13 @@ import { clock } from "../components/live/live-format";
 import type { LiveGame } from "../generated/LiveGame";
 import type { LiveParticipant } from "../generated/LiveParticipant";
 import type { RiotId } from "../generated/RiotId";
-import { t } from "../i18n";
+import { t, type TKey } from "../i18n";
 import { championName, profileErrorText, queueName } from "../profile-format";
 import { isTransient, useRetry } from "../retry";
 import type { TabProps } from "../tabs";
+import { useActiveAccount } from "../account";
+import { inGame } from "../components/postgame/moments";
+import { storedMission } from "../components/postgame/mission";
 import RecentChampions from "./RecentChampions";
 import { LiveSkeleton } from "./Skeletons";
 import { watchWindow } from "../window-visible";
@@ -37,6 +40,7 @@ export default function Live({ state, player, catalog, onSearch, onNavigate, onS
   const [load, setLoad] = useState<Load>({ status: "loading" });
   // Joueur recherché : un autre que le compte actif.
   const mine = player.me?.riotId;
+  const account = useActiveAccount().riotId ?? mine;
   const same = (id: RiotId) => mine?.gameName.toLowerCase() === id.gameName.toLowerCase() && mine.tagLine.toLowerCase() === id.tagLine.toLowerCase();
   const other = player.friend && !same(player.friend) ? player.friend.gameName : null;
 
@@ -186,10 +190,13 @@ export default function Live({ state, player, catalog, onSearch, onNavigate, onS
       <LiveSkeleton label={t("live.loading")} />
     );
   } else if (load.status === "none") {
+    // Ma mission, rappelée avant la partie suivante.
+    const goal = !player.friend && account && !inGame(state?.phase) ? storedMission(account) : null;
     body = (
       <>
         <EmptyBox>
           <p role="status">{t("live.notInGame")}</p>
+          {goal && <p className="sx-mission">{t("selection.mission", { goal: t(`postgame.mission.${goal}` as TKey) })}</p>}
         </EmptyBox>
         <RecentChampions champions={ownProfile(player)?.topChampions} catalog={catalog} onChampion={onChampion} />
       </>
