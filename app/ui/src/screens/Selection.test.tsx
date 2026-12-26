@@ -144,7 +144,9 @@ describe("Sélection", () => {
         lastImport: { atMs: Date.now(), result: { runes: "ok", spells: "ok", items: "error" } },
       }),
     );
-    expect(screen.getByText("runes ✓ · sorts ✓ · objets ✗")).toBeInTheDocument();
+    const parts = screen.getByText("runes ✓ · sorts ✓ · objets ✗");
+    // Écrit à l'écran, pas seulement lu.
+    expect(parts.closest(".sr-only")).toBeNull();
   });
 
   it("says why spells or items were not imported", () => {
@@ -219,6 +221,20 @@ describe("Sélection : équipes et estimation", () => {
     const team = (await screen.findByRole("list", { name: "Ton équipe" })).closest("section")!;
     expect(team).not.toHaveTextContent("%");
     expect(team).toHaveTextContent("Il faut 3 champions choisis par équipe pour comparer");
+    // La raison se voit aussi, de chaque côté.
+    for (const why of screen.getAllByText("dès 3 champions")) expect(why.closest(".sr-only")).toBeNull();
+    expect(screen.getAllByText("dès 3 champions")).toHaveLength(2);
+  });
+
+  it("estimation : un seul camp connu garde son pourcentage, l'autre dit ce qui manque", async () => {
+    const draft = sampleDraft();
+    renderDraft(inDraft({ draft: { ...draft, enemies: draft.enemies.map((p, i) => (i < 2 ? p : { ...p, championId: 0 })) } }));
+    const side = (name: string) => screen.getByRole("list", { name }).closest("section")!;
+    await screen.findByRole("list", { name: "Ton équipe" });
+    await vi.waitFor(() => expect(side("Ton équipe")).toHaveTextContent(/53,0\s%/));
+    expect(within(side("Ton équipe")).queryByText("dès 3 champions")).toBeNull();
+    expect(side("Équipe adverse")).not.toHaveTextContent("%");
+    expect(within(side("Équipe adverse")).getByText("dès 3 champions")).toHaveAttribute("data-tip", "Il faut 3 champions choisis par équipe pour comparer");
   });
 
   it("radar affiché avec des données suffisantes, absent sinon", async () => {
@@ -236,7 +252,29 @@ describe("Sélection : équipes et estimation", () => {
     renderDraft(inDraft());
     await screen.findByRole("list", { name: "Ton équipe" });
     expect(screen.queryByRole("img", { name: /Profil des équipes/ })).not.toBeInTheDocument();
-    expect(screen.queryByRole("tab", { name: "Équipes" })).not.toBeInTheDocument();
+    // L'onglet reste, avec la grille vide et la raison.
+    await buildTab("Équipes");
+    expect(document.querySelectorAll(".sx-radar polygon.grid")).toHaveLength(3);
+    expect(screen.getByText("Il faut 3 champions choisis par équipe pour comparer", { selector: ".dr-radar *" })).toBeInTheDocument();
+  });
+
+  it("radar à portée pendant le ban et le choix", async () => {
+    for (const banning of [true, false]) {
+      renderDraft(inDraft({ selection: null, stats: null, labels: null, draft: sampleDraft({ phase: "BAN_PICK", banning }) }), (b) => {
+        b.getChampionDetails.mockResolvedValue(sampleDetails({ byDuration: [15, 30, 40].map((fromMin) => ({ fromMin, games: 100, winRate: 0.5 })) }));
+        b.getChampionAverages.mockResolvedValue({
+          championId: 1, role: "mid", patch: "26.10", fromPreviousPatch: false, bracket: "DIAMOND", bracketMax: null,
+          games: 800, lowData: false, durationS: 1800, kills: 5, deaths: 5, assists: 5,
+          csPerMin: 7, goldPerMin: 400, damagePerMin: 700, damageTakenPerMin: 600, visionPerMin: 1,
+        });
+      });
+      await userEvent.click(await screen.findByRole("button", { name: "Équipes" }));
+      expect(await screen.findByRole("img", { name: /Profil des équipes/ })).toBeInTheDocument();
+      expect(screen.queryByRole("heading", { name: "Tous les champions" })).toBeNull();
+      await userEvent.click(screen.getByRole("button", { name: "Ton choix" }));
+      expect(await screen.findByRole("heading", { name: "Tous les champions" })).toBeInTheDocument();
+      cleanup();
+    }
   });
 
   it("équipes visibles avant d'avoir un champion", async () => {
@@ -302,11 +340,12 @@ describe("Sélection : builds, sorts et objets", () => {
 
   it("« Importé » seulement pour ce que le dernier import a posé", async () => {
     renderDraft(inDraft({ lastImport: { atMs: Date.now(), result: { runes: "ok", spells: "ok", items: "error" } } }));
-    expect(await screen.findByText("runes ✓ · sorts ✓ · objets ✗")).toBeInTheDocument();
+    expect((await screen.findByText("runes ✓ · sorts ✓ · objets ✗")).closest(".sr-only")).toBeNull();
     expect(screen.queryByText("Tout est importé")).not.toBeInTheDocument();
     cleanup();
     renderDraft(inDraft({ lastImport: { atMs: Date.now(), result: { runes: "ok", spells: "ok", items: "ok" } } }));
     expect(await screen.findByText("Tout est importé")).toBeInTheDocument();
+    expect(screen.getByText("runes ✓ · sorts ✓ · objets ✓")).toHaveClass("sr-only");
   });
 
   it("inverser D et F change le réglage du Flash", async () => {

@@ -59,6 +59,8 @@ interface Props {
   hovered: number | null;
   /** Les contres, en tête de la liste. */
   counters: ReactNode;
+  /** Le profil comparé des deux équipes. */
+  teams: ReactNode;
   /** Liste de bans des réglages. */
   banList: number[];
   /** Mes champions des dernières parties lues par le profil, et leur nombre. */
@@ -68,7 +70,7 @@ interface Props {
 }
 
 /** « Ton choix » : les champions de mon rôle, plusieurs, triés par tier. */
-export default function Choice({ draft, catalog, entries, loading, error, onRetry, lane, tier, max, hovered, counters, banList, own, onOpen }: Props) {
+export default function Choice({ draft, catalog, entries, loading, error, onRetry, lane, tier, max, hovered, counters, teams, banList, own, onOpen }: Props) {
   const bridge = useBridge();
   const [offMeta, setOffMeta] = useState(false);
   const [query, setQuery] = useState("");
@@ -108,29 +110,36 @@ export default function Choice({ draft, catalog, entries, loading, error, onRetr
   const waiting = offMeta ? wide === null : loading;
   // Pendant les bans, la question est « qui bannir » ; mon choix reste à un clic.
   const banning = draft.banning === true;
-  const [view, setView] = useState<"bans" | "picks">("bans");
+  const [view, setView] = useState<"bans" | "picks" | "teams">("bans");
   useEffect(() => {
     setView("bans");
     setQuery("");
   }, [banning]);
   const bans = banning && view === "bans";
+  const radar = view === "teams";
+  const picks = !bans && !radar;
   const slow = useSlow(waiting);
   const failed = !offMeta && error !== null;
 
   return (
     <section className="sx-choice" aria-label={t(bans ? "bans.title" : "choice.title")}>
       <header className="sx-tools">
-        <h2>{t(bans ? "bans.title" : "choice.title")}</h2>
-        {banning && (
-          <div className="sx-views" role="group" aria-label={t("choice.view")}>
+        <h2>{t(bans ? "bans.title" : radar ? "scene.tab.teams" : "choice.title")}</h2>
+        <div className="sx-views" role="group" aria-label={t("choice.view")}>
+          {banning && (
             <button type="button" className="seg" aria-pressed={bans} onClick={() => setView("bans")}>
               {t("bans.title")}
             </button>
-            <button type="button" className="seg" aria-pressed={!bans} onClick={() => setView("picks")}>
+          )}
+          {(banning || radar) && (
+            <button type="button" className="seg" aria-pressed={picks} onClick={() => setView("picks")}>
               {t("choice.title")}
             </button>
-          </div>
-        )}
+          )}
+          <button type="button" className="seg" aria-pressed={radar} onClick={() => setView("teams")}>
+            {t("scene.tab.teams")}
+          </button>
+        </div>
         {bans && (
           <label className="sx-search">
             <span className="sr-only">{t("tierlist.searchPlaceholder")}</span>
@@ -138,7 +147,7 @@ export default function Choice({ draft, catalog, entries, loading, error, onRetr
             <Icon name="search" size={15} />
           </label>
         )}
-        {!bans && (
+        {picks && (
           <>
             {hovered !== null && (
               <button type="button" className="seg" onClick={() => onOpen(hovered, lane ?? undefined)}>
@@ -172,7 +181,9 @@ export default function Choice({ draft, catalog, entries, loading, error, onRetr
         )}
       </header>
       <div className="sx-scroll">
-        {bans ? (
+        {radar ? (
+          teams
+        ) : bans ? (
           <BanAdvice draft={draft} catalog={catalog} lane={lane} tier={tier} max={max} banList={banList} query={query} onOpen={onOpen} />
         ) : (
           <>

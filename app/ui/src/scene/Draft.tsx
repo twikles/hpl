@@ -9,9 +9,10 @@ import { championName } from "../profile-format";
 import Art from "../components/home/dash/Art";
 import { centeredOf } from "../components/home/dash/dash-data";
 import Info from "../components/page/Info";
-import { entryOf, teamWinRate } from "../components/selection/estimate";
-import { Bans } from "../components/selection/Teams";
+import { entryOf, teamWinRate, type Axes } from "../components/selection/estimate";
+import { Bans, Radar } from "../components/selection/Teams";
 import RoleIcon from "../components/tierlist/RoleIcon";
+import { tip } from "../ui/Tips";
 
 interface ColumnProps {
   draft: Draft;
@@ -27,18 +28,21 @@ interface ColumnProps {
 export function TeamColumn({ draft, side, catalog, entries, versus, onVersus }: ColumnProps) {
   const picks = side === "mine" ? draft.allies : draft.enemies;
   const rate = teamWinRate(picks, entries);
-  const both = teamWinRate(draft.allies, entries) && teamWinRate(draft.enemies, entries);
+  const mine = teamWinRate(draft.allies, entries);
+  const theirs = teamWinRate(draft.enemies, entries);
   const label: TKey = side === "mine" ? "draft.mine" : "draft.theirs";
   return (
     <section className={`dr-team ${side}`}>
       <header>
         <h2>{t(label)}</h2>
-        {!both && side === "mine" && <span className="sr-only">{t("draft.estimateNone")}</span>}
-        {both && rate && (
+        {!(mine && theirs) && side === "mine" && <span className="sr-only">{t("draft.estimateNone")}</span>}
+        {rate ? (
           <span>
             {pct(rate.winRate)}
-            {side === "mine" && <Info text={`${t("draft.estimateTitle")} : ${t("draft.estimateNote", { mine: teamWinRate(draft.allies, entries)!.champions, theirs: teamWinRate(draft.enemies, entries)!.champions })}`} />}
+            {side === "mine" && <Info text={`${t("draft.estimateTitle")} : ${theirs ? t("draft.estimateNote", { mine: rate.champions, theirs: theirs.champions }) : t("draft.estimateNone")}`} />}
           </span>
+        ) : (
+          <small {...tip(t("draft.estimateNone"))}>{t("scene.estimateFrom")}</small>
         )}
       </header>
       <ul aria-label={t(label)}>
@@ -78,6 +82,26 @@ function Seat({ pick: p, index, turn, catalog, entries, versus, onVersus }: { pi
         <button type="button" className="dr-hit" aria-pressed={versus} aria-label={`${t("draft.vs")} ${championName(catalog, p.championId, "")}`} onClick={() => onVersus(p.championId)} />
       )}
     </li>
+  );
+}
+
+/** Le profil des deux équipes : début, milieu, fin de partie et dégâts ; la grille reste sans données. */
+export function TeamsRadar({ mine, theirs }: { mine: Axes | null; theirs: Axes | null }) {
+  const known = mine && theirs;
+  return (
+    <div className="dr-radar">
+      <Radar teams={known ? { mine, theirs } : null} />
+      <p>
+        {known ? (
+          <>
+            <span className="mine">{t("draft.mine")}</span>
+            <span className="theirs">{t("draft.theirs")}</span>
+          </>
+        ) : (
+          t("draft.estimateNone")
+        )}
+      </p>
+    </div>
   );
 }
 

@@ -15,12 +15,12 @@ import OffRift from "../components/selection/OffRift";
 import { storedMission } from "../components/postgame/mission";
 import { inGame } from "../components/postgame/moments";
 import Runes from "../components/selection/Runes";
-import { Radar, Timer } from "../components/selection/Teams";
+import { Timer } from "../components/selection/Teams";
 import { teamRadar } from "../components/selection/estimate";
 import { centeredOf } from "../components/home/dash/dash-data";
 import RoleIcon from "../components/tierlist/RoleIcon";
 import BuildPanel from "../scene/BuildPanel";
-import { TeamColumn } from "../scene/Draft";
+import { TeamColumn, TeamsRadar } from "../scene/Draft";
 import { useScene } from "../scene/store";
 import { useDraftData } from "../components/selection/useDraftData";
 import RecentChampions from "./RecentChampions";
@@ -275,8 +275,7 @@ export default function Selection({ state, player, catalog, onNavigate, onChampi
   const flashKey = settings?.flashKey ?? null;
   const onSwap = () => save({ flashKey: settings?.flashKey === "D" ? "F" : "D" });
   const runes = <Runes state={state} stats={stats} catalog={catalog} kit={kit} onRetry={onImport} />;
-  const mineAxes = draft && teamRadar(draft.allies.map(axesOf));
-  const theirAxes = draft && teamRadar(draft.enemies.map(axesOf));
+  const radar = draft && <TeamsRadar mine={teamRadar(draft.allies.map(axesOf))} theirs={teamRadar(draft.enemies.map(axesOf))} />;
 
   return (
     <main className={draft ? "dr" : "dr alone"}>
@@ -302,6 +301,7 @@ export default function Selection({ state, player, catalog, onNavigate, onChampi
             max={max}
             hovered={selection?.championId || null}
             counters={counters}
+            teams={radar}
             own={mine && { champions: mine.topChampions, games: mine.recent.games }}
             banList={settings?.banList ?? []}
             onOpen={onChampion}
@@ -313,6 +313,7 @@ export default function Selection({ state, player, catalog, onNavigate, onChampi
             <div className="dr-note">
               <p>{t("selection.choose")}</p>
             </div>
+            {radar}
             {counters}
           </>
         ) : (
@@ -367,15 +368,7 @@ export default function Selection({ state, player, catalog, onNavigate, onChampi
                     items: stats && <Loadout state={state} stats={stats} details={details} catalog={catalog} flashKey={flashKey} onSwap={onSwap} />,
                     duel: counters || undefined,
                     pros: selection.championId > 0 && <ProBuilds championId={selection.championId} role={lane} catalog={catalog} compact />,
-                    teams: mineAxes && theirAxes && (
-                      <div className="dr-radar">
-                        <Radar teams={{ mine: mineAxes, theirs: theirAxes }} />
-                        <p>
-                          <span className="mine">{t("draft.mine")}</span>
-                          <span className="theirs">{t("draft.theirs")}</span>
-                        </p>
-                      </div>
-                    ),
+                    teams: radar,
                   }}
                 />
             </div>

@@ -50,6 +50,28 @@ describe("tier list en étagères", () => {
     expect(bridge.getChampionStats).toHaveBeenLastCalledWith(64, "jungle", expect.anything(), null);
   });
 
+  it("hors-méta marqué et dit, petit échantillon atténué", async () => {
+    const bridge = fakeBridge(sampleState({ lcu: "connected", phase: "idle", selection: null, stats: null }));
+    bridge.getTierlist.mockResolvedValue(
+      sampleTierlist({ previousPatch: null, entries: [tierEntry(103, "mid", { grade: "S", score: 5, games: 5000 }), tierEntry(222, "mid", { grade: "S", score: 4, games: 12, offMeta: true })] }),
+    );
+    render(
+      <BridgeContext.Provider value={bridge}>
+        <App initialTab="tierlist" />
+      </BridgeContext.Provider>,
+    );
+    await screen.findByRole("region", { name: "Tier S" });
+    const [ahri, jinx] = shelf("S");
+    expect(ahri!.querySelector(".tl-off")).toBeNull();
+    expect(ahri).not.toHaveAccessibleName(/Hors-méta/);
+    expect(ahri!.closest("li")).not.toHaveClass("thin");
+    expect(jinx!.querySelector(".tl-off")).not.toBeNull();
+    expect(jinx).toHaveAccessibleName(/Hors-méta/);
+    expect(jinx!.closest("li")).toHaveClass("thin");
+    await userEvent.hover(jinx!);
+    expect(await within(document.querySelector<HTMLElement>(".star")!).findByText("Hors-méta")).toBeInTheDocument();
+  });
+
   it("le filtre de voie vaut aussi pour les étagères, sans nouvel appel", async () => {
     const bridge = await open();
     const calls = bridge.getTierlist.mock.calls.length;

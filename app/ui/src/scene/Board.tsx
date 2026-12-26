@@ -48,11 +48,11 @@ export default function Board({ rows, catalog, hasPrevious, busy, onChampion }: 
               <h2 aria-hidden="true">{g}</h2>
               <ul>
                 {shelf.map((r) => (
-                  <motion.li key={keyOf(r)} layout="position" transition={{ duration: 0.38, ease: [0.16, 1, 0.3, 1] }}>
+                  <motion.li key={keyOf(r)} className={toned(r.entry.games) ? undefined : "thin"} layout="position" transition={{ duration: 0.38, ease: [0.16, 1, 0.3, 1] }}>
                     <button
                       type="button"
                       className={r === star ? "on" : undefined}
-                      aria-label={`${t("tierlist.openChampion", { name: r.name })}, ${ROLE_LABEL[r.entry.role]}, ${t("tierlist.col.winRate")} ${pct(r.entry.winRate)}`}
+                      aria-label={`${t("tierlist.openChampion", { name: r.name })}, ${ROLE_LABEL[r.entry.role]}, ${t("tierlist.col.winRate")} ${pct(r.entry.winRate)}${r.entry.offMeta ? `, ${t("tierlist.offMeta")}` : ""}`}
                       onMouseEnter={() => setAt(keyOf(r))}
                       onFocus={() => setAt(keyOf(r))}
                       onClick={() => onChampion(r.entry.championId, r.entry.role)}
@@ -60,8 +60,11 @@ export default function Board({ rows, catalog, hasPrevious, busy, onChampion }: 
                       <span className="shelf-art">
                         {TALL.has(g) ? <Art src={portraitOf(catalog, r.entry.championId, "")} lazy /> : <Pic src={championImage(catalog, r.entry.championId, "")} loading="lazy" decoding="async" />}
                         <RoleIcon role={r.entry.role} />
+                        {r.entry.offMeta && <i className="tl-off" />}
                       </span>
-                      <span className="shelf-name">{r.name}</span>
+                      <span className="shelf-name">
+                        {r.name}
+                      </span>
                       <b>{pct(r.entry.winRate)}</b>
                     </button>
                   </motion.li>
@@ -77,11 +80,16 @@ export default function Board({ rows, catalog, hasPrevious, busy, onChampion }: 
             <p className="star-lane">
               <RoleIcon role={e.role} /> {ROLE_LABEL[e.role]}
               {star.roleShare !== null && <span {...tip(t("tierlist.laneShare"))}>{pct(star.roleShare)}</span>}
+              {e.offMeta && (
+                <span {...tip(t("tierlist.offMetaWhy"))}>
+                  <i className="tl-off" /> <span>{t("tierlist.offMeta")}</span>
+                </span>
+              )}
             </p>
             <h2>{star.name}</h2>
             <p className="star-main">
               <span className={`star-grade g-${cls(e.grade)}`}>{e.grade}</span>
-              <strong>{pct(e.winRate)}</strong>
+              <strong className={toned(e.games) ? undefined : "thin"}>{pct(e.winRate)}</strong>
               {delta != null && Math.abs(delta) >= 0.0005 && (
                 <small className={toned(e.games) && Math.abs(delta) >= 0.005 ? (delta > 0 ? "up" : "down") : undefined}>
                   {(delta > 0 ? "+" : "\u2212") + pct(Math.abs(delta))}

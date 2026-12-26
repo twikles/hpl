@@ -121,6 +121,16 @@ describe("tableau de bord", () => {
     expect(await tiles()).toBeInTheDocument();
   });
 
+  it("historique en échec : ni squelette ni « chargement » sans fin", async () => {
+    const b = idle();
+    b.getHistory.mockRejectedValue("unreachable");
+    show(b);
+    await screen.findByRole("alert");
+    expect(document.querySelector(".skel")).toBeNull();
+    expect(screen.queryByText(/Chargement|Calcul des statistiques/)).toBeNull();
+    expect(screen.getAllByText("Parties non chargées.")).toHaveLength(2);
+  });
+
   it("aucun fait marquant : pas de bloc vide", async () => {
     show();
     await tiles();

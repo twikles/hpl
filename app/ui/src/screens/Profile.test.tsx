@@ -207,6 +207,9 @@ describe("profil d'un joueur : disposition", () => {
     expect(within(table).getAllByRole("row")[1]).toHaveTextContent("Tous les champions");
     expect(within(table).getAllByRole("row").length).toBeGreaterThan(2);
     expect(bridge.requestSeasonImport).not.toHaveBeenCalled();
+    // Suivre le joueur et ma note sur lui restent sous le tableau.
+    expect(screen.getByRole("button", { name: /^Suivre / })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /^Ajouter une note sur / })).toBeInTheDocument();
   });
 });
 

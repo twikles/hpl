@@ -218,15 +218,18 @@ export default function ProfileView({ profile, catalog, source, note, own, tab, 
         />
       </div>
       {tab === "champions" ? (
-        <ProfileChampions
-          puuid={puuid}
-          matches={data.matches}
-          scores={history.scores}
-          seasonQueue={QUEUE_IDS[queue]?.length === 1 ? QUEUE_IDS[queue]![0]! : null}
-          seasonAllowed={role === null && (queue === "all" || queue === "solo" || queue === "flex")}
-          catalog={catalog}
-          onOpen={(m) => onMatch({ match: m, puuid, scores: history.scores.find((x) => x.matchId === m.matchId)?.players })}
-        />
+        <>
+          <ProfileChampions
+            puuid={puuid}
+            matches={data.matches}
+            scores={history.scores}
+            seasonQueue={QUEUE_IDS[queue]?.length === 1 ? QUEUE_IDS[queue]![0]! : null}
+            seasonAllowed={role === null && (queue === "all" || queue === "solo" || queue === "flex")}
+            catalog={catalog}
+            onOpen={(m) => onMatch({ match: m, puuid, scores: history.scores.find((x) => x.matchId === m.matchId)?.players })}
+          />
+          {note && <div className="pf-note">{note}</div>}
+        </>
       ) : (
         <div className="pf-cols">
           {lines}

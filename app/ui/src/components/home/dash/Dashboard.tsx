@@ -128,6 +128,7 @@ export default function Dashboard({ profile, catalog, source: from, meta, onNavi
   const account = useActiveAccount().account;
   const puuid = profile.puuid;
   const ready = history.status === "ready" ? history : null;
+  const failed = history.status === "failed";
 
   const season = useSeasonStats(puuid, QUEUE_IDS[queue]);
   const seasonStart = season.stats?.import.seasonStart;
@@ -273,7 +274,9 @@ export default function Dashboard({ profile, catalog, source: from, meta, onNavi
               <Icon name="chevronRight" size={13} />
             </button>
           </header>
-          {!ready ? (
+          {failed ? (
+            <p className="hm-note">{t("scene.noMatches")}</p>
+          ) : !ready ? (
             <span className="skel hm-reel-skel" aria-hidden="true" />
           ) : data.matches.length === 0 ? (
             <p className="hm-note">{t("history.empty")}</p>
@@ -303,10 +306,11 @@ export default function Dashboard({ profile, catalog, source: from, meta, onNavi
               {t("dash.source.recent")}
             </button>
           </div>
-          <small role="status">{ready ? source : t("tiles.loading")}</small>
+          <small role="status">{ready || (failed && fullChampions) ? source : failed ? t("scene.noMatches") : t("tiles.loading")}</small>
           {reason && <small id="hm-why">{reason}</small>}
         </header>
-        {ready && (
+        {/* La saison importée se lit même sans les dernières parties. */}
+        {(ready || (failed && fullChampions)) && (
           <div className="hm-cols">
             <div className="hm-champs">
               <ul className="hm-top" aria-label={t("dash.champions")}>

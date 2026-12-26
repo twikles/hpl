@@ -71,12 +71,14 @@ describe("A1 : pas de fausse répartition", () => {
     expect(document.querySelector(".sx-bar")).toBeNull();
   });
 
-  it("un seul côté connu : aucun des deux chiffres, et la raison", async () => {
+  it("raison à la place du chiffre seulement du côté sans données", async () => {
     start(inDraft(), (b) => b.getTierlist.mockResolvedValue(sampleTierlist({ entries: list().entries.slice(0, 5) })));
     const mine = team(await screen.findByRole("list", { name: "Ton équipe" }));
-    await within(mine).findAllByText("Tier");
-    expect(within(mine).getByText(/Il faut 3 champions choisis par équipe/)).toBeInTheDocument();
-    for (const side of [mine, team(screen.getByRole("list", { name: "Équipe adverse" }))]) expect(side).not.toHaveTextContent("%");
+    const theirs = team(screen.getByRole("list", { name: "Équipe adverse" }));
+    expect(await within(mine).findByText(/53,0\s%/)).toBeInTheDocument();
+    expect(within(mine).queryByText("dès 3 champions")).toBeNull();
+    expect(within(theirs).getByText("dès 3 champions")).toBeInTheDocument();
+    expect(theirs).not.toHaveTextContent("%");
   });
 });
 

@@ -22,6 +22,8 @@ export const fr = {
   "scene.tab.duel": "Duel",
   "scene.tab.pros": "Pros",
   "scene.tab.teams": "Équipes",
+  "scene.estimateFrom": "dès 3 champions",
+  "scene.noMatches": "Parties non chargées.",
   "scene.tabs": "Détails du build",
   "scene.ready": "Tout est importé",
 } as const;
@@ -49,6 +51,8 @@ export const en: Record<keyof typeof fr, string> = {
   "scene.tab.duel": "Matchup",
   "scene.tab.pros": "Pros",
   "scene.tab.teams": "Teams",
+  "scene.estimateFrom": "from 3 champions",
+  "scene.noMatches": "Matches not loaded.",
   "scene.tabs": "Build details",
   "scene.ready": "Everything is imported",
 };
