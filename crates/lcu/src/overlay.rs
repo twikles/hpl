@@ -9,11 +9,6 @@ use hpl_shared::{
     StatsErrorKind, TierRange,
 };
 
-/// Under these games or this share a choice says nothing (same thresholds as
-/// the champion page, `enough.ts`).
-const THIN_GAMES: u32 = 10;
-const RARE_SHARE: f64 = 0.02;
-
 /// The build written into the client at champion select, variant and matchup
 /// included, when it is the champion being played.
 pub fn imported_for(imported: Option<&ChampionStats>, champion: u32) -> Option<&ChampionStats> {
@@ -183,8 +178,8 @@ pub fn overlay_state(
     view
 }
 
-/// Adds the fourth and fifth item, the most played of each in the champion's
-/// build tables, all gathered before the game.
+/// Adds the fourth and fifth item, the most played of each after the core (of
+/// the champion when too few games follow it), all gathered before the game.
 pub fn add_late_items(
     view: &mut OverlayState,
     data: &StaticData,
@@ -194,12 +189,10 @@ pub fn add_late_items(
     let mut taken = stats.core_items.value.clone();
     view.late.clear();
     for slot in [3, 4] {
-        let bought = details.item_slots.get(slot).map_or(&[][..], Vec::as_slice);
-        // Few games last long enough: the share is among those that got there.
-        let games: f64 = bought.iter().map(|r| f64::from(r.games)).sum();
-        let choice = bought
+        let choice = details
+            .items_after(&stats.core_items.value, slot)
+            .1
             .iter()
-            .filter(|r| r.games >= THIN_GAMES && f64::from(r.games) >= games * RARE_SHARE)
             .filter(|r| !taken.contains(&r.value))
             .find_map(|r| item(data, r.value));
         // The fifth item only makes sense after a fourth.

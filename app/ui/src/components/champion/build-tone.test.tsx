@@ -1,6 +1,6 @@
 import { render, screen, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
-import { sampleDetails, sampleStats } from "../../fixtures";
+import { sampleCatalog, sampleDetails, sampleStats } from "../../fixtures";
 import { buildTone } from "../build/tone";
 import BuildSection from "./BuildSection";
 
@@ -60,25 +60,47 @@ describe("choix du build sur la fiche", () => {
   });
 });
 
-describe("4e et 5e objets", () => {
-  it("un objet déjà dans les trois premiers n'est pas reproposé, ni deux fois le même", () => {
-    const s = sampleStats();
-    const row = (value: number) => ({ value, games: 50, winRate: 0.5 });
-    const slots = [[], [], [], [row(3089), row(3157), row(3116)], [row(6655), row(3157)]];
-    render(<BuildSection stats={s} catalog={null} details={sampleDetails({ games: 100, itemSlots: slots })} />);
-    expect(within(screen.getByRole("group", { name: "4e et 5e" })).getAllByRole("button")).toHaveLength(2);
+describe("objets après le core, rang par rang", () => {
+  const catalog = { ...sampleCatalog(), itemNames: Object.fromEntries([3157, 4645, 3135, 3165, 3102].map((id) => [id, `Objet ${id}`])) };
+  const row = (value: number, games: number) => ({ value, games, winRate: 0.5 });
+  const next = (label: string) => screen.queryAllByRole("group", { name: label }).map((g) => within(g).queryAllByRole("button").map((b) => b.getAttribute("aria-label")));
+  const two = { ...stats(0.56, 400), coreVariants: [[6655, 4645, 3089], [6655, 3157, 3089]].map((value) => ({ value, games: 400, winRate: 0.5 })) };
+  // Une partie sur dix atteint le 4e objet.
+  const itemSlots = [[], [], [], [row(3157, 279), row(4645, 207), row(3135, 160), row(3036, 9)], [row(3135, 60), row(3157, 40)]];
+  const slotGames = [10326, 10326, 9000, 1000, 100, 0];
+
+  it("trop peu de parties après un core : celles du champion, moins les seuls objets de la ligne", () => {
+    render(<BuildSection stats={two} catalog={catalog} details={sampleDetails({ games: 10326, itemSlots, slotGames })} />);
+    expect(next("4e")).toEqual([["Objet 3157", "Objet 3135"], ["Objet 4645", "Objet 3135"]]);
+    expect(next("5e")).toHaveLength(2);
+    expect(next("6e")).toHaveLength(0);
+    // La part se compte sur les parties arrivées à ce rang, pas sur toutes.
+    expect(screen.getAllByRole("group", { name: "4e" })[0]).toHaveTextContent(/28\s%/);
+    expect(screen.getAllByRole("group", { name: "4e" })[0]).toHaveTextContent("tous cores confondus");
   });
 
-  it("se comptent sur les parties arrivées à ce rang ; une accolade les rattache à toutes les suites", () => {
-    const row = (value: number, games: number) => ({ value, games, winRate: 0.5 });
-    // Une partie sur dix atteint le 4e objet ; 3157 est déjà dans la 2e suite.
-    const itemSlots = [[], [], [], [row(3157, 279), row(3026, 207), row(3033, 160), row(3072, 150), row(3036, 9)], []];
-    const s = { ...stats(0.56, 400), coreVariants: [[6655, 4645, 3089], [6655, 3157, 3089]].map((value) => ({ value, games: 400, winRate: 0.5 })) };
-    const { rerender } = render(<BuildSection stats={s} catalog={null} details={sampleDetails({ games: 10326, itemSlots })} />);
-    expect(within(screen.getByRole("group", { name: "4e et 5e" })).getAllByRole("button")).toHaveLength(3);
-    expect(document.querySelectorAll(".path-join")).toHaveLength(1);
-    // Une seule suite : la flèche suffit.
-    rerender(<BuildSection stats={{ ...s, coreVariants: [] }} catalog={null} details={sampleDetails({ games: 10326, itemSlots })} />);
-    expect(document.querySelector(".path-join")).toBeNull();
+  it("assez de parties après un core, quel que soit l'ordre : les siennes", () => {
+    const afterCore = [{ core: [3089, 4645, 6655], ranks: [{ games: 50, items: [row(3165, 40)] }, { games: 29, items: [row(3102, 20)] }] }];
+    render(<BuildSection stats={two} catalog={catalog} details={sampleDetails({ games: 10326, itemSlots, slotGames, afterCore })} />);
+    const [first, second] = screen.getAllByRole("group", { name: "4e" });
+    expect(first).toHaveTextContent(/80\s%/);
+    expect(first).not.toHaveTextContent("tous cores confondus");
+    expect(within(first!).getAllByRole("button")).toHaveLength(1);
+    expect(within(second!).getAllByRole("button")).toHaveLength(2);
+    // 29 parties au 5e : pas assez.
+    expect(screen.getAllByRole("group", { name: "5e" })[0]).toHaveTextContent("tous cores confondus");
+  });
+
+  it("comme l'overlay : l'objet mis en avant à un rang n'est pas déjà celui du rang d'avant", () => {
+    const ranks = [{ games: 200, items: [row(3165, 90), row(3102, 60)] }, { games: 80, items: [row(3165, 40), row(3102, 30)] }, { games: 0, items: [] }];
+    render(<BuildSection stats={sampleStats()} catalog={catalog} details={sampleDetails({ afterCore: [{ core: [3089, 4645, 6655], ranks }] })} />);
+    const main = [...document.querySelectorAll(".next-it.main button")].map((b) => b.getAttribute("aria-label"));
+    expect(main).toEqual(["Objet 3165", "Objet 3102"]);
+  });
+
+  it("un ancien serveur ne dit pas combien de parties arrivent à un rang : les objets listés font le compte", () => {
+    render(<BuildSection stats={sampleStats()} catalog={catalog} details={sampleDetails({ games: 100, itemSlots: [[], [], [], [row(3089, 50), row(3157, 50)]] })} />);
+    expect(next("4e")).toHaveLength(1);
+    expect(screen.getByRole("group", { name: "4e" })).toHaveTextContent(/50\s%/);
   });
 });

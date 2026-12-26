@@ -8,6 +8,8 @@ import type { Rated } from "../../generated/Rated";
 import { numberFormat, t, type TKey } from "../../i18n";
 import { tip } from "../../ui/Tips";
 import { SHARD_ROWS } from "./BuildSection";
+import { slotGames } from "../build/builds";
+import { baselineNote, buildTone } from "../build/tone";
 import { enough } from "./enough";
 import { ItemIcon, Rune, SkillOrder, Spells } from "./Icons";
 
@@ -17,12 +19,17 @@ const COLUMNS = 9;
 const share = (n: number, of: number) => (of > 0 ? pct(n / of) : "\u2014");
 const rateClass = (winRate: number) => (winRate >= 0.5 ? "fx-wr up" : "fx-wr down");
 
-/** Une valeur, son taux de victoire et sa part, en colonne. */
-function Choice<T>({ row, games, children }: { row: Rated<T>; games: number; children: ReactNode }) {
+/**
+ * Une valeur, son taux de victoire et sa part, en colonne. `average` : des parties arrivées
+ * au même nombre d'objets, qui se gagnent plus que les autres ; `null` si le serveur ne la dit pas.
+ */
+function Choice<T>({ row, games, average, children }: { row: Rated<T>; games: number; average?: number | null; children: ReactNode }) {
+  const tone = average === undefined ? null : buildTone(row.winRate, row.games, average ?? undefined);
+  const notes = [t("champpage.games", { n: count(row.games) }), average != null && baselineNote(tone, average)];
   return (
     <li>
       {children}
-      <strong className={rateClass(row.winRate)} {...tip(t("champpage.games", { n: count(row.games) }))}>
+      <strong className={average === undefined ? rateClass(row.winRate) : `fx-wr ${tone ?? ""}`.trim()} {...tip(notes.filter(Boolean).join(" · "))}>
         <span className="sr-only">{t("fiche.colWin")} </span>
         {pct(row.winRate)}
       </strong>
@@ -48,7 +55,9 @@ function Box({ title, label = title, cls, children }: { title: string; label?: s
 export function Choices({ details, catalog, kit }: { details: ChampionDetails; catalog: Catalog | null; kit: readonly Ability[] }) {
   const games = details.games;
   const spells = enough(details.spells, games).slice(0, 6);
-  const orders = enough(details.skillOrders, games).slice(0, 2);
+  // Beaucoup de parties n'ont pas leur ordre : la part se compte sur celles qui l'ont.
+  const ordered = details.skillOrders.reduce((sum, r) => sum + r.games, 0);
+  const orders = enough(details.skillOrders, ordered).slice(0, 2);
   const boots = enough(details.boots, games).slice(0, 6);
   const starts = enough(details.startItems, games).slice(0, 5);
   const icons = (ids: readonly number[]) => ids.map((id, i) => <ItemIcon key={`${id}-${i}`} id={id} catalog={catalog} />);
@@ -71,7 +80,7 @@ export function Choices({ details, catalog, kit }: { details: ChampionDetails; c
         <Box title={t("build.skills")}>
           <ul className="fx-choices orders">
             {orders.map((r) => (
-              <Choice key={r.value.join()} row={r} games={games}>
+              <Choice key={r.value.join()} row={r} games={ordered}>
                 <SkillOrder order={r.value} kit={kit} label={r.value.join(" \u203a ")} />
               </Choice>
             ))}
@@ -119,7 +128,6 @@ const Labels = ({ title, legend = false }: { title: string; legend?: boolean }) 
 /** « Objets » : les ensembles de 2 à 5, puis une ligne par emplacement. */
 export function Objects({ details, catalog }: { details: ChampionDetails; catalog: Catalog | null }) {
   const [size, setSize] = useState(3);
-  const games = details.games;
   // Un ancien serveur n'a ni les ensembles de 4 ni ceux de 5.
   const sets: [number, readonly Rated<number[]>[]][] = [
     [2, details.itemPairs],
@@ -127,9 +135,13 @@ export function Objects({ details, catalog }: { details: ChampionDetails; catalo
     [4, details.itemQuads ?? []],
     [5, details.itemQuints ?? []],
   ];
-  const offered = sets.map(([n, rows]) => [n, enough(rows, games).slice(0, COLUMNS)] as const).filter(([, rows]) => rows.length > 0);
+  // Ni les parties trop courtes, ni celles gardées sans leurs 4e et 5e objets.
+  const reached = (n: number) => slotGames(details, n - 1);
+  const average = (n: number) => details.slotWinRates?.[n - 1] ?? null;
+  const offered = sets.map(([n, rows]) => [n, enough(rows, reached(n)).slice(0, COLUMNS)] as const).filter(([, rows]) => rows.length > 0);
   const [shown, rows] = offered.find(([n]) => n === size) ?? offered[0] ?? [0, []];
-  const slots = details.itemSlots.slice(0, 5).map((slot) => enough(slot, games).slice(0, COLUMNS));
+  // La part d'un objet se compte sur les parties arrivées à ce rang.
+  const slots = details.itemSlots.map((slot, i) => enough(slot, reached(i + 1)).slice(0, COLUMNS));
   if (offered.length === 0 && slots.every((s) => s.length === 0)) return null;
   return (
     <Box title={t("fiche.items")} cls="fx-objects">
@@ -146,7 +158,7 @@ export function Objects({ details, catalog }: { details: ChampionDetails; catalo
             <Labels title={t("fiche.sets")} legend />
             <ul className="fx-choices items" aria-label={t("champpage.itemSets")}>
               {rows.map((r) => (
-                <Choice key={r.value.join()} row={r} games={games}>
+                <Choice key={r.value.join()} row={r} games={reached(shown)} average={average(shown)}>
                   <span className="fx-stack">
                     {r.value.map((id, i) => (
                       <ItemIcon key={`${id}-${i}`} id={id} catalog={catalog} />
@@ -164,7 +176,7 @@ export function Objects({ details, catalog }: { details: ChampionDetails; catalo
             <Labels title={t("fiche.itemSlot", { n: i + 1 })} />
             <ul className="fx-choices items" aria-label={t("fiche.itemSlot", { n: i + 1 })}>
               {slot.map((r) => (
-                <Choice key={r.value} row={r} games={games}>
+                <Choice key={r.value} row={r} games={reached(i + 1)} average={average(i + 1)}>
                   <ItemIcon id={r.value} catalog={catalog} />
                 </Choice>
               ))}

@@ -1,6 +1,7 @@
 import type { BuildOption } from "../../generated/BuildOption";
 import type { ChampionDetails } from "../../generated/ChampionDetails";
 import type { ChampionStats } from "../../generated/ChampionStats";
+import type { Rated } from "../../generated/Rated";
 import { enough } from "../champion/enough";
 
 /** Les builds joués, dans l'ordre du serveur ; un serveur d'avant les builds n'en donne qu'un. */
@@ -16,7 +17,7 @@ export function withBuild(stats: ChampionStats, index: number): ChampionStats {
 }
 
 /** Les trois objets sont les mêmes, quel que soit l'ordre d'achat. */
-const sameItems = (a: readonly number[], b: readonly number[]) => a.length === b.length && a.every((id) => b.includes(id));
+export const sameItems = (a: readonly number[], b: readonly number[]) => a.length === b.length && a.every((id) => b.includes(id));
 
 /** Suites montrées ensemble. */
 const SUITES = 3;
@@ -55,29 +56,43 @@ export function withUsualSuites(duel: ChampionStats, usual: ChampionStats): Cham
   return { ...duel, coreVariants: [first, ...(usual.coreVariants ?? []).filter((v) => !sameItems(v.value, own))].slice(0, SUITES) };
 }
 
-/** Objets montrés après le core. */
-const LATE = 3;
-export interface LateItem {
-  id: number;
+/** Parties qu'il faut à un rang, après un core, pour parler de ce core seul (comme `items_after` du cœur). */
+const MIN_AFTER_CORE = 30;
+/** Rangs qui suivent le core : 4e, 5e et 6e objets, dans `itemSlots`. */
+const NEXT = [3, 4, 5] as const;
+export interface NextRank {
+  slot: (typeof NEXT)[number];
+  /** Parties arrivées à ce rang : la part d'un objet s'y rapporte. */
   games: number;
-  winRate: number;
+  /** Comptés après ce core seul ; sinon sur toutes les parties du champion. */
+  own: boolean;
+  items: Rated<number>[];
+  /** L'objet à prendre à ce rang : le plus joué qui n'est pas déjà celui d'un rang d'avant, comme l'overlay. */
+  main?: number;
 }
 
 /**
- * Objets au choix après le core : les plus achetés en 4e ou 5e, chacun une seule fois,
- * sans ceux déjà pris ni les échantillons trop petits. La part se mesure sur les parties
- * arrivées à ce rang : peu durent assez, rapportée à toutes elle écartait presque tout.
+ * Objets achetés après `core`, rang par rang, les plus joués d'abord : dans les parties
+ * passées par ce core, ou celles du champion entier (sans les objets du core) s'il y en a trop peu.
  */
-export function lateItems(details: ChampionDetails | null, taken: readonly number[]): LateItem[] {
-  const seen = new Map<number, LateItem>();
-  for (const slot of [3, 4]) {
-    const bought = details?.itemSlots[slot] ?? [];
-    for (const { value, games, winRate } of enough(bought, bought.reduce((sum, r) => sum + r.games, 0))) {
-      if (taken.includes(value)) continue;
-      const known = seen.get(value);
-      const total = games + (known?.games ?? 0);
-      seen.set(value, { id: value, games: total, winRate: (winRate * games + (known ? known.winRate * known.games : 0)) / total });
-    }
-  }
-  return [...seen.values()].sort((a, b) => b.games - a.games).slice(0, LATE);
+export function nextRanks(details: ChampionDetails | null, core: readonly number[], boots?: number): NextRank[] {
+  if (!details) return [];
+  const after = details.afterCore?.find((a) => sameItems(a.core, core));
+  const mains: number[] = [];
+  const picked = (rank: NextRank): NextRank => {
+    const main = rank.items.find((r) => !mains.includes(r.value))?.value;
+    if (main !== undefined) mains.push(main);
+    return { ...rank, main };
+  };
+  return NEXT.map((slot) => {
+    const rank = after?.ranks[slot - core.length];
+    const items = rank && rank.games >= MIN_AFTER_CORE ? enough(rank.items, rank.games) : [];
+    if (rank && items.length > 0) return picked({ slot, games: rank.games, own: true, items });
+    const games = slotGames(details, slot);
+    return picked({ slot, games, own: false, items: enough(details.itemSlots[slot] ?? [], games).filter((r) => r.value !== boots && !core.includes(r.value)) });
+  });
 }
+
+/** Parties arrivées à un rang ; un ancien serveur ne donne que les objets listés. */
+export const slotGames = (details: ChampionDetails, slot: number): number =>
+  details.slotGames?.[slot] ?? (details.itemSlots[slot] ?? []).reduce((sum, r) => sum + r.games, 0);

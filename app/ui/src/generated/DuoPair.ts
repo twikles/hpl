@@ -5,6 +5,6 @@
  */
 export type DuoPair = { first: number, second: number, games: number, winRate: number, 
 /**
- * Winrate ensemble moins la moyenne des winrates de chacun dans son rôle.
+ * Winrate ensemble moins celui attendu : les écarts à 50 % des deux, additionnés.
  */
 synergy: number, };

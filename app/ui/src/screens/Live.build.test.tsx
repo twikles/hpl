@@ -84,9 +84,10 @@ async function open(bridge: FakeBridge) {
   await openScreen("En cours");
 }
 const builds = () => screen.findByRole("region", { name: "Builds" });
-const [START, CORE] = ["Départ", "Core"];
+const START = "Départ";
 const group = (name: string) => within(screen.getByRole("region", { name: "Builds" })).getByRole("group", { name });
 const suites = () => within(screen.getByRole("region", { name: "Builds" })).getAllByRole("listitem").filter((li) => li.closest(".suites"));
+const ranks = (name: string) => screen.getAllByRole("group", { name }).map((g) => within(g).queryAllByRole("button").map((b) => b.getAttribute("aria-label")));
 const names = (name: string) => within(group(name)).getAllByRole("button").map((b) => b.getAttribute("aria-label"));
 
 afterEach(() => vi.useRealTimers());
@@ -128,10 +129,11 @@ describe("En cours : les builds du champion joué", () => {
     expect(screen.queryByText(/Contre /)).not.toBeInTheDocument();
   });
 
-  it("après le core : ni doublon, ni objet déjà montré dans une suite, ni objet rare ; les plus achetés d'abord", async () => {
+  it("après chaque core, rang par rang : sans les objets de ce core ni objet rare ; les plus achetés d'abord", async () => {
     await open(mk());
     await builds();
-    expect(names("4e et 5e")).toEqual([item(3165)]);
+    expect(ranks("4e")).toEqual([[item(6655), item(3165)], [item(3157), item(3135), item(3165)]]);
+    expect(ranks("5e")).toEqual([[item(3165)], [item(3135), item(3165), item(3157)]]);
   });
 
   it("compétences : une par niveau, de 1 à 18, et l'ordre à monter en toutes lettres", async () => {
@@ -162,8 +164,9 @@ describe("En cours : les builds du champion joué", () => {
     bridge.getChampionDetails.mockResolvedValue(sampleDetails({ games: 1000, itemSlots: [[], [], [], rows([[boots, 500], [3157, 300]]), rows([[boots, 400], [3165, 200]])] }));
     await open(bridge);
     await builds();
-    expect(names(CORE).slice(3)).toEqual([item(6655), item(4645), item(3089)]);
-    expect(names("4e et 5e")).toEqual([item(3165)]);
+    expect([...suites()[1]!.querySelectorAll(".suite-items button")].map((b) => b.getAttribute("aria-label"))).toEqual([item(6655), item(4645), item(3089)]);
+    expect(ranks("4e")).toEqual([[], [item(3157)]]);
+    expect(ranks("5e")).toEqual([[item(3165)], [item(3165)]]);
   });
 
   it("l'actualisation ne redemande pas les builds", async () => {
