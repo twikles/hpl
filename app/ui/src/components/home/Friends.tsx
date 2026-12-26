@@ -102,7 +102,7 @@ export default function Friends({ catalog, onSearch, onNavigate }: FriendsProps)
                   <span className="muted">#{f.riotId.tagLine}</span>
                 </button>
                 <span className="muted">
-                  {!snap ? t("friends.pending") : snap.rank ? `${rankLabel(snap.rank.tier, snap.rank.division)} · ${snap.rank.lp} LP` : t("account.unranked")}
+                  {!snap ? null : snap.rank ? `${rankLabel(snap.rank.tier, snap.rank.division)} · ${snap.rank.lp} LP` : t("account.unranked")}
                 </span>
               </span>
               <span className="friend-last">
@@ -120,9 +120,9 @@ export default function Friends({ catalog, onSearch, onNavigate }: FriendsProps)
                     <span className="muted">{since(last.endedAtMs, now)}</span>
                   </>
                 )}
-                {presence && (
+                {presence && presence.game !== null && (
                   <span className={presence.game ? "friend-on" : "muted"}>
-                    {presence.game ? t("friends.inGame") : presence.game === null ? t("friends.notInGame") : t("friends.unknown")}
+                    {presence.game ? t("friends.inGame") : t("friends.unknown")}
                   </span>
                 )}
                 {missing && (

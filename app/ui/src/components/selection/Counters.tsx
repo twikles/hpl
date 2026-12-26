@@ -43,8 +43,6 @@ interface Props {
   recent: ChampionSummary[];
   /** Mon champion une fois verrouillé. */
   mine: number | null;
-  /** Le build affiché est déjà calculé contre un adversaire. */
-  matchup?: boolean;
   /** Adversaire choisi à la main ; `null` : deviné. */
   picked: number | null;
   onPick(championId: number): void;
@@ -69,7 +67,7 @@ export function opponentOf(draft: Draft, entries: TierEntry[], lane: Role | null
 type Loaded = { key: string; advice: CounterAdvice | null; err?: unknown };
 
 /** Contres à l'adversaire de voie. La place est réservée dès le début. */
-export default function Counters({ draft, catalog, entries, loading, failed: listFailed, lane, tier, max, recent, mine, matchup, picked, onPick, onOpen }: Props) {
+export default function Counters({ draft, catalog, entries, loading, failed: listFailed, lane, tier, max, recent, mine, picked, onPick, onOpen }: Props) {
   const bridge = useBridge();
   const enemies = revealed(draft);
   const opponent = opponentOf(draft, entries, lane, picked);
@@ -213,11 +211,9 @@ export default function Counters({ draft, catalog, entries, loading, failed: lis
       ) : (
         <header className="pk-title">
           <h3>{title}</h3>
-          {opponent !== null && <small>{t("pick.goodWhy")}</small>}
           {/* Verrouillé, l'adversaire se choisit dans la liste à côté des rôles. */}
           {enemies.length > 0 && (
             <div className="sx-who-vs" role="group" aria-label={t("counters.opponent")}>
-              {opponent !== null && <span aria-hidden="true">{t("counters.opponent")}</span>}
               {enemies.map((p) => (
                 <button key={p.championId} type="button" aria-pressed={opponent === p.championId} aria-label={name(p.championId)} {...tip(name(p.championId))} onClick={() => onPick(p.championId)}>
                   {face(p.championId)}
@@ -228,8 +224,6 @@ export default function Counters({ draft, catalog, entries, loading, failed: lis
         </header>
       )}
       {body}
-      {mine !== null && opponent !== null && !matchup && <small className="sx-cwarn">{t("counters.sameBuild")}</small>}
-      {mine === null && advice && !advice.ownedChecked && advice.picks.length > 0 && <small className="sx-cwarn">{t("counters.unowned")}</small>}
     </section>
   );
 }

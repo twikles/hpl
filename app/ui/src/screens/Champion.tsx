@@ -48,6 +48,7 @@ const isAbsent = (err: unknown) => err === undefined || err === "not_found";
 
 /** Comme `useFetched`, avec la raison de l'échec quand il n'y a rien à montrer. */
 function useAnswer<T>(run: (() => Promise<T>) | null, deps: readonly unknown[], peek?: () => T | undefined): [T | null | undefined, unknown] {
+  const bridge = useBridge();
   const [value, setValue] = useState<{ key: string; data: T | null; err?: unknown }>();
   const key = JSON.stringify(deps);
   const current = value && value.key === key ? value : undefined;
@@ -65,7 +66,7 @@ function useAnswer<T>(run: (() => Promise<T>) | null, deps: readonly unknown[], 
       alive = false;
     };
     // `key` résume les entrées de `run`.
-  }, [key, run === null, tick]);
+  }, [bridge, key, run === null, tick]);
   // En attendant (ou serveur injoignable) : la dernière réponse gardée.
   if (run && (current === undefined || isTransient(current.err))) {
     const kept = peek?.() ?? current?.data;

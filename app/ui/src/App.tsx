@@ -5,7 +5,7 @@ import type { Role } from "./generated/Role";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { FiltersProvider } from "./filters";
 import { AccountsContext, useAccountsSource } from "./account";
-import { BridgeContext, useBridge } from "./bridge";
+import { BridgeContext, rereading, useBridge } from "./bridge";
 import { trackBridge, type Activity } from "./bridge/activity";
 import Icon from "./components/Icon";
 import FullscreenWarning from "./components/FullscreenWarning";
@@ -214,9 +214,14 @@ function Shell({ initialTab, activity }: { initialTab: Tab; activity: Activity }
     setMatch(entry.match ?? null);
     setOpponentId(entry.opponentId ?? null);
   };
+  const renewing = useRef(false);
+  // L'écran reste monté : ses lectures repartent, ce qu'il montre attend la réponse.
+  const screenBridge = useMemo(() => (reloads === 0 ? bridge : rereading(bridge)), [bridge, reloads]);
   const reload = () => {
     // Les Réglages ne se rechargent pas : la saisie non enregistrée serait perdue.
     if (tab === "settings") return;
+    // Une relecture du profil à la fois : la suivante ramènerait l'ancienne réponse.
+    if (renewing.current) return;
     // « Recharger » redemande aussi ce qui était encore récent.
     const again = () => {
       bridge.expire?.();
@@ -224,7 +229,9 @@ function Shell({ initialTab, activity }: { initialTab: Tab; activity: Activity }
     };
     // Profil déjà lu : le serveur relit d'abord rang et parties, puis l'écran.
     if (usesPlayer(tab) && tab !== "live" && player.status === "ready" && player.profile && player.renew) {
+      renewing.current = true;
       void player.renew().then(() => {
+        renewing.current = false;
         // Écran quitté entre-temps : rien à remonter.
         if (shownTab.current === tab) again();
       });
@@ -242,7 +249,7 @@ function Shell({ initialTab, activity }: { initialTab: Tab; activity: Activity }
   useMotionLevel(bridge, state?.phase !== "champSelect" && inGame(state?.phase));
   // Les apparitions en cascade ne jouent qu'à l'ouverture d'un écran : ensuite
   // (tri, filtre, rafraîchissement) les lignes arrivent sans bouger.
-  const screenKey = `${tab}:${championId}:${friend?.gameName}:${switches}:${reloads}:${match ? "m" : ""}`;
+  const screenKey = `${tab}:${championId}:${friend?.gameName}:${switches}:${match ? "m" : ""}`;
   const body = useRef<HTMLDivElement>(null);
   useEffect(() => {
     const el = body.current;
@@ -382,7 +389,7 @@ function Shell({ initialTab, activity }: { initialTab: Tab; activity: Activity }
     <div className="app">
       <Scene />
       {/* La sélection dit elle-même, dans le bloc concerné, ce qui tarde. */}
-      <TopProgress activity={activity} screenKey={screenKey} onRetry={tab === "selection" ? undefined : reload} />
+      <TopProgress activity={activity} screenKey={`${screenKey}:${reloads}`} onRetry={tab === "selection" ? undefined : reload} />
       <Header
         nav={
           <Nav
@@ -435,10 +442,12 @@ function Shell({ initialTab, activity }: { initialTab: Tab; activity: Activity }
       <UpdateBanner />
       <FullscreenWarning />
       <div className="body" ref={body}>
-        <ErrorBoundary kind="page" resetKey={screenKey}>
+        <ErrorBoundary kind="page" resetKey={`${screenKey}:${reloads}`}>
+          <BridgeContext.Provider value={screenBridge}>
           {TABS.filter((def) => def.id === tab).map(({ id, component: Screen }) => (
-            <Screen key={`${id}:${switches}:${reloads}`} {...screenProps} />
+            <Screen key={`${id}:${switches}`} {...screenProps} />
           ))}
+          </BridgeContext.Provider>
         </ErrorBoundary>
         <FirstRun state={state} catalog={catalog} />
       </div>

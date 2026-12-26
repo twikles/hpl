@@ -214,7 +214,7 @@ function waiting(over: Partial<AppState>, account = sampleAccount()) {
 }
 
 describe("rappel sur « En cours », avant la partie", () => {
-  const IDLE = /pas en partie/;
+  const IDLE = /Pas en partie/;
   const line = "Ta mission : Reste sous 7 morts";
 
   it("la mission du compte actif est rappelée", async () => {

@@ -89,3 +89,14 @@ describe("page champion", () => {
     expect(page(stats(rate, games, base)).className).toBe(classes);
   });
 });
+
+describe("4e et 5e objets", () => {
+  it("un objet déjà dans les trois premiers n'est pas proposé ensuite", () => {
+    const s = sampleStats();
+    const row = (value: number) => ({ value, games: 50, winRate: 0.5 });
+    const slots = [[], [], [], [row(3089), row(3157), row(3116)], [row(6655), row(3157)]];
+    render(<BuildSection stats={s} catalog={null} slots={slots} />);
+    expect(screen.getByRole("group", { name: "Options pour le 4e objet" }).children).toHaveLength(2);
+    expect(screen.getByRole("group", { name: "Options pour le 5e objet" }).children).toHaveLength(1);
+  });
+});

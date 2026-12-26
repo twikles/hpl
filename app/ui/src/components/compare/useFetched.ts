@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { useBridge } from "../../bridge";
 
 export interface Fetched<T> {
   /** `undefined` : en cours (ou rien demandé) ; `null` : pas de donnée. */
@@ -9,6 +10,7 @@ export interface Fetched<T> {
 
 /** Une réponse par `key` ; `run` à `null` ne demande rien. Une réponse d'une autre clé est ignorée. */
 export function useFetched<T>(run: (() => Promise<T>) | null, key: string): Fetched<T> {
+  const bridge = useBridge();
   const [value, setValue] = useState<{ key: string; data: T | null; failed: boolean }>();
   useEffect(() => {
     if (!run) return;
@@ -23,6 +25,6 @@ export function useFetched<T>(run: (() => Promise<T>) | null, key: string): Fetc
       alive = false;
     };
     // `key` résume les entrées de `run`.
-  }, [key, run === null]);
+  }, [bridge, key, run === null]);
   return run && value?.key === key ? { data: value.data, failed: value.failed } : { data: undefined, failed: false };
 }

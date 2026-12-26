@@ -158,7 +158,7 @@ describe("tuiles", () => {
     for (const dd of list.querySelectorAll("dd")) expect(dd).toHaveTextContent(/\d/);
     for (const name of ["Note", "Or/min", "Vision/min"]) expect(within(list).getByText(name)).toBeInTheDocument();
     expect(within(list).getByText("CS/min")).toHaveAttribute("data-tip", "CS par minute");
-    expect(within(list).getAllByText(/tes 5 dernières, vs ta moyenne des \d+ précédentes/).length).toBeGreaterThan(0);
+    expect(within(list).getAllByText(/5 dernières, vs les \d+ d'avant/).length).toBeGreaterThan(0);
   });
 
   it("ancien serveur sans champ scores : le score reste à sa place, sans chiffre", () => {

@@ -5,7 +5,6 @@ import ClearSearch from "../tierlist/ClearSearch";
 import { useBridge } from "../../bridge";
 import type { Catalog } from "../../generated/Catalog";
 import type { ChampionPlayers } from "../../generated/ChampionPlayers";
-import { count } from "../../format";
 import { t, LOCALE } from "../../i18n";
 import { championName, profileErrorText } from "../../profile-format";
 import { useMode } from "../tierlist/useMode";
@@ -72,7 +71,6 @@ export default function Otps({ catalog, only, query, onQuery, onOpen }: Props) {
             <input ref={search} type="search" value={only !== null ? championName(catalog, only, "") : query} placeholder={t("tierlist.searchPlaceholder")} onChange={(e) => onQuery(e.target.value)} />
             <Icon name="search" size={15} />
           </label>
-          {data.total > data.players.length && <p className="apex-note">{t("otp.cut", { n: count(data.players.length), total: count(data.total) })}</p>}
           {shown.length === 0 && busy ? (
             <p className="apex-note" role="status">
               {t("common.loading")}

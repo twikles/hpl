@@ -12,6 +12,7 @@ Chaque partie garde le rang du joueur exploré dont elle vient (approximation : 
 
 ### Moyennes d'un champion
 
+- `GET /v1/damage-mix` : dégâts moyens par partie de chaque champion, physiques, magiques et bruts, sur les patchs stockés ; aucun appel Riot. Un champion à moins de 20 parties n'y est pas ; la table se remplit avec les nouvelles parties.
 - `GET /v1/champion/{championId}/averages?role=&tier=&max=` : moyennes par partie (éliminations, morts, assistances, durée) et par minute (sbires, or, dégâts, vision) sur les parties classées solo stockées, hors parties annulées ; aucun appel Riot. Sans `role`, le rôle le plus joué. Sous `MIN_GAMES` parties : `lowData: true`, ou le patch précédent s'il en a plus (`fromPreviousPatch: true`). Rien d'exploitable : 404 `{"error":"no_data"}`.
 
 ### Saison d'un joueur

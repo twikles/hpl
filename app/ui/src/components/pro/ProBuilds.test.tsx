@@ -178,14 +178,14 @@ describe("Pro builds", () => {
 
   it("vide : aucun pro sur ce champion, sans bouton de source", async () => {
     show((b) => b.getProBuilds.mockResolvedValue(sampleProBuilds({ games: [] })));
-    await screen.findByText("Aucun pro sur ce champion pour l'instant.");
+    await screen.findByText("Aucune partie de pro.");
     expect(screen.queryByRole("button", { name: "Source de la liste" })).toBeNull();
     expect(screen.queryByRole("list", { name: "Parties de pros" })).toBeNull();
   });
 
   it("not_found : serveur trop ancien, sans bouton réessayer", async () => {
     show((b) => b.getProBuilds.mockRejectedValue("not_found"));
-    await screen.findByText(/Serveur trop ancien/);
+    await screen.findByText(/Serveur à mettre à jour/);
     expect(screen.queryByRole("button", { name: "Réessayer" })).toBeNull();
   });
 

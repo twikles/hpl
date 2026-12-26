@@ -65,7 +65,7 @@
 .hm-rest img { width: 32px; height: 32px; border-radius: 7px; }
 .hm-rest b { font-stretch: 86%; }
 .hm-lanes { display: grid; align-content: space-between; height: 100%; margin: 0; padding: 0; list-style: none; }
-.hm-lanes li { display: grid; grid-template-columns: 20px 74px 1fr 58px 78px; align-items: center; gap: 10px; }
+.hm-lanes li { display: grid; grid-template-columns: 20px 74px minmax(20px, 1fr) 62px 78px; align-items: center; gap: 14px; }
 .hm-lanes li.none { color: var(--k-muted); }
 .hm-lanes b { font-stretch: 86%; text-align: right; }
 .hm-lanes small { color: var(--k-muted); font-size: 12.5px; text-align: right; }
@@ -200,6 +200,16 @@
 .dr-team header span { font-weight: 700; font-stretch: 86%; font-size: 17px; }
 .dr-team header small { color: var(--k-text2); font-size: 12px; font-stretch: 84%; white-space: nowrap; }
 .dr-team header .tl-help { margin-left: 6px; font-size: 11px; font-stretch: 100%; }
+/* Types de dégâts d'une équipe : la couleur du mot est celle de sa part. */
+.mix { --c: var(--k-text2); flex: none; margin-bottom: 9px; }
+.mix .physical { --c: oklch(0.76 0.14 50); }
+.mix .magic { --c: oklch(0.74 0.12 262); }
+.mix .raw { --c: oklch(0.96 0.01 90); }
+.mix-bar { display: flex; gap: 2px; height: 5px; overflow: hidden; border-radius: 3px; background: var(--k-panel2); }
+.mix-bar i { flex: 1 1 0; min-width: 0; background: var(--c); }
+.mix > p:last-child { display: flex; justify-content: space-between; min-height: 1.4em; margin: 5px 0 0; font-size: 13px; line-height: 1.4; font-stretch: 88%; white-space: nowrap; }
+.mix span { color: var(--c); }
+.mix b { font-weight: 750; font-variant-numeric: tabular-nums; }
 .dr-team ul:not(.sx-bans) { flex: 1; display: grid; grid-auto-rows: minmax(0, 1fr); gap: 7px; min-height: 0; margin: 0; padding: 0; list-style: none; }
 .dr-team ul:not(.sx-bans) li { position: relative; display: flex; align-items: flex-end; justify-content: space-between; gap: 8px; padding: 10px 14px 10px 16px; overflow: hidden; border-radius: var(--facet); background: var(--k-panel); isolation: isolate; }
 .dr-team.theirs ul:not(.sx-bans) li { border-radius: 10px; }
@@ -355,6 +365,10 @@
   .shelf h2 { font-size: 38px; }
   .shelf.tall ul { grid-template-columns: repeat(auto-fill, minmax(98px, 1fr)); }
   .shelf ul { grid-template-columns: repeat(auto-fill, minmax(70px, 1fr)); gap: 9px; }
+  /* Vignettes étroites : le nom passe sur deux lignes au lieu d'être coupé. */
+  .shelf .shelf-name { font-stretch: 86%; line-height: 1.15; white-space: normal; }
+  .shelf.tall button { grid-template-columns: minmax(0, 1fr); gap: 2px; }
+  .shelf.tall .shelf-art { margin-bottom: 4px; }
   .star-teams > div { grid-template-columns: 104px repeat(5, 28px); }
   .star-teams span { height: 28px; }
   .dr { --d: 0.86px; }

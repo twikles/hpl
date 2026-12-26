@@ -92,7 +92,6 @@ describe("Matchups", () => {
     expect(duel).toHaveTextContent("56,0 %");
     expect(duel).toHaveTextContent("44,0 %");
     expect(duel).toHaveTextContent("310 parties");
-    expect(duel).toHaveTextContent("26.24");
   });
 
   it("duel sans assez de parties : aucun chiffre inventé", async () => {
@@ -134,7 +133,7 @@ describe("Matchups", () => {
     bridge.getChampionMatchups.mockRejectedValueOnce("unreachable");
     await open(bridge);
     await pick("Champion", "Ahri");
-    expect(await screen.findByRole("alert")).toHaveTextContent("Impossible de lire les duels");
+    expect(await screen.findByRole("alert")).toHaveTextContent("Serveur injoignable");
     await userEvent.click(screen.getByRole("button", { name: "Réessayer" }));
     expect(await screen.findByRole("list", { name: "Duels connus" })).toBeInTheDocument();
   });
@@ -143,7 +142,7 @@ describe("Matchups", () => {
     const bridge = mk();
     bridge.getTierlist.mockRejectedValueOnce("unreachable");
     await open(bridge);
-    expect(await screen.findByRole("alert")).toHaveTextContent("Impossible de lire les duels");
+    expect(await screen.findByRole("alert")).toHaveTextContent("Serveur injoignable");
     await userEvent.click(screen.getByRole("button", { name: "Réessayer" }));
     await waitFor(() => expect(screen.queryByRole("alert")).not.toBeInTheDocument());
     expect(bridge.getTierlist).toHaveBeenCalledTimes(2);
@@ -154,7 +153,7 @@ describe("Matchups", () => {
     bridge.getCatalog.mockResolvedValue({ ...sampleCatalog(), championNames: {} });
     await open(bridge);
     await userEvent.click(screen.getByRole("button", { name: "Champion : à choisir" }));
-    expect(within(screen.getByRole("dialog")).getByRole("status")).toHaveTextContent("pas encore chargée");
+    expect(within(screen.getByRole("dialog")).getByRole("status")).toHaveTextContent("non chargés");
   });
 
   it("depuis la recherche : le bouton Matchups ouvre la page avec le champion", async () => {
@@ -183,7 +182,7 @@ describe("Matchups : champion sans duel", () => {
     await open(bridge);
     await userEvent.click(screen.getByRole("button", { name: "Champion : à choisir" }));
     await userEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Aatrox" }));
-    expect(await screen.findByText(/\d+ parties, aucun adversaire n'atteint 50\./)).toBeInTheDocument();
+    expect(await screen.findByText(/Pas assez de parties/)).toBeInTheDocument();
     expect(await screen.findByRole("list", { name: "Duels fréquents" })).toBeInTheDocument();
   });
 });
@@ -235,7 +234,6 @@ describe("duels élargis", () => {
     await pick("Champion", "Ahri");
     await pick("Adversaire", "Jinx");
     const duel = await screen.findByRole("region", { name: "Ahri contre Jinx" });
-    expect(duel).toHaveTextContent("12 parties sur cette voie, patch 26.24");
     expect(duel).not.toHaveTextContent("Élargi");
   });
 
@@ -244,7 +242,7 @@ describe("duels élargis", () => {
     bridge.getChampionMatchups.mockResolvedValue(response({ games: 0, matchups: [], best: [], worst: [] }));
     await open(bridge);
     await pick("Champion", "Ahri");
-    expect(await screen.findByText("Aucun adversaire n'atteint 50 parties.")).toBeInTheDocument();
+    expect(await screen.findByText("Pas assez de parties.")).toBeInTheDocument();
   });
 });
 

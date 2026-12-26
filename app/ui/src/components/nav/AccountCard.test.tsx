@@ -55,7 +55,6 @@ describe("carte du compte", () => {
     const bridge = setup();
     await userEvent.click(await card());
     const list = screen.getByRole("dialog", { name: "Comptes liés" });
-    expect(within(list).getByText("Compte du client")).toBeInTheDocument();
     await userEvent.click(within(list).getByRole("button", { name: "Pivoine#EUW" }));
     expect(bridge.setActiveAccount).toHaveBeenCalledWith("Pivoine", "EUW");
     expect(bridge.getProfile).toHaveBeenLastCalledWith("Pivoine", "EUW");
@@ -80,7 +79,7 @@ describe("carte du compte", () => {
     bridge.addAccount.mockRejectedValueOnce("not_found");
     await userEvent.click(await card());
     await userEvent.type(screen.getByLabelText("Ajouter un compte (Nom#TAG)"), "Personne#EUW{enter}");
-    expect(await screen.findByRole("alert")).toHaveTextContent("Aucun joueur avec ce Riot ID");
+    expect(await screen.findByRole("alert")).toHaveTextContent("Joueur introuvable");
   });
 
   it("retirer le compte actif bascule sur un autre", async () => {
@@ -100,7 +99,7 @@ describe("carte du compte", () => {
     await userEvent.click(screen.getByRole("button", { name: "Retirer Lavande#EUW" }));
     await userEvent.click(screen.getByRole("button", { name: "Retirer" }));
     expect(await screen.findByRole("button", { name: /Aucun compte lié/ })).toBeInTheDocument();
-    expect(screen.getByText(/Ouvre League of Legends ou saisis un Riot ID/)).toBeInTheDocument();
+    expect(screen.getAllByText(/Ouvre League ou saisis un Riot ID/).length).toBeGreaterThan(0);
   });
 
   it("Échap ferme la liste et rend le focus à la carte", async () => {
@@ -184,7 +183,7 @@ describe("changement de compte", () => {
     expect(await screen.findByText(/Profil d'un ami/)).toBeInTheDocument();
     await userEvent.click(await card());
     await userEvent.click(within(screen.getByRole("dialog", { name: "Comptes liés" })).getByRole("button", { name: "Pivoine#EUW" }));
-    await screen.findByText(/sous la forme Nom#TAG\./);
+    await screen.findByText(/Cherche un joueur \(Ctrl K\)/);
     expect(screen.queryByText(/Profil d'un ami/)).toBeNull();
     expect(screen.queryByRole("heading", { name: /Mira Belle/ })).toBeNull();
     expect(bridge.getProfile).toHaveBeenLastCalledWith("Pivoine", "EUW");

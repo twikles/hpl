@@ -209,6 +209,7 @@ impl Repo {
         )?;
         if !stored {
             super::studio::add_figures(&tx, patch, tier.rank(), game_creation, studio)?;
+            super::damage::add_damage(&tx, patch, studio)?;
             super::otp::add_apex(&tx, match_id, patch, game_creation, apex)?;
         }
         tx.execute(
@@ -454,7 +455,8 @@ impl Repo {
                 "SELECT patch FROM matches WHERE patch IS NOT NULL
                  UNION SELECT patch FROM builds
                  UNION SELECT patch FROM studio_since
-                 UNION SELECT patch FROM apex_games",
+                 UNION SELECT patch FROM apex_games
+                 UNION SELECT patch FROM damage_sums",
             )?;
             let v = st
                 .query_map([], |r| r.get::<_, String>(0))?
@@ -491,6 +493,7 @@ impl Repo {
                         "studio_sums",
                         "studio_since",
                         "apex_games",
+                        "damage_sums",
                     ] {
                         tx.execute(&format!("DELETE FROM {table} WHERE patch = ?1"), [p])?;
                     }

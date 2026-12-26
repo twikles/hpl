@@ -160,7 +160,6 @@ export default function FilterColumn({ view, all, filters, onChange, roles, sear
           <RoleFilter label={t("collection.roles")} allLabel={t("collection.allRoles")} value={filters.role} onChange={(role) => set({ role })} />
         </div>
       )}
-      {roles === "off" && <p className="col-note">{t("collection.rolesOff")}</p>}
     </aside>
   );
 }

@@ -106,7 +106,7 @@ describe("champions", () => {
     const { user } = setup();
     await user.keyboard("{Control>}k{/Control}");
     await user.keyboard("zzzz");
-    expect(within(palette()!).getByRole("status")).toHaveTextContent("Aucun champion");
+    expect(within(palette()!).getByRole("status")).toHaveTextContent("Rien trouvé");
     await user.keyboard("{Enter}");
     expect(palette()).toBeInTheDocument();
   });
@@ -192,6 +192,11 @@ describe("précédent, suivant, recharger", () => {
     screen.getByRole("heading", { level: 1, name: "Profil" });
     expect(await screen.findByRole("heading", { name: /Copain/ })).toBeInTheDocument();
     expect(nav("Écran suivant")).toHaveAttribute("aria-disabled", "true");
+    // Alt+flèches, comme dans un navigateur ; sans effet au bout de l'historique.
+    await user.keyboard("{Alt>}{ArrowLeft}{/Alt}");
+    expect(await screen.findByRole("main", { name: "Ahri" })).toBeInTheDocument();
+    await user.keyboard("{Alt>}{ArrowRight}{ArrowRight}{/Alt}");
+    expect(await screen.findByRole("heading", { name: /Copain/ })).toBeInTheDocument();
   });
 
   it("records a double step (search then open) as a single entry", async () => {

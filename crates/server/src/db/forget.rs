@@ -128,6 +128,7 @@ impl Repo {
                 // Data Studio sums: derived from Riot data, no player in them.
                 "studio_sums",
                 "studio_since",
+                "damage_sums",
                 // Games of the apex players: keyed by puuid.
                 "apex_games",
                 "pro_games",

@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { useBridge } from "../../bridge";
 
 export interface OnDemand<T> {
   /** Dernière réponse reçue, gardée pendant un nouvel essai. */
@@ -14,6 +15,7 @@ export interface OnDemand<T> {
  * demande rien.
  */
 export function useOnDemand<T>(wanted: boolean, load: () => Promise<T>, delayMs = 0): OnDemand<T> {
+  const bridge = useBridge();
   const [asked, setAsked] = useState(wanted);
   if (wanted && !asked) setAsked(true);
   const [attempt, setAttempt] = useState(0);
@@ -34,6 +36,6 @@ export function useOnDemand<T>(wanted: boolean, load: () => Promise<T>, delayMs 
       dropped = true;
       clearTimeout(timer);
     };
-  }, [asked, attempt, delayMs]);
+  }, [bridge, asked, attempt, delayMs]);
   return { ...state, retry: () => setAttempt((n) => n + 1) };
 }

@@ -488,6 +488,7 @@ fn main() {
             friends::add_friend,
             friends::remove_friend,
             commands::meta::get_leaderboard,
+            commands::meta::get_damage_mix,
             commands::meta::get_rotation,
             commands::meta::get_champion_stats,
             commands::meta::get_current_pick,

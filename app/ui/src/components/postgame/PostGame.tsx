@@ -7,16 +7,16 @@ import type { MatchSummary } from "../../generated/MatchSummary";
 import type { RankedEntry } from "../../generated/RankedEntry";
 import type { RiotId } from "../../generated/RiotId";
 import { numberFormat, t, type TKey } from "../../i18n";
-import { championName, duration, queueName, since, thousands } from "../../profile-format";
+import { championName, duration, queueName, since, thousands, endedAt } from "../../profile-format";
 import Art from "../home/dash/Art";
 import { centeredOf } from "../home/dash/dash-data";
-import { duelGaps } from "../match/duel";
 import MatchDetail from "../match/MatchDetail";
 import type { OpenMatch } from "../match/match-data";
 import { champOf } from "../match/parts";
 import TimelineGate from "../match/Timeline";
 import { useOnDemand } from "../match/useOnDemand";
-import { championAverages, phrase, type AverageId } from "./figures";
+import { tip } from "../../ui/Tips";
+import { championAverages, type AverageId } from "./figures";
 import { forgetMission, MIN_GAMES, mission, missionGames, missionVerdict, saveMission } from "./mission";
 import ScoreRows from "./ScoreRows";
 import Thread from "./Thread";
@@ -96,8 +96,9 @@ function Mission({ history, puuid, ids, current, past, keep }: { history: readon
         <p className="muted">{t("postgame.noMission")}</p>
       ) : (
         <>
-          <p className="pg-goal">{t(`postgame.mission.${next.id}` as TKey)}</p>
-          <p className="muted pg-why">{t(`postgame.missed.${next.id}` as TKey, { n: next.missed, of: next.of })}</p>
+          <p className="pg-goal" {...tip(t(`postgame.missed.${next.id}` as TKey, { n: next.missed, of: next.of }))}>
+            {t(`postgame.mission.${next.id}` as TKey)}
+          </p>
           <div className="pg-bars" role="img" aria-label={t(`postgame.values.${next.id}` as TKey, { n: next.of, values: next.games.map((g) => one.format(g.value)).join(", ") })}>
             {next.games.map((g, i) => (
               <span key={g.matchId} className={i === next.games.length - 1 ? "last" : undefined} style={{ height: Math.max(4, (g.value / top) * 52) }} />
@@ -144,8 +145,6 @@ export default function PostGame({ open, history, catalog, tier, lp, onPlayer, f
   const me = match.participants.find((p) => p.puuid === puuid);
   if (!me) return null;
   const champion = champOf(me, catalog);
-  const gap = me.role ? duelGaps(match, timeline.data, puuid, me.role)?.rows[0] : undefined;
-  const said = phrase(match, puuid, gap?.at15 ?? gap?.at10 ?? null);
   const ids = missionGames(history);
   const kept = coaching ? missionVerdict(history, puuid, match) : null;
   const result = match.remake ? "recap.remake" : me.win ? "match.win" : "match.loss";
@@ -156,12 +155,11 @@ export default function PostGame({ open, history, catalog, tier, lp, onPlayer, f
         <div>
           <h1>{t(result)}</h1>
           <p className="pg-meta">
-            {[queueName(match.queueId), duration(match.durationS), since(match.gameCreation, Date.now())].join(" · ")}
+            {[queueName(match.queueId), duration(match.durationS), since(endedAt(match), Date.now())].join(" · ")}
             {lp !== null && ` · ${lpApprox ? "\u2248 " : ""}${signed(lp)} LP`}
           </p>
           <p className="pg-phrase">
             {t("postgame.line", { champion, kda: `${me.kills} / ${me.deaths} / ${me.assists}` })}
-            {said && ` ${t(`postgame.phrase.${said}` as TKey)}`}
           </p>
           {kept && (
             <p className={`pg-kept ${kept.held ? "held" : "missed"}`}>

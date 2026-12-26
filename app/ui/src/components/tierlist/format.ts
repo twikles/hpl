@@ -1,13 +1,19 @@
 import type { Role } from "../../generated/Role";
 import type { TierEntry } from "../../generated/TierEntry";
+import type { TierGrade } from "../../generated/TierGrade";
 import { LANG, LOCALE } from "../../i18n";
 
 export type SortKey = "rank" | "champion" | "grade" | "winRate" | "pickRate" | "banRate" | "games";
+const GRADES: readonly TierGrade[] = ["S+", "S", "A", "B", "C", "D"];
+
+/** Le tier d'abord : il se gagne dans sa voie, le score n'y départage que des égaux. */
+const best = (a: TierEntry, b: TierEntry) => GRADES.indexOf(a.grade) - GRADES.indexOf(b.grade) || b.score - a.score;
+
 export type SortDir = "asc" | "desc";
 
 export interface Row {
   entry: TierEntry;
-  /** Position dans le classement par score (1 = meilleur), sur la sélection de voie. */
+  /** Position dans le classement par tier puis score (1 = meilleur), sur la sélection de voie. */
   rank: number;
   name: string;
   /** Part des parties du champion jouée sur cette voie (0-1) ; `null` si inconnue. */
@@ -38,14 +44,14 @@ interface BuildArgs {
   nameOf(id: number): string;
 }
 
-/** Lignes de la voie choisie, classées par score, filtrées par la recherche. */
+/** Lignes de la voie choisie, classées par tier puis score, filtrées par la recherche. */
 export function buildRows({ entries, role, query, nameOf }: BuildArgs): Row[] {
   const shares = roleShares(entries);
   const q = fold(query.trim());
   return entries
     .filter((e) => role === null || e.role === role)
     .slice()
-    .sort((a, b) => b.score - a.score)
+    .sort(best)
     .map((entry, i) => ({
       entry,
       rank: i + 1,
@@ -58,7 +64,7 @@ export function buildRows({ entries, role, query, nameOf }: BuildArgs): Row[] {
 
 const VALUE: Record<Exclude<SortKey, "champion">, (r: Row) => number> = {
   rank: (r) => r.rank,
-  grade: (r) => r.entry.score,
+  grade: (r) => -r.rank,
   winRate: (r) => r.entry.winRate,
   pickRate: (r) => r.entry.pickRate,
   banRate: (r) => r.entry.banRate,

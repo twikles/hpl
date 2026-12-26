@@ -45,6 +45,19 @@ export default function TopBar({ canBack, canForward, onBack, onForward, onReloa
 
   useEffect(() => {
     const onKey = (e: globalThis.KeyboardEvent) => {
+      // F5 et Ctrl+R relisent l'écran : la page web ne doit pas repartir de zéro.
+      if (e.key === "F5" || ((e.ctrlKey || e.metaKey) && !e.altKey && e.key.toLowerCase() === "r")) {
+        e.preventDefault();
+        if (!e.repeat) onReload();
+        return;
+      }
+      // Alt+gauche et Alt+droite : précédent et suivant, sauf sous une fenêtre ouverte.
+      if (e.altKey && !e.ctrlKey && !e.metaKey && !e.shiftKey && (e.key === "ArrowLeft" || e.key === "ArrowRight")) {
+        e.preventDefault();
+        if (document.querySelector('[aria-modal="true"]')) return;
+        if (e.key === "ArrowLeft" ? canBack : canForward) (e.key === "ArrowLeft" ? onBack : onForward)();
+        return;
+      }
       if (!(e.ctrlKey || e.metaKey) || e.altKey || e.key.toLowerCase() !== OPEN_KEY) return;
       e.preventDefault();
       show();

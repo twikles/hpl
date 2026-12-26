@@ -11,6 +11,7 @@ import { centeredOf } from "../components/home/dash/dash-data";
 import Info from "../components/page/Info";
 import { entryOf, MIN_CHAMPIONS, teamWinRate, type Axes } from "../components/selection/estimate";
 import { Bans, Radar } from "../components/selection/Teams";
+import DamageMix, { type Mixes } from "./DamageMix";
 import RoleIcon from "../components/tierlist/RoleIcon";
 
 interface ColumnProps {
@@ -23,10 +24,12 @@ interface ColumnProps {
   onVersus?(championId: number): void;
   /** Le winrate est déjà dit au centre. */
   quiet?: boolean;
+  /** Types de dégâts des champions ; rien sans eux. */
+  mixes?: Mixes | null;
 }
 
 /** Une équipe : cinq bandes illustrées, de haut en bas, comme dans le client. */
-export function TeamColumn({ draft, side, catalog, entries, versus, onVersus, quiet }: ColumnProps) {
+export function TeamColumn({ draft, side, catalog, entries, versus, onVersus, quiet, mixes }: ColumnProps) {
   const picks = side === "mine" ? draft.allies : draft.enemies;
   const rate = teamWinRate(picks, entries);
   const mine = teamWinRate(draft.allies, entries);
@@ -44,6 +47,7 @@ export function TeamColumn({ draft, side, catalog, entries, versus, onVersus, qu
           </span>
         )}
       </header>
+      {mixes && <DamageMix picks={picks} mixes={mixes} />}
       <ul aria-label={t(label)}>
         {picks.map((p, i) => (
           <Seat key={i} pick={p} index={i} turn={p.me && draft.myTurn === true} catalog={catalog} entries={entries} versus={p.championId !== 0 && p.championId === versus} onVersus={onVersus} />
@@ -61,7 +65,7 @@ function Seat({ pick: p, index, turn, catalog, entries, versus, onVersus }: { pi
     <li className={cls || undefined} style={{ "--i": index } as CSSProperties}>
       {p.championId !== 0 && <Art key={p.championId} src={centeredOf(catalog, p.championId, "")} />}
       <span className="dr-seat">
-        <strong>{p.championId ? championName(catalog, p.championId, "") : t("draft.empty")}</strong>
+        <strong className={p.championId ? undefined : "sr-only"}>{p.championId ? championName(catalog, p.championId, "") : t("draft.empty")}</strong>
         <small>
           {p.role && (
             <>

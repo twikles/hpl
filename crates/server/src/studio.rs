@@ -43,6 +43,8 @@ pub struct PlayerFigures {
     /// Blue side (team 100); `None` when the game does not say.
     pub blue: Option<bool>,
     pub values: Vec<(StudioMetric, u64)>,
+    /// Damage to champions: physical, magic, true. `None` unless all three are told.
+    pub damage: Option<[u32; 3]>,
 }
 
 /// Les apports d'une partie ; aucun joueur pour un remake.
@@ -148,6 +150,15 @@ fn values(p: &Value, duration: u32, at_15: Option<&Value>) -> Vec<(StudioMetric,
     .collect()
 }
 
+fn damage(p: &Value) -> Option<[u32; 3]> {
+    let n = |key: &str| u32::try_from(p[key].as_u64()?).ok();
+    Some([
+        n("physicalDamageDealtToChampions")?,
+        n("magicDamageDealtToChampions")?,
+        n("trueDamageDealtToChampions")?,
+    ])
+}
+
 /// What the players of this game bring to the sums.
 pub fn figures(m: &Value, timeline: &Value) -> GameFigures {
     let info = &m["info"];
@@ -172,6 +183,7 @@ pub fn figures(m: &Value, timeline: &Value) -> GameFigures {
                     _ => None,
                 },
                 values: values(p, duration_s, at_15),
+                damage: damage(p),
             })
         })
         .collect();
@@ -200,6 +212,17 @@ mod tests {
             "pushPings": 5,
             "challenges": {"soloKills": 2, "turretPlatesTaken": 3, "skillshotsDodged": 17,
                 "controlWardsPlaced": 1}})
+    }
+
+    #[test]
+    fn damage_by_type_is_only_told_whole() {
+        let mut p = participant(1, [4, 14], 100, true);
+        let read = |p: &Value| figures(&game(1800, vec![p.clone()]), &json!({})).players[0].damage;
+        p["physicalDamageDealtToChampions"] = json!(9000);
+        p["magicDamageDealtToChampions"] = json!(0);
+        assert_eq!(read(&p), None);
+        p["trueDamageDealtToChampions"] = json!(500);
+        assert_eq!(read(&p), Some([9000, 0, 500]));
     }
 
     fn game(duration: u32, participants: Vec<Value>) -> Value {

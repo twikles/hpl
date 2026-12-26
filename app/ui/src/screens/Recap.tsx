@@ -1,4 +1,3 @@
-import Info from "../components/page/Info";
 import { tip } from "../ui/Tips";
 import CopyImage from "../components/CopyImage";
 import { useEffect, useRef, useState, type ReactNode } from "react";
@@ -22,7 +21,7 @@ import type { RiotId } from "../generated/RiotId";
 import type { PlayerScore } from "../generated/PlayerScore";
 import type { Recap as RecapData } from "../generated/Recap";
 import { t } from "../i18n";
-import { championImage, championName, csPerMin, duration, kdaRatio, queueName, rankLabel, since } from "../profile-format";
+import { championImage, championName, csPerMin, duration, kdaRatio, queueName, rankLabel, since, endedAt } from "../profile-format";
 import { useScene } from "../scene/store";
 import type { TabProps } from "../tabs";
 
@@ -115,7 +114,8 @@ function useGame(bridge: Bridge, account: RiotId | null, gameId: number | null, 
     // Une partie précise déjà retrouvée ne se redemande pas ; « la dernière » peut avoir changé.
     if (key === null || (gameId !== null && knownScores.has(key) && knownMatches.has(key))) return;
     let alive = true;
-    setFound({ key, score: { status: "loading" } });
+    // Relue pour la même partie : ce qui est affiché reste.
+    setFound((prev) => (prev?.key === key && prev.score.status === "ready" ? prev : { key, score: { status: "loading" } }));
     lookUp(bridge, account, gameId)
       .then(({ id, open, score, recent }) => {
         if (open) knownMatches.set(key, open);
@@ -249,10 +249,9 @@ export default function Recap({ state, catalog, onSearch, onNavigate }: TabProps
               : t("recap.latest", {
                   account: idText(account),
                   queue: queueName(last.match.queueId),
-                  when: since(last.match.gameCreation, Date.now()),
+                  when: since(endedAt(last.match), Date.now()),
                 }),
           )}
-        {!recap && <Info text={t("recap.customAbsent")} />}
       </>
     );
     // ARAM, URF, Arena… : pas d'écran d'après-partie, le détail ordinaire reste.
@@ -401,11 +400,7 @@ export default function Recap({ state, catalog, onSearch, onNavigate }: TabProps
           </ul>
         </section>
       )}
-      {recap.custom ? (
-        <p className="card muted">{t("recap.scoreCustom")}</p>
-      ) : (
-        !recap.remake && <ScoreCard load={score} onRetry={retry} />
-      )}
+      {!recap.custom && !recap.remake && <ScoreCard load={score} onRetry={retry} />}
     </main>
   );
 }

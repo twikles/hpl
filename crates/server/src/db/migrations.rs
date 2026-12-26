@@ -42,6 +42,7 @@ const MIGRATIONS: &[Migration] = &[
     v21_no_remakes,
     v22_early_deaths,
     v23_skill_order_and_player_listing,
+    v24_damage_by_type,
 ];
 
 /// Latest schema version.
@@ -596,6 +597,21 @@ fn v18_studio_sides(conn: &Connection) -> Result<()> {
     Ok(())
 }
 
+/// Damage to champions by type, per patch and champion (`db/damage.rs`). Starts
+/// empty: the games already stored do not tell the types. Only adds a table.
+fn v24_damage_by_type(conn: &Connection) -> Result<()> {
+    conn.execute_batch(
+        "CREATE TABLE IF NOT EXISTS damage_sums(
+           patch TEXT NOT NULL, champion_id INTEGER NOT NULL, games INTEGER NOT NULL,
+           physical INTEGER NOT NULL, magic INTEGER NOT NULL, raw INTEGER NOT NULL,
+           PRIMARY KEY(patch, champion_id)
+         ) WITHOUT ROWID;
+         DELETE FROM schema_compat;
+         INSERT INTO schema_compat VALUES(24, 7);",
+    )?;
+    Ok(())
+}
+
 /// Takes the database back to before version 10 (tests).
 #[cfg(test)]
 pub(super) fn drop_totals(conn: &Connection) {
@@ -991,7 +1007,7 @@ mod tests {
         );
         assert_eq!(n("SELECT COUNT(*) FROM matches WHERE patch IS NOT NULL"), 2);
         assert_eq!(
-            n("SELECT min_version FROM schema_compat WHERE version = 23"),
+            n("SELECT min_version FROM schema_compat WHERE version = 24"),
             7
         );
     }
@@ -1214,6 +1230,7 @@ mod tests {
             .unwrap();
         // The binaries of the previous deliveries know migrations 1 to 10 (the
         // deploy script rolls back to them), 1 to 9 or 1 to 7.
+        run_with(&mut conn, &MIGRATIONS[..23]).unwrap();
         run_with(&mut conn, &MIGRATIONS[..22]).unwrap();
         run_with(&mut conn, &MIGRATIONS[..21]).unwrap();
         run_with(&mut conn, &MIGRATIONS[..19]).unwrap();
@@ -1232,7 +1249,7 @@ mod tests {
                 Ok((r.get(0)?, r.get(1)?))
             })
             .unwrap();
-        assert_eq!(declared, (23, 7));
+        assert_eq!(declared, (24, 7));
         // Anything older is still refused.
         assert!(run_with(&mut conn, &MIGRATIONS[..6]).is_err());
     }

@@ -1,5 +1,6 @@
 import type { SettingsPage } from "../../settings-pages";
-import type { ReactNode } from "react";
+import { useEffect, type ReactNode } from "react";
+import { useToast } from "../../ui/Toasts";
 import { readRankCache, useAccounts, type ActiveAccount } from "../../account";
 import type { Catalog } from "../../generated/Catalog";
 import type { RiotId } from "../../generated/RiotId";
@@ -83,6 +84,11 @@ function Offline({ player, active }: { player: PlayerView; active: ActiveAccount
 
 /** Cœur de l'Accueil : le tableau de bord du compte actif, sinon l'état qui l'empêche. */
 export default function MeSection({ player, active, catalog, meta, onSettings, onNavigate, onSearch, onMatch }: Props) {
+  // En avis, hors de la page : rien ne bouge dans l'écran.
+  const toast = useToast();
+  useEffect(() => {
+    if (player.notice) toast({ kind: "info", text: player.notice });
+  }, [player.notice, toast]);
   const state = (card: ReactNode) => (
     <>
       <h1 className="sr-only">{t("tab.home")}</h1>
@@ -105,11 +111,6 @@ export default function MeSection({ player, active, catalog, meta, onSettings, o
   const source = player.me?.source === "client" ? t("profile.sourceClient") : t("profile.sourceMine");
   return (
     <HistoryProvider puuid={profile.puuid}>
-      {player.notice && (
-        <p className="muted" role="status">
-          {player.notice}
-        </p>
-      )}
       <Dashboard key={profile.puuid} profile={profile} catalog={catalog} source={source} meta={meta} onNavigate={onNavigate} onSearch={onSearch} onMatch={onMatch} />
     </HistoryProvider>
   );

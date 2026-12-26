@@ -258,6 +258,7 @@ mod tests {
                 role: Role::Mid,
                 blue: None,
                 values: values.to_vec(),
+                damage: None,
             }],
         }
     }

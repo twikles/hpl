@@ -76,7 +76,8 @@ body { font-size: 14px; font-feature-settings: "tnum" 0; }
 .scene img { position: absolute; top: 0; right: 0; height: 100%; object-fit: cover; opacity: 0; }
 .scene img.on { opacity: 1; }
 /* Fondu seul : zoomer une image masquée de la taille de la fenêtre saccade. */
-:root[data-motion="full"] .scene img { transition: opacity 0.35s ease-out; }
+/* Voilée, elle s'efface d'un coup : ses dégradés partis, un fondu la montrerait en pleine lumière. */
+:root[data-motion="full"] .scene:not(.veil) img { transition: opacity 0.35s ease-out; }
 .scene::after { content: ""; position: absolute; inset: 0; }
 .scene::after { z-index: 2; }
 .scene.wide img { width: 80%; object-position: 50% 22%; }

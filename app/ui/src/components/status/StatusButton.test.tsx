@@ -70,7 +70,7 @@ describe("StatusButton", () => {
     );
     const state = screen.getByRole("list", { name: "État de HPL" });
     expect(await within(state).findByText("Le serveur HPL répond.")).toBeInTheDocument();
-    expect(state).toHaveTextContent(/Client League non détecté\. Lance League/);
+    expect(state).toHaveTextContent(/Client League non détecté/);
   });
 
   it("checks again every minute, only while the window is shown", async () => {
@@ -90,7 +90,7 @@ describe("StatusButton", () => {
     await open();
     await userEvent.click(screen.getByRole("button", { name: "Signaler un problème" }));
     const form = screen.getByRole("dialog", { name: "Signaler un problème" });
-    expect(within(form).getByText(/sont masqués/)).toBeInTheDocument();
+    expect(within(form).getByText(/Envoyé avec la version et les journaux\. Données sensibles masquées/)).toBeInTheDocument();
     const send = within(form).getByRole("button", { name: "Envoyer" });
     expect(send).toBeDisabled();
     await userEvent.type(within(form).getByRole("textbox"), "L'overlay reste vide");
@@ -122,7 +122,7 @@ describe("StatusButton", () => {
     await open();
     await userEvent.click(screen.getByRole("button", { name: "Signaler un problème" }));
     const form = screen.getByRole("dialog", { name: "Signaler un problème" });
-    const attach = await within(form).findByRole("checkbox", { name: /Joindre le détail du plantage/i });
+    const attach = await within(form).findByRole("checkbox", { name: /Joindre le détail/i });
     expect(attach).toBeChecked();
     expect(bridge.sendReport).not.toHaveBeenCalled();
     // Nothing to type: the crash is enough.

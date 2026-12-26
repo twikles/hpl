@@ -8,7 +8,7 @@ import type { MatchTimeline } from "../../generated/MatchTimeline";
 import type { RankedEntry } from "../../generated/RankedEntry";
 import type { RiotId } from "../../generated/RiotId";
 import { numberFormat, t, type TKey } from "../../i18n";
-import { csPerMin, duration, kdaRatio, queueName, rankLabel, since, thousands, tierKey } from "../../profile-format";
+import { csPerMin, duration, kdaRatio, queueName, rankLabel, since, thousands, tierKey, endedAt } from "../../profile-format";
 import { useBridge } from "../../bridge";
 import { duelRoles } from "./duel";
 import DuelTab from "./DuelTab";
@@ -135,7 +135,7 @@ export default function MatchDetail({ open, catalog, rank, lp, lpApprox = false,
             )}
           </h1>
           <p>
-            {[champOf(p, catalog), queueName(match.queueId), duration(match.durationS), since(match.gameCreation, Date.now())].join(" · ")}
+            {[champOf(p, catalog), queueName(match.queueId), duration(match.durationS), since(endedAt(match), Date.now())].join(" · ")}
             {lp !== null && (
               <strong className={signClass(lp, "lp-up", "lp-down")} {...tip(lpApprox ? t("lp.approx") : undefined)}>
                 {" "}
@@ -193,7 +193,7 @@ export default function MatchDetail({ open, catalog, rank, lp, lpApprox = false,
       <div ref={fade} className="gd-panel" role="tabpanel" id="gd-panel" aria-labelledby={`gd-tab-${view}`}>
         {view === "scoreboard" ? (
           <>
-            <RankNote ranks={ranks} queueId={match.queueId} players={match.participants.length} />
+            <RankNote ranks={ranks} queueId={match.queueId} />
             <Scoreboard open={open} catalog={catalog} rankOf={rankOf} onPlayer={onPlayer} />
             <MetPlayers key={match.matchId} open={open} catalog={catalog} />
           </>

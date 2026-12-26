@@ -88,11 +88,11 @@ describe("pendant la nouvelle demande, pas le « vide » de l'ancienne", () => {
       </BridgeContext.Provider>
     );
     const { rerender } = render(view(103));
-    const pending = /aucun joueur n'a encore/;
+    const pending = /Pas assez de parties/;
     await screen.findByText(pending);
     rerender(view(null));
     expect(screen.queryByText(pending)).not.toBeInTheDocument();
-    expect(screen.queryByText(/collecte en cours/i)).not.toBeInTheDocument();
+    expect(screen.queryByText(/Pas assez de parties/i)).not.toBeInTheDocument();
     expect(screen.getByText(t("common.loading"))).toBeInTheDocument();
   });
 

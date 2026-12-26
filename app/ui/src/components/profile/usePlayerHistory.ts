@@ -40,6 +40,8 @@ export function usePlayerHistory(puuid: string, queue: number | null = null) {
   // Une seule page demandée à la fois, et les réponses d'une lecture abandonnée sont ignorées.
   const run = useRef({ id: 0, busy: false });
 
+  const shown = useRef<string>(undefined);
+
   const fetchPage = useCallback(
     (start: number, count?: number) => {
       const id = run.current.id;
@@ -49,7 +51,7 @@ export function usePlayerHistory(puuid: string, queue: number | null = null) {
         .then((page: HistoryPage) => {
           if (run.current.id !== id) return;
           run.current.busy = false;
-          setState((s) => ({ key: s.key, ...merged(s, page), hasMore: page.hasMore, loading: false, error: "" }));
+          setState((s) => ({ key: s.key, ...merged(s, page), hasMore: start === 0 && s.matches.length > page.matches.length ? s.hasMore : page.hasMore, loading: false, error: "" }));
         })
         .catch((err: unknown) => {
           console.error("get_history", err);
@@ -63,7 +65,10 @@ export function usePlayerHistory(puuid: string, queue: number | null = null) {
 
   useEffect(() => {
     run.current = { id: run.current.id + 1, busy: false };
-    setState(empty(key));
+    // Écran rechargé : la première page se fond dans les parties déjà affichées.
+    const again = shown.current === key;
+    shown.current = key;
+    if (!again) setState(empty(key));
     if (puuid) fetchPage(0);
   }, [puuid, key, fetchPage]);
 

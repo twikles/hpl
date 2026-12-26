@@ -175,7 +175,6 @@ export default function Champions({ catalog, bracket, bracketMax, picks, onPicks
               {t("compare.duel", { a: names[0], b: names[1], role: ROLE_LABEL[roleA!], winRate: pct(duel.winRate), n: count(duel.games) })}
             </span>
             <strong aria-hidden="true">{pct(duel.winRate)}</strong>
-            <span aria-hidden="true">{t("compare.duelShort", { name: names[0], role: ROLE_LABEL[roleA!] })}</span>
             <small aria-hidden="true">{t("champpage.games", { n: count(duel.games) })}</small>
           </p>
         ) : (
@@ -194,17 +193,13 @@ export default function Champions({ catalog, bracket, bracketMax, picks, onPicks
       )}
 
       {!both ? (
-        <EmptyBox
-          actions={
-            !any && (
+        !any && (
+          <EmptyBox>
               <button type="button" className="seg wide" onClick={() => setPicking(0)}>
                 {t("uxmeta.pickChampion")}
               </button>
-            )
-          }
-        >
-          <p role="status">{t("compare.champion.empty")}</p>
-        </EmptyBox>
+          </EmptyBox>
+        )
       ) : list.failed ? (
         <EmptyBox>
           <p role="alert">{t("compare.failed")}</p>

@@ -84,7 +84,7 @@ async function open(bridge: FakeBridge) {
   await openScreen("En cours");
 }
 const builds = () => screen.findByRole("region", { name: "Builds" });
-const [START, CORE] = ["Au départ", "Puis, dans l'ordre"];
+const [START, CORE] = ["Départ", "Ensuite"];
 const group = (name: string) => within(screen.getByRole("region", { name: "Builds" })).getByRole("group", { name });
 const names = (name: string) => within(group(name)).getAllByRole("button").map((b) => b.getAttribute("aria-label"));
 
@@ -97,7 +97,7 @@ describe("En cours : les builds du champion joué", () => {
     const duel = region.querySelector(".lx-hero")!;
     expect(within(region).getByRole("heading", { name: "Ahri" })).toBeInTheDocument();
     expect(duel).toHaveTextContent("Mid");
-    expect(duel).toHaveTextContent("contre");
+    expect(duel).toHaveTextContent("vs");
     expect(duel).toHaveTextContent(catalog.championNames[FOE]!);
     expect(duel).toHaveTextContent(/52,8\s%/);
     expect(duel).toHaveTextContent("390 parties");
@@ -161,7 +161,6 @@ describe("En cours : les builds du champion joué", () => {
     expect(region.querySelector(".bp-levels")).toHaveAccessibleName(new RegExp(path.join(" ")));
     const order = within(region).getByRole("list", { name: "Ordre à monter" });
     expect(within(order).getAllByRole("listitem").map((l) => l.querySelector("kbd")!.textContent)).toEqual(sampleStats().skillMaxOrder);
-    expect(within(order).getAllByRole("listitem").map((l) => l.querySelector("small")!.textContent)).toEqual(["en premier", "ensuite", "en dernier"]);
   });
 
   it("chemin de compétences absent : l'ordre à monter, sans niveaux inventés", async () => {
@@ -236,7 +235,6 @@ describe("En cours : les builds du champion joué", () => {
     await open(bridge);
     const region = await builds();
     expect(region.querySelector(".lx-foe")).toBeNull();
-    expect(screen.getByRole("status")).toHaveTextContent("Les autres joueurs s'affichent ici dès que la partie est visible.");
     // La grande image du champion, comme en Sélection.
     await vi.waitFor(() => expect(document.querySelector(".scene.wide img")).toHaveAttribute("src", expect.stringContaining("/centered/Ahri_0.jpg")));
     expect(screen.queryByRole("region", { name: "Ton équipe" })).not.toBeInTheDocument();
@@ -256,8 +254,8 @@ describe("En cours : les builds du champion joué", () => {
   it("les pourcentages disent ce qu'ils mesurent", async () => {
     await open(mk());
     const region = await builds();
-    expect(screen.getAllByRole("tab")[0]).toHaveTextContent(/56,0\s% de victoires/);
-    expect(region.querySelector(".lx-foe")).toHaveTextContent(/Ahri gagne 52,8\s% de ces duels/);
+    expect(screen.getAllByRole("tab")[0]).toHaveTextContent(/56,0\s%/);
+    expect(region.querySelector(".lx-foe")).toHaveTextContent(/52,8\s%/);
   });
 
 });

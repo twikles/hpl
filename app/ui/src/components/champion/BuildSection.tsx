@@ -133,7 +133,7 @@ export default function BuildSection({ stats, catalog, onImport, kit = [], slots
           <div className="fx-path">
             <Items ids={stats.coreItems.value} catalog={catalog} arrows />
             {OPTIONS.map(([label, most], i) => {
-              const rows = (slots[3 + i] ?? []).slice(0, most);
+              const rows = (slots[3 + i] ?? []).filter((r) => !stats.coreItems.value.includes(r.value)).slice(0, most);
               if (rows.length === 0) return null;
               return (
                 <Fragment key={label}>

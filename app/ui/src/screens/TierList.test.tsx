@@ -1,4 +1,4 @@
-import { render, screen, within } from "@testing-library/react";
+import { render, screen, within, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 import App from "../App";
@@ -58,7 +58,7 @@ describe("Tier list", () => {
     expect(names(screen.getByRole("table")).length).toBeGreaterThan(0);
     await userEvent.clear(screen.getByPlaceholderText("Rechercher un champion"));
     await userEvent.type(screen.getByPlaceholderText("Rechercher un champion"), "zzzz");
-    expect(screen.getByText("Aucun champion ne correspond à ces filtres.")).toBeInTheDocument();
+    expect(screen.getByText("Aucun champion.")).toBeInTheDocument();
   });
 
   it("trie par colonne, puis inverse au second clic", async () => {
@@ -82,7 +82,7 @@ describe("Tier list", () => {
       }),
     );
     choose(screen.getByLabelText("Tranche"), "GOLD");
-    await screen.findByText(/Pas de patch précédent/);
+    await waitFor(() => expect(document.querySelector(".tl-delta")).toBeNull());
     expect(document.querySelector(".tl-delta")).toBeNull();
   });
 
@@ -145,7 +145,7 @@ describe("Tier list", () => {
   it("onglet Duo sur un serveur sans la route : message", async () => {
     await open(mk());
     await userEvent.click(screen.getByRole("tab", { name: "Duo" }));
-    expect(await screen.findByText(/Pas encore de paires/)).toBeInTheDocument();
+    expect(await screen.findByText(/Pas assez de parties/)).toBeInTheDocument();
   });
 
   it("écart nul : rien d'affiché (ni hausse ni baisse)", async () => {
@@ -180,7 +180,7 @@ describe("Tier list", () => {
       </BridgeContext.Provider>,
     );
     await userEvent.click(await screen.findByRole("button", { name: /Tier list/ }));
-    expect(await screen.findByText(/Pas encore assez de parties/)).toBeInTheDocument();
+    expect(await screen.findByText(/Pas assez de parties/)).toBeInTheDocument();
   });
 
   it("serveur injoignable : alerte et nouvel essai", async () => {
@@ -263,10 +263,10 @@ describe("tier list : aucun « ? », l'explication est sur le libellé", () => {
     expect(main.querySelector(".tl-help")).toBeNull();
     expect(main.textContent).not.toContain("?");
     const tier = within(table).getByRole("button", { name: /^Tier/ });
-    expect(tier.getAttribute("data-tip")).toMatch(/note HPL/);
+    expect(tier.getAttribute("data-tip")).toMatch(/Winrate et popularité, comparés au même rôle/);
     expect(tier).toHaveAttribute("aria-description", tier.getAttribute("data-tip")!);
     const off = screen.getByRole("switch", { name: "Hors-méta" });
-    expect(off.closest("label")!.getAttribute("data-tip")).toMatch(/Hors-méta ajoute/);
+    expect(off.closest("label")!.getAttribute("data-tip")).toMatch(/Champions trop peu joués pour être classés/);
     expect(off).toHaveAttribute("aria-description", off.closest("label")!.getAttribute("data-tip")!);
   });
 });
@@ -281,7 +281,7 @@ describe("note sous le tableau", () => {
       </BridgeContext.Provider>,
     );
     const foot = await screen.findByText(/parties analysées/);
-    expect(foot.textContent).toMatch(/dans la tranche or\+\. Pas de patch précédent/);
+    expect(foot.textContent).toMatch(/dans la tranche or\+\./);
   });
 
   it("nomme la tranche et termine sa phrase avant la suivante", async () => {

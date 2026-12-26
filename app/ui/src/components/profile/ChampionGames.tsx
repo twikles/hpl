@@ -1,6 +1,6 @@
 import type { MatchSummary } from "../../generated/MatchSummary";
 import { t, plural } from "../../i18n";
-import { duration, since } from "../../profile-format";
+import { duration, since, endedAt } from "../../profile-format";
 
 /** Les parties chargées d'un champion, sous sa ligne ; leur nombre est écrit. */
 export default function ChampionGames({ name, games, puuid, onOpen }: { name: string; games: readonly MatchSummary[]; puuid: string; onOpen?(m: MatchSummary): void }) {
@@ -20,7 +20,7 @@ export default function ChampionGames({ name, games, puuid, onOpen }: { name: st
                 </span>
                 <span className="mono">{t("profile.champs.gameCs", { n: p.cs })}</span>
                 <span className="mono">{duration(m.durationS)}</span>
-                <span className="muted">{since(m.gameCreation, Date.now())}</span>
+                <span className="muted">{since(endedAt(m), Date.now())}</span>
               </button>
             </li>
           );

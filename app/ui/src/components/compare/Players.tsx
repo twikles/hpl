@@ -224,9 +224,6 @@ function Result({ a, b, catalog }: { a: PlayerProfile; b: PlayerProfile; catalog
         </div>
       </div>
       {(!loading || shared.matches.length > 0) && !failed && <Shared shared={shared} names={names} catalog={catalog} />}
-      <p className="muted">
-        {t("compare.together.window", { a: count(histA.matches.length), nameA: a.gameName, b: count(histB.matches.length), nameB: b.gameName })}
-      </p>
       {more.length > 0 && (
         <button type="button" className="seg wide cmp-more" disabled={loading} onClick={() => more.forEach((h) => h.loadMore())}>
           {t("compare.together.more")}
@@ -291,7 +288,6 @@ function Shared({ shared, names, catalog }: { shared: Together; names: [string, 
               </li>
             ))}
           </ul>
-          {matches.length > SHOWN_MAX && <p className="muted">{t("compare.together.shown", { n: SHOWN_MAX, total: count(matches.length) })}</p>}
         </>
       )}
     </section>
@@ -333,12 +329,8 @@ export default function Players({ catalog, me, pair, onPair }: Props) {
   return (
     <>
       <Form me={me} pair={pair} onPair={onPair} />
-      {pair ? (
+      {pair && (
         <Loading key={pair.map(label).join("/").toLowerCase()} pair={pair} catalog={catalog} />
-      ) : (
-        <EmptyBox>
-          <p role="status">{t("compare.player.empty")}</p>
-        </EmptyBox>
       )}
     </>
   );

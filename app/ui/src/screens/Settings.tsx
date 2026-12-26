@@ -506,7 +506,6 @@ export default function Settings({ state, catalog = null, settingsTarget = null,
             }}
           />
         ),
-        keep: true,
       },
       { ...notice("notifyReadyCheck", "notify-ready", t("settings.notifyReady"), t("settings.notifyReadyHelp")), off: !saved.notifications, advanced: true },
       { ...notice("notifyImportDone", "notify-import", t("settings.notifyImportDone"), t("settings.notifyImportDoneHelp")), off: !saved.notifications, advanced: true },

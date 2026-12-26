@@ -41,7 +41,8 @@ describe("« Recharger l'écran » sur mon profil", () => {
     const bridge = await open();
     bridge.refreshProfile.mockRejectedValue("too_soon");
     await reload();
-    expect(await screen.findByText(/moins d'une minute/)).toBeInTheDocument();
+    // En avis, hors de la page : rien ne bouge dans l'écran.
+    expect((await screen.findByText(/Déjà à jour/)).closest(".ui-toasts")).not.toBeNull();
     expect(screen.queryByRole("alert")).not.toBeInTheDocument();
     expect(screen.getAllByText("Lavande").length).toBeGreaterThan(0);
   });

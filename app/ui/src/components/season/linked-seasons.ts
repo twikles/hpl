@@ -1,14 +1,14 @@
 // Saison des comptes liés autres que l'actif (lui passe par `useSeasonStats`).
 import { useEffect } from "react";
-import type { Bridge } from "../../bridge";
+import { rootOf, type Bridge } from "../../bridge";
 import type { LinkedAccount } from "../../generated/LinkedAccount";
 
 /** Comptes déjà demandés, par pont : revenir au tableau de bord ne redemande rien. */
 const asked = new WeakMap<Bridge, Set<string>>();
 
 function askedBy(bridge: Bridge): Set<string> {
-  const known = asked.get(bridge) ?? new Set<string>();
-  asked.set(bridge, known);
+  const known = asked.get(rootOf(bridge)) ?? new Set<string>();
+  asked.set(rootOf(bridge), known);
   return known;
 }
 

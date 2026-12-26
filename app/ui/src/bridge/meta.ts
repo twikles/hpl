@@ -13,6 +13,7 @@ import type { Ability } from "../generated/Ability";
 import type { ChampionDetails } from "../generated/ChampionDetails";
 import type { ChampionSouls } from "../generated/ChampionSouls";
 import type { ChampionSynergies } from "../generated/ChampionSynergies";
+import type { DamageMixes } from "../generated/DamageMixes";
 import type { DuoResponse } from "../generated/DuoResponse";
 import type { PatchChanges } from "../generated/PatchChanges";
 import type { LadderResponse } from "../generated/LadderResponse";
@@ -67,6 +68,8 @@ export interface MetaBridge {
   /** Passif et sorts (Data Dragon) ; liste vide tant qu'il n'est pas chargé. */
   getChampionKit(championId: number): Promise<Ability[]>;
   getLeaderboard(queue: string | null, role: string | null, region: string | null, pro?: boolean): Promise<LadderResponse>;
+  /** Dégâts moyens des champions, par type ; `not_found` sur un ancien serveur. */
+  getDamageMix(): Promise<DamageMixes>;
   /** Rotation gratuite de la semaine (`GET /v1/rotation`). Rejette avec un `ProfileErrorKind` (`not_found` : serveur trop ancien). */
   getRotation(): Promise<ChampionRotation>;
   /** Demande l'import de la saison d'un joueur (`POST /v1/season/{puuid}/import`). */
@@ -111,6 +114,7 @@ export const metaBridge: MetaBridge = {
   getDuoPairs: (first, second, pairs, tier, max) => invoke<DuoResponse>("get_duo_pairs", { first, second, pairs, tier, max }),
   getChampionKit: (championId) => invoke<Ability[]>("get_champion_kit", { championId }),
   getLeaderboard: (queue, role, region, pro = false) => invoke<LadderResponse>("get_leaderboard", { queue, role, region, pro }),
+  getDamageMix: () => invoke<DamageMixes>("get_damage_mix"),
   getRotation: () => invoke<ChampionRotation>("get_rotation"),
   requestSeasonImport: (puuid) => invoke<SeasonImport>("request_season_import", { puuid }),
   cancelSeasonImport: (puuid) => invoke<SeasonImport>("cancel_season_import", { puuid }),

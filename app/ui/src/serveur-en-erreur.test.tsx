@@ -25,12 +25,12 @@ const build = () => screen.getByRole("region", { name: "Build du patch" });
 
 describe("fiche champion, serveur en erreur", () => {
   it.each([
-    ["server", "Le serveur n'a pas pu répondre"],
+    ["server", "Erreur du serveur"],
     ["unauthorized", "Clé d'accès refusée"],
   ])("%s : la panne est dite, pas « pas encore de build », et se retente", async (err, text) => {
     const bridge = await openAhri(err);
-    expect(screen.queryByText(/Pas encore de build/)).not.toBeInTheDocument();
-    expect(screen.queryByText(/Pas encore assez de parties pour comparer/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/Pas assez de parties/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/Pas assez de parties/)).not.toBeInTheDocument();
     expect(within(build()).getByRole("alert")).toHaveTextContent(text);
     bridge.getChampionStats.mockResolvedValue({ ...sampleStats(), championId: 103 });
     await userEvent.click(within(build()).getByRole("button", { name: "Réessayer" }));
@@ -40,7 +40,7 @@ describe("fiche champion, serveur en erreur", () => {
 
   it("sans donnée, le message d'absence reste", async () => {
     await openAhri("not_found");
-    expect(screen.getByText(/Pas encore de build/)).toBeInTheDocument();
+    expect(screen.getAllByText(/Pas assez de parties/).length).toBeGreaterThan(0);
     expect(within(build()).queryByRole("alert")).not.toBeInTheDocument();
   });
 });

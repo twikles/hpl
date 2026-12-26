@@ -312,6 +312,26 @@ pub struct RankAverages {
     pub vision_per_min: f64,
 }
 
+/// Dégâts moyens d'un champion aux champions, par partie et par type.
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Eq, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export, export_to = "../../../app/ui/src/generated/")]
+pub struct DamageMix {
+    pub champion_id: u32,
+    pub physical: u32,
+    pub magic: u32,
+    /// Dégâts bruts.
+    pub raw: u32,
+}
+
+/// Réponse de `GET /v1/damage-mix`. Un champion trop peu joué n'y est pas.
+#[derive(Serialize, Deserialize, Clone, Debug, Default, PartialEq, Eq, TS)]
+#[serde(rename_all = "camelCase", default)]
+#[ts(export, export_to = "../../../app/ui/src/generated/")]
+pub struct DamageMixes {
+    pub champions: Vec<DamageMix>,
+}
+
 /// Un champion proposé au bannissement.
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
 #[serde(rename_all = "camelCase")]

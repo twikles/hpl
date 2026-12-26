@@ -43,7 +43,7 @@ describe("Comparateur de champions", () => {
     const bridge = await open();
     await pick("A", "Ahri");
     expect(bridge.getChampionAverages).not.toHaveBeenCalled();
-    expect(screen.getByText("Choisis deux champions pour les comparer.")).toBeInTheDocument();
+    expect(screen.queryByRole("table")).not.toBeInTheDocument();
   });
 
   it("Entrée choisit le premier champion et ferme la liste, sans la rouvrir", async () => {
@@ -103,7 +103,7 @@ const players = () => userEvent.click(screen.getByRole("button", { name: "Joueur
 
 async function compare(other: string) {
   await players();
-  const b = screen.getByRole("combobox", { name: "Joueur B (Nom#TAG)" });
+  const b = screen.getByRole("combobox", { name: "Joueur B" });
   await userEvent.type(b, other);
   await userEvent.click(screen.getByRole("button", { name: "Comparer" }));
 }
@@ -143,7 +143,7 @@ describe("Comparateur de joueurs", () => {
   it("charge les parties plus anciennes des deux joueurs, à la demande seulement", async () => {
     const bridge = await open();
     await compare("Mira#EUW");
-    const more = await screen.findByRole("button", { name: "Charger des parties plus anciennes" });
+    const more = await screen.findByRole("button", { name: "Charger plus" });
     // L'Accueil, ouvert avant, a pu charger ses propres pages.
     bridge.getHistory.mockClear();
     await userEvent.click(more);
@@ -156,14 +156,14 @@ describe("Comparateur de joueurs", () => {
   it("dit quand aucune partie commune n'est dans les parties chargées", async () => {
     await open();
     await compare("Mira#EUW");
-    expect(await screen.findByText("Aucune partie jouée ensemble parmi les parties chargées.")).toBeInTheDocument();
+    expect(await screen.findByText("Aucune partie ensemble.")).toBeInTheDocument();
   });
 
   it("refuse un Riot ID mal écrit et le même joueur deux fois", async () => {
     const bridge = await open();
     await compare("Mira");
     expect(screen.getByRole("alert")).toHaveTextContent("Écris les deux Riot ID au format Nom#TAG.");
-    await userEvent.clear(screen.getByRole("combobox", { name: "Joueur B (Nom#TAG)" }));
+    await userEvent.clear(screen.getByRole("combobox", { name: "Joueur B" }));
     await compare("lavande#euw");
     expect(screen.getByRole("alert")).toHaveTextContent("Choisis deux joueurs différents.");
     expect(bridge.getProfile.mock.calls.filter(([n]) => n.toLowerCase() === "mira")).toEqual([]);
@@ -175,6 +175,6 @@ describe("Comparateur de joueurs", () => {
     await open(bridge);
     await compare("Fantome#EUW");
     expect(await screen.findByRole("alert")).toHaveTextContent("Fantome#EUW");
-    expect(screen.getByRole("combobox", { name: "Joueur B (Nom#TAG)" })).toBeInTheDocument();
+    expect(screen.getByRole("combobox", { name: "Joueur B" })).toBeInTheDocument();
   });
 });

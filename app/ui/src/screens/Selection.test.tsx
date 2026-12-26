@@ -65,15 +65,15 @@ describe("Sélection", () => {
 
   it("shows no-data message and disables import", () => {
     renderApp(sampleState({ stats: null, statsError: "no_data" }));
-    expect(screen.getByText("Pas assez de parties sur ce patch pour ce champion à ce rôle.")).toBeInTheDocument();
+    expect(screen.getByText("Pas assez de parties.")).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Importer runes, sorts et objets" })).not.toBeInTheDocument();
     expect(screen.getByRole("heading", { name: "Ahri" })).toBeInTheDocument();
   });
 
   it.each([
-    ["unreachable", "Serveur de stats injoignable. Vérifie l'adresse dans Réglages."],
+    ["unreachable", "Serveur injoignable. Vérifie l'adresse dans Réglages."],
     ["unauthorized", "Clé d'accès refusée par le serveur."],
-    ["server", "Le serveur de stats a rencontré une erreur."],
+    ["server", "Erreur du serveur."],
   ] as const)("shows the %s error", (kind, text) => {
     renderApp(sampleState({ stats: null, statsError: kind }));
     expect(screen.getByText(text)).toBeInTheDocument();
@@ -127,7 +127,7 @@ describe("Sélection", () => {
     const s = sampleState();
     s.stats = { ...s.stats!, fromPreviousPatch: true, lowData: true };
     renderApp(s);
-    expect(screen.getByText(/^Stats du patch précédent/)).toBeInTheDocument();
+    expect(screen.getByText(/Patch précédent/)).toBeInTheDocument();
     expect(screen.getByText("Peu de données")).toBeInTheDocument();
   });
 
@@ -199,7 +199,7 @@ describe("Sélection : équipes et estimation", () => {
   it("compte à rebours jusqu'au lancement", async () => {
     renderDraft(inDraft({ draft: sampleDraft({ endsAtMs: Date.now() + 30_000 }) }));
     const timer = await screen.findByRole("timer");
-    expect(timer).toHaveTextContent("La partie commence dans");
+    expect(timer).toHaveTextContent("Début dans");
     expect(timer).toHaveTextContent(/0:(29|30)/);
   });
 
@@ -290,13 +290,13 @@ describe("Sélection : équipes et estimation", () => {
     expect(screen.queryByRole("table", { name: "Les deux équipes" })).toBeNull();
     cleanup();
     renderDraft(inDraft({ selection: null, stats: null, labels: null, draft: sampleDraft({ phase: "BAN_PICK" }) }), (b) => b.getTierlist.mockRejectedValue("unreachable"));
-    expect(await screen.findByText("Stats des équipes indisponibles pour le moment.")).toBeInTheDocument();
+    expect(await screen.findByText("Stats indisponibles.")).toBeInTheDocument();
   });
 
   it("équipes visibles avant d'avoir un champion", async () => {
     renderDraft(inDraft({ selection: null, stats: null, labels: null }));
     expect(await screen.findByRole("list", { name: "Ton équipe" })).toBeInTheDocument();
-    expect(screen.getByText("Choisis un champion pour voir les runes et le build.")).toBeInTheDocument();
+    expect(screen.getByText("Choisis un champion.")).toBeInTheDocument();
   });
 });
 
@@ -389,8 +389,8 @@ describe("Sélection : places réservées et serveur absent", () => {
   it("sans données, les équipes restent et l'erreur prend la place du build", async () => {
     renderDraft(inDraft({ stats: null, statsError: "unreachable" }), (b) => b.getTierlist.mockResolvedValue(sampleTierlist({ entries: [] })));
     expect((await screen.findByRole("list", { name: "Ton équipe" })).closest("section")).toHaveTextContent("Il faut 3 champions choisis par équipe pour comparer");
-    expect(within(screen.getByRole("tabpanel", { name: "L'essentiel" })).getByRole("alert")).toHaveTextContent("Serveur de stats injoignable");
-    expect(screen.getByText("Import indisponible sans stats")).toBeInTheDocument();
+    expect(within(screen.getByRole("tabpanel", { name: "L'essentiel" })).getByRole("alert")).toHaveTextContent("Serveur injoignable");
+    expect(screen.getByText("Import indisponible")).toBeInTheDocument();
   });
 
   it("le dernier build connu est signalé", async () => {
@@ -404,7 +404,7 @@ describe("Sélection : places réservées et serveur absent", () => {
     renderDraft(inDraft({ statsCached: true, loading: true, lastImport: null }));
     await screen.findByRole("img", { name: "Dernier build connu" });
     expect(screen.getByRole("button", { name: "Importer runes, sorts et objets" })).toBeDisabled();
-    expect(screen.queryByText("Import indisponible sans stats")).toBeNull();
+    expect(screen.queryByText("Import indisponible")).toBeNull();
   });
 });
 
@@ -456,12 +456,12 @@ describe("Sélection : mise en page du repère", () => {
     renderDraft(inDraft({ selection: null, stats: null, labels: null }));
     expect(await screen.findByRole("list", { name: "Ton équipe" })).toBeInTheDocument();
     expect(screen.getByRole("list", { name: "Équipe adverse" })).toBeInTheDocument();
-    expect(screen.getByText("Choisis un champion pour voir les runes et le build.")).toBeInTheDocument();
+    expect(screen.getByText("Choisis un champion.")).toBeInTheDocument();
   });
 
   it("en sélection sans équipes lues : le dit", async () => {
     renderApp(sampleState({ lcu: "champ_select", selection: null, stats: null, labels: null }));
-    expect(await screen.findByText("Sélection en cours : lecture des équipes…")).toBeInTheDocument();
+    expect(await screen.findByText("Lecture des équipes…")).toBeInTheDocument();
   });
 
   it("le radar garde sa grille sans données", () => {

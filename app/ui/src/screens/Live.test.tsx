@@ -32,7 +32,7 @@ describe("Partie en cours", () => {
     const blue = await screen.findByRole("region", { name: "Ton équipe" });
     expect(bridge.getLiveGame).toHaveBeenCalledWith("puuid-me");
     expect(within(within(blue).getByRole("list", { name: "Ton équipe" })).getAllByRole("listitem")).toHaveLength(5);
-    for (const side of [blue, screen.getByRole("region", { name: "Équipe adverse" })]) expect(side).not.toHaveTextContent(/Émeraude|maîtrise|Non classé/);
+    for (const side of [blue, screen.getByRole("region", { name: "Équipe adverse" })]) expect(side).not.toHaveTextContent(/Aucun champion/);
     expect(within(blue).getByText("Aatrox banni")).toBeInTheDocument();
     const red = screen.getByRole("region", { name: "Équipe adverse" });
     expect(within(red).getByText("Lee Sin banni")).toBeInTheDocument();
@@ -52,7 +52,7 @@ describe("Partie en cours", () => {
     const bridge = mk();
     bridge.getLiveGame.mockRejectedValue("not_found");
     await open(bridge);
-    expect(await screen.findByText(/n'est pas en partie/)).toBeInTheDocument();
+    expect(await screen.findByText(/Pas en partie/)).toBeInTheDocument();
     expect(screen.queryByRole("alert")).not.toBeInTheDocument();
   });
 
@@ -149,13 +149,13 @@ describe("Partie en cours", () => {
     await screen.findByRole("region", { name: "Ton équipe" });
     bridge.getLiveGame.mockRejectedValue("unreachable");
     await act(async () => void vi.advanceTimersByTime(REFRESH_MS));
-    expect(await screen.findByText(/Actualisation impossible/)).toBeInTheDocument();
+    expect(await screen.findByText(/Non actualisé/)).toBeInTheDocument();
     expect(screen.getByRole("region", { name: "Ton équipe" })).toBeInTheDocument();
     expect(screen.queryByRole("alert")).not.toBeInTheDocument();
     // Une réussite efface la mention.
     bridge.getLiveGame.mockResolvedValue(sampleLiveGame());
     await act(async () => void vi.advanceTimersByTime(REFRESH_MS));
-    await vi.waitFor(() => expect(screen.queryByText(/Actualisation impossible/)).not.toBeInTheDocument());
+    await vi.waitFor(() => expect(screen.queryByText(/Non actualisé/)).not.toBeInTheDocument());
   });
 
   it("partie terminée pendant l'actualisation automatique : retour au message calme", async () => {
@@ -165,6 +165,6 @@ describe("Partie en cours", () => {
     await screen.findByRole("region", { name: "Ton équipe" });
     bridge.getLiveGame.mockRejectedValue("not_found");
     await act(async () => void vi.advanceTimersByTime(REFRESH_MS));
-    expect(await screen.findByText(/n'est pas en partie/)).toBeInTheDocument();
+    expect(await screen.findByText(/Pas en partie/)).toBeInTheDocument();
   });
 });

@@ -14,7 +14,7 @@ export type ResultFilter = "all" | "win" | "loss";
 
 export interface Filters {
   queue: QueueKey;
-  /** Nom du champion, `""` = tous. Ne survit pas à un changement de file ni de compte. */
+  /** Identifiant du champion, `""` = tous. Ne survit pas à un changement de file ni de compte. */
   champion: string;
   result: ResultFilter;
 }

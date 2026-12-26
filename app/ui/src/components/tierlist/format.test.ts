@@ -38,6 +38,23 @@ describe("% de voie", () => {
 });
 
 describe("tri", () => {
+  it("toutes voies : le tier d'abord, le score ensuite (il ne se compare que dans une voie)", () => {
+    const rows = buildRows({
+      entries: [
+        tierEntry(1, "jungle", { score: 0.9, grade: "S" }),
+        tierEntry(2, "top", { score: 0.7, grade: "S+" }),
+        tierEntry(3, "mid", { score: 0.8, grade: "S+" }),
+        tierEntry(4, "mid", { score: 0.95, grade: "B" }),
+      ],
+      role: null,
+      query: "",
+      nameOf,
+    });
+    expect(rows.map((r) => r.entry.championId)).toEqual([3, 2, 1, 4]);
+    expect(sortRows(rows, "grade", "desc").map((r) => r.entry.championId)).toEqual([3, 2, 1, 4]);
+    expect(sortRows(rows, "grade", "asc").map((r) => r.entry.championId)).toEqual([4, 1, 2, 3]);
+  });
+
   it("égalité : ordre du rang conservé dans les deux sens", () => {
     const rows = buildRows({
       entries: [

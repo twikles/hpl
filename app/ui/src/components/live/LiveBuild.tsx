@@ -30,7 +30,7 @@ interface Props {
   catalog: Catalog | null;
   tier: Bracket | null;
   max: Tier | null;
-  /** Une ligne sous le nom : partie pas encore visible, actualisation ratée. */
+  /** Une ligne sous le nom : actualisation ratée. */
   note?: ReactNode;
 }
 
@@ -148,7 +148,6 @@ export default function LiveBuild({ championId, role, opponentId, catalog, tier,
     // Sans chemin connu, aucun niveau : compléter à partir de rien l'inventerait.
     const path = own.skillPath.value.length > 0 ? completeSkillPath(own.skillPath.value, own.skillMaxOrder) : [];
     const starts = [...new Set(own.startItems.value)].map((id) => ({ id, n: own.startItems.value.filter((x) => x === id).length }));
-    const orders = ["lx.maxFirst", "lx.maxSecond", "lx.maxLast"] as const;
     const group = (name: string, items: ReactNode, cls?: string) => (
       <div role="group" aria-label={name} className={cls}>
         <h3>{name}</h3>
@@ -169,7 +168,7 @@ export default function LiveBuild({ championId, role, opponentId, catalog, tier,
                 <strong>{i === 0 ? t("lx.first") : variants.length === 2 ? t("lx.second") : t(i === 1 ? "lx.rank2" : "lx.rank3")}</strong>
                 <small>
                   <span>{label(v)}</span>
-                  <b>{` · ${t("lx.wins", { rate: pct(v.winRate) })}`}</b>
+                  <b>{` · ${pct(v.winRate)}`}</b>
                 </small>
                 {mark(i)}
               </button>
@@ -226,10 +225,10 @@ export default function LiveBuild({ championId, role, opponentId, catalog, tier,
           </section>
           <section className="lx-skills">
             <h2>
-              {t("lx.level")} <small>{t("lx.ult")}</small>
+              {t("lx.level")}
             </h2>
             <ol className="lx-order" aria-label={t("champpage.order")}>
-              {own.skillMaxOrder.map((key, i) => {
+              {own.skillMaxOrder.map((key) => {
                 const ability = shown.kit.find((a) => a.key === key);
                 return (
                   <li key={key}>
@@ -239,7 +238,6 @@ export default function LiveBuild({ championId, role, opponentId, catalog, tier,
                     </span>
                     <span>
                       <strong>{ability?.name ?? key}</strong>
-                      <small>{t(orders[i] ?? "lx.maxLast")}</small>
                     </span>
                   </li>
                 );
@@ -275,7 +273,7 @@ export default function LiveBuild({ championId, role, opponentId, catalog, tier,
             {t("lx.against")} {icon(foe)} <strong>{championName(catalog, foe, "")}</strong>
             {shown?.duel && (
               <span>
-                {t("lx.duel", { name, rate: pct(shown.duel.winRate) })} <small>{t("champpage.games", { n: count(shown.duel.games) })}</small>
+                {pct(shown.duel.winRate)} <small>{t("champpage.games", { n: count(shown.duel.games) })}</small>
               </span>
             )}
           </p>

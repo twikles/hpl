@@ -67,7 +67,6 @@ describe("« Ton choix » : ton bilan récent", () => {
   it("écrit victoires et défaites sur la période lue, sans pourcentage", async () => {
     const cards = await mine();
     const group = await within(cards).findByRole("list", { name: "Tes champions" });
-    expect(within(cards).getByText("tes 9 dernières parties")).toBeInTheDocument();
     const [card, ...others] = within(group).getAllByRole("button");
     expect(others).toHaveLength(0);
     expect(card).toHaveTextContent(/Zed.*2 V · 1 D/);
@@ -142,7 +141,7 @@ describe("sans build", () => {
 
   it("pas de chiffres vides dans la colonne", async () => {
     show(sampleState({ draft: sampleDraft(), stats: null, statsError: "no_data" }));
-    await screen.findByText("Pas de build pour ce rôle");
+    await screen.findByText("Pas de build");
     expect(document.querySelector(".sx-figures")).toBeNull();
   });
 });

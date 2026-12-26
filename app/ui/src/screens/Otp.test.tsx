@@ -7,7 +7,7 @@ import { sampleCatalog, sampleChampionPlayers, sampleState } from "../fixtures";
 import { fakeBridge, type FakeBridge, openScreen, withTierTable } from "../testing";
 
 const names = sampleCatalog().championNames;
-const SAID = /D'après les parties collectées par HPL, triés par rang officiel/;
+const SAID = /Parties collectées, triées par rang/;
 const idle = () => fakeBridge(sampleState({ lcu: "connected", phase: "idle", selection: null, stats: null }));
 const mk = () => {
   const bridge = idle();
@@ -58,7 +58,7 @@ describe("Classements : onglet OTP", () => {
   it("nom inconnu : un libellé, ni identifiant ni lien", async () => {
     await otpTab(mk());
     const second = lines(await screen.findByRole("table", { name: "OTP" }))[1]!;
-    expect(second).toHaveTextContent("Nom pas encore connu");
+    expect(second).toHaveTextContent("Inconnu");
     expect(within(second).queryByRole("button", { name: /Ouvrir le profil/ })).not.toBeInTheDocument();
     expect(document.body).not.toHaveTextContent("puuid");
   });
@@ -69,23 +69,16 @@ describe("Classements : onglet OTP", () => {
     await screen.findByRole("table", { name: "OTP" });
     const search = screen.getByRole("searchbox", { name: "Rechercher un champion" });
     await userEvent.type(search, "zzz");
-    expect(screen.getByText("Aucun joueur de ce champion dans la liste.")).toBeInTheDocument();
+    expect(screen.getByText("Aucun joueur.")).toBeInTheDocument();
     await userEvent.clear(search);
     expect(lines(screen.getByRole("table", { name: "OTP" }))).toHaveLength(2);
-  });
-
-  it("liste coupée : le dit", async () => {
-    const bridge = idle();
-    bridge.getOtps.mockResolvedValue(sampleChampionPlayers({ championId: null, total: 340 }));
-    await otpTab(bridge);
-    expect(await screen.findByText("Les 2 premiers au classement, sur 340 joueurs.")).toBeInTheDocument();
   });
 
   it("liste vide : collecte en cours", async () => {
     const bridge = idle();
     bridge.getOtps.mockResolvedValue(sampleChampionPlayers({ championId: null, total: 0, players: [] }));
     await otpTab(bridge);
-    expect(await screen.findByText(/Collecte en cours : aucun joueur n'a encore 10 parties/)).toBeInTheDocument();
+    expect(await screen.findByText(/Pas assez de parties/)).toBeInTheDocument();
     expect(screen.queryByRole("table")).not.toBeInTheDocument();
   });
 
@@ -94,7 +87,7 @@ describe("Classements : onglet OTP", () => {
     bridge.getOtps.mockRejectedValueOnce("unreachable");
     await otpTab(bridge);
     await userEvent.click(await screen.findByRole("button", { name: "Réessayer" }));
-    expect(await screen.findByText(/Ce serveur ne propose pas encore cette liste/)).toBeInTheDocument();
+    expect(await screen.findByText(/Serveur à mettre à jour/)).toBeInTheDocument();
   });
 
   it("Solo/duo ne change pas et ne montre rien d'OTP", async () => {
@@ -131,12 +124,12 @@ describe("Page champion : meilleurs joueurs", () => {
     const bridge = idle();
     bridge.getChampionPlayers.mockResolvedValue(sampleChampionPlayers({ total: 0, players: [] }));
     const box = await championPage(bridge);
-    expect(await within(box).findByText(/Collecte en cours : aucun joueur n'a encore 10 parties sur ce champion/)).toBeInTheDocument();
+    expect(await within(box).findByText(/Pas assez de parties/)).toBeInTheDocument();
   });
 
   it("serveur ancien", async () => {
     const box = await championPage(idle());
-    expect(await within(box).findByText(/Ce serveur ne propose pas encore cette liste/)).toBeInTheDocument();
+    expect(await within(box).findByText(/Serveur à mettre à jour/)).toBeInTheDocument();
   });
 
   it("le lien ouvre l'onglet OTP sur ce champion seul", async () => {
@@ -165,7 +158,7 @@ describe("Page champion : meilleurs joueurs", () => {
     const box = await championPage(bridge);
     bridge.getChampionPlayers.mockResolvedValue(sampleChampionPlayers({ total: 0, players: [] }));
     await userEvent.click(await within(box).findByRole("button", { name: "Classement complet" }));
-    expect(await screen.findByText(/aucun joueur n'a encore 10 parties sur ce champion/)).toBeInTheDocument();
+    expect(await screen.findByText(/Pas assez de parties/)).toBeInTheDocument();
     await userEvent.clear(screen.getByRole("searchbox", { name: "Rechercher un champion" }));
     expect(await screen.findByRole("table", { name: "OTP" })).toBeInTheDocument();
   });

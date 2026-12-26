@@ -147,7 +147,7 @@ export default function KillMatrix({ open, catalog, data }: { open: OpenMatch; c
       </div>
       {/* Visuel seulement : chaque case porte la même phrase pour les lecteurs d'écran. */}
       <p className="gd-kills-read" aria-hidden="true">
-        {active === null ? t("game.kills.pick") : sentence(row, col)}
+        {active === null ? "\u00a0" : sentence(row, col)}
       </p>
     </section>
   );

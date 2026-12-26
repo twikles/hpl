@@ -98,7 +98,7 @@ describe("tableau de bord", () => {
     await tiles();
     const roles = screen.getByRole("group", { name: "Rôle" });
     await userEvent.click(within(roles).getByRole("button", { name: "Top" }));
-    expect(await screen.findByText(/Pas assez de parties/)).toBeInTheDocument();
+    expect(await screen.findByText(/Au moins \d+ parties nécessaires/)).toBeInTheDocument();
     await userEvent.click(within(roles).getByRole("button", { name: "Mid" }));
     expect(await tiles()).toBeInTheDocument();
   });
@@ -115,7 +115,7 @@ describe("tableau de bord", () => {
     const b = idle();
     b.getHistory.mockRejectedValue("unreachable");
     show(b);
-    expect(await screen.findByRole("alert")).toHaveTextContent("Statistiques indisponibles");
+    expect(await screen.findByRole("alert")).toHaveTextContent("Historique non chargé");
     b.getHistory.mockImplementation((puuid, start) => Promise.resolve(sampleHistory(start, puuid)));
     await userEvent.click(screen.getByRole("button", { name: "Réessayer" }));
     expect(await tiles()).toBeInTheDocument();
@@ -257,10 +257,10 @@ describe("tableau de bord", () => {
     });
     show(b);
     await tiles();
-    expect(screen.queryByText(/vs ta moyenne/)).toBeNull();
+    expect(screen.queryByText(/.+ dernières, vs les .+ d'avant/)).toBeNull();
     cleanup();
     show();
-    expect((await screen.findAllByText(/vs ta moyenne/)).length).toBeGreaterThan(0);
+    expect((await screen.findAllByText(/.+ dernières, vs les .+ d'avant/)).length).toBeGreaterThan(0);
   });
 
   it("mon nom ouvre mon profil complet (courbe de LP)", async () => {
@@ -347,7 +347,7 @@ describe("saison sur le tableau de bord", () => {
     await userEvent.click(screen.getByRole("button", { name: "Solo" }));
     expect(await within(await perf()).findByText("Saison · 60 parties")).toBeInTheDocument();
     await userEvent.click(screen.getByRole("button", { name: "Normale" }));
-    expect(await within(await perf()).findByText(/dernières parties$/)).toBeInTheDocument();
+    expect(await within(await perf()).findByText(/Dernières parties/)).toBeInTheDocument();
     expect(b.getSeasonStats).toHaveBeenCalledWith(ME_PUUID, 400);
     expect(b.getSeasonStats).toHaveBeenCalledWith(ME_PUUID, 430);
     expect(b.requestSeasonImport).toHaveBeenCalledTimes(1);
@@ -355,13 +355,13 @@ describe("saison sur le tableau de bord", () => {
 
   it("montre la progression de l'import", async () => {
     show(withSeason({ state: "importing", imported: 120, pending: 360 }, 120));
-    expect(await within(await perf()).findByText("Saison (Faille) : 120/480 parties importées")).toBeInTheDocument();
+    expect(await within(await perf()).findByText("Import 120/480")).toBeInTheDocument();
     expect(await lanes()).toHaveAttribute("aria-description", "Saison (Faille) · 120 parties");
   });
 
   it("import à peine commencé : les dernières parties, plus nombreuses, restent affichées", async () => {
     show(withSeason({ state: "importing", imported: 4, pending: 476 }, 4));
-    expect(await within(await perf()).findByText("27 dernières parties · Saison : 4/480 parties importées")).toBeInTheDocument();
+    expect(await within(await perf()).findByText("27 dernières parties · Import 4/480")).toBeInTheDocument();
     expect(await lanes()).toHaveAttribute("aria-description", "27 dernières parties");
   });
 
@@ -413,7 +413,7 @@ describe("saison sur le tableau de bord", () => {
     show(withSeason({}, 480));
     await within(await perf()).findByText("Saison (Faille) · 480 parties");
     await userEvent.click(within(screen.getByRole("group", { name: "Rôle" })).getByRole("button", { name: "Top" }));
-    expect(screen.getByText("Rôle choisi : champions sur les dernières parties")).toBeInTheDocument();
+    expect(screen.getAllByText("Dernières parties").length).toBeGreaterThan(0);
     expect(count()).toHaveTextContent("0 sur les 27 dernières parties");
   });
 

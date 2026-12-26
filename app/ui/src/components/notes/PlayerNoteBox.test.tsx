@@ -61,7 +61,7 @@ describe("Note sur un joueur", () => {
     await userEvent.click(await screen.findByRole("button", { name: /Ajouter une note/ }));
     await userEvent.type(screen.getByRole("textbox"), "x");
     await userEvent.click(screen.getByRole("button", { name: "Enregistrer" }));
-    expect(await screen.findByRole("alert")).toHaveTextContent("Nombre maximal de notes atteint");
+    expect(await screen.findByRole("alert")).toHaveTextContent("Trop de notes");
     expect(screen.getByRole("textbox")).toHaveValue("x");
     // Le bouton cliqué a été désactivé le temps de l'écriture : le clavier revient au champ.
     expect(screen.getByRole("textbox")).toHaveFocus();

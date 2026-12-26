@@ -73,7 +73,7 @@ describe("profil : mise en forme", () => {
   });
 
   it("error text and champion fallbacks", () => {
-    expect(profileErrorText("not_found")).toBe("Aucun joueur avec ce Riot ID sur EUW.");
+    expect(profileErrorText("not_found")).toBe("Joueur introuvable.");
     expect(profileErrorText(new Error("x"))).toMatch(/serveur/);
     expect(championName(null, 62, "MonkeyKing")).toBe("Wukong");
     expect(championName(null, 103, "Ahri")).toBe("Ahri");
@@ -83,8 +83,8 @@ describe("profil : mise en forme", () => {
 describe("messages d'erreur", () => {
   it("timeout and Riot outage have their own French messages", async () => {
     const { profileErrorText } = await import("./profile-format");
-    expect(profileErrorText("timeout")).toBe("Riot met du temps à répondre, réessaie dans un instant.");
-    expect(profileErrorText("riot_unavailable")).toContain("API Riot");
+    expect(profileErrorText("timeout")).toBe("Riot est lent. Réessaie dans un instant.");
+    expect(profileErrorText("riot_unavailable")).toContain("Riot ne répond pas");
     expect(profileErrorText("riot_unavailable")).not.toContain("mettre à jour");
     expect(profileErrorText("unreachable")).toContain("injoignable");
   });

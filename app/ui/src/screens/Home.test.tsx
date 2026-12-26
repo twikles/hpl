@@ -36,7 +36,7 @@ describe("Accueil", () => {
     bridge.listAccounts.mockResolvedValue({ accounts: [], active: null });
     renderHome(bridge);
     const me = await screen.findByRole("region", { name: "Moi" });
-    expect(await within(me).findByText(/Aucun compte lié/)).toBeInTheDocument();
+    expect(await within(me).findByText(/Ouvre League ou saisis un Riot ID/)).toBeInTheDocument();
     await userEvent.click(within(me).getByRole("button", { name: "Ouvrir les Réglages" }));
     expect(await screen.findByLabelText("Mon Riot ID")).toBeInTheDocument();
   });
@@ -64,7 +64,7 @@ describe("alertes du serveur (Réglages)", () => {
     const list = await screen.findByRole("list", { name: "Alertes du serveur" });
     expect(within(list).getAllByRole("listitem").map((li) => li.textContent)).toEqual([
       "Disque du serveur presque plein",
-      "La dernière sauvegarde du serveur a échoué",
+      "Sauvegarde du serveur échouée",
       "Le serveur signale un problème",
     ]);
   });
