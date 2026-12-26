@@ -1,5 +1,5 @@
 import Select from "../Select";
-import type { ReactNode, Ref } from "react";
+import type { ReactNode, RefObject } from "react";
 import { count } from "../../format";
 import { t, LANG } from "../../i18n";
 import Icon from "../Icon";
@@ -55,7 +55,7 @@ interface Props {
   onChange(filters: Filters): void;
   /** `"off"` : le serveur ne donne pas les postes ; `null` : pas encore répondu. */
   roles: "on" | "off" | null;
-  searchRef?: Ref<HTMLInputElement>;
+  searchRef?: RefObject<HTMLInputElement | null>;
 }
 
 /** Colonne de filtres à gauche. Un filtre sans aucune valeur connue n'est pas montré. */
@@ -75,12 +75,24 @@ export default function FilterColumn({ view, all, filters, onChange, roles, sear
       <div className="col-filters-head">
         <Icon name="sliders" size={16} />
         <strong>{t("collection.filtersTitle")}</strong>
-        <span className="col-active" data-testid="col-active">
-          {active}
-        </span>
-        <button type="button" className="col-reset" aria-disabled={active === 0} onClick={() => active > 0 && onChange(NO_FILTERS)}>
-          {t("collection.reset")}
-        </button>
+        {active > 0 && (
+          <>
+            <span className="col-active" data-testid="col-active">
+              {active}
+            </span>
+            <button
+              type="button"
+              className="col-reset"
+              onClick={() => {
+                onChange(NO_FILTERS);
+                // Le bouton disparaît : le focus va à la recherche.
+                searchRef?.current?.focus();
+              }}
+            >
+              {t("collection.reset")}
+            </button>
+          </>
+        )}
       </div>
       <label className="col-search">
         <Icon name="search" size={16} />

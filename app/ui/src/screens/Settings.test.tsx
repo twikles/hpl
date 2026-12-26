@@ -24,7 +24,7 @@ const renderApp = (bridge: FakeBridge, tab?: "settings") =>
     </BridgeContext.Provider>,
   );
 const nav = () => screen.findByRole("navigation", { name: "Rubriques des réglages" });
-const draft = (advanced = false) => settingsPage("Sélection des champions", { advanced });
+const draft = (advanced = false) => settingsPage("Sélection", { advanced });
 const sw = (name: string) => screen.findByRole("switch", { name });
 
 afterEach(() => vi.unstubAllGlobals());
@@ -33,16 +33,16 @@ describe("Réglages : disposition", () => {
   it("navigation à gauche avec ses sous-parties, titre et cartes à droite", async () => {
     renderSettings();
     const menu = await nav();
-    for (const name of ["Général", "Serveur", "Comptes", "Aide et diagnostic", "Sélection des champions"])
+    for (const name of ["Général", "Serveur", "Comptes", "Aide et diagnostic", "Sélection"])
       expect(within(menu).getAllByRole("button", { name }).length).toBeGreaterThan(0);
     expect(screen.getByRole("heading", { level: 2, name: "Général" })).toBeInTheDocument();
     expect(screen.getByRole("region", { name: "Application" })).toBeInTheDocument();
     // Une seule carte : ni sommaire ni intertitre en double.
     expect(within(menu).queryByRole("button", { name: "Application" })).not.toBeInTheDocument();
-    expect(screen.queryByRole("region", { name: "Import automatique" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("region", { name: "Import" })).not.toBeInTheDocument();
     await draft();
-    expect(screen.getByRole("heading", { level: 2, name: "Sélection des champions" })).toBeInTheDocument();
-    expect(screen.getByRole("region", { name: "Import automatique" })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { level: 2, name: "Sélection" })).toBeInTheDocument();
+    expect(screen.getByRole("region", { name: "Import" })).toBeInTheDocument();
     for (const name of ["Import", "Statistiques"]) expect(within(menu).getByRole("button", { name })).toBeInTheDocument();
   });
 

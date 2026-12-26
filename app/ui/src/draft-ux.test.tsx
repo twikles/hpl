@@ -91,7 +91,7 @@ describe("Réglages", () => {
       </BridgeContext.Provider>,
     );
     const nav = await screen.findByRole("navigation", { name: "Rubriques des réglages" });
-    await userEvent.click(within(nav).getByRole("button", { name: "Sélection des champions" }));
+    await userEvent.click(within(nav).getByRole("button", { name: "Sélection" }));
     expect((await screen.findAllByRole("combobox")).length).toBeGreaterThan(0);
     expect(document.body).not.toHaveTextContent(/liste de bans|à bannir/i);
   });

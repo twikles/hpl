@@ -20,7 +20,7 @@ const goTo = async (name: string) => userEvent.click(within(await nav()).getByRo
 /** Libellés des lignes affichées, dans l'ordre. */
 const labels = () => [...document.querySelectorAll(".st-content .st-label")].map((e) => e.textContent!.replace(/Version .*/, "Version"));
 const advanced = () => screen.getByRole("button", { name: "Avancé" });
-const PAGES = ["Général", "Serveur", "Comptes", "Aide et diagnostic", "Sélection des champions", "Overlay en jeu", "Enregistrements"];
+const PAGES = ["Général", "Serveur", "Comptes", "Aide et diagnostic", "Sélection", "Overlay en jeu", "Enregistrements"];
 
 describe("Réglages : classement", () => {
   it("menu : quatre pages HPL puis trois pages League of Legends", async () => {
@@ -91,10 +91,10 @@ describe("Réglages : classement", () => {
   it("Overlay coupé : ni contenu ni apparence ; l'activer les montre", async () => {
     show();
     await goTo("Overlay en jeu");
-    expect(labels()).toEqual(["Overlay en jeu"]);
+    expect(labels()).toEqual(["Afficher l'overlay"]);
     expect(screen.queryByRole("button", { name: "Avancé" })).not.toBeInTheDocument();
-    await userEvent.click(screen.getByRole("switch", { name: "Overlay en jeu" }));
-    expect(labels()).toEqual(["Overlay en jeu", "Position de l'overlay"]);
+    await userEvent.click(screen.getByRole("switch", { name: "Afficher l'overlay" }));
+    expect(labels()).toEqual(["Afficher l'overlay", "Position de l'overlay"]);
     await userEvent.click(advanced());
     expect(labels()).toEqual(expect.arrayContaining(["Taille de l'overlay", "Fond opaque de l'overlay", "Opacité du fond", "Aperçu de l'overlay"]));
     await userEvent.click(screen.getByRole("switch", { name: "Fond opaque de l'overlay" }));

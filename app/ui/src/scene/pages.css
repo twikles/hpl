@@ -7,7 +7,7 @@
 .page .head-tabs button { min-width: 0; min-height: 30px; height: 30px; padding: 0 14px; border: 0; border-radius: 7px; background: none; box-shadow: none; color: var(--k-text2); font-size: 13px; font-weight: 550; }
 .page .head-tabs button::before, .page .head-tabs button::after { content: none; display: none; }
 .page .head-tabs button:hover { color: var(--k-text); }
-.page .head-tabs button[aria-pressed="true"] { background: var(--k-acc); color: var(--k-on-acc); font-weight: 700; }
+.page .head-tabs button[aria-pressed="true"] { background: var(--k-acc); color: var(--k-on-acc); }
 .page .seg { border: 0; border-radius: 8px; box-shadow: none; background: var(--k-panel2); font-size: 13px; }
 .page .seg:hover { background: var(--k-line); }
 .page .seg[aria-pressed="true"] { background: var(--k-acc); color: var(--k-on-acc); }
@@ -71,7 +71,7 @@
 .settings .st-nav { gap: 0; }
 .settings .st-nav p { margin: 20px 0 6px; color: var(--k-muted); font-size: 13px; font-weight: 500; letter-spacing: 0; text-transform: none; }
 .settings .st-nav .st-page { min-height: 38px; padding: 0 14px; border-radius: var(--facet-s); font-size: 14px; font-weight: 550; }
-.settings .st-nav .st-page[aria-current="page"] { background: var(--k-acc); color: var(--k-on-acc); font-weight: 700; }
+.settings .st-nav .st-page[aria-current="page"] { background: var(--k-acc); color: var(--k-on-acc); }
 .settings .st-content header h2 { font-size: 22px; font-stretch: 108%; }
 .settings .st-card { padding: 8px 24px; }
 .settings .st-card h2 { color: var(--k-text); font-size: 15px; letter-spacing: 0; text-transform: none; }
@@ -87,8 +87,8 @@
 .collection .col-layout { grid-template-columns: 248px minmax(0, 1fr); gap: 44px; max-width: none !important; }
 .collection .col-filters .label { color: var(--k-muted); font-size: 13px; font-weight: 500; letter-spacing: 0; text-transform: none; }
 .collection .col-status { height: 36px; padding: 3px; border: 0; border-radius: 10px; }
-.collection .col-status button { border-radius: 7px; font-size: 13px; font-weight: 550; }
-.collection .col-status button[aria-pressed="true"] { background: var(--k-acc); font-weight: 700; }
+.collection .col-status button { border-radius: 7px; font-size: 12px; font-weight: 550; }
+.collection .col-status button[aria-pressed="true"] { background: var(--k-acc); }
 .collection :is(.col-menu, .col-dir, .col-field .sel-button) { height: 36px; border: 0; border-radius: 9px; background: var(--k-panel); }
 .collection .col-dir { width: 36px; }
 .collection .col-field .sel { border: 0; }
@@ -128,9 +128,9 @@
 .postgame .pg-team-head { height: 40px; padding: 0 2px; color: var(--k-text); }
 .postgame .pg-team-head h3 { font-size: 16px; letter-spacing: 0; text-transform: none; }
 .postgame .pg-team-head span, .postgame .pg-team.enemy .pg-team-head span { color: var(--k-text2); font-size: 14px; font-weight: 550; }
-.postgame .pg-cols { display: none; }
 .postgame .pg-row { grid-template-columns: 44px 20px minmax(80px, 1fr) 84px auto 40px 60px; min-height: 58px; padding: 6px 18px 6px 10px; border: 0; border-radius: var(--facet-s); background: var(--k-panel); }
-.postgame .pg-row.me { background: var(--k-panel2); box-shadow: inset 3px 0 var(--k-acc); }
+.postgame .pg-row.pg-cols { min-height: 0; padding-block: 0 4px; background: none; }
+.postgame .pg-row.me { background: var(--k-panel2); }
 .postgame .pg-face, .postgame .pg-items img, .postgame .pg-void { border: 0; }
 .postgame .pg-face img { width: 44px; height: 44px; border-radius: 8px; }
 .postgame .pg-level { border: 0; }
@@ -199,5 +199,5 @@
 /* Duel et détails, sous le récap. */
 .page .gd-tabs { width: max-content; max-width: 100%; gap: 2px; padding: 3px; border: 0; border-radius: 10px; background: color-mix(in oklch, var(--k-panel) 88%, transparent); }
 .page .gd-tabs button { height: 30px; margin: 0; padding: 0 14px; border: 0; border-radius: 7px; color: var(--k-text2); font-size: 13px; font-weight: 550; }
-.page .gd-tabs button[aria-selected="true"] { background: var(--k-acc); color: var(--k-on-acc); font-weight: 700; }
+.page .gd-tabs button[aria-selected="true"] { background: var(--k-acc); color: var(--k-on-acc); }
 .collection .col-wards > li { border: 0; border-radius: var(--facet); }

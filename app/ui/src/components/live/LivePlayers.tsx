@@ -33,7 +33,8 @@ function Player({ p, me, other, foe, catalog, onOpen }: Omit<Props, "game"> & { 
     <li className={p.puuid === me ? "me" : foe ? "foe" : undefined} {...tip([name, role, spells].filter(Boolean).join(" · "))}>
       <Art src={centeredOf(catalog, p.championId, "")} />
       <span className="dr-seat">
-        {foe && <em>{t("lx.opponent")}</em>}
+        {/* L'écran le dit déjà au centre ; ici, le cadre rouge suffit. */}
+        {foe && <span className="sr-only">{t("lx.opponent")}</span>}
         <strong>{championName(catalog, p.championId, "")}</strong>
         <small>
           {p.role && <RoleIcon role={p.role} />}

@@ -28,7 +28,7 @@ const add = async (lane: string, text: string) => userEvent.type(field(lane), `$
 describe("Réglages : pool de champions", () => {
   it("ajoute par le nom (sans accents ni casse) et retire", async () => {
     const bridge = show();
-    await goTo("Sélection des champions");
+    await goTo("Sélection");
     await add("Mid", nameOf(103).toUpperCase());
     expect(bridge.setSettings).toHaveBeenLastCalledWith(sampleSettings({ championPool: { ...empty, mid: [103] } }));
     expect(field("Mid")).toHaveValue("");
@@ -38,7 +38,7 @@ describe("Réglages : pool de champions", () => {
 
   it("nom inconnu ou déjà présent : rien n'est enregistré, la saisie reste", async () => {
     const bridge = show(sampleSettings({ championPool: { ...empty, mid: [103] } }));
-    await goTo("Sélection des champions");
+    await goTo("Sélection");
     await add("Mid", "zzz");
     expect(within(role("Mid")).getByRole("alert")).toHaveTextContent("Champion inconnu");
     expect(field("Mid")).toHaveValue("zzz");
@@ -51,7 +51,7 @@ describe("Réglages : pool de champions", () => {
   it("10 champions au plus par rôle", async () => {
     const full = [901, 902, 903, 904, 905, 906, 907, 908, 909, 910];
     const bridge = show(sampleSettings({ championPool: { ...empty, mid: full } }));
-    await goTo("Sélection des champions");
+    await goTo("Sélection");
     await add("Mid", nameOf(103));
     expect(within(role("Mid")).getByRole("alert")).toHaveTextContent("10");
     expect(field("Mid")).toHaveValue(nameOf(103));
@@ -60,10 +60,10 @@ describe("Réglages : pool de champions", () => {
 
   it("la saisie survit à un changement de page", async () => {
     show();
-    await goTo("Sélection des champions");
+    await goTo("Sélection");
     await userEvent.type(field("Top"), "Ori");
     await goTo("Général");
-    await goTo("Sélection des champions");
+    await goTo("Sélection");
     expect(field("Top")).toHaveValue("Ori");
   });
 
@@ -71,7 +71,7 @@ describe("Réglages : pool de champions", () => {
     const bridge = fakeBridge(null, sampleSettings());
     bridge.setSettings.mockRejectedValueOnce("disk");
     show(sampleSettings(), bridge);
-    await goTo("Sélection des champions");
+    await goTo("Sélection");
     await add("Mid", nameOf(103));
     expect(await screen.findByText("Impossible d'enregistrer les réglages.")).toBeInTheDocument();
     expect(screen.getByText("Pool non enregistré.")).toBeInTheDocument();
@@ -88,7 +88,7 @@ describe("Réglages : pool de champions", () => {
     let fail = (_: unknown) => {};
     bridge.setSettings.mockImplementationOnce(() => new Promise<void>((_, reject) => (fail = reject)));
     show(sampleSettings(), bridge);
-    await goTo("Sélection des champions");
+    await goTo("Sélection");
     await add("Mid", nameOf(103));
     await add("Top", nameOf(103));
     await add("Mid", nameOf(61));

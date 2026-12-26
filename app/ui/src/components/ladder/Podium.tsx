@@ -70,7 +70,6 @@ export default function Podium({ entries, region, catalog, onOpen }: Props) {
               {tierFr(e.tier)} {"\u00b7"} {t("rank.wins", { n: e.wins })} {t("rank.losses", { n: e.losses })} {"\u00b7"} {pct(e.winRate)}
             </span>
             <div className="lad-foot">
-              <span className="muted">{t("ladder.games", { n: count(e.games) })}</span>
               <ChampRow ids={e.topChampions} catalog={catalog} />
               {typeof e.kda === "number" && <span className="mono">{t("ladder.kda", { n: ratio.format(e.kda) })}</span>}
             </div>

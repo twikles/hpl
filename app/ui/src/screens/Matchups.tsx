@@ -19,6 +19,7 @@ import { championName } from "../profile-format";
 import { useScene } from "../scene/store";
 import Versus from "../scene/Versus";
 import type { TabProps } from "../tabs";
+import { tip } from "../ui/Tips";
 
 /** Adversaires proposés en puces sous le duel. */
 const CHIPS = 12;
@@ -176,13 +177,12 @@ export default function Matchups({ state, catalog, championId, onMatchups, oppon
           <ul className="mu-chips" aria-label={t("matchups.known")}>
             {chips.map((m) => (
               <li key={m.opponentId}>
-                <button type="button" aria-pressed={m.opponentId === theirs} onClick={() => choose(m.opponentId)}>
+                <button type="button" aria-pressed={m.opponentId === theirs} {...tip(stepNote(m.step, isAllRanks(duels)))} onClick={() => choose(m.opponentId)}>
                   <Art src={centeredOf(catalog, m.opponentId, "")} lazy />
                   <strong>{nameOf(m.opponentId)}</strong>
                   <b className={!toned(m.games) || Math.abs(m.winRate - 0.5) < 0.01 ? undefined : m.winRate > 0.5 ? "up" : "down"}>{pct(m.winRate)}</b>
                   <small>
                     {t("matchups.games", { n: count(m.games) })}
-                    {stepNote(m.step, isAllRanks(duels)) && ` · ${stepNote(m.step, isAllRanks(duels))}`}
                   </small>
                 </button>
               </li>
@@ -199,19 +199,13 @@ export default function Matchups({ state, catalog, championId, onMatchups, oppon
   return (
     <main className="page matchups" aria-label={t("tab.matchups")}>
       <PageHead title={t("matchups.title")}>
-        <RoleFilter label={t("matchups.roles")} allLabel={t("matchups.autoRole")} value={role} onChange={setRole} />
+        {championId !== null && <RoleFilter label={t("matchups.roles")} allLabel={t("matchups.autoRole")} value={role} onChange={setRole} />}
       </PageHead>
       <div className="mu-body">
         <Versus sides={[slot("mine", championId), slot("theirs", theirs)]}>
-          {championId === null || theirs === null ? (
-            <h2 className="mu-hero">
-              {t("matchups.hero")} <span>{t("matchups.heroAccent")}</span>
-            </h2>
-          ) : (
-            <span className="vs-word" aria-hidden="true">
-              vs
-            </span>
-          )}
+          <span className="vs-word" aria-hidden="true">
+            vs
+          </span>
         </Versus>
         {duel()}
         {/* Rien de choisi, ou un champion sans duel connu : on propose ceux qui ont des données. */}

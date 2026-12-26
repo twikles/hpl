@@ -21,7 +21,7 @@ function renderApp(state: AppState | null, settings = sampleSettings(), initialT
 /** Patch et tranche : affichés dans les Réglages depuis P0-12. */
 /** « Stats en cours » est sur la page « Sélection des champions ». */
 const current = async (text: string) => {
-  await settingsPage("Sélection des champions", { advanced: true });
+  await settingsPage("Sélection", { advanced: true });
   return screen.findByText((c) => c.endsWith(text) && c.startsWith("patch "));
 };
 
@@ -214,20 +214,15 @@ describe("Sélection : équipes et estimation", () => {
     const team = (await screen.findByRole("list", { name: "Ton équipe" })).closest("section")!;
     expect(team).not.toHaveTextContent("%");
     expect(team).toHaveTextContent("Il faut 3 champions choisis par équipe pour comparer");
-    // La raison se voit aussi, de chaque côté.
-    for (const why of screen.getAllByText("dès 3 champions")) expect(why.closest(".sr-only")).toBeNull();
-    expect(screen.getAllByText("dès 3 champions")).toHaveLength(2);
   });
 
-  it("estimation : un seul camp connu garde son pourcentage, l'autre dit ce qui manque", async () => {
+  it("estimation : un seul camp connu garde son pourcentage, l'autre n'a pas de chiffre", async () => {
     const draft = sampleDraft();
     renderDraft(inDraft({ draft: { ...draft, enemies: draft.enemies.map((p, i) => (i < 2 ? p : { ...p, championId: 0 })) } }));
     const side = (name: string) => screen.getByRole("list", { name }).closest("section")!;
     await screen.findByRole("list", { name: "Ton équipe" });
     await vi.waitFor(() => expect(side("Ton équipe")).toHaveTextContent(/53,0\s%/));
-    expect(within(side("Ton équipe")).queryByText("dès 3 champions")).toBeNull();
     expect(side("Équipe adverse")).not.toHaveTextContent("%");
-    expect(within(side("Équipe adverse")).getByText("dès 3 champions")).toHaveAttribute("data-tip", "Il faut 3 champions choisis par équipe pour comparer");
   });
 
   it("radar affiché avec des données suffisantes, absent sinon", async () => {
@@ -284,13 +279,14 @@ describe("Sélection : équipes et estimation", () => {
     expect(theirs).not.toHaveTextContent("%");
   });
 
-  it("moins de trois champions par équipe : une phrase, ni tableau ni chiffre ; tier list en panne : le dit", async () => {
+  it("moins de trois champions par équipe : ni tableau ni message ; tier list en panne : le dit", async () => {
     const few = sampleDraft({ phase: "BAN_PICK" });
     const two = (picks: typeof few.allies) => picks.map((p, i) => (i < 2 ? p : { ...p, championId: 0 }));
     few.allies = two(few.allies);
     few.enemies = two(few.enemies);
     renderDraft(inDraft({ selection: null, stats: null, labels: null, draft: few }));
-    expect(await screen.findByText(/dès qu'elle a 3 champions/)).toBeInTheDocument();
+    await screen.findByRole("list", { name: "Ton équipe" });
+    expect(document.querySelector(".tb-wait")).toBeNull();
     expect(screen.queryByRole("table", { name: "Les deux équipes" })).toBeNull();
     cleanup();
     renderDraft(inDraft({ selection: null, stats: null, labels: null, draft: sampleDraft({ phase: "BAN_PICK" }) }), (b) => b.getTierlist.mockRejectedValue("unreachable"));

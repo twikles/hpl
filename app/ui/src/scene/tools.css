@@ -4,11 +4,10 @@
 .app .page .page-empty { max-width: none; min-height: min(42vh, 380px); border: 0; background: none; color: var(--k-text2); font-size: 16px; text-align: center; }
 .app .page .page-empty p { max-width: 46ch; margin: 0; }
 .page .seg.wide { min-height: 36px; padding: 0 16px; border-radius: 9px; font-size: 13.5px; font-weight: 600; }
-.page .page-empty .seg.wide { background: var(--k-acc); color: var(--k-on-acc); font-weight: 700; }
+.page .page-empty .seg.wide { background: var(--k-acc); color: var(--k-on-acc); }
 .page .page-empty .seg.wide:hover { background: color-mix(in oklch, var(--k-acc) 85%, white); }
 .page .seg-group { gap: 2px; padding: 3px; border: 0; border-radius: 10px; background: color-mix(in oklch, var(--k-panel) 88%, transparent); }
 .page .seg-group button { min-height: 30px; padding: 0 12px; border-radius: 7px; font-size: 13px; font-weight: 550; }
-.page .seg-group button[aria-pressed="true"] { font-weight: 700; }
 .page .sel-button { min-height: 36px; border: 0; border-radius: 9px; background: var(--k-panel); font-size: 13px; }
 .page .sel-button:hover:not(:disabled) { background: var(--k-panel2); }
 
@@ -36,8 +35,6 @@
 
 /* ---- Matchups ---- */
 .page.matchups > .mu-body { flex: none; display: block; width: 100%; margin: 0; padding: 0 0 32px; }
-.mu-hero { margin: 0; font-size: clamp(26px, 2.7vw, 42px); font-weight: 780; font-stretch: 112%; letter-spacing: -0.025em; line-height: 1.08; }
-.mu-hero span { display: block; color: var(--k-acc); }
 .mu-duel { display: grid; gap: 10px; margin-top: 14px; }
 .mu-duel p { margin: 0; }
 .mu-rates { display: grid; grid-template-columns: 1fr auto 1fr; align-items: end; }
@@ -139,7 +136,7 @@
 .studio-nav p { margin: 0 0 4px; padding-left: 12px; color: var(--k-muted); font-size: 13px; }
 .studio-nav button { display: block; width: 100%; min-height: 32px; padding: 4px 12px; border: 0; border-radius: 7px; background: none; color: var(--k-text2); font-size: 13.5px; font-weight: 550; text-align: left; }
 .studio-nav button:hover { background: color-mix(in oklch, var(--k-acc) 10%, transparent); color: var(--k-text); }
-.studio-nav button[aria-current="page"] { background: var(--k-acc); color: var(--k-on-acc); font-weight: 700; }
+.studio-nav button[aria-current="page"] { background: var(--k-acc); color: var(--k-on-acc); }
 .studio-nav button:focus-visible { outline-offset: -2px; }
 .studio-content { display: grid; align-content: start; gap: 12px; min-width: 0; }
 .studio-content header h2 { margin: 0; font-size: 24px; font-stretch: 108%; letter-spacing: -0.01em; }
@@ -149,7 +146,7 @@
 .studio .tl-search svg { position: absolute; right: 10px; pointer-events: none; }
 .studio-note { margin: 0; color: var(--k-text2); font-size: 14px; }
 .studio-split { --head: 150px; display: grid; grid-template-columns: minmax(0, 1fr) clamp(240px, 27vw, 480px); gap: 4%; }
-.studio-split .studio-box { background: linear-gradient(90deg, transparent, color-mix(in oklch, var(--k-bg) 62%, transparent) 45% 88%, transparent); }
+.studio-split .studio-box { background: linear-gradient(90deg, transparent, color-mix(in oklch, var(--k-bg) 86%, transparent) 35% 92%, transparent); }
 .studio-box { min-width: 0; padding-bottom: 32px; }
 .studio-box table { width: 100%; border-collapse: collapse; font-size: 14px; }
 .studio-box :is(th, td) { height: 48px; padding: 3px 12px; border-top: 1px solid var(--line); font-weight: 550; text-align: left; }
@@ -212,6 +209,8 @@
 /* La région est celle du sélecteur : la redire sur chaque ligne n'apprend rien. */
 .ladder :is(.lad-podium, .lad-list) .lad-zone { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 .ladder .lad-table .mono { font-family: var(--ui); }
+/* Le winrate est un chiffre comme les autres : sa couleur suffit. */
+.ladder .lad-table .wr-pill { padding: 0; background: none; text-align: left; font-weight: 600; }
 
 @media (max-width: 1320px) {
   .studio-layout { grid-template-columns: 178px minmax(0, 1fr); gap: 20px; }
@@ -229,7 +228,7 @@
 .lens-head .lens-note { width: 100%; }
 .lens-head .dpills { gap: 2px; padding: 3px; border: 0; border-radius: 10px; background: color-mix(in oklch, var(--k-panel) 88%, transparent); }
 .lens-head .dpills button { min-height: 30px; height: 30px; padding: 0 12px; border: 0; border-radius: 7px; background: none; color: var(--k-text2); font-size: 13px; font-weight: 550; }
-.lens-head .dpills button[aria-pressed="true"] { background: var(--k-acc); color: var(--k-on-acc); font-weight: 700; }
+.lens-head .dpills button[aria-pressed="true"] { background: var(--k-acc); color: var(--k-on-acc); }
 .lens button:disabled { opacity: 0.45; cursor: default; }
 .lens-summary { max-width: 70ch; margin: 6px 0 0; font-size: 20px; font-weight: 650; line-height: 1.4; }
 .lens-note { margin: 0; color: var(--k-text2); font-size: 14px; }
@@ -287,7 +286,7 @@
 .fiche .pro-head h3 { font-size: 20px; }
 .fiche .pro-regions { gap: 2px; padding: 3px; border-radius: 10px; background: color-mix(in oklch, var(--k-panel) 88%, transparent); }
 .fiche .pro-regions button { min-height: 30px; padding: 0 14px; border: 0; border-radius: 7px; background: none; font-size: 13px; font-weight: 550; }
-.fiche .pro-regions button[aria-pressed="true"] { background: var(--k-acc); color: var(--k-on-acc); font-weight: 700; }
+.fiche .pro-regions button[aria-pressed="true"] { background: var(--k-acc); color: var(--k-on-acc); }
 .fiche .pb-row, .fiche .pb-row.loss { overflow: hidden; border: 0; border-radius: var(--facet); background: var(--k-panel); }
 .fiche .pb-row + .pb-row { margin-top: 6px; }
 .fiche .pb-line { min-height: 74px; gap: 0 18px; padding: 8px 20px; grid-template-columns: 92px 52px minmax(130px, 1fr) 26px 34px 262px 66px 86px 14px; }

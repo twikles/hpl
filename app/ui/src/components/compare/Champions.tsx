@@ -184,12 +184,14 @@ export default function Champions({ catalog, bracket, bracketMax, picks, onPicks
           </span>
         )}
       </Versus>
-      <div className="cmp-filters">
-        <div className="tl-select">
-          <Select<Bracket | ""> label={t("tierlist.bracket")} value={tier ?? ""} onChange={(v) => v && setChosen(v)} options={RANK_OPTIONS} />
+      {any && (
+        <div className="cmp-filters">
+          <div className="tl-select">
+            <Select<Bracket | ""> label={t("tierlist.bracket")} value={tier ?? ""} onChange={(v) => v && setChosen(v)} options={RANK_OPTIONS} />
+          </div>
+          {list.data && <span className="cp-patch">{t("champpage.patchChip", { patch: list.data.patch })}</span>}
         </div>
-        {list.data && <span className="cp-patch">{t("champpage.patchChip", { patch: list.data.patch })}</span>}
-      </div>
+      )}
 
       {!both ? (
         <EmptyBox

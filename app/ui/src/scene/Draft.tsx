@@ -12,7 +12,6 @@ import Info from "../components/page/Info";
 import { entryOf, MIN_CHAMPIONS, teamWinRate, type Axes } from "../components/selection/estimate";
 import { Bans, Radar } from "../components/selection/Teams";
 import RoleIcon from "../components/tierlist/RoleIcon";
-import { tip } from "../ui/Tips";
 
 interface ColumnProps {
   draft: Draft;
@@ -38,13 +37,11 @@ export function TeamColumn({ draft, side, catalog, entries, versus, onVersus, qu
       <header>
         <h2>{t(label)}</h2>
         {!(mine && theirs) && side === "mine" && <span className="sr-only">{t("draft.estimateNone")}</span>}
-        {quiet ? null : rate ? (
+        {!quiet && rate && (
           <span>
             {pct(rate.winRate)}
             {side === "mine" && <Info text={`${t("draft.estimateTitle")} : ${theirs ? t("draft.estimateNote", { mine: rate.champions, theirs: theirs.champions }) : t("draft.estimateNone")}`} />}
           </span>
-        ) : (
-          <small {...tip(t("draft.estimateNone"))}>{t("scene.estimateFrom")}</small>
         )}
       </header>
       <ul aria-label={t(label)}>
@@ -112,7 +109,8 @@ export function TeamsBoard({ draft, entries, loading, mine, theirs }: { draft: D
   const [us, them] = [teamWinRate(draft.allies, entries), teamWinRate(draft.enemies, entries)];
   // Assez de champions mais pas de chiffres : la tier list manque, attendre un choix de plus n'y changerait rien.
   const missing = (picks: Draft["allies"]) => !loading && picks.filter((p) => p.championId !== 0 && !p.hovering).length >= MIN_CHAMPIONS;
-  if (!us && !them) return <p className="tb-wait">{t(missing(draft.allies) && missing(draft.enemies) ? "teams.none" : "teams.wait")}</p>;
+  // Trop tôt pour comparer : rien à lire, la place va au choix.
+  if (!us && !them) return missing(draft.allies) && missing(draft.enemies) ? <p className="tb-wait">{t("teams.none")}</p> : null;
   const columns: { label: TKey; note?: TKey; us?: number; them?: number }[] = [
     { label: "teams.avg", us: us?.winRate, them: them?.winRate },
     { label: "teams.short", note: "teams.shortNote", us: mine?.early, them: theirs?.early },

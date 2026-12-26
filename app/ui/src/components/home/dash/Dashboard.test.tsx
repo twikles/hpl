@@ -54,7 +54,7 @@ describe("tableau de bord", () => {
     // Quatre sous mon rang, quatre dans la saison.
     expect(list.querySelectorAll("dt")).toHaveLength(4);
     expect(document.querySelectorAll(".hm .figures dt")).toHaveLength(8);
-    expect(within(list).getByText("Score HPL")).toBeInTheDocument();
+    expect(within(list).getByText("Note")).toBeInTheDocument();
     expect(await screen.findByRole("heading", { name: /^Dernières parties\s?: 27 dernières parties$/ })).toBeInTheDocument();
     const files = screen.getByRole("group", { name: "File" });
     expect(within(files).getByRole("button", { name: "Tout" })).toHaveAttribute("aria-pressed", "true");
@@ -106,7 +106,7 @@ describe("tableau de bord", () => {
   it("ancien serveur sans notes : tiret au score, ni note ni point fort", async () => {
     show();
     const list = await tiles();
-    expect(within(list).getByText("Score HPL").closest("div")).toHaveTextContent("—");
+    expect(within(list).getByText("Note").closest("div")).toHaveTextContent("—");
     expect(screen.queryByText(/Note \d+ sur 100/)).toBeNull();
     expect(screen.queryByText(/^Point fort/)).toBeNull();
   });
@@ -229,13 +229,13 @@ describe("tableau de bord", () => {
     expect(container.querySelector(".hm-tag")!.textContent).toMatch(/^#EUW · Niveau 312/);
   });
 
-  it("le bouton Overlay mène au réglage « Overlay en jeu », sans « bientôt »", async () => {
+  it("le bouton Overlay mène au réglage « Afficher l'overlay », sans « bientôt »", async () => {
     show();
     await tiles();
     const open = screen.getByRole("button", { name: "Overlay en jeu" });
     expect(open).not.toHaveTextContent("Bientôt");
     await userEvent.click(open);
-    expect(await screen.findByRole("switch", { name: /Overlay en jeu/ })).toBeInTheDocument();
+    expect(await screen.findByRole("switch", { name: /Afficher l'overlay/ })).toBeInTheDocument();
   });
 
   it("peu de parties : la pellicule n'a que les siennes, sans cadre vide", async () => {

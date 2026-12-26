@@ -204,18 +204,18 @@ describe("Collection : filtres", () => {
 
   it("compte les filtres actifs et les réinitialise tous", async () => {
     await ready();
-    const count = () => screen.getByTestId("col-active").textContent;
-    const reset = screen.getByRole("button", { name: "Réinitialiser" });
-    expect(count()).toBe("0");
-    expect(reset).toHaveAttribute("aria-disabled", "true");
+    const reset = () => screen.queryByRole("button", { name: "Réinitialiser" });
+    expect(screen.queryByTestId("col-active")).toBeNull();
+    expect(reset()).toBeNull();
     await press("Manquants");
     await pick("Champion", "103");
     await tick(/Légendaire/);
     await userEvent.type(search(), "ahri");
-    expect(count()).toBe("4");
+    expect(screen.getByTestId("col-active")).toHaveTextContent("4");
     expect(names()).toEqual(["Ahri d'argent"]);
-    await userEvent.click(reset);
-    expect(count()).toBe("0");
+    await userEvent.click(reset()!);
+    expect(reset()).toBeNull();
+    expect(search()).toHaveFocus();
     expect(names()).toHaveLength(4);
     expect(search()).toHaveValue("");
   });

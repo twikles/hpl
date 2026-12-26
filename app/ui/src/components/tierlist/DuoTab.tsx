@@ -108,9 +108,6 @@ export default function DuoTab({ tier, max, patch, catalog, onChampion }: Props)
                 <th scope="col" className="c-rank">
                   {t("tierlist.col.rank")}
                 </th>
-                <th scope="col" className="c-lane">
-                  {t("duo.roles")}
-                </th>
                 <th scope="col" className="c-champ">
                   {t("duo.pair")}
                 </th>
@@ -129,12 +126,6 @@ export default function DuoTab({ tier, max, patch, catalog, onChampion }: Props)
               {shown.pairs.map((p, i) => (
                 <tr key={`${p.first}-${p.second}`}>
                   <td className="c-rank">{i + 1}</td>
-                  <td className="c-lane">
-                    <span className="duo-roles">
-                      <RoleIcon role={shown.first} />
-                      <RoleIcon role={shown.second} />
-                    </span>
-                  </td>
                   <th scope="row" className="c-champ">
                     {champion(p.first)}
                     {champion(p.second)}

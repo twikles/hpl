@@ -69,7 +69,7 @@ describe("Sélection : contres", () => {
     const list = await rows();
     expect(list).toHaveLength(3);
     expect(await block()).toHaveTextContent("Bons contre Zed% de victoires dans ce duel");
-    expect(list[0]).toHaveTextContent("tes champions");
+    expect(list[0]).toHaveTextContent("Tes champions");
     expect(list[0]).toHaveTextContent(/54,8\s%/);
     expect(list[0]).toHaveTextContent("62 parties");
     expect(list[0]).toHaveTextContent("ton rang");

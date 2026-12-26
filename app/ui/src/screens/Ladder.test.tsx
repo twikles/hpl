@@ -87,7 +87,7 @@ describe("Classements", () => {
   it("nom pas encore résolu : affiché sans bloquer, sans lien", async () => {
     await open(mk());
     await screen.findByRole("table");
-    expect(screen.getByText("Nom en cours de résolution")).toBeInTheDocument();
+    expect(screen.getByText("Nom pas encore connu")).toBeInTheDocument();
   });
 
   it("clic sur un joueur : écran Joueur avec ce Riot ID", async () => {

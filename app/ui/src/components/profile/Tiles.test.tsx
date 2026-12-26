@@ -156,15 +156,15 @@ describe("tuiles", () => {
     expect(list).toHaveAttribute("aria-label", "Statistiques récentes");
     expect(list.querySelectorAll("dd")).toHaveLength(8);
     for (const dd of list.querySelectorAll("dd")) expect(dd).toHaveTextContent(/\d/);
-    for (const name of ["Score HPL", "Or/min", "Vision/min"]) expect(within(list).getByText(name)).toBeInTheDocument();
-    expect(within(list).getByText("CSM")).toHaveAttribute("data-tip", "CS par minute");
+    for (const name of ["Note", "Or/min", "Vision/min"]) expect(within(list).getByText(name)).toBeInTheDocument();
+    expect(within(list).getByText("CS/min")).toHaveAttribute("data-tip", "CS par minute");
     expect(within(list).getAllByText(/tes 5 dernières, vs ta moyenne des \d+ précédentes/).length).toBeGreaterThan(0);
   });
 
   it("ancien serveur sans champ scores : le score reste à sa place, sans chiffre", () => {
     const { scores: _s, average: _a, ...old } = sampleHistory(0, ME_PUUID);
     grid(old as HistoryPage);
-    expect(screen.getByText("Score HPL").closest("div")).toHaveTextContent("—");
+    expect(screen.getByText("Note").closest("div")).toHaveTextContent("—");
   });
 });
 
