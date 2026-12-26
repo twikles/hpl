@@ -1,3 +1,4 @@
+import Facts from "../../ui/Facts";
 import { tip } from "../../ui/Tips";
 import type { CSSProperties } from "react";
 import { pct } from "../../format";
@@ -135,7 +136,7 @@ function Side({ team, open, catalog, onPlayer, rankOf }: Props & { team: number 
           </span>
         )}
         <span className="gd-totals mono">
-          {totals.kills} / {totals.deaths} / {totals.assists} · {t("match.gold")} {thousands(totals.gold)}
+          <Facts of={[`${totals.kills} / ${totals.deaths} / ${totals.assists}`, `${t("match.gold")} ${thousands(totals.gold)}`]} />
         </span>
       </div>
       <table>

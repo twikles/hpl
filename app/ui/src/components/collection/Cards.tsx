@@ -8,7 +8,7 @@ type Open = (id: number, from: HTMLElement) => void;
 /** Prix boutique, sinon « Obtenu » ; un manquant le dit en toutes lettres. */
 function Caption({ item, skin }: { item: Item; skin: boolean }) {
   const price = item.price === null ? null : rp(item.price);
-  if (!item.owned) return <span className="col-own">{[t("collection.missing"), price].filter(Boolean).join(" · ")}</span>;
+  if (!item.owned) return <span className="col-own">{[t("collection.missing"), price].filter(Boolean).join(", ")}</span>;
   return (
     <span className="col-own">
       {price && <span className="sr-only">{t("collection.owned")} </span>}
@@ -25,7 +25,7 @@ function Card({ item, skin, onOpen }: { item: Item; skin: boolean; onOpen?: Open
       <span className="col-art">
         <GameIcon lazy src={item.image} fallback={<GameIcon lazy src={item.portrait} fallback={initials} />} />
       </span>
-      {item.rarity && (
+      {item.rarity && item.rarity !== "standard" && (
         <span className="col-badge" {...tip(rarityLabel(item.rarity))}>
           <span className={`col-gem r-${item.rarity}`} aria-hidden="true" />
           <span className="sr-only">{rarityLabel(item.rarity)}</span>

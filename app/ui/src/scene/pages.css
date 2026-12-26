@@ -114,7 +114,6 @@
 .postgame .pg-hero h1 { font-size: clamp(44px, 4.8vw, 76px); font-weight: 780; font-stretch: 118%; letter-spacing: -0.03em; }
 .postgame .pg-hero.win h1 { color: var(--win); }
 .postgame .pg-hero .pg-meta { color: var(--k-text2); font-size: 15px; }
-.postgame .pg-hero .pg-phrase { font-size: 17px; }
 .app .body > main.page.postgame .pg-body { max-width: none; padding: 20px var(--edge) 40px; background: linear-gradient(180deg, transparent, color-mix(in oklch, var(--k-bg) 90%, transparent) 60px); }
 .postgame .pg-title { border: 0; padding: 0; }
 .postgame .pg-title h2 { font-size: 20px; }
@@ -149,7 +148,6 @@
 .versus-art small { color: var(--k-text2); font-size: 14px; }
 .versus-art b { position: absolute; z-index: 1; left: 18px; bottom: 12px; font-size: 18px; }
 .versus-art b + b { left: auto; right: 22px; }
-.bp .sx-cwarn { display: block; margin-top: 10px; color: var(--k-muted); font-size: 13px; }
 
 /* ==== Duo ==== */
 .tl > .tl-bar, .tl > * > .tl-bar { display: flex; align-items: center; gap: 10px; margin-bottom: 14px; }
@@ -178,8 +176,6 @@
   .pf-ranks .rank-foot { margin-left: 8px; padding-left: 12px; font-size: 13px; }
   .pf-hero .figures { gap: 8px 24px; }
   .pf-hero .figures dd { font-size: 23px; }
-  .bp-page { gap: 6px 8px; }
-  .bp-page li { gap: 6px; font-size: 12.5px; font-stretch: 82%; }
 }
 @media (max-width: 1320px) {
   .pf-hero .figures { width: max-content; margin-left: -12px; padding: 6px 12px; border-radius: 8px; background: linear-gradient(90deg, transparent, oklch(from var(--k-bg) l c h / 0.72) 45%); }

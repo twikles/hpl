@@ -59,7 +59,7 @@ export default function RankCard({ label, entry, index = 0 }: Props) {
       </div>
       <div className="rank-foot mono">
         <span>
-          {t("rank.wins", { n: entry.wins })} · <span className="loss">{t("rank.losses", { n: entry.losses })}</span>
+          {t("rank.wins", { n: entry.wins })}{" "}<span className="loss">{t("rank.losses", { n: entry.losses })}</span>
         </span>
         <span className="rank-wr">
           {pct(wr)}

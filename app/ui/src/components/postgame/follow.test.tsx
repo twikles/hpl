@@ -195,7 +195,7 @@ describe("après-partie", () => {
   it("les scores ont leurs en-têtes CS et or", () => {
     recap(history(3));
     const head = document.querySelector(".pg-cols")!;
-    expect(head).toHaveTextContent("sbires");
+    expect(head).toHaveTextContent("CS");
     expect(head).toHaveTextContent("or");
     expect(head).toHaveAttribute("aria-hidden", "true");
   });

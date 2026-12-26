@@ -81,7 +81,6 @@ export default function DuoTab({ tier, max, patch, catalog, onChampion }: Props)
     <>
       <div className="tl-bar">
         {select(t("duo.first"), first, second, setFirst)}
-        <span className="muted">{t("duo.with")}</span>
         {select(t("duo.second"), second, first, setSecond)}
       </div>
       {shown === undefined ? (

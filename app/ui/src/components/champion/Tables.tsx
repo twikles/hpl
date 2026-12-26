@@ -55,7 +55,7 @@ export function Choices({ details, catalog, kit }: { details: ChampionDetails; c
   return (
     <div className="fx-pairs">
       {spells.length > 0 && (
-        <Box title={t("fiche.spells")}>
+        <Box title={t("build.spells")}>
           <ul className="fx-choices">
             {spells.map((r) => (
               <Choice key={r.value.join()} row={r} games={games}>
@@ -68,7 +68,7 @@ export function Choices({ details, catalog, kit }: { details: ChampionDetails; c
         </Box>
       )}
       {orders.length > 0 && (
-        <Box title={t("champpage.skillOrder")}>
+        <Box title={t("build.skills")}>
           <ul className="fx-choices orders">
             {orders.map((r) => (
               <Choice key={r.value.join()} row={r} games={games}>
@@ -239,7 +239,7 @@ const tight = numberFormat({ minimumFractionDigits: 1, maximumFractionDigits: 1 
 const two = numberFormat({ maximumFractionDigits: 2 });
 
 /** « Stats » : un chiffre sans donnée n'a pas de ligne. */
-export function Figures({ details, averages, name }: { details: ChampionDetails | null | undefined; averages: RankAverages | null | undefined; name: string }) {
+export function Figures({ details, averages }: { details: ChampionDetails | null | undefined; averages: RankAverages | null | undefined }) {
   const f = details?.figures;
   const a = averages && averages.games > 0 ? averages : null;
   const num = (v: number | null | undefined, write: (v: number) => string) => (v == null ? null : write(v));
@@ -268,7 +268,7 @@ export function Figures({ details, averages, name }: { details: ChampionDetails 
   const known = groups.map((g) => g.filter((row): row is [TKey, string] => row[1] !== null)).filter((g) => g.length > 0);
   if (known.length === 0) return null;
   return (
-    <Box title={t("fiche.stats", { name })} label={t("champpage.averages")}>
+    <Box title={t("champpage.averages")} label={t("champpage.averages")}>
       {known.map((group, i) => (
         <dl key={i} className="fx-stats">
           {group.map(([key, value]) => (

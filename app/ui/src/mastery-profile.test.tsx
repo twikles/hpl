@@ -18,7 +18,7 @@ const show = async (b: FakeBridge) => {
       <App />
     </BridgeContext.Provider>,
   );
-  const box = await screen.findByRole("list", { name: "Performance par champion" });
+  const box = await screen.findByRole("list", { name: "Champions" });
   await act(() => new Promise<void>((r) => setTimeout(r, 100)));
   return box;
 };

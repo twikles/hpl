@@ -18,7 +18,7 @@ function setup() {
 describe("Réglages : signalements", () => {
   it("lets automatic error reports be turned off", async () => {
     const bridge = setup();
-    await settingsPage("Aide et diagnostic");
+    await settingsPage("Aide");
     const box = screen.getByRole("switch", { name: "Envoyer automatiquement les erreurs" });
     expect(box).toBeChecked();
     await userEvent.click(box);
@@ -27,8 +27,8 @@ describe("Réglages : signalements", () => {
 
   it("opens the report form", async () => {
     setup();
-    await settingsPage("Aide et diagnostic");
-    await userEvent.click(screen.getByRole("button", { name: "Signaler un problème" }));
+    await settingsPage("Aide");
+    await userEvent.click(screen.getByRole("button", { name: "Signaler" }));
     expect(screen.getByRole("dialog", { name: "Signaler un problème" })).toBeInTheDocument();
   });
 });

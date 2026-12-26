@@ -563,7 +563,7 @@ export default function Settings({ state, catalog = null, settingsTarget = null,
         help: t("settings.reportHelp"),
         control: (
           <button type="button" className="st-btn" onClick={() => setReporting(true)}>
-            {t("report.title")}
+            {t("common.report")}
           </button>
         ),
         below: report.shown ? <ReportDialog closing={report.closing} onClose={() => setReporting(false)} /> : undefined,
@@ -904,7 +904,7 @@ export default function Settings({ state, catalog = null, settingsTarget = null,
 
   const card = (c: (typeof main)[number]) => (
     <section key={c.id} id={`st-${c.id}`} className={c.id === "danger" ? "st-card danger" : "st-card"} aria-labelledby={`st-${c.id}-title`}>
-      <h2 id={`st-${c.id}-title`} className={!needle && lone(c.id) ? "sr-only" : undefined}>
+      <h2 id={`st-${c.id}-title`} className={!needle && (lone(c.id) || t(CARDS[c.id].title) === t(shownPage.title)) ? "sr-only" : undefined}>
         {t(CARDS[c.id].title)}
       </h2>
       {c.rows.map((row) => (

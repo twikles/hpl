@@ -184,7 +184,6 @@
 .ladder .lad-art { position: absolute; z-index: -2; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: 50% 14%; }
 .ladder .lad-head { position: absolute; top: 12px; left: 20px; right: 18px; display: flex; align-items: center; gap: 10px; width: auto; }
 .ladder .lad-head .lad-rank { color: var(--k-text); font-family: var(--ui); font-size: 46px; font-weight: 850; font-stretch: 115%; line-height: 1; text-shadow: 0 2px 14px oklch(0.1 0.02 var(--hue)); }
-.ladder .p1 .lad-rank { color: var(--k-acc); }
 .ladder .lad-role { margin-left: auto; padding: 6px; border-radius: 7px; background: oklch(0.14 0.02 var(--hue) / 0.88); }
 .ladder .lad-who { position: static; display: flex; align-items: center; gap: 12px; margin: 0; padding: 0; }
 .ladder .lad-who img { width: 44px; height: 44px; border-radius: 9px; }
@@ -215,6 +214,7 @@
   .cmp-grid { gap: 0 28px; }
   .cmp-table tr { gap: 8px; }
   .mu-frequent { grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); }
+  .mu-frequent strong { white-space: normal; line-height: 1.2; }
   .ladder .lad-place { padding: 14px 16px; }
 }
 

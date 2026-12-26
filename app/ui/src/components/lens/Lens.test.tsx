@@ -352,7 +352,7 @@ describe("Lens : ce qui est montré", () => {
   it("une phrase en tête : le plus net progrès et le plus net recul", async () => {
     show(bridgeWith(range(0, 20, (i) => lensMatch(i, { me: i < 10 ? { cs: 300, gold: 9000 } : { cs: 150, gold: 12000 } }))));
     const verdict = await screen.findByTestId("lens-verdict");
-    expect(verdict).toHaveTextContent("Plus net progrès : Sbires par minute (10,0 contre 5,0).");
+    expect(verdict).toHaveTextContent("Plus net progrès : CS/min (10,0 contre 5,0).");
     expect(verdict).toHaveTextContent("Plus net recul : Or par minute (300 contre 400).");
   });
 

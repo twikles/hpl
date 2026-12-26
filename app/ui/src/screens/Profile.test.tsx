@@ -40,7 +40,7 @@ describe("Accueil : mon profil", () => {
     expect(within(solo).getByText("Émeraude II")).toBeInTheDocument();
     expect(solo).toHaveTextContent("64 LP");
     expect(solo).toHaveTextContent("58 V 49 D");
-    expect(await screen.findByRole("list", { name: "Performance par champion" })).toHaveTextContent("Ahri");
+    expect(await screen.findByRole("list", { name: "Champions" })).toHaveTextContent("Ahri");
   });
 
   it("shows skeletons while loading", async () => {
@@ -83,7 +83,7 @@ describe("Accueil : mon profil", () => {
     await openMyProfile();
     await searchPlayer("Mira Belle#0042");
     expect(await screen.findByRole("heading", { name: /Mira Belle/ })).toBeInTheDocument();
-    for (const name of ["Solo/duo", "Flexible", "Courbe de LP"]) {
+    for (const name of ["Solo/duo", "Flex", "Courbe de LP"]) {
       expect(screen.getByRole("region", { name })).toBeInTheDocument();
     }
     expect(await screen.findByRole("img", { name: /Courbe de LP : de Platine I 62 LP à Émeraude II 64 LP/ })).toBeInTheDocument();
@@ -175,7 +175,7 @@ describe("profil d'un joueur : disposition", () => {
     expect(await within(await screen.findByRole("region", { name: "Joueur" })).findByText("KDA")).toBeInTheDocument();
     const games = screen.getByRole("list", { name: "Parties" });
     expect(within(games).getAllByRole("listitem").length).toBe(20);
-    for (const name of ["Records", "Joué avec", "Performance par champion", "Courbe de LP"]) {
+    for (const name of ["Records", "Joué avec", "Champions", "Courbe de LP"]) {
       expect(screen.getByRole("region", { name })).toBeInTheDocument();
     }
   });
@@ -221,7 +221,7 @@ describe("Joueur : bannière haute et lignes de parties", () => {
     expect(games.matches.length).toBeGreaterThan(1);
     await openPlayer(bridge);
     await searchPlayer("Mira Belle#0042");
-    expect(await screen.findByText(/dernières parties · Saisons 2025 et 2026/)).toBeInTheDocument();
+    expect(await screen.findByText(/dernières parties \(Saisons 2025 et 2026\)/)).toBeInTheDocument();
   });
 
   it("donne la durée et le ratio KDA de chaque partie", async () => {

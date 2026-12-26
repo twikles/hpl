@@ -42,7 +42,7 @@ describe("icônes Data Dragon", () => {
     const { container, unmount } = renderApp(sampleState());
     const runes = document.querySelector<HTMLElement>(".bp-page")!;
     expect(runes.querySelector(`img[src="${sampleLabels().runeIcons[8112]}"]`)).not.toBeNull();
-    const build = document.querySelector<HTMLElement>(".bp-buy")!;
+    const build = document.querySelector<HTMLElement>(".bp")!;
     expect(build.querySelector(`img[src="${sampleLabels().itemIcons[6655]}"]`)).not.toBeNull();
     expect(build.querySelector(`img[src="${sampleLabels().spellIcons[4]}"]`)).not.toBeNull();
     // L'illustration du champion est la scène, derrière toute la fenêtre.
@@ -51,10 +51,8 @@ describe("icônes Data Dragon", () => {
 
     const labels = { ...sampleLabels(), runeIcons: {}, itemIcons: {}, spellIcons: {} };
     renderApp(sampleState({ labels }));
-    await buildTab("Objets");
-    const build2 = screen.getByRole("region", { name: "Sorts et objets" });
-    expect(within(build2).getByText("AD")).toBeInTheDocument(); // Anneau de Doran
-    await buildTab("Arbre de runes");
+    expect(within(screen.getByRole("group", { name: "Départ" })).getByText("AD")).toBeInTheDocument(); // Anneau de Doran
+    await buildTab("Runes");
     // Sans image : une pastille par rune, le nom reste lu.
     expect(screen.getByRole("region", { name: "Runes" }).querySelectorAll(".sx-tree .sx-rune.on .sx-dot").length).toBe(6);
   });
@@ -63,8 +61,8 @@ describe("icônes Data Dragon", () => {
 describe("chargement", () => {
   it("shows skeletons while loading and announces it", () => {
     renderApp(sampleState({ stats: null, loading: true }));
-    expect(screen.getByText("Chargement des stats…")).toHaveAttribute("role", "status");
-    expect(document.querySelectorAll(".skel").length).toBeGreaterThan(10);
+    expect(screen.getByRole("status", { name: "Chargement des stats…" })).toBeInTheDocument();
+    expect(document.querySelectorAll(".skel").length).toBeGreaterThan(5);
     expect(screen.queryByText("—")).not.toBeInTheDocument();
   });
 

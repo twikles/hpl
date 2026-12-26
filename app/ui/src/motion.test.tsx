@@ -147,7 +147,7 @@ describe("repères qui glissent et mise en évidence", () => {
     app(sampleState({ draft: sampleDraft({ myTurn: true }) }), sampleSettings(), "selection");
     const mine = await screen.findByRole("list", { name: "Ton équipe" });
     expect(mine.querySelectorAll("li.turn")).toHaveLength(1);
-    expect(mine.querySelector("li.turn")).toHaveTextContent("À toi de choisir");
+    expect(mine.querySelector("li.turn")).toHaveTextContent("À toi");
   });
 });
 

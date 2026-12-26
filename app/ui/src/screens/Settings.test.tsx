@@ -33,7 +33,7 @@ describe("Réglages : disposition", () => {
   it("navigation à gauche avec ses sous-parties, titre et cartes à droite", async () => {
     renderSettings();
     const menu = await nav();
-    for (const name of ["Général", "Serveur", "Comptes", "Aide et diagnostic", "Sélection"])
+    for (const name of ["Général", "Serveur", "Comptes", "Aide", "Sélection"])
       expect(within(menu).getAllByRole("button", { name }).length).toBeGreaterThan(0);
     expect(screen.getByRole("heading", { level: 2, name: "Général" })).toBeInTheDocument();
     expect(screen.getByRole("region", { name: "Application" })).toBeInTheDocument();
@@ -107,7 +107,7 @@ describe("Réglages : application", () => {
 
   it("export des journaux : le chemin du fichier, ou l'échec", async () => {
     const bridge = renderSettings();
-    await settingsPage("Aide et diagnostic", { advanced: true });
+    await settingsPage("Aide", { advanced: true });
     const btn = screen.getByRole("button", { name: "Exporter les journaux" });
     await userEvent.click(btn);
     expect(await screen.findByText(/hpl-journaux-1\.log/)).toBeInTheDocument();
@@ -162,7 +162,7 @@ describe("Réglages : serveur et comptes", () => {
     vi.stubGlobal("location", { ...window.location, reload });
     localStorage.setItem("hpl.temoin", "1");
     const bridge = renderSettings();
-    await settingsPage("Aide et diagnostic");
+    await settingsPage("Aide");
     const reset = screen.getByRole("button", { name: "Réinitialiser" });
     await userEvent.click(reset);
     await userEvent.click(screen.getByRole("button", { name: "Annuler" }));
@@ -205,7 +205,7 @@ describe("Réglages : jeu", () => {
   it("« Rang des stats » : Auto par défaut", async () => {
     const bridge = renderSettings();
     await draft();
-    const select = screen.getByLabelText("Rang des stats");
+    const select = screen.getByLabelText("Rang");
     expect(select).toHaveAttribute("data-value", "AUTO");
     const options = optionsOf(select).map((o) => o.textContent);
     expect(options).toEqual(["Auto", "Tous", "Argent+", "Or+", "Platine+", "Émeraude+", "Diamant+", "Maître+"]);
@@ -234,10 +234,10 @@ describe("Réglages : invitation", () => {
       await settingsPage("Serveur");
       bridge.importInvite.mockResolvedValueOnce({ status: "imported", serverUrl: "http://nas:8787" });
       bridge.getSettings.mockResolvedValue(sampleSettings({ serverUrl: "http://nas:8787", accessKey: "Secrete" }));
-      const field = await screen.findByLabelText("Coller un lien d'invitation");
+      const field = await screen.findByLabelText("Lien d'invitation");
       expect(field).toHaveAttribute("type", "password");
       await userEvent.type(field, LINK);
-      await userEvent.click(screen.getByRole("button", { name: "Importer le lien" }));
+      await userEvent.click(screen.getByRole("button", { name: "Rejoindre" }));
       expect(bridge.importInvite).toHaveBeenCalledWith(LINK, false);
       expect(await screen.findByText("Invitation importée : http://nas:8787")).toBeInTheDocument();
       await userEvent.click(screen.getByRole("button", { name: "Avancé" }));
@@ -250,8 +250,8 @@ describe("Réglages : invitation", () => {
       const bridge = renderSettings();
       await settingsPage("Serveur");
       bridge.importInvite.mockResolvedValueOnce({ status: "needs_confirmation", serverUrl: "http://nas:8787" });
-      await userEvent.type(await screen.findByLabelText("Coller un lien d'invitation"), LINK);
-      await userEvent.click(screen.getByRole("button", { name: "Importer le lien" }));
+      await userEvent.type(await screen.findByLabelText("Lien d'invitation"), LINK);
+      await userEvent.click(screen.getByRole("button", { name: "Rejoindre" }));
       expect(await screen.findByText(/Remplacer l'adresse et la clé actuelles/)).toBeInTheDocument();
       await userEvent.click(screen.getByRole("button", { name: "Annuler" }));
       expect(bridge.importInvite).toHaveBeenCalledTimes(1);
@@ -264,8 +264,8 @@ describe("Réglages : invitation", () => {
       const bridge = renderSettings();
       await settingsPage("Serveur");
       bridge.importInvite.mockResolvedValueOnce({ status: "needs_confirmation", serverUrl: "http://nas:8787" });
-      await userEvent.type(await screen.findByLabelText("Coller un lien d'invitation"), LINK);
-      await userEvent.click(screen.getByRole("button", { name: "Importer le lien" }));
+      await userEvent.type(await screen.findByLabelText("Lien d'invitation"), LINK);
+      await userEvent.click(screen.getByRole("button", { name: "Rejoindre" }));
       await userEvent.click(await screen.findByRole("button", { name: "Remplacer" }));
       expect(bridge.importInvite).toHaveBeenLastCalledWith(LINK, true);
     });
@@ -274,14 +274,14 @@ describe("Réglages : invitation", () => {
       const bridge = renderSettings();
       await settingsPage("Serveur");
       bridge.importInvite.mockRejectedValueOnce("malformed");
-      await userEvent.type(await screen.findByLabelText("Coller un lien d'invitation"), LINK);
-      await userEvent.click(screen.getByRole("button", { name: "Importer le lien" }));
+      await userEvent.type(await screen.findByLabelText("Lien d'invitation"), LINK);
+      await userEvent.click(screen.getByRole("button", { name: "Rejoindre" }));
       expect(await screen.findByText("Lien d'invitation invalide.")).toBeInTheDocument();
       bridge.importInvite.mockRejectedValueOnce("unknown_scheme");
-      await userEvent.click(screen.getByRole("button", { name: "Importer le lien" }));
+      await userEvent.click(screen.getByRole("button", { name: "Rejoindre" }));
       expect(await screen.findByText("Ce n'est pas un lien d'invitation HPL.")).toBeInTheDocument();
       bridge.importInvite.mockRejectedValueOnce("save_failed");
-      await userEvent.click(screen.getByRole("button", { name: "Importer le lien" }));
+      await userEvent.click(screen.getByRole("button", { name: "Rejoindre" }));
       expect(await screen.findByText(/Réglages non enregistrés/)).toBeInTheDocument();
       expect(screen.queryByText("Lien d'invitation invalide.")).not.toBeInTheDocument();
       expect(document.body.textContent).not.toContain("Secrete");

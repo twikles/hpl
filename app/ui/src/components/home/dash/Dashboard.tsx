@@ -1,3 +1,4 @@
+import Facts from "../../../ui/Facts";
 import { tip } from "../../../ui/Tips";
 import { useMemo, useState, type ReactNode } from "react";
 import { useAccounts, useActiveAccount } from "../../../account";
@@ -104,7 +105,8 @@ function LiveFriends({ catalog, onSearch, onNavigate }: Pick<Props, "catalog" | 
                 <span>
                   <strong>{s.lead.name}</strong>
                   <small>
-                    {t("dash.spot.live")} · {championName(catalog, s.lead.championId, "")}
+                    {t("dash.spot.live")}
+                    <span className="sr-only">, {championName(catalog, s.lead.championId, "")}</span>
                   </small>
                 </span>
               </button>
@@ -211,8 +213,7 @@ export default function Dashboard({ profile, catalog, source: from, meta, onNavi
             </button>
           </h1>
           <p className="hm-tag">
-            #{profile.tagLine}
-            {region && region !== profile.tagLine && ` · ${region}`} · {t("scene.level", { n: profile.summonerLevel })}
+            <Facts of={[`#${profile.tagLine}`, region !== profile.tagLine && region]} />{" "}
             <span className="sr-only">{source && t("profile.level", { level: profile.summonerLevel, source: from })}</span>
           </p>
           <section className={`hm-rank ${entry ? `tier-${tierKey(entry.tier)}` : "unranked"}`} aria-label={entry ? queueLabel : t("rank.unrankedAria", { label: queueLabel })}>
@@ -223,8 +224,7 @@ export default function Dashboard({ profile, catalog, source: from, meta, onNavi
                 {entry && <b>{entry.lp} LP</b>}
               </strong>
               <small>
-                {queueLabel} ·{" "}
-                {entry ? `${t("rank.wins", { n: entry.wins })} ${t("rank.losses", { n: entry.losses })} · ${pct(winRate(entry.wins, games))}` : t("rank.noPlacement")}
+                <Facts of={entry ? [queueLabel, `${t("rank.wins", { n: entry.wins })} ${t("rank.losses", { n: entry.losses })}`, pct(winRate(entry.wins, games))] : [queueLabel, t("rank.noPlacement")]} />
               </small>
             </p>
           </section>
@@ -323,7 +323,7 @@ export default function Dashboard({ profile, catalog, source: from, meta, onNavi
                         <strong>{name}</strong>
                         <b>{pct(winRate(c.wins, c.games))}</b>
                         <small>
-                          {t("rank.wins", { n: c.wins })} {t("rank.losses", { n: c.losses })} · {one.format(c.avgKills)} / {one.format(c.avgDeaths)} / {one.format(c.avgAssists)}
+                          <Facts of={[`${t("rank.wins", { n: c.wins })} ${t("rank.losses", { n: c.losses })}`, `${one.format(c.avgKills)} / ${one.format(c.avgDeaths)} / ${one.format(c.avgAssists)}`]} />
                         </small>
                       </span>
                     </li>
@@ -342,7 +342,7 @@ export default function Dashboard({ profile, catalog, source: from, meta, onNavi
                   </i>
                   <b>{r.winRate === null ? "—" : pct(r.winRate)}</b>
                   <small>
-                    {r.games} {t(plural(r.games) ? "games.many" : "games.one")}
+                    {r.games > 0 && `${r.games} ${t(plural(r.games) ? "games.many" : "games.one")}`}
                   </small>
                 </li>
               ))}

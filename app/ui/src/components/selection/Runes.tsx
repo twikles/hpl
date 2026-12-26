@@ -1,61 +1,17 @@
 import { tip } from "../../ui/Tips";
 import { runeTitle } from "../../profile-format";
 import type { ReactNode } from "react";
-import { completeSkillPath, count, nameOr, pct, STATS_ERROR_TEXT } from "../../format";
-import type { Ability } from "../../generated/Ability";
+import { nameOr, pct, STATS_ERROR_TEXT } from "../../format";
 import type { AppState } from "../../generated/AppState";
 import type { Catalog } from "../../generated/Catalog";
 import type { ChampionStats } from "../../generated/ChampionStats";
-import type { Skill } from "../../generated/Skill";
 import { t } from "../../i18n";
 import { SHARD_ROWS } from "../champion/BuildSection";
 import GameIcon from "../GameIcon";
-import { SkillIcon } from "../SkillGrid";
 import TreeRow from "../TreeRow";
 
 export function Imported({ on }: { on: boolean }) {
   return on ? <span className="sx-imported">{t("draft.imported")}</span> : null;
-}
-
-const KEYS: Skill[] = ["Q", "W", "E", "R"];
-
-function Skills({ stats, kit }: { stats: ChampionStats; kit: Ability[] }) {
-  const path = completeSkillPath(stats.skillPath.value, stats.skillMaxOrder);
-  return (
-    <div className="sx-skills">
-      <header className="sx-head">
-        <h3>{t("draft.skillOrder")}</h3>
-        <small>{t("champpage.games", { n: count(stats.skillPath.games) })}</small>
-      </header>
-      <p className="sx-order">
-        {stats.skillMaxOrder.map((k, i) => {
-          const ability = kit.find((a) => a.key === k);
-          return (
-            <span key={k} {...tip(ability?.name)}>
-              {i > 0 && <i aria-hidden="true">›</i>}
-              <GameIcon src={ability?.image} fallback={null} />
-              <strong>{k}</strong>
-            </span>
-          );
-        })}
-      </p>
-      <div className="sx-levels" role="img" aria-label={t("skills.aria", { path: path.join(" ") })}>
-        {KEYS.map((k) => (
-          <div key={k}>
-            <span>
-              <SkillIcon ability={kit.find((a) => a.key === k)} />
-              {k}
-            </span>
-            {path.map((s, i) => (
-              <span key={i} className={s === k ? "on" : undefined}>
-                {s === k ? i + 1 : ""}
-              </span>
-            ))}
-          </div>
-        ))}
-      </div>
-    </div>
-  );
 }
 
 interface Props {
@@ -63,26 +19,31 @@ interface Props {
   /** Stats avec la variante choisie appliquée. */
   stats: ChampionStats | null;
   catalog: Catalog | null;
-  kit: Ability[];
   onRetry(): void;
   /** Import : bouton, import automatique et dernier résultat. */
   tools?: ReactNode;
 }
 
-/** Centre : les deux arbres (runes prises en couleur), les fragments et les compétences. */
-export default function Runes({ state, stats, catalog, kit, onRetry, tools }: Props) {
+/** Centre : les deux arbres (runes prises en couleur) et les fragments. */
+export default function Runes({ state, stats, catalog, onRetry, tools }: Props) {
   const { labels } = state;
   const name = (id: number) => nameOr(labels?.runeNames, id);
   const icon = (id: number) => labels?.runeIcons?.[id] ?? catalog?.runeIcons?.[id];
 
   if (!stats) {
-    const blocked = state.statsError ? STATS_ERROR_TEXT[state.statsError] : state.loading ? t("runes.loading") : t("runes.noStats");
+    if (state.loading && !state.statsError)
+      return (
+        <div className="sx-skel" role="status" aria-label={t("runes.loading")}>
+          {Array.from({ length: 6 }, (_, i) => (
+            <span key={i} className="skel" />
+          ))}
+        </div>
+      );
     return (
       <section className="sx-center" aria-label={t("runes.aria")}>
-        {tools && <header className="sx-runes-head">{tools}</header>}
         <div className="notice-row">
           <p className="notice" id="import-blocked" role={state.statsError ? "alert" : "status"}>
-            {blocked}
+            {state.statsError ? STATS_ERROR_TEXT[state.statsError] : t("runes.noStats")}
           </p>
           {state.statsError && (
             <button type="button" className="seg" onClick={onRetry}>
@@ -90,13 +51,6 @@ export default function Runes({ state, stats, catalog, kit, onRetry, tools }: Pr
             </button>
           )}
         </div>
-        {state.loading && !state.statsError && (
-          <div className="sx-skel-trees" aria-hidden="true">
-            {Array.from({ length: 12 }, (_, i) => (
-              <span key={i} className="skel" />
-            ))}
-          </div>
-        )}
       </section>
     );
   }
@@ -173,7 +127,6 @@ export default function Runes({ state, stats, catalog, kit, onRetry, tools }: Pr
           </div>
         </div>
       </div>
-      <Skills stats={stats} kit={kit} />
     </section>
   );
 }

@@ -60,7 +60,7 @@ describe("tableau de bord", () => {
     expect(within(files).getByRole("button", { name: "Tout" })).toHaveAttribute("aria-pressed", "true");
     expect(within(await games()).getAllByRole("button")).toHaveLength(8);
     expect(within(await games()).getAllByText("Note 70 sur 100")).toHaveLength(8);
-    expect(screen.getByRole("list", { name: "Performance par champion" })).toBeInTheDocument();
+    expect(screen.getByRole("list", { name: "Champions" })).toBeInTheDocument();
     expect(within(screen.getByRole("list", { name: "Résultats par rôle" })).getAllByRole("listitem")).toHaveLength(5);
     expect(screen.getByText("Point fort : Vision, 88 sur 100")).toHaveAttribute("data-tip", expect.stringMatching(/^Moyenne sur \d+ parties$/));
   });
@@ -86,7 +86,7 @@ describe("tableau de bord", () => {
     await tiles();
     const calls = b.getHistory.mock.calls.length;
     await userEvent.click(screen.getByRole("button", { name: "Flex" }));
-    expect(screen.getByRole("region", { name: "Flexible" })).toHaveTextContent("Platine I");
+    expect(screen.getByRole("region", { name: "Flex" })).toHaveTextContent("Platine I");
     await userEvent.click(screen.getByRole("button", { name: "ARAM" }));
     await userEvent.click(screen.getByRole("button", { name: "Normale" }));
     await userEvent.click(screen.getByRole("button", { name: "Solo" }));
@@ -226,7 +226,7 @@ describe("tableau de bord", () => {
     show(b);
     await tiles();
     expect(within(await games()).getAllByText(/, Mid$/)).toHaveLength(8);
-    expect(container.querySelector(".hm-tag")!.textContent).toMatch(/^#EUW · Niveau 312/);
+    expect(container.querySelector(".hm-tag")!.textContent).toMatch(/^#EUW/);
   });
 
   it("le bouton Overlay mène au réglage « Afficher l'overlay », sans « bientôt »", async () => {
@@ -327,7 +327,7 @@ describe("saison sur le tableau de bord", () => {
     return b;
   };
   /** Le bloc de la saison : champions et rôles, avec leur source en tête. */
-  const perf = async () => (await screen.findByRole("list", { name: "Performance par champion" })).closest("section")!;
+  const perf = async () => (await screen.findByRole("list", { name: "Champions" })).closest("section")!;
   const lanes = () => screen.findByRole("list", { name: "Résultats par rôle" });
 
   it("champions et rôles portent sur la saison, et le disent", async () => {

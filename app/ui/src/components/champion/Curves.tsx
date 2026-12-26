@@ -74,27 +74,27 @@ export function Area({ values, label, ticks, marks = [], width: W = 320 }: Props
 }
 
 /** Winrate, sélection et bans jour par jour. Rien avec moins de deux jours. */
-export function Daily({ details, name }: { details: ChampionDetails; name: string }) {
+export function Daily({ details }: { details: ChampionDetails }) {
   const days = details.daily;
   if (days.length < 2) return null;
   const marks = days.flatMap((d, i) => (i > 0 && d.patch !== days[i - 1]!.patch ? [{ at: i, text: d.patch }] : []));
   // Au plus quatre dates, la dernière toujours.
   const step = Math.max(1, Math.ceil(days.length / 4));
   const ticks = days.flatMap((d, i) => ((days.length - 1 - i) % step === 0 ? [{ at: i, text: dayFmt.format(d.day) }] : []));
-  const curve = (title: TKey, key: TKey, pick: (d: (typeof days)[number]) => number) => {
+  const curve = (key: TKey, pick: (d: (typeof days)[number]) => number) => {
     const values = days.map(pick);
     return (
       <figure>
-        <figcaption>{t(title, { name })}</figcaption>
+        <figcaption>{t(key)}</figcaption>
         <Area values={values} ticks={ticks} marks={marks} label={t("champpage.curve", { name: t(key), from: pct(values[0]!), to: pct(values[values.length - 1]!) })} />
       </figure>
     );
   };
   return (
     <section className="fx-daily" aria-label={t("champpage.days")}>
-      {curve("fiche.daysWin", "fiche.colWin", (d) => d.winRate)}
-      {curve("fiche.daysPick", "fiche.colPick", (d) => d.pickRate)}
-      {curve("fiche.daysBan", "champpage.banRate", (d) => d.banRate)}
+      {curve("fiche.colWin", (d) => d.winRate)}
+      {curve("fiche.colPick", (d) => d.pickRate)}
+      {curve("champpage.banRate", (d) => d.banRate)}
     </section>
   );
 }

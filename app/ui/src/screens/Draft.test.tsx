@@ -42,8 +42,8 @@ function start(state: AppState, prepare: (b: FakeBridge) => void = () => {}) {
 }
 const choice = () => screen.findByRole("region", { name: "Ton choix" });
 const rows = async () => within(await within(await choice()).findByRole("list", { name: "Champions à choisir" })).getAllByRole("button");
-/** La liste entière est derrière un bouton, avec ses filtres. */
-const openAll = async () => userEvent.click(within(await choice()).getByRole("button", { name: "Tous les champions" }));
+/** La liste entière est derrière « Tous », avec ses filtres. */
+const openAll = async () => userEvent.click(within(await choice()).getByRole("button", { name: "Tous" }));
 const named = async () => (await rows()).map((r) => r.textContent ?? "");
 
 describe("état B : « Ton choix »", () => {
@@ -60,11 +60,11 @@ describe("état B : « Ton choix »", () => {
 
   it("quatre conseils au plus ; la liste entière du rôle est à un clic, et l'on en revient", async () => {
     start(picking(), (b) => b.getTierlist.mockResolvedValue(sampleTierlist({ entries: Array.from({ length: 7 }, (_, i) => tierEntry(2000 + i, "mid", { score: 9 - i, games: 900 })) })));
-    expect(within(await choice()).getByRole("heading", { name: "Les plus forts" })).toBeInTheDocument();
+    expect(within(await choice()).getByRole("button", { name: "Méta" })).toHaveAttribute("aria-pressed", "true");
     expect(await named()).toHaveLength(4);
     await openAll();
     expect(await named()).toHaveLength(7);
-    await userEvent.click(within(await choice()).getByRole("button", { name: "Retour aux conseils" }));
+    await userEvent.click(within(await choice()).getByRole("button", { name: "Méta" }));
     expect(await named()).toHaveLength(4);
   });
 
@@ -73,17 +73,19 @@ describe("état B : « Ton choix »", () => {
     await openAll();
     await userEvent.click(within(await choice()).getByRole("switch", { name: "Hors-méta" }));
     expect(await named()).toHaveLength(4);
-    await userEvent.click(within(await choice()).getByRole("button", { name: "Retour aux conseils" }));
+    await userEvent.click(within(await choice()).getByRole("button", { name: "Méta" }));
     expect(await named()).toHaveLength(3);
   });
 
-  it("chercher ouvre la liste entière ; vider la recherche la referme", async () => {
+  it("la recherche est dans la liste entière et se vide en la quittant", async () => {
     start(picking());
+    await openAll();
     await userEvent.type(within(await choice()).getByRole("searchbox"), names[YASUO]!.slice(0, 4));
     expect(await named()).toHaveLength(1);
     expect(within(await choice()).getByRole("slider", { name: "Maîtrise" })).toBeInTheDocument();
-    await userEvent.clear(within(await choice()).getByRole("searchbox"));
-    expect(await screen.findByRole("heading", { name: "Les plus forts" })).toBeInTheDocument();
+    await userEvent.click(within(await choice()).getByRole("button", { name: "Méta" }));
+    expect(within(await choice()).queryByRole("searchbox")).toBeNull();
+    await openAll();
     expect(within(await choice()).getByRole("searchbox")).toHaveValue("");
   });
 
@@ -166,9 +168,8 @@ describe("état C : après mon choix", () => {
 describe("état D et E", () => {
   it("rôle sans build : un seul message à la place du build", async () => {
     start(sampleState({ draft: sampleDraft(), stats: null, statsError: "no_data" }));
-    expect(await screen.findByRole("heading", { name: "Pas de build" })).toBeInTheDocument();
-    expect(screen.getByText("Pas assez de parties.")).toBeInTheDocument();
-    for (const name of ["Arbre de runes", "Objets"]) expect(screen.queryByRole("tab", { name })).not.toBeInTheDocument();
+    expect(await screen.findByText("Pas assez de parties.")).toBeInTheDocument();
+    for (const name of ["Runes", "Objets"]) expect(screen.queryByRole("tab", { name })).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Importer runes, sorts et objets" })).not.toBeInTheDocument();
     // Les parties des pros restent à portée, comme avant.
     expect(screen.getByRole("tab", { name: "Pros" })).toBeInTheDocument();
@@ -177,7 +178,7 @@ describe("état D et E", () => {
 
   it("sans libellés, le nom et l'illustration viennent du catalogue", async () => {
     start(sampleState({ draft: sampleDraft(), stats: null, labels: null, statsError: "no_data" }));
-    await screen.findByRole("heading", { name: "Pas de build" });
+    await screen.findByText("Pas assez de parties.");
     expect(await screen.findByRole("heading", { name: names[AHRI]! })).toBeInTheDocument();
     await vi.waitFor(() => expect(document.querySelector(".scene img")).toHaveAttribute("src", expect.stringContaining("/champion/centered/Ahri_0.jpg")));
   });

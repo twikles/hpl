@@ -19,10 +19,6 @@
 .ui-reveal { animation: rise var(--d-open) var(--ease) backwards; }
 .st-advanced h2 button svg { transition: rotate var(--d-fast) ease-out; }
 .st-advanced h2 button[aria-expanded="true"] svg { rotate: 90deg; }
-
-/* Sélection : survol et appui des choix. Partie en cours : nom cliquable de 24 px,
-   sans déplacer la carte. */
-.sx-spells button:active:not(:disabled) { scale: 0.98; }
 /* Réglages : sous-parties et « Avancé » à 24 px, sans déplacer leurs voisins. */
 .st-nav li button { min-height: 24px; margin-block: -0.5px; }
 .st-advanced h2 button { min-height: 24px; margin-block: -2px; }

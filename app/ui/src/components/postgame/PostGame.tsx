@@ -1,4 +1,5 @@
 // L'écran d'après-partie : bannière, scores, fil de la partie, mission, moyenne.
+import Facts from "../../ui/Facts";
 import { signed } from "../../format";
 import { useEffect, useState, type ReactNode } from "react";
 import { useBridge } from "../../bridge";
@@ -12,7 +13,6 @@ import Art from "../home/dash/Art";
 import { centeredOf } from "../home/dash/dash-data";
 import MatchDetail from "../match/MatchDetail";
 import type { OpenMatch } from "../match/match-data";
-import { champOf } from "../match/parts";
 import TimelineGate from "../match/Timeline";
 import { useOnDemand } from "../match/useOnDemand";
 import { tip } from "../../ui/Tips";
@@ -144,7 +144,6 @@ export default function PostGame({ open, history, catalog, tier, lp, onPlayer, f
   const [more, setMore] = useState(false);
   const me = match.participants.find((p) => p.puuid === puuid);
   if (!me) return null;
-  const champion = champOf(me, catalog);
   const ids = missionGames(history);
   const kept = coaching ? missionVerdict(history, puuid, match) : null;
   const result = match.remake ? "recap.remake" : me.win ? "match.win" : "match.loss";
@@ -155,11 +154,7 @@ export default function PostGame({ open, history, catalog, tier, lp, onPlayer, f
         <div>
           <h1>{t(result)}</h1>
           <p className="pg-meta">
-            {[queueName(match.queueId), duration(match.durationS), since(endedAt(match), Date.now())].join(" · ")}
-            {lp !== null && ` · ${lpApprox ? "\u2248 " : ""}${signed(lp)} LP`}
-          </p>
-          <p className="pg-phrase">
-            {t("postgame.line", { champion, kda: `${me.kills} / ${me.deaths} / ${me.assists}` })}
+            <Facts of={[queueName(match.queueId), duration(match.durationS), since(endedAt(match), Date.now()), lp !== null && `${lpApprox ? "\u2248 " : ""}${signed(lp)} LP`]} />
           </p>
           {kept && (
             <p className={`pg-kept ${kept.held ? "held" : "missed"}`}>

@@ -54,7 +54,7 @@ describe("écran d'après-partie", () => {
         <PostGame open={{ match: history[0]!, puuid: ME_PUUID }} history={history} catalog={sampleCatalog()} tier={null} lp={18} onPlayer={vi.fn()} />
       </BridgeContext.Provider>,
     );
-    await screen.findByText("Ta prochaine mission");
+    await screen.findByText("Mission");
     expect(screen.queryByText("Ne meurs pas avant 10 minutes")).not.toBeInTheDocument();
     await vi.waitFor(() => expect(bridge.getEarlyDeaths).toHaveBeenCalledTimes(1));
     // Un pas à la fois : chaque rendu programme le suivant.
@@ -72,7 +72,7 @@ describe("écran d'après-partie", () => {
     expect(screen.getByRole("heading", { level: 1 }).textContent).toMatch(/Victoire|Défaite/);
     await screen.findByRole("group", { name: "Moments de la partie" });
     const titles = screen.getAllByRole("heading", { level: 2 }).map((h) => h.textContent);
-    expect(titles).toEqual(["Tableau des scores", "Le fil de la partie", "Ta prochaine mission", "Contre ta moyenne"]);
+    expect(titles).toEqual(["Tableau des scores", "Déroulé", "Mission", "Contre ta moyenne"]);
     expect(screen.getAllByRole("listitem").filter((li) => li.classList.contains("pg-row"))).toHaveLength(10);
   });
 
@@ -81,7 +81,7 @@ describe("écran d'après-partie", () => {
     const list = await screen.findByRole("group", { name: "Moments de la partie" });
     const [first, second] = within(list).getAllByRole("button");
     expect(first).toHaveAttribute("aria-pressed", "true");
-    expect(screen.getByText("Vers 6 min, pose une balise avant d'avancer dans la rivière.")).toBeInTheDocument();
+    expect(screen.getByText("Vers 6 min, pose une ward avant d'avancer dans la rivière.")).toBeInTheDocument();
     expect(screen.getByRole("group", { name: /Carte/ })).toBeInTheDocument();
     second!.focus();
     await userEvent.keyboard("{Enter}");
@@ -93,7 +93,7 @@ describe("écran d'après-partie", () => {
   it("le duel et les détails s'ouvrent à la demande, sur l'onglet Duel", async () => {
     const { bridge } = show();
     expect(screen.queryByRole("tab")).not.toBeInTheDocument();
-    await userEvent.click(screen.getByRole("button", { name: "Duel et détails" }));
+    await userEvent.click(screen.getByRole("button", { name: "Détails" }));
     expect(screen.getByRole("tab", { name: "Duel" })).toHaveAttribute("aria-selected", "true");
     expect(bridge.getMatchTimeline).toHaveBeenCalledTimes(1);
   });
@@ -107,6 +107,6 @@ describe("écran d'après-partie", () => {
   it("chronologie injoignable : le reste de l'écran reste", async () => {
     show(null);
     expect(await screen.findByRole("button", { name: "Réessayer" })).toBeInTheDocument();
-    expect(screen.getByRole("heading", { level: 2, name: "Ta prochaine mission" })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { level: 2, name: "Mission" })).toBeInTheDocument();
   });
 });

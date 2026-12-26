@@ -102,7 +102,8 @@ export default function Browser({ collection, catalog, view, notice }: Props) {
         {notice}
         <Summary collection={collection} view={view} />
         <div className="col-toolbar">
-          <p aria-live="polite">
+          {/* Sans filtre, le compte est déjà dans le bilan au-dessus. */}
+          <p aria-live="polite" className={list.length === all.length ? "sr-only" : undefined}>
             {t(`collection.count.${view}${plural(list.length) ? "" : "One"}`, { n: count(list.length) })}
           </p>
           <Menu<GroupBy> label={t("collection.group")} value={group} options={groups} onChange={setGroup} />

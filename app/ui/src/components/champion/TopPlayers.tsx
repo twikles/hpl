@@ -6,7 +6,6 @@ import { tierFr } from "../../profile-format";
 import { TierGem } from "../profile/RankCard";
 
 interface Props {
-  name: string;
   /** `undefined` : en cours ; `null` : erreur ; `"old"` : serveur sans cette liste. */
   data: ChampionPlayers | "old" | null | undefined;
   onOpen(gameName: string, tagLine: string): void;
@@ -14,11 +13,11 @@ interface Props {
 }
 
 /** Les joueurs d'apex du champion : rang officiel, victoires et parties. */
-export default function TopPlayers({ name, data, onOpen, onAll }: Props) {
+export default function TopPlayers({ data, onOpen, onAll }: Props) {
   const found = data && data !== "old" ? data : null;
   return (
     <section className="fx-box fx-players" aria-label={t("otp.top")}>
-      <h2 {...tip(t("otp.source"))}>{t("fiche.players", { name })}</h2>
+      <h2 {...tip(t("otp.source"))}>{t("otp.top")}</h2>
       {!found ? (
         <p className="muted" role="status">
           {data === undefined ? t("common.loading") : data === "old" ? t("otp.oldServer") : t("otp.unavailable")}

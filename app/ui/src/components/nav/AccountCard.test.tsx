@@ -65,11 +65,11 @@ describe("carte du compte", () => {
   it("ajoute un compte Nom#TAG et refuse un format invalide", async () => {
     const bridge = setup();
     await userEvent.click(await card());
-    await userEvent.type(screen.getByLabelText("Ajouter un compte (Nom#TAG)"), "Mira{enter}");
+    await userEvent.type(screen.getByLabelText("Ajouter un compte"), "Mira{enter}");
     expect(screen.getByRole("alert")).toHaveTextContent("Format attendu : Nom#TAG");
     expect(bridge.addAccount).not.toHaveBeenCalled();
-    await userEvent.clear(screen.getByLabelText("Ajouter un compte (Nom#TAG)"));
-    await userEvent.type(screen.getByLabelText("Ajouter un compte (Nom#TAG)"), "Mira Belle#0042{enter}");
+    await userEvent.clear(screen.getByLabelText("Ajouter un compte"));
+    await userEvent.type(screen.getByLabelText("Ajouter un compte"), "Mira Belle#0042{enter}");
     expect(bridge.addAccount).toHaveBeenCalledWith("Mira Belle", "0042");
     expect(await screen.findByRole("button", { name: "Mira Belle#0042", current: true })).toBeInTheDocument();
   });
@@ -78,7 +78,7 @@ describe("carte du compte", () => {
     const bridge = setup();
     bridge.addAccount.mockRejectedValueOnce("not_found");
     await userEvent.click(await card());
-    await userEvent.type(screen.getByLabelText("Ajouter un compte (Nom#TAG)"), "Personne#EUW{enter}");
+    await userEvent.type(screen.getByLabelText("Ajouter un compte"), "Personne#EUW{enter}");
     expect(await screen.findByRole("alert")).toHaveTextContent("Joueur introuvable");
   });
 

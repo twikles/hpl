@@ -108,13 +108,13 @@ describe("états vides", () => {
     expect(await screen.findByRole("table")).toBeInTheDocument();
   });
 
-  it("Comparateur vide : « Choisir un champion » ouvre la case A", async () => {
+  it("Comparateur vide : la case ouvre le choix et reprend le focus", async () => {
     await open(mk(), /Comparateur/);
     await userEvent.click(await screen.findByRole("button", { name: "Champions" }));
-    await userEvent.click(await screen.findByRole("button", { name: "Choisir un champion" }));
+    await userEvent.click(await screen.findByRole("button", { name: "Champion A : à choisir" }));
     expect(screen.getByRole("dialog")).toBeInTheDocument();
     await userEvent.keyboard("{Escape}");
     await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
-    expect(screen.getByRole("button", { name: "Choisir un champion" })).toHaveFocus();
+    expect(screen.getByRole("button", { name: "Champion A : à choisir" })).toHaveFocus();
   });
 });

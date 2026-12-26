@@ -116,7 +116,6 @@ function Replay({ match, puuid, data, catalog, gold }: Props & { gold: number[] 
         <figure className="pg-map" ref={figure}>
           <div className="pg-map-tools">
             <div className="pg-layer">
-              <span aria-hidden="true">{t("postgame.layer")}</span>
               <Select<Layer>
                 label={t("postgame.layer")}
                 value={layer}

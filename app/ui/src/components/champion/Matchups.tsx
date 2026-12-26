@@ -1,8 +1,6 @@
 import { useState } from "react";
 import { count, toned } from "../../format";
 import { tip } from "../../ui/Tips";
-import RoleIcon from "../tierlist/RoleIcon";
-import type { Role } from "../../generated/Role";
 import type { Catalog } from "../../generated/Catalog";
 import type { ChampionSynergies } from "../../generated/ChampionSynergies";
 import type { CounterStep } from "../../generated/CounterStep";
@@ -59,7 +57,6 @@ interface Card {
 }
 
 interface Props {
-  name: string;
   /** `undefined` : en cours ; `null` : aucune donnée. */
   duels: MatchupsResponse | null | undefined;
   synergies: ChampionSynergies | null | undefined;
@@ -67,8 +64,6 @@ interface Props {
   failed?: boolean;
   catalog: Catalog | null;
   onChampion(id: number): void;
-  /** Voie des duels. */
-  role?: Role | null;
 }
 
 function Pill({ rate, games }: { rate: number; games: number }) {
@@ -77,7 +72,7 @@ function Pill({ rate, games }: { rate: number; games: number }) {
 }
 
 /** « Bon contre / Mauvais contre » (et les synergies), en cartes illustrées. */
-export default function Matchups({ name, duels, synergies, failed = false, catalog, onChampion, role = null }: Props) {
+export default function Matchups({ duels, synergies, failed = false, catalog, onChampion}: Props) {
   const [mode, setMode] = useState<"duels" | "allies">("duels");
   const [full, setFull] = useState(false);
   const [query, setQuery] = useState("");
@@ -135,12 +130,9 @@ export default function Matchups({ name, duels, synergies, failed = false, catal
   return (
     <section className="cp-matchups" aria-label={t("champpage.duels")}>
       <header>
-        <h2 {...(!allies && !empty ? tip(why) : {})}>
-          {role && <RoleIcon role={role} />}
-          {t(allies ? "champpage.synergiesWith" : "champpage.matchupsOf", { name })}
-        </h2>
+        <h2 className="sr-only">{t(allies ? "champpage.synergies" : "champpage.duels")}</h2>
         <div className="pills" role="group" aria-label={t("champpage.view")}>
-          <button type="button" aria-pressed={!allies} onClick={() => pick("duels")}>
+          <button type="button" aria-pressed={!allies} {...tip(why)} onClick={() => pick("duels")}>
             {t("champpage.duels")}
           </button>
           <button type="button" aria-pressed={allies} onClick={() => pick("allies")}>

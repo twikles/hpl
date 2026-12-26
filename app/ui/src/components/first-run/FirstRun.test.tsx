@@ -102,8 +102,8 @@ describe("premier lancement guidé", () => {
     const bridge = setup({ onboardingDone: false });
     await guide();
     await click("Suivant");
-    await userEvent.type(screen.getByLabelText("Coller un lien d'invitation"), "hpl://join?server=a&key=b");
-    await click("Importer le lien");
+    await userEvent.type(screen.getByLabelText("Lien d'invitation"), "hpl://join?server=a&key=b");
+    await click("Rejoindre");
     expect(bridge.importInvite).toHaveBeenCalledWith("hpl://join?server=a&key=b", true);
     expect(await screen.findByText(/nas:8787/)).toBeInTheDocument();
   });

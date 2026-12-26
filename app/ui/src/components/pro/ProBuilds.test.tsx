@@ -97,7 +97,7 @@ describe("Pro builds", () => {
     expect(within(within(detail).getByRole("group", { name: "Runes" })).getAllByRole("img")).toHaveLength(9);
     // Trois objets et le bibelot, sans chevron d'ordre : ce n'est pas l'ordre d'achat.
     expect(within(within(detail).getByRole("group", { name: "Inventaire de fin de partie" })).getAllByRole("button")).toHaveLength(4);
-    expect(detail.querySelector(".cp-chev")).toBeNull();
+    expect(detail.querySelector(".arrow")).toBeNull();
     await userEvent.click(second!.querySelector(".pb-line")!);
     expect(first!.querySelector(".pb-detail")).toBeNull();
     await userEvent.click(second!.querySelector(".pb-line")!);

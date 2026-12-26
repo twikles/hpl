@@ -1,3 +1,4 @@
+import Facts from "../../ui/Facts";
 import { tip } from "../../ui/Tips";
 import { useFadeOnChange } from "../../motion";
 import { useTabKeys } from "../../ui/tabs";
@@ -135,7 +136,7 @@ export default function MatchDetail({ open, catalog, rank, lp, lpApprox = false,
             )}
           </h1>
           <p>
-            {[champOf(p, catalog), queueName(match.queueId), duration(match.durationS), since(endedAt(match), Date.now())].join(" · ")}
+            <Facts of={[champOf(p, catalog), queueName(match.queueId), duration(match.durationS), since(endedAt(match), Date.now())]} />
             {lp !== null && (
               <strong className={signClass(lp, "lp-up", "lp-down")} {...tip(lpApprox ? t("lp.approx") : undefined)}>
                 {" "}

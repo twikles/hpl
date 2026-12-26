@@ -53,11 +53,11 @@ describe("quoi faire la prochaine fois", () => {
     expect(plain(nextTime(game({ gold, kills: [death(370_000)] }), moment({})))).toBe(`À 6 min, J${foe} avait 1,2 k or de plus que toi : ne l'affronte pas seul.`);
   });
   it("sans balise, selon le rôle", () => {
-    expect(plain(nextTime(game({ kills: [death(370_000)], role: "mid" }), moment({})))).toBe("Vers 6 min, pose une balise avant d'avancer dans la rivière.");
-    expect(plain(nextTime(game({ kills: [death(370_000)], role: "support" }), moment({})))).toBe("En support, garde une balise pour l'entrée avant d'aller dans la rivière vers 6 min.");
+    expect(plain(nextTime(game({ kills: [death(370_000)], role: "mid" }), moment({})))).toBe("Vers 6 min, pose une ward avant d'avancer dans la rivière.");
+    expect(plain(nextTime(game({ kills: [death(370_000)], role: "support" }), moment({})))).toBe("En support, garde une ward pour l'entrée avant d'aller dans la rivière vers 6 min.");
   });
   it("un moment sans balise conseille toujours la balise, même à 90 s pile", () => {
-    expect(plain(nextTime(game({ kills: [death(370_000)], role: "mid" }), moment({ sinceWardS: 90 })))).toBe("Vers 6 min, pose une balise avant d'avancer dans la rivière.");
+    expect(plain(nextTime(game({ kills: [death(370_000)], role: "mid" }), moment({ sinceWardS: 90 })))).toBe("Vers 6 min, pose une ward avant d'avancer dans la rivière.");
   });
   it("duel gagné : enchaîner", () => {
     const won = moment({ kind: "duelWon", good: true, x: 7400, y: 7400, atMs: 700_000 });
@@ -104,11 +104,11 @@ describe("quoi faire la prochaine fois", () => {
 describe("duel à l'instant choisi", () => {
   it("donne l'écart le plus parlant et comment le combler", () => {
     const cs = flat((i) => (i === foe ? 9 : 6));
-    expect(plain(duelTip(game({ cs, role: "mid" }), 600_000))).toBe(`30 sbires de retard sur J${foe} à 10:00 : ne rate pas une vague avant de bouger.`);
-    expect(plain(duelTip(game({ cs, role: "jungle" }), 600_000))).toBe(`30 sbires de retard sur J${foe} à 10:00 : reprends tes camps dès leur retour.`);
+    expect(plain(duelTip(game({ cs, role: "mid" }), 600_000))).toBe(`30 CS de retard sur J${foe} à 10:00 : ne rate pas une vague avant de bouger.`);
+    expect(plain(duelTip(game({ cs, role: "jungle" }), 600_000))).toBe(`30 CS de retard sur J${foe} à 10:00 : reprends tes camps dès leur retour.`);
     expect(plain(duelTip(game({ kills: [death(100_000), death(200_000)] }), 600_000))).toBe(`Tu es mort 2 fois de plus que J${foe} : joue la prochaine vague près de ta tourelle.`);
     expect(plain(duelTip(game({ damage: flat((i) => (i === foe ? 900 : 500)) }), 600_000))).toBe(`J${foe} a infligé 4,0 k dégâts de plus : frappe quand il s'avance sur un sbire.`);
-    expect(plain(duelTip(game({ wards: ten((i) => (i === foe ? [1, 2, 3, 4] : [])) }), 600_000))).toBe(`4 balises de moins que J${foe} : reposes-en une à chaque retour à la base.`);
+    expect(plain(duelTip(game({ wards: ten((i) => (i === foe ? [1, 2, 3, 4] : [])) }), 600_000))).toBe(`4 wards de moins que J${foe} : reposes-en une à chaque retour à la base.`);
   });
   it("pas de farm pour le support, pas de sbire pour le jungler", () => {
     const cs = flat((i) => (i === foe ? 9 : 6));
@@ -118,7 +118,7 @@ describe("duel à l'instant choisi", () => {
     expect(plain(duelTip(game({ damage, role: "jungle" }), 600_000))).toBe(`J${foe} a infligé 4,0 k dégâts de plus : après tes camps, rejoins les combats.`);
   });
   it("dit l'avance à garder, ou rien si le duel est égal ou trop tôt", () => {
-    expect(plain(duelTip(game({ cs: flat((i) => (i === me ? 9 : 6)) }), 600_000))).toBe(`30 sbires d'avance sur J${foe} à 10:00 : garde ce rythme.`);
+    expect(plain(duelTip(game({ cs: flat((i) => (i === me ? 9 : 6)) }), 600_000))).toBe(`30 CS d'avance sur J${foe} à 10:00 : garde ce rythme.`);
     expect(duelTip(game(), 600_000)).toBeNull();
     expect(duelTip(game({ cs: flat((i) => (i === foe ? 12 : 6)) }), 60_000)).toBeNull();
   });
@@ -129,10 +129,10 @@ describe("à retenir", () => {
     const enemy = team === 100 ? 200 : 100;
     const grubs = [1000, 1300].map((s) => ({ atMs: s * 1000, kind: "grubs" as const, teamId: enemy, players: [], x: 1000, y: 1000 }));
     const found = takeaways(game({ objectives: grubs, kills: [death(60_000), death(90_000), death(700_000)] }));
-    expect(found.improve.map((i) => i.text).join()).not.toMatch(/objectifs|sans balise/);
+    expect(found.improve.map((i) => i.text).join()).not.toMatch(/objectifs|sans ward/);
   });
   it("sans balise : à partir de trois morts, et seulement si elles sont la majorité", () => {
-    const said = (kills: number[], wards: number[] = []) => takeaways(game({ kills: kills.map((s) => death(s * 1000)), wards: ten(() => wards.map((s) => s * 1000)) })).improve.some((i) => i.text.includes("sans balise"));
+    const said = (kills: number[], wards: number[] = []) => takeaways(game({ kills: kills.map((s) => death(s * 1000)), wards: ten(() => wards.map((s) => s * 1000)) })).improve.some((i) => i.text.includes("sans ward"));
     expect(said([700, 900])).toBe(false);
     expect(said([700, 900, 1100])).toBe(true);
     expect(said([700, 900, 1100, 1300, 1400, 1500, 1600], [1290, 1390, 1490, 1590])).toBe(false);
@@ -147,9 +147,9 @@ describe("à retenir", () => {
         cs: flat((i) => (i === me ? 9 : 6)),
       }),
     );
-    expect(found.strength?.text).toBe("90 sbires d'avance sur ton vis-à-vis à 30:00.");
+    expect(found.strength?.text).toBe("90 CS d'avance sur ton adversaire à 30:00.");
     expect(found.improve.map((t) => t.text)).toEqual([
-      "3 morts sans balise récente : pose-en une avant d'avancer.",
+      "3 morts sans ward récente.",
       "2 morts avant 10 min : joue prudemment le début de partie.",
     ]);
     expect(found.improve.map((t) => t.atMs)).toEqual([200_000, 200_000]);

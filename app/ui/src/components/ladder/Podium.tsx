@@ -1,3 +1,4 @@
+import Facts from "../../ui/Facts";
 import { tip } from "../../ui/Tips";
 import type { Catalog } from "../../generated/Catalog";
 import type { LadderEntry } from "../../generated/LadderEntry";
@@ -67,7 +68,7 @@ export default function Podium({ entries, region, catalog, onOpen }: Props) {
               <strong className="mono">{count(e.lp)} LP</strong>
             </div>
             <span className="mono muted">
-              {tierFr(e.tier)} {"\u00b7"} {t("rank.wins", { n: e.wins })} {t("rank.losses", { n: e.losses })} {"\u00b7"} {pct(e.winRate)}
+              <Facts of={[tierFr(e.tier), `${t("rank.wins", { n: e.wins })} ${t("rank.losses", { n: e.losses })}`, pct(e.winRate)]} />
             </span>
             <div className="lad-foot">
               <ChampRow ids={e.topChampions} catalog={catalog} />

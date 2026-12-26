@@ -1,4 +1,4 @@
-import { render, screen, within } from "@testing-library/react";
+import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it } from "vitest";
 import App from "../App";
@@ -86,6 +86,26 @@ describe("Page champion", () => {
     const tip = screen.getByRole("tooltip");
     expect(tip).toHaveTextContent("2 850");
     expect(tip).toHaveTextContent("600 mana");
+  });
+
+  it("plusieurs builds : en choisir un change les objets, et c'est lui qui s'importe", async () => {
+    const stats = sampleStats();
+    const page = stats.runes.value;
+    stats.builds = [
+      { runes: page, core: stats.coreItems.value, games: 400, winRate: 0.56 },
+      { runes: page, core: [3089, 6655, 4645], games: 200, winRate: 0.5 },
+    ];
+    const bridge = fakeBridge(sampleState({ stats }));
+    bridge.getChampionStats.mockResolvedValue(stats);
+    await openChampion(bridge, "Ahri");
+    const list = within(await screen.findByRole("list", { name: "Builds" })).getAllByRole("button");
+    expect(list[0]).toHaveAttribute("aria-pressed", "true");
+    await userEvent.click(list[1]!);
+    const core = within(screen.getByRole("group", { name: "Core" })).getAllByRole("button");
+    expect(core[0]).toHaveAccessibleName("Coiffe de Rabadon");
+    await userEvent.click(screen.getByRole("button", { name: "Importer ce build" }));
+    await waitFor(() => expect(bridge.importNow).toHaveBeenCalled());
+    expect(bridge.chooseBuild).toHaveBeenCalledWith(1, 1);
   });
 
   it("« Importer ce build » seulement pour le champion en sélection", async () => {
@@ -221,16 +241,17 @@ describe("Page champion : carte de build et duels", () => {
     b.getChampionDetails.mockResolvedValue(sampleDetails({ itemSlots: slots }));
     await openChampion(b, "Ahri");
     const build = await screen.findByRole("region", { name: "Build du patch" });
-    expect(await within(build).findByRole("group", { name: "Options pour le 4e objet" })).toBeInTheDocument();
-    expect(within(build).getByRole("group", { name: "Options pour le 5e objet" })).toBeInTheDocument();
+    expect(await within(build).findByRole("group", { name: "4e et 5e" })).toBeInTheDocument();
     // Un pourcentage ne va pas sans son effectif.
-    expect(within(build).getByRole("group", { name: "Options pour le 4e objet" })).toHaveTextContent("97 parties");
+    const late = within(build).getByRole("group", { name: "4e et 5e" });
+    within(late).getAllByRole("button")[0]!.focus();
+    expect(await within(late).findByRole("tooltip")).toHaveTextContent(/\d\s%.*\d+ parties/);
   });
 
   it("se passe de ces options avec un ancien serveur", async () => {
     await openChampion(built(), "Ahri");
     const build = await screen.findByRole("region", { name: "Build du patch" });
-    expect(within(build).queryByRole("group", { name: /Options pour le/ })).toBeNull();
+    expect(within(build).queryByRole("group", { name: "4e et 5e" })).toBeNull();
     expect(screen.queryByText("Objet 4")).toBeNull();
   });
 

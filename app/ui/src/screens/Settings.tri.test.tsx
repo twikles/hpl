@@ -20,7 +20,7 @@ const goTo = async (name: string) => userEvent.click(within(await nav()).getByRo
 /** Libellés des lignes affichées, dans l'ordre. */
 const labels = () => [...document.querySelectorAll(".st-content .st-label")].map((e) => e.textContent!.replace(/Version .*/, "Version"));
 const advanced = () => screen.getByRole("button", { name: "Avancé" });
-const PAGES = ["Général", "Serveur", "Comptes", "Aide et diagnostic", "Sélection", "Overlay en jeu", "Enregistrements"];
+const PAGES = ["Général", "Serveur", "Comptes", "Aide", "Sélection", "Overlay en jeu", "Enregistrements"];
 
 describe("Réglages : classement", () => {
   it("menu : quatre pages HPL puis trois pages League of Legends", async () => {
@@ -62,7 +62,7 @@ describe("Réglages : classement", () => {
   it("Serveur : seule l'invitation est visible quand le serveur répond", async () => {
     show();
     await goTo("Serveur");
-    expect(await screen.findByLabelText("Coller un lien d'invitation")).toBeInTheDocument();
+    expect(await screen.findByLabelText("Lien d'invitation")).toBeInTheDocument();
     expect(screen.queryByLabelText("Adresse du serveur")).not.toBeInTheDocument();
     await userEvent.click(advanced());
     expect(screen.getByLabelText("Adresse du serveur")).toBeInTheDocument();
@@ -81,10 +81,10 @@ describe("Réglages : classement", () => {
 
   it("Aide et diagnostic : la remise à zéro est tout en bas", async () => {
     show();
-    await goTo("Aide et diagnostic");
+    await goTo("Aide");
     const sections = [...document.querySelectorAll(".st-content > section")];
     expect(sections.at(-1)).toHaveClass("danger");
-    expect(labels().at(-1)).toBe("Réinitialiser les données locales");
+    expect(labels().at(-1)).toBe("Réinitialiser HPL");
     expect(labels()).not.toContain("Journaux");
   });
 
@@ -104,7 +104,7 @@ describe("Réglages : classement", () => {
   it("Enregistrements coupés : l'interrupteur et les fichiers restent", async () => {
     show();
     await goTo("Enregistrements");
-    expect(labels()).toEqual(["Enregistrer les parties", "Fichiers enregistrés"]);
+    expect(labels()).toEqual(["Enregistrer les parties", "Fichiers"]);
   });
 
   it("la recherche trouve un réglage replié ou sans effet", async () => {

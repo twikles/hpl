@@ -1,3 +1,4 @@
+import Facts from "../ui/Facts";
 import { ownProfile } from "../player";
 import EmptyBox from "../components/page/EmptyBox";
 import PageHead from "../components/page/PageHead";
@@ -145,7 +146,7 @@ export default function Live({ state, player, catalog, onSearch, onNavigate, onS
         <LiveTeam {...teams} side="mine" />
         <div className="dr-mid">
           <p className="sr-only">
-            {queueName(game.queueId)} {"\u00b7"} {clock(game.lengthS)}
+            <Facts of={[queueName(game.queueId), clock(game.lengthS)]} />
           </p>
           {game.participants.some((p) => p.role) && <p className="sr-only">{t("live.roleGuess")}</p>}
           {/* Builds de la Faille seulement. */}

@@ -1,3 +1,4 @@
+import Facts from "../../ui/Facts";
 import { tip } from "../../ui/Tips";
 import CopyImage from "../CopyImage";
 import { useEffect, useMemo, useState, type ReactNode } from "react";
@@ -107,7 +108,7 @@ export default function ProfileView({ profile, catalog, source, note, own, tab, 
   const from =
     years.length === 0
       ? games
-      : `${games} · ${years.length === 1 ? t("dash.season", { year: years[0]! }) : t("profile.seasons", { from: years[0]!, to: years.at(-1)! })}`;
+      : years.length === 1 ? games : `${games} (${t("profile.seasons", { from: years[0]!, to: years.at(-1)! })})`;
 
   // La bannière du joueur est la scène elle-même ; le Lens, lui, est une page de lecture.
   useScene(main ? centeredOf(catalog, main.championId, championName(null, main.championId, main.championName)) : null, tab === "lens" ? "veil" : "wide");
@@ -162,10 +163,15 @@ export default function ProfileView({ profile, catalog, source, note, own, tab, 
           <div>
             <h1>{profile.gameName}</h1>
             <p>
-              #{profile.tagLine}
-              {region && regionLabel(region) !== profile.tagLine && ` · ${regionLabel(region)}`} · {t("scene.level", { n: profile.summonerLevel })}
-              {/* Absente d'un serveur plus ancien : rien plutôt qu'une date fausse. */}
-              {!!profile.fetchedAtMs && ` · ${t("profile.updated", { ago: since(profile.fetchedAtMs, Date.now()) })}`}
+              <Facts
+                of={[
+                  `#${profile.tagLine}`,
+                  region && regionLabel(region) !== profile.tagLine && regionLabel(region),
+                  t("scene.level", { n: profile.summonerLevel }),
+                  // Absente d'un serveur plus ancien : rien plutôt qu'une date fausse.
+                  !!profile.fetchedAtMs && t("profile.updated", { ago: since(profile.fetchedAtMs, Date.now()) }),
+                ]}
+              />
               <span className="sr-only">{source}</span>
             </p>
           </div>

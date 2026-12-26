@@ -1,6 +1,6 @@
-import { useState, type ReactNode } from "react";
+import { Fragment, useState, type ReactNode } from "react";
 import { SlideMark } from "../ui/slide";
-import { completeSkillPath, count, nameOr, pct0 } from "../format";
+import { count, nameOr } from "../format";
 import type { Ability } from "../generated/Ability";
 import type { AppState } from "../generated/AppState";
 import type { Catalog } from "../generated/Catalog";
@@ -9,12 +9,14 @@ import type { ChampionStats } from "../generated/ChampionStats";
 import type { FlashKey } from "../generated/FlashKey";
 import { t, type TKey } from "../i18n";
 import { championName, runeTitle } from "../profile-format";
-import { baselineNote, buildTone, gamesNote, ToneMark } from "../components/champion/BuildSection";
+import Arrow from "../components/build/Arrow";
+import BuildCard, { buildHint } from "../components/build/BuildCard";
+import BuildPath from "../components/build/BuildPath";
+import { buildsOf } from "../components/build/builds";
 import GameIcon from "../components/GameIcon";
 import { tip } from "../ui/Tips";
 import { useTabKeys } from "../ui/tabs";
 import { Group } from "./Draft";
-import { extraItems } from "./extras";
 
 const VIEWS = ["build", "runes", "items", "duel", "pros", "teams"] as const;
 export type BuildView = (typeof VIEWS)[number];
@@ -69,30 +71,26 @@ function Summary({ state, stats, details, catalog, kit, flashKey, onSwap, onChoo
   const { labels, buildChoice } = state;
   const runeIcon = (id: number) => labels?.runeIcons?.[id] ?? catalog?.runeIcons?.[id];
   const runeName = (id: number) => nameOr(labels?.runeNames, id);
-  const itemName = (id: number) => labels?.itemNames?.[id] ?? nameOr(catalog?.itemNames, id);
+  // Les libellés de la partie d'abord : le catalogue peut ne pas être encore là.
+  const known = {
+    ...catalog,
+    itemNames: { ...catalog?.itemNames, ...labels?.itemNames },
+    itemIcons: { ...catalog?.itemIcons, ...labels?.itemIcons },
+    runeNames: { ...catalog?.runeNames, ...labels?.runeNames },
+    runeIcons: { ...catalog?.runeIcons, ...labels?.runeIcons },
+  } as Catalog;
   const base = state.stats!;
-  const builds = base.builds?.length ? base.builds : [{ runes: base.runes.value, core: base.coreItems.value, games: base.coreItems.games, winRate: base.coreItems.winRate }];
+  const builds = buildsOf(base);
   const picked = builds[buildChoice.runes] ? buildChoice.runes : 0;
   const page = stats.runes.value;
   const spells = [...stats.spells.value];
   const flash = spells.indexOf(FLASH);
   if (flash >= 0 && flashKey && flash !== (flashKey === "D" ? 0 : 1)) spells.reverse();
 
-  const extras = extraItems(stats, details).slice(0, 4);
-  const path = completeSkillPath(stats.skillPath.value, stats.skillMaxOrder);
-
   const rune = (id: number, cls: string) => (
     <span key={`${cls}${id}`} className={cls} {...tip(runeTitle(catalog, id, runeName(id)))}>
       <GameIcon src={runeIcon(id)} fallback={null} />
       <span className="sr-only">{runeName(id)}</span>
-    </span>
-  );
-  const item = (id: number, key: number, n = 1, share: number | null = null) => (
-    <span key={key} className={n > 1 ? "it key-cap" : "it"} {...tip(itemName(id))}>
-      <GameIcon src={labels?.itemIcons?.[id] ?? catalog?.itemIcons?.[id]} fallback={null} />
-      <span className="sr-only">{itemName(id)}</span>
-      {n > 1 && <kbd>×{n}</kbd>}
-      {share !== null && <small>{pct0(share)}</small>}
     </span>
   );
 
@@ -110,67 +108,24 @@ function Summary({ state, stats, details, catalog, kit, flashKey, onSwap, onChoo
         </p>
       )}
       {builds.length > 1 && (
-        <ul className="bp-builds" aria-label={t("draft.builds")}>
-          {builds.map((b, i) => {
-            const tone = buildTone(b.winRate, b.games, base.coreBaseline);
-            const note = baselineNote(tone, base.coreBaseline);
-            const title = [runeName(b.runes.perkIds[0]!), ...b.core.slice(0, 1).map(itemName)].join(" · ");
-            const label = t("draft.buildRow", { title, items: b.core.map(itemName).join(", "), winRate: pct0(b.winRate), games: count(b.games) });
-            return (
-              <li key={i}>
-                <button type="button" aria-pressed={picked === i} aria-label={note ? `${label} ${note}` : label} onClick={() => onChoose(i, i)}>
-                  <span className="bp-icons" aria-hidden="true">
-                    <GameIcon src={runeIcon(b.runes.perkIds[0]!)} fallback={null} />
-                    {b.core.slice(0, 1).map((id) => (
-                      <GameIcon key={id} src={labels?.itemIcons?.[id] ?? catalog?.itemIcons?.[id]} fallback={null} />
-                    ))}
-                  </span>
-                  <span>
-                    <strong {...tip(title)}>{runeName(b.runes.perkIds[0]!)}</strong>
-                    <small>{gamesNote(b.games)}</small>
-                  </span>
-                  <b className={tone ?? undefined} {...tip(note)}>
-                    <ToneMark tone={tone} />
-                    {pct0(b.winRate)}
-                  </b>
-                </button>
-              </li>
-            );
-          })}
+        <ul className="bcards" aria-label={t("draft.builds")}>
+          {builds.map((b, i) => (
+            <li key={i}>
+              <button type="button" className="bcard" aria-pressed={picked === i} {...buildHint(b, known, base.coreBaseline)} onClick={() => onChoose(i, i)}>
+                <BuildCard build={b} catalog={known} baseline={base.coreBaseline} />
+              </button>
+            </li>
+          ))}
         </ul>
       )}
+      <BuildPath stats={stats} details={details} catalog={known} />
       <div className="bp-line">
         <Group title={t("runes.title")} className="runes">
           <div className="bp-page">
-            <p className="keyrune">
-              {rune(page.perkIds[0]!, "key")}
-              <span aria-hidden="true">{runeName(page.perkIds[0]!)}</span>
-            </p>
-            {[page.perkIds.slice(1, 4), page.perkIds.slice(4)].map((ids, n) => (
-              <ul key={n}>
-                {ids.map((id) => (
-                  <li key={id}>
-                    {rune(id, "perk")}
-                    <span aria-hidden="true">{runeName(id)}</span>
-                  </li>
-                ))}
-                {n === 1 && (
-                  <li>
-                    <span className="shards">
-                      {page.shardIds.map((id, i) => (
-                        <span key={i} className="shard" {...tip(runeName(id))}>
-                          <GameIcon src={runeIcon(id)} fallback={null} />
-                          <span className="sr-only">{runeName(id)}</span>
-                        </span>
-                      ))}
-                    </span>
-                  </li>
-                )}
-              </ul>
-            ))}
+            {rune(page.perkIds[0]!, "key")}
+            {page.perkIds.slice(1).map((id) => rune(id, "perk"))}
           </div>
         </Group>
-        <div className="bp-buy">
           <Group title={t("build.spells")}>
             <div className="bp-items">
               {spells.map((id, i) => (
@@ -187,44 +142,22 @@ function Summary({ state, stats, details, catalog, kit, flashKey, onSwap, onChoo
               </button>
             </div>
           </Group>
-          <Group title={t("build.start")}>
-            <div className="bp-items">{[...new Set(stats.startItems.value)].map((id) => item(id, id, stats.startItems.value.filter((x) => x === id).length))}</div>
-          </Group>
-          <Group title={t("build.core")} className="core">
+          <Group title={t("build.skills")}>
             <div className="bp-items">
-              {stats.boots && item(stats.boots.value, -1)}
-              {stats.coreItems.value.map((id) => item(id, id))}
-            </div>
-          </Group>
-          {extras.length > 0 && (
-            <Group title={t("draft.situational")} className="extra">
-              <div className="bp-items">{extras.map((x) => item(x.id, x.id, 1, x.share))}</div>
-            </Group>
-          )}
-        </div>
-        <Group title={t("draft.skillOrder")} className="skills">
-          <div className="bp-skills">
-            <div className="bp-order">
-              {stats.skillMaxOrder.map((k) => {
+              {stats.skillMaxOrder.map((k, i) => {
                 const ability = kit.find((a) => a.key === k);
                 return (
-                  <span key={k} className="it key-cap" {...tip(ability?.name)}>
-                    <GameIcon src={ability?.image} fallback={null} />
-                    <kbd>{k}</kbd>
-                  </span>
+                  <Fragment key={k}>
+                    {i > 0 && <Arrow />}
+                    <span className="it key-cap" {...tip(ability?.name)}>
+                      <GameIcon src={ability?.image} fallback={null} />
+                      <kbd>{k}</kbd>
+                    </span>
+                  </Fragment>
                 );
               })}
             </div>
-            <ol className="bp-levels" role="img" aria-label={t("skills.aria", { path: path.join(" ") })}>
-              {path.map((k, i) => (
-                <li key={i} className={k === "R" ? "r" : k === stats.skillMaxOrder[0] ? "first" : undefined}>
-                  <small>{i + 1}</small>
-                  {k}
-                </li>
-              ))}
-            </ol>
-          </div>
-        </Group>
+          </Group>
       </div>
     </>
   );
