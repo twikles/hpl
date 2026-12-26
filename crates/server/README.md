@@ -87,6 +87,8 @@ Valeurs possibles de `crawler.status` dans `/v1/meta` : `"ok"`, `"auth_error"` (
 
 Les variables (`PLATFORM`, `REGIONAL`, `MIN_GAMES`, `RATE_LIMITS`, `ACCESS_KEYS`, `CRAWLER_ENABLED`, …) sont documentées dans `.env.example`. Si `ACCESS_KEYS` n'est pas vide, les requêtes doivent envoyer l'en-tête `x-hpl-key`.
 
+**Adresse d'écoute.** Par défaut, seule la machine du serveur l'atteint (`127.0.0.1`), relais local compris (Tailscale Funnel vers `http://127.0.0.1:8787`). Pour l'ouvrir au réseau : `HPL_BIND=0.0.0.0` dans `.env` sous Docker, `BIND=0.0.0.0` sans Docker, avec une clé dans `ACCESS_KEYS`.
+
 **Régions.** Le serveur sert la région de `PLATFORM` (EUW) et la Corée : `?region=euw|kr` sur toute route `/v1` (absent = EUW). Riot compte ses limites par région : la Corée a son limiteur, sa collecte et sa base (`hpl-kr.db`), et la base EUW n'est pas migrée. `KR_CRAWLER_ENABLED=false` arrête la collecte coréenne, `KR_ENABLED=false` ne la sert plus (réponse 503 `region_unavailable`). `forget` et `purge-all` agissent sur les deux bases.
 
 **Pro Builds.** `GET /v1/pros` et `GET /v1/pros/builds/{champion}?role=&from=euw|kr&limit=` lisent les parties gardées (30 jours) des comptes listés dans `pros/` (source Leaguepedia, à citer). La collecte fait au plus un appel Riot toutes les 12 s par région (10 sur les 100 appels par 2 minutes de la clé) ; elle suit le crawler (`CRAWLER_ENABLED`) et se coupe par `PRO_BUILDS_ENABLED=false`.
@@ -110,7 +112,7 @@ curl.exe http://localhost:8787/v1/meta
 
 - Pas de `chown` sous Docker Desktop : les dossiers Windows partagés avec un conteneur ne gardent pas les propriétaires Unix, le conteneur (uid 10001) peut écrire dans `data`. Voir le dépannage si ce n'est pas le cas.
 - Utilise bien `curl.exe` : dans Windows PowerShell 5, `curl` tout court est un alias d'`Invoke-WebRequest`.
-- Dans l'application HPL, onglet **Réglages**, mets l'adresse `http://localhost:8787` (valeur par défaut). Depuis un autre PC du réseau, utilise l'adresse IP de ce PC (`ipconfig`), par exemple `http://192.168.1.20:8787` ; le pare-feu Windows peut demander d'autoriser Docker.
+- Dans l'application HPL, onglet **Réglages**, mets l'adresse `http://localhost:8787` (valeur par défaut). Depuis un autre PC du réseau, ajoute `HPL_BIND=0.0.0.0` et une clé `ACCESS_KEYS` dans `.env`, puis utilise l'adresse IP de ce PC (`ipconfig`), par exemple `http://192.168.1.20:8787` ; le pare-feu Windows peut demander d'autoriser Docker.
 - Le serveur redémarre avec Docker Desktop (`restart: unless-stopped`) ; Docker Desktop doit donc être lancé au démarrage de Windows (réglage **Start Docker Desktop when you sign in**).
 - Mises à jour : `git pull` puis `docker compose up -d --build` dans `crates\server`.
 

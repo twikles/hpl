@@ -339,7 +339,10 @@ async fn serve() {
     };
     let ddragon = Arc::new(DDragon::new(None));
     let cancel = CancellationToken::new();
-    let port = cfg.port;
+    let (bind, port) = (cfg.bind, cfg.port);
+    if cfg.access_keys.is_empty() && !cfg.open_access && !bind.is_loopback() {
+        tracing::warn!("aucune clé d'accès (ACCESS_KEYS) : qui atteint le port {port} est servi");
+    }
     // Korea is optional: if its database cannot be used, EUW still starts.
     let korea_cfg = cfg.korea();
     let roster = Arc::new(Roster::embedded(cfg.pro_candidates));
@@ -374,14 +377,14 @@ async fn serve() {
     // Held, like the main lock, until the end.
     let (korea, _korea_lock) = korea.map_or((None, None), |(deps, lock)| (Some(deps), lock));
     let app = router_with(euw, korea);
-    let listener = match tokio::net::TcpListener::bind(("0.0.0.0", port)).await {
+    let listener = match tokio::net::TcpListener::bind((bind, port)).await {
         Ok(l) => l,
         Err(e) => {
             eprintln!("Impossible d'écouter sur le port {port} : {e}");
             std::process::exit(1);
         }
     };
-    tracing::info!("HPL serveur à l'écoute sur 0.0.0.0:{port}");
+    tracing::info!("HPL serveur à l'écoute sur {bind}, port {port}");
 
     let token = cancel.clone();
     let server = serve_http(listener, app, HEADER_TIMEOUT, async move {

@@ -19,6 +19,7 @@ fn cfg() -> Config {
         kr_crawler_enabled: false,
         kr_db_path: ":memory:".into(),
         port: 0,
+        bind: [127, 0, 0, 1].into(),
         access_keys: vec![],
         min_games: 100,
         rate_limits: vec![Limit {
