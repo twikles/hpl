@@ -214,6 +214,7 @@
   .cmp-grid { gap: 0 28px; }
   .cmp-table tr { gap: 8px; }
   .mu-frequent { grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); }
+  .mu-frequent strong { white-space: normal; line-height: 1.2; }
   .ladder .lad-place { padding: 14px 16px; }
 }
 

@@ -43,7 +43,7 @@ export const en: Record<keyof typeof fr, string> = {
   "lens.weakest": "Weakness: {metric}",
   "lens.nothing": "Nothing stands out.",
   "livebuild.builds": "Builds",
-  "livebuild.versus": "Against {name}",
+  "livebuild.versus": "Vs {name}",
   "livebuild.none": "No data.",
   "livebuild.failed": "Builds unavailable.",
 };
