@@ -1589,8 +1589,12 @@ async fn season_import_can_be_cancelled() {
     assert_eq!(res.status(), StatusCode::BAD_REQUEST);
     let res = delete("/v1/season/abc/import", key).await.unwrap();
     assert_eq!(res.status(), StatusCode::OK);
-    let (_, v) = get(&app, "/v1/season/abc/import", key).await;
+    let body = res.into_body().collect().await.unwrap().to_bytes();
+    let v: Value = serde_json::from_slice(&body).unwrap();
     assert_eq!(v["state"], "not_requested");
+    // Another caller who follows this player still has the import.
+    let (_, v) = get(&app, "/v1/season/abc/import", key).await;
+    assert_eq!(v["state"], "listing");
 }
 
 #[tokio::test]
@@ -1939,9 +1943,9 @@ async fn by_default_only_key_holders_cancel_an_import() {
     assert_eq!(st, StatusCode::TOO_MANY_REQUESTS);
     assert!(repo.season_progress("a").unwrap().is_some());
     let key = [("x-hpl-key", "s")];
-    let (st, ..) = send(&app, "DELETE", "/v1/season/a/import", &key).await;
+    let (st, _, v) = send(&app, "DELETE", "/v1/season/a/import", &key).await;
     assert_eq!(st, StatusCode::OK);
-    assert!(repo.season_progress("a").unwrap().is_none());
+    assert_eq!(v["state"], "not_requested");
 }
 
 #[tokio::test]

@@ -21,7 +21,7 @@ Stats par champion et par rôle sur **toute la saison**, pour les joueurs qui le
 
 - `POST /v1/season/{puuid}/import` : demande l'import (ou le rafraîchit) et renvoie la progression : `state` (`listing`, `importing`, `complete`, `not_requested`, `full` = plus de place, `disabled`), `seasonStart`, `total`, `imported`, `pending`, `unavailable`, `truncated`, `syncedAt`.
 - `GET /v1/season/{puuid}/import` : la même progression, sans rien demander.
-- `DELETE /v1/season/{puuid}/import` : ne plus suivre ce joueur ; ses lignes sont effacées et la place libérée.
+- `DELETE /v1/season/{puuid}/import` : ne plus suivre ce joueur : plus aucun appel Riot, sa place peut être reprise, et ses lignes sont effacées après 7 jours si personne ne le redemande (une même saison peut servir à plusieurs personnes).
 - `GET /v1/season/{puuid}?queue=420` : bilan des parties déjà importées (annulées exclues) : parties, victoires, défaites, KDA, champions, rôles, et la progression dans `import`. Sans `queue`, seules les files de la Faille comptent (400, 420, 430, 440, 490) ; `queue` accepte les mêmes files que l'historique, sinon 400. Aucun appel Riot.
 
 **Places.** Seul `POST` garde un joueur suivi : une simple lecture ne prolonge rien. Demandé mais jamais lu, il perd sa place après 1 jour ; sinon après 30 jours sans nouvelle demande. Au plus 40 nouveaux joueurs distincts par heure (`state: "throttled"` au-delà), tous appelants confondus ; redemander un joueur suivi ou déjà compté dans l'heure ne coûte rien ; le compteur repart à zéro au redémarrage.
@@ -168,7 +168,7 @@ Un appareil (empreinte de son secret, nom, dates) : `hpl-server device list`, pu
 | Parties des joueurs Maître et au-dessus (`apex_games`, avec puuid) | patch courant et précédent. |
 | File du crawler (puuid, palier) | 14 jours après que le joueur n'est plus listé. |
 | Classements (`ladder_entries`, `ladder_names`) | remplacés à chaque relecture ; un nom sorti des listes est retiré après environ 7 jours. |
-| Lignes de saison | 180 jours sans demande (1 jour si jamais lues), ou à la nouvelle saison. |
+| Lignes de saison | 180 jours sans demande (1 jour si jamais lues), 7 jours après l'arrêt du suivi si personne ne redemande, ou à la nouvelle saison. |
 | Parties des comptes pro | 30 jours. |
 | Signalements d'application | 30 jours (purge au démarrage puis chaque heure). |
 | Sauvegardes | les 7 dernières quotidiennes (`BACKUP_KEEP`). Une donnée purgée y reste donc jusqu'à 7 jours de plus. |

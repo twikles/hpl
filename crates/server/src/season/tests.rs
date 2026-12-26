@@ -634,22 +634,46 @@ async fn reading_does_not_keep_a_slot_only_asking_does() {
 }
 
 #[tokio::test]
-async fn unsubscribing_drops_the_games_and_frees_the_slot() {
+async fn unsubscribing_frees_the_slot_and_drops_the_games_a_week_later() {
     let (fake, repo) = (Fake::default(), repo());
     let s = Arc::new(Season::new(repo.clone(), settings(1, 2000)));
     fake.set_ids("p", 1000, 2);
     s.request("p", NOW).unwrap();
     drain(&fake, &s, NOW).await;
-    let p = s.unsubscribe("p").unwrap();
+    s.stats("p", None).unwrap();
+    let clean = |now: i64| {
+        let (old, unread) = (before(now, DROP_AFTER), before(now, UNREAD_AFTER));
+        repo.season_drop_unused(old, unread).unwrap()
+    };
+    let games = |s: &Season| s.stats("p", None).unwrap().games;
+    let p = s.unsubscribe("p", NOW).unwrap();
     assert_eq!(p.state, SeasonImportState::NotRequested);
-    assert_eq!(s.stats("p", None).unwrap().games, 0);
-    assert!(repo.season_progress("p").unwrap().is_none());
+
+    // Nothing more is spent on it, but whoever still uses it loses nothing.
+    let calls = fake.calls();
+    let later = NOW + ms(SYNC_EVERY) + 1;
+    drain(&fake, &s, later).await;
+    assert_eq!(fake.calls(), calls);
+    assert_eq!((clean(later), games(&s)), (0, 2));
+    s.request("p", later).unwrap();
+    assert_eq!((clean(later + ms(RELEASED_FOR) + 1), games(&s)), (0, 2));
+
+    // Given up for good.
+    s.unsubscribe("p", later).unwrap();
+    assert_eq!(clean(later + ms(RELEASED_FOR) - 1), 0);
+    assert_eq!(clean(later + ms(RELEASED_FOR) + 1), 1);
+    assert_eq!(games(&s), 0);
+
+    // Its place can be taken without waiting.
+    s.request("p", later).unwrap();
+    s.unsubscribe("p", later).unwrap();
     assert_eq!(
-        s.request("q", NOW).unwrap().state,
+        s.request("q", later).unwrap().state,
         SeasonImportState::Listing
     );
+    assert!(repo.season_progress("p").unwrap().is_none());
     // Unknown players are no error.
-    s.unsubscribe("zz").unwrap();
+    s.unsubscribe("zz", later).unwrap();
 }
 
 #[tokio::test]
@@ -668,7 +692,7 @@ async fn new_players_are_limited_per_window() {
         SeasonImportState::Throttled
     );
     // Unsubscribing does not give a new request back.
-    s.unsubscribe("p1").unwrap();
+    s.unsubscribe("p1", NOW).unwrap();
     assert_eq!(
         s.request("q", NOW).unwrap().state,
         SeasonImportState::Throttled
