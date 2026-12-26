@@ -32,16 +32,16 @@ describe("Partie en cours", () => {
     const blue = await screen.findByRole("region", { name: "Ton équipe" });
     expect(bridge.getLiveGame).toHaveBeenCalledWith("puuid-me");
     expect(within(within(blue).getByRole("list", { name: "Ton équipe" })).getAllByRole("listitem")).toHaveLength(5);
-    for (const side of [blue, screen.getByRole("region", { name: "En face" })]) expect(side).not.toHaveTextContent(/Émeraude|maîtrise|Non classé/);
+    for (const side of [blue, screen.getByRole("region", { name: "Équipe adverse" })]) expect(side).not.toHaveTextContent(/Émeraude|maîtrise|Non classé/);
     expect(within(blue).getByText("Aatrox banni")).toBeInTheDocument();
-    const red = screen.getByRole("region", { name: "En face" });
+    const red = screen.getByRole("region", { name: "Équipe adverse" });
     expect(within(red).getByText("Lee Sin banni")).toBeInTheDocument();
     expect(screen.getByText(/12:05/)).toBeInTheDocument();
   });
 
   it("bot et joueur masqué", async () => {
     await open(mk());
-    const red = await screen.findByRole("region", { name: "En face" });
+    const red = await screen.findByRole("region", { name: "Équipe adverse" });
     expect(within(red).getByText("Bot")).toBeInTheDocument();
     expect(within(red).getByText("Joueur masqué")).toBeInTheDocument();
     // Ni profil à ouvrir ni note : rien ne les fait reconnaître.

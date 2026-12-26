@@ -74,7 +74,7 @@ function Boxes({ data, catalog }: { data: StudioOverview; catalog: Catalog | nul
           <ol className="ovw-hours">
             {hours.map((n, h) => (
               <li key={h} aria-label={t("studio.ovw.hour", { h, share: pct(played > 0 ? n / played : 0) })} {...tip(t("studio.ovw.hour", { h, share: pct(played > 0 ? n / played : 0) }))}>
-                <span style={{ height: `${peak > 0 ? (n / peak) * 100 : 0}%` }} />
+                <span style={{ height: `calc((100% - 20px) * ${peak > 0 ? n / peak : 0})` }} />
                 <small aria-hidden="true">{h % 3 === 0 ? h : ""}</small>
               </li>
             ))}
@@ -146,7 +146,11 @@ export default function Overview({ catalog }: { catalog: Catalog | null }) {
         </EmptyBox>
       ) : (
         <>
-          <p className="studio-note">{t("studio.ovw.head", { patch: answer.data.patch, n: count(answer.data.matches) })}</p>
+          <p className="studio-note">
+            {/* Le patch est déjà dans le menu quand il y a le choix. */}
+            {patches.length <= 1 && `${t("champpage.patchChip", { patch: answer.data.patch })} · `}
+            {t("studio.ovw.head", { n: count(answer.data.matches) })}
+          </p>
           <Boxes data={answer.data} catalog={catalog} />
         </>
       )}

@@ -168,7 +168,7 @@ describe("Réglages : pool de tous les rôles", () => {
       </BridgeContext.Provider>,
     );
     const nav = await screen.findByRole("navigation", { name: "Rubriques des réglages" });
-    await userEvent.click(within(nav).getByRole("button", { name: "Sélection des champions" }));
+    await userEvent.click(within(nav).getByRole("button", { name: "Sélection" }));
     const group = await screen.findByRole("group", { name: "Pool tous les rôles" });
     await userEvent.type(within(group).getByRole("combobox"), "Lux{Enter}");
     expect(bridge.setSettings).toHaveBeenLastCalledWith(expect.objectContaining({ poolAny: [238, 99] }));

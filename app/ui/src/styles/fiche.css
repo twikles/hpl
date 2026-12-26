@@ -18,8 +18,8 @@
 /* Voies jouées et leur part, rang, patch. */
 .fiche .cp-filters { flex-wrap: wrap; gap: 12px; min-height: 0; }
 .fiche .cp-roles { gap: 2px; padding: 3px; border-radius: 10px; background: color-mix(in oklch, var(--k-panel) 88%, transparent); }
-.fiche .cp-roles button { flex-direction: row; gap: 7px; width: auto; height: 30px; padding: 0 12px; border: 0; border-radius: 7px; background: none; color: var(--k-text2); }
-.fiche .cp-roles button[aria-pressed="true"] { background: var(--k-acc); color: var(--k-on-acc); font-weight: 700; }
+.fiche .cp-roles button { flex-direction: row; gap: 7px; width: auto; height: 30px; padding: 0 12px; border: 0; border-radius: 7px; background: none; color: var(--k-text2); font-weight: 550; }
+.fiche .cp-roles button[aria-pressed="true"] { background: var(--k-acc); color: var(--k-on-acc); }
 .app .fiche .cp-roles button[aria-pressed="true"] img.role-pos { filter: brightness(0); }
 .fiche .cp-roles small { font-size: 13px; }
 .fiche .cp-filters .tl-select { height: auto; min-width: 150px; padding: 0; border: 0; background: none; }
@@ -29,8 +29,8 @@
 .fiche .cp-band dl { display: flex; flex-wrap: wrap; gap: 12px 40px; margin: 0; }
 .fiche .cp-band dl > div { display: flex; flex-direction: column-reverse; justify-content: flex-end; }
 .fiche .cp-band dt { color: var(--k-muted); font-size: 13px; }
-.fiche .cp-band dd { display: flex; align-items: baseline; margin: 0; font-size: 28px; font-weight: 700; font-stretch: 84%; line-height: 1.2; font-variant-numeric: tabular-nums; }
-.fiche .cp-band dd small { margin-left: 3px; color: var(--k-text2); font-size: 0.62em; white-space: pre; }
+.fiche .cp-band dd { color: var(--k-text); display: flex; align-items: baseline; margin: 0; font-size: 28px; font-weight: 700; font-stretch: 84%; line-height: 1.2; font-variant-numeric: tabular-nums; }
+.fiche .cp-band dd small { color: inherit; font-size: 1em; white-space: pre; }
 .fiche .cp-band .tl-grade { width: auto; height: auto; font-size: 30px; font-weight: 850; font-stretch: 118%; line-height: 1.12; }
 
 /* Onglet du build et panneau. */
@@ -135,7 +135,7 @@
 
 .fx-sizes { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 2px; margin-bottom: calc(10 * var(--u)); padding: 3px; border-radius: 10px; background: var(--k-bg); }
 .fx-sizes button { min-height: 32px; border: 0; border-radius: 7px; background: none; color: var(--k-text2); font-size: 13px; font-weight: 550; cursor: pointer; }
-.fx-sizes button[aria-pressed="true"] { background: var(--k-acc); color: var(--k-on-acc); font-weight: 700; }
+.fx-sizes button[aria-pressed="true"] { background: var(--k-acc); color: var(--k-on-acc); }
 .fx-row { display: grid; grid-template-columns: calc(84 * var(--u)) minmax(0, 1fr); }
 .fx-row.framed { margin-top: calc(6 * var(--u)); padding: calc(12 * var(--u)) 0 calc(6 * var(--u)); border-top: 1px solid var(--k-line); }
 .fx-labels { display: flex; flex-direction: column; justify-content: flex-end; align-items: center; gap: 2px; color: var(--muted); font-size: var(--fs); }

@@ -30,7 +30,7 @@ describe("Page champion", () => {
   it("bande de stats du rôle le plus joué : tier, rang, taux et parties", async () => {
     await openChampion(idle(), "Ahri");
     const band = await screen.findByRole("region", { name: "Chiffres du champion" });
-    for (const label of ["niveau", "rang", "winrate", "pickrate", "banrate", "parties"]) expect(within(band).getByText(label)).toBeInTheDocument();
+    for (const label of ["tier", "rang", "winrate", "pickrate", "banrate", "parties"]) expect(within(band).getByText(label)).toBeInTheDocument();
     expect(band).toHaveTextContent("1 / 2");
     expect(band).toHaveTextContent(/54,0\s%/);
   });

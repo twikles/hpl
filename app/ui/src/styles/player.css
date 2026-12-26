@@ -52,7 +52,8 @@ button.pg-name { padding-block: 1.5px; margin-block: -1.5px; }
 .page-empty .sx-mission { color: var(--text); font-weight: 700; }
 
 /* Tableau des scores : les deux colonnes de chiffres ont leur nom. */
-.pg-row.pg-cols { padding-block: 0 2px; border: 0; font-size: 11px; font-weight: 700; text-transform: uppercase; }
+.pg-row.pg-cols { padding-block: 0 2px; border: 0; font-size: 12px; font-weight: 500; }
 .pg-cols .pg-cs, .pg-cols .pg-gold { color: var(--muted); }
+.pg-cols span::first-letter { text-transform: uppercase; }
 /* Même seuil que les lignes repliées de theme.css : les chiffres ne sont plus en colonnes. */
 @container postgame (max-width: 760px) { .pg-row.pg-cols { display: none; } }

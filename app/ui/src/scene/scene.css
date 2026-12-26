@@ -95,7 +95,6 @@ body { font-size: 14px; font-feature-settings: "tnum" 0; }
 .kn { display: flex; height: 100%; }
 .kn-tab { position: relative; display: flex; align-items: center; gap: 6px; height: 100%; padding: 0 13px; border: 0; background: none; color: var(--k-text2); font-size: 14px; font-weight: 550; white-space: nowrap; transition: color 0.12s; }
 .kn-tab:hover, .kn-tab[aria-current="page"], .kn-tab[aria-expanded="true"] { color: var(--k-text); }
-.kn-tab[aria-current="page"] { font-weight: 700; }
 .kn-tab:focus-visible { outline-offset: -6px; border-radius: 10px; }
 .kn-mark { position: absolute; inset: auto 13px 9px; height: 3px; border-radius: 2px; background: var(--k-acc); }
 .kn-live { width: 8px; height: 8px; border-radius: 50%; background: var(--k-acc); }
@@ -125,13 +124,13 @@ body { font-size: 14px; font-feature-settings: "tnum" 0; }
 .pills { display: flex; gap: 2px; padding: 3px; border-radius: 10px; background: color-mix(in oklch, var(--k-panel) 88%, transparent); }
 .pills button { display: grid; place-items: center; height: 30px; padding: 0 12px; border: 0; border-radius: 7px; background: none; color: var(--k-text2); font-size: 13px; font-weight: 550; white-space: nowrap; transition: background-color 0.12s, color 0.12s; }
 .pills button:hover:not(:disabled) { color: var(--k-text); background: color-mix(in oklch, var(--k-acc) 10%, transparent); }
-.pills button:is([aria-pressed="true"], [aria-selected="true"]) { background: var(--k-acc); color: var(--k-on-acc); font-weight: 700; }
+.pills button:is([aria-pressed="true"], [aria-selected="true"]) { background: var(--k-acc); color: var(--k-on-acc); }
 .pills button:disabled { color: var(--k-muted); opacity: 0.6; }
 .pills.icons button { width: 32px; padding: 0; }
 .pills.icons button[aria-pressed="true"] :is(img, svg) { filter: brightness(0); }
 .kb { display: inline-flex; align-items: center; justify-content: center; gap: 6px; height: 38px; padding: 0 16px; border: 0; border-radius: 9px; background: var(--k-panel2); color: var(--k-text); font-size: 13.5px; font-weight: 600; white-space: nowrap; transition: background-color 0.12s; }
 .kb:hover { background: var(--k-line); }
-.kb.main { border-radius: var(--facet-s); background: var(--k-acc); color: var(--k-on-acc); font-weight: 700; }
+.kb.main { border-radius: var(--facet-s); background: var(--k-acc); color: var(--k-on-acc); }
 .kb.main:hover { background: color-mix(in oklch, var(--k-acc) 85%, white); }
 .kb.quiet { padding: 0 4px; height: 32px; background: none; color: var(--k-text2); }
 .kb.quiet:hover { color: var(--k-text); }

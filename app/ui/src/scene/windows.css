@@ -10,7 +10,7 @@
 :root .palette-input { font-size: 16px; }
 :root .palette-chips { gap: 2px; align-self: flex-start; padding: 3px; border-radius: 10px; background: var(--k-bg); }
 :root .palette-chips button { min-height: 30px; padding: 0 13px; border: 0; border-radius: 7px; font-size: 13px; font-weight: 550; }
-:root .palette-chips button[aria-pressed="true"] { background: var(--k-acc); color: var(--k-on-acc); font-weight: 700; }
+:root .palette-chips button[aria-pressed="true"] { background: var(--k-acc); color: var(--k-on-acc); }
 :root .palette-section { padding: 10px 10px 4px; color: var(--k-muted); font-size: 13px; font-weight: 500; }
 :root .palette-option { gap: 14px; min-height: 54px; padding: 6px 12px; border-radius: 9px; font-size: 15px; }
 :root .palette-option[aria-selected="true"] { background: var(--k-panel2); box-shadow: inset 0 0 0 2px var(--k-acc); }
@@ -29,13 +29,13 @@
 :root .fr-foot { gap: 10px; margin-top: 4px; }
 :root :is(.fr-box, .report, .hstat-panel) .st-btn { height: 38px; padding: 0 16px; border: 0; border-radius: 9px; background: var(--k-panel2); color: var(--k-text); font-size: 13.5px; font-weight: 600; }
 :root :is(.fr-box, .report, .hstat-panel) .st-btn:hover:not(:disabled) { background: var(--k-line); }
-:root .fr-box .st-btn.primary { background: var(--k-acc); color: var(--k-on-acc); font-weight: 700; }
+:root .fr-box .st-btn.primary { background: var(--k-acc); color: var(--k-on-acc); }
 :root .fr-box .st-btn.primary:hover { background: color-mix(in oklch, var(--k-acc) 85%, white); }
 :root .fr-box .fr-skip { padding: 0; background: none; color: var(--k-text2); }
 :root .st-input:not(textarea) { height: 38px; border: 1px solid var(--field-line); border-radius: 9px; background: var(--k-bg); font-size: 14px; }
 :root .st-segment { padding: 3px; border: 0; border-radius: 10px; background: var(--k-bg); }
 :root .st-segment button { min-height: 30px; border: 0; border-radius: 7px; background: none; font-size: 13px; }
-:root .st-segment button[aria-pressed="true"] { background: var(--k-acc); color: var(--k-on-acc); font-weight: 700; }
+:root .st-segment button[aria-pressed="true"] { background: var(--k-acc); color: var(--k-on-acc); }
 
 /* ---- État de HPL, signalement ---- */
 :root .hstat-panel { width: 310px; gap: 4px; padding: 18px 20px; border-radius: 12px; }
@@ -57,7 +57,7 @@
 .pg-now strong { font-size: 28px; font-stretch: 86%; }
 :root .pg-versus table { font-size: 14px; }
 .pg-moment { border: 0; border-radius: 9px; font-size: 14px; }
-.pg-moment[aria-pressed="true"] { background: var(--k-panel2); box-shadow: inset 3px 0 var(--k-acc); }
+.pg-moment[aria-pressed="true"] { background: var(--k-panel2); }
 .pg-moment strong + span, .pg-detail p { font-size: 13px; }
 .pg-map { overflow: hidden; border: 0; border-radius: var(--facet); }
 :root .pg-takeaways .seg:not([aria-pressed="true"]) { min-height: 34px; padding: 0 14px; background: var(--k-panel2); font-size: 13px; }

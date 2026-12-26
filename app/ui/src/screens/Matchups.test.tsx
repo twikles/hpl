@@ -178,11 +178,12 @@ describe("Matchups : champion sans duel", () => {
 });
 
 describe("Matchups : accueil", () => {
-  it("grand titre et duels fréquents, choisis d'un clic", async () => {
+  it("duels fréquents, choisis d'un clic", async () => {
     const popular = mk();
     popular.getTierlist.mockResolvedValue(sampleTierlist());
     const bridge = await open(popular);
-    expect(screen.getByRole("heading", { level: 2, name: "Prépare ton duel" })).toBeInTheDocument();
+    // Sans champion, la voie ne change rien : pas de filtre.
+    expect(screen.queryByRole("group", { name: "Voie" })).toBeNull();
     const frequent = await screen.findByRole("list", { name: "Duels fréquents" });
     await userEvent.click(within(frequent).getAllByRole("button", { name: /contre Jinx/ })[0]!);
     expect(await screen.findByRole("button", { name: /^Adversaire : Jinx/ })).toBeInTheDocument();
@@ -214,8 +215,8 @@ describe("duels élargis", () => {
     expect(duel).toHaveTextContent("Élargi : tous rangs, 2 patchs");
     expect(duel).not.toHaveTextContent("sur cette voie, patch");
     const chips = screen.getByRole("list", { name: "Duels connus" });
-    expect(within(chips).getByRole("button", { name: /Thresh/ })).toHaveTextContent("90 parties · tous rangs, 2 patchs");
-    expect(within(chips).getByRole("button", { name: /Jinx/ })).not.toHaveTextContent("rang");
+    expect(within(chips).getByRole("button", { name: /Thresh/ })).toHaveAttribute("data-tip", "tous rangs, 2 patchs");
+    expect(within(chips).getByRole("button", { name: /Jinx/ })).not.toHaveAttribute("data-tip");
   });
 
   it("un duel à l'étape de la tranche garde son contexte", async () => {

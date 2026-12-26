@@ -84,7 +84,7 @@ const CARDS = {
   help: { title: "settings.card.help", short: "settings.card.help" },
   overlay: { title: "settings.card.overlay", short: "settings.card.overlay" },
   danger: { title: "settings.card.danger", short: "settings.card.danger" },
-  import: { title: "settings.autoImport", short: "settings.short.import" },
+  import: { title: "settings.short.import", short: "settings.short.import" },
   stats: { title: "settings.card.stats", short: "settings.card.stats" },
   pool: { title: "settings.card.pool", short: "settings.short.pool" },
   record: { title: "settings.card.record", short: "settings.short.record" },
@@ -562,13 +562,6 @@ export default function Settings({ state, catalog = null, settingsTarget = null,
     ],
     help: [
       {
-        key: "about",
-        label: t("settings.about"),
-        control: null,
-        below: <Legal />,
-        keep: true,
-      },
-      {
         key: "report",
         label: t("settings.report"),
         help: t("settings.reportHelp"),
@@ -620,6 +613,13 @@ export default function Settings({ state, catalog = null, settingsTarget = null,
           </p>
         ),
         advanced: true,
+      },
+      {
+        key: "about",
+        label: t("settings.about"),
+        control: null,
+        below: <Legal />,
+        keep: true,
       },
     ],
     server: [

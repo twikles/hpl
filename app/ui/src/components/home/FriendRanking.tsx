@@ -15,6 +15,8 @@ export default function FriendRanking({ friends }: { friends: readonly Friend[] 
     const profile = bridge.peek?.("getProfile", f.riotId.gameName, f.riotId.tagLine);
     return profile?.puuid === f.puuid ? profile.solo : undefined;
   });
+  // Aucun rang lu : un classement vide n'apprend rien.
+  if (rows.every((r) => !r.entry)) return null;
   return (
     <section className="card">
       <h2 className="label">{t("friends.ranking.title")}</h2>

@@ -21,8 +21,7 @@ tr.is-clickable { cursor: pointer; }
 /* Cartes agrandissables : la bordure répond au survol. */
 .col-card { transition: border-color var(--d-fast) ease-out; }
 .col-card:has(.col-open:hover) { border-color: var(--tone, var(--acc)); }
-.col-reset:not([aria-disabled="true"]):hover { text-decoration: underline; }
-.col-reset[aria-disabled="true"]:active { scale: 1; }
+.col-reset:hover { text-decoration: underline; }
 .col-search input { min-height: 24px; }
 
 /* Flèche d'un changement de patch. */

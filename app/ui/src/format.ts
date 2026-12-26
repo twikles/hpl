@@ -47,12 +47,12 @@ export function completeSkillPath(prefix: readonly Skill[], maxOrder: readonly [
   return path;
 }
 
-export const ROLE_BUTTONS: readonly { role: Role; short: string }[] = [
-  { role: "top", short: "TOP" },
-  { role: "jungle", short: "JGL" },
-  { role: "mid", short: "MID" },
-  { role: "adc", short: "ADC" },
-  { role: "support", short: "SUP" },
+export const ROLE_BUTTONS: readonly { role: Role }[] = [
+  { role: "top" },
+  { role: "jungle" },
+  { role: "mid" },
+  { role: "adc" },
+  { role: "support" },
 ];
 
 /** Même libellé que `Role::label_fr`. */

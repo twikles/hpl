@@ -6,7 +6,6 @@ import { beforeEach, describe, expect, it } from "vitest";
 import App from "./App";
 import { BridgeContext } from "./bridge";
 import Otps from "./components/ladder/Otps";
-import RoleFilter from "./components/page/RoleFilter";
 import { sampleChampionPlayers, sampleDuo, sampleLadder, sampleState, sampleStudio, sampleTierlist } from "./fixtures";
 import { t } from "./i18n";
 import css from "./styles/meta.css?raw";
@@ -132,15 +131,6 @@ describe("Comparateur", () => {
     await userEvent.click(dialog.querySelector<HTMLButtonElement>(".mu-picker-list button")!);
     await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
     expect(document.activeElement).toHaveAccessibleName(/^Champion A : (?!à choisir)/);
-  });
-});
-
-describe("filtre de voie", () => {
-  it("explique les abréviations avec l'info-bulle commune", () => {
-    render(<RoleFilter label="Voies" allLabel="Toutes" value={null} onChange={() => {}} />);
-    const jungle = screen.getByRole("button", { name: /Jungle/ });
-    expect(jungle).toHaveAttribute("data-tip", "Jungle");
-    expect(jungle).not.toHaveAttribute("title");
   });
 });
 
