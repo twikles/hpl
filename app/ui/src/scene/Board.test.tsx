@@ -30,7 +30,12 @@ const open = async () => {
 };
 const shelf = (g: string) => within(screen.getByRole("region", { name: `Tier ${g}` })).getAllByRole("button");
 
-describe("tier list en étagères", () => {
+describe("tier list en cartes", () => {
+  it("la bascule propose « Cartes » ou « Tableau »", async () => {
+    await open();
+    expect(screen.getByRole("button", { name: "Cartes" })).toHaveAttribute("aria-pressed", "true");
+  });
+
   it("une étagère par tier qui a des champions ; champion, voie et winrate dans chaque nom", async () => {
     await open();
     expect(shelf("S+")).toHaveLength(2);
