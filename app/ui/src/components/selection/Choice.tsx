@@ -159,7 +159,7 @@ export default function Choice({ draft, catalog, entries, loading, error, onRetr
         <header className="pk-head">
           <div>
             <h2>
-              {t("pick.ask")}
+              <span className="sr-only">{t("pick.ask")}</span>
               {lane && (
                 <span>
                   <RoleIcon role={lane} /> {ROLE_LABEL[lane]}

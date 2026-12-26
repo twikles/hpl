@@ -68,7 +68,7 @@ describe("Sélection : contres", () => {
     const bridge = show(picking());
     const list = await rows();
     expect(list).toHaveLength(3);
-    expect(await block()).toHaveTextContent("Bons contre Zed");
+    expect(await block()).toHaveTextContent("Contre Zed");
     expect(list[0]).toHaveTextContent("Tes champions");
     expect(list[0]).toHaveTextContent(/54,8\s%/);
     expect(list[0]).toHaveTextContent("62 parties");
@@ -98,7 +98,7 @@ describe("Sélection : contres", () => {
   it("tier list en panne : l'adversaire reste à choisir à la main", async () => {
     const bridge = show(picking(), (b) => b.getTierlist.mockRejectedValue("unreachable"));
     const region = await block();
-    expect(await within(region).findByRole("heading", { name: "Contre qui joues-tu ?" })).toBeInTheDocument();
+    expect(await within(region).findByRole("heading", { name: "Ton adversaire" })).toBeInTheDocument();
     await userEvent.click(within(region).getByRole("button", { name: "Lux" }));
     expect(bridge.getCounters).toHaveBeenLastCalledWith(99, expect.anything(), expect.anything(), null, expect.any(Array));
   });
@@ -109,7 +109,7 @@ describe("Sélection : contres", () => {
     draft.enemies = draft.enemies.map((p) => ({ ...p, championId: 0 }));
     show(picking({ draft }), (b) => b.getTierlist.mockRejectedValue("unreachable"));
     expect(await screen.findByRole("alert")).toHaveTextContent("Serveur de stats injoignable");
-    expect(screen.queryByText("Contre qui joues-tu ?")).toBeNull();
+    expect(screen.queryByText("Ton adversaire")).toBeNull();
     expect(screen.queryByRole("region", { name: "Contres" })).toBeNull();
   });
 
@@ -118,7 +118,7 @@ describe("Sélection : contres", () => {
     const region = await block();
     expect(await within(region).findByText(/.+ : .+ contre .+/)).toHaveTextContent(/54,8\s%.*62 parties/);
     expect(within(region).queryByRole("list", { name: "Champions proposés" })).not.toBeInTheDocument();
-    expect(region).not.toHaveTextContent("Bons contre");
+    expect(region).not.toHaveTextContent("Contre Zed");
   });
 
   it("aucun contre : le dit, sans remplir", async () => {

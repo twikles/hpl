@@ -84,7 +84,7 @@ async function open(bridge: FakeBridge) {
   await openScreen("En cours");
 }
 const builds = () => screen.findByRole("region", { name: "Builds" });
-const [START, CORE] = ["Départ", "Ensuite"];
+const [START, CORE] = ["Départ", "Core"];
 const group = (name: string) => within(screen.getByRole("region", { name: "Builds" })).getByRole("group", { name });
 const names = (name: string) => within(group(name)).getAllByRole("button").map((b) => b.getAttribute("aria-label"));
 
