@@ -718,6 +718,16 @@ pub struct RuneTree {
     pub slots: Vec<Vec<u32>>,
 }
 
+/// Un skin d'un champion (Data Dragon), hors apparence de base et chromas.
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Eq, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export, export_to = "../../../app/ui/src/generated/")]
+pub struct ChampionSkin {
+    /// Numéro dans le nom des images (`Ahri_14.jpg`).
+    pub number: u32,
+    pub name: String,
+}
+
 /// Une capacité d'un champion (Data Dragon).
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq, TS)]
 #[serde(rename_all = "camelCase")]

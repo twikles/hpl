@@ -23,11 +23,14 @@ import { useLinkedSeasons } from "../../season/linked-seasons";
 import { useSeasonStats } from "../../season/useSeasonStats";
 import RoleIcon from "../../tierlist/RoleIcon";
 import Art from "./Art";
+import { artOf, readBackdrop, saveBackdrop, type Backdrop } from "./backdrop";
+import BackdropPicker from "./BackdropPicker";
 import { inSeason, regionLabel, seasonYear, centeredOf } from "./dash-data";
 import { championsLine, recentSource, seasonChampions, seasonReason, seasonRoles, seasonSource, usableSeason } from "./dash-season";
 import Figures from "../../../scene/Figures";
 import Reel from "../../../scene/Reel";
 import { useScene } from "../../../scene/store";
+import { usePresence } from "../../../ui/presence";
 import { TierGem } from "../../profile/RankCard";
 import Icon from "../../Icon";
 import type { MatchSummary } from "../../../generated/MatchSummary";
@@ -175,7 +178,16 @@ export default function Dashboard({ profile, catalog, source: from, onNavigate, 
   const [peek, setPeek] = useState<MatchSummary | null>(null);
   const peeked = peek?.participants.find((p) => p.puuid === puuid);
   const star = peeked ?? main;
-  useScene(star ? centeredOf(catalog, star.championId, championName(null, star.championId, star.championName)) : null, "wide", peeked ? 140 : 0);
+  // Le fond choisi remplace le champion principal ; le survol d'une partie garde la main.
+  const [backdrop, setBackdrop] = useState<Backdrop | null>(readBackdrop);
+  const [picking, setPicking] = useState(false);
+  const picker = usePresence(picking);
+  const onBackdrop = (next: Backdrop | null) => {
+    setBackdrop(next);
+    saveBackdrop(next);
+  };
+  const automatic = star ? centeredOf(catalog, star.championId, championName(null, star.championId, star.championName)) : null;
+  useScene(backdrop && !peeked ? artOf(catalog, backdrop, "centered") : automatic, "wide", peeked ? 140 : 0);
 
   const flex = queue === "flex";
   const entry = flex ? profile.flex : profile.solo;
@@ -196,6 +208,12 @@ export default function Dashboard({ profile, catalog, source: from, onNavigate, 
     <>
       <section className="hm-stage" ref={figuresFade} aria-label={t("profile.player")}>
         <LiveFriends catalog={catalog} onSearch={onSearch} onNavigate={onNavigate} />
+        <button type="button" className="hm-backdrop" aria-label={t("backdrop.title")} {...tip(t("backdrop.title"))} onClick={() => setPicking(true)}>
+          <Icon name="picture" size={18} />
+        </button>
+        {picker.shown && (
+          <BackdropPicker catalog={catalog} value={backdrop} start={main?.championId ?? null} closing={picker.closing} onPick={onBackdrop} onClose={() => setPicking(false)} />
+        )}
         <div className="hm-who">
           <h1>
             <button

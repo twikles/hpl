@@ -1,7 +1,9 @@
 //! Data Dragon static data (fr_FR or en_US): champion, rune, item and summoner spell
 //! names and image URLs.
 
-use hpl_shared::{Ability, BaseStats, Catalog, ChampionStats, Labels, Language, RuneTree};
+use hpl_shared::{
+    Ability, BaseStats, Catalog, ChampionSkin, ChampionStats, Labels, Language, RuneTree,
+};
 use serde_json::Value;
 use std::collections::HashMap;
 use std::path::Path;
@@ -392,8 +394,33 @@ impl StaticData {
         base: Option<String>,
         champion_id: u32,
     ) -> Result<Vec<Ability>, reqwest::Error> {
+        let found = self.champion_doc(base, champion_id).await?;
+        Ok(found
+            .map(|(key, doc)| kit_from_json(&self.version, key, &doc))
+            .unwrap_or_default())
+    }
+
+    /// Skins of one champion without its default look nor the chromas, read
+    /// like [`StaticData::champion_kit`].
+    pub async fn champion_skins(
+        &self,
+        base: Option<String>,
+        champion_id: u32,
+    ) -> Result<Vec<ChampionSkin>, reqwest::Error> {
+        let found = self.champion_doc(base, champion_id).await?;
+        Ok(found
+            .map(|(key, doc)| skins_from_json(key, &doc))
+            .unwrap_or_default())
+    }
+
+    /// Key and `champion/{key}.json` document of a champion.
+    async fn champion_doc(
+        &self,
+        base: Option<String>,
+        champion_id: u32,
+    ) -> Result<Option<(&str, Value)>, reqwest::Error> {
         let Some(champion) = self.champions.get(&champion_id) else {
-            return Ok(Vec::new());
+            return Ok(None);
         };
         let base = base.unwrap_or_else(|| DEFAULT_BASE.to_string());
         let url = format!(
@@ -413,7 +440,7 @@ impl StaticData {
             .error_for_status()?
             .json()
             .await?;
-        Ok(kit_from_json(&self.version, &champion.key, &doc))
+        Ok(Some((&champion.key, doc)))
     }
 
     /// `"26.10.1"` → `"26.10"`.
@@ -689,6 +716,22 @@ fn base_stats(champion: &Value) -> Option<BaseStats> {
     })
 }
 
+/// A chroma names its skin in `parentSkin` and has no picture of its own.
+fn skins_from_json(key: &str, doc: &Value) -> Vec<ChampionSkin> {
+    doc["data"][key]["skins"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .filter(|s| s.get("parentSkin").is_none_or(Value::is_null))
+        .filter_map(|s| {
+            Some(ChampionSkin {
+                number: u32::try_from(s["num"].as_u64()?).ok().filter(|n| *n != 0)?,
+                name: s["name"].as_str()?.to_string(),
+            })
+        })
+        .collect()
+}
+
 /// Passive then Q, W, E, R from a `champion/{key}.json` document.
 fn kit_from_json(version: &str, key: &str, doc: &Value) -> Vec<Ability> {
     let champion = &doc["data"][key];
@@ -815,6 +858,28 @@ mod tests {
         assert!(!c.rune_texts.contains_key(&8128));
         assert_eq!(c.item_from[&3000], vec![1056, 1056]);
         assert!(!c.item_from.contains_key(&1056));
+    }
+
+    #[test]
+    fn skins_leave_out_the_default_look_and_the_chromas() {
+        let doc = json!({"data": {"Ahri": {"skins": [
+            {"num": 0, "name": "default"},
+            {"num": 4, "name": "Ahri popstar", "chromas": true},
+            {"num": 8, "name": "Ahri popstar (améthyste)", "parentSkin": 4},
+            {"num": 14, "name": "Ahri gardienne des étoiles"},
+            {"name": "sans numéro"}]}}});
+        let skins: Vec<_> = skins_from_json("Ahri", &doc)
+            .into_iter()
+            .map(|s| (s.number, s.name))
+            .collect();
+        assert_eq!(
+            skins,
+            [
+                (4, "Ahri popstar".to_string()),
+                (14, "Ahri gardienne des étoiles".to_string())
+            ]
+        );
+        assert!(skins_from_json("Nobody", &doc).is_empty());
     }
 
     #[test]

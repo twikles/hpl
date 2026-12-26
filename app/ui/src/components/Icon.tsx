@@ -31,6 +31,7 @@ const ICONS = {
   sliders: <path d="M4 7h9M17 7h3M4 12h3M11 12h9M4 17h11M19 17h1M15 4.500v5M9 9.500v5M17 14.500v5" />,
   sortAsc: <path d="M4 7h5M4 12h8M4 17h11M18 19V5M15 8l3-3 3 3" />,
   sortDesc: <path d="M4 7h11M4 12h8M4 17h5M18 5v14M15 16l3 3 3-3" />,
+  picture: <path d="M4 5h16v14H4zM4 16l4.500-4.500 3.500 3.500 2.500-2.500L20 17M15.500 9h.010" />,
   open: <path d="M7 17L17 7M8 7h9v9" />,
   // Voies : des symboles de jeu à nous, sans rapport avec les pictogrammes officiels.
   allRoles: (

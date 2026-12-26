@@ -107,6 +107,7 @@ export type FakeBridge = Bridge & {
   getProBuilds: ReturnType<typeof vi.fn<Bridge["getProBuilds"]>>;
   getDuo: ReturnType<typeof vi.fn<Bridge["getDuo"]>>;
   getDuoPairs: ReturnType<typeof vi.fn<Bridge["getDuoPairs"]>>;
+  getChampionSkins: ReturnType<typeof vi.fn<Bridge["getChampionSkins"]>>;
   getChampionKit: ReturnType<typeof vi.fn<Bridge["getChampionKit"]>>;
   getChampionPatches: ReturnType<typeof vi.fn<(championId: number, role: string | null, tier: string | null, max: string | null) => Promise<ChampionTrend>>>;
   getChampionMatchups: ReturnType<typeof vi.fn<(championId: number, role: string | null, tier: string | null, max: string | null, widen?: boolean) => Promise<MatchupsResponse>>>;
@@ -271,6 +272,7 @@ export function fakeBridge(
     getProBuilds: vi.fn(() => Promise.reject("not_found")),
     getDuo: vi.fn(() => Promise.reject("not_found")),
     getDuoPairs: vi.fn(() => Promise.reject("not_found")),
+    getChampionSkins: vi.fn(() => Promise.resolve([{ number: 4, name: "Ahri popstar" }, { number: 14, name: "Ahri gardienne des étoiles" }])),
     getChampionKit: vi.fn(() => Promise.resolve([])),
     getChampionPatches: vi.fn(() => Promise.reject("not_found")),
     getChampionMatchups: vi.fn(() => Promise.reject("not_found")),

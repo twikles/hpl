@@ -263,3 +263,27 @@ async fn labels_name_the_alternative_builds_too() {
     assert!(l.item_names.contains_key(&1001), "alternative item");
     assert!(l.rune_names.contains_key(&8214), "alternative rune");
 }
+
+#[tokio::test]
+async fn skins_of_a_champion_are_read_from_its_own_file() {
+    let server = ddragon().await;
+    Mock::given(method("GET"))
+        .and(path("/cdn/26.10.1/data/fr_FR/champion/Ahri.json"))
+        .respond_with(ResponseTemplate::new(200).set_body_json(
+            serde_json::json!({"data": {"Ahri": {
+                "skins": [{"num": 0, "name": "default"}, {"num": 1, "name": "Ahri dynastique"}]
+            }}}),
+        ))
+        .expect(1)
+        .mount(&server)
+        .await;
+    let data = StaticData::load(Some(server.uri())).await.unwrap();
+    let skins = data.champion_skins(Some(server.uri()), 103).await.unwrap();
+    assert_eq!(skins.len(), 1);
+    assert_eq!(
+        (skins[0].number, skins[0].name.as_str()),
+        (1, "Ahri dynastique")
+    );
+    let unknown = data.champion_skins(Some(server.uri()), 9_999).await;
+    assert!(unknown.unwrap().is_empty());
+}

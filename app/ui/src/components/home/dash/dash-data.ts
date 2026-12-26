@@ -44,7 +44,7 @@ const art = (kind: "loading" | "centered", catalog: Catalog | null, id: number, 
 };
 
 /** Cadre vertical : le visuel de l'écran de chargement, fait pour montrer le champion debout. */
-export const portraitOf = (catalog: Catalog | null, id: number, key: string) => art("loading", catalog, id, key);
+export const portraitOf = (catalog: Catalog | null, id: number, key: string, skin = 0) => art("loading", catalog, id, key, skin);
 
 /** Cadre large : la splash recadrée par Riot sur le champion. */
 export const centeredOf = (catalog: Catalog | null, id: number, key: string, skin = 0) => art("centered", catalog, id, key, skin);
