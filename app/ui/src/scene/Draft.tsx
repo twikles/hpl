@@ -9,7 +9,7 @@ import { championName } from "../profile-format";
 import Art from "../components/home/dash/Art";
 import { centeredOf } from "../components/home/dash/dash-data";
 import Info from "../components/page/Info";
-import { entryOf, teamWinRate, type Axes } from "../components/selection/estimate";
+import { entryOf, MIN_CHAMPIONS, teamWinRate, type Axes } from "../components/selection/estimate";
 import { Bans, Radar } from "../components/selection/Teams";
 import RoleIcon from "../components/tierlist/RoleIcon";
 import { tip } from "../ui/Tips";
@@ -22,10 +22,12 @@ interface ColumnProps {
   /** Adversaire du duel, et de quoi en changer d'un clic. */
   versus?: number | null;
   onVersus?(championId: number): void;
+  /** Le winrate est déjà dit au centre. */
+  quiet?: boolean;
 }
 
 /** Une équipe : cinq bandes illustrées, de haut en bas, comme dans le client. */
-export function TeamColumn({ draft, side, catalog, entries, versus, onVersus }: ColumnProps) {
+export function TeamColumn({ draft, side, catalog, entries, versus, onVersus, quiet }: ColumnProps) {
   const picks = side === "mine" ? draft.allies : draft.enemies;
   const rate = teamWinRate(picks, entries);
   const mine = teamWinRate(draft.allies, entries);
@@ -36,7 +38,7 @@ export function TeamColumn({ draft, side, catalog, entries, versus, onVersus }: 
       <header>
         <h2>{t(label)}</h2>
         {!(mine && theirs) && side === "mine" && <span className="sr-only">{t("draft.estimateNone")}</span>}
-        {rate ? (
+        {quiet ? null : rate ? (
           <span>
             {pct(rate.winRate)}
             {side === "mine" && <Info text={`${t("draft.estimateTitle")} : ${theirs ? t("draft.estimateNote", { mine: rate.champions, theirs: theirs.champions }) : t("draft.estimateNone")}`} />}
@@ -102,6 +104,54 @@ export function TeamsRadar({ mine, theirs }: { mine: Axes | null; theirs: Axes |
         )}
       </p>
     </div>
+  );
+}
+
+/** Pendant la sélection : une ligne par équipe, une colonne par question ; le plus haut des deux ressort. */
+export function TeamsBoard({ draft, entries, loading, mine, theirs }: { draft: Draft; entries: TierEntry[]; loading: boolean; mine: Axes | null; theirs: Axes | null }) {
+  const [us, them] = [teamWinRate(draft.allies, entries), teamWinRate(draft.enemies, entries)];
+  if (!us || !them) {
+    const chosen = (picks: Draft["allies"]) => picks.filter((p) => p.championId !== 0 && !p.hovering).length;
+    // Assez de champions mais pas de chiffres : la tier list manque, attendre un choix de plus n'y changerait rien.
+    const missing = !loading && Math.min(chosen(draft.allies), chosen(draft.enemies)) >= MIN_CHAMPIONS;
+    return <p className="tb-wait">{t(missing ? "teams.none" : "teams.wait")}</p>;
+  }
+  const columns: { label: TKey; note?: TKey; us?: number; them?: number }[] = [
+    { label: "teams.avg", us: us.winRate, them: them.winRate },
+    { label: "teams.short", note: "teams.shortNote", us: mine?.early, them: theirs?.early },
+    { label: "teams.medium", note: "teams.mediumNote", us: mine?.mid, them: theirs?.mid },
+    { label: "teams.long", note: "teams.longNote", us: mine?.late, them: theirs?.late },
+  ];
+  const shown = columns.filter((c) => c.us !== undefined && c.them !== undefined);
+  const row = (label: TKey, side: "us" | "them") => (
+    <tr className={side}>
+      <th scope="row">{t(label)}</th>
+      {shown.map((c) => (
+        <td key={c.label} className={c[side]! > c[side === "us" ? "them" : "us"]! ? "up" : undefined}>
+          {pct(c[side]!)}
+        </td>
+      ))}
+    </tr>
+  );
+  return (
+    <table className="tb">
+      <caption className="sr-only">{t("teams.title")}</caption>
+      <thead>
+        <tr>
+          <td>{t("teams.what")}</td>
+          {shown.map((c) => (
+            <th key={c.label} scope="col">
+              {t(c.label)}
+              {c.note && <small>{t(c.note)}</small>}
+            </th>
+          ))}
+        </tr>
+      </thead>
+      <tbody>
+        {row("draft.mine", "us")}
+        {row("draft.theirs", "them")}
+      </tbody>
+    </table>
   );
 }
 

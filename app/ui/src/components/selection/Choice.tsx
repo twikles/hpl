@@ -1,6 +1,6 @@
 import { useEffect, useState, type ReactNode } from "react";
 import { useBridge } from "../../bridge";
-import { count, pct, toned } from "../../format";
+import { count, pct, ROLE_LABEL, toned } from "../../format";
 import type { Bracket } from "../../generated/Bracket";
 import type { Catalog } from "../../generated/Catalog";
 import type { ChampionSummary } from "../../generated/ChampionSummary";
@@ -11,7 +11,8 @@ import type { TierEntry } from "../../generated/TierEntry";
 import { t, LOCALE } from "../../i18n";
 import { championName } from "../../profile-format";
 import BanAdvice from "./BanAdvice";
-import ChampionCard from "./ChampionCard";
+import RoleIcon from "../tierlist/RoleIcon";
+import PickCard from "./PickCard";
 import Icon from "../Icon";
 import SlowNote, { useSlow } from "./SlowNote";
 
@@ -69,7 +70,10 @@ interface Props {
   onOpen(championId: number, role?: Role): void;
 }
 
-/** « Ton choix » : les champions de mon rôle, plusieurs, triés par tier. */
+/** Champions par groupe de conseils. */
+const ROW = 4;
+
+/** En haut les deux équipes, en bas la question du moment : qui bannir, puis qui jouer. */
 export default function Choice({ draft, catalog, entries, loading, error, onRetry, lane, tier, max, hovered, counters, teams, banList, own, onOpen }: Props) {
   const bridge = useBridge();
   const [offMeta, setOffMeta] = useState(false);
@@ -99,61 +103,123 @@ export default function Choice({ draft, catalog, entries, loading, error, onRetr
   const out = unavailable(draft);
   const needle = fold(query);
   const name = (id: number) => championName(catalog, id, "");
-  const seen = new Set<number>();
-  const list = (offMeta ? (wide ?? []) : entries)
-    .filter((e) => (lane === null || e.role === lane) && !out.has(e.championId) && (offMeta || !e.offMeta))
+  /** De ma voie, ni bannis ni pris, du plus fort au moins fort. */
+  const free = (from: readonly TierEntry[]) => {
+    const seen = new Set<number>();
+    return (
+      from
+        .filter((e) => (lane === null || e.role === lane) && !out.has(e.championId))
+        .sort((a, b) => b.score - a.score)
+        // Sans voie connue, un champion peut venir de plusieurs voies : une carte.
+        .filter((e) => !seen.has(e.championId) && seen.add(e.championId))
+    );
+  };
+  // Les conseils ne suivent pas les filtres, visibles seulement dans la liste complète.
+  const best = free(entries.filter((e) => !e.offMeta)).slice(0, ROW);
+  const list = free(offMeta ? (wide ?? []) : entries.filter((e) => !e.offMeta))
     .filter((e) => min === 0 || (levels?.get(e.championId) ?? 0) >= min)
-    .filter((e) => !needle || fold(name(e.championId)).includes(needle))
-    .sort((a, b) => b.score - a.score)
-    // Sans voie connue, un champion peut venir de plusieurs voies : une ligne.
-    .filter((e) => !seen.has(e.championId) && seen.add(e.championId));
-  const waiting = offMeta ? wide === null : loading;
+    .filter((e) => !needle || fold(name(e.championId)).includes(needle));
   // Pendant les bans, la question est « qui bannir » ; mon choix reste à un clic.
   const banning = draft.banning === true;
-  const [view, setView] = useState<"bans" | "picks" | "teams">("bans");
+  const [view, setView] = useState<"bans" | "picks">("bans");
+  const [all, setAll] = useState(false);
   useEffect(() => {
     setView("bans");
+    setAll(false);
     setQuery("");
   }, [banning]);
   const bans = banning && view === "bans";
-  const radar = view === "teams";
-  const picks = !bans && !radar;
+  // Chercher, c'est chercher dans tout le jeu.
+  const pool = !bans && (all || needle !== "");
+  const waiting = pool && offMeta ? wide === null : loading;
   const slow = useSlow(waiting);
-  const failed = !offMeta && error !== null;
+  const failed = !(pool && offMeta) && error !== null;
+
+  const inLane = (id: number) => entries.some((e) => e.championId === id && (lane === null || e.role === lane));
+  const played = (own?.champions ?? []).filter((c) => !out.has(c.championId) && inLane(c.championId)).slice(0, ROW);
+  const recordOf = (id: number) => {
+    const c = own?.champions.find((x) => x.championId === id);
+    return own && c ? { of: own.games, w: c.wins, l: c.games - c.wins } : null;
+  };
+  const swap = (to: "bans" | "picks") => {
+    setView(to);
+    setAll(false);
+    setQuery("");
+  };
+  const card = (e: TierEntry) => {
+    const record = recordOf(e.championId);
+    const detail = [t("pick.grade", { grade: e.grade }), t("champpage.games", { n: count(e.games) }), record && t("uxmeta.mineFull", record)].filter(Boolean).join(" · ");
+    return (
+      <li key={e.championId}>
+        <PickCard championId={e.championId} name={name(e.championId)} catalog={catalog} value={pct(e.winRate)} thin={!toned(e.games)} detail={detail} onClick={() => onOpen(e.championId, lane ?? e.role)} />
+      </li>
+    );
+  };
+  const listed = failed ? (
+    <SlowNote alert text={t(error === "unreachable" ? "counters.unreachable" : "counters.failed")} onRetry={onRetry} />
+  ) : waiting ? (
+    <div className="sx-skel-list" role="status" aria-label={t("common.loading")}>
+      <span className="skel block" />
+      <span className="skel block" />
+      <span className="skel block" />
+    </div>
+  ) : (pool ? list : best).length === 0 ? (
+    <p className="sx-none" role="status">
+      {t(pool ? "choice.none" : "pick.none")}
+    </p>
+  ) : null;
 
   return (
-    <section className="sx-choice" aria-label={t(bans ? "bans.title" : "choice.title")}>
-      <header className="sx-tools">
-        <h2>{t(bans ? "bans.title" : radar ? "scene.tab.teams" : "choice.title")}</h2>
-        <div className="sx-views" role="group" aria-label={t("choice.view")}>
+    <>
+      {teams}
+      <section className="pk" aria-label={t(bans ? "bans.title" : "choice.title")}>
+        <header className="pk-head">
+          <div>
+            <h2>
+              {t(bans ? "pick.askBan" : "pick.ask")}
+              {lane && (
+                <span>
+                  <RoleIcon role={lane} /> {ROLE_LABEL[lane]}
+                </span>
+              )}
+            </h2>
+            {pool && <p>{t("pick.allWhy")}</p>}
+          </div>
           {banning && (
-            <button type="button" className="seg" aria-pressed={bans} onClick={() => setView("bans")}>
-              {t("bans.title")}
+            <div className="pills" role="group" aria-label={t("choice.view")}>
+              <button type="button" aria-pressed={bans} onClick={() => swap("bans")}>
+                {t("pick.toBan")}
+              </button>
+              <button type="button" aria-pressed={!bans} onClick={() => swap("picks")}>
+                {t("pick.toPick")}
+              </button>
+            </div>
+          )}
+          {!bans && hovered !== null && (
+            <button type="button" className="kb" onClick={() => onOpen(hovered, lane ?? undefined)}>
+              {t("choice.hovered", { name: name(hovered) })}
             </button>
           )}
-          {(banning || radar) && (
-            <button type="button" className="seg" aria-pressed={picks} onClick={() => setView("picks")}>
-              {t("choice.title")}
+          {!bans && (
+            <button
+              type="button"
+              className="kb"
+              onClick={() => {
+                setAll(!pool);
+                setQuery("");
+              }}
+            >
+              {t(pool ? "pick.back" : "pick.all")}
             </button>
           )}
-          <button type="button" className="seg" aria-pressed={radar} onClick={() => setView("teams")}>
-            {t("scene.tab.teams")}
-          </button>
-        </div>
-        {bans && (
           <label className="sx-search">
             <span className="sr-only">{t("tierlist.searchPlaceholder")}</span>
-            <input type="search" value={query} placeholder={t("tierlist.searchPlaceholder")} onChange={(e) => setQuery(e.target.value)} />
+            <input type="search" value={query} placeholder={t("scene.search")} onChange={(e) => setQuery(e.target.value)} />
             <Icon name="search" size={15} />
           </label>
-        )}
-        {picks && (
-          <>
-            {hovered !== null && (
-              <button type="button" className="seg" onClick={() => onOpen(hovered, lane ?? undefined)}>
-                {t("choice.hovered", { name: name(hovered) })}
-              </button>
-            )}
+        </header>
+        {pool && (
+          <div className="pk-tools">
             <label className="sx-mastery">
               <span>{t("choice.mastery")}</span>
               <input
@@ -172,66 +238,54 @@ export default function Choice({ draft, catalog, entries, loading, error, onRetr
               <input type="checkbox" role="switch" checked={offMeta} onChange={(e) => setOffMeta(e.target.checked)} />
               {t("tierlist.offMeta")}
             </label>
-            <label className="sx-search">
-              <span className="sr-only">{t("tierlist.searchPlaceholder")}</span>
-              <input type="search" value={query} placeholder={t("tierlist.searchPlaceholder")} onChange={(e) => setQuery(e.target.value)} />
-              <Icon name="search" size={15} />
-            </label>
-          </>
+          </div>
         )}
-      </header>
-      <div className="sx-scroll">
-        {radar ? (
-          teams
-        ) : bans ? (
-          <BanAdvice draft={draft} catalog={catalog} lane={lane} tier={tier} max={max} banList={banList} query={query} onOpen={onOpen} />
-        ) : (
-          <>
-            {counters}
-            <h3 className="sx-pool-title">{t("choice.all")}</h3>
-            {slow && <SlowNote text={t("common.slow")} onRetry={onRetry} />}
-            {failed ? (
-              <SlowNote alert text={t(error === "unreachable" ? "counters.unreachable" : "counters.failed")} onRetry={onRetry} />
-            ) : waiting ? (
-              <div className="sx-skel-list" role="status" aria-label={t("common.loading")}>
-                <span className="skel block" />
-                <span className="skel block" />
-                <span className="skel block" />
-              </div>
-            ) : list.length === 0 ? (
-              <p className="sx-none" role="status">
-                {t("choice.none")}
-              </p>
-            ) : (
-              <ul className="sx-cards" aria-label={t("choice.list")}>
-                {list.map((e) => {
-                  const mine = own?.champions.find((c) => c.championId === e.championId);
-                  const record = own && mine && { of: own.games, w: mine.wins, l: mine.games - mine.wins };
-                  const games = t("champpage.games", { n: count(e.games) });
-                  return (
-                    <li key={e.championId}>
-                    <ChampionCard
-                      championId={e.championId}
-                      name={name(e.championId)}
-                      catalog={catalog}
-                      head={
-                        <>
-                          <span className={`sx-grade g-${e.grade.toLowerCase().replace("+", "plus")}`}>{e.grade}</span>
-                          <span className={toned(e.games) ? "sx-pick-rate" : "sx-pick-rate thin"}>{pct(e.winRate)}</span>
-                        </>
-                      }
-                      detail={record ? `${games} · ${t("uxmeta.mineFull", record)}` : games}
-                      note={record ? t("uxmeta.mine", record) : undefined}
-                      onClick={() => onOpen(e.championId, lane ?? e.role)}
-                    />
-                    </li>
-                  );
-                })}
+        <div className={bans ? "pk-body bans" : pool ? "pk-body all" : "pk-body"}>
+          {slow && !bans && <SlowNote text={t("common.slow")} onRetry={onRetry} />}
+          {bans ? (
+            <BanAdvice draft={draft} catalog={catalog} lane={lane} tier={tier} max={max} banList={banList} query={query} onOpen={onOpen} />
+          ) : pool ? (
+            (listed ?? (
+              <ul className="pk-all" aria-label={t("choice.list")}>
+                {list.map(card)}
               </ul>
-            )}
-          </>
-        )}
-      </div>
-    </section>
+            ))
+          ) : (
+            <>
+              {counters}
+              {played.length > 0 && own && (
+                <section className="pk-group">
+                  <header className="pk-title">
+                    <h3>{t("pick.mine")}</h3>
+                    <small>{t("pick.mineWhy", { n: own.games })}</small>
+                  </header>
+                  <ul className="pk-row" aria-label={t("pick.mine")}>
+                    {played.map((c) => {
+                      const record = recordOf(c.championId)!;
+                      return (
+                        <li key={c.championId}>
+                          <PickCard championId={c.championId} name={name(c.championId)} catalog={catalog} value={t("pick.record", record)} detail={t("uxmeta.mineFull", record)} onClick={() => onOpen(c.championId, lane ?? undefined)} />
+                        </li>
+                      );
+                    })}
+                  </ul>
+                </section>
+              )}
+              <section className="pk-group">
+                <header className="pk-title">
+                  <h3>{t("pick.best")}</h3>
+                  <small>{t(lane ? "pick.bestWhy" : "pick.bestAny")}</small>
+                </header>
+                {listed ?? (
+                  <ul className="pk-row" aria-label={t("choice.list")}>
+                    {best.map(card)}
+                  </ul>
+                )}
+              </section>
+            </>
+          )}
+        </div>
+      </section>
+    </>
   );
 }

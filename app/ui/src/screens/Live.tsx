@@ -3,7 +3,9 @@ import { ownProfile } from "../player";
 import EmptyBox from "../components/page/EmptyBox";
 import PageHead from "../components/page/PageHead";
 import LiveBuild from "../components/live/LiveBuild";
-import LivePlayers from "../components/live/LivePlayers";
+import LiveTeam from "../components/live/LivePlayers";
+import { centeredOf } from "../components/home/dash/dash-data";
+import { useScene } from "../scene/store";
 import type { CurrentPick } from "../generated/CurrentPick";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useBridge } from "../bridge";
@@ -12,7 +14,7 @@ import type { LiveGame } from "../generated/LiveGame";
 import type { LiveParticipant } from "../generated/LiveParticipant";
 import type { RiotId } from "../generated/RiotId";
 import { t } from "../i18n";
-import { profileErrorText, queueName } from "../profile-format";
+import { championName, profileErrorText, queueName } from "../profile-format";
 import { isTransient, useRetry } from "../retry";
 import type { TabProps } from "../tabs";
 import RecentChampions from "./RecentChampions";
@@ -101,6 +103,65 @@ export default function Live({ state, player, catalog, onSearch, onNavigate, onS
   const tier = state?.bracket ?? null;
   const max = state?.bracketMax ?? null;
 
+  const mineNow = load.status === "ready" ? load.game.participants.find((p) => p.puuid === puuid)?.championId : load.status === "none" ? load.pick?.championId : undefined;
+  useScene(mineNow ? centeredOf(catalog, mineNow, "") : null, !mineNow ? "veil" : load.status === "ready" ? "center" : "wide");
+
+  // En partie : la fenêtre entière, comme en Sélection.
+  if (puuid && load.status === "none" && load.pick)
+    return (
+      <main className="dr lx solo" aria-label={t("live.title")}>
+        <h1 className="sr-only">{t("live.title")}</h1>
+        <LiveBuild
+          championId={load.pick.championId}
+          role={load.pick.role}
+          opponentId={null}
+          catalog={catalog}
+          tier={tier}
+          max={max}
+          note={
+            <p role="status" className="lx-note">
+              {t("lx.waiting")}
+            </p>
+          }
+        />
+      </main>
+    );
+  if (puuid && load.status === "ready") {
+    const { game } = load;
+    const me = game.participants.find((p) => p.puuid === puuid);
+    // Adversaire : la même voie dans l'autre équipe, si les voies sont connues.
+    const foe = me?.role ? game.participants.find((p) => p.teamId !== me.teamId && p.role === me.role) : undefined;
+    const stale = load.stale && (
+      <p role="status" className="lx-note">
+        {t("live.refreshFailed")}
+      </p>
+    );
+    const teams = { game, me: puuid, other, catalog, onOpen: open };
+    return (
+      <main className="dr lx" aria-label={t("live.title")}>
+        <h1 className="sr-only">{t("live.title")}</h1>
+        <LiveTeam {...teams} side="mine" />
+        <div className="dr-mid">
+          <p className="sr-only">
+            {queueName(game.queueId)} {"\u00b7"} {clock(game.lengthS)}
+          </p>
+          {game.participants.some((p) => p.role) && <p className="sr-only">{t("live.roleGuess")}</p>}
+          {/* Builds de la Faille seulement. */}
+          {game.mapId === 11 && me ? (
+            <LiveBuild championId={me.championId} role={me.role ?? null} opponentId={foe?.championId ?? null} catalog={catalog} tier={tier} max={max} note={stale} />
+          ) : (
+            <div className="lx-hero">
+              {me && <h2>{championName(catalog, me.championId, "")}</h2>}
+              <p className="lx-note">{queueName(game.queueId)}</p>
+              {stale}
+            </div>
+          )}
+        </div>
+        <LiveTeam {...teams} side="theirs" foe={foe?.puuid} />
+      </main>
+    );
+  }
+
   let body;
   if (player.status === "no_id") {
     body = (
@@ -124,15 +185,6 @@ export default function Live({ state, player, catalog, onSearch, onNavigate, onS
     body = (
       <LiveSkeleton label={t("live.loading")} />
     );
-  } else if (load.status === "none" && load.pick) {
-    body = (
-      <>
-        <p role="status" className="muted">
-          {t("livebuild.pending")}
-        </p>
-        <LiveBuild championId={load.pick.championId} role={load.pick.role} opponentId={null} catalog={catalog} tier={tier} max={max} />
-      </>
-    );
   } else if (load.status === "none") {
     body = (
       <>
@@ -151,36 +203,10 @@ export default function Live({ state, player, catalog, onSearch, onNavigate, onS
         </button>
       </EmptyBox>
     );
-  } else {
-    const { game } = load;
-    const me = game.participants.find((p) => p.puuid === puuid);
-    // Adversaire : la même voie dans l'autre équipe, si les voies sont connues.
-    const foe = me?.role ? game.participants.find((p) => p.teamId !== me.teamId && p.role === me.role) : undefined;
-    body = (
-      <>
-        <p className="sr-only">
-          {queueName(game.queueId)} {"\u00b7"} {clock(game.lengthS)}
-        </p>
-        {load.stale && (
-          <p role="status" className="muted">
-            {t("live.refreshFailed")}
-          </p>
-        )}
-        {game.participants.some((p) => p.role) && <p className="sr-only">{t("live.roleGuess")}</p>}
-        {/* Builds de la Faille seulement. */}
-        {game.mapId === 11 && me && <LiveBuild championId={me.championId} role={me.role ?? null} opponentId={foe?.championId ?? null} catalog={catalog} tier={tier} max={max} />}
-        <LivePlayers game={game} me={puuid} other={other} catalog={catalog} onOpen={open} />
-      </>
-    );
   }
   return (
     <main className="page live" aria-label={t("live.title")}>
-      {/* La partie affichée suit la maquette, sans en-tête de page. */}
-      {(load.status === "ready" || (load.status === "none" && load.pick)) && puuid ? (
-        <h1 className="sr-only">{t("live.title")}</h1>
-      ) : (
-        <PageHead icon={<Icon name="live" size={22} />} title={t("live.title")} />
-      )}
+      <PageHead icon={<Icon name="live" size={22} />} title={t("live.title")} />
       {body}
     </main>
   );

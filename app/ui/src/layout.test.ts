@@ -127,7 +127,7 @@ describe("champion page", () => {
   it("shows the tier as a bare coloured letter, everywhere", () => {
     expect(rules(".tl-grade")).not.toContain("clip-path");
     expect(rules(".tl-grade")).not.toContain("background");
-    expect(css).toContain(":is(.tl-grade, .sx-grade).g-s { color: #c4a6ff; }");
+    expect(css).toContain(".tl-grade.g-s { color: #c4a6ff; }");
   });
 });
 
@@ -201,8 +201,6 @@ describe("sélection des champions : repère 1920x1032", () => {
     expect(rules(".sx-team")).toContain(`gap: ${d(5)}`);
     expect(rules(".sx-card")).toContain(`height: ${d(190)}`);
     expect(rules(".sx-root.choosing .sx-card")).toContain(`height: ${d(286)}`);
-    // Pas de transition de hauteur (règle d'animation) : le bas apparaît en fondu.
-    expect(rules(".sx-choice")).toContain("animation: fade-in 150ms var(--ease) backwards");
     expect(rules(".sx-card.hovering > img")).toContain("grayscale(1)");
   });
 
@@ -220,9 +218,8 @@ describe("sélection des champions : repère 1920x1032", () => {
     expect(rules(".sx-radar")).toContain(`width: min(100%, ${d(229)})`);
   });
 
-  it("en choix : trait à y 515 et ligne d'outils à 555", () => {
+  it("en choix : trait à y 515", () => {
     expect(rules(".sx-root.choosing .sx-teams")).toContain(`padding-bottom: ${d(31)}`);
-    expect(rules(".sx-choice")).toContain(`padding: ${d(20)} ${d(23)} 0`);
   });
 
   it("fenêtre étroite : la rangée des rôles passe à la ligne, le radar garde des libellés lisibles ou les cache", () => {

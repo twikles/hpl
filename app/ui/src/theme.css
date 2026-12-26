@@ -1291,11 +1291,11 @@ html[data-motion="paused"] *, html[data-motion="paused"] *::before, html[data-mo
 .tl-lane { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
 .tl-grade { display: inline-grid; place-items: center; width: 26px; height: 28px; color: var(--text2); font-size: 16px; font-weight: 800; }
 /* Le tier est une lettre seule, sans écusson : sa couleur suit le grade. */
-:is(.tl-grade, .sx-grade).g-splus { color: var(--warn); }
-:is(.tl-grade, .sx-grade).g-s { color: #c4a6ff; }
-:is(.tl-grade, .sx-grade).g-a { color: #7fdcea; }
-:is(.tl-grade, .sx-grade).g-b { color: #b6e48c; }
-:is(.tl-grade, .sx-grade):is(.g-c, .g-d) { color: var(--text2); }
+.tl-grade.g-splus { color: var(--warn); }
+.tl-grade.g-s { color: #c4a6ff; }
+.tl-grade.g-a { color: #7fdcea; }
+.tl-grade.g-b { color: #b6e48c; }
+.tl-grade:is(.g-c, .g-d) { color: var(--text2); }
 .cp-band .tl-grade { width: auto; height: auto; font-size: 24px; }
 .tl-wr { display: block; font-weight: 700; }
 .tl-wr.low { color: var(--muted); }
@@ -2170,12 +2170,6 @@ button.gd-name:hover { color: var(--acc); }
 .sx-radar text { fill: var(--muted); font-size: 19px; }
 
 /* Trois colonnes jusqu'au bas de la fenêtre, chacune avec son défilement. */
-.sx-choice .sx-counters:not(.locked) { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: calc(8 * var(--d)) calc(24 * var(--d)); padding-block: 0 calc(10 * var(--d)); border-top: 0; }
-.sx-choice .sx-counters:not(.locked) > :not(h3, .sx-who-vs) { grid-column: 1 / -1; }
-.sx-choice .sx-counters:not(.locked) .sx-who-vs { justify-self: start; margin: 0; }
-.sx-cards.sx-clist { display: flex; flex-wrap: wrap; --h: clamp(56px, 8vh, 96px); }
-.sx-cards.sx-clist li { flex: 0 1 max(150px, calc(230 * var(--d))); }
-.sx-clist .sx-adv-art img { object-position: center 25%; }
 .sx-runes-head .check, .sx-runes-head .sx-import .last { font-size: 11px; }
 .sx-runes-head .sx-import { gap: 4px 10px; }
 .sx-label { color: var(--muted); font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; }
@@ -2191,15 +2185,6 @@ button.gd-name:hover { color: var(--acc); }
 .sx-shard-row { display: flex; gap: calc(14 * var(--d)); }
 .sx-shard-row .sx-rune { width: max(24px, calc(32 * var(--d))); height: max(24px, calc(32 * var(--d))); background: var(--cell); }
 .sx-shard-row img { width: max(16px, calc(22 * var(--d))); height: max(16px, calc(22 * var(--d))); }
-.sx-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(max(104px, calc(146 * var(--d))), 1fr)); gap: calc(14 * var(--d)) calc(9 * var(--d)); margin: 0; padding: 0; list-style: none; --h: clamp(104px, 13vh, 232px); }
-.sx-cards li { min-width: 0; }
-.sx-cards button { display: flex; flex-direction: column; gap: 4px; width: 100%; padding: 0; border: 0; background: none; color: var(--text); text-align: center; }
-.sx-cards button:hover .sx-adv-art, .sx-cards button:focus-visible .sx-adv-art { outline: 2px solid var(--acc); outline-offset: -2px; }
-.sx-cards .sx-adv-art { height: var(--h); }
-.sx-pick-head { display: flex; align-items: baseline; justify-content: center; gap: calc(8 * var(--d)); }
-.sx-pick-head .sx-grade { font-size: max(14px, calc(20 * var(--d))); font-weight: 800; }
-.sx-pick-rate { font-size: max(14px, calc(20 * var(--d))); font-weight: 700; font-variant-numeric: tabular-nums; }
-.sx-pick-rate.thin { color: var(--muted); }
 .sx-grid { display: grid; flex: 1 1 0; min-height: 0; grid-template-columns: minmax(200px, calc(332 * var(--d))) minmax(0, 1fr) minmax(170px, calc(266 * var(--d))); grid-template-rows: minmax(0, 1fr); border-top: 1px solid var(--line); }
 .sx-grid.no-build { grid-template-columns: minmax(200px, calc(332 * var(--d))) minmax(0, 1fr); }
 .sx-nobuild { justify-content: center; align-items: center; text-align: center; color: var(--muted); }
@@ -2862,15 +2847,9 @@ button.pch-name:hover { color: var(--acc); }
 .tl-bar.mode .tl-roles { margin-right: auto; }
 
 /* « Ton choix » : les champions à choisir, sous les équipes. */
-.sx-choice { animation: fade-in 150ms var(--ease) backwards; display: flex; flex: 1 1 0; flex-direction: column; gap: calc(12 * var(--d)); min-height: 0; padding: calc(20 * var(--d)) calc(23 * var(--d)) 0; border-top: 1px solid var(--line); }
-.sx-tools { display: flex; flex: none; flex-wrap: wrap; align-items: center; gap: calc(16 * var(--d)); }
-.sx-tools h2 { margin: 0 auto 0 0; font-size: max(13px, calc(16 * var(--d))); font-weight: 700; }
 .sx-search { display: flex; align-items: center; gap: 8px; width: calc(320 * var(--d)); min-width: 180px; height: max(30px, calc(40 * var(--d))); padding: 0 12px; border: 1px solid var(--field-line); border-radius: var(--r-m); background: var(--panel); color: var(--muted); }
 .sx-search:focus-within { outline: 2px solid var(--acc); outline-offset: 1px; }
 .sx-search input { flex: 1; min-width: 0; border: 0; outline: 0; background: transparent; color: var(--text); font: inherit; }
-.sx-scroll { position: relative; display: flex; flex: 1; flex-direction: column; gap: calc(12 * var(--d)); min-height: 0; overflow-y: auto; scrollbar-width: thin; padding-bottom: calc(12 * var(--d)); }
-.sx-scroll .sx-counters { flex: none; min-height: 0; }
-.sx-grade { grid-area: grade; min-width: 2em; font-weight: 800; text-align: center; color: var(--acc); }
 .sx-none { margin: auto; max-width: 420px; text-align: center; color: var(--muted); }
 @media (prefers-reduced-motion: reduce) { .sx-root * { animation: none; transition: none; } }
 
@@ -2894,31 +2873,11 @@ button.pch-name:hover { color: var(--acc); }
 .sx-mastery { display: flex; align-items: center; gap: 8px; color: var(--muted); font-size: max(10px, calc(13 * var(--d))); }
 .sx-mastery input { width: calc(116 * var(--d)); min-width: 80px; height: 24px; accent-color: var(--acc); }
 .sx-mastery output { min-width: 9em; color: var(--text); }
-.sx-views { display: flex; gap: 4px; margin-right: auto; }
-.sx-tools h2:has(+ .sx-views) { margin-right: 0; }
-.sx-advice { display: flex; flex-wrap: wrap; align-items: flex-end; gap: calc(9 * var(--d)); margin: 0; padding: 0; list-style: none; --h: clamp(110px, calc(48cqh - 190px), calc(375 * var(--d))); }
-.sx-advice li { flex: 1 1 0; min-width: 96px; max-width: max(150px, calc(197 * var(--d))); }
-.sx-advice li[data-rank="2"] { --f: 0.96; }
-.sx-advice li[data-rank="3"] { --f: 0.92; }
-.sx-advice li[data-rank="4"] { --f: 0.87; }
-.sx-advice li[data-rank="5"] { --f: 0.83; }
-.sx-advice button { display: flex; flex-direction: column; gap: 4px; width: 100%; padding: 0; border: 0; background: none; color: var(--text); text-align: center; }
-.sx-adv-gain { font-size: max(16px, calc(26 * var(--d))); font-weight: 700; color: var(--muted); }
-.sx-adv-gain.hot { color: var(--acc); }
-.sx-adv-art { position: relative; display: block; height: calc(var(--h) * var(--f, 1)); border-radius: var(--r-m); overflow: hidden; background: var(--panel2); }
-.sx-adv-art img { width: 100%; height: 100%; object-fit: cover; object-position: center 18%; }
-.sx-advice button:hover .sx-adv-art, .sx-advice button:focus-visible .sx-adv-art { outline: 2px solid var(--acc); outline-offset: -2px; }
-.sx-adv-name { position: absolute; left: 0; right: 0; bottom: 0; padding: 14px 4px 5px; background: linear-gradient(transparent, var(--bg)); font-size: max(11px, calc(14 * var(--d))); font-weight: 600; }
-.sx-adv-mine { position: absolute; top: 5px; left: 5px; padding: 1px 6px; border-radius: 4px; background: var(--bg-72); color: var(--acc); font-size: 10px; font-weight: 700; }
-.sx-tools .sx-views ~ .sx-search:last-child { margin-left: auto; }
-.sx-adv-why { margin: 0; color: var(--muted); font-size: max(11px, calc(13 * var(--d))); }
 /* Plancher de lisibilité à la taille minimale de la fenêtre. */
 @container (max-width: 1000px) {
   .sx-root small, .sx-root .sx-cname, .sx-root .sx-crate, .sx-root dt, .sx-root dd, .sx-root .sx-counters span, .sx-root .sx-builds span, .sx-root .sx-estimate p, .sx-root .sx-imported, .sx-root .import { font-size: 10px; }
   .sx-root .sx-spells button { width: 24px; height: 24px; min-width: 24px; min-height: 24px; }
 }
-.sx-choice .sx-who-vs { justify-content: flex-start; margin-right: auto; }
-.sx-choice .sx-who-vs > * { margin-left: 0; margin-right: 0; }
 
 /* Réglages : choix subordonnés à un interrupteur, et curseur. */
 .st-row.st-sub { padding-left: 20px; }

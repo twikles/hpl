@@ -360,7 +360,7 @@ function Shell({ initialTab, activity }: { initialTab: Tab; activity: Activity }
   };
   const still = useStill();
   // Les écrans sans image à eux gardent la dernière, presque effacée.
-  const staged = tab === "home" || tab === "selection" || tab === "tierlist" || tab === "history" || tab === "champion" || (tab === "profile" && friend !== null);
+  const staged = tab === "home" || tab === "selection" || tab === "tierlist" || tab === "history" || tab === "champion" || tab === "live" || (tab === "profile" && friend !== null);
   useEffect(() => {
     if (!staged) setScene({ side: "veil" });
   }, [staged]);

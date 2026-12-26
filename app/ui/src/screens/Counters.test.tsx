@@ -68,7 +68,7 @@ describe("Sélection : contres", () => {
     const bridge = show(picking());
     const list = await rows();
     expect(list).toHaveLength(3);
-    expect(await block()).toHaveTextContent("Contres à Zed (Mid)");
+    expect(await block()).toHaveTextContent("Bons contre Zed% de victoires dans ce duel");
     expect(list[0]).toHaveTextContent("tes champions");
     expect(list[0]).toHaveTextContent(/54,8\s%/);
     expect(list[0]).toHaveTextContent("62 parties");
@@ -95,12 +95,20 @@ describe("Sélection : contres", () => {
     expect(bridge.getCounters).not.toHaveBeenCalled();
   });
 
+  it("tier list en panne : l'adversaire reste à choisir à la main", async () => {
+    const bridge = show(picking(), (b) => b.getTierlist.mockRejectedValue("unreachable"));
+    const region = await block();
+    expect(await within(region).findByRole("heading", { name: "Contre qui joues-tu ?" })).toBeInTheDocument();
+    await userEvent.click(within(region).getByRole("button", { name: "Lux" }));
+    expect(bridge.getCounters).toHaveBeenLastCalledWith(99, expect.anything(), expect.anything(), null, expect.any(Array));
+  });
+
   it("un seul contre est un chiffre, pas un conseil", async () => {
     show(picking(), (b) => b.getCounters.mockResolvedValue(advice({ picks: [{ duel: duel(1, 62, 34), mine: false }] })));
     const region = await block();
     expect(await within(region).findByText(/Un seul duel favorable connu/)).toHaveTextContent(/54,8\s% sur 62 parties/);
     expect(within(region).queryByRole("list", { name: "Champions proposés" })).not.toBeInTheDocument();
-    expect(region).not.toHaveTextContent("Contres à");
+    expect(region).not.toHaveTextContent("Bons contre");
   });
 
   it("aucun contre : le dit, sans remplir", async () => {

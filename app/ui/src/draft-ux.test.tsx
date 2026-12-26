@@ -53,14 +53,16 @@ describe("pendant les bans", () => {
     });
   }
   const list = () => screen.findByRole("list", { name: "Bans proposés" });
-  const names = async () => within(await list()).getAllByRole("listitem").map((li) => li.querySelector(".sx-adv-name")!.textContent);
+  const names = async () => within(await list()).getAllByRole("listitem").map((li) => li.querySelector("strong")!.textContent);
 
-  it("montre les bans du serveur pour ma voie, avec le gain au-dessus de chaque carte", async () => {
+  it("montre les bans du serveur pour ma voie, avec victoires et présence nommées", async () => {
     const bridge = open(three);
     expect(await names()).toEqual(["Zed", "Lux", "Twisted Fate"]);
-    const gains = [...(await list()).querySelectorAll(".sx-adv-gain")];
-    expect(gains.map((g) => g.textContent!.replace(/\s/g, ""))).toEqual(["+1,20pt", "+0,40pt", "−0,20pt"]);
-    expect(gains.map((g) => g.classList.contains("hot"))).toEqual([true, false, false]);
+    for (const li of within(await list()).getAllByRole("listitem")) {
+      expect([...li.querySelectorAll(".pk-fig")].map((f) => f.textContent!.replace(/\s/g, ""))).toEqual(["Victoires53,0%", "Présence10%"]);
+      expect(li).toHaveTextContent(/53,0\s% de victoires, présent dans 10\s% des parties de ta voie/);
+    }
+    expect(screen.getByText("Ils gagnent souvent et tu les croises souvent.")).toBeInTheDocument();
     expect(bridge.getBanSuggestions).toHaveBeenCalledWith(["mid"], expect.anything(), null);
     expect(screen.queryByRole("region", { name: "Contres" })).toBeNull();
   });
@@ -71,6 +73,12 @@ describe("pendant les bans", () => {
     open(three, pick);
     expect(await screen.findByText(/Pas assez de parties pour conseiller un ban/)).toBeInTheDocument();
     expect(screen.queryByRole("list", { name: "Bans proposés" })).toBeNull();
+  });
+
+  it("un banni suggéré qui perd plus qu'il ne gagne : la phrase « ils gagnent souvent » s'efface", async () => {
+    open(answer(sugg(238, 0.012), { ...sugg(99, -0.004), winRate: 0.46 }));
+    expect(await names()).toEqual(["Zed", "Lux"]);
+    expect(screen.queryByText(/Ils gagnent souvent/)).toBeNull();
   });
 
   it("ma liste de bans passe en tête, sans doublon", async () => {
@@ -103,14 +111,14 @@ describe("pendant les bans", () => {
   it("« Ton choix » reste à un clic", async () => {
     open(three);
     await list();
-    await userEvent.click(screen.getByRole("button", { name: "Ton choix" }));
+    await userEvent.click(screen.getByRole("button", { name: "Choisir" }));
     expect(await screen.findByRole("list", { name: "Champions à choisir" })).toBeInTheDocument();
   });
 
   it("hors bans, pas de bascule", async () => {
     const bridge = show(picking());
     await screen.findByRole("list", { name: "Champions à choisir" });
-    expect(screen.queryByRole("button", { name: "Ton ban" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Bannir" })).toBeNull();
     expect(bridge.getBanSuggestions).not.toHaveBeenCalled();
   });
 });
@@ -125,23 +133,26 @@ describe("« Ton choix » : ton bilan récent", () => {
     await vi.waitFor(() => expect(bridge.getProfile).toHaveBeenCalled());
     const nav = await screen.findByRole("navigation", { name: "Navigation" });
     await userEvent.click(within(nav).getByRole("button", { name: /Sélection/ }));
-    const cards = await screen.findByRole("list", { name: "Champions à choisir" });
-    return cards;
+    await screen.findByRole("list", { name: "Champions à choisir" });
+    return screen.getByRole("region", { name: "Ton choix" });
   };
 
   it("écrit victoires et défaites sur la période lue, sans pourcentage", async () => {
     const cards = await mine();
-    const line = await within(cards).findByText("9 dern. : 2V 1D");
-    const card = line.closest("button")!;
-    expect(card).toHaveTextContent("Zed");
-    expect(card.getAttribute("data-tip")).toContain("Tes 9 dernières parties : 2V 1D avec ce champion");
-    expect(within(cards).getAllByText(/dern\. :/)).toHaveLength(1);
+    const group = await within(cards).findByRole("list", { name: "Tes champions" });
+    expect(within(cards).getByText("tes 9 dernières parties")).toBeInTheDocument();
+    const [card, ...others] = within(group).getAllByRole("button");
+    expect(others).toHaveLength(0);
+    expect(card).toHaveTextContent(/Zed.*2 V · 1 D/);
+    expect(card).not.toHaveTextContent("%");
+    expect(card!.getAttribute("data-tip")).toContain("Tes 9 dernières parties : 2V 1D avec ce champion");
   });
 
   it("rien d'un autre joueur que moi", async () => {
     const cards = await mine({ gameName: "Autre", tagLine: "EUW" });
     await new Promise((done) => setTimeout(done, 50));
-    expect(within(cards).queryByText(/dern\. :/)).toBeNull();
+    expect(within(cards).queryByRole("list", { name: "Tes champions" })).toBeNull();
+    expect(cards.innerHTML).not.toContain("dernières parties");
   });
 });
 
@@ -173,8 +184,8 @@ describe("« Ton choix »", () => {
     expect(screen.queryByRole("list", { name: "Champions proposés" })).toBeNull();
     expect(screen.queryByRole("region", { name: "Contres" })).toBeNull();
     expect(bridge.getCounters).not.toHaveBeenCalled();
-    // Peu de champions : des cartes illustrées, pas trois lignes sur un écran vide.
-    expect(pool).toHaveClass("sx-cards");
+    // Des cartes illustrées, pas des lignes.
+    for (const li of within(pool).getAllByRole("listitem")) expect(li.querySelector("button.pk-card")).not.toBeNull();
   });
 });
 

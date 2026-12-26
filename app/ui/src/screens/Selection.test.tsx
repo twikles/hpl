@@ -258,7 +258,7 @@ describe("Sélection : équipes et estimation", () => {
     expect(screen.getByText("Il faut 3 champions choisis par équipe pour comparer", { selector: ".dr-radar *" })).toBeInTheDocument();
   });
 
-  it("radar à portée pendant le ban et le choix", async () => {
+  it("stats des deux équipes en haut pendant le ban et le choix, sans rien ouvrir", async () => {
     for (const banning of [true, false]) {
       renderDraft(inDraft({ selection: null, stats: null, labels: null, draft: sampleDraft({ phase: "BAN_PICK", banning }) }), (b) => {
         b.getChampionDetails.mockResolvedValue(sampleDetails({ byDuration: [15, 30, 40].map((fromMin) => ({ fromMin, games: 100, winRate: 0.5 })) }));
@@ -268,13 +268,28 @@ describe("Sélection : équipes et estimation", () => {
           csPerMin: 7, goldPerMin: 400, damagePerMin: 700, damageTakenPerMin: 600, visionPerMin: 1,
         });
       });
-      await userEvent.click(await screen.findByRole("button", { name: "Équipes" }));
-      expect(await screen.findByRole("img", { name: /Profil des équipes/ })).toBeInTheDocument();
-      expect(screen.queryByRole("heading", { name: "Tous les champions" })).toBeNull();
-      await userEvent.click(screen.getByRole("button", { name: "Ton choix" }));
-      expect(await screen.findByRole("heading", { name: "Tous les champions" })).toBeInTheDocument();
+      const table = await screen.findByRole("table", { name: "Les deux équipes" });
+      await vi.waitFor(() => expect(within(table).getAllByRole("columnheader")).toHaveLength(4));
+      for (const name of ["Ton équipe", "Équipe adverse"]) {
+        const cells = within(within(table).getByRole("row", { name: new RegExp(`^${name}`) })).getAllByRole("cell");
+        expect(cells).toHaveLength(4);
+        // Début, milieu, fin de partie : les mêmes valeurs que le radar.
+        for (const cell of cells.slice(1)) expect(cell).toHaveTextContent(/50,0\s%/);
+      }
+      expect(screen.getByRole("region", { name: banning ? "Ton ban" : "Ton choix" })).toBeInTheDocument();
       cleanup();
     }
+  });
+
+  it("moins de trois champions par équipe : une phrase, ni tableau ni chiffre ; tier list en panne : le dit", async () => {
+    const few = sampleDraft({ phase: "BAN_PICK" });
+    few.enemies = few.enemies.map((p, i) => (i < 2 ? p : { ...p, championId: 0 }));
+    renderDraft(inDraft({ selection: null, stats: null, labels: null, draft: few }));
+    expect(await screen.findByText(/dès 3 champions choisis de chaque côté/)).toBeInTheDocument();
+    expect(screen.queryByRole("table", { name: "Les deux équipes" })).toBeNull();
+    cleanup();
+    renderDraft(inDraft({ selection: null, stats: null, labels: null, draft: sampleDraft({ phase: "BAN_PICK" }) }), (b) => b.getTierlist.mockRejectedValue("unreachable"));
+    expect(await screen.findByText("Stats des équipes indisponibles pour le moment.")).toBeInTheDocument();
   });
 
   it("équipes visibles avant d'avoir un champion", async () => {

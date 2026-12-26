@@ -20,7 +20,7 @@ import { teamRadar } from "../components/selection/estimate";
 import { centeredOf } from "../components/home/dash/dash-data";
 import RoleIcon from "../components/tierlist/RoleIcon";
 import BuildPanel from "../scene/BuildPanel";
-import { TeamColumn, TeamsRadar } from "../scene/Draft";
+import { TeamColumn, TeamsBoard, TeamsRadar } from "../scene/Draft";
 import { useScene } from "../scene/store";
 import { useDraftData } from "../components/selection/useDraftData";
 import RecentChampions from "./RecentChampions";
@@ -280,7 +280,7 @@ export default function Selection({ state, player, catalog, onNavigate, onChampi
   return (
     <main className={draft ? "dr" : "dr alone"}>
       <h1 className="sr-only">{t("tab.selection")}</h1>
-      {draft && <TeamColumn draft={draft} side="mine" catalog={catalog} entries={entries} />}
+      {draft && <TeamColumn draft={draft} side="mine" catalog={catalog} entries={entries} quiet={choosing} />}
       <div className="dr-mid">
         {refused && (
           <p className="page-warn" role="alert">
@@ -301,7 +301,7 @@ export default function Selection({ state, player, catalog, onNavigate, onChampi
             max={max}
             hovered={selection?.championId || null}
             counters={counters}
-            teams={radar}
+            teams={<TeamsBoard draft={draft} entries={entries} loading={loading} mine={teamRadar(draft.allies.map(axesOf))} theirs={teamRadar(draft.enemies.map(axesOf))} />}
             own={mine && { champions: mine.topChampions, games: mine.recent.games }}
             banList={settings?.banList ?? []}
             onOpen={onChampion}
@@ -314,7 +314,7 @@ export default function Selection({ state, player, catalog, onNavigate, onChampi
               <p>{t("selection.choose")}</p>
             </div>
             {radar}
-            {counters}
+            {counters && <div className="pk alone">{counters}</div>}
           </>
         ) : (
           <>
@@ -375,7 +375,7 @@ export default function Selection({ state, player, catalog, onNavigate, onChampi
           </>
         )}
       </div>
-      {draft && <TeamColumn draft={draft} side="theirs" catalog={catalog} entries={entries} versus={choosing ? null : opponent} onVersus={choosing || !selection?.locked ? undefined : setPicked} />}
+      {draft && <TeamColumn draft={draft} side="theirs" catalog={catalog} entries={entries} quiet={choosing} versus={choosing ? null : opponent} onVersus={choosing || !selection?.locked ? undefined : setPicked} />}
     </main>
   );
 }

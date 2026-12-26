@@ -77,6 +77,9 @@ const states: Record<string, AppState> = {
     draft: sampleDraft({ phase: "BAN_PICK", banning: true, endsAtMs: Date.now() + 27000, allies: sampleDraft().allies.map((p, i) => ({ ...p, championId: i === 1 ? 64 : 0, hovering: i === 1 })), enemies: sampleDraft().enemies.map((p) => ({ ...p, championId: 0 })) }),
   }),
   picking: sampleState({ selection: null, stats: null, labels: null, draft: sampleDraft({ phase: "BAN_PICK", myTurn: true, endsAtMs: Date.now() + 27000, allies: sampleDraft().allies.map((p) => (p.me ? { ...p, championId: 0 } : p)) }) }),
+  // Les états de la maquette du ban et du choix ; à voir avec `&mid=1`.
+  ban0: sampleState({ selection: null, stats: null, labels: null, draft: sampleDraft({ phase: "BAN_PICK", banning: true, endsAtMs: Date.now() + 27000, allyBans: [157, 555], enemyBans: [875], bans: [157, 555, 875], allies: sampleDraft().allies.map((p) => ({ ...p, championId: 0 })), enemies: sampleDraft().enemies.map((p) => ({ ...p, championId: 0 })) }) }),
+  pick1: sampleState({ selection: null, stats: null, labels: null, draft: sampleDraft({ phase: "BAN_PICK", myTurn: true, endsAtMs: Date.now() + 27000, allies: sampleDraft().allies.map((p, i) => ({ ...p, championId: i < 2 ? p.championId : 0 })), enemies: sampleDraft().enemies.map((p, i) => ({ ...p, championId: i === 0 || i === 2 ? p.championId : 0 })) }) }),
   disconnected: sampleState({ lcu: "disconnected", selection: null, stats: null, labels: null }),
   waiting: sampleState({ lcu: "connected", selection: null, stats: null, labels: null }),
   idle: sampleState({ lcu: "connected", phase: "idle", selection: null, stats: null, labels: null }),
@@ -103,6 +106,11 @@ const DEMO_CHAMPS: [number, string, string][] = [
   [222, "Jinx", "Jinx"], [412, "Thresh", "Thresh"], [64, "Lee Sin", "LeeSin"], [99, "Lux", "Lux"],
   [238, "Zed", "Zed"], [51, "Caitlyn", "Caitlyn"], [122, "Darius", "Darius"], [245, "Ekko", "Ekko"],
 ];
+// `?mid=1` : une voie du milieu crédible, et de quoi noter les dix champions.
+const MIDS: [number, string, string][] = [
+  [105, "Fizz", "Fizz"], [134, "Syndra", "Syndra"], [1, "Annie", "Annie"], [34, "Anivia", "Anivia"], [103, "Ahri", "Ahri"], [112, "Viktor", "Viktor"], [238, "Zed", "Zed"], [61, "Orianna", "Orianna"], [7, "LeBlanc", "Leblanc"],
+  [69, "Cassiopeia", "Cassiopeia"], [55, "Katarina", "Katarina"], [711, "Vex", "Vex"], [115, "Ziggs", "Ziggs"], [90, "Malzahar", "Malzahar"], [4, "Twisted Fate", "TwistedFate"], [127, "Lissandra", "Lissandra"], [45, "Veigar", "Veigar"], [3, "Galio", "Galio"],
+];
 const demoCatalog = () => {
   const c = JSON.parse(JSON.stringify(sampleCatalog()).replaceAll("26.24.1", "16.24.1")) as ReturnType<typeof sampleCatalog>;
   for (const [id, name, key] of DEMO_CHAMPS) {
@@ -112,6 +120,10 @@ const demoCatalog = () => {
   for (const [id, key] of Object.entries(demoCollection.keys)) {
     c.championImages[Number(id)] = `https://ddragon.leagueoflegends.com/cdn/16.24.1/img/champion/${key}.png`;
     c.championNames[Number(id)] = demoCollection.champions.find((x) => x.id === Number(id))!.name;
+  }
+  for (const [id, name, key] of MIDS) {
+    c.championNames[id] = name;
+    c.championImages[id] = `https://ddragon.leagueoflegends.com/cdn/16.24.1/img/champion/${key}.png`;
   }
   // Les cinq arbres, pour les captures : trois ne portent que leur icône.
   const others: [number, string][] = [[8000, "7201_Precision"], [8400, "7204_Resolve"], [8300, "7203_Whimsy"]];
@@ -204,7 +216,12 @@ const demoTierlist = () => {
     ...base,
     // `?rows=N` : une liste longue (défilement), champions et voies en boucle.
     // `?many` : tout un rôle de champions différents, pour « Ton choix » rempli.
-    entries: params.has("many")
+    entries: params.has("mid")
+      ? [
+          ...MIDS.map(([championId], n) => ({ ...base.entries[0]!, championId, role: "mid" as const, grade: grades[Math.floor(n / 2)]!, score: 1 - n / 30, games: championId === 238 ? 4000 : 2600 - n * 90, winRate: 0.534 - n * 0.0024 })),
+          ...([[266, "top", 0.512], [64, "jungle", 0.507], [222, "adc", 0.523], [412, "support", 0.516], [122, "top", 0.503], [245, "jungle", 0.498], [51, "adc", 0.491], [99, "support", 0.509]] as const).map(([championId, role, winRate], n) => ({ ...base.entries[0]!, championId, role, winRate, grade: grades[n + 2]!, games: 1800, score: 0.6 - n / 40 })),
+        ]
+      : params.has("many")
       ? Object.keys(demoCatalog().championImages).map(Number).slice(0, 40).map((championId, n) => ({ ...base.entries[0]!, championId, role: "mid" as const, grade: grades[Math.floor(n / 4) % grades.length]!, score: 1 - n / 100, games: 1500 - n * 36, winRate: 0.548 - n * 0.0017 }))
       : Array.from({ length: Math.min(60, Number(params.get("rows") ?? 12)) }, (_, n) => n).map((n) => {
       const i = n % DEMO_CHAMPS.length;
@@ -354,7 +371,7 @@ const demo: Bridge = {
   importInvite: async () => ({ status: "imported" as const, serverUrl: settings.serverUrl }),
   installUpdate: async () => {},
   getUpdateStatus: async () => (params.has("update") ? { version: "0.60.0", notes: "- Fiche champion avec les statistiques de base\n- Vue de tous les comptes liés\n- Correctif : la sélection garde le rôle choisi" } : null),
-  getSettings: async () => settings,
+  getSettings: async () => ({ ...settings, overlayEnabled: settings.overlayEnabled || params.has("fs") }),
   setSettings: async (s) => {
     settings = s;
   },
@@ -486,7 +503,12 @@ const demo: Bridge = {
     if (!vs) return wait(200, stats);
     return wait(200, { ...stats, versus: { championId: vs, games: 120 }, coreItems: { value: [3157, 6655, 3089], games: 90, winRate: 0.55 }, startItems: { value: [1055, 2003], games: 90, winRate: 0.5 } });
   },
-  getChampionDetails: () => wait(200, demoDetails()),
+  getChampionDetails: (id) => {
+    const details = demoDetails();
+    // `?mid=1` : chaque champion a sa courbe selon la durée, pour comparer les équipes.
+    if (params.has("mid")) details.byDuration = details.byDuration.map((p, i) => ({ ...p, games: 400, winRate: 0.512 + (((id * 7) % 11) - 5) / 300 + ((i - 2) * (((id * 3) % 7) - 3)) / 250 }));
+    return wait(200, details);
+  },
   chooseBuild: async (runes, core) => push({ buildChoice: { runes, core } }),
   getChampionMastery: () => wait(200, sampleMastery()),
   getRecordingStatus: () => wait(100, { state: "waiting" as const, usedBytes: 532_500_000, maxBytes: 20_000_000_000 }),
@@ -499,7 +521,7 @@ const demo: Bridge = {
   setOverlayEditing: (editing) => wait(100, editing),
   onOverlayEditing: () => () => {},
   dragOverlay: () => wait(0, undefined),
-  getGameFullscreen: () => Promise.resolve(false),
+  getGameFullscreen: () => Promise.resolve(params.has("fs")),
   resetOverlayPosition: () => wait(100, undefined),
   getChampionSynergies: () => wait(200, sampleSynergies()),
   getChampionSouls: () => wait(200, { ...sampleSouls(), souls: ["AIR", "HEXTECH", "EARTH", "FIRE", "CHEMTECH", "WATER"].map((element, i) => ({ element, taken: { games: 46 - i * 3, wins: 39 - i * 3 }, conceded: null })) }),
@@ -514,6 +536,7 @@ const demo: Bridge = {
   getPros: () => wait(200, sampleProList()),
   // `?pro=empty|old` : collecte en cours ou serveur trop ancien.
   getBanSuggestions: (roles) =>
+    params.has("mid") ? wait(250, sampleBans({ roles, entries: [[105, 0.561, 0.141], [238, 0.538, 0.172], [134, 0.541, 0.118], [7, 0.529, 0.126], [55, 0.534, 0.094], [1, 0.538, 0.061]].map(([championId, winRate, pickRate], i) => ({ championId: championId!, games: 900 - i * 60, winRate: winRate!, pickRate: pickRate!, gain: (winRate! - 0.5) * pickRate! })) })) :
     wait(
       250,
       sampleBans({
@@ -556,6 +579,8 @@ const demo: Bridge = {
     if (mode === "slow") return new Promise<never>(() => {});
     if (mode === "fail") return Promise.reject("unreachable");
     const duel = (championId: number, games: number, wins: number, step: "tier" | "allRanks" | "twoPatches") => ({ championId, games, wins, winRate: wins / games, step });
+    if (params.has("mid"))
+      return wait(200, { opponentId, role: role as "mid", picks: [duel(90, 210, 116, "tier"), duel(61, 162, 88, "tier"), duel(127, 140, 75, "tier"), duel(3, 98, 52, "allRanks")].map((d) => ({ duel: d, mine: d.championId === 61 })), locked: null, ownedChecked: true });
     const picks = [
       { duel: duel(61, 62, 34, "tier"), mine: true },
       { duel: duel(157, 75, 42, "allRanks"), mine: false },

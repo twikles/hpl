@@ -1,4 +1,3 @@
-import Info from "../page/Info";
 import { useEffect, useState } from "react";
 import { useBridge } from "../../bridge";
 import type { BanSuggestion } from "../../generated/BanSuggestion";
@@ -8,6 +7,7 @@ import type { Catalog } from "../../generated/Catalog";
 import type { Draft } from "../../generated/Draft";
 import type { Role } from "../../generated/Role";
 import type { Tier } from "../../generated/Tier";
+import { pct, pct0 } from "../../format";
 import { LOCALE, t } from "../../i18n";
 import { championName } from "../../profile-format";
 import { isTransient, useRetry } from "../../retry";
@@ -17,13 +17,7 @@ import { unavailable } from "./Choice";
 import SlowNote, { useSlow } from "./SlowNote";
 
 /** Cartes proposées ; la liste du joueur passe devant et peut en ajouter. */
-const CARDS = 8;
-/** À partir de ce gain, le chiffre est mis en avant. */
-const HOT = 0.01;
-
-const signed = new Intl.NumberFormat(LOCALE, { minimumFractionDigits: 2, maximumFractionDigits: 2, signDisplay: "exceptZero" });
-/** Un écart de taux (ratio) s'écrit en points. */
-const points = (gain: number) => `${signed.format(gain * 100).replace("-", "\u2212")}\u00a0pt`;
+const CARDS = 5;
 const fold = (text: string) => text.normalize("NFD").replace(/[^\p{L}\p{N}]/gu, "").toLocaleLowerCase(LOCALE);
 
 interface Card {
@@ -86,7 +80,7 @@ export default function BanAdvice({ draft, catalog, lane, tier, max, banList, qu
     ? Object.keys(catalog?.championNames ?? {})
         .map(Number)
         .filter((id) => !out.has(id) && fold(name(id)).includes(q))
-        .slice(0, CARDS)
+        .slice(0, 2 * CARDS)
         .map((id) => all.find((c) => c.id === id) ?? { id, mine: banList.includes(id), stats: current?.data?.entries.find((e) => e.championId === id) })
     : all;
 
@@ -121,21 +115,28 @@ export default function BanAdvice({ draft, catalog, lane, tier, max, banList, qu
   return (
     <>
       {note}
-      <p className="sx-adv-why">
-        {t("bans.gain")} <Info text={t("bans.why")} />
-      </p>
-      <ul className="sx-advice" aria-label={t("bans.list")}>
-        {shown.map((c, i) => (
-          <li key={c.id} data-rank={Math.min(i + 1, 5)}>
+      {/* La phrase explique les suggestions : pas une recherche, ni ma liste sans chiffres. */}
+      {!q && shown.some((c) => c.stats) && shown.every((c) => !c.stats || c.stats.winRate > 0.5) && <p className="pk-why">{t("pick.banWhy")}</p>}
+      <ul className="pk-bans" aria-label={t("bans.list")}>
+        {shown.map((c) => (
+          <li key={c.id}>
             <button type="button" onClick={() => onOpen(c.id, lane ?? undefined)}>
-              <span className={c.stats && c.stats.gain >= HOT ? "sx-adv-gain hot" : "sx-adv-gain"}>{c.stats ? points(c.stats.gain) : "—"}</span>
-              <span className="sx-adv-art">
-                <span aria-hidden="true">
-                  <Art src={portraitOf(catalog, c.id, "")} />
-                </span>
-                {c.mine && <span className="sx-adv-mine">{t("bans.mine")}</span>}
-                <span className="sx-adv-name">{name(c.id)}</span>
-              </span>
+              <Art src={portraitOf(catalog, c.id, "")} />
+              {c.mine && <em>{t("bans.mine")}</em>}
+              <strong>{name(c.id)}</strong>
+              {c.stats ? (
+                <>
+                  <span className="sr-only">{t("pick.presenceFull", { name: name(c.id), wins: pct(c.stats.winRate), rate: pct0(c.stats.pickRate) })}</span>
+                  <span className="pk-fig" aria-hidden="true">
+                    {t("pick.wins")} <b>{pct(c.stats.winRate)}</b>
+                  </span>
+                  <span className="pk-fig" aria-hidden="true">
+                    {t("pick.presence")} <b>{pct0(c.stats.pickRate)}</b>
+                  </span>
+                </>
+              ) : (
+                <span className="pk-fig">{t("pick.noStats")}</span>
+              )}
             </button>
           </li>
         ))}

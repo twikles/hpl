@@ -84,6 +84,7 @@ async function open(bridge: FakeBridge) {
   await openScreen("En cours");
 }
 const builds = () => screen.findByRole("region", { name: "Builds" });
+const [START, CORE] = ["Au départ", "Puis, dans l'ordre"];
 const group = (name: string) => within(screen.getByRole("region", { name: "Builds" })).getByRole("group", { name });
 const names = (name: string) => within(group(name)).getAllByRole("button").map((b) => b.getAttribute("aria-label"));
 
@@ -93,10 +94,10 @@ describe("En cours : les builds du champion joué", () => {
   it("en tête : le duel de voie et son winrate", async () => {
     await open(mk());
     const region = await builds();
-    const duel = region.querySelector(".lv-duel")!;
-    expect(duel).toHaveTextContent("Ahri");
+    const duel = region.querySelector(".lx-hero")!;
+    expect(within(region).getByRole("heading", { name: "Ahri" })).toBeInTheDocument();
     expect(duel).toHaveTextContent("Mid");
-    expect(duel).toHaveTextContent("VS");
+    expect(duel).toHaveTextContent("contre");
     expect(duel).toHaveTextContent(catalog.championNames[FOE]!);
     expect(duel).toHaveTextContent(/52,8\s%/);
     expect(duel).toHaveTextContent("390 parties");
@@ -108,7 +109,10 @@ describe("En cours : les builds du champion joué", () => {
     await builds();
     const tabs = screen.getAllByRole("tab");
     expect(tabs).toHaveLength(3);
+    // Même rune maîtresse sur les deux builds : le premier objet les distingue.
+    expect(tabs[0]).toHaveTextContent("Le plus joué");
     expect(tabs[0]).toHaveTextContent(item(6655));
+    expect(tabs[1]).toHaveTextContent(item(3089));
     expect(tabs[0]).toHaveTextContent(/56,0\s%/);
     expect(tabs[0]).toHaveAttribute("aria-selected", "true");
     expect(tabs[2]).toHaveTextContent(`Contre ${catalog.championNames[FOE]}`);
@@ -135,23 +139,40 @@ describe("En cours : les builds du champion joué", () => {
   it("changer d'onglet change le cœur, pas le départ ni les compétences ; « Contre X » a les siens", async () => {
     await open(mk());
     await builds();
-    const start = names("Départ");
-    expect(names("Objets principaux")).toEqual([item(6655), item(4645), item(3089)]);
+    const start = names(START);
+    expect(names(CORE)).toEqual([item(6655), item(4645), item(3089)]);
     const [, second, versus] = screen.getAllByRole("tab");
     await userEvent.click(second!);
-    expect(names("Objets principaux")).toEqual([item(3089), item(3157), item(3135)]);
-    expect(names("Départ")).toEqual(start);
+    expect(names(CORE)).toEqual([item(3089), item(3157), item(3135)]);
+    expect(names(START)).toEqual(start);
     await userEvent.click(versus!);
-    expect(names("Départ")).toEqual([item(1055), item(2003)]);
+    expect(names(START)).toEqual([item(1055), item(2003)]);
   });
 
-  it("grille des compétences : chaque niveau dans une seule ligne", async () => {
+  it("compétences : une par niveau, de 1 à 18, et l'ordre à monter en toutes lettres", async () => {
     await open(mk());
+    const region = await builds();
+    const levels = [...region.querySelectorAll(".bp-levels li")];
+    expect(levels.map((l) => Number(l.querySelector("small")!.textContent))).toEqual(Array.from({ length: 18 }, (_, i) => i + 1));
+    const path = levels.map((l) => l.lastChild!.textContent);
+    // Le chemin du serveur d'abord, tel quel ; la suite est complétée d'après l'ordre à monter.
+    expect(path.slice(0, 11)).toEqual(sampleStats().skillPath.value);
+    for (const key of path) expect(["Q", "W", "E", "R"]).toContain(key);
+    expect(region.querySelector(".bp-levels")).toHaveAccessibleName(new RegExp(path.join(" ")));
+    const order = within(region).getByRole("list", { name: "Ordre à monter" });
+    expect(within(order).getAllByRole("listitem").map((l) => l.querySelector("kbd")!.textContent)).toEqual(sampleStats().skillMaxOrder);
+    expect(within(order).getAllByRole("listitem").map((l) => l.querySelector("small")!.textContent)).toEqual(["en premier", "ensuite", "en dernier"]);
+  });
+
+  it("objets nommés dans l'ordre d'achat ; les bottes ne reviennent pas dans les objets au choix", async () => {
+    const bridge = mk();
+    const boots = stats().boots!.value;
+    bridge.getChampionDetails.mockResolvedValue(sampleDetails({ games: 1000, itemSlots: [[], [], [], rows([[boots, 500], [3157, 300]]), rows([[boots, 400], [3165, 200]])] }));
+    await open(bridge);
     await builds();
-    const rows = within(screen.getByRole("table", { name: "Compétences par niveau" })).getAllByRole("row").slice(1);
-    expect(rows.map((r) => r.querySelector("th")!.textContent)).toEqual(["Q", "W", "E", "R"]);
-    const levels = rows.flatMap((r) => [...r.querySelectorAll("td")].map((c) => c.textContent).filter(Boolean));
-    expect(levels.map(Number).sort((a, b) => a - b)).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11]);
+    expect([...group(CORE).querySelectorAll(".lx-step > span:last-child")].map((e) => e.textContent)).toEqual([`1 ${item(6655)}`, `2 ${item(4645)}`, `3 ${item(3089)}`]);
+    expect(names("4e objet")).toEqual([item(3157)]);
+    expect(names("5e objet")).toEqual([item(3165)]);
   });
 
   it("onglets au clavier ; le choix survit à l'actualisation, sans redemander les builds", async () => {
@@ -169,11 +190,13 @@ describe("En cours : les builds du champion joué", () => {
     expect(bridge.getChampionStats.mock.calls.length).toBe(asked);
   });
 
-  it("voie adverse inconnue : ni « VS » ni « Contre X »", async () => {
+  it("voie adverse inconnue : ni duel ni « Contre X »", async () => {
     const bridge = mk(game({}, false));
     await open(bridge);
     const region = await builds();
-    expect(region.querySelector(".lv-duel")).not.toHaveTextContent("VS");
+    expect(region.querySelector(".lx-hero")).toHaveTextContent("Ahri");
+    expect(region.querySelector(".lx-foe")).toBeNull();
+    expect(screen.queryByText("Ton adversaire")).toBeNull();
     expect(bridge.getChampionStats.mock.calls.every((c) => !(c as unknown[])[4])).toBe(true);
     expect(screen.queryByText(/Contre /)).not.toBeInTheDocument();
   });
@@ -193,8 +216,10 @@ describe("En cours : les builds du champion joué", () => {
     bridge.getCurrentPick.mockResolvedValue({ championId: 103, role: "mid" });
     await open(bridge);
     const region = await builds();
-    expect(region.querySelector(".lv-duel")).not.toHaveTextContent("VS");
-    expect(screen.getByText(/pas encore visible/)).toBeInTheDocument();
+    expect(region.querySelector(".lx-foe")).toBeNull();
+    expect(screen.getByRole("status")).toHaveTextContent("Les autres joueurs s'affichent ici dès que la partie est visible.");
+    // La grande image du champion, comme en Sélection.
+    await vi.waitFor(() => expect(document.querySelector(".scene.wide img")).toHaveAttribute("src", expect.stringContaining("/centered/Ahri_0.jpg")));
     expect(screen.queryByRole("region", { name: "Ton équipe" })).not.toBeInTheDocument();
   });
 
@@ -209,11 +234,11 @@ describe("En cours : les builds du champion joué", () => {
     expect(await screen.findAllByRole("tab")).toHaveLength(2);
   });
 
-  it("les pourcentages sont nommés « Winrate » à l'écran", async () => {
+  it("les pourcentages disent ce qu'ils mesurent", async () => {
     await open(mk());
     const region = await builds();
-    expect(screen.getAllByRole("tab")[0]!.querySelector(".lv-unit")).toHaveTextContent("Winrate");
-    expect(region.querySelector(".lv-duel .lv-unit")).toHaveTextContent("Winrate");
+    expect(screen.getAllByRole("tab")[0]).toHaveTextContent(/56,0\s% de victoires/);
+    expect(region.querySelector(".lx-foe")).toHaveTextContent(/Ahri gagne 52,8\s% de ces duels/);
   });
 
 });

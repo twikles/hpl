@@ -30,7 +30,7 @@ const withRoles = () => {
 describe("Partie en cours : voies probables", () => {
   it("range chaque équipe par voie et dit que c'est une supposition", async () => {
     const blue = await open(withRoles());
-    const roles = within(blue)
+    const roles = within(within(blue).getByRole("list", { name: "Ton équipe" }))
       .getAllByRole("listitem")
       .map((li) => li.querySelector(".live-role")?.textContent);
     expect(roles).toEqual(["Top probable", "Jungle probable", "Mid probable", "ADC probable", "Support probable"]);

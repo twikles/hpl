@@ -4,16 +4,14 @@ import { describe, expect, it } from "vitest";
 import App from "./App";
 import { BridgeContext } from "./bridge";
 import { centeredOf, portraitOf } from "./components/home/dash/dash-data";
-import ChampionCard from "./components/selection/ChampionCard";
+import BanAdvice from "./components/selection/BanAdvice";
+import PickCard from "./components/selection/PickCard";
 import { sampleCatalog, sampleDraft, sampleSettings, sampleState } from "./fixtures";
 import { fakeBridge } from "./testing";
+import screens from "./scene/screens.css?raw";
 import css from "./theme-source";
 
 const art = "https://ddragon.leagueoflegends.com/cdn/img/champion";
-const card = (wide?: boolean) => {
-  render(<ChampionCard championId={103} name="Ahri" catalog={sampleCatalog()} head={null} detail="" wide={wide} onClick={() => {}} />);
-  return document.querySelector("img")!.getAttribute("src");
-};
 
 describe("cadrage des champions", () => {
   it("l'adresse du visuel dépend du cadre, avec la casse particulière de Fiddlesticks", () => {
@@ -23,10 +21,18 @@ describe("cadrage des champions", () => {
     expect(portraitOf(null, 9, "")).toBeNull();
   });
 
-  it("carte de choix : portrait ; carte large des contres : splash centrée", () => {
-    expect(card()).toBe(`${art}/loading/Ahri_0.jpg`);
-    document.body.innerHTML = "";
-    expect(card(true)).toBe(`${art}/centered/Ahri_0.jpg`);
+  it("ban, carte haute : portrait ; choix et contres, carte large : splash centrée", async () => {
+    const { unmount } = render(<PickCard championId={103} name="Ahri" catalog={sampleCatalog()} value="" detail="" onClick={() => {}} />);
+    expect(document.querySelector("img")).toHaveAttribute("src", `${art}/centered/Ahri_0.jpg`);
+    unmount();
+    const draft = sampleDraft({ allies: [], enemies: [], bans: [], allyBans: [], enemyBans: [] });
+    render(
+      <BridgeContext.Provider value={fakeBridge(sampleState(), sampleSettings())}>
+        <BanAdvice draft={draft} catalog={sampleCatalog()} lane="mid" tier={null} max={null} banList={[103, 222]} query="" onOpen={() => {}} />
+      </BridgeContext.Provider>,
+    );
+    const list = await screen.findByRole("list", { name: "Bans proposés" });
+    expect(list.querySelector("img")).toHaveAttribute("src", `${art}/loading/Ahri_0.jpg`);
   });
 
   it("bandes d'équipe, plus larges que hautes : splash centrée", async () => {
@@ -45,6 +51,6 @@ describe("cadrage des champions", () => {
   it("le point de cadrage reste en haut des portraits", () => {
     const line = (selector: string) => css.split("\n").filter((l) => l.startsWith(`${selector} {`)).join("");
     expect(line(".sx-card:not(.blank) > img")).toContain("object-position: center 20%");
-    expect(line(".sx-adv-art img")).toContain("object-position: center 18%");
+    expect(screens).toMatch(/\n\.pk-bans img \{ object-position: 50% 0; \}/);
   });
 });

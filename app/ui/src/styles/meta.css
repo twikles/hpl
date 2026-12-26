@@ -60,7 +60,6 @@ tr.is-clickable { cursor: pointer; }
 .cp-pill.down { background: var(--loss-bg); color: #eca4ac; }
 
 /* « Ton choix » : mon bilan récent sur le champion. */
-.sx-adv-note { color: var(--muted); font-size: 11px; font-variant-numeric: tabular-nums; white-space: nowrap; }
 /* Pro builds : une ligne par partie, qui se déplie ; teinte, liseré et lettre disent le résultat. */
 .pro:not(.compact) { max-width: 820px; }
 .pb-row { border-left: 3px solid var(--acc); background: var(--acc-06); }

@@ -5,7 +5,7 @@ const sheets = import.meta.glob("./{theme,styles/*}.css", { query: "?raw", impor
 
 describe("feuilles de l'application", () => {
   it("la source du thème réunit les sept feuilles, dans l'ordre de chargement", () => {
-    const order = ["./theme.css", "./styles/controls.css", "./styles/shell.css", "./styles/player.css", "./styles/meta.css", "./styles/fiche.css", "./styles/live.css"];
+    const order = ["./theme.css", "./styles/controls.css", "./styles/shell.css", "./styles/player.css", "./styles/meta.css", "./styles/fiche.css"];
     expect(source).toBe(order.map((name) => sheets[name]).join("\n"));
   });
 });
