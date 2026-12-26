@@ -94,6 +94,7 @@ export default function Champion({ state, catalog, championId, championRole, onN
   const [importFailed, setImportFailed] = useState<number | null>(null);
   const [view, setView] = useState<View>("build");
   const [chosen, setChosen] = useState<{ of: string; index: number } | null>(null);
+  const [chosenSuite, setChosenSuite] = useState<{ of: string; index: number } | null>(null);
   const ready = state !== null && championId !== null;
   const tier = bracket ?? state?.bracket ?? null;
   const max = bracket ? null : (state?.bracketMax ?? null);
@@ -173,6 +174,12 @@ export default function Champion({ state, catalog, championId, championRole, onN
   // Le build choisi vaut pour ce champion, cette voie et ce rang ; sinon celui de la sélection.
   const page = `${championId}:${role}:${tier}:${max}`;
   const buildAt = chosen?.of === page ? chosen.index : samePage ? (state?.buildChoice.runes ?? 0) : 0;
+  // Les objets se choisissent à part des runes : 0, ceux du build.
+  const suiteAt = chosenSuite?.of === page ? chosenSuite.index : samePage ? (state?.buildChoice.core ?? 0) : 0;
+  // En sélection, choisir suffit : l'overlay montre ce build, sans rien écrire dans le client.
+  const choose = (runes: number, core: number) => {
+    bridge.chooseBuild(runes, core).catch((err: unknown) => console.error("choose_build", err));
+  };
   // La commande part sans attendre le client League : son refus arrive par l'état.
   const result = samePage ? state?.lastImport?.result : undefined;
   const refusals = result ? (["runes", "spells", "items"] as const).filter((part) => result[part] === "error") : [];
@@ -183,8 +190,8 @@ export default function Champion({ state, catalog, championId, championRole, onN
   ].filter(Boolean);
   const importBuild = () => {
     setImportFailed(null);
-    const same = state?.buildChoice.runes === buildAt && state.buildChoice.core === buildAt;
-    (same ? Promise.resolve() : bridge.chooseBuild(buildAt, buildAt)).then(() => bridge.importNow()).catch((err: unknown) => {
+    const same = state?.buildChoice.runes === buildAt && state.buildChoice.core === suiteAt;
+    (same ? Promise.resolve() : bridge.chooseBuild(buildAt, suiteAt)).then(() => bridge.importNow()).catch((err: unknown) => {
       console.error("import_now", err);
       setImportFailed(championId);
     });
@@ -320,7 +327,15 @@ export default function Champion({ state, catalog, championId, championRole, onN
             <>
               {build ? (
                 <>
-                  <BuildSection stats={build} catalog={catalog} kit={kit ?? []} details={details ?? null} picked={buildAt} onPick={(index) => setChosen({ of: page, index })} onImport={samePage ? importBuild : undefined} />
+                  <BuildSection stats={build} catalog={catalog} kit={kit ?? []} details={details ?? null} picked={buildAt} onPick={(index) => {
+                    setChosen({ of: page, index });
+                    // Un autre build de runes repart sur ses propres objets.
+                    setChosenSuite({ of: page, index: 0 });
+                    if (samePage) choose(index, 0);
+                  }} suite={suiteAt} onPickSuite={samePage ? (index) => {
+                    setChosenSuite({ of: page, index });
+                    choose(buildAt, index);
+                  } : undefined} onImport={samePage ? importBuild : undefined} />
                   {(importFailed === championId || refusals.length > 0) && (
                     <p className="page-warn" role="alert">
                       {[t("runes.importFailed"), ...reasons].join(" ")}

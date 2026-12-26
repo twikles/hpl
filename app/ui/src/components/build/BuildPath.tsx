@@ -28,6 +28,9 @@ interface Props {
   catalog: Catalog | null;
   /** Le core seul, quand un autre build se choisit juste au-dessus. */
   single?: boolean;
+  /** 0 : les objets du build ; `n` : la suite n. Sans `onPickSuite`, les suites se lisent seulement. */
+  suite?: number;
+  onPickSuite?: (index: number) => void;
 }
 
 const Core = ({ ids, catalog }: { ids: readonly number[]; catalog: Catalog | null }) =>
@@ -60,7 +63,7 @@ const Options = ({ rank: { items, games, own, main }, catalog }: { rank: NextRan
   });
 
 /** Les suites jouées, toutes visibles : rien à choisir. Chacune mène à ses propres objets suivants. */
-function Suites({ suites, next, foeId, catalog }: { suites: Suite[]; next: NextRank[][]; foeId: number | undefined; catalog: Catalog | null }) {
+function Suites({ suites, next, foeId, catalog, picked, onPick }: { suites: Suite[]; next: NextRank[][]; foeId: number | undefined; catalog: Catalog | null; picked: number; onPick?: (index: number) => void }) {
   const slots = next[0]!.map((r) => r.slot).filter((_, k) => next.some((ranks) => ranks[k]!.items.length > 0));
   return (
     <ul className="suites" data-ranks={slots.length} aria-label={t("draft.builds")}>
@@ -68,6 +71,11 @@ function Suites({ suites, next, foeId, catalog }: { suites: Suite[]; next: NextR
         <li key={core.join()}>
           <span className="suite-items">
             <Core ids={core} catalog={catalog} />
+            {onPick && suites.length > 1 && (
+              <button type="button" className="suite-pick" aria-pressed={i === picked} onClick={() => onPick(i)}>
+                {t(i === picked ? "path.picked" : "path.pick")}
+              </button>
+            )}
           </span>
           {games > 0 && (
             <span className="suite-rate" {...tip([t("champpage.games", { n: count(games) }), !toned(games) && t("uxmeta.indicative")].filter(Boolean).join(" · "))}>
@@ -108,10 +116,12 @@ function Suites({ suites, next, foeId, catalog }: { suites: Suite[]; next: NextR
 }
 
 /** Le build dans l'ordre d'achat : départ, bottes, core, puis les objets de chaque rang. */
-export default function BuildPath({ stats, details, catalog, single = false }: Props) {
+export default function BuildPath({ stats, details, catalog, single = false, suite = 0, onPickSuite }: Props) {
   const starts = [...new Set(stats.startItems.value)].map((id) => ({ id, n: stats.startItems.value.filter((x) => x === id).length }));
   const core = stats.coreItems.value;
-  const suites = single ? [] : suitesOf(stats);
+  // Au choix, les suites se montrent même à côté des cartes de runes.
+  const suites = single && !onPickSuite ? [] : suitesOf(stats);
+  const shown = suite > 0 && suites[suite - 1] ? suite - 1 : 0;
   const after = (ids: readonly number[]) => nextRanks(details, ids, stats.boots?.value);
   return (
     <div className={suites.length > 0 ? "bpath has-suites" : "bpath"}>
@@ -137,7 +147,7 @@ export default function BuildPath({ stats, details, catalog, single = false }: P
         </>
       )}
       <Step label={t("path.core")} className="is-core">
-        {suites.length > 0 ? <Suites suites={suites} next={suites.map((s) => after(s.core))} foeId={stats.versus?.championId} catalog={catalog} /> : <Core ids={core} catalog={catalog} />}
+        {suites.length > 0 ? <Suites suites={suites} next={suites.map((s) => after(s.core))} foeId={stats.versus?.championId} catalog={catalog} picked={shown} onPick={onPickSuite && ((i) => onPickSuite(i + 1))} /> : <Core ids={core} catalog={catalog} />}
       </Step>
       {suites.length === 0 &&
         after(core)

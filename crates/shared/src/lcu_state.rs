@@ -211,8 +211,8 @@ pub struct AppState {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[ts(optional)]
     pub off_rift: Option<OffRift>,
-    /// What was last written into the client, variant included: the overlay's
-    /// build once the champion select is gone. Never sent to the UI.
+    /// What was last written into the client or chosen on the champion page:
+    /// the overlay's build once the champion select is gone. Never sent to the UI.
     #[serde(skip)]
     #[ts(skip)]
     pub imported_build: Option<ChampionStats>,

@@ -123,9 +123,38 @@ pub enum Command {
     SetOpponent(u32),
 }
 
+/// The item suites the champion page offers, whatever the rune build: the
+/// one in `core_items` first, then the other distinct ones (as `suitesOf`).
+fn suites(stats: &ChampionStats) -> Vec<Rated<Vec<u32>>> {
+    let same = |a: &[u32], b: &[u32]| a.len() == b.len() && a.iter().all(|i| b.contains(i));
+    let own = &stats.core_items;
+    if own.value.is_empty() || stats.core_variants.is_empty() {
+        return Vec::new();
+    }
+    let first = stats
+        .core_variants
+        .iter()
+        .find(|v| same(&v.value, &own.value))
+        .unwrap_or(own);
+    let mut kept = vec![Rated {
+        value: own.value.clone(),
+        games: first.games,
+        win_rate: first.win_rate,
+    }];
+    for v in &stats.core_variants {
+        if !kept.iter().any(|k| same(&k.value, &v.value)) {
+            kept.push(v.clone());
+        }
+    }
+    kept.truncate(SUITES);
+    kept
+}
+
 /// The stats with the chosen build in place of the default one. `choice.runes`
 /// is its rank in `stats.builds`; the first is already `runes` and `core_items`,
-/// and an unknown rank keeps it.
+/// and an unknown rank keeps it. `choice.core` picks the items alone: 0 keeps
+/// those of the build, `n` takes the nth item suite of that build, runes
+/// untouched.
 pub fn chosen(stats: &ChampionStats, choice: BuildChoice) -> ChampionStats {
     let mut out = stats.clone();
     let picked = (choice.runes as usize)
@@ -143,6 +172,13 @@ pub fn chosen(stats: &ChampionStats, choice: BuildChoice) -> ChampionStats {
             win_rate: build.win_rate,
         };
         out.core_timings_min = Vec::new();
+    }
+    if let Some(rank) = (choice.core as usize).checked_sub(1) {
+        // Suites of the build shown, as the page lists them.
+        if let Some(suite) = suites(&out).into_iter().nth(rank) {
+            out.core_items = suite;
+            out.core_timings_min = Vec::new();
+        }
     }
     out
 }
@@ -187,22 +223,37 @@ fn same_choice(
     new: &ChampionStats,
     choice: BuildChoice,
 ) -> BuildChoice {
-    let same = || {
-        let was = old?.builds.get(choice.runes as usize)?;
-        let rank = new
-            .builds
-            .iter()
-            .position(|b| b.runes == was.runes && b.core == was.core)?;
-        let rank = u32::try_from(rank).ok()?;
-        Some(BuildChoice {
-            runes: rank,
-            core: rank,
-        })
+    let Some(old) = old else {
+        return BuildChoice::default();
     };
-    if choice == BuildChoice::default() {
-        choice
-    } else {
-        same().unwrap_or_default()
+    let rank = |found: Option<usize>| found.and_then(|r| u32::try_from(r).ok());
+    // Runes and items are found again separately.
+    let runes = old
+        .builds
+        .get(choice.runes as usize)
+        .filter(|_| choice.runes > 0)
+        .and_then(|was| {
+            rank(
+                new.builds
+                    .iter()
+                    .position(|b| b.runes == was.runes && b.core == was.core),
+            )
+        });
+    let listed =
+        |stats: &ChampionStats, runes| suites(&chosen(stats, BuildChoice { runes, core: 0 }));
+    let core = (choice.core as usize)
+        .checked_sub(1)
+        .and_then(|i| listed(old, choice.runes).into_iter().nth(i))
+        .and_then(|was| {
+            rank(
+                listed(new, runes.unwrap_or(0))
+                    .iter()
+                    .position(|s| s.value == was.value),
+            )
+        });
+    BuildChoice {
+        runes: runes.unwrap_or(0),
+        core: core.map_or(0, |i| i + 1),
     }
 }
 
@@ -797,6 +848,11 @@ where
                     self.app.last_import = None;
                 }
                 self.app.build_choice = choice;
+                // The overlay shows the choice at once, imported or not.
+                if let Some((_, build)) = self.importable() {
+                    let build = chosen(build, choice);
+                    self.app.imported_build = Some(build);
+                }
             }
         }
     }
@@ -1549,7 +1605,7 @@ mod tests {
         let stats = with_variants(103);
         let pick = |runes, core| chosen(&stats, BuildChoice { runes, core });
         assert_eq!(pick(0, 0), stats);
-        let both = pick(1, 1);
+        let both = pick(1, 0);
         assert_eq!(both.runes.value.perk_ids[0], 8128);
         assert_eq!(both.core_items.value, vec![3089, 4645, 3020]);
         assert_eq!(pick(7, 7), stats);
@@ -1570,7 +1626,7 @@ mod tests {
             .await;
         settle().await;
         assert!(h.now().last_import.is_some(), "same build");
-        h.command(Command::ChooseBuild(BuildChoice { runes: 1, core: 1 }))
+        h.command(Command::ChooseBuild(BuildChoice { runes: 1, core: 0 }))
             .await;
         settle().await;
         assert_eq!(h.now().last_import, None);
@@ -1589,11 +1645,13 @@ mod tests {
         h.connect().await;
         h.session(103, true).await;
         settle().await;
-        h.command(Command::ChooseBuild(BuildChoice { runes: 1, core: 1 }))
+        h.command(Command::ChooseBuild(BuildChoice { runes: 1, core: 0 }))
             .await;
         settle().await;
-        assert_eq!(h.now().build_choice, BuildChoice { runes: 1, core: 1 });
+        assert_eq!(h.now().build_choice, BuildChoice { runes: 1, core: 0 });
         assert!(h.rec.imports().is_empty(), "choosing imports nothing");
+        let shown = h.now().imported_build.expect("chosen for the overlay");
+        assert_eq!(shown.core_items.value, vec![3089, 4645, 3020]);
         h.command(Command::ImportNow).await;
         settle().await;
         let got = h.rec.builds.lock().unwrap().clone();
@@ -1602,6 +1660,24 @@ mod tests {
         h.session(61, true).await;
         settle().await;
         assert_eq!(h.now().build_choice, BuildChoice::default());
+    }
+
+    #[test]
+    fn the_item_suite_is_chosen_without_touching_the_runes() {
+        let suite = |value: Vec<u32>| Rated {
+            value,
+            games: 10,
+            win_rate: 0.5,
+        };
+        let mut stats = stats_for(103, Role::Mid);
+        stats.builds = Vec::new();
+        stats.core_items = suite(vec![1, 2, 3]);
+        stats.core_variants = vec![suite(vec![4, 5, 6]), suite(vec![3, 2, 1])];
+        let pick = |core| chosen(&stats, BuildChoice { runes: 0, core });
+        assert_eq!(pick(0).core_items.value, vec![1, 2, 3]);
+        assert_eq!(pick(2).core_items.value, vec![4, 5, 6]);
+        assert_eq!(pick(9).core_items.value, vec![1, 2, 3]);
+        assert_eq!(pick(2).runes, stats.runes, "items only");
     }
 
     #[tokio::test(start_paused = true)]
@@ -2418,7 +2494,7 @@ mod tests {
         let h = H::new(true);
         *h.stats.variants.lock().unwrap() = true;
         after_a_failure(&h, ITEMS).await;
-        h.command(Command::ChooseBuild(BuildChoice { runes: 1, core: 1 }))
+        h.command(Command::ChooseBuild(BuildChoice { runes: 1, core: 0 }))
             .await;
         sleep_ms(20_000).await;
         assert_eq!(h.rec.imports().len(), 1);
@@ -3085,12 +3161,12 @@ mod tests {
         h.connect().await;
         h.session(103, true).await;
         sleep_ms(1000).await;
-        h.command(Command::ChooseBuild(BuildChoice { runes: 1, core: 1 }))
+        h.command(Command::ChooseBuild(BuildChoice { runes: 1, core: 0 }))
             .await;
         sleep_ms(100).await;
         h.command(Command::Refresh).await;
         sleep_ms(1000).await;
-        assert_eq!(h.now().build_choice, BuildChoice { runes: 1, core: 1 });
+        assert_eq!(h.now().build_choice, BuildChoice { runes: 1, core: 0 });
         // The variant is gone from the new answer: back to the usual build.
         *h.stats.variants.lock().unwrap() = false;
         h.command(Command::Refresh).await;
@@ -3147,7 +3223,7 @@ mod tests {
         h.connect().await;
         h.session(103, true).await;
         sleep_ms(1000).await;
-        h.command(Command::ChooseBuild(BuildChoice { runes: 1, core: 1 }))
+        h.command(Command::ChooseBuild(BuildChoice { runes: 1, core: 0 }))
             .await;
         h.command(Command::ImportNow).await;
         sleep_ms(1000).await;
