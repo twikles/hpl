@@ -1,6 +1,6 @@
 import Facts from "../../../ui/Facts";
 import { tip } from "../../../ui/Tips";
-import { useMemo, useState, type ReactNode } from "react";
+import { useMemo, useState } from "react";
 import { useAccounts, useActiveAccount } from "../../../account";
 import { useBridge } from "../../../bridge";
 import { QUEUE_IDS, QUEUE_KEYS, useFilters, type QueueKey } from "../../../filters";
@@ -51,8 +51,6 @@ interface Props {
   catalog: Catalog | null;
   /** D'où vient le Riot ID (lu par les lecteurs d'écran). */
   source: string;
-  /** Tuiles méta et rotation, indépendantes du joueur. */
-  meta: ReactNode;
   onNavigate(tab: string): void;
   onSearch(id: RiotId): void;
   /** Ouvre le détail du patch (changements, rotation, serveur). */
@@ -119,7 +117,7 @@ function LiveFriends({ catalog, onSearch, onNavigate }: Pick<Props, "catalog" | 
 }
 
 /** Tableau de bord : l'historique déjà demandé, le profil, la méta, et la saison importée pour les champions et les rôles. */
-export default function Dashboard({ profile, catalog, source: from, meta, onNavigate, onSearch, onMatch }: Props) {
+export default function Dashboard({ profile, catalog, source: from, onNavigate, onSearch, onMatch }: Props) {
   const { queue, setQueue } = useFilters();
   const [role, setRole] = useState<Role | null>(null);
   // La saison par défaut dès qu'elle est utilisable.
@@ -369,8 +367,8 @@ export default function Dashboard({ profile, catalog, source: from, meta, onNavi
               )}
           </div>
         )}
-        <footer>
-          {data.moments.length > 0 && (
+        {data.moments.length > 0 && (
+          <footer>
             <ul className="hm-moments" aria-label={t("dash.moments")}>
               {data.moments.slice(0, 3).map((m) => (
                 <li key={`${m.matchId}-${m.kind}`}>
@@ -387,9 +385,8 @@ export default function Dashboard({ profile, catalog, source: from, meta, onNavi
                 </li>
               ))}
             </ul>
-          )}
-          {meta}
-        </footer>
+          </footer>
+        )}
       </section>
     </>
   );

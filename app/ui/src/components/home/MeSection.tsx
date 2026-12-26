@@ -17,7 +17,6 @@ interface Props {
   active: ActiveAccount;
   catalog: Catalog | null;
   /** La carte à côté du point fort. */
-  meta: ReactNode;
   onSettings(page?: SettingsPage): void;
   onNavigate(tab: string): void;
   onSearch(id: RiotId): void;
@@ -83,7 +82,7 @@ function Offline({ player, active }: { player: PlayerView; active: ActiveAccount
 }
 
 /** Cœur de l'Accueil : le tableau de bord du compte actif, sinon l'état qui l'empêche. */
-export default function MeSection({ player, active, catalog, meta, onSettings, onNavigate, onSearch, onMatch }: Props) {
+export default function MeSection({ player, active, catalog, onSettings, onNavigate, onSearch, onMatch }: Props) {
   // En avis, hors de la page : rien ne bouge dans l'écran.
   const toast = useToast();
   useEffect(() => {
@@ -93,7 +92,6 @@ export default function MeSection({ player, active, catalog, meta, onSettings, o
     <>
       <h1 className="sr-only">{t("tab.home")}</h1>
       <div className="hm-state">{card}</div>
-      <div className="hm-state-foot">{meta}</div>
     </>
   );
   if (active.riotId === null || player.status === "no_id") return state(<NoAccount onSettings={onSettings} />);
@@ -111,7 +109,7 @@ export default function MeSection({ player, active, catalog, meta, onSettings, o
   const source = player.me?.source === "client" ? t("profile.sourceClient") : t("profile.sourceMine");
   return (
     <HistoryProvider puuid={profile.puuid}>
-      <Dashboard key={profile.puuid} profile={profile} catalog={catalog} source={source} meta={meta} onNavigate={onNavigate} onSearch={onSearch} onMatch={onMatch} />
+      <Dashboard key={profile.puuid} profile={profile} catalog={catalog} source={source} onNavigate={onNavigate} onSearch={onSearch} onMatch={onMatch} />
     </HistoryProvider>
   );
 }

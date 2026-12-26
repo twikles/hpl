@@ -229,12 +229,12 @@ describe("tableau de bord", () => {
     expect(container.querySelector(".hm-tag")!.textContent).toMatch(/^#EUW/);
   });
 
-  it("le bouton Overlay mène au réglage « Afficher l'overlay », sans « bientôt »", async () => {
+  it("pas de bouton Overlay sur l'accueil : il se règle dans les réglages", async () => {
     show();
     await tiles();
-    const open = screen.getByRole("button", { name: "Overlay en jeu" });
-    expect(open).not.toHaveTextContent("Bientôt");
-    await userEvent.click(open);
+    expect(screen.queryByRole("button", { name: "Overlay en jeu" })).toBeNull();
+    await userEvent.click(screen.getByRole("button", { name: "Réglages" }));
+    await settingsPage("Overlay en jeu");
     expect(await screen.findByRole("switch", { name: /Afficher l'overlay/ })).toBeInTheDocument();
   });
 

@@ -10,7 +10,6 @@ import type { Region } from "../generated/Region";
 import type { UpdateInfo } from "../bridge";
 import { useBridge } from "../bridge";
 import EmptyBox from "../components/page/EmptyBox";
-import ChampionPoolEditor, { EMPTY_POOL_INPUTS, POOL_MAX } from "../components/settings/ChampionPoolEditor";
 import HplState from "../components/status/HplState";
 import ReportDialog from "../components/status/ReportDialog";
 import AccountsList from "../components/settings/AccountsList";
@@ -64,7 +63,7 @@ const ALERT_TEXT: Record<ServerAlert, string> = {
   unknown: t("settings.alert.other"),
 };
 
-type CardId = "app" | "server" | "accounts" | "help" | "danger" | "import" | "stats" | "pool" | "overlay" | "record";
+type CardId = "app" | "server" | "accounts" | "help" | "danger" | "import" | "stats" | "overlay" | "record";
 type Draft = Pick<SettingsT, "serverUrl" | "accessKey" | "myRiotId">;
 
 const PAGES = [
@@ -72,7 +71,7 @@ const PAGES = [
   { id: "server", icon: "live", group: "settings.group.hpl", title: "settings.page.server", cards: ["server"] },
   { id: "accounts", icon: "player", group: "settings.group.hpl", title: "settings.page.accounts", cards: ["accounts"] },
   { id: "help", icon: "help", group: "settings.group.hpl", title: "settings.page.help", cards: ["help", "danger"] },
-  { id: "draft", icon: "swords", group: "settings.group.league", title: "settings.page.draft", cards: ["import", "stats", "pool"] },
+  { id: "draft", icon: "swords", group: "settings.group.league", title: "settings.page.draft", cards: ["import", "stats"] },
   { id: "overlay", icon: "eye", group: "settings.group.league", title: "settings.page.overlay", cards: ["overlay"] },
   { id: "record", icon: "collection", group: "settings.group.league", title: "settings.page.record", cards: ["record"] },
 ] as const;
@@ -87,7 +86,6 @@ const CARDS = {
   danger: { title: "settings.card.danger", short: "settings.card.danger" },
   import: { title: "settings.short.import", short: "settings.short.import" },
   stats: { title: "settings.card.stats", short: "settings.card.stats" },
-  pool: { title: "settings.card.pool", short: "settings.short.pool" },
   record: { title: "settings.card.record", short: "settings.short.record" },
 } as const;
 
@@ -137,14 +135,11 @@ export default function Settings({ state, catalog = null, settingsTarget = null,
   const [loadFailed, setLoadFailed] = useState(false);
   const [status, setStatus] = useState<Status>("idle");
   // Réglages demandés mais pas écrits : « Réessayer » les redemande.
-  const [failed, setFailed] = useState<Partial<SettingsT>>({});
   const failedRef = useRef<Partial<SettingsT>>({});
   const [attempt, setAttempt] = useState(0);
   // Dernière écriture de chaque champ : un échec dépassé ne défait ni ne rejoue rien.
   const writes = useRef(0);
   const lastWrite = useRef<Partial<Record<keyof SettingsT, number>>>({});
-  const [poolInputs, setPoolInputs] = useState(EMPTY_POOL_INPUTS);
-  const [anyInput, setAnyInput] = useState("");
   const [page, setPage] = useState<SettingsPage>(settingsTarget?.page ?? "general");
   const [advancedOpen, setAdvancedOpen] = useState(false);
   // Serveur qui ne répond pas : adresse et clé sortent de « Avancé », et y restent
@@ -334,7 +329,6 @@ export default function Settings({ state, catalog = null, settingsTarget = null,
     const keys = Object.keys(changes) as (keyof SettingsT)[];
     const pending = (update: Partial<SettingsT>) => {
       failedRef.current = update;
-      setFailed(update);
     };
     const write = ++writes.current;
     for (const k of keys) lastWrite.current[k] = write;
@@ -827,24 +821,6 @@ export default function Settings({ state, catalog = null, settingsTarget = null,
       { ...toggle("focusBackToLeague", "focus-back", t("settings.focusBack"), t("settings.focusBackHelp")), advanced: true },
       { ...toggle("hideHovers", "hide-hovers", t("settings.hideHovers"), t("settings.hideHoversHelp")), advanced: true },
       { ...toggle("alwaysMatchup", "always-matchup", t("settings.alwaysMatchup"), t("settings.alwaysMatchupHelp")), advanced: true },
-    ],
-    pool: [
-      {
-        key: "pool",
-        label: t("settings.pool"),
-        help: t("settings.poolHelp", { n: POOL_MAX }),
-        control: null,
-        below: (
-          <>
-            <ChampionPoolEditor pool={saved.championPool} catalog={catalog} inputs={poolInputs} onInputs={setPoolInputs} onChange={(championPool) => apply({ championPool })} any={{ ids: saved.poolAny, input: anyInput, onInput: setAnyInput, onChange: (poolAny) => apply({ poolAny }) }} />
-            {(failed.championPool || failed.poolAny) && (
-              <p className="st-note warn" role="alert">
-                {t("settings.poolFailed")}
-              </p>
-            )}
-          </>
-        ),
-      },
     ],
     stats: [
       {

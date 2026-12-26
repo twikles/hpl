@@ -1,14 +1,26 @@
 // « Quoi de neuf » : quelques lignes par version, embarquées dans l'application.
-// Une version publiée avec du visible ajoute son entrée en tête de `NOTES`.
+// Chaque version publiée ajoute son entrée en tête de `NOTES` (un test le vérifie).
 import type { TKey } from "../../i18n";
+
+export type NoteIcon = "opponent" | "builds" | "news";
 
 export interface Note {
   version: string;
-  lines: TKey[];
+  /** Trois au plus, quelques mots chacune. */
+  lines: { icon: NoteIcon; text: TKey }[];
 }
 
 /** La plus récente en tête. */
-export const NOTES: Note[] = [{ version: "0.60.0", lines: ["news.0600.guide", "news.0600.news"] }];
+export const NOTES: Note[] = [
+  { version: "1.11.0", lines: [{ icon: "news", text: "news.1110.news" }] },
+  {
+    version: "1.10.0",
+    lines: [
+      { icon: "opponent", text: "news.1100.opponent" },
+      { icon: "builds", text: "news.1100.builds" },
+    ],
+  },
+];
 
 /** Au-delà, une longue absence donnerait un pavé. */
 const SHOWN = 3;

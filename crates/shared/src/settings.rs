@@ -3,7 +3,7 @@
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
-use crate::{AccountOrigin, AccountsState, Bracket, Language, LinkedAccount, RiotId, Role};
+use crate::{AccountOrigin, AccountsState, Bracket, Language, LinkedAccount, RiotId};
 
 #[derive(Serialize, Deserialize, Clone, Copy, Debug, PartialEq, Eq, TS)]
 #[ts(export, export_to = "../../../app/ui/src/generated/")]
@@ -139,10 +139,6 @@ pub struct Settings {
     /// `sendErrors`, écrite à « oui » par défaut, n'est plus lue.
     #[serde(default)]
     pub send_errors_opt_in: bool,
-    /// Champions que le joueur prépare, par rôle. Gardés sur ce PC : ils ne
-    /// partent jamais au serveur.
-    #[serde(default)]
-    pub champion_pool: ChampionPool,
     /// La fenêtre de HPL passe devant quand la sélection commence.
     #[serde(default)]
     pub focus_on_select: bool,
@@ -156,9 +152,6 @@ pub struct Settings {
     /// Build joué contre l'adversaire de voie dès qu'il est verrouillé.
     #[serde(default)]
     pub always_matchup: bool,
-    /// Pool « tous les rôles » : sert au rôle dont le pool est vide.
-    #[serde(default)]
-    pub pool_any: ChampionList,
     /// Accélération matérielle de la fenêtre ; lue au démarrage seulement.
     /// Absent des réglages anciens (= oui).
     #[serde(default = "default_true")]
@@ -195,97 +188,6 @@ impl Settings {
 pub struct OverlayPosition {
     pub x: i32,
     pub y: i32,
-}
-
-/// Champions gardés au plus par rôle.
-pub const POOL_MAX: usize = 10;
-
-/// Un pool de champions par rôle. Vide = les champions récents font foi.
-/// Relu sans zéro ni doublon, [`POOL_MAX`] au plus par rôle.
-#[derive(Serialize, Clone, Debug, Default, PartialEq, Eq, TS)]
-#[ts(export, export_to = "../../../app/ui/src/generated/")]
-pub struct ChampionPool {
-    pub top: Vec<u32>,
-    pub jungle: Vec<u32>,
-    pub mid: Vec<u32>,
-    pub adc: Vec<u32>,
-    pub support: Vec<u32>,
-}
-
-/// Écrit à la main pour que le nettoyage vaille pour le fichier relu comme
-/// pour ce que l'écran envoie.
-impl<'de> Deserialize<'de> for ChampionPool {
-    fn deserialize<D: serde::Deserializer<'de>>(d: D) -> Result<Self, D::Error> {
-        #[derive(Deserialize, Default)]
-        #[serde(default)]
-        struct Raw {
-            top: Vec<u32>,
-            jungle: Vec<u32>,
-            mid: Vec<u32>,
-            adc: Vec<u32>,
-            support: Vec<u32>,
-        }
-        let raw = Raw::deserialize(d)?;
-        Ok(ChampionPool {
-            top: pool_ids(raw.top),
-            jungle: pool_ids(raw.jungle),
-            mid: pool_ids(raw.mid),
-            adc: pool_ids(raw.adc),
-            support: pool_ids(raw.support),
-        })
-    }
-}
-
-/// Sans zéro ni doublon, [`POOL_MAX`] au plus, dans l'ordre reçu.
-fn pool_ids(ids: Vec<u32>) -> Vec<u32> {
-    let mut kept = Vec::new();
-    for id in ids {
-        if id != 0 && kept.len() < POOL_MAX && !kept.contains(&id) {
-            kept.push(id);
-        }
-    }
-    kept
-}
-
-/// Liste de champions sans rôle, nettoyée à la lecture comme un pool.
-#[derive(Serialize, Clone, Debug, Default, PartialEq, Eq, TS)]
-#[ts(export, export_to = "../../../app/ui/src/generated/")]
-pub struct ChampionList(pub Vec<u32>);
-
-impl<'de> Deserialize<'de> for ChampionList {
-    fn deserialize<D: serde::Deserializer<'de>>(d: D) -> Result<Self, D::Error> {
-        Vec::<u32>::deserialize(d).map(|ids| ChampionList(pool_ids(ids)))
-    }
-}
-
-impl ChampionPool {
-    /// Le même pool, `any` tenant lieu des rôles laissés vides.
-    pub fn or_any(&self, any: &[u32]) -> ChampionPool {
-        let fill = |mine: &Vec<u32>| {
-            if mine.is_empty() {
-                any.to_vec()
-            } else {
-                mine.clone()
-            }
-        };
-        ChampionPool {
-            top: fill(&self.top),
-            jungle: fill(&self.jungle),
-            mid: fill(&self.mid),
-            adc: fill(&self.adc),
-            support: fill(&self.support),
-        }
-    }
-
-    pub fn of(&self, role: Role) -> &[u32] {
-        match role {
-            Role::Top => &self.top,
-            Role::Jungle => &self.jungle,
-            Role::Mid => &self.mid,
-            Role::Adc => &self.adc,
-            Role::Support => &self.support,
-        }
-    }
 }
 
 fn default_true() -> bool {
@@ -456,12 +358,10 @@ impl std::fmt::Debug for Settings {
             .field("notifications", &self.notifications)
             .field("accounts", &self.accounts.len())
             .field("active_account", &self.active_account)
-            .field("champion_pool", &self.champion_pool)
             .field("focus_on_select", &self.focus_on_select)
             .field("focus_back_to_league", &self.focus_back_to_league)
             .field("hide_hovers", &self.hide_hovers)
             .field("always_matchup", &self.always_matchup)
-            .field("pool_any", &self.pool_any)
             .field("overlay_details", &self.overlay_details)
             .field("overlay_solid", &self.overlay_solid)
             .field("overlay_opacity", &self.overlay_opacity)
@@ -524,12 +424,10 @@ impl Default for Settings {
             overlay_skill_scale: 0,
             animations: true,
             send_errors_opt_in: false,
-            champion_pool: ChampionPool::default(),
             focus_on_select: false,
             focus_back_to_league: false,
             hide_hovers: false,
             always_matchup: false,
-            pool_any: ChampionList::default(),
             overlay_details: false,
             overlay_solid: false,
             overlay_opacity: 0,
@@ -641,35 +539,28 @@ mod tests {
     }
 
     #[test]
-    fn old_settings_have_an_empty_pool_and_hardware_acceleration() {
+    fn old_settings_have_hardware_acceleration() {
         let old = r#"{"serverUrl":"http://nas:8787","accessKey":"k","autoImport":true,
             "flashKey":"F","launchAtStartup":true}"#;
         let s: Settings = serde_json::from_str(old).unwrap();
-        assert_eq!(s.champion_pool, ChampionPool::default());
         assert!(s.hardware_acceleration);
         assert_eq!(s.access_key, "k", "nothing else is lost");
     }
 
     #[test]
-    fn a_pool_has_no_zero_no_duplicate_and_a_bounded_size() {
-        let pool: ChampionPool =
-            serde_json::from_str(r#"{"mid":[103,0,103,1],"top":[1,2,3,4,5,6,7,8,9,10,11,12]}"#)
-                .unwrap();
-        assert_eq!(pool.of(Role::Mid), [103, 1], "order kept");
-        assert_eq!(pool.of(Role::Top).len(), POOL_MAX);
-        assert!(pool.of(Role::Adc).is_empty());
-    }
-
-    #[test]
-    fn the_removed_ban_list_of_an_old_file_is_ignored() {
+    fn the_removed_champion_lists_of_an_old_file_are_ignored() {
         let old = r#""serverUrl":"u","accessKey":"k","autoImport":true,"flashKey":"F","launchAtStartup":true"#;
-        for list in ["[157,0,157,238]", "\"broken\""] {
+        for (list, pool) in [("[157,238]", r#"{"mid":[103]}"#), (r#""x""#, "[1]")] {
             let s: Settings = serde_json::from_str(&format!(
-                r#"{{{old},"banList":{list},"poolAny":[103,0,103,1]}}"#
+                r#"{{{old},"banList":{list},"poolAny":{list},"championPool":{pool},"hideHovers":true}}"#
             ))
             .unwrap();
-            assert_eq!(s.pool_any.0, [103, 1], "cleaned, order kept");
-            assert!(!serde_json::to_string(&s).unwrap().contains("banList"));
+            assert!(s.hide_hovers && s.auto_import, "nothing else is lost");
+            assert_eq!(s.access_key, "k");
+            let written = serde_json::to_string(&s).unwrap();
+            for gone in ["banList", "poolAny", "championPool"] {
+                assert!(!written.contains(gone), "{gone}");
+            }
         }
     }
 
@@ -862,19 +753,6 @@ mod select_tests {
         let s: Settings = serde_json::from_str(old).unwrap();
         assert!(!s.focus_on_select && !s.focus_back_to_league);
         assert!(!s.hide_hovers && !s.always_matchup);
-        assert!(s.pool_any.0.is_empty());
-    }
-
-    #[test]
-    fn the_any_role_pool_serves_the_roles_left_empty() {
-        let pool = ChampionPool {
-            mid: vec![103],
-            ..ChampionPool::default()
-        };
-        let filled = pool.or_any(&[1, 2]);
-        assert_eq!(filled.mid, [103]);
-        assert_eq!((filled.top, filled.support), (vec![1, 2], vec![1, 2]));
-        assert_eq!(pool.or_any(&[]), pool);
     }
 }
 

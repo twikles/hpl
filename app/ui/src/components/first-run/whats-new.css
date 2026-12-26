@@ -1,0 +1,9 @@
+/* Nouveautés : au milieu, une version, trois lignes au plus, un bouton. */
+:root .fr-box:has(.wn-list) { box-sizing: border-box; position: relative; display: grid; gap: 22px; width: 400px; max-width: calc(100vw - 48px); padding: 26px 28px 24px; border-radius: 18px; }
+:root .fr-box:has(.wn-list) h2 { margin: 0; font-size: 26px; font-weight: 750; font-stretch: 112%; letter-spacing: -0.02em; line-height: 1.2; }
+.wn-version { position: absolute; top: 31px; right: 28px; padding: 2px 10px; border-radius: 8px; background: var(--k-panel2); color: var(--k-text2); font-size: 13.5px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.wn-list { display: grid; gap: 14px; margin: 0; padding: 0; list-style: none; font-size: 16px; font-weight: 550; }
+.wn-list li { display: flex; align-items: center; gap: 14px; }
+.wn-icon { display: grid; flex: none; place-items: center; width: 38px; height: 38px; border-radius: 11px; background: var(--k-panel2); color: var(--k-acc); }
+.wn-close { height: 40px; border: 0; border-radius: 10px; background: var(--k-acc); color: var(--k-on-acc); font-size: 15px; font-weight: 650; }
+.wn-close:hover { background: color-mix(in oklch, var(--k-acc) 85%, white); }
