@@ -2,6 +2,7 @@ import { act, cleanup, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { AccountsContext, type Accounts } from "../account";
+import App from "../App";
 import { BridgeContext } from "../bridge";
 import { sampleCatalog, sampleHistory, sampleRecap, sampleState } from "../fixtures";
 import type { AppState } from "../generated/AppState";
@@ -231,6 +232,24 @@ describe("Récap : chargement et note gardée", () => {
     act(() => later.emitRecap(recap));
     expect(await screen.findByText("Note 78 sur 100")).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Réessayer" })).not.toBeInTheDocument();
+  });
+});
+
+describe("Récap : illustration", () => {
+  it("la grande image du champion joué, comme la partie ouverte depuis l'historique ; presque effacée sans partie", async () => {
+    const bridge = fakeBridge(sampleState({ lcu: "connected", phase: "idle", selection: null, stats: null }));
+    bridge.getCatalog.mockResolvedValue(sampleCatalog());
+    bridge.getProfile.mockRejectedValue("not_found");
+    render(
+      <BridgeContext.Provider value={bridge}>
+        <App initialTab="recap" />
+      </BridgeContext.Provider>,
+    );
+    await vi.waitFor(() => expect(document.querySelector(".scene")).toHaveClass("veil"));
+    act(() => bridge.emitRecap(sampleRecap({ championId: 103 })));
+    await vi.waitFor(() => expect(document.querySelector(".scene.wide img:last-child")).toHaveAttribute("src", expect.stringContaining("/centered/Ahri_0.jpg")));
+    act(() => bridge.emitRecap(null));
+    await vi.waitFor(() => expect(document.querySelector(".scene")).toHaveClass("veil"));
   });
 });
 
