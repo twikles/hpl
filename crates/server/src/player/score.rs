@@ -1,22 +1,23 @@
 //! Performance score of every player of a match, and its average over a
 //! selection of matches. The formula is HPL's own.
 //!
-//! Everything is relative to the match itself (shares of the team's totals)
-//! and to per-minute targets by role, so no external statistics are needed.
+//! Everything is relative to the match itself (shares of the team's totals,
+//! figures per minute) and to what the player's role usually does: the medians
+//! of [`usual`]. They are constants, so the same match always gets the same
+//! score, whatever the server has collected.
 //!
 //! # Axes (0 to 100)
-//! `norm(x, target)` = `clamp(x / target, 0, 2) / 2 * 100`: reaching the
-//! target gives 50, twice the target gives 100.
+//! `norm(x, median)` = `clamp(x / median, 0, 2) / 2 * 100`: the median of the
+//! role gives 50, twice the median 100. For deaths, where less is better, the
+//! median gives 50 too, none 100 and twice the median 0.
 //!
-//! * combat: 45 % damage share of the team (target 0.20) + 30 % kill
-//!   participation (target 0.60) + 25 % KDA (target 3.0, deaths floored at 1).
-//! * survival: 70 % `100 * (1 - deaths per 10 min / 6)` (clamped) + 30 %
-//!   damage taken share (target 0.20: tanks absorb for the team).
-//! * vision: vision score per minute (target 2.0 support, 1.0 jungle, 0.8 others).
-//! * objectives: 60 % objective damage share (target 0.20) + 40 % turret
-//!   damage share (target 0.20).
-//! * farm: cs per minute (targets: top 6.5, jungle 5.5, mid 7, adc 7.5,
-//!   support 1.2).
+//! * combat: 45 % damage share of the team + 30 % kill participation + 25 %
+//!   KDA (deaths floored at 1).
+//! * survival: 70 % deaths per 10 min + 30 % damage taken share (tanks absorb
+//!   for the team).
+//! * vision: vision score per minute.
+//! * objectives: 60 % objective damage share + 40 % turret damage share.
+//! * farm: cs per minute.
 //!
 //! An axis is `None` when the stored match lacks its data (old bodies have
 //! no vision, damage taken or objectives: the vision data of all ten players,
@@ -39,9 +40,9 @@ use hpl_shared::{
     Role, ScoreBadge,
 };
 
-/// 50 at the target, 100 at twice the target.
-fn norm(x: f32, target: f32) -> f32 {
-    (x / target).clamp(0.0, 2.0) / 2.0 * 100.0
+/// 50 at the median, 100 at twice the median.
+fn norm(x: f32, median: f32) -> f32 {
+    (x / median).clamp(0.0, 2.0) / 2.0 * 100.0
 }
 
 /// Weighted mean of the available parts; `None` when none is.
@@ -87,57 +88,80 @@ fn kda(p: &MatchParticipant) -> f32 {
     (p.kills + p.assists) as f32 / p.deaths.max(1) as f32
 }
 
+/// What half the players of a role do better than, and half worse.
+struct Usual {
+    damage_share: f32,
+    kill_participation: f32,
+    kda: f32,
+    deaths_per_10: f32,
+    taken_share: f32,
+    vision_per_min: f32,
+    objective_share: f32,
+    turret_share: f32,
+    cs_per_min: f32,
+}
+
+/// Medians by role, measured on 26/12/2026, patch 16.24, EUW: 237 555 teams in
+/// solo queue, all ranks, games of 15 minutes or more. The collected builds do
+/// not hold objective and turret damage: those two come from the 1 745 teams of
+/// the matches stored in full (Summoner's Rift, remakes left out).
+/// Without a role (ARAM, Arena, unknown position): the ten players together.
+fn usual(role: Option<Role>) -> Usual {
+    let [damage_share, kill_participation, kda, deaths_per_10, taken_share, vision_per_min, objective_share, turret_share, cs_per_min] =
+        match role {
+            Some(Role::Top) => [0.216, 0.349, 1.75, 2.14, 0.239, 0.767, 0.186, 0.338, 7.06],
+            Some(Role::Jungle) => [0.185, 0.500, 2.67, 1.97, 0.231, 0.853, 0.411, 0.028, 6.86],
+            Some(Role::Mid) => [0.232, 0.435, 2.20, 2.11, 0.183, 0.679, 0.140, 0.233, 7.05],
+            Some(Role::Adc) => [0.227, 0.471, 2.20, 2.29, 0.166, 0.624, 0.172, 0.254, 7.43],
+            Some(Role::Support) => [0.100, 0.543, 2.67, 2.16, 0.166, 2.50, 0.041, 0.044, 1.08],
+            None => [0.197, 0.459, 2.25, 2.13, 0.194, 0.809, 0.161, 0.167, 6.67],
+        };
+    Usual {
+        damage_share,
+        kill_participation,
+        kda,
+        deaths_per_10,
+        taken_share,
+        vision_per_min,
+        objective_share,
+        turret_share,
+        cs_per_min,
+    }
+}
+
 fn axes(p: &MatchParticipant, team: &Team, minutes: f32, has_vision: bool) -> PerformanceAxes {
-    let role = p.role;
+    let usual = usual(p.role);
+    let of_team = |own, total, median| share(own, total).map(|s| norm(s, median));
     let combat = blend(&[
-        (0.45, share(p.damage, team.damage).map(|s| norm(s, 0.20))),
+        (0.45, of_team(p.damage, team.damage, usual.damage_share)),
         (
             0.30,
-            share(p.kills + p.assists, team.kills).map(|s| norm(s, 0.60)),
+            of_team(p.kills + p.assists, team.kills, usual.kill_participation),
         ),
-        (0.25, Some(norm(kda(p), 3.0))),
+        (0.25, Some(norm(kda(p), usual.kda))),
     ]);
     let deaths_per_10 = p.deaths as f32 / minutes * 10.0;
     let survival = blend(&[
-        (
-            0.70,
-            Some(100.0 * (1.0 - deaths_per_10 / 6.0).clamp(0.0, 1.0)),
-        ),
-        (
-            0.30,
-            share(p.damage_taken, team.taken).map(|s| norm(s, 0.20)),
-        ),
+        (0.70, Some(100.0 - norm(deaths_per_10, usual.deaths_per_10))),
+        (0.30, of_team(p.damage_taken, team.taken, usual.taken_share)),
     ]);
-    let vision_target = match role {
-        Some(Role::Support) => 2.0,
-        Some(Role::Jungle) => 1.0,
-        _ => 0.8,
-    };
-    let vision = has_vision.then(|| norm(p.vision_score as f32 / minutes, vision_target));
+    let vision = has_vision.then(|| norm(p.vision_score as f32 / minutes, usual.vision_per_min));
     let objectives = blend(&[
         (
             0.60,
-            share(p.objective_damage, team.objective).map(|s| norm(s, 0.20)),
+            of_team(p.objective_damage, team.objective, usual.objective_share),
         ),
         (
             0.40,
-            share(p.turret_damage, team.turret).map(|s| norm(s, 0.20)),
+            of_team(p.turret_damage, team.turret, usual.turret_share),
         ),
     ]);
-    let cs_target = match role {
-        Some(Role::Top) => 6.5,
-        Some(Role::Jungle) => 5.5,
-        Some(Role::Adc) => 7.5,
-        Some(Role::Support) => 1.2,
-        Some(Role::Mid) | None => 7.0,
-    };
-    let farm = Some(norm(p.cs as f32 / minutes, cs_target));
     PerformanceAxes {
         combat,
         survival,
         vision,
         objectives,
-        farm,
+        farm: Some(norm(p.cs as f32 / minutes, usual.cs_per_min)),
     }
 }
 
@@ -304,14 +328,7 @@ mod tests {
 
     #[test]
     fn weights_sum_to_one() {
-        for r in [
-            None,
-            Some(Role::Top),
-            Some(Role::Jungle),
-            Some(Role::Mid),
-            Some(Role::Adc),
-            Some(Role::Support),
-        ] {
+        for r in ROLES {
             assert!((weights(r).iter().sum::<f32>() - 1.0).abs() < 1e-6);
         }
     }
@@ -470,22 +487,65 @@ mod tests {
     fn exact_axes_and_overall_for_a_hand_computed_game() {
         let (p, team) = hand_case();
         let a = axes(&p, &team, 30.0, true);
-        // damage share .25 -> 62.5 ; kp (6+4)/20 = .5 -> 41.6667 ; kda 10/2 = 5 -> 83.3333
-        // .45*62.5 + .30*41.6667 + .25*83.3333
-        close(a.combat, 61.4583);
-        // deaths/10 min = .6667 -> 100*(1-.6667/6) = 88.8889 ; taken share .2 -> 50
-        // .7*88.8889 + .3*50
-        close(a.survival, 77.2222);
-        // 45/30 = 1.5 per min, target .8 -> 1.875/2*100
-        close(a.vision, 93.75);
+        // damage share .25/.232 -> 53.8793 ; kp .5/.435 -> 57.4713 ; kda 5/2.2 -> 100 (capped)
+        // .45*53.8793 + .30*57.4713 + .25*100
+        close(a.combat, 66.4871);
+        // deaths/10 min .6667/2.11 -> 100 - 15.7978 = 84.2022 ; taken share .2/.183 -> 54.6448
+        // .7*84.2022 + .3*54.6448
+        close(a.survival, 75.3350);
+        // 45/30 = 1.5 per min, twice the median .679 -> 100 (capped)
+        close(a.vision, 100.0);
         // no objective data in the team
         assert_eq!(a.objectives, None);
-        // 210/30 = 7 cs/min = the mid target
-        close(a.farm, 50.0);
+        // 210/30 = 7 cs/min, median 7.05
+        close(a.farm, 49.6454);
         // mid weights .35 .15 .08 .12 .30, objectives missing: sum of the others = .88
-        // (.35*61.4583 + .15*77.2222 + .08*93.75 + .30*50) / .88 / 10
+        // (.35*66.4871 + .15*75.3350 + .08*100 + .30*49.6454) / .88 / 10
         let o = overall(&a, Some(Role::Mid));
-        assert!((o - 6.3175).abs() < 1e-3, "{o}");
+        assert!((o - 6.5301).abs() < 1e-3, "{o}");
+    }
+
+    const ROLES: [Option<Role>; 6] = [
+        None,
+        Some(Role::Top),
+        Some(Role::Jungle),
+        Some(Role::Mid),
+        Some(Role::Adc),
+        Some(Role::Support),
+    ];
+
+    /// The same usual game is worth the same whatever the role.
+    #[test]
+    fn a_median_game_scores_five_in_every_role() {
+        let of = |share: f32| (share * 1_000_000.0).round() as u32;
+        for role in ROLES {
+            let u = usual(role);
+            let mut p = fixture().participants[0].clone();
+            p.role = role;
+            p.damage = of(u.damage_share);
+            p.damage_taken = of(u.taken_share);
+            p.objective_damage = of(u.objective_share);
+            p.turret_damage = of(u.turret_share);
+            // Long enough for the per-minute medians to be whole numbers, or nearly.
+            let minutes = 10_000.0;
+            p.deaths = (u.deaths_per_10 * 1_000.0).round() as u32;
+            p.kills = (u.kda * p.deaths as f32).round() as u32;
+            p.assists = 0;
+            p.vision_score = (u.vision_per_min * minutes).round() as u32;
+            p.cs = (u.cs_per_min * minutes).round() as u32;
+            let team = Team {
+                kills: (p.kills as f32 / u.kill_participation).round() as u32,
+                damage: 1_000_000,
+                taken: 1_000_000,
+                objective: 1_000_000,
+                turret: 1_000_000,
+            };
+            let a = axes(&p, &team, minutes, true);
+            for axis in [a.combat, a.survival, a.vision, a.objectives, a.farm] {
+                assert!((axis.unwrap() - 50.0).abs() < 0.05, "{role:?} {a:?}");
+            }
+            assert_eq!(round1(overall(&a, role)), 5.0, "{role:?}");
+        }
     }
 
     #[test]
