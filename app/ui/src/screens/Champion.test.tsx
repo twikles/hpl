@@ -274,7 +274,7 @@ describe("Page champion : carte de build et duels", () => {
     // Un pourcentage ne va pas sans son effectif.
     const late = within(build).getByRole("group", { name: "4e" });
     within(late).getAllByRole("button")[0]!.focus();
-    expect(await within(late).findByRole("tooltip")).toHaveTextContent(/\d\s%.*\d+ parties/);
+    expect(await screen.findByRole("tooltip")).toHaveTextContent(/\d\s%.*\d+ parties/);
   });
 
   it("se passe de ces options avec un ancien serveur", async () => {

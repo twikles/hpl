@@ -18,6 +18,12 @@ describe("fiches d'objets et de runes", () => {
     expect(screen.getByRole("tooltip")).toHaveTextContent("Recette : Anneau + Tome + Tome");
   });
 
+  it("la bulle sort du panneau, qui sinon la couperait", () => {
+    const { container } = render(<ItemIcon id={1056} catalog={catalog} />);
+    act(() => screen.getByRole("button", { name: "Anneau" }).focus());
+    expect(container).not.toContainElement(screen.getByRole("tooltip"));
+  });
+
   it("un composant de base n'a pas de recette", () => {
     render(<ItemIcon id={1056} catalog={catalog} />);
     act(() => screen.getByRole("button", { name: "Anneau" }).focus());
