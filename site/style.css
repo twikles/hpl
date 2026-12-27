@@ -80,7 +80,9 @@ button,input{font:inherit;color:inherit}
 
 @layer base{
 html{scroll-behavior:smooth;scroll-padding-top:calc(var(--bar) + 1.5rem);-webkit-text-size-adjust:100%;scrollbar-color:#4b4166 var(--night-1);background:var(--night-1)}
-body{margin:0;background:var(--bg);color:var(--text);font:400 var(--t-md)/1.6 var(--sans);-webkit-font-smoothing:antialiased;text-rendering:optimizeLegibility;overflow-wrap:break-word;overflow-x:clip}
+body{margin:0;background:var(--bg);color:var(--text);font:400 var(--t-md)/1.6 var(--sans);-webkit-font-smoothing:antialiased;text-rendering:optimizeLegibility;overflow-wrap:break-word}
+/* Sur main et non body : sinon un bloc qui entre par le côté élargit la page sur téléphone. */
+main{overflow-x:clip}
 .sur-lavande,.sur-papier{background:var(--bg);color:var(--text)}
 ::selection{background:var(--lav-400);color:#130e24}
 .sur-lavande ::selection{background:#130e24;color:var(--lav-200)}
@@ -229,11 +231,11 @@ code{font:500 .875em/1.5 ui-monospace,"Cascadia Mono",Consolas,monospace;backgro
 .build-fond{position:relative;transition:translate .6s var(--out)}
 .build-loupe{position:absolute;left:var(--zx,0%);top:var(--zy,0%);width:var(--zw,100%);height:var(--zh,100%);border-radius:var(--r-app);box-shadow:0 0 0 100vmax rgb(7 9 18/.72),inset 0 0 0 1.5px var(--accent);opacity:0;transition:left .5s var(--out),top .5s var(--out),width .5s var(--out),height .5s var(--out),opacity var(--d-2)}
 .build[data-zone] .build-loupe{opacity:1}
-.build[data-zone=variantes]{--zx:1.2%;--zy:3%;--zw:97.6%;--zh:20.5%}
-.build[data-zone=objets]{--zx:1.2%;--zy:24%;--zw:52%;--zh:25%}
-.build[data-zone=runes]{--zx:1.2%;--zy:51%;--zw:28.5%;--zh:28.5%}
-.build[data-zone=sorts]{--zx:33%;--zy:51%;--zw:12.5%;--zh:28.5%}
-.build[data-zone=competences]{--zx:50.4%;--zy:51%;--zw:19%;--zh:28.5%}
+.build[data-zone=variantes]{--zx:17.6%;--zy:3%;--zw:44.9%;--zh:47.5%}
+.build[data-zone=objets]{--zx:.8%;--zy:3%;--zw:98.4%;--zh:47.5%}
+.build[data-zone=runes]{--zx:.8%;--zy:52%;--zw:28.4%;--zh:28.5%}
+.build[data-zone=sorts]{--zx:33%;--zy:52%;--zw:12.5%;--zh:28.5%}
+.build[data-zone=competences]{--zx:50.4%;--zy:52%;--zw:19%;--zh:28.5%}
 .build-zones{grid-column:1/-1;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:var(--s-5)}
 .build-zones button{position:relative;display:flex;flex-direction:column;width:100%;height:100%;padding:1rem 0 .5rem;border:0;background:none;text-align:left;cursor:pointer;color:var(--text-2);font-size:var(--t-sm);line-height:1.45}
 .build-zones button::before,.build-zones button::after{content:"";position:absolute;left:0;top:0;width:100%;height:2px;background:var(--line-2)}
@@ -437,7 +439,8 @@ code{font:500 .875em/1.5 ui-monospace,"Cascadia Mono",Consolas,monospace;backgro
 .tete{grid-template-columns:minmax(0,1fr)}
 .tete .chrono{order:-1;font-size:3.5rem}
 .draft{gap:var(--s-5) var(--s-3)}
-.build-fond{width:228%;translate:calc(var(--mx,0)*-100%) 0}
+.build-fond{width:220%;translate:calc(var(--mx,0)*-100%) 0}
+.build[data-zone=variantes]{--mx:.172}
 .build[data-zone=sorts]{--mx:.24}
 .build[data-zone=competences]{--mx:.36}
 .build-zones{grid-template-columns:minmax(0,1fr);gap:0}
