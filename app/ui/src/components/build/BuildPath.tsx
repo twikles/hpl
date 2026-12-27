@@ -69,15 +69,23 @@ function Suites({ suites, next, foeId, everyRank, duelWide, catalog, picked, onP
   const slots = next[0]!.map((r) => r.slot).filter((_, k) => next.some((ranks) => ranks[k]!.items.length > 0));
   return (
     <ul className="suites" data-ranks={slots.length} aria-label={t("draft.builds")}>
-      {suites.map(({ core, games, winRate, share, duel }, i) => (
-        <li key={core.join()}>
+      {suites.map(({ core, games, winRate, share, duel }, i) => {
+        const pick = onPick && suites.length > 1 ? () => onPick(i) : undefined;
+        const on = i === picked;
+        return (
+        // Toute la ligne choisit ; au clavier, c'est le bouton radio (son clic remonte ici).
+        <li key={core.join()} className={pick ? (on ? "pickable on" : "pickable") : undefined} onClick={pick}>
           <span className="suite-items">
-            <Core ids={core} catalog={catalog} />
-            {onPick && suites.length > 1 && (
-              <button type="button" className="suite-pick" aria-pressed={i === picked} onClick={() => onPick(i)}>
-                {t(i === picked ? "path.picked" : "path.pick")}
+            {pick && (
+              <button type="button" className="suite-pick" aria-pressed={on} aria-label={`${t("path.build", { n: i + 1 })} : ${t(on ? "path.picked" : "path.pick")}`}>
+                <span className="suite-dot" aria-hidden="true" />
+                <span aria-hidden="true">
+                  {t("path.build", { n: i + 1 })}
+                  {on && <small>✓ {t("path.picked")}</small>}
+                </span>
               </button>
             )}
+            <Core ids={core} catalog={catalog} />
           </span>
           {games > 0 && (
             <span className="suite-rate" {...tip([t("path.share", { share: share > 0 && share < 0.005 ? "< 1 %" : pct0(share) }), !toned(games) && t("uxmeta.indicative"), (everyRank || (duel && duelWide)) && t("path.allRanks")].filter(Boolean).join(" · "))}>
@@ -114,7 +122,8 @@ function Suites({ suites, next, foeId, everyRank, duelWide, catalog, picked, onP
               </span>
             ))}
         </li>
-      ))}
+        );
+      })}
     </ul>
   );
 }

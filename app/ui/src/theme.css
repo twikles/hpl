@@ -2210,6 +2210,20 @@ button.pg-name:hover { text-decoration: underline; }
 .app .page.tierlist .tl-table:not(.duo) thead .tl-sort { position: relative; }
 .app .page.tierlist .tl-table:not(.duo) thead .sort-mark { position: absolute; top: 50%; left: 100%; margin-left: 3px; transform: translateY(-50%); }
 
-/* Choix de la suite d'objets montrée par l'overlay. */
-.suite-pick { min-height: 24px; margin-left: 8px; padding: 0 8px; border: 1px solid var(--line2); border-radius: 6px; background: transparent; color: var(--text2); font-size: 11px; font-weight: 700; }
-.suite-pick[aria-pressed="true"] { border-color: var(--acc); background: var(--acc-12); color: var(--acc); }
+/* Choix de la suite d'objets montrée par l'overlay : la ligne entière est cliquable. */
+.suites li.pickable { position: relative; padding: 6px 8px; border: 1px solid var(--line2); border-radius: 10px; cursor: pointer; }
+.suites li.pickable:hover { border-color: var(--field-line); }
+.suites li.pickable.on { border-color: var(--acc); background: var(--acc-12); }
+.suite-pick { display: flex; flex: none; align-items: center; gap: 8px; width: 74px; min-height: 32px; margin-right: 4px; padding: 0; border: 0; background: transparent; color: var(--text); font-size: 13px; font-weight: 700; text-align: left; }
+.suite-pick small { position: absolute; top: -8px; left: 8px; padding: 0 5px; border-radius: 4px; background: var(--panel); color: var(--acc); font-size: 11px; line-height: 14px; white-space: nowrap; }
+.suite-pick { gap: 6px; }
+.suite-dot { flex: none; width: 16px; height: 16px; border: 2px solid var(--field-line); border-radius: 50%; }
+.suite-pick[aria-pressed="true"] .suite-dot { border: 5px solid var(--acc); }
+/* La colonne des boutons ne doit pousser aucun rang hors du panneau. */
+.bpath .suites li.pickable .suite-rate { margin-left: 8px; gap: 6px; }
+.bpath .suites li.pickable .suite-next { margin-left: 12px; gap: 8px; }
+@container build (max-width: 660px) {
+  .bpath .suites li.pickable .suite-next { margin-left: 6px; }
+  .suites li.pickable .suite-pick { width: 18px; }
+  .suites li.pickable .suite-pick > span:last-child { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+}
