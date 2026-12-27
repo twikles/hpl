@@ -1,5 +1,6 @@
 import { tip } from "../../ui/Tips";
-import { useId, useState } from "react";
+import { useId, useLayoutEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { count, initials, nameOr } from "../../format";
 import type { Ability } from "../../generated/Ability";
 import type { Catalog } from "../../generated/Catalog";
@@ -9,6 +10,9 @@ import Arrow from "../build/Arrow";
 import GameIcon from "../GameIcon";
 import Pic from "../Pic";
 
+const GAP = 8;
+const EDGE = 4;
+
 /** Objet avec sa bulle (nom, prix, `note`, description) au survol et au clavier. */
 export function ItemIcon({ id, catalog, note }: { id: number; catalog: Catalog | null; note?: string }) {
   const [open, setOpen] = useState(false);
@@ -17,19 +21,35 @@ export function ItemIcon({ id, catalog, note }: { id: number; catalog: Catalog |
   const gold = catalog?.itemGold?.[id];
   const text = catalog?.itemTexts?.[id];
   const parts = (catalog?.itemFrom?.[id] ?? []).map((part) => nameOr(catalog?.itemNames, part));
+  const anchor = useRef<HTMLSpanElement>(null);
+  const bubble = useRef<HTMLSpanElement>(null);
+  // La bulle vit hors des panneaux (qui la couperaient) : placée au-dessus de l'objet, dessous faute de place.
+  useLayoutEffect(() => {
+    const box = bubble.current;
+    if (!open || !box || !anchor.current) return;
+    const at = anchor.current.getBoundingClientRect();
+    const { width, height } = box.getBoundingClientRect();
+    const above = at.top - GAP - height;
+    box.style.top = `${above >= EDGE ? above : at.bottom + GAP}px`;
+    box.style.left = `${Math.max(EDGE, Math.min(at.left, window.innerWidth - width - EDGE))}px`;
+    const close = () => setOpen(false);
+    window.addEventListener("scroll", close, true);
+    return () => window.removeEventListener("scroll", close, true);
+  }, [open]);
   return (
-    <span className="cp-item" onMouseEnter={() => setOpen(true)} onMouseLeave={() => setOpen(false)}>
+    <span ref={anchor} className="cp-item" onMouseEnter={() => setOpen(true)} onMouseLeave={() => setOpen(false)}>
       <button type="button" aria-label={name} aria-describedby={open ? tip : undefined} onFocus={() => setOpen(true)} onBlur={() => setOpen(false)}>
         <GameIcon src={catalog?.itemIcons?.[id]} fallback={initials(name)} />
       </button>
-      {open && (
-        <span className="cp-tip" role="tooltip" id={tip}>
+      {open && createPortal(
+        <span ref={bubble} className="cp-tip" role="tooltip" id={tip}>
           <strong>{name}</strong>
           {gold !== undefined && <span className="cp-gold">{t("champpage.gold", { n: count(gold) })}</span>}
           {note && <span>{note}</span>}
           {text && <span className="cp-tip-text">{text}</span>}
           {parts.length > 0 && <span className="cp-tip-text">{t("champpage.recipe", { parts: parts.join(" + ") })}</span>}
-        </span>
+        </span>,
+        document.body,
       )}
     </span>
   );

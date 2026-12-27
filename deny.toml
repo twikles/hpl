@@ -8,6 +8,9 @@ targets = ["x86_64-pc-windows-msvc", "x86_64-unknown-linux-gnu"]
 # Un paquet indirect abandonné n'est pas une faille : seuls les nôtres comptent.
 unmaintained = "workspace"
 yanked = "deny"
+# zbus 5 ne vient que des plugins Tauri (D-Bus, donc Linux) : l'application ne sort que pour Windows.
+# À retirer dès que ces plugins passent à zbus >= 6.9.
+ignore = ["RUSTSEC-2026-0724"]
 
 [sources]
 unknown-registry = "deny"

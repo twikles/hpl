@@ -1343,6 +1343,7 @@ export const en: Record<keyof typeof fr, string> = {
   "news.1181.counter": "French: “Contre” is now “Counter”",
   "news.2000.title": "HPL is now 2.0",
   "news.2020.rows": "Overlay: click a build row",
+  "news.2040.tip": "Item tooltip fully shown",
   "news.2030.clean": "Builds: cleaner rows",
   "news.2010.items": "Overlay: pick your items",
   "news.1180.role": "Home: your season in every role",
