@@ -70,7 +70,7 @@ cd app/ui && npm ci && npx vite
 
 Ouvrir `demo.html` avec les paramètres décrits en tête de `app/ui/src/demo.tsx`, par exemple
 `demo.html?scenario=idle&tab=settings`. La langue se règle avec la clé `hpl.lang` (`fr` ou `en`)
-du stockage local. Capturer à deux fois la taille, puis enregistrer en AVIF aux largeurs citées
+du stockage local. Capturer à trois fois la taille, puis enregistrer en AVIF aux largeurs citées
 dans `srcset`, avec un WebP de secours.
 
 **Netteté.** Ne jamais afficher une capture plus large que la moitié de sa largeur réelle (un
