@@ -257,9 +257,8 @@ code{font:500 .875em/1.5 ui-monospace,"Cascadia Mono",Consolas,monospace;backgro
 .histo,.profil{display:grid;gap:var(--s-6) clamp(2rem,5vw,4.5rem);align-items:center;margin-top:var(--bloc)}
 .histo{grid-template-columns:minmax(0,4fr) minmax(0,8fr)}
 .profil{grid-template-columns:minmax(0,7fr) minmax(0,5fr)}
-.collection{margin-top:var(--bloc)}
-.collection-mur{display:block;margin-top:var(--s-6);overflow:hidden}
-.collection-mur img{width:100%}
+.collection{display:grid;grid-template-columns:minmax(0,4fr) minmax(0,8fr);gap:var(--s-6) clamp(2rem,5vw,4.5rem);align-items:center;margin-top:var(--bloc)}
+.collection-mur{grid-column:1/-1}
 
 /* Statistiques : un seul grand écran, cinq onglets. Sans script, les cinq se suivent. */
 .atlas{margin-top:var(--s-7)}
@@ -406,9 +405,9 @@ code{font:500 .875em/1.5 ui-monospace,"Cascadia Mono",Consolas,monospace;backgro
 .draft{grid-template-columns:repeat(2,minmax(0,1fr))}
 .draft-coeur{grid-column:1/-1;grid-row:1}
 .draft-equipe img{aspect-ratio:288/504;object-fit:cover;object-position:top}
-.build,.import-in,.histo,.profil,.refus,.fin-in{grid-template-columns:minmax(0,1fr)}
+.build,.import-in,.histo,.profil,.collection,.refus,.fin-in{grid-template-columns:minmax(0,1fr)}
 .build-zones{grid-template-columns:repeat(3,minmax(0,1fr))}
-.histo,.profil{gap:var(--s-5)}
+.histo,.profil,.collection{gap:var(--s-5)}
 .profil .texte{order:-1}
 .refus .vue{grid-column:1}
 .bilan-mots,.planche-mots{grid-template-columns:minmax(0,1fr)}
@@ -446,7 +445,6 @@ code{font:500 .875em/1.5 ui-monospace,"Cascadia Mono",Consolas,monospace;backgro
 .build-zones{grid-template-columns:minmax(0,1fr);gap:0}
 .build-zones button{padding:.875rem 0}
 .import-in{padding-block:3.5rem 4rem}
-.collection-mur img{width:210%;max-width:none}
 .onglets{margin-inline:calc(-1*var(--gut));padding-inline:var(--gut);scroll-padding-inline:var(--gut);gap:var(--s-5);margin-bottom:var(--s-5)}
 .options{grid-template-columns:minmax(0,1fr);gap:var(--s-7)}
 .option-vue{margin-inline:calc(-1*var(--gut));padding:var(--s-5) var(--gut)}
@@ -484,8 +482,8 @@ code{font:500 .875em/1.5 ui-monospace,"Cascadia Mono",Consolas,monospace;backgro
 /* ---- Entrées : l'équipe vient de la gauche, l'adversaire de la droite, comme dans l'application. ---- */
 .entre,.entre>*{transition:opacity var(--d-3) var(--out),translate var(--d-3) var(--out)}
 .entre:not(.vu){opacity:0;translate:0 2rem}
-.draft.entre:not(.vu),.histo.entre:not(.vu),.profil.entre:not(.vu),.import-in.entre:not(.vu){opacity:1;translate:none}
-.draft.entre:not(.vu)>*,.histo.entre:not(.vu)>*,.profil.entre:not(.vu)>*,.import-in.entre:not(.vu)>*{opacity:0;translate:0 1.5rem}
+.draft.entre:not(.vu),.histo.entre:not(.vu),.profil.entre:not(.vu),.import-in.entre:not(.vu),.collection.entre:not(.vu){opacity:1;translate:none}
+.draft.entre:not(.vu)>*,.histo.entre:not(.vu)>*,.profil.entre:not(.vu)>*,.import-in.entre:not(.vu)>*,.collection.entre:not(.vu)>*{opacity:0;translate:0 1.5rem}
 .draft.entre:not(.vu)>:first-child,.profil.entre:not(.vu)>:first-child{translate:-3rem 0}
 .draft.entre:not(.vu)>:last-child,.histo.entre:not(.vu)>:last-child,.import-in.entre:not(.vu)>:last-child{translate:3rem 0}
 .entre>:nth-child(2){transition-delay:.08s}
@@ -493,13 +491,6 @@ code{font:500 .875em/1.5 ui-monospace,"Cascadia Mono",Consolas,monospace;backgro
 .trajet.entre:not(.vu) li::before{transform:scaleX(0)}
 .trajet.entre li:nth-child(2)::before{transition-delay:.95s}
 
-/* Le mur de skins défile légèrement avec la page. */
-@media (prefers-reduced-motion:no-preference){
-@supports (animation-timeline:view()){
-.collection-mur img{width:112%;max-width:none;animation:mur linear both;animation-timeline:view()}
-@keyframes mur{from{transform:translateX(0)}to{transform:translateX(-10.7%)}}
-}
-}
 @media (prefers-reduced-motion:reduce){
 html{scroll-behavior:auto}
 *,::before,::after{transition:none!important;animation:none!important}

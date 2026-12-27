@@ -70,5 +70,11 @@ cd app/ui && npm ci && npx vite
 
 Ouvrir `demo.html` avec les paramètres décrits en tête de `app/ui/src/demo.tsx`, par exemple
 `demo.html?scenario=idle&tab=settings`. La langue se règle avec la clé `hpl.lang` (`fr` ou `en`)
-du stockage local. Capturer à deux fois la taille, puis enregistrer en AVIF aux largeurs citées
+du stockage local. Capturer à trois fois la taille, puis enregistrer en AVIF aux largeurs citées
 dans `srcset`, avec un WebP de secours.
+
+**Netteté.** Ne jamais afficher une capture plus large que la moitié de sa largeur réelle (un
+tiers sur téléphone) : au-delà, elle est agrandie et devient floue. La démonstration charge les
+illustrations depuis Data Dragon ; attendre qu'elles soient toutes affichées avant de capturer.
+Les cartes de skins viennent d'images de 308 px de large : les garder sous 150 px à l'écran. Pour
+montrer un skin en grand, capturer la visionneuse, qui utilise l'illustration en 1215 px.
