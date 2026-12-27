@@ -2,7 +2,7 @@
 
 /* Sens du tri : place réservée ; visible au survol et au focus, fixe sur la colonne triée. */
 .sort-mark { display: inline-flex; margin-left: 3px; vertical-align: -2px; opacity: 0; transition: opacity var(--d-fast) ease-out; }
-:is(.tl-sort, .mode-sort):hover .sort-mark, :is(.tl-sort, .mode-sort):focus-visible .sort-mark { opacity: 0.6; }
+.tl-sort:hover .sort-mark, .tl-sort:focus-visible .sort-mark { opacity: 0.6; }
 th[aria-sort="ascending"] .sort-mark.sort-mark, th[aria-sort="descending"] .sort-mark.sort-mark { opacity: 1; }
 
 /* Ligne entière cliquable. */

@@ -235,9 +235,9 @@ describe("Sélection : builds, sorts et objets", () => {
     return s;
   };
   const rows = async () => within(await screen.findByRole("list", { name: "Builds" })).getAllByRole("listitem");
-  const first = (row: HTMLElement) => within(row).getAllByRole("button")[0];
+  const first = (row: HTMLElement) => within(row).getAllByRole("button").filter((b) => !b.classList.contains("suite-pick"))[0];
 
-  it("trois suites visibles, celle qui s'importe d'abord, sans rien à choisir ni doublon", async () => {
+  it("trois suites visibles, celle qui s'importe d'abord, la première choisie, sans doublon", async () => {
     renderDraft(inDraft({ stats: suites() }));
     const list = await rows();
     expect(list).toHaveLength(3);
@@ -248,7 +248,7 @@ describe("Sélection : builds, sorts et objets", () => {
     expect(list[0]!.querySelector(".suite-rate")!.textContent!.match(/%/g)).toHaveLength(1);
     expect(list[0]!.querySelector(".suite-rate")).toHaveAttribute("data-tip", expect.stringMatching(/42\s% joué/));
     expect(first(list[1]!)).toHaveAccessibleName("Coiffe de Rabadon");
-    expect(document.querySelector(".bp [aria-pressed]")).toBeNull();
+    expect(within(list[0]!).getByRole("button", { name: "Build 1 : Dans l'overlay" })).toHaveAttribute("aria-pressed", "true");
     expect(screen.queryByText(/Contre /)).toBeNull();
     // Sous 50 parties, le taux est discret et dit indicatif.
     expect(list[2]!.querySelector("b")).toHaveClass("thin");
@@ -400,4 +400,24 @@ describe("Sélection : mise en page du repère", () => {
     act(() => bridge.emit(sampleState({ lcu: "connected", phase: "idle", selection: null, stats: null })));
     expect(nav.queryByRole("button", { name: "Sélection" })).toBeNull();
   });
+});
+
+it("choisir une suite d'objets la signale au cœur sans toucher aux runes ni importer", async () => {
+  const stats = sampleStats();
+  stats.coreVariants = [
+    { value: stats.coreItems.value, games: 400, winRate: 0.56 },
+    { value: [3089, 3157, 4645], games: 200, winRate: 0.5 },
+  ];
+  const bridge = fakeBridge(sampleState({ stats }));
+  render(
+    <BridgeContext.Provider value={bridge}>
+      <App />
+    </BridgeContext.Provider>,
+  );
+  const picks = await screen.findAllByRole("button", { name: /(Choisir|Dans l'overlay)$/ });
+  // Un clic n'importe où sur la ligne suffit.
+  await userEvent.click(picks[1]!.closest("li")!);
+  expect(bridge.chooseBuild).toHaveBeenCalledTimes(1);
+  expect(bridge.chooseBuild).toHaveBeenCalledWith(0, 2);
+  expect(bridge.importNow).not.toHaveBeenCalled();
 });
