@@ -231,11 +231,11 @@ code{font:500 .875em/1.5 ui-monospace,"Cascadia Mono",Consolas,monospace;backgro
 .build-fond{position:relative;transition:translate .6s var(--out)}
 .build-loupe{position:absolute;left:var(--zx,0%);top:var(--zy,0%);width:var(--zw,100%);height:var(--zh,100%);border-radius:var(--r-app);box-shadow:0 0 0 100vmax rgb(7 9 18/.72),inset 0 0 0 1.5px var(--accent);opacity:0;transition:left .5s var(--out),top .5s var(--out),width .5s var(--out),height .5s var(--out),opacity var(--d-2)}
 .build[data-zone] .build-loupe{opacity:1}
-.build[data-zone=variantes]{--zx:17.6%;--zy:3%;--zw:44.9%;--zh:47.5%}
-.build[data-zone=objets]{--zx:.8%;--zy:3%;--zw:98.4%;--zh:47.5%}
-.build[data-zone=runes]{--zx:.8%;--zy:52%;--zw:28.4%;--zh:28.5%}
-.build[data-zone=sorts]{--zx:33%;--zy:52%;--zw:12.5%;--zh:28.5%}
-.build[data-zone=competences]{--zx:50.4%;--zy:52%;--zw:19%;--zh:28.5%}
+.build[data-zone=variantes]{--zx:18.6%;--zy:2.8%;--zw:70.2%;--zh:54%}
+.build[data-zone=objets]{--zx:.8%;--zy:2.8%;--zw:98.4%;--zh:54%}
+.build[data-zone=runes]{--zx:.8%;--zy:58.4%;--zw:27.8%;--zh:24.6%}
+.build[data-zone=sorts]{--zx:33.2%;--zy:58.4%;--zw:12.6%;--zh:24.6%}
+.build[data-zone=competences]{--zx:50.8%;--zy:58.4%;--zw:18%;--zh:24.6%}
 .build-zones{grid-column:1/-1;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:var(--s-5)}
 .build-zones button{position:relative;display:flex;flex-direction:column;width:100%;height:100%;padding:1rem 0 .5rem;border:0;background:none;text-align:left;cursor:pointer;color:var(--text-2);font-size:var(--t-sm);line-height:1.45}
 .build-zones button::before,.build-zones button::after{content:"";position:absolute;left:0;top:0;width:100%;height:2px;background:var(--line-2)}
@@ -405,7 +405,7 @@ code{font:500 .875em/1.5 ui-monospace,"Cascadia Mono",Consolas,monospace;backgro
 
 .draft{grid-template-columns:repeat(2,minmax(0,1fr))}
 .draft-coeur{grid-column:1/-1;grid-row:1}
-.draft-equipe img{aspect-ratio:288/424;object-fit:cover;object-position:top}
+.draft-equipe img{aspect-ratio:288/504;object-fit:cover;object-position:top}
 .build,.import-in,.histo,.profil,.refus,.fin-in{grid-template-columns:minmax(0,1fr)}
 .build-zones{grid-template-columns:repeat(3,minmax(0,1fr))}
 .histo,.profil{gap:var(--s-5)}
@@ -439,8 +439,8 @@ code{font:500 .875em/1.5 ui-monospace,"Cascadia Mono",Consolas,monospace;backgro
 .tete{grid-template-columns:minmax(0,1fr)}
 .tete .chrono{order:-1;font-size:3.5rem}
 .draft{gap:var(--s-5) var(--s-3)}
-.build-fond{width:220%;translate:calc(var(--mx,0)*-100%) 0}
-.build[data-zone=variantes]{--mx:.172}
+.build-fond{width:208%;translate:calc(var(--mx,0)*-100%) 0}
+.build[data-zone=variantes]{--mx:.182;--zw:47.4%}
 .build[data-zone=sorts]{--mx:.24}
 .build[data-zone=competences]{--mx:.36}
 .build-zones{grid-template-columns:minmax(0,1fr);gap:0}
