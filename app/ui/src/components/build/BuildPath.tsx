@@ -79,10 +79,6 @@ function Suites({ suites, next, foeId, everyRank, duelWide, catalog, picked, onP
             {pick && (
               <button type="button" className="suite-pick" aria-pressed={on} aria-label={`${t("path.build", { n: i + 1 })} : ${t(on ? "path.picked" : "path.pick")}`}>
                 <span className="suite-dot" aria-hidden="true" />
-                <span aria-hidden="true">
-                  {t("path.build", { n: i + 1 })}
-                  {on && <small>✓ {t("path.picked")}</small>}
-                </span>
               </button>
             )}
             <Core ids={core} catalog={catalog} />
@@ -115,7 +111,7 @@ function Suites({ suites, next, foeId, everyRank, duelWide, catalog, picked, onP
               <span key={rank.slot} className="suite-next" role="group" aria-label={t(RANKS[rank.slot])} style={{ gridColumn: 4 + k }}>
                 {i === 0 && (
                   <span className="suite-head" aria-hidden="true">
-                    {t(RANKS[rank.slot])} <small>{t("path.wins")}</small>
+                    {t(RANKS[rank.slot])}
                   </span>
                 )}
                 <Options rank={rank} catalog={catalog} />
