@@ -1405,6 +1405,7 @@ export const fr = {
   "news.1181.counter": "« Contre » devient « Counter »",
   "news.2000.title": "HPL passe en 2.0",
   "news.2020.rows": "Overlay : clique sur une ligne",
+  "news.2030.clean": "Builds : plus épurés",
   "news.2010.items": "Overlay : choisis tes objets",
   "news.1180.role": "Accueil : ta saison à chaque rôle",
   "news.1180.lane": "En partie : ton vrai rôle",
