@@ -1678,7 +1678,7 @@ button:active:not(:disabled) { scale: 0.98; }
 circle[pathLength="100"] { animation: arc 400ms var(--ease) backwards; }
 .seg-group, .head-tabs, .gd-tabs, .st-segment { position: relative; }
 /* Après l'ouverture d'un écran, les lignes qui arrivent ne bougent plus (tri, filtre, rafraîchissement). */
-.body[data-settled] :is(.rune, .core li, .card, .rank-card, .top-champs li, .match, .field, .cell.on, .mini-fill, .bar > div) { animation: none; }
+.body[data-settled] :is(.rune, .core li, .card, .rank-card, .match, .field, .cell.on, .bar > div) { animation: none; }
 .slow-note { position: fixed; bottom: 16px; left: 50%; z-index: 60; display: flex; align-items: center; gap: 10px; padding: 6px 12px; border: 1px solid var(--line2); border-radius: var(--r-m); background: var(--panel); translate: -50% 0; font-size: 12px; }
 
 /* Sélection : entrée de l'écran, champion verrouillé, à toi de jouer. */
@@ -1867,7 +1867,6 @@ button.pch-name:hover { color: var(--acc); }
 .fr-body section + section { margin-top: 12px; }
 .fr-body .st-row { padding-inline: 0; }
 .fr-body .st-control form { display: flex; gap: 6px; }
-.fr-notes { margin: 0; padding-left: 18px; color: var(--text2); font-size: 13px; line-height: 1.6; }
 .fr-foot { display: flex; justify-content: flex-end; gap: 8px; }
 .fr-foot .fr-skip { margin-right: auto; }
 .fr-body .st-below { align-items: stretch; }
@@ -2135,7 +2134,7 @@ button.pg-name:hover { text-decoration: underline; }
 
 /* ---- Défauts visibles ---- */
 /* Poste choisi sur un fond seulement teinté : l'icône reste claire. */
-:is(.cp-roles, .sx-roles) [aria-pressed="true"] img.role-pos { filter: grayscale(1) brightness(1.5); }
+.cp-roles [aria-pressed="true"] img.role-pos { filter: grayscale(1) brightness(1.5); }
 /* Note en cours d'écriture : la carte la laisse dépasser au lieu de couper ses boutons. */
 /* La coque retire la marge des palettes ; le choix du champion a un titre et un bouton à tenir. */
 .palette.mu-picker { padding: 12px; }

@@ -68,7 +68,7 @@ function body(selector: string): string {
 
 describe("défauts visibles", () => {
   it("l'icône du poste choisi reste claire sur un fond seulement teinté", () => {
-    expect(body(':is(.cp-roles, .sx-roles) [aria-pressed="true"] img.role-pos')).toContain("brightness(1.5)");
+    expect(body('.cp-roles [aria-pressed="true"] img.role-pos')).toContain("brightness(1.5)");
   });
 
   it("le choix du champion garde une marge", () => {
