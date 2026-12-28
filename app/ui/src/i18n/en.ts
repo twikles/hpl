@@ -228,6 +228,8 @@ export const en: Record<keyof typeof fr, string> = {
   "draft.theirs": "Enemy team",
   "draft.empty": "Not picked yet",
   "draft.hovering": "hovering",
+  "draft.firstTime": "First time",
+  "draft.rare": "Rarely played",
   "draft.builds": "Builds",
   "draft.buildRow": "{title}: {items}. {winRate} win rate over {games} games",
   "draft.swap": "Swap D and F",

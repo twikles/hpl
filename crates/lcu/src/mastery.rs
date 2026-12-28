@@ -5,7 +5,7 @@
 //! github.com/dysolix/hasagi-types
 //! (`GET /lol-champion-mastery/v1/local-player/champion-mastery`).
 
-use hpl_shared::ChampionMastery;
+use hpl_shared::{ChampionMastery, Familiarity};
 use serde_json::Value;
 
 use crate::client::LcuClient;
@@ -30,6 +30,37 @@ pub fn parse_mastery(body: &Value) -> Vec<ChampionMastery> {
         .collect()
 }
 
+/// Under this, the champion was hardly played (a game is worth about 1000).
+const RARE_POINTS: u64 = 5_000;
+
+/// `None` for an empty list: nothing was read, which says nothing of the player.
+pub fn familiarity(list: &[ChampionMastery], champion_id: u32) -> Option<Familiarity> {
+    if list.is_empty() || champion_id == 0 {
+        return None;
+    }
+    let points = list
+        .iter()
+        .find(|m| m.champion_id == champion_id)
+        .map_or(0, |m| m.points);
+    match points {
+        0 => Some(Familiarity::FirstTime),
+        p if p < RARE_POINTS => Some(Familiarity::Rare),
+        _ => None,
+    }
+}
+
+/// Another player's mastery, by the puuid champ select gives.
+pub async fn mastery_of(client: &LcuClient, puuid: &str) -> Vec<ChampionMastery> {
+    let path = format!("/lol-champion-mastery/v1/{puuid}/champion-mastery");
+    match client.get::<Value>(&path).await {
+        Ok(body) => parse_mastery(&body),
+        Err(e) => {
+            tracing::warn!("champion mastery of an ally: {e}");
+            Vec::new()
+        }
+    }
+}
+
 /// Empty when the client does not answer or does not know this endpoint.
 pub async fn champion_mastery(client: &LcuClient) -> Vec<ChampionMastery> {
     match client.get::<Value>(PATH).await {
@@ -46,6 +77,24 @@ mod tests {
     use serde_json::json;
 
     use super::*;
+
+    #[test]
+    fn familiarity_needs_a_read_list() {
+        let played = |points| {
+            [ChampionMastery {
+                champion_id: 22,
+                level: 1,
+                points,
+            }]
+        };
+        assert_eq!(familiarity(&[], 22), None);
+        assert_eq!(
+            familiarity(&played(9_000), 99),
+            Some(Familiarity::FirstTime)
+        );
+        assert_eq!(familiarity(&played(4_999), 22), Some(Familiarity::Rare));
+        assert_eq!(familiarity(&played(5_000), 22), None);
+    }
 
     #[test]
     fn mastery_entries_are_read_and_unexpected_ones_skipped() {

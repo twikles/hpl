@@ -218,6 +218,7 @@ pub fn derive_draft(session: &Value) -> Draft {
                     me: cell.is_some() && cell == me,
                     hovering: champion_id != 0
                         && (locked == 0 || cell.is_some_and(|c| pending.contains(&c))),
+                    familiarity: None,
                 }
             })
             .collect()
@@ -299,10 +300,57 @@ pub fn derive_selection(session: &Value) -> Option<Selection> {
     })
 }
 
+/// Ranked Solo/Duo: Riot forbids showing anything about allies there.
+const SOLO_DUO: u32 = 420;
+
+/// Whose mastery may be read, as (index in `myTeam`, puuid; `None` = me).
+/// Allies only when the queue is known and not Solo/Duo, and never a player the
+/// client hides.
+pub fn readable_seats(session: &Value, queue_id: Option<u32>) -> Vec<(usize, Option<String>)> {
+    let me = session.get("localPlayerCellId").and_then(Value::as_i64);
+    let allies = queue_id.is_some_and(|q| q != SOLO_DUO);
+    session
+        .get("myTeam")
+        .and_then(Value::as_array)
+        .into_iter()
+        .flatten()
+        .enumerate()
+        .filter_map(|(i, p)| {
+            if me.is_some() && p.get("cellId").and_then(Value::as_i64) == me {
+                return Some((i, None));
+            }
+            let hidden = p.get("nameVisibilityType").and_then(Value::as_str) == Some("HIDDEN");
+            // It goes into a request path.
+            let puuid = p.get("puuid").and_then(Value::as_str).filter(|id| {
+                !id.is_empty() && id.chars().all(|c| c.is_ascii_alphanumeric() || c == '-')
+            })?;
+            (allies && !hidden).then(|| (i, Some(puuid.to_string())))
+        })
+        .collect()
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
     use serde_json::json;
+
+    #[test]
+    fn allies_are_read_only_outside_solo_duo_and_never_when_hidden() {
+        let session = json!({"localPlayerCellId": 1, "myTeam": [
+            {"cellId": 0, "puuid": "ami-1"},
+            {"cellId": 1, "puuid": "moi"},
+            {"cellId": 2, "puuid": "cache", "nameVisibilityType": "HIDDEN"},
+            {"cellId": 3, "puuid": "../x"},
+            {"cellId": 4, "puuid": ""}
+        ]});
+        let me = [(1, None)];
+        assert_eq!(readable_seats(&session, Some(420)), me);
+        assert_eq!(readable_seats(&session, None), me);
+        assert_eq!(
+            readable_seats(&session, Some(440)),
+            [(0, Some("ami-1".to_string())), (1, None)]
+        );
+    }
 
     fn session(champ: u32, intent: u32, pos: &str, completed: bool) -> Value {
         json!({

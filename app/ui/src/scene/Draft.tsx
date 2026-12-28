@@ -69,6 +69,7 @@ function Seat({ pick: p, index, turn, catalog, entries, versus }: { pick: DraftP
               <RoleIcon role={p.role} /> {ROLE_LABEL[p.role]}
             </>
           )}
+          {p.familiarity && <span className="dr-tag">{t(p.familiarity === "firstTime" ? "draft.firstTime" : "draft.rare")}</span>}
           {turn ? <em>{t("draft.yourTurn")}</em> : p.hovering && <em>{t("draft.hovering")}</em>}
         </small>
       </span>

@@ -6,6 +6,15 @@ use ts_rs::TS;
 
 use crate::Role;
 
+/// Ce qu'un joueur connaît du champion qu'il prend (sa maîtrise).
+#[derive(Serialize, Deserialize, Clone, Copy, Debug, PartialEq, Eq, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export, export_to = "../../../app/ui/src/generated/")]
+pub enum Familiarity {
+    FirstTime,
+    Rare,
+}
+
 /// Un emplacement d'équipe.
 #[derive(Serialize, Deserialize, Clone, Copy, Debug, Default, PartialEq, Eq, TS)]
 #[serde(rename_all = "camelCase")]
@@ -19,6 +28,10 @@ pub struct DraftPick {
     pub me: bool,
     /// Champion seulement survolé, pas encore choisi.
     pub hovering: bool,
+    /// Moi dans toutes les files, mes alliés hors classé solo/duo (règle Riot).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub familiarity: Option<Familiarity>,
 }
 
 #[derive(Serialize, Deserialize, Clone, Debug, Default, PartialEq, Eq, TS)]

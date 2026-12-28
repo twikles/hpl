@@ -246,6 +246,8 @@ export const fr = {
   "draft.theirs": "Équipe adverse",
   "draft.empty": "Pas encore choisi",
   "draft.hovering": "survolé",
+  "draft.firstTime": "Première fois",
+  "draft.rare": "Peu joué",
   "draft.builds": "Builds",
   "draft.buildRow": "{title} : {items}. {winRate} de victoires sur {games} parties",
   "draft.swap": "Inverser D et F",
