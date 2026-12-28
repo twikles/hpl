@@ -3,17 +3,20 @@
 
 use crate::builds::BUILDS;
 use crate::champselect::{
-    assigned_champion, derive_draft, derive_selection, selected_skin, ASSIGNED_STABLE,
+    assigned_champion, derive_draft, derive_selection, readable_seats, selected_skin,
+    ASSIGNED_STABLE,
 };
 use crate::client::{LcuClient, LcuError};
 use crate::connection::LcuEvent;
+use crate::mastery::{champion_mastery, familiarity, mastery_of};
 use crate::static_data::StaticData;
 use crate::stats_cache::StatsCache;
 use crate::stats_client::{StatsError, StatsSource};
 use hpl_shared::{
-    AppState, BuildChoice, ChampionStats, ChosenLane, DraftSeat, FlashKey, GameflowPhase,
-    ImportParts, ImportResult, KnownLanes, LastImport, LcuState, OffRift, OffRiftMode, PartResult,
-    Rated, Region, Role, Selection, Settings, StatsErrorKind, Tier, TierRange,
+    AppState, BuildChoice, ChampionMastery, ChampionStats, ChosenLane, DraftSeat, FlashKey,
+    GameflowPhase, ImportParts, ImportResult, KnownLanes, LastImport, LcuState, OffRift,
+    OffRiftMode, PartResult, Rated, Region, Role, Selection, Settings, StatsErrorKind, Tier,
+    TierRange,
 };
 use serde_json::Value;
 use std::collections::HashMap;
@@ -289,6 +292,7 @@ where
     let (import_tx, import_rx) = mpsc::unbounded_channel();
     let (rank_tx, rank_rx) = mpsc::unbounded_channel();
     let (chroma_tx, chroma_rx) = mpsc::unbounded_channel();
+    let (mastery_tx, mastery_rx) = mpsc::unbounded_channel();
     let orch = Orchestrator {
         app: initial_state(bracket),
         own_tier: None,
@@ -299,6 +303,8 @@ where
         rank_tx,
         chromas: Chromas::Unread,
         chroma_tx,
+        masteries: HashMap::new(),
+        mastery_tx,
         client: None,
         manual_role: None,
         target: None,
@@ -328,7 +334,7 @@ where
         import_tx,
     };
     tokio::spawn(orch.run(
-        tx, events, commands, data, fetch_rx, versus_rx, import_rx, rank_rx, chroma_rx,
+        tx, events, commands, data, fetch_rx, versus_rx, import_rx, rank_rx, chroma_rx, mastery_rx,
     ));
     rx
 }
@@ -433,6 +439,10 @@ struct Orchestrator<S, I, R> {
     rank_tx: mpsc::UnboundedSender<Option<OwnRank>>,
     chromas: Chromas,
     chroma_tx: mpsc::UnboundedSender<Option<HashMap<u32, u32>>>,
+    /// Mastery of the champ select's players, by puuid (`None` = me); empty
+    /// while it is read, or when it could not be.
+    masteries: HashMap<Option<String>, Vec<ChampionMastery>>,
+    mastery_tx: mpsc::UnboundedSender<(Option<String>, Vec<ChampionMastery>)>,
     client: Option<LcuClient>,
     /// `SetRole` override, valid while the champion stays the same.
     manual_role: Option<(u32, Role)>,
@@ -505,6 +515,7 @@ where
         mut import_rx: mpsc::UnboundedReceiver<ImportResult>,
         mut rank_rx: mpsc::UnboundedReceiver<Option<OwnRank>>,
         mut chroma_rx: mpsc::UnboundedReceiver<Option<HashMap<u32, u32>>>,
+        mut mastery_rx: mpsc::UnboundedReceiver<(Option<String>, Vec<ChampionMastery>)>,
     ) {
         let mut commands_open = true;
         let mut data_open = true;
@@ -534,6 +545,13 @@ where
                 Some(result) = import_rx.recv() => self.on_imported(result),
                 _ = sleep_until(self.retry.as_ref().map(|r| r.0)) => self.retry_import(),
                 Some(read) = rank_rx.recv() => self.on_own_tier(read),
+                Some((player, list)) = mastery_rx.recv() => {
+                    // A late answer for a champ select already over is dropped.
+                    if let Some(kept) = self.masteries.get_mut(&player) {
+                        *kept = list;
+                        self.tag_allies();
+                    }
+                }
                 Some(read) = chroma_rx.recv() => {
                     self.chromas = read.map_or(Chromas::Failed, Chromas::Known);
                     let skin = self.my_skin();
@@ -635,6 +653,7 @@ where
                 }
                 self.app.phase = phase;
                 self.app.queue_id = queue_id;
+                self.tag_allies();
                 // The queue may arrive after the session.
                 if self.target.is_some() {
                     self.refresh_target();
@@ -674,7 +693,37 @@ where
         self.assigned = None;
         self.assigned_deadline = None;
         self.app.draft = None;
+        self.masteries.clear();
         self.app.opponent = None;
+    }
+
+    /// Puts "first time" / "rarely played" on the seats that may carry it, and
+    /// starts the reads still missing.
+    fn tag_allies(&mut self) {
+        let (Some(session), Some(draft)) = (&self.session, &mut self.app.draft) else {
+            return;
+        };
+        for pick in &mut draft.allies {
+            pick.familiarity = None;
+        }
+        for (seat, player) in readable_seats(session, self.app.queue_id) {
+            let Some(pick) = draft.allies.get_mut(seat) else {
+                continue;
+            };
+            if let Some(list) = self.masteries.get(&player) {
+                pick.familiarity = familiarity(list, pick.champion_id);
+            } else if let Some(client) = self.client.clone() {
+                self.masteries.insert(player.clone(), Vec::new());
+                let tx = self.mastery_tx.clone();
+                tokio::spawn(async move {
+                    let list = match &player {
+                        Some(puuid) => mastery_of(&client, puuid).await,
+                        None => champion_mastery(&client).await,
+                    };
+                    let _ = tx.send((player, list));
+                });
+            }
+        }
     }
 
     /// Derives the selection from the stored session. A champion assigned
@@ -698,6 +747,10 @@ where
             }
         }
         self.app.draft = Some(draft);
+        self.tag_allies();
+        let Some(session) = &self.session else {
+            return;
+        };
         match assigned_champion(session) {
             Some(champion) => {
                 if self.assigned.map(|(c, _)| c) != Some(champion) {

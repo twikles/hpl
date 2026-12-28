@@ -42,9 +42,12 @@ regions.
 - Followed friends (list kept on the player's PC) and whether they are in a game; personal notes,
   also kept on the PC.
 - Champion select: statistics for your own pick, and counter-picks.
+- Champion select, champion familiarity: "First time" or "Rarely played" under your own pick and,
+  outside Ranked Solo/Duo only, under your allies' picks, from champion mastery read on the player's
+  own League client. No name is shown, hidden players are skipped, nothing about opponents.
 - Champion select, draft estimate: for each team, the average win rate of the champions already
   picked, and the split of their damage between physical, magic and true. It
-  compares champions only (no player data) and is labelled as an estimate, not a chance of winning.
+  compares champions only (the estimate uses no player data) and is labelled as an estimate, not a chance of winning.
 - Optional in-game overlay (off by default): the build and skill order known before the game. It is
   a separate window; it shows nothing computed from the running game.
 - Optional recording of your own games (off by default), stored on your PC only.

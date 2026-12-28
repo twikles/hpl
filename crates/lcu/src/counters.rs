@@ -92,6 +92,7 @@ mod tests {
 
     fn pick(champion_id: u32, me: bool, hovering: bool) -> DraftPick {
         DraftPick {
+            familiarity: None,
             champion_id,
             me,
             hovering,
