@@ -12,6 +12,7 @@ use crate::mastery::{champion_mastery, familiarity, mastery_of};
 use crate::static_data::StaticData;
 use crate::stats_cache::StatsCache;
 use crate::stats_client::{StatsError, StatsSource};
+use crate::tags::{history_of, tags_of, Game};
 use hpl_shared::{
     AppState, BuildChoice, ChampionMastery, ChampionStats, ChosenLane, DraftSeat, FlashKey,
     GameflowPhase, ImportParts, ImportResult, KnownLanes, LastImport, LcuState, OffRift,
@@ -418,6 +419,9 @@ type MatchupKey = (u64, Vec<u32>, bool);
 /// The answer about a matchup, with its question.
 type Versus = (MatchupKey, Result<ChampionStats, StatsError>);
 
+/// A player's mastery and recent games.
+type PlayerRead = (Vec<ChampionMastery>, Vec<Game>);
+
 struct Orchestrator<S, I, R> {
     /// Derniers builds reçus, servis quand le serveur ne répond pas.
     cache: StatsCache,
@@ -439,10 +443,10 @@ struct Orchestrator<S, I, R> {
     rank_tx: mpsc::UnboundedSender<Option<OwnRank>>,
     chromas: Chromas,
     chroma_tx: mpsc::UnboundedSender<Option<HashMap<u32, u32>>>,
-    /// Mastery of the champ select's players, by puuid (`None` = me); empty
-    /// while it is read, or when it could not be.
-    masteries: HashMap<Option<String>, Vec<ChampionMastery>>,
-    mastery_tx: mpsc::UnboundedSender<(Option<String>, Vec<ChampionMastery>)>,
+    /// What was read of the champ select's players, by puuid (`None` = me);
+    /// empty while it is read, or when it could not be.
+    masteries: HashMap<Option<String>, PlayerRead>,
+    mastery_tx: mpsc::UnboundedSender<(Option<String>, PlayerRead)>,
     client: Option<LcuClient>,
     /// `SetRole` override, valid while the champion stays the same.
     manual_role: Option<(u32, Role)>,
@@ -515,7 +519,7 @@ where
         mut import_rx: mpsc::UnboundedReceiver<ImportResult>,
         mut rank_rx: mpsc::UnboundedReceiver<Option<OwnRank>>,
         mut chroma_rx: mpsc::UnboundedReceiver<Option<HashMap<u32, u32>>>,
-        mut mastery_rx: mpsc::UnboundedReceiver<(Option<String>, Vec<ChampionMastery>)>,
+        mut mastery_rx: mpsc::UnboundedReceiver<(Option<String>, PlayerRead)>,
     ) {
         let mut commands_open = true;
         let mut data_open = true;
@@ -545,10 +549,10 @@ where
                 Some(result) = import_rx.recv() => self.on_imported(result),
                 _ = sleep_until(self.retry.as_ref().map(|r| r.0)) => self.retry_import(),
                 Some(read) = rank_rx.recv() => self.on_own_tier(read),
-                Some((player, list)) = mastery_rx.recv() => {
+                Some((player, read)) = mastery_rx.recv() => {
                     // A late answer for a champ select already over is dropped.
                     if let Some(kept) = self.masteries.get_mut(&player) {
-                        *kept = list;
+                        *kept = read;
                         self.tag_allies();
                     }
                 }
@@ -705,22 +709,27 @@ where
         };
         for pick in &mut draft.allies {
             pick.familiarity = None;
+            pick.tags.clear();
         }
         for (seat, player) in readable_seats(session, self.app.queue_id) {
             let Some(pick) = draft.allies.get_mut(seat) else {
                 continue;
             };
-            if let Some(list) = self.masteries.get(&player) {
+            if let Some((list, games)) = self.masteries.get(&player) {
                 pick.familiarity = familiarity(list, pick.champion_id);
+                pick.tags = tags_of(games, pick.champion_id, now_ms());
             } else if let Some(client) = self.client.clone() {
-                self.masteries.insert(player.clone(), Vec::new());
+                self.masteries.insert(player.clone(), Default::default());
                 let tx = self.mastery_tx.clone();
                 tokio::spawn(async move {
-                    let list = match &player {
-                        Some(puuid) => mastery_of(&client, puuid).await,
-                        None => champion_mastery(&client).await,
+                    let mastery = async {
+                        match &player {
+                            Some(puuid) => mastery_of(&client, puuid).await,
+                            None => champion_mastery(&client).await,
+                        }
                     };
-                    let _ = tx.send((player, list));
+                    let read = tokio::join!(mastery, history_of(&client, player.as_deref()));
+                    let _ = tx.send((player, read));
                 });
             }
         }

@@ -224,8 +224,11 @@
 .dr-seat { display: grid; min-width: 0; }
 .dr-seat strong { overflow: hidden; font-size: 15px; text-overflow: ellipsis; white-space: nowrap; }
 .dr-seat small { display: flex; align-items: center; gap: 5px; color: var(--k-text2); font-size: 12.5px; white-space: nowrap; }
-.dr-seat small:has(.dr-tag) { flex-wrap: wrap; row-gap: 3px; margin-right: 22px; }
+.dr-tags { display: flex; gap: 4px; min-width: 0; margin: 3px 24px 0 0; }
+.dr-tags .dr-tag:first-child { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .dr-tag { padding: 1px 7px; border: 1px solid var(--warn); border-radius: 6px; background: var(--k-bg); color: var(--warn); font-size: 11.5px; font-weight: 700; white-space: nowrap; }
+.dr-tag.onFire, .dr-tag.oneTrick, .dr-tag.atHome { border-color: var(--k-acc); color: var(--k-acc); }
+.dr-tag.more { border-color: var(--k-muted); color: var(--k-text2); }
 .dr-seat em { font-style: normal; font-weight: 700; color: var(--k-acc); }
 .dr-grade { font-size: 22px; font-weight: 800; font-stretch: 115%; line-height: 1; }
 .dr .sx-bans { display: flex; flex: none; justify-content: flex-start; gap: 6px; margin: 10px 0 0; padding: 0; list-style: none; position: static; }

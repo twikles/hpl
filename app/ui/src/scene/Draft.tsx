@@ -1,3 +1,6 @@
+import { numberFormat } from "../i18n";
+import { tip } from "../ui/Tips";
+import type { PlayerTag } from "../generated/PlayerTag";
 import type { CSSProperties, ReactNode } from "react";
 import { pct, ROLE_LABEL } from "../format";
 import type { Catalog } from "../generated/Catalog";
@@ -55,6 +58,26 @@ export function TeamColumn({ draft, side, catalog, entries, versus, mixes }: Col
   );
 }
 
+/** Les étiquettes qui tiennent ; les autres dans la bulle de « +n ». */
+function Tags({ tags, room }: { tags: PlayerTag[]; room: number }) {
+  const say = ({ kind, value, games }: PlayerTag) => t(`draftTagTip.${kind}`, { v: numberFormat({ maximumFractionDigits: 1 }).format(value), games });
+  const rest = tags.slice(room);
+  return (
+    <>
+      {tags.slice(0, room).map((tag) => (
+        <span key={tag.kind} className={`dr-tag ${tag.kind}`} {...tip(say(tag))}>
+          {t(`draftTag.${tag.kind}`)}
+        </span>
+      ))}
+      {rest.length > 0 && (
+        <span className="dr-tag more" {...tip(rest.map((tag) => `${t(`draftTag.${tag.kind}`)} : ${say(tag)}`).join("\n"))}>
+          +{rest.length}
+        </span>
+      )}
+    </>
+  );
+}
+
 function Seat({ pick: p, index, turn, catalog, entries, versus }: { pick: DraftPick; index: number; turn: boolean; catalog: Catalog | null; entries: TierEntry[]; versus: boolean }) {
   const entry = p.championId ? entryOf(p, entries) : undefined;
   const cls = [p.me && "me", p.hovering && "hovering", p.championId === 0 && "blank", turn && "turn", versus && "versus"].filter(Boolean).join(" ");
@@ -69,9 +92,14 @@ function Seat({ pick: p, index, turn, catalog, entries, versus }: { pick: DraftP
               <RoleIcon role={p.role} /> {ROLE_LABEL[p.role]}
             </>
           )}
-          {p.familiarity && <span className="dr-tag">{t(p.familiarity === "firstTime" ? "draft.firstTime" : "draft.rare")}</span>}
           {turn ? <em>{t("draft.yourTurn")}</em> : p.hovering && <em>{t("draft.hovering")}</em>}
         </small>
+        {(p.familiarity !== undefined || (p.tags?.length ?? 0) > 0) && (
+          <span className="dr-tags">
+            {p.familiarity && <span className="dr-tag">{t(p.familiarity === "firstTime" ? "draft.firstTime" : "draft.rare")}</span>}
+            <Tags tags={p.tags ?? []} room={p.familiarity ? 0 : 1} />
+          </span>
+        )}
       </span>
       {entry && (
         <b className={`dr-grade g-${entry.grade.toLowerCase().replace("+", "plus")}`}>

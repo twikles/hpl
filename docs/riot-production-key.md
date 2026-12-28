@@ -44,7 +44,8 @@ regions.
 - Champion select: statistics for your own pick, and counter-picks.
 - Champion select, champion familiarity: "First time" or "Rarely played" under your own pick and,
   outside Ranked Solo/Duo only, under your allies' picks, from champion mastery read on the player's
-  own League client. No name is shown, hidden players are skipped, nothing about opponents.
+  own League client. The same players get tags computed from their last 20 games as the client
+  lists them (win or loss streak, games on the champion, farm, deaths, vision, game length). No name is shown, hidden players are skipped, nothing about opponents.
 - Champion select, draft estimate: for each team, the average win rate of the champions already
   picked, and the split of their damage between physical, magic and true. It
   compares champions only (the estimate uses no player data) and is labelled as an estimate, not a chance of winning.

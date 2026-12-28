@@ -15,8 +15,37 @@ pub enum Familiarity {
     Rare,
 }
 
+/// Ce que disent les parties récentes d'un joueur.
+#[derive(Serialize, Deserialize, Clone, Copy, Debug, PartialEq, Eq, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export, export_to = "../../../app/ui/src/generated/")]
+pub enum TagKind {
+    OneTrick,
+    AtHome,
+    OnFire,
+    Tilt,
+    Insomniac,
+    FirstBlood,
+    DiesOften,
+    Farmer,
+    TowerTaker,
+    InTheDark,
+    Marathoner,
+    Sprinter,
+}
+
+/// `value` selon l'étiquette, sur `games` parties regardées.
+#[derive(Serialize, Deserialize, Clone, Copy, Debug, PartialEq, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export, export_to = "../../../app/ui/src/generated/")]
+pub struct PlayerTag {
+    pub kind: TagKind,
+    pub value: f32,
+    pub games: u32,
+}
+
 /// Un emplacement d'équipe.
-#[derive(Serialize, Deserialize, Clone, Copy, Debug, Default, PartialEq, Eq, TS)]
+#[derive(Serialize, Deserialize, Clone, Debug, Default, PartialEq, TS)]
 #[serde(rename_all = "camelCase")]
 #[ts(export, export_to = "../../../app/ui/src/generated/")]
 pub struct DraftPick {
@@ -32,9 +61,13 @@ pub struct DraftPick {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[ts(optional)]
     pub familiarity: Option<Familiarity>,
+    /// Mêmes joueurs que `familiarity`, la plus parlante d'abord.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    #[ts(optional, as = "Option<Vec<PlayerTag>>")]
+    pub tags: Vec<PlayerTag>,
 }
 
-#[derive(Serialize, Deserialize, Clone, Debug, Default, PartialEq, Eq, TS)]
+#[derive(Serialize, Deserialize, Clone, Debug, Default, PartialEq, TS)]
 #[serde(rename_all = "camelCase")]
 #[ts(export, export_to = "../../../app/ui/src/generated/")]
 pub struct Draft {

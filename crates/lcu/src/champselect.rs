@@ -219,6 +219,7 @@ pub fn derive_draft(session: &Value) -> Draft {
                     hovering: champion_id != 0
                         && (locked == 0 || cell.is_some_and(|c| pending.contains(&c))),
                     familiarity: None,
+                    tags: Vec::new(),
                 }
             })
             .collect()

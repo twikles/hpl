@@ -32,6 +32,7 @@ pub mod static_data;
 mod stats_cache;
 pub mod stats_client;
 pub mod summoner;
+pub mod tags;
 pub mod tls;
 pub mod update;
 
