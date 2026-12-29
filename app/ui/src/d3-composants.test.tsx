@@ -134,7 +134,7 @@ describe("partie annulée, liste du profil et détail", () => {
     const { match, scores } = remake();
     const badged = scores.map((s) => ({ ...s, players: s.players.map((p) => (p.puuid === ME_PUUID ? { ...p, badge: "mvp" as const } : p)) }));
     const { container } = render(
-      <ProfileHistory matches={[match]} loaded={1} scores={badged} puuid={ME_PUUID} catalog={sampleCatalog()} points={null} lpGames={undefined} loading={false} error="" hasMore={false} onMore={() => {}} onRetry={() => {}} onOpen={() => {}} />,
+      <ProfileHistory matches={[match]} scores={badged} puuid={ME_PUUID} catalog={sampleCatalog()} points={null} lpGames={undefined} loading={false} error="" hasMore={false} onMore={() => {}} onRetry={() => {}} onOpen={() => {}} />,
     );
     expect(container.querySelector<HTMLElement>(".mt-kda")!.dataset.tip).toMatch(/ · \d+ CS$/);
     expect(container.querySelector(".mt-score")!.textContent).toBe("");

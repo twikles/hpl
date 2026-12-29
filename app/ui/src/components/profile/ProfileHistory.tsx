@@ -1,4 +1,3 @@
-import useAutoLoad from "./useAutoLoad";
 import type { Catalog } from "../../generated/Catalog";
 import type { LpGame } from "../../generated/LpGame";
 import type { LpPoint } from "../../generated/LpPoint";
@@ -7,12 +6,10 @@ import type { MatchSummary } from "../../generated/MatchSummary";
 import { t } from "../../i18n";
 import { MatchLine } from "../../scene/Matches";
 import { since, endedAt } from "../../profile-format";
-import { AUTO_LOAD_MAX } from "./usePlayerHistory";
 
 interface Props {
   matches: MatchSummary[];
   /** Toutes les parties chargées, filtres ignorés. */
-  loaded: number;
   scores: MatchScores[];
   puuid: string;
   catalog: Catalog | null;
@@ -28,8 +25,7 @@ interface Props {
 
 /** Liste compacte des parties ; les plus anciennes arrivent en défilant. */
 export default function ProfileHistory(props: Props) {
-  const { matches, loaded, scores, puuid, catalog, points, lpGames, loading, error, hasMore, onMore, onRetry, onOpen } = props;
-  const end = useAutoLoad(hasMore && !loading && !error && loaded < AUTO_LOAD_MAX, onMore);
+  const { matches, scores, puuid, catalog, points, lpGames, loading, error, hasMore, onMore, onRetry, onOpen } = props;
 
   return (
     <section className="phist" aria-label={t("profile.games")}>
@@ -48,7 +44,7 @@ export default function ProfileHistory(props: Props) {
             })}
           </ul>
         )}
-        <div ref={end} className="phist-end">
+        <div className="phist-end">
           {loading && (
             <span className="loading-line" role="status">
               {t("history.loading")}

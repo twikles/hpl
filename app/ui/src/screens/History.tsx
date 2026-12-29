@@ -1,8 +1,7 @@
 import type { SettingsPage } from "../settings-pages";
 import { useEffect, useRef, useState, type MouseEvent } from "react";
 import Matches from "../scene/Matches";
-import useAutoLoad from "../components/profile/useAutoLoad";
-import { AUTO_LOAD_MAX, useLoadSince, usePlayerHistory } from "../components/profile/usePlayerHistory";
+import { usePlayerHistory } from "../components/profile/usePlayerHistory";
 import MatchDetail from "../components/match/MatchDetail";
 import { inGame, onRift } from "../components/postgame/moments";
 import MatchCopy from "../components/postgame/MatchCopy";
@@ -141,10 +140,6 @@ export default function History({ player, catalog, onSearch, onBack, onSettings,
   const bridge = useBridge();
   const { data: season } = useFetched<SeasonStats | null>(puuid ? () => bridge.getSeasonStats(puuid, queue).catch(() => null) : null, `${puuid} ${queue}`);
   const lp = useLp(puuid);
-  // Tout le split, jusqu'à sa première partie.
-  useLoadSince(history, season?.import?.seasonStart);
-  // La suite arrive en défilant ; au-delà de la limite ou après une erreur, c'est au bouton.
-  const end = useAutoLoad(history.hasMore && !history.loading && !history.error && history.matches.length < AUTO_LOAD_MAX, history.loadMore);
 
   // Partie ancienne ouverte : charger ce qui la précède, une page à la fois.
   const mine = match?.puuid === puuid ? match : null;
@@ -272,7 +267,7 @@ export default function History({ player, catalog, onSearch, onBack, onSettings,
     body = (
       <>
         {rows}
-        <div className="more-row" ref={end}>
+        <div className="more-row">
           {current.error ? (
             <>
               <span className="reason" role="alert">
