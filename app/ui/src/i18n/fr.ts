@@ -1367,6 +1367,7 @@ export const fr = {
   "news.1181.counter": "« Contre » devient « Counter »",
   "news.2000.title": "HPL passe en 2.0",
   "news.2020.rows": "Overlay : clique sur une ligne",
+  "news.2200.pages": "Sélection : 3 pages de runes",
   "news.2100.tags": "Sélection : « Première fois »",
   "news.2040.tip": "Bulle d'objet entière",
   "news.2030.clean": "Builds : plus épurés",
