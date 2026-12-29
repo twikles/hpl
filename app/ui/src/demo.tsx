@@ -543,7 +543,7 @@ const demo: Bridge = {
     const lanes = ["top", "jungle", "mid", "adc", "support"] as const;
     // `?live=guess` : aucune voie lue en jeu, la mienne se corrige d'un clic.
     const roleSure = params.get("live") === "guess" ? undefined : true;
-    game.participants.forEach((p, i) => Object.assign(p, { championId: champions[i], role: lanes[i % 5], roleSure }));
+    game.participants.forEach((p, i) => Object.assign(p, { championId: champions[i], role: lanes[i % 5], roleSure, keystoneId: p.bot ? null : 8112, subStyle: p.bot ? null : 8000 }));
     const [mine, other] = [game.participants[2]!, game.participants.slice(0, 5).find((p) => p.role === demoLane)];
     if (demoLane && other) [other.role, mine.role] = [mine.role, demoLane];
     return wait(200, game);

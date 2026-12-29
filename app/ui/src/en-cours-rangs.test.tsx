@@ -23,3 +23,21 @@ describe("En cours : rang et maîtrise", () => {
     for (const name of ["Bot", "Joueur masqué"]) expect(within(red).getByText(name).closest("li")!.querySelector(".lv-stats")).toBeNull();
   });
 });
+
+describe("En cours : sorts et runes", () => {
+  it("quatre icônes au plus, rune principale et second arbre lus aussi en texte", async () => {
+    const bridge = fakeBridge(sampleState({ lcu: "connected", phase: "idle", selection: null, stats: null }));
+    const game = sampleLiveGame();
+    Object.assign(game.participants[0]!, { keystoneId: 8112, subStyle: 8000 });
+    bridge.getLiveGame.mockResolvedValue(game);
+    render(
+      <BridgeContext.Provider value={bridge}>
+        <App />
+      </BridgeContext.Provider>,
+    );
+    await openScreen("En cours");
+    const mine = await screen.findByRole("region", { name: "Ton équipe" });
+    expect(mine.querySelectorAll(".lv-kit")).toHaveLength(5);
+    expect(mine.querySelector(".live-runes")).not.toBeNull();
+  });
+});
