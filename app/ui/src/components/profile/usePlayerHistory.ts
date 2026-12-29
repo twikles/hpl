@@ -10,6 +10,30 @@ import { gamesOf, WINDOW } from "./tiles-format";
 /** Au-delà, les parties plus anciennes ne se chargent qu'à la demande (bouton). */
 export const AUTO_LOAD_MAX = 100;
 
+/** La plus grande page que le serveur sert. */
+const PAGE_MAX = 20;
+
+/**
+ * Charge toute la suite jusqu'à la première partie d'avant `since` (le début du
+ * split), sans attendre le défilement. Sans `since`, ne fait rien ; une erreur
+ * arrête, « Réessayer » reprend.
+ */
+export function useLoadSince(history: { matches: readonly MatchSummary[]; hasMore: boolean; loading: boolean; error: string; fill(count?: number): void }, since: number | undefined) {
+  const count = history.matches.length;
+  const oldest = history.matches.at(-1)?.gameCreation;
+  const more = !!since && history.hasMore && !history.loading && !history.error && oldest !== undefined && oldest >= since;
+  // Une page sans aucune partie nouvelle : ne pas la redemander sans fin.
+  const asked = useRef("");
+  useEffect(() => {
+    const at = `${history.matches[0]?.matchId} ${count}`;
+    if (!more || asked.current === at) return;
+    asked.current = at;
+    history.fill(PAGE_MAX);
+    // `fill` change à chaque rendu : seuls ces états décident d'une nouvelle page.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [more, count]);
+}
+
 /** Pages lues au plus pour les chiffres, comme `useRecentWindow`. */
 const WINDOW_PAGES = 2;
 

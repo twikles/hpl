@@ -30,7 +30,7 @@ import Figures from "../../scene/Figures";
 import { useScene } from "../../scene/store";
 import { buildTiles, gamesOf, METRICS, MIN_GAMES } from "./tiles-format";
 import { useLp } from "./useLp";
-import { usePlayerHistory } from "./usePlayerHistory";
+import { useLoadSince, usePlayerHistory } from "./usePlayerHistory";
 import { useSeasonStats } from "../season/useSeasonStats";
 
 const ROLES: readonly (Role | null)[] = [null, "top", "jungle", "mid", "adc", "support"];
@@ -93,6 +93,7 @@ export default function ProfileView({ profile, catalog, source, note, own, tab, 
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [short]);
   const seasonStart = useSeasonStats(own ? puuid : undefined, QUEUE_IDS[queue]).stats?.import.seasonStart;
+  useLoadSince(history, seasonStart);
   const figures = useMemo(() => {
     const { inQueue, picked } = windowOf(recent?.matches ?? [], puuid, { queues: QUEUE_IDS[queue], role, seasonStart });
     return {
