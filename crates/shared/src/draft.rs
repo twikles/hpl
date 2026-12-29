@@ -87,4 +87,7 @@ pub struct ChampionMastery {
 pub struct BuildChoice {
     pub runes: u32,
     pub core: u32,
+    /// Page de runes : 0 = celle du build, `n` = la n-ième autre page jouée.
+    #[serde(default)]
+    pub page: u32,
 }

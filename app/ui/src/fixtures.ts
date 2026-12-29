@@ -151,7 +151,7 @@ export const sampleState = (over: Partial<AppState> = {}): AppState => ({
   bracketMax: null,
   statsCached: false,
   draft: null,
-  buildChoice: { runes: 0, core: 0 },
+  buildChoice: { runes: 0, core: 0, page: 0 },
   ...over,
 });
 

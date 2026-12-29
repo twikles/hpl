@@ -27,7 +27,7 @@ export interface CoreBridge {
   /** Maîtrise du joueur, lue dans le client ; liste vide s'il est fermé. */
   getChampionMastery(): Promise<ChampionMastery[]>;
   /** Affiche une variante du build (0 = recommandé) ; n'importe rien à lui seul. */
-  chooseBuild(runes: number, coreItems: number): Promise<void>;
+  chooseBuild(runes: number, coreItems: number, page?: number): Promise<void>;
   getSettings(): Promise<Settings>;
   setSettings(s: Settings): Promise<void>;
   getRecordingStatus(): Promise<RecordingStatus>;
@@ -112,7 +112,7 @@ export const coreBridge: CoreBridge = {
   setRole: (role) => invoke<void>("set_role", { role }),
   setOpponent: (championId) => invoke<void>("set_opponent", { championId }),
   getChampionMastery: () => invoke<ChampionMastery[]>("get_champion_mastery"),
-  chooseBuild: (runes, coreItems) => invoke<void>("choose_build", { runes, coreItems }),
+  chooseBuild: (runes, coreItems, page = 0) => invoke<void>("choose_build", { runes, coreItems, page }),
   getSettings: () => invoke<Settings>("get_settings"),
   setSettings: (settings) => invoke<void>("set_settings", { settings }),
   getRecordingStatus: () => invoke<RecordingStatus>("get_recording_status"),

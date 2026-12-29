@@ -32,12 +32,14 @@ pub async fn choose_build(
     core: State<'_, Core>,
     runes: u32,
     core_items: u32,
+    page: Option<u32>,
 ) -> Result<(), CommandError> {
     send(
         &core,
         Command::ChooseBuild(BuildChoice {
             runes,
             core: core_items,
+            page: page.unwrap_or(0),
         }),
     )
     .await

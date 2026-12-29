@@ -190,7 +190,7 @@ export default function Champion({ state, catalog, championId, championRole, onN
   ].filter(Boolean);
   const importBuild = () => {
     setImportFailed(null);
-    const same = state?.buildChoice.runes === buildAt && state.buildChoice.core === suiteAt;
+    const same = state?.buildChoice.runes === buildAt && state.buildChoice.core === suiteAt && state.buildChoice.page === 0;
     (same ? Promise.resolve() : bridge.chooseBuild(buildAt, suiteAt)).then(() => bridge.importNow()).catch((err: unknown) => {
       console.error("import_now", err);
       setImportFailed(championId);
