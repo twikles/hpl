@@ -1,6 +1,6 @@
-import { act, fireEvent, render, screen, within } from "@testing-library/react";
+import { fireEvent, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import App from "../App";
 import { BridgeContext } from "../bridge";
 import { sampleCatalog, sampleHistory, sampleState, withScores } from "../fixtures";
@@ -305,29 +305,7 @@ describe("Historique", () => {
   });
 });
 
-describe("Historique : la suite arrive en défilant", () => {
-  let seen: (() => void)[] = [];
-  beforeEach(() => {
-    seen = [];
-    vi.stubGlobal(
-      "IntersectionObserver",
-      class {
-        constructor(private cb: (e: { isIntersecting: boolean }[]) => void) {}
-        private fire = () => this.cb([{ isIntersecting: true }]);
-        observe() {
-          seen.push(this.fire);
-        }
-        // Comme le vrai : un observateur déconnecté ne prévient plus.
-        disconnect() {
-          seen = seen.filter((f) => f !== this.fire);
-        }
-      },
-    );
-  });
-  afterEach(() => vi.unstubAllGlobals());
-
-  /** Fin de liste à l'écran, pour le dernier observateur posé. */
-  const scroll = () => act(() => seen.at(-1)?.());
+describe("Historique : la suite à la demande", () => {
   /** Des pages de 20 parties toutes différentes, sans fin. */
   const endless = () => {
     const bridge = fakeBridge(sampleState());
@@ -339,40 +317,24 @@ describe("Historique : la suite arrive en défilant", () => {
   };
   const pages = (bridge: ReturnType<typeof endless>) => bridge.getHistory.mock.calls.map((c) => c[1]);
 
-  it("charge la page suivante, une seule demande pour deux défilements", async () => {
+  it("rien ne se charge sans clic, une page par clic", async () => {
     const bridge = endless();
     await openHistory(bridge);
     await screen.findAllByText("Victoire");
-    bridge.getHistory.mockReturnValue(new Promise(() => {}));
-    scroll();
-    scroll();
+    expect(pages(bridge)).toEqual([0]);
+    await userEvent.click(screen.getByRole("button", { name: "Charger plus" }));
+    await vi.waitFor(() => expect(rows()).toHaveLength(40));
     expect(pages(bridge)).toEqual([0, 20]);
   });
 
-  it("s'arrête à 100 parties et laisse le bouton", async () => {
-    const bridge = endless();
-    await openHistory(bridge);
-    await screen.findAllByText("Victoire");
-    for (let loaded = 40; loaded <= 100; loaded += 20) {
-      // L'observateur est reposé après le rendu de la page précédente.
-      await vi.waitFor(() => expect(seen).toHaveLength(1));
-      scroll();
-      await vi.waitFor(() => expect(rows()).toHaveLength(loaded));
-    }
-    scroll();
-    expect(pages(bridge)).toEqual([0, 20, 40, 60, 80]);
-    await userEvent.click(screen.getByRole("button", { name: "Charger plus" }));
-    await vi.waitFor(() => expect(rows()).toHaveLength(120));
-  });
-
-  it("une erreur arrête le chargement automatique et montre Réessayer", async () => {
+  it("une erreur garde les parties et ne relance qu'au clic sur Réessayer", async () => {
     const bridge = endless();
     await openHistory(bridge);
     await screen.findAllByText("Victoire");
     bridge.getHistory.mockRejectedValue("unreachable");
-    scroll();
+    await userEvent.click(screen.getByRole("button", { name: "Charger plus" }));
     const retry = await screen.findByRole("button", { name: "Réessayer" });
-    scroll();
+    expect(rows()).toHaveLength(20);
     expect(pages(bridge)).toEqual([0, 20]);
     bridge.getHistory.mockResolvedValue({ ...sampleHistory(), matches: [], hasMore: false });
     await userEvent.click(retry);
