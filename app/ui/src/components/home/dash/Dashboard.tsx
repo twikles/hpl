@@ -99,7 +99,7 @@ function LiveFriends({ catalog, onSearch, onNavigate }: Pick<Props, "catalog" | 
                 aria-label={t("friends.watchFor", { name: `${s.friend!.gameName}#${s.friend!.tagLine}` })}
                 onClick={() => {
                   onSearch(s.friend!);
-                  onNavigate("live");
+                  onNavigate("scout");
                 }}
               >
                 <GameIcon src={championImage(catalog, s.lead.championId, "")} fallback={null} />

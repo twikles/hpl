@@ -47,7 +47,7 @@ export default function Friends({ catalog, onSearch, onNavigate }: FriendsProps)
   const [removeFailed, setRemoveFailed] = useState(false);
   const listCard = useRef<HTMLElement>(null);
 
-  const open = (f: Friend, screen: "profile" | "live") => {
+  const open = (f: Friend, screen: "profile" | "scout") => {
     onSearch(f.riotId);
     onNavigate(screen);
   };
@@ -148,7 +148,7 @@ export default function Friends({ catalog, onSearch, onNavigate }: FriendsProps)
           <h2 className="label">{t("friends.playing")}</h2>
           <ul className="friend-tiles">
             {playing.map(({ friend, game }) => (
-              <Tile key={friend.puuid} friend={friend} game={game} catalog={catalog} onWatch={() => open(friend, "live")} />
+              <Tile key={friend.puuid} friend={friend} game={game} catalog={catalog} onWatch={() => open(friend, "scout")} />
             ))}
           </ul>
         </section>

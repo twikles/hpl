@@ -95,7 +95,7 @@ describe("Amis", () => {
     const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
     await user.click(within(live).getByRole("button", { name: "Voir la partie de Ami2#EUW" }));
     expect(onSearch).toHaveBeenLastCalledWith({ gameName: "Ami2", tagLine: "EUW" });
-    expect(onNavigate).toHaveBeenLastCalledWith("live");
+    expect(onNavigate).toHaveBeenLastCalledWith("scout");
     await user.click(screen.getByRole("button", { name: "Voir le profil de Ami1#EUW" }));
     expect(onSearch).toHaveBeenLastCalledWith({ gameName: "Ami1", tagLine: "EUW" });
     expect(onNavigate).toHaveBeenLastCalledWith("profile");

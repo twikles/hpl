@@ -107,6 +107,12 @@ const SOLID = {
       ))}
     </>
   ),
+  scout: (
+    <>
+      <circle cx="11" cy="11" r="7" />
+      <path d="M20 20l-4-4M8 12.5l2-2.5 2 2 2-3" />
+    </>
+  ),
   live: (
     <>
       <circle cx="12" cy="12" r="2.800" />

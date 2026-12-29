@@ -552,7 +552,17 @@ const demo: Bridge = {
     demoLane = role;
   },
   getCurrentPick: async () => (params.get("live") === "pick" ? { championId: 103, role: "mid" as const } : null),
-  getLivePlayers: () => wait(300, sampleLiveDetails()),
+  getLivePlayers: () => {
+    // Des rangs et des maîtrises différents d'un joueur à l'autre.
+    const tiers = [["DIAMOND", "IV", 21, 112, 80, 412], ["EMERALD", "I", 76, 64, 61, 38], ["EMERALD", "II", 42, 58, 40, 236], ["", "", 0, 0, 0, 0], ["PLATINUM", "I", 90, 33, 47, 91], ["DIAMOND", "III", 8, 140, 126, 77], ["EMERALD", "I", 55, 71, 66, 154], ["DIAMOND", "IV", 0, 49, 27, 310], ["", "", 0, 0, 0, 0], ["", "", 0, 0, 0, 0]] as const;
+    const read = sampleLiveDetails();
+    read.players.forEach((p, i) => {
+      const [tier, division, lp, wins, losses, k] = tiers[i]!;
+      p.solo = tier ? { queue: "solo", tier, division, lp, wins, losses } : null;
+      p.mastery = { level: 7, points: i === 6 ? 0 : k * 1000 };
+    });
+    return wait(300, read);
+  },
   getLeaderboard: () => wait(300, demoLadder()),
   getChampionStats: (_id, _role, _tier, _max, vs) => {
     const stats = vs ? demoDuel(vs) : demoStats();

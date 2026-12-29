@@ -10,6 +10,7 @@ import type { AppState } from "./generated/AppState";
 import type { RiotId } from "./generated/RiotId";
 import type { PlayerView } from "./player";
 import Home from "./screens/Home";
+import Scout from "./screens/Scout";
 import Live from "./screens/Live";
 import Champion from "./screens/Champion";
 import Collection from "./screens/Collection";
@@ -119,6 +120,7 @@ export const TABS = [
   { id: "matchups", section: "stats", icon: "versus", labelKey: "tab.compare", component: Matchups, usesCatalog: true },
   { id: "compare", section: "stats", icon: "compare", labelKey: "tab.compare", component: Compare, hidden: true, parent: "matchups", usesCatalog: true },
   { id: "live", section: "game", icon: "live", labelKey: "tab.live", component: Live, usesPlayer: true },
+  { id: "scout", section: "game", icon: "scout", labelKey: "tab.scout", component: Scout, usesPlayer: true },
   { id: "recap", section: "game", icon: "recap", labelKey: "tab.recap", component: Recap, usesCatalog: true },
   { id: "champion", section: "stats", icon: "champion", labelKey: "tab.champion", component: Champion, hidden: true, parent: "tierlist", usesCatalog: true },
   { id: "settings", section: "players", icon: "settings", labelKey: "tab.settings", component: Settings, usesCatalog: true, hidden: true },
