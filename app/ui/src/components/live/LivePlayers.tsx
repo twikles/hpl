@@ -10,6 +10,7 @@ import { tip } from "../../ui/Tips";
 import { Bans } from "../selection/Teams";
 import RoleIcon from "../tierlist/RoleIcon";
 import Art from "../home/dash/Art";
+import GameIcon from "../GameIcon";
 import { centeredOf } from "../home/dash/dash-data";
 import PlayerNoteBox from "../notes/PlayerNoteBox";
 import { BLUE, RED, bansOf, team } from "./live-format";
@@ -36,10 +37,13 @@ function Player({ p, me, other, foe, catalog, details, onOpen }: Omit<Props, "ga
   const form = ranked && games > 0 ? t("live.winRate", { rate: pct0(winRate(ranked.wins, games)), games }) : null;
   const mastery = d?.mastery ? (d.mastery.points === 0 ? t("draft.firstTime") : t("live.mastery", { points: count(d.mastery.points) })) : null;
   const spells = [p.spell1Id, p.spell2Id].map((id) => catalog?.spellNames[id] ?? t("live.unknownSpell")).join(" / ");
+  // Comme sur op.gg : les deux sorts, la rune principale et le second arbre.
+  const runes = [p.keystoneId, p.subStyle].filter((id): id is number => !!id);
+  const runeNames = runes.map((id) => catalog?.runeNames?.[id]).filter(Boolean).join(" / ");
   const role = p.role ? (p.roleSure ? ROLE_LABEL[p.role] : t("live.role", { role: ROLE_LABEL[p.role] })) : null;
   const shown = p.bot ? t("live.bot") : p.puuid === me && !other ? t("loading.you") : (p.riotId?.gameName ?? t("live.hidden"));
   return (
-    <li className={p.puuid === me ? "me" : foe ? "foe" : undefined} {...tip([name, role, rank, form, mastery, spells].filter(Boolean).join(" · "))}>
+    <li className={p.puuid === me ? "me" : foe ? "foe" : undefined} {...tip([name, role, rank, form, mastery, spells, runeNames].filter(Boolean).join(" · "))}>
       <Art src={centeredOf(catalog, p.championId, "")} />
       <span className="dr-seat">
         {/* L'écran le dit déjà au centre ; ici, le cadre rouge suffit. */}
@@ -52,13 +56,22 @@ function Player({ p, me, other, foe, catalog, details, onOpen }: Omit<Props, "ga
               {shown}
             </button>
           ) : (
-            shown
+            <span className="lv-who">{shown}</span>
           )}
+          <span className="lv-kit" aria-hidden="true">
+            {[p.spell1Id, p.spell2Id].map((id, i) => (
+              <GameIcon key={`s${i}`} src={catalog?.spellIcons?.[id]} fallback={null} />
+            ))}
+            {runes.map((id) => (
+              <GameIcon key={id} src={catalog?.runeIcons?.[id]} fallback={null} />
+            ))}
+          </span>
         </small>
         {rank && <small className="lv-stats">{rank}</small>}
         {(form || mastery) && <small className="lv-stats">{[form, mastery].filter(Boolean).join(" · ")}</small>}
         {role && <span className="sr-only live-role">{role}</span>}
         <span className="sr-only live-spells">{spells}</span>
+        {runeNames && <span className="sr-only live-runes">{runeNames}</span>}
       </span>
       {/* Jamais sur un bot ni un joueur masqué (sans Riot ID) : pas de dé-anonymisation. */}
       {seen && p.riotId && <PlayerNoteBox key={p.puuid} puuid={p.puuid} riotId={p.riotId} />}
