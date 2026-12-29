@@ -15,8 +15,8 @@ use crate::stats_client::{StatsError, StatsSource};
 use hpl_shared::{
     AppState, BuildChoice, ChampionMastery, ChampionStats, ChosenLane, DraftSeat, FlashKey,
     GameflowPhase, ImportParts, ImportResult, KnownLanes, LastImport, LcuState, OffRift,
-    OffRiftMode, PartResult, Rated, Region, Role, Selection, Settings, StatsErrorKind, Tier,
-    TierRange,
+    OffRiftMode, PartResult, Rated, Region, Role, RunePage, Selection, Settings, StatsErrorKind,
+    Tier, TierRange,
 };
 use serde_json::Value;
 use std::collections::HashMap;
@@ -182,7 +182,26 @@ pub fn chosen(stats: &ChampionStats, choice: BuildChoice) -> ChampionStats {
             out.core_timings_min = Vec::new();
         }
     }
+    if choice.page > 0 {
+        if let Some(page) = rune_pages(&out).into_iter().nth(choice.page as usize) {
+            out.runes = page;
+        }
+    }
     out
+}
+
+/// Rune pages offered at once.
+const PAGES: usize = 3;
+
+/// The page shown first, then the other most played ones.
+fn rune_pages(stats: &ChampionStats) -> Vec<Rated<RunePage>> {
+    let mut pages = vec![stats.runes.clone()];
+    for page in &stats.rune_variants {
+        if pages.len() < PAGES && pages.iter().all(|kept| kept.value != page.value) {
+            pages.push(page.clone());
+        }
+    }
+    pages
 }
 
 /// Item suites shown at once.
@@ -241,8 +260,16 @@ fn same_choice(
                     .position(|b| b.runes == was.runes && b.core == was.core),
             )
         });
-    let listed =
-        |stats: &ChampionStats, runes| suites(&chosen(stats, BuildChoice { runes, core: 0 }));
+    let listed = |stats: &ChampionStats, runes| {
+        suites(&chosen(
+            stats,
+            BuildChoice {
+                runes,
+                core: 0,
+                page: 0,
+            },
+        ))
+    };
     let core = (choice.core as usize)
         .checked_sub(1)
         .and_then(|i| listed(old, choice.runes).into_iter().nth(i))
@@ -253,9 +280,34 @@ fn same_choice(
                     .position(|s| s.value == was.value),
             )
         });
+    let shown = |stats: &ChampionStats, runes| {
+        rune_pages(&chosen(
+            stats,
+            BuildChoice {
+                runes,
+                core: 0,
+                page: 0,
+            },
+        ))
+    };
+    let page = (choice.page > 0)
+        .then(|| {
+            shown(old, choice.runes)
+                .into_iter()
+                .nth(choice.page as usize)
+        })
+        .flatten()
+        .and_then(|was| {
+            rank(
+                shown(new, runes.unwrap_or(0))
+                    .iter()
+                    .position(|p| p.value == was.value),
+            )
+        });
     BuildChoice {
         runes: runes.unwrap_or(0),
         core: core.map_or(0, |i| i + 1),
+        page: page.unwrap_or(0),
     }
 }
 
@@ -1646,7 +1698,16 @@ mod tests {
     #[test]
     fn a_choice_swaps_runes_and_core_and_ignores_missing_builds() {
         let stats = with_variants(103);
-        let pick = |runes, core| chosen(&stats, BuildChoice { runes, core });
+        let pick = |runes, core| {
+            chosen(
+                &stats,
+                BuildChoice {
+                    runes,
+                    core,
+                    page: 0,
+                },
+            )
+        };
         assert_eq!(pick(0, 0), stats);
         let both = pick(1, 0);
         assert_eq!(both.runes.value.perk_ids[0], 8128);
@@ -1655,6 +1716,38 @@ mod tests {
     }
 
     /// Another build or role is shown: the previous import says nothing of it.
+    #[test]
+    fn a_rune_page_is_chosen_without_touching_the_items() {
+        let page = |style: u32| Rated {
+            value: RunePage {
+                primary_style_id: style,
+                sub_style_id: 8300,
+                shard_ids: vec![5008, 5008, 5011],
+                perk_ids: vec![style + 1],
+            },
+            games: 10,
+            win_rate: 0.5,
+        };
+        let mut stats = stats_for(103, Role::Mid);
+        stats.runes = page(8000);
+        stats.rune_variants = vec![page(8000), page(8100), page(8200), page(8400)];
+        let pick = |n| {
+            chosen(
+                &stats,
+                BuildChoice {
+                    runes: 0,
+                    core: 0,
+                    page: n,
+                },
+            )
+        };
+        assert_eq!(pick(0).runes, page(8000));
+        assert_eq!(pick(1).runes, page(8100));
+        assert_eq!(pick(2).runes, page(8200));
+        assert_eq!(pick(3).runes, page(8000), "three pages at most");
+        assert_eq!(pick(1).core_items, stats.core_items);
+    }
+
     #[tokio::test(start_paused = true)]
     async fn another_variant_or_role_forgets_the_shown_import() {
         let h = H::new(false);
@@ -1669,8 +1762,12 @@ mod tests {
             .await;
         settle().await;
         assert!(h.now().last_import.is_some(), "same build");
-        h.command(Command::ChooseBuild(BuildChoice { runes: 1, core: 0 }))
-            .await;
+        h.command(Command::ChooseBuild(BuildChoice {
+            runes: 1,
+            core: 0,
+            page: 0,
+        }))
+        .await;
         settle().await;
         assert_eq!(h.now().last_import, None);
         h.command(Command::ImportNow).await;
@@ -1688,10 +1785,21 @@ mod tests {
         h.connect().await;
         h.session(103, true).await;
         settle().await;
-        h.command(Command::ChooseBuild(BuildChoice { runes: 1, core: 0 }))
-            .await;
+        h.command(Command::ChooseBuild(BuildChoice {
+            runes: 1,
+            core: 0,
+            page: 0,
+        }))
+        .await;
         settle().await;
-        assert_eq!(h.now().build_choice, BuildChoice { runes: 1, core: 0 });
+        assert_eq!(
+            h.now().build_choice,
+            BuildChoice {
+                runes: 1,
+                core: 0,
+                page: 0,
+            }
+        );
         assert!(h.rec.imports().is_empty(), "choosing imports nothing");
         let shown = h.now().imported_build.expect("chosen for the overlay");
         assert_eq!(shown.core_items.value, vec![3089, 4645, 3020]);
@@ -1716,7 +1824,16 @@ mod tests {
         stats.builds = Vec::new();
         stats.core_items = suite(vec![1, 2, 3]);
         stats.core_variants = vec![suite(vec![4, 5, 6]), suite(vec![3, 2, 1])];
-        let pick = |core| chosen(&stats, BuildChoice { runes: 0, core });
+        let pick = |core| {
+            chosen(
+                &stats,
+                BuildChoice {
+                    runes: 0,
+                    core,
+                    page: 0,
+                },
+            )
+        };
         assert_eq!(pick(0).core_items.value, vec![1, 2, 3]);
         assert_eq!(pick(2).core_items.value, vec![4, 5, 6]);
         assert_eq!(pick(9).core_items.value, vec![1, 2, 3]);
@@ -2537,8 +2654,12 @@ mod tests {
         let h = H::new(true);
         *h.stats.variants.lock().unwrap() = true;
         after_a_failure(&h, ITEMS).await;
-        h.command(Command::ChooseBuild(BuildChoice { runes: 1, core: 0 }))
-            .await;
+        h.command(Command::ChooseBuild(BuildChoice {
+            runes: 1,
+            core: 0,
+            page: 0,
+        }))
+        .await;
         sleep_ms(20_000).await;
         assert_eq!(h.rec.imports().len(), 1);
 
@@ -3109,12 +3230,23 @@ mod tests {
         h.connect().await;
         h.session(103, true).await;
         sleep_ms(1000).await;
-        h.command(Command::ChooseBuild(BuildChoice { runes: 1, core: 0 }))
-            .await;
+        h.command(Command::ChooseBuild(BuildChoice {
+            runes: 1,
+            core: 0,
+            page: 0,
+        }))
+        .await;
         sleep_ms(100).await;
         h.command(Command::Refresh).await;
         sleep_ms(1000).await;
-        assert_eq!(h.now().build_choice, BuildChoice { runes: 1, core: 0 });
+        assert_eq!(
+            h.now().build_choice,
+            BuildChoice {
+                runes: 1,
+                core: 0,
+                page: 0,
+            }
+        );
         // The variant is gone from the new answer: back to the usual build.
         *h.stats.variants.lock().unwrap() = false;
         h.command(Command::Refresh).await;
@@ -3221,8 +3353,12 @@ mod tests {
         h.connect().await;
         h.session(103, true).await;
         sleep_ms(1000).await;
-        h.command(Command::ChooseBuild(BuildChoice { runes: 1, core: 0 }))
-            .await;
+        h.command(Command::ChooseBuild(BuildChoice {
+            runes: 1,
+            core: 0,
+            page: 0,
+        }))
+        .await;
         h.command(Command::ImportNow).await;
         sleep_ms(1000).await;
         h.send(LcuEvent::Session(None)).await;

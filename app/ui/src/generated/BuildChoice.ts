@@ -3,4 +3,8 @@
 /**
  * Build choisi à l'écran : 0 = recommandé, `n` = n-ième variante.
  */
-export type BuildChoice = { runes: number, core: number, };
+export type BuildChoice = { runes: number, core: number, 
+/**
+ * Page de runes : 0 = celle du build, `n` = la n-ième autre page jouée.
+ */
+page: number, };

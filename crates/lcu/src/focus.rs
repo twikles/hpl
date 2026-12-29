@@ -33,7 +33,7 @@ mod tests {
             "lcu": "connected", "phase": "idle", "selection": null, "role": null,
             "stats": null, "statsError": null, "statsCached": false, "labels": null,
             "patch": null, "lastImport": null, "loading": false,
-            "bracket": Bracket::Diamond, "buildChoice": {"runes": 0, "core": 0}
+            "bracket": Bracket::Diamond, "buildChoice": {"runes": 0, "core": 0, "page": 0}
         }))
         .unwrap();
         s.lcu = lcu;

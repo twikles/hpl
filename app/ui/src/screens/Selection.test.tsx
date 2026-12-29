@@ -284,7 +284,7 @@ describe("Sélection : builds, sorts et objets", () => {
       { runes: page, core: s.coreItems.value, games: 4210, winRate: 0.561 },
       { runes: page, core: [3089, 6655, 3157], games: 900, winRate: 0.49 },
     ];
-    renderDraft(inDraft({ stats: s, buildChoice: { runes: 1, core: 1 } }));
+    renderDraft(inDraft({ stats: s, buildChoice: { runes: 1, core: 1, page: 0 } }));
     expect(first((await rows())[0]!)).toHaveAccessibleName("Coiffe de Rabadon");
   });
 
@@ -418,6 +418,23 @@ it("choisir une suite d'objets la signale au cœur sans toucher aux runes ni imp
   // Un clic n'importe où sur la ligne suffit.
   await userEvent.click(picks[1]!.closest("li")!);
   expect(bridge.chooseBuild).toHaveBeenCalledTimes(1);
-  expect(bridge.chooseBuild).toHaveBeenCalledWith(0, 2);
+  expect(bridge.chooseBuild).toHaveBeenCalledWith(0, 2, 0);
+  expect(bridge.importNow).not.toHaveBeenCalled();
+});
+
+it("choisir une page de runes la signale au cœur sans toucher aux objets ni importer", async () => {
+  const stats = sampleStats();
+  const page = (key: number) => ({ value: { ...stats.runes.value, perkIds: [key, ...stats.runes.value.perkIds.slice(1)] }, games: 400, winRate: 0.5 });
+  stats.runeVariants = [page(8214), page(8229), page(8128)];
+  const bridge = fakeBridge(sampleState({ stats }));
+  render(
+    <BridgeContext.Provider value={bridge}>
+      <App />
+    </BridgeContext.Provider>,
+  );
+  const picks = within(await screen.findByRole("group", { name: "Pages de runes au choix" })).getAllByRole("button");
+  expect(picks).toHaveLength(3);
+  await userEvent.click(picks[1]!);
+  expect(bridge.chooseBuild).toHaveBeenCalledWith(0, 0, 1);
   expect(bridge.importNow).not.toHaveBeenCalled();
 });

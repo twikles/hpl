@@ -99,6 +99,8 @@ export const fr = {
   "champion.noRole": "aucun rôle assigné",
   "champion.role": "Rôle",
   "runes.title": "Runes",
+  "runes.pages": "Pages de runes au choix",
+  "runes.page": "Page {n}",
   "runes.previousPatch": "Patch précédent",
   "runes.lowData": "Peu de données",
   "runes.loading": "Chargement des stats…",

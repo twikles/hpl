@@ -1,5 +1,5 @@
 import { Fragment, type ReactNode } from "react";
-import { count, nameOr, patchName } from "../format";
+import { count, nameOr, patchName, pct0 } from "../format";
 import type { Ability } from "../generated/Ability";
 import type { AppState } from "../generated/AppState";
 import type { Catalog } from "../generated/Catalog";
@@ -9,8 +9,9 @@ import { t } from "../i18n";
 import { championName, runeTitle } from "../profile-format";
 import Arrow from "../components/build/Arrow";
 import BuildPath from "../components/build/BuildPath";
-import type { BuildDetails } from "../components/build/builds";
+import { gamesText, pagesOf, type BuildDetails } from "../components/build/builds";
 import GameIcon from "../components/GameIcon";
+import { THIN } from "../components/champion/enough";
 import { tip } from "../ui/Tips";
 import { Group } from "./Draft";
 
@@ -28,6 +29,8 @@ interface Props {
   onSwap(): void;
   /** Choix de la suite d'objets (1 = la première), sans toucher aux runes. */
   onPickItems?(suite: number): void;
+  /** Choix de la page de runes (0 = la première), sans toucher aux objets. */
+  onPickPage?(page: number): void;
   /** Bouton d'import et son résultat. */
   tools?: ReactNode;
   /** À la place du build tant qu'il n'y en a pas : chargement, erreur, rôle sans données. */
@@ -44,7 +47,7 @@ export default function BuildPanel({ tools, empty, stats, ...rest }: Props) {
   );
 }
 
-function Summary({ state, stats, details, catalog, kit, flashKey, onSwap, onPickItems }: Omit<Props, "tools" | "empty" | "stats"> & { stats: ChampionStats }) {
+function Summary({ state, stats, details, catalog, kit, flashKey, onSwap, onPickItems, onPickPage }: Omit<Props, "tools" | "empty" | "stats"> & { stats: ChampionStats }) {
   const { labels } = state;
   const runeIcon = (id: number) => labels?.runeIcons?.[id] ?? catalog?.runeIcons?.[id];
   const runeName = (id: number) => nameOr(labels?.runeNames, id);
@@ -59,7 +62,9 @@ function Summary({ state, stats, details, catalog, kit, flashKey, onSwap, onPick
     runeIcons: { ...catalog?.runeIcons, ...labels?.runeIcons },
   } as Catalog;
   const base = state.stats!;
-  const page = stats.runes.value;
+  const pages = pagesOf(stats);
+  const picked = pages[state.buildChoice.page] ? state.buildChoice.page : 0;
+  const page = pages[picked]!.value;
   const spells = [...stats.spells.value];
   const flash = spells.indexOf(FLASH);
   if (flash >= 0 && flashKey && flash !== (flashKey === "D" ? 0 : 1)) spells.reverse();
@@ -87,6 +92,18 @@ function Summary({ state, stats, details, catalog, kit, flashKey, onSwap, onPick
       <BuildPath stats={stats} details={details?.details ?? null} wide={details?.wide} catalog={known} suite={state.buildChoice.core} onPickSuite={onPickItems} />
       <div className="bp-line">
         <Group title={t("runes.title")} className="runes">
+          {onPickPage && pages.length > 1 && (
+            <div className="bp-pages" role="group" aria-label={t("runes.pages")}>
+              {pages.map(({ value, games, winRate }, i) => (
+                <button key={value.perkIds.join()} type="button" aria-pressed={i === picked} onClick={() => onPickPage(i)} {...tip([runeName(value.perkIds[0]!), games > 0 && gamesText(games)].filter(Boolean).join(" · "))}>
+                  <GameIcon src={runeIcon(value.perkIds[0]!)} fallback={null} />
+                  <span className="sr-only">{runeName(value.perkIds[0]!)} </span>
+                  {t("runes.page", { n: i + 1 })}
+                  {games >= THIN && <b>{pct0(winRate)}</b>}
+                </button>
+              ))}
+            </div>
+          )}
           <div className="bp-page">
             {rune(page.perkIds[0]!, "key")}
             {page.perkIds.slice(1).map((id) => rune(id, "perk"))}

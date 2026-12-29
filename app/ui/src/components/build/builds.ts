@@ -95,6 +95,14 @@ export interface Suite {
   duel: boolean;
 }
 
+/** La page du build, puis les autres les plus jouées, 3 au plus (comme le cœur). */
+export function pagesOf(stats: ChampionStats): ChampionStats["runes"][] {
+  const pages = [stats.runes];
+  const same = (a: ChampionStats["runes"], b: ChampionStats["runes"]) => JSON.stringify(a.value) === JSON.stringify(b.value);
+  for (const page of stats.runeVariants ?? []) if (pages.length < 3 && !pages.some((kept) => same(kept, page))) pages.push(page);
+  return pages;
+}
+
 /**
  * Les suites d'objets les plus jouées, celle qui s'importe (`coreItems`) d'abord.
  * Sans ses chiffres (0 partie), une suite se montre sans taux. Vide chez un serveur sans suites.

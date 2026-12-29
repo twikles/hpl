@@ -285,6 +285,11 @@ input.sx-duel::placeholder { color: var(--k-text2); opacity: 1; }
 /* L'essentiel : à gauche les runes nommées, à droite ce qu'on achète, dessous les niveaux. */
 .bp-line { display: flex; flex-wrap: wrap; gap: 16px clamp(20px, 4vw - 4px, 60px); }
 .bp-body > .bpath { margin: 0 0 18px; }
+.bp-pages { display: flex; gap: 6px; margin: 0 0 8px; }
+.bp-pages button { display: flex; align-items: center; gap: 6px; min-height: 30px; padding: 2px 9px 2px 4px; border: 1px solid var(--k-line); border-radius: 8px; background: transparent; color: var(--k-text2); font-size: 12.5px; font-weight: 600; white-space: nowrap; }
+.bp-pages button[aria-pressed="true"] { border-color: var(--k-acc); background: var(--k-panel2); color: var(--k-text); }
+.bp-pages img { width: 22px; height: 22px; }
+.bp-pages b { font-variant-numeric: tabular-nums; }
 .bp-page { display: flex; align-items: center; gap: 8px; min-height: 48px; }
 .bp-page .key { margin-right: 4px; }
 .bp-levels { flex: 1; display: grid; grid-template-columns: repeat(18, minmax(0, 1fr)); gap: 3px; margin: 0; padding: 0; list-style: none; }

@@ -85,6 +85,8 @@ export const en: Record<keyof typeof fr, string> = {
   "champion.noRole": "no assigned role",
   "champion.role": "Role",
   "runes.title": "Runes",
+  "runes.pages": "Rune pages",
+  "runes.page": "Page {n}",
   "runes.previousPatch": "Previous patch",
   "runes.lowData": "Little data",
   "runes.loading": "Loading stats…",

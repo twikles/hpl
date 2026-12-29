@@ -33,7 +33,7 @@ describe("« Importer ce build »", () => {
   });
 
   it("reste là quand la sélection a choisi une autre variante : la fiche importe celle qu'elle montre", async () => {
-    await open({ buildChoice: { runes: 1, core: 0 } });
+    await open({ buildChoice: { runes: 1, core: 0, page: 0 } });
     expect(importer()).toBeInTheDocument();
   });
 

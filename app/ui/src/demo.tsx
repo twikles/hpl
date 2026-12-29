@@ -105,6 +105,7 @@ const states: Record<string, AppState> = {
   // Les états du choix, au début et en cours ; à voir avec `&mid=1`.
   ban0: sampleState({ selection: null, stats: null, labels: null, draft: sampleDraft({ phase: "BAN_PICK", endsAtMs: Date.now() + 27000, allyBans: [157, 555], enemyBans: [875], bans: [157, 555, 875], allies: sampleDraft().allies.map((p) => ({ ...p, championId: 0 })), enemies: sampleDraft().enemies.map((p) => ({ ...p, championId: 0 })) }) }),
   pick1: sampleState({ selection: null, stats: null, labels: null, draft: sampleDraft({ phase: "BAN_PICK", myTurn: true, endsAtMs: Date.now() + 27000, allies: sampleDraft().allies.map((p, i) => ({ ...p, championId: i < 2 ? p.championId : 0 })), enemies: sampleDraft().enemies.map((p, i) => ({ ...p, championId: i === 0 || i === 2 ? p.championId : 0 })) }) }),
+  runes: sampleState({ stats: { ...sampleStats(), runeVariants: [[8112, 0.53, 4210], [8214, 0.51, 2100], [8229, 0.55, 900]].map(([key, winRate, games]) => ({ value: { ...sampleStats().runes.value, perkIds: [key!, ...sampleStats().runes.value.perkIds.slice(1)] }, winRate: winRate!, games: games! })) } }),
   etiquettes: sampleState({ queueId: 440, draft: sampleDraft({ allies: sampleDraft().allies.map((p, i) => ({ ...p, familiarity: i === 1 ? "firstTime" : i === 2 ? "rare" : undefined })) }) }),
   hover: sampleState({ selection: { ...sampleState().selection!, locked: false }, stats: null, labels: null, draft: sampleDraft({ phase: "BAN_PICK", myTurn: true, endsAtMs: Date.now() + 27000, allies: sampleDraft().allies.map((p, i) => ({ ...p, championId: i < 3 ? p.championId : 0, hovering: i === 2 })), enemies: sampleDraft().enemies.map((p, i) => ({ ...p, championId: i === 0 || i === 2 ? p.championId : 0 })) }) }),
   disconnected: sampleState({ lcu: "disconnected", selection: null, stats: null, labels: null }),
@@ -562,7 +563,7 @@ const demo: Bridge = {
     if (params.has("mid")) details.byDuration = details.byDuration.map((p, i) => ({ ...p, games: 400, winRate: 0.512 + (((id * 7) % 11) - 5) / 300 + ((i - 2) * (((id * 3) % 7) - 3)) / 250 }));
     return wait(200, details);
   },
-  chooseBuild: async (runes, core) => push({ buildChoice: { runes, core } }),
+  chooseBuild: async (runes, core, page = 0) => push({ buildChoice: { runes, core, page } }),
   getChampionMastery: () => wait(200, sampleMastery()),
   getRecordingStatus: () => wait(100, { state: "waiting" as const, usedBytes: 532_500_000, maxBytes: 20_000_000_000 }),
   onRecording: () => () => {},
