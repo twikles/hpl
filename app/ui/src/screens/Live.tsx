@@ -10,6 +10,7 @@ import type { CurrentPick } from "../generated/CurrentPick";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useBridge } from "../bridge";
 import { clock } from "../components/live/live-format";
+import type { LiveDetails } from "../generated/LiveDetails";
 import type { LiveGame } from "../generated/LiveGame";
 import type { LiveParticipant } from "../generated/LiveParticipant";
 import type { Role } from "../generated/Role";
@@ -45,6 +46,33 @@ export default function Live({ state, player, catalog, onSearch, onNavigate, onS
   const account = useActiveAccount().riotId ?? mine;
   const same = (id: RiotId) => mine?.gameName.toLowerCase() === id.gameName.toLowerCase() && mine.tagLine.toLowerCase() === id.tagLine.toLowerCase();
   const other = player.friend && !same(player.friend) ? player.friend.gameName : null;
+
+  // Rang et maîtrise des dix joueurs, demandés à part : la partie s'affiche sans les attendre.
+  const gameId = load.status === "ready" ? load.game.gameId : undefined;
+  const [details, setDetails] = useState<LiveDetails | null>(null);
+  useEffect(() => {
+    if (!puuid || gameId === undefined) return;
+    let alive = true;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    let left = 3;
+    const ask = () =>
+      bridge
+        .getLivePlayers(puuid)
+        .then((read) => {
+          if (!alive) return;
+          setDetails(read);
+          // Quota atteint : le reste un peu plus tard.
+          if (read.partial && --left > 0) timer = setTimeout(ask, REFRESH_MS);
+        })
+        // Un ancien serveur ou une erreur : la partie reste, sans rang.
+        .catch((err: unknown) => console.error("get_live_players", err));
+    setDetails(null);
+    ask();
+    return () => {
+      alive = false;
+      clearTimeout(timer);
+    };
+  }, [bridge, puuid, gameId]);
 
   // Lu par `refresh`, qui ne change pas avec lui.
   const own = useRef(true);
@@ -147,7 +175,7 @@ export default function Live({ state, player, catalog, onSearch, onNavigate, onS
         {t(refused ? "draft.actionFailed" : "live.refreshFailed")}
       </p>
     );
-    const teams = { game, me: puuid, other, catalog, onOpen: open };
+    const teams = { game, me: puuid, other, catalog, details, onOpen: open };
     return (
       <main className="dr lx" aria-label={t("live.title")}>
         <h1 className="sr-only">{t("live.title")}</h1>

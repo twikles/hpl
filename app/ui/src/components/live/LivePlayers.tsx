@@ -1,10 +1,11 @@
 // Une équipe de la partie : cinq bandes illustrées, comme en Sélection.
 import type { Catalog } from "../../generated/Catalog";
+import type { LiveDetails } from "../../generated/LiveDetails";
 import type { LiveGame } from "../../generated/LiveGame";
 import type { LiveParticipant } from "../../generated/LiveParticipant";
-import { ROLE_BUTTONS, ROLE_LABEL } from "../../format";
+import { count, pct0, ROLE_BUTTONS, ROLE_LABEL } from "../../format";
 import { t } from "../../i18n";
-import { championName } from "../../profile-format";
+import { championName, rankLabel, winRate } from "../../profile-format";
 import { tip } from "../../ui/Tips";
 import { Bans } from "../selection/Teams";
 import RoleIcon from "../tierlist/RoleIcon";
@@ -19,18 +20,26 @@ interface Props {
   /** Nom du joueur consulté quand ce n'est pas soi (on ne tutoie pas). */
   other: string | null;
   catalog: Catalog | null;
+  /** Rang et maîtrise ; `null` tant qu'ils ne sont pas lus. */
+  details: LiveDetails | null;
   onOpen(p: LiveParticipant): void;
 }
 
-function Player({ p, me, other, foe, catalog, onOpen }: Omit<Props, "game"> & { p: LiveParticipant; foe: boolean }) {
+function Player({ p, me, other, foe, catalog, details, onOpen }: Omit<Props, "game"> & { p: LiveParticipant; foe: boolean }) {
   const name = p.riotId ? `${p.riotId.gameName}#${p.riotId.tagLine}` : null;
   // Rien sur un joueur masqué ni un bot, quoi que dise le serveur.
   const seen = !p.bot && !!p.riotId && !!p.puuid;
+  const d = seen ? details?.players.find((x) => x.puuid === p.puuid) : undefined;
+  const ranked = d?.solo ?? d?.flex;
+  const games = ranked ? ranked.wins + ranked.losses : 0;
+  const rank = ranked ? `${rankLabel(ranked.tier, ranked.division)} · ${ranked.lp} LP` : d ? t("live.unranked") : null;
+  const form = ranked && games > 0 ? t("live.winRate", { rate: pct0(winRate(ranked.wins, games)), games }) : null;
+  const mastery = d?.mastery ? (d.mastery.points === 0 ? t("draft.firstTime") : t("live.mastery", { points: count(d.mastery.points) })) : null;
   const spells = [p.spell1Id, p.spell2Id].map((id) => catalog?.spellNames[id] ?? t("live.unknownSpell")).join(" / ");
   const role = p.role ? (p.roleSure ? ROLE_LABEL[p.role] : t("live.role", { role: ROLE_LABEL[p.role] })) : null;
   const shown = p.bot ? t("live.bot") : p.puuid === me && !other ? t("loading.you") : (p.riotId?.gameName ?? t("live.hidden"));
   return (
-    <li className={p.puuid === me ? "me" : foe ? "foe" : undefined} {...tip([name, role, spells].filter(Boolean).join(" · "))}>
+    <li className={p.puuid === me ? "me" : foe ? "foe" : undefined} {...tip([name, role, rank, form, mastery, spells].filter(Boolean).join(" · "))}>
       <Art src={centeredOf(catalog, p.championId, "")} />
       <span className="dr-seat">
         {/* L'écran le dit déjà au centre ; ici, le cadre rouge suffit. */}
@@ -46,6 +55,8 @@ function Player({ p, me, other, foe, catalog, onOpen }: Omit<Props, "game"> & { 
             shown
           )}
         </small>
+        {rank && <small className="lv-stats">{rank}</small>}
+        {(form || mastery) && <small className="lv-stats">{[form, mastery].filter(Boolean).join(" · ")}</small>}
         {role && <span className="sr-only live-role">{role}</span>}
         <span className="sr-only live-spells">{spells}</span>
       </span>

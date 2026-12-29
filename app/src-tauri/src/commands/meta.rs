@@ -7,9 +7,9 @@ use hpl_shared::{
     Ability, ChampionDetails, ChampionPlayers, ChampionRotation, ChampionSkin, ChampionSouls,
     ChampionStats, ChampionSummary, ChampionSynergies, ChampionTrend, ChosenLane, CounterAdvice,
     CurrentPick, DamageMixes, DeviceList, DeviceState, DuoResponse, HomeResponse, LadderResponse,
-    LcuState, LiveGame, MatchupsResponse, PatchChanges, ProBuilds, ProList, ProfileErrorKind,
-    RankAverages, Role, SeasonImport, SeasonStats, StudioOverview, StudioResponse,
-    TierListResponse,
+    LcuState, LiveDetails, LiveGame, MatchupsResponse, PatchChanges, ProBuilds, ProList,
+    ProfileErrorKind, RankAverages, Role, SeasonImport, SeasonStats, StudioOverview,
+    StudioResponse, TierListResponse,
 };
 use tauri::State;
 
@@ -219,6 +219,15 @@ pub async fn get_friend_game(
     puuid: String,
 ) -> Result<LiveGame, ProfileErrorKind> {
     core.meta.friend_live_game(&puuid).await
+}
+
+/// Rang et maîtrise des dix joueurs de la partie (peut être partiel : `partial`).
+#[tauri::command]
+pub async fn get_live_players(
+    core: State<'_, Core>,
+    puuid: String,
+) -> Result<LiveDetails, ProfileErrorKind> {
+    core.meta.live_players(&puuid).await
 }
 
 /// Stats d'un champion (rôle, tranche et palier max facultatifs) ; `NotFound`

@@ -18,6 +18,7 @@ import type { AppState } from "./generated/AppState";
 import type { Catalog } from "./generated/Catalog";
 import type { HomeResponse } from "./generated/HomeResponse";
 import type { ChampionRotation } from "./generated/ChampionRotation";
+import type { LiveDetails } from "./generated/LiveDetails";
 import type { LiveGame } from "./generated/LiveGame";
 import type { PatchChanges } from "./generated/PatchChanges";
 import type { LadderResponse } from "./generated/LadderResponse";
@@ -95,6 +96,7 @@ export type FakeBridge = Bridge & {
   getPatchChanges: ReturnType<typeof vi.fn<() => Promise<PatchChanges>>>;
   getLiveGame: ReturnType<typeof vi.fn<(puuid: string) => Promise<LiveGame>>>;
   setLiveRole: ReturnType<typeof vi.fn<Bridge["setLiveRole"]>>;
+  getLivePlayers: ReturnType<typeof vi.fn<(puuid: string) => Promise<LiveDetails>>>;
   getCurrentPick: ReturnType<typeof vi.fn<Bridge["getCurrentPick"]>>;
   getChampionStats: ReturnType<typeof vi.fn<Bridge["getChampionStats"]>>;
   getChampionDetails: ReturnType<typeof vi.fn<Bridge["getChampionDetails"]>>;
@@ -260,6 +262,7 @@ export function fakeBridge(
     getSeasonStats: vi.fn(() => Promise.reject("not_found")),
     getLiveGame: vi.fn(() => Promise.reject("not_found")),
     setLiveRole: vi.fn(() => Promise.resolve()),
+    getLivePlayers: vi.fn(() => Promise.reject("not_found")),
     getCurrentPick: vi.fn(() => Promise.resolve(null)),
     getLeaderboard: vi.fn(() => Promise.resolve(sampleLadder())),
     getChampionStats: vi.fn(() => Promise.reject("not_found")),
