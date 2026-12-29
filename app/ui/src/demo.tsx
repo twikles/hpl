@@ -26,6 +26,7 @@ import {
   sampleHome,
   sampleLadder,
   sampleLiveGame,
+  sampleLiveDetails,
   samplePatchChanges,
   sampleRotation, sampleDamageMix,
   sampleTierlist,
@@ -551,6 +552,7 @@ const demo: Bridge = {
     demoLane = role;
   },
   getCurrentPick: async () => (params.get("live") === "pick" ? { championId: 103, role: "mid" as const } : null),
+  getLivePlayers: () => wait(300, sampleLiveDetails()),
   getLeaderboard: () => wait(300, demoLadder()),
   getChampionStats: (_id, _role, _tier, _max, vs) => {
     const stats = vs ? demoDuel(vs) : demoStats();

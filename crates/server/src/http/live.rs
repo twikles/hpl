@@ -92,17 +92,18 @@ async fn live(
     Ok(Json(game))
 }
 
-/// Rank and mastery of the other players of a running game: no longer told.
-/// Apps up to 0.79.0 still ask: an empty list, complete, so nothing is retried.
-async fn players(Path(puuid): Path<String>) -> Result<Json<LiveDetails>, Response> {
+async fn players(
+    State(deps): State<AppDeps>,
+    Path(puuid): Path<String>,
+) -> Result<Json<LiveDetails>, Response> {
     if !valid_puuid(&puuid) {
         return Err(bad_request("Identifiant de joueur invalide."));
     }
-    Ok(Json(LiveDetails {
-        game_id: 0,
-        players: Vec::new(),
-        partial: false,
-    }))
+    deps.live
+        .details(&puuid)
+        .await
+        .map(Json)
+        .map_err(live_error)
 }
 
 /// The loading screen and the tags told about the other players of a game:

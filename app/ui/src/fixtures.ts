@@ -22,6 +22,7 @@ import type { Labels } from "./generated/Labels";
 import type { LpHistory } from "./generated/LpHistory";
 import type { HomeResponse } from "./generated/HomeResponse";
 import type { MatchScores } from "./generated/MatchScores";
+import type { LiveDetails } from "./generated/LiveDetails";
 import type { LiveGame } from "./generated/LiveGame";
 import type { ChampionRotation } from "./generated/ChampionRotation";
 import type { DamageMixes } from "./generated/DamageMixes";
@@ -724,6 +725,18 @@ export const sampleLiveGame = (over: Partial<LiveGame> = {}): LiveGame => ({
     keystoneId: null,
     primaryStyle: null,
     subStyle: null,
+  })),
+  ...over,
+});
+
+export const sampleLiveDetails = (over: Partial<LiveDetails> = {}): LiveDetails => ({
+  gameId: 1,
+  partial: false,
+  players: Array.from({ length: 10 }, (_, i) => ({
+    puuid: i === 2 ? ME_PUUID : `puuid-live${i}`,
+    solo: i === 3 ? null : { queue: "solo" as const, tier: "EMERALD", division: "II", lp: 40 + i, wins: 50, losses: 40 },
+    flex: null,
+    mastery: { level: 7, points: 123_456 },
   })),
   ...over,
 });
