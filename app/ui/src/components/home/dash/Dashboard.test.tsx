@@ -190,7 +190,7 @@ describe("tableau de bord", () => {
     oneFriend(b);
     show(b);
     await userEvent.click(await screen.findByRole("button", { name: "Voir la partie de Ami#EUW" }));
-    expect(await screen.findByRole("button", { name: "En cours", current: "page" })).toBeInTheDocument();
+    expect(await screen.findByRole("button", { name: "En direct", current: "page" })).toBeInTheDocument();
   });
 
   it("ni liste d'amis ni « Forme et LP » sur l'Accueil", async () => {

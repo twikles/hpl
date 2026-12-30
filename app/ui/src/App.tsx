@@ -384,7 +384,7 @@ function Shell({ initialTab, activity }: { initialTab: Tab; activity: Activity }
     setFriend(id);
   };
   // Les écrans sans image à eux gardent la dernière, presque effacée.
-  const staged = tab === "home" || tab === "selection" || tab === "tierlist" || tab === "history" || tab === "champion" || tab === "live" || tab === "recap" || (tab === "profile" && friend !== null);
+  const staged = tab === "home" || tab === "selection" || tab === "tierlist" || tab === "history" || tab === "champion" || tab === "live" || tab === "scout" || tab === "recap" || (tab === "profile" && friend !== null);
   useEffect(() => {
     if (!staged) setScene({ side: "veil" });
   }, [staged]);

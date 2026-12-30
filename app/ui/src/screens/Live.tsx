@@ -1,3 +1,4 @@
+import { useState } from "react";
 import Facts from "../ui/Facts";
 import { ownProfile } from "../player";
 import EmptyBox from "../components/page/EmptyBox";
@@ -6,130 +7,37 @@ import LiveBuild from "../components/live/LiveBuild";
 import LiveTeam from "../components/live/LivePlayers";
 import { centeredOf } from "../components/home/dash/dash-data";
 import { useScene } from "../scene/store";
-import type { CurrentPick } from "../generated/CurrentPick";
-import { useCallback, useEffect, useRef, useState } from "react";
 import { useBridge } from "../bridge";
 import { clock } from "../components/live/live-format";
-import type { LiveDetails } from "../generated/LiveDetails";
 import type { LiveGame } from "../generated/LiveGame";
 import type { LiveParticipant } from "../generated/LiveParticipant";
 import type { Role } from "../generated/Role";
 import type { RiotId } from "../generated/RiotId";
 import { t, type TKey } from "../i18n";
 import { championName, profileErrorText, queueName } from "../profile-format";
-import { isTransient, useRetry } from "../retry";
 import type { TabProps } from "../tabs";
 import { useActiveAccount } from "../account";
 import { inGame } from "../components/postgame/moments";
 import { storedMission } from "../components/postgame/mission";
 import RecentChampions from "./RecentChampions";
 import { LiveSkeleton } from "./Skeletons";
-import { watchWindow } from "../window-visible";
 
-/** Actualisation automatique tant que l'écran est visible. */
-export const REFRESH_MS = 30_000;
+import { REFRESH_MS, useLiveGame } from "../components/live/useLiveGame";
 
-type Load =
-  | { status: "loading" }
-  | { status: "none"; pick?: CurrentPick }
-  | { status: "failed"; err: unknown }
-  | { status: "ready"; game: LiveGame; stale?: boolean };
+export { REFRESH_MS };
 
 /** Partie en cours du joueur affiché : consultation seulement, aucun overlay. */
 export default function Live({ state, player, catalog, onSearch, onNavigate, onSettings, onChampion }: TabProps) {
   const bridge = useBridge();
   // Relu, le profil affiché reste celui du joueur.
   const puuid = player.status === "ready" || player.status === "loading" ? player.profile?.puuid : undefined;
-  const [load, setLoad] = useState<Load>({ status: "loading" });
   // Joueur recherché : un autre que le compte actif.
   const mine = player.me?.riotId;
   const account = useActiveAccount().riotId ?? mine;
   const same = (id: RiotId) => mine?.gameName.toLowerCase() === id.gameName.toLowerCase() && mine.tagLine.toLowerCase() === id.tagLine.toLowerCase();
   const other = player.friend && !same(player.friend) ? player.friend.gameName : null;
 
-  // Rang et maîtrise des dix joueurs, demandés à part : la partie s'affiche sans les attendre.
-  const gameId = load.status === "ready" ? load.game.gameId : undefined;
-  const [details, setDetails] = useState<LiveDetails | null>(null);
-  useEffect(() => {
-    if (!puuid || gameId === undefined) return;
-    let alive = true;
-    let timer: ReturnType<typeof setTimeout> | undefined;
-    let left = 3;
-    const ask = () =>
-      bridge
-        .getLivePlayers(puuid)
-        .then((read) => {
-          if (!alive) return;
-          setDetails(read);
-          // Quota atteint : le reste un peu plus tard.
-          if (read.partial && --left > 0) timer = setTimeout(ask, REFRESH_MS);
-        })
-        // Un ancien serveur ou une erreur : la partie reste, sans rang.
-        .catch((err: unknown) => console.error("get_live_players", err));
-    setDetails(null);
-    ask();
-    return () => {
-      alive = false;
-      clearTimeout(timer);
-    };
-  }, [bridge, puuid, gameId]);
-
-  // Lu par `refresh`, qui ne change pas avec lui.
-  const own = useRef(true);
-  own.current = other === null;
-  // Numéro de la requête en cours : une réponse plus ancienne que la dernière est ignorée.
-  const seq = useRef(0);
-  const refresh = useCallback(
-    (who: string, quiet: boolean) => {
-      const mine = ++seq.current;
-      if (!quiet) setLoad({ status: "loading" });
-      bridge
-        .getLiveGame(who)
-        .then((game) => {
-          if (mine === seq.current) setLoad({ status: "ready", game });
-        })
-        .catch(async (err: unknown) => {
-          if (mine !== seq.current) return;
-          if (err === "not_found") {
-            // La partie vient de commencer : le champion importé suffit à ses builds.
-            const pick = own.current
-              ? await bridge.getCurrentPick().catch((e: unknown) => {
-                  console.error("get_current_pick", e);
-                  return null;
-                })
-              : null;
-            if (mine === seq.current) setLoad({ status: "none", pick: pick ?? undefined });
-            return;
-          }
-          console.error("get_live_game", err);
-          // Actualisation discrète qui échoue : la partie déjà affichée reste, avec une mention.
-          setLoad((prev) => (quiet && prev.status === "ready" ? { ...prev, stale: true } : { status: "failed", err }));
-        });
-    },
-    [bridge],
-  );
-  // Le même joueur relu : la partie affichée reste jusqu'à la réponse.
-  const read = useRef<string>(undefined);
-  useEffect(() => {
-    if (!puuid) return;
-    refresh(puuid, read.current === puuid);
-    read.current = puuid;
-    const view = watchWindow(bridge);
-    const timer = setInterval(() => {
-      if (view.shown()) refresh(puuid, true);
-    }, REFRESH_MS);
-    return () => {
-      view.stop();
-      clearInterval(timer);
-      seq.current++;
-    };
-  }, [bridge, puuid, refresh]);
-
-  // Panne passagère : redemandée toute seule, sans effacer l'erreur affichée.
-  const [tick] = useRetry(load.status === "failed" ? (isTransient(load.err) ? "transient" : "done") : load.status === "loading" ? "pending" : "done");
-  useEffect(() => {
-    if (tick && puuid) refresh(puuid, true);
-  }, [tick]);
+  const { load, details, refresh } = useLiveGame(puuid, other === null);
 
   const [refused, setRefused] = useState(false);
   const correct = (game: LiveGame, me: LiveParticipant) => (role: Role) => {
