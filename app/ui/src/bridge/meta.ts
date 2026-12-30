@@ -24,6 +24,7 @@ import type { CurrentPick } from "../generated/CurrentPick";
 import type { ChampionRotation } from "../generated/ChampionRotation";
 import type { MatchupsResponse } from "../generated/MatchupsResponse";
 import type { RankAverages } from "../generated/RankAverages";
+import type { LiveBoardSeat } from "../generated/LiveBoardSeat";
 import type { LiveDetails } from "../generated/LiveDetails";
 import type { HomeResponse } from "../generated/HomeResponse";
 import type { LiveGame } from "../generated/LiveGame";
@@ -88,6 +89,8 @@ export interface MetaBridge {
   setLiveRole(gameId: number, teamId: number, championId: number, role: Role): Promise<void>;
   /** Rang et maîtrise des dix joueurs de la partie en cours ; `partial` si des données manquent. */
   getLivePlayers(puuid: string): Promise<LiveDetails>;
+  /** Tableau des scores de la partie jouée sur ce PC ; vide sans partie. */
+  getLiveBoard(): Promise<LiveBoardSeat[]>;
   /** Stats d'un champion (`GET /v1/stats/{id}`) ; rejette `not_found` sans données.
    * `vs` : adversaire de voie ; la réponse porte `versus` si le serveur a assez de duels. */
   getChampionStats(championId: number, role: string | null, tier: string | null, max: string | null, vs?: number | null): Promise<ChampionStats>;
@@ -129,6 +132,7 @@ export const metaBridge: MetaBridge = {
   getPatchChanges: () => invoke<PatchChanges>("get_patch_changes"),
   getLiveGame: (puuid) => invoke<LiveGame>("get_live_game", { puuid }),
   getLivePlayers: (puuid) => invoke<LiveDetails>("get_live_players", { puuid }),
+  getLiveBoard: () => invoke<LiveBoardSeat[]>("get_live_board"),
   getChampionStats: (championId, role, tier, max, vs) =>
     invoke<ChampionStats>("get_champion_stats", { championId, role, tier, max, vs }),
   setLiveRole: (gameId, teamId, championId, role) => invoke<void>("set_live_role", { gameId, teamId, championId, role }),

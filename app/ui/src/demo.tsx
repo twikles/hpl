@@ -552,6 +552,17 @@ const demo: Bridge = {
     demoLane = role;
   },
   getCurrentPick: async () => (params.get("live") === "pick" ? { championId: 103, role: "mid" as const } : null),
+  getLiveBoard: async () =>
+    [266, 64, 103, 222, 412, 122, 61, 238, 51, 99].map((championId, i) => ({
+      teamId: i < 5 ? 100 : 200,
+      championId,
+      level: 11 - (i % 3),
+      kills: (i * 3) % 7,
+      deaths: (i * 5) % 6,
+      assists: (i * 2) % 9,
+      cs: i % 5 === 4 ? 24 : 96 + i * 7,
+      items: [3089, 3020, i % 2 ? 3157 : 3165, i % 3 ? 0 : 1058, 0, 0, 3340],
+    })),
   getLivePlayers: () => {
     // Des rangs et des maîtrises différents d'un joueur à l'autre.
     const tiers = [["DIAMOND", "IV", 21, 112, 80, 412], ["EMERALD", "I", 76, 64, 61, 38], ["EMERALD", "II", 42, 58, 40, 236], ["", "", 0, 0, 0, 0], ["PLATINUM", "I", 90, 33, 47, 91], ["DIAMOND", "III", 8, 140, 126, 77], ["EMERALD", "I", 55, 71, 66, 154], ["DIAMOND", "IV", 0, 49, 27, 310], ["", "", 0, 0, 0, 0], ["", "", 0, 0, 0, 0]] as const;

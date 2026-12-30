@@ -6,12 +6,14 @@ import GameIcon from "../components/GameIcon";
 import { Items, ScoreRing, SpellsRunes } from "../components/match/parts";
 import { BLUE, RED, bansOf, clock, team } from "../components/live/live-format";
 import { rankTags, recentOf, teamAverage, type Game, type Recent, type Tag } from "../components/live/scout-data";
+import { useLiveBoard } from "../components/live/useLiveBoard";
 import { useLiveGame } from "../components/live/useLiveGame";
 import EmptyBox from "../components/page/EmptyBox";
 import RoleIcon from "../components/tierlist/RoleIcon";
 import { count, pct0, ROLE_BUTTONS } from "../format";
 import { numberFormat } from "../i18n";
 import type { Catalog } from "../generated/Catalog";
+import type { LiveBoardSeat } from "../generated/LiveBoardSeat";
 import type { LiveDetails } from "../generated/LiveDetails";
 import type { LiveParticipant } from "../generated/LiveParticipant";
 import type { RiotId } from "../generated/RiotId";
@@ -79,13 +81,15 @@ function GameLine({ game, catalog }: { game: Game; catalog: Catalog | null }) {
 
 interface RowProps {
   p: LiveParticipant;
+  /** Ses chiffres en direct, dans ma propre partie. */
+  now: LiveBoardSeat | undefined;
   me: boolean;
   details: LiveDetails | null;
   catalog: Catalog | null;
   onOpen(id: RiotId): void;
 }
 
-function Row({ p, me, details, catalog, onOpen }: RowProps) {
+function Row({ p, now, me, details, catalog, onOpen }: RowProps) {
   const bridge = useBridge();
   const [open, setOpen] = useState(false);
   const [asked, setAsked] = useState<Asked | null>(null);
@@ -170,6 +174,16 @@ function Row({ p, me, details, catalog, onOpen }: RowProps) {
           <span />
         )}
       </div>
+      {now && (
+        <div className="sc-now">
+          <strong>{t("scout.level", { n: now.level })}</strong>
+          <strong>
+            {now.kills}/{now.deaths}/{now.assists}
+          </strong>
+          <span>{t("scout.csNow", { cs: count(now.cs) })}</span>
+          <Items items={now.items} catalog={catalog} />
+        </div>
+      )}
       {open && (
         <div className="sc-recent">
           {asked?.status === "loading" && <span role="status">{t("history.loading")}</span>}
@@ -210,6 +224,7 @@ export default function Scout({ player, catalog, onSearch, onNavigate, onSetting
   const other = !!player.friend && !same(player.friend);
   const { load, details, refresh } = useLiveGame(puuid, !other);
   useScene(null, "veil");
+  const board = useLiveBoard(!other && load.status === "ready" ? load.game : undefined);
 
   const open = (id: RiotId) => {
     onSearch(id);
@@ -264,6 +279,7 @@ export default function Scout({ player, catalog, onSearch, onNavigate, onSetting
                     {label}
                     {teamId === own && !other && <small> · {t("scout.mine")}</small>}
                   </h2>
+                  {board.size > 0 && <strong className="sc-kills">{t("scout.kills", { n: players.reduce((sum, p) => sum + (board.get(`${teamId}-${p.championId}`)?.kills ?? 0), 0) })}</strong>}
                   {bans.length > 0 && (
                     <span className="sc-bans" role="group" aria-label={t("scout.bans")}>
                       <small>{t("scout.bans")}</small>
@@ -278,7 +294,7 @@ export default function Scout({ player, catalog, onSearch, onNavigate, onSetting
                 </header>
                 <ul aria-label={label}>
                   {players.map((p, i) => (
-                    <Row key={`${game.gameId}-${p.puuid || i}`} p={p} me={p.puuid === puuid} details={details} catalog={catalog} onOpen={open} />
+                    <Row key={`${game.gameId}-${p.puuid || i}`} p={p} me={p.puuid === puuid} now={board.get(`${teamId}-${p.championId}`)} details={details} catalog={catalog} onOpen={open} />
                   ))}
                 </ul>
               </section>

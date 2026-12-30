@@ -154,6 +154,24 @@ pub struct LiveDetails {
     pub partial: bool,
 }
 
+/// Ce que le tableau des scores du jeu montre d'un joueur, lu sur ce PC (Live
+/// Client Data API). Aucun nom : un joueur est désigné par son équipe et son champion.
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Eq, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export, export_to = "../../../app/ui/src/generated/")]
+pub struct LiveBoardSeat {
+    pub team_id: u32,
+    pub champion_id: u32,
+    pub level: u32,
+    pub kills: u32,
+    pub deaths: u32,
+    pub assists: u32,
+    /// Sbires et monstres.
+    pub cs: u32,
+    /// Sept emplacements, 0 = vide, le dernier pour la balise.
+    pub items: Vec<u32>,
+}
+
 /// Le champion importé pour la partie en cours (commande `get_current_pick`).
 #[derive(Serialize, Deserialize, Clone, Copy, Debug, PartialEq, Eq, TS)]
 #[serde(rename_all = "camelCase")]

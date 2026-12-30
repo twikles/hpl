@@ -493,6 +493,7 @@ fn main() {
             commands::meta::get_live_game,
             commands::meta::set_live_role,
             commands::meta::get_live_players,
+            commands::meta::get_live_board,
             commands::meta::get_friend_game,
             friends::list_friends,
             friends::add_friend,
