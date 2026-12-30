@@ -99,8 +99,10 @@ Also: Data Dragon (names and images).
 
 ## Live Client Data API (on the player's PC)
 
-Only `gamestats` (game mode and clock), `activeplayername` and `playerlist`. From the player list,
-only the player's own champion and lane are kept.
+Only `gamestats` (game mode and clock), `activeplayername` and `playerlist`. From the player list
+are kept the champions, teams and lanes and, for the "Live game" screen of the player's own game,
+the in-game scoreboard: level, kills, deaths, assists, creep score and items of the ten players. No
+name is kept, no gold of others, nothing is computed from it.
 
 ## League Client API (on the player's PC)
 

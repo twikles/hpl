@@ -96,6 +96,7 @@ export type FakeBridge = Bridge & {
   getPatchChanges: ReturnType<typeof vi.fn<() => Promise<PatchChanges>>>;
   getLiveGame: ReturnType<typeof vi.fn<(puuid: string) => Promise<LiveGame>>>;
   setLiveRole: ReturnType<typeof vi.fn<Bridge["setLiveRole"]>>;
+  getLiveBoard: ReturnType<typeof vi.fn<Bridge["getLiveBoard"]>>;
   getLivePlayers: ReturnType<typeof vi.fn<(puuid: string) => Promise<LiveDetails>>>;
   getCurrentPick: ReturnType<typeof vi.fn<Bridge["getCurrentPick"]>>;
   getChampionStats: ReturnType<typeof vi.fn<Bridge["getChampionStats"]>>;
@@ -262,6 +263,7 @@ export function fakeBridge(
     getSeasonStats: vi.fn(() => Promise.reject("not_found")),
     getLiveGame: vi.fn(() => Promise.reject("not_found")),
     setLiveRole: vi.fn(() => Promise.resolve()),
+    getLiveBoard: vi.fn(() => Promise.resolve([])),
     getLivePlayers: vi.fn(() => Promise.reject("not_found")),
     getCurrentPick: vi.fn(() => Promise.resolve(null)),
     getLeaderboard: vi.fn(() => Promise.resolve(sampleLadder())),

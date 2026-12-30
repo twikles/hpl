@@ -7,8 +7,8 @@ use hpl_shared::{
     Ability, ChampionDetails, ChampionPlayers, ChampionRotation, ChampionSkin, ChampionSouls,
     ChampionStats, ChampionSummary, ChampionSynergies, ChampionTrend, ChosenLane, CounterAdvice,
     CurrentPick, DamageMixes, DeviceList, DeviceState, DuoResponse, HomeResponse, LadderResponse,
-    LcuState, LiveDetails, LiveGame, MatchupsResponse, PatchChanges, ProBuilds, ProList,
-    ProfileErrorKind, RankAverages, Role, SeasonImport, SeasonStats, StudioOverview,
+    LcuState, LiveBoardSeat, LiveDetails, LiveGame, MatchupsResponse, PatchChanges, ProBuilds,
+    ProList, ProfileErrorKind, RankAverages, Role, SeasonImport, SeasonStats, StudioOverview,
     StudioResponse, TierListResponse,
 };
 use tauri::State;
@@ -186,6 +186,35 @@ async fn running_game(core: &Core) -> Option<hpl_lcu::LiveGame> {
         Some(client) if asks => client.read().await,
         _ => None,
     }
+}
+
+/// Le tableau des scores de la partie jouée sur ce PC ; vide sans partie.
+#[tauri::command]
+pub async fn get_live_board(core: State<'_, Core>) -> Result<Vec<LiveBoardSeat>, ProfileErrorKind> {
+    let asks = {
+        let state = core.state.borrow();
+        state.lcu == LcuState::Disconnected || CurrentPick::playing(&state.phase)
+    };
+    let Some(client) = core.running.as_ref().filter(|_| asks) else {
+        return Ok(Vec::new());
+    };
+    let rows = client.board().await;
+    let data = core.static_data.borrow().clone();
+    Ok(rows
+        .into_iter()
+        .filter_map(|r| {
+            Some(LiveBoardSeat {
+                champion_id: data.champion_id_by_key(&r.champion_key)?,
+                team_id: r.team_id,
+                level: r.level,
+                kills: r.kills,
+                deaths: r.deaths,
+                assists: r.assists,
+                cs: r.cs,
+                items: r.items,
+            })
+        })
+        .collect())
 }
 
 /// Ma voie dans la partie en cours, corrigée à la main.

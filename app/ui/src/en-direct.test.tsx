@@ -29,4 +29,31 @@ describe("En direct", () => {
     // Ni profil ni parties pour un bot ou un joueur masqué.
     for (const name of ["Bot", "Joueur masqué"]) expect(within(red).getByText(name).closest("li")!.querySelector("button")).toBeNull();
   });
+
+  it("ma partie : niveau, KDA et CS de chacun, lus sur ce PC ; rien si ce n'est pas la même partie", async () => {
+    const bridge = fakeBridge(sampleState({ lcu: "connected", phase: "idle", selection: null, stats: null }));
+    const game = sampleLiveGame();
+    bridge.getLiveGame.mockResolvedValue(game);
+    const board = game.participants.map((p) => ({ teamId: p.teamId, championId: p.championId, level: 9, kills: 1, deaths: 2, assists: 3, cs: 77, items: [0, 0, 0, 0, 0, 0, 0] }));
+    bridge.getLiveBoard.mockResolvedValue(board);
+    const view = render(
+      <BridgeContext.Provider value={bridge}>
+        <App />
+      </BridgeContext.Provider>,
+    );
+    await openScreen("En direct");
+    expect((await screen.findAllByText("77 CS")).length).toBe(10);
+    expect(screen.getAllByText("5 éliminations")).toHaveLength(2);
+    view.unmount();
+
+    bridge.getLiveBoard.mockResolvedValue(board.slice(1));
+    render(
+      <BridgeContext.Provider value={bridge}>
+        <App />
+      </BridgeContext.Provider>,
+    );
+    await openScreen("En direct");
+    await screen.findByRole("region", { name: "Équipe rouge" });
+    expect(screen.queryByText("77 CS")).toBeNull();
+  });
 });

@@ -90,6 +90,50 @@ pub fn parse_live_game(stats: &Value, name: &Value, players: &Value) -> Option<L
     })
 }
 
+/// One line of the scoreboard; the champion still by its Data Dragon key.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct BoardRow {
+    pub team_id: u32,
+    pub champion_key: String,
+    pub level: u32,
+    pub kills: u32,
+    pub deaths: u32,
+    pub assists: u32,
+    pub cs: u32,
+    pub items: Vec<u32>,
+}
+
+/// The scoreboard of `playerlist`: what the game itself shows, without names.
+pub fn parse_board(players: &Value) -> Vec<BoardRow> {
+    let number = |v: &Value| v.as_u64().and_then(|n| u32::try_from(n).ok()).unwrap_or(0);
+    let row = |p: &Value| {
+        let seat = seat(p)?;
+        let mut items = vec![0; 7];
+        for item in p["items"].as_array().into_iter().flatten() {
+            if let Some(slot) = items.get_mut(number(&item["slot"]) as usize) {
+                *slot = number(&item["itemID"]);
+            }
+        }
+        let scores = &p["scores"];
+        Some(BoardRow {
+            team_id: seat.team_id,
+            champion_key: seat.champion_key,
+            level: number(&p["level"]),
+            kills: number(&scores["kills"]),
+            deaths: number(&scores["deaths"]),
+            assists: number(&scores["assists"]),
+            cs: number(&scores["creepScore"]),
+            items,
+        })
+    };
+    players
+        .as_array()
+        .into_iter()
+        .flatten()
+        .filter_map(row)
+        .collect()
+}
+
 /// Seconds of game time from `/liveclientdata/gamestats`.
 pub fn parse_game_time(doc: &Value) -> Option<f64> {
     doc["gameTime"].as_f64()
@@ -127,6 +171,14 @@ impl LiveGameClient {
         let name = self.get("activeplayername").await?;
         let players = self.get("playerlist").await?;
         parse_live_game(&stats, &name, &players)
+    }
+
+    /// The scoreboard; empty when no game answers.
+    pub async fn board(&self) -> Vec<BoardRow> {
+        match self.get("playerlist").await {
+            Some(players) => parse_board(&players),
+            None => Vec::new(),
+        }
     }
 
     /// Seconds of game time; `None` when no game answers.
@@ -177,6 +229,19 @@ mod tests {
         assert_eq!(parse_live_game(&stats, &json!("Moi#KR1"), &players), None);
         players[0]["riotIdGameName"] = json!("Moi");
         assert_eq!(parse_live_game(&stats, &json!("Moi"), &players), None);
+    }
+
+    #[test]
+    fn the_scoreboard_keeps_figures_and_items_but_no_name() {
+        let [_, _, mut players] = docs("CLASSIC");
+        players[1]["level"] = json!(9);
+        players[1]["scores"] = json!({"kills": 3, "deaths": 1, "assists": 4, "creepScore": 80});
+        players[1]["items"] = json!([{"slot": 0, "itemID": 1055}, {"slot": 6, "itemID": 3340}, {"slot": 9, "itemID": 1}]);
+        let board = parse_board(&players);
+        assert_eq!(board.len(), 3);
+        assert_eq!(board[1].items, vec![1055, 0, 0, 0, 0, 0, 3340]);
+        assert_eq!((board[1].level, board[1].kills, board[1].cs), (9, 3, 80));
+        assert!(!format!("{board:?}").contains("Moi"));
     }
 
     #[test]
