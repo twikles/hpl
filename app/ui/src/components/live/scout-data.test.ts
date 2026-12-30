@@ -22,7 +22,7 @@ it("dix dernières parties au plus, sans les annulées, avec leur bilan", () => 
   const me = sampleLiveGame().participants[2]!;
   const recent = recentOf(sampleHistory(0, me.puuid).matches, me);
   expect(recent.games).toHaveLength(10);
-  expect(recent.wins).toBe(recent.games.filter((g) => g.win).length);
+  expect(recent.wins).toBe(recent.games.filter((g) => g.me.win).length);
   expect(recent.champion.wins + recent.champion.losses).toBeLessThanOrEqual(10);
 });
 

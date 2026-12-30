@@ -1,5 +1,8 @@
 import type { LiveDetails } from "../../generated/LiveDetails";
 import type { LiveParticipant } from "../../generated/LiveParticipant";
+import type { MatchParticipant } from "../../generated/MatchParticipant";
+import type { MatchScores } from "../../generated/MatchScores";
+import type { PlayerScore } from "../../generated/PlayerScore";
 import type { LivePlayerDetail } from "../../generated/LivePlayerDetail";
 import type { MatchSummary } from "../../generated/MatchSummary";
 import { ladder, winRate } from "../../profile-format";
@@ -26,31 +29,41 @@ export function rankTags(d: LivePlayerDetail | undefined): Tag[] {
   return tags;
 }
 
+/** Une partie passée d'un joueur : sa ligne du tableau, et la note si le serveur la donne. */
+export interface Game {
+  id: string;
+  me: MatchParticipant;
+  queueId: number;
+  durationS: number;
+  score: PlayerScore | undefined;
+}
+
 export interface Recent {
-  games: { id: string; championId: number; championName: string; win: boolean; kills: number; deaths: number; assists: number }[];
+  games: Game[];
   wins: number;
   champion: { wins: number; losses: number };
   tags: Tag[];
 }
 
 /** Les dernières parties d'un joueur (de la plus récente à la plus ancienne), sans les annulées. */
-export function recentOf(matches: readonly MatchSummary[], p: LiveParticipant): Recent {
+export function recentOf(matches: readonly MatchSummary[], p: LiveParticipant, scores: readonly MatchScores[] = []): Recent {
   const mine = matches.flatMap((m) => {
     const me = m.remake ? undefined : m.participants.find((x) => x.puuid === p.puuid);
-    return me ? [{ ...me, id: m.matchId }] : [];
+    const score = scores.find((x) => x.matchId === m.matchId)?.players.find((x) => x.puuid === p.puuid);
+    return me ? [{ id: m.matchId, me, queueId: m.queueId, durationS: m.durationS, score }] : [];
   });
   const games = mine.slice(0, RECENT);
-  const on = games.filter((g) => g.championId === p.championId);
+  const on = games.filter((g) => g.me.championId === p.championId);
   const tags: Tag[] = [];
-  const other = games.findIndex((g) => g.win !== games[0]?.win);
+  const other = games.findIndex((g) => g.me.win !== games[0]?.me.win);
   const streak = other < 0 ? games.length : other;
-  if (streak >= 3) tags.push(games[0]!.win ? { key: "winStreak", good: true, n: streak } : { key: "lossStreak", good: false, n: streak });
-  const roled = mine.filter((g) => g.role);
-  if (p.role && roled.length >= 8 && roled.filter((g) => g.role === p.role).length / roled.length < 0.2) tags.push({ key: "offRole", good: false });
+  if (streak >= 3) tags.push(games[0]!.me.win ? { key: "winStreak", good: true, n: streak } : { key: "lossStreak", good: false, n: streak });
+  const roled = mine.filter((g) => g.me.role);
+  if (p.role && roled.length >= 8 && roled.filter((g) => g.me.role === p.role).length / roled.length < 0.2) tags.push({ key: "offRole", good: false });
   return {
     games,
-    wins: games.filter((g) => g.win).length,
-    champion: { wins: on.filter((g) => g.win).length, losses: on.filter((g) => !g.win).length },
+    wins: games.filter((g) => g.me.win).length,
+    champion: { wins: on.filter((g) => g.me.win).length, losses: on.filter((g) => !g.me.win).length },
     tags,
   };
 }

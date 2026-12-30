@@ -39,7 +39,11 @@ regions.
 - Current game (Spectator-V5): champions, visible Riot IDs, summoner spells, runes, bans and
   probable lanes, with builds for your own champion. For each visible player of a running game: current solo
   (or flex) rank, win rate and games of that queue, and champion mastery on the champion played.
-  Nothing on players whose name is hidden, and no tag.
+  A dedicated screen adds both teams' average rank and ranked win rate, and tags from those figures
+  and from mastery (main champion, first time, high or low win rate). On a click on one player, their
+  last 10 games are loaded (champion, result, KDA), with a tag for a winning or losing streak or a
+  role they rarely play. No win probability and no score of our own. Nothing on players whose name
+  is hidden.
 - Followed friends (list kept on the player's PC) and whether they are in a game; personal notes,
   also kept on the PC.
 - Champion select: statistics for your own pick, and counter-picks.

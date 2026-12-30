@@ -3,12 +3,14 @@ import { useState } from "react";
 import { useActiveAccount } from "../account";
 import { useBridge } from "../bridge";
 import GameIcon from "../components/GameIcon";
+import { Items, ScoreRing, SpellsRunes } from "../components/match/parts";
 import { BLUE, RED, bansOf, clock, team } from "../components/live/live-format";
-import { rankTags, recentOf, teamAverage, type Recent, type Tag } from "../components/live/scout-data";
+import { rankTags, recentOf, teamAverage, type Game, type Recent, type Tag } from "../components/live/scout-data";
 import { useLiveGame } from "../components/live/useLiveGame";
 import EmptyBox from "../components/page/EmptyBox";
 import RoleIcon from "../components/tierlist/RoleIcon";
 import { count, pct0, ROLE_BUTTONS } from "../format";
+import { numberFormat } from "../i18n";
 import type { Catalog } from "../generated/Catalog";
 import type { LiveDetails } from "../generated/LiveDetails";
 import type { LiveParticipant } from "../generated/LiveParticipant";
@@ -19,6 +21,9 @@ import { useScene } from "../scene/store";
 import type { TabProps } from "../tabs";
 import { tip } from "../ui/Tips";
 import { LiveSkeleton } from "./Skeletons";
+
+const one = numberFormat({ maximumFractionDigits: 1 });
+const thousands = (value: number) => `${one.format(value / 1000)} k`;
 
 const tagText = (tag: Tag) => t(`scout.${tag.key}`, { n: tag.n ?? 0 });
 
@@ -35,6 +40,42 @@ function Tags({ of }: { of: Tag[] }) {
 }
 
 type Asked = { status: "loading" } | { status: "failed"; err: unknown } | { status: "ready"; recent: Recent };
+
+/** Une partie passée, complète : sorts, runes, KDA, objets, sbires, or, dégâts, note. */
+function GameLine({ game, catalog }: { game: Game; catalog: Catalog | null }) {
+  const { me } = game;
+  const champion = championName(catalog, me.championId, me.championName);
+  const result = t(me.win ? "friends.win" : "friends.loss");
+  const minutes = Math.max(1, game.durationS / 60);
+  const kda = me.deaths === 0 ? "∞" : one.format((me.kills + me.assists) / me.deaths);
+  return (
+    <li className={me.win ? "win" : "loss"}>
+      <span className="sc-face" {...tip(champion)}>
+        <GameIcon src={championImage(catalog, me.championId, me.championName)} fallback={<span className="sc-noimg" />} />
+        <span className="sr-only">{champion}</span>
+      </span>
+      <SpellsRunes p={me} catalog={catalog} />
+      <span className="sc-kda">
+        <strong>
+          {me.kills}/{me.deaths}/{me.assists}
+        </strong>
+        <small>{t("scout.kda", { kda })}</small>
+      </span>
+      <Items items={me.items} catalog={catalog} />
+      <span className="sc-num">
+        <span>{t("scout.cs", { cs: count(me.cs), per: one.format(me.cs / minutes) })}</span>
+        <span>{t("scout.gold", { gold: thousands(me.gold) })}</span>
+        <span>{t("scout.damage", { damage: thousands(me.damage) })}</span>
+      </span>
+      <span className="sc-num">
+        <strong>{result}</strong>
+        <span>{queueName(game.queueId)}</span>
+        <span>{clock(game.durationS)}</span>
+      </span>
+      {game.score ? <ScoreRing score={game.score} size={30} /> : <span />}
+    </li>
+  );
+}
 
 interface RowProps {
   p: LiveParticipant;
@@ -63,7 +104,7 @@ function Row({ p, me, details, catalog, onOpen }: RowProps) {
     setAsked({ status: "loading" });
     bridge
       .getHistory(p.puuid, 0, null)
-      .then((page) => setAsked({ status: "ready", recent: recentOf(page.matches, p) }))
+      .then((page) => setAsked({ status: "ready", recent: recentOf(page.matches, p, page.scores ?? []) }))
       .catch((err: unknown) => {
         console.error("get_history", err);
         setAsked({ status: "failed", err });
@@ -144,17 +185,9 @@ function Row({ p, me, details, catalog, onOpen }: RowProps) {
           {recent && recent.games.length > 0 && (
             <>
               <ul aria-label={t("scout.recent")}>
-                {recent.games.map((g) => {
-                  const kda = `${g.kills}/${g.deaths}/${g.assists}`;
-                  const text = t("scout.game", { champion: championName(catalog, g.championId, g.championName), result: t(g.win ? "friends.win" : "friends.loss"), kda });
-                  return (
-                    <li key={g.id} className={g.win ? "win" : "loss"} {...tip(text)}>
-                      <GameIcon src={championImage(catalog, g.championId, g.championName)} fallback={<span className="sc-noimg" />} />
-                      <small aria-hidden="true">{kda}</small>
-                      <span className="sr-only">{text}</span>
-                    </li>
-                  );
-                })}
+                {recent.games.map((g) => (
+                  <GameLine key={g.id} game={g} catalog={catalog} />
+                ))}
               </ul>
               <p>
                 {t("scout.record", { wins: recent.wins, losses: recent.games.length - recent.wins })}
