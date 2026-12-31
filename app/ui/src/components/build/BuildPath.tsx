@@ -12,6 +12,7 @@ import GameIcon from "../GameIcon";
 import Arrow from "./Arrow";
 import { EVERY_RANK, gamesText, type NextRank, nextRanks, type Suite, suitesOf } from "./builds";
 import "./build.css";
+import Pct from "./Pct";
 
 function Step({ label, className, children }: { label: string; className?: string; children: ReactNode }) {
   return (
@@ -50,14 +51,14 @@ const RANKS = { 3: "path.rank4", 4: "path.rank5", 5: "path.rank6" } as const;
 
 /** Les objets d'un rang, du plus joué au moins joué : leurs victoires. Part et parties au survol. */
 const Options = ({ rank: { items, games, own, wide }, catalog }: { rank: NextRank; catalog: Catalog | null }) =>
-  items.slice(0, OPTIONS).map((r) => {
+  items.slice(0, OPTIONS).map((r, n) => {
     const share = t("path.share", { share: pct0(r.games / games) });
     const note = [`${pct(r.winRate)} ${t("path.wins")}`, share, t("champpage.games", { n: count(r.games) }), !own && t("path.anyCore"), wide && t("path.allRanks")].filter(Boolean).join(" · ");
     return (
-      <span key={r.value} className="next-it">
+      <span key={n} className="next-it">
         <ItemIcon id={r.value} catalog={catalog} note={note} />
         <b aria-hidden="true" className={toned(r.games) ? undefined : "thin"}>
-          {pct0(r.winRate)}
+          <Pct ratio={r.winRate} />
         </b>
         <span className="sr-only">{note}</span>
       </span>
@@ -74,7 +75,7 @@ function Suites({ suites, next, foeId, everyRank, duelWide, catalog, picked, onP
         const on = i === picked;
         return (
         // Toute la ligne choisit ; au clavier, c'est le bouton radio (son clic remonte ici).
-        <li key={core.join()} className={pick ? (on ? "pickable on" : "pickable") : undefined} onClick={pick}>
+        <li key={i} className={pick ? (on ? "pickable on" : "pickable") : undefined} onClick={pick}>
           <span className="suite-items">
             {pick && (
               <button type="button" className="suite-pick" aria-pressed={on} aria-label={`${t("path.build", { n: i + 1 })} : ${t(on ? "path.picked" : "path.pick")}`}>
@@ -93,7 +94,7 @@ function Suites({ suites, next, foeId, everyRank, duelWide, catalog, picked, onP
               {/* Une poignée de parties ne fait pas un taux. */}
               {games >= THIN && (
                 <b className={toned(games) ? undefined : "thin"}>
-                  {pct0(winRate)} <span className="sr-only">{t("path.wins")}</span>
+                  <Pct ratio={winRate} /> <span className="sr-only">{t("path.wins")}</span>
                 </b>
               )}
               <small>{gamesText(games)}</small>
