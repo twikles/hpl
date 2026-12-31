@@ -97,8 +97,9 @@ function Summary({ state, stats, details, catalog, kit, flashKey, onSwap, onPick
               {pages.map(({ value, games, winRate }, i) => (
                 <button key={value.perkIds.join()} type="button" aria-pressed={i === picked} onClick={() => onPickPage(i)} {...tip([runeName(value.perkIds[0]!), games > 0 && gamesText(games)].filter(Boolean).join(" · "))}>
                   <GameIcon src={runeIcon(value.perkIds[0]!)} fallback={null} />
-                  <span className="sr-only">{runeName(value.perkIds[0]!)} </span>
-                  {t("runes.page", { n: i + 1 })}
+                  <span className="sr-only">
+                    {t("runes.page", { n: i + 1 })} · {runeName(value.perkIds[0]!)}{" "}
+                  </span>
                   {games >= THIN && <b>{pct0(winRate)}</b>}
                 </button>
               ))}

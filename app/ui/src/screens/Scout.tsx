@@ -2,9 +2,10 @@
 import { useState } from "react";
 import { useActiveAccount } from "../account";
 import { useBridge } from "../bridge";
+import Icon from "../components/Icon";
 import GameIcon from "../components/GameIcon";
 import { Items, ScoreRing, SpellsRunes } from "../components/match/parts";
-import { BLUE, RED, bansOf, clock, team } from "../components/live/live-format";
+import { BLUE, RED, bansOf, clock, points, team } from "../components/live/live-format";
 import { rankTags, recentOf, teamAverage, type Game, type Recent, type Tag } from "../components/live/scout-data";
 import { useLiveBoard } from "../components/live/useLiveBoard";
 import { useLiveGame } from "../components/live/useLiveGame";
@@ -66,13 +67,15 @@ function GameLine({ game, catalog }: { game: Game; catalog: Catalog | null }) {
       <Items items={me.items} catalog={catalog} />
       <span className="sc-num">
         <span>{t("scout.cs", { cs: count(me.cs), per: one.format(me.cs / minutes) })}</span>
-        <span>{t("scout.gold", { gold: thousands(me.gold) })}</span>
-        <span>{t("scout.damage", { damage: thousands(me.damage) })}</span>
+        <span>
+          {t("scout.gold", { gold: thousands(me.gold) })} · {t("scout.damage", { damage: thousands(me.damage) })}
+        </span>
       </span>
       <span className="sc-num">
         <strong>{result}</strong>
-        <span>{queueName(game.queueId)}</span>
-        <span>{clock(game.durationS)}</span>
+        <span>
+          {queueName(game.queueId)} · {clock(game.durationS)}
+        </span>
       </span>
       {game.score ? <ScoreRing score={game.score} size={30} /> : <span />}
     </li>
@@ -149,7 +152,7 @@ function Row({ p, now, me, details, catalog, onOpen }: RowProps) {
               <span>{shown}</span>
             )}
           </span>
-          <small>{champion}{d?.mastery ? ` · ${t("live.mastery", { points: count(d.mastery.points) })}` : ""}</small>
+          <small>{champion}{d?.mastery?.points ? ` · ${t("live.mastery", { points: points(d.mastery.points) })}` : ""}</small>
         </span>
         <span className="sc-rank">
           {ranked ? (
@@ -168,7 +171,7 @@ function Row({ p, now, me, details, catalog, onOpen }: RowProps) {
         </span>
         {id ? (
           <button type="button" className="sc-more" aria-expanded={open} aria-label={t("scout.recentFor", { name })} {...tip(t("scout.recent"))} onClick={toggle}>
-            <span aria-hidden="true">{open ? "▴" : "▾"}</span>
+            <Icon name="chevronDown" size={16} />
           </button>
         ) : (
           <span />
@@ -198,16 +201,15 @@ function Row({ p, now, me, details, catalog, onOpen }: RowProps) {
           {recent && recent.games.length === 0 && <span>{t("scout.noGames")}</span>}
           {recent && recent.games.length > 0 && (
             <>
+              <p>
+                <strong>{t("scout.record", { wins: recent.wins, losses: recent.games.length - recent.wins })}</strong>
+                {recent.champion.wins + recent.champion.losses > 0 && ` · ${t("scout.onChampion", { wins: recent.champion.wins, losses: recent.champion.losses })}`}
+              </p>
               <ul aria-label={t("scout.recent")}>
                 {recent.games.map((g) => (
                   <GameLine key={g.id} game={g} catalog={catalog} />
                 ))}
               </ul>
-              <p>
-                {t("scout.record", { wins: recent.wins, losses: recent.games.length - recent.wins })}
-                {" · "}
-                {t("scout.onChampion", { wins: recent.champion.wins, losses: recent.champion.losses })}
-              </p>
             </>
           )}
         </div>
