@@ -127,13 +127,14 @@ export default function Profile({ player, catalog, onSearch, onBack, onNavigate,
         onTab={setTab}
         onSearch={onSearch}
         onMatch={onMatch}
+        onLive={own || !profile.puuid ? undefined : () => onNavigate("live")}
         profile={profile}
         catalog={catalog}
         source={t(!own ? "profile.sourceFriend" : me?.source === "client" ? "profile.sourceClient" : "profile.sourceMine")}
         note={
           profile.puuid && (
             <>
-              {!own && <FriendActions profile={profile} onNavigate={onNavigate} />}
+              {!own && <FriendActions profile={profile} />}
               <PlayerNoteBox
                 key={profile.puuid}
                 className="card"

@@ -52,6 +52,8 @@ interface Props {
   source: string;
   /** Colonne de droite, en bas (note personnelle, ami). */
   note?: ReactNode;
+  /** Ouvre la partie en cours d'un autre joueur (bouton sous son nom). */
+  onLive?(): void;
   /** Mon propre profil : les écarts se lisent « vs ta moyenne ». */
   own: boolean;
   tab: ProfileTab;
@@ -61,7 +63,7 @@ interface Props {
 }
 
 /** Profil d'un joueur, disposé comme le tableau de bord : carte, historique, records et colonne de droite. */
-export default function ProfileView({ profile, catalog, source, note, own, tab, onTab, onSearch, onMatch }: Props) {
+export default function ProfileView({ profile, catalog, source, note, own, tab, onTab, onSearch, onMatch, onLive }: Props) {
   const puuid = profile.puuid;
   const mastery = useProfileMastery(puuid, profile.gameName, profile.tagLine, own);
   const bridge = useBridge();
@@ -190,6 +192,11 @@ export default function ProfileView({ profile, catalog, source, note, own, tab, 
               />
               <span className="sr-only">{source}</span>
             </p>
+            {onLive && (
+              <button type="button" className="seg pf-live" onClick={onLive}>
+                {t("friends.isPlaying")}
+              </button>
+            )}
           </div>
         </div>
         <div className="pf-ranks">
