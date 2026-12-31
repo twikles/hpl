@@ -43,7 +43,7 @@ describe("En direct", () => {
     );
     await openScreen("En direct");
     expect((await screen.findAllByText("77 CS")).length).toBe(10);
-    expect(screen.getAllByText("5 éliminations")).toHaveLength(2);
+    expect(screen.getAllByText("5 kills")).toHaveLength(2);
     view.unmount();
 
     bridge.getLiveBoard.mockResolvedValue(board.slice(1));

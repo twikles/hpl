@@ -81,3 +81,9 @@ button.bcard:is([aria-pressed="true"], [aria-selected="true"]) { background: var
   .bcard-rate { gap: 6px; }
   .bcard small { font-size: 12px; font-stretch: 88%; }
 }
+/* Petite fenêtre : le 5e objet reste entier dans le panneau. */
+@container build (max-width: 640px) {
+  .suite-rate, .suite-next { margin-left: 8px; gap: 6px; }
+  .suite-rate b, .suite-head { min-width: 44px; width: 44px; }
+  .suite-foe { margin-left: 6px; }
+}

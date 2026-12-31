@@ -9,7 +9,6 @@ import { since, endedAt } from "../../profile-format";
 
 interface Props {
   matches: MatchSummary[];
-  /** Toutes les parties chargées, filtres ignorés. */
   scores: MatchScores[];
   puuid: string;
   catalog: Catalog | null;
@@ -23,7 +22,7 @@ interface Props {
   onOpen(match: MatchSummary): void;
 }
 
-/** Liste compacte des parties ; les plus anciennes arrivent en défilant. */
+/** Liste compacte des parties ; les plus anciennes se chargent au bouton. */
 export default function ProfileHistory(props: Props) {
   const { matches, scores, puuid, catalog, points, lpGames, loading, error, hasMore, onMore, onRetry, onOpen } = props;
 
@@ -45,7 +44,7 @@ export default function ProfileHistory(props: Props) {
           </ul>
         )}
         <div className="phist-end">
-          {loading && (
+          {loading && matches.length === 0 && (
             <span className="loading-line" role="status">
               {t("history.loading")}
             </span>
@@ -58,9 +57,10 @@ export default function ProfileHistory(props: Props) {
               </button>
             </>
           )}
-          {hasMore && !loading && !error && (
-            <button type="button" className="seg" onClick={onMore}>
-              {t("profile.more")}
+          {/* Reste en place pendant le chargement : le focus ne se perd pas. */}
+          {hasMore && !error && matches.length > 0 && (
+            <button type="button" className="seg" aria-disabled={loading} aria-busy={loading || undefined} onClick={() => !loading && onMore()}>
+              {t(loading ? "history.loadingMore" : "profile.more")}
             </button>
           )}
         </div>

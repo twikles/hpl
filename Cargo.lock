@@ -1816,7 +1816,7 @@ checksum = "7f24254aa9a54b5c858eaee2f5bccdb46aaf0e486a595ed5fd8f86ba55232a70"
 
 [[package]]
 name = "hpl-app"
-version = "2.7.0"
+version = "2.7.1"
 dependencies = [
  "futures-util",
  "hpl-lcu",
@@ -1841,7 +1841,7 @@ dependencies = [
 
 [[package]]
 name = "hpl-lcu"
-version = "2.7.0"
+version = "2.7.1"
 dependencies = [
  "axum",
  "axum-server",
@@ -1867,7 +1867,7 @@ dependencies = [
 
 [[package]]
 name = "hpl-record"
-version = "2.7.0"
+version = "2.7.1"
 dependencies = [
  "hpl-shared",
  "tempfile",
@@ -1878,7 +1878,7 @@ dependencies = [
 
 [[package]]
 name = "hpl-server"
-version = "2.7.0"
+version = "2.7.1"
 dependencies = [
  "axum",
  "futures-util",
@@ -1905,7 +1905,7 @@ dependencies = [
 
 [[package]]
 name = "hpl-shared"
-version = "2.7.0"
+version = "2.7.1"
 dependencies = [
  "serde",
  "serde_json",
