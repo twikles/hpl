@@ -1396,6 +1396,7 @@ export const fr = {
   "news.1181.counter": "« Contre » devient « Counter »",
   "news.2000.title": "HPL passe en 2.0",
   "news.2020.rows": "Overlay : clique sur une ligne",
+  "news.2730.digits": "Les pourcentages défilent",
   "news.2720.live": "Profil : bouton En direct",
   "news.2710.polish": "Écrans en partie plus clairs",
   "news.2700.board": "En direct : objets et KDA",

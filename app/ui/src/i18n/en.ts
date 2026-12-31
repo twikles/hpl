@@ -1376,6 +1376,7 @@ export const en: Record<keyof typeof fr, string> = {
   "news.1181.counter": "French: “Contre” is now “Counter”",
   "news.2000.title": "HPL is now 2.0",
   "news.2020.rows": "Overlay: click a build row",
+  "news.2730.digits": "Percentages now roll",
   "news.2720.live": "Profile: Live game button",
   "news.2710.polish": "Live screens: clearer",
   "news.2700.board": "Live game: items and KDA",
