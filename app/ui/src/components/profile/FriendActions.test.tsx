@@ -12,17 +12,15 @@ const ami = sampleProfile({ gameName: "Ami", tagLine: "EUW", puuid: "puuid-Ami" 
 const accounts = { state: { accounts: [sampleAccount()], active: null }, unreadable: false } as unknown as Accounts;
 
 function show(bridge: FakeBridge, profile = ami) {
-  const onNavigate = vi.fn();
   render(
     <BridgeContext.Provider value={bridge}>
       <AccountsContext.Provider value={accounts}>
         <ToastProvider>
-          <FriendActions profile={profile} onNavigate={onNavigate} />
+          <FriendActions profile={profile} />
         </ToastProvider>
       </AccountsContext.Provider>
     </BridgeContext.Provider>,
   );
-  return onNavigate;
 }
 
 beforeEach(() => localStorage.clear());
@@ -44,12 +42,6 @@ describe("Suivre un ami", () => {
     show(bridge);
     await userEvent.click(await screen.findByRole("button", { name: "Suivre Ami#EUW" }));
     expect(await screen.findByRole("alert")).toHaveTextContent("20 amis");
-  });
-
-  it("« En partie ? » ouvre la partie en cours", async () => {
-    const onNavigate = show(fakeBridge(null));
-    await userEvent.click(screen.getByRole("button", { name: "En partie ?" }));
-    expect(onNavigate).toHaveBeenCalledWith("live");
   });
 
   it("rien sur mon propre compte", () => {

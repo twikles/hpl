@@ -22,6 +22,8 @@
 .pf-id :is(img, .dnoimg) { width: 88px; height: 88px; border-radius: var(--facet); }
 .pf-id h1 { margin: 0; font-size: clamp(38px, 4.2vw, 68px); font-weight: 780; font-stretch: 118%; letter-spacing: -0.03em; line-height: 1.05; }
 .pf-id p { margin: 2px 0 0; color: var(--k-text2); font-size: 15px; }
+.seg.pf-live { display: inline-flex; align-items: center; gap: 8px; margin-top: 10px; padding: 0 18px; font-size: 14px; background: var(--acc); border-color: var(--acc); color: var(--on-acc); }
+.seg.pf-live::before { content: ""; width: 9px; height: 9px; border-radius: 50%; background: #d9364f; }
 .pf-ranks { display: flex; flex-wrap: wrap; gap: 14px 48px; }
 .pf-ranks .rank-card { display: grid; grid-template-columns: auto auto; column-gap: 6px; padding: 0; border: 0; background: none; box-shadow: none; }
 .pf-ranks .rank-card::before, .pf-ranks .rank-card::after, .pf-ranks .bar { content: none; display: none; }

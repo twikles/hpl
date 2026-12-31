@@ -10,11 +10,10 @@ import { rankOf, readSnapshot, writeSnapshot } from "../home/friends-data";
 
 interface Props {
   profile: PlayerProfile;
-  onNavigate(tab: string): void;
 }
 
-/** Sur le profil d'un autre joueur : suivre / ne plus suivre, et « En partie ? ». */
-export default function FriendActions({ profile, onNavigate }: Props) {
+/** Sur le profil d’un autre joueur : suivre / ne plus suivre. */
+export default function FriendActions({ profile }: Props) {
   const accounts = useAccounts();
   // Comptes pas encore lus, ou illisibles : rien, plutôt que « suivre » sur soi.
   if (accounts && (!accounts.state || accounts.unreadable)) return null;
@@ -25,10 +24,10 @@ export default function FriendActions({ profile, onNavigate }: Props) {
         a.riotId.tagLine.toLowerCase() === profile.tagLine.toLowerCase()),
   );
   if (mine) return null;
-  return <Actions key={profile.puuid} profile={profile} onNavigate={onNavigate} />;
+  return <Actions key={profile.puuid} profile={profile} />;
 }
 
-function Actions({ profile, onNavigate }: Props) {
+function Actions({ profile }: Props) {
   const bridge = useBridge();
   const [friends, setFriends] = useState<Friend[] | null>(null);
   const [error, setError] = useState("");
@@ -79,9 +78,6 @@ function Actions({ profile, onNavigate }: Props) {
           {t(followed ? "friends.unfollow" : "friends.follow")}
         </button>
       )}
-      <button type="button" className="seg" onClick={() => onNavigate("live")}>
-        {t("friends.isPlaying")}
-      </button>
       {error && (
         <p role="alert" className="note-error">
           {error}
